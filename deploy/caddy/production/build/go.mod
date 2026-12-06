@@ -6,7 +6,7 @@ require (
 	github.com/caddyserver/caddy/v2 v2.11.9
 	github.com/corazawaf/coraza-caddy/v2 v2.6.2
 	github.com/corazawaf/coraza/v3 v3.8.1
-	github.com/hslatman/caddy-crowdsec-bouncer v0.15.0
+	github.com/hslatman/caddy-crowdsec-bouncer v0.15.1
 	go.uber.org/zap v1.28.0
 )
 
