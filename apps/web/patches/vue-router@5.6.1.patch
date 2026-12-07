@@ -1,7 +1,8 @@
-diff --git a/dist/devtools-RytpElE1.js b/dist/devtools-RytpElE1.js
---- a/dist/devtools-RytpElE1.js
-+++ b/dist/devtools-RytpElE1.js
-@@ -389,7 +389,14 @@
+diff --git a/dist/devtools-BbgG-2Xl.js b/dist/devtools-BbgG-2Xl.js
+index 28ba86676407df07b21b1b1343cb50f8cac2eca6..e884d786e88294d17e4b83b0b2db87e48a51dc99 100644
+--- a/dist/devtools-BbgG-2Xl.js
++++ b/dist/devtools-BbgG-2Xl.js
+@@ -102,7 +102,14 @@ function readScrollPositions() {
  const scrollPositions = /*#__PURE__*/ readScrollPositions();
  function persistScrollPositions() {
  	try {
