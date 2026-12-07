@@ -159,6 +159,9 @@ The host enforces these trust boundaries:
   the other's order and they do not race to issue; with separate storage, each
   would order its own certificate and a challenge could reach the process that
   did not order it, so issuance fails or hits rate limits.
+- The maintenance `file_server` root, `/etc/caddy/maintenance-site/`, holds only
+  `maintenance.html`, so no path rewrite reaches configuration or secret
+  material.
 - One-shot containers reach PostgreSQL only through the mounted socket; only
   media jobs get outbound network, for vStorage.
 - Chromium keeps its sandbox and its blocked proxy; the probe checks the user

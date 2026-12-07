@@ -36,8 +36,6 @@ COPY deploy/caddy/production/edges/ /etc/caddy/edges/
 COPY deploy/caddy/production/coraza/ /etc/caddy/coraza/
 COPY --from=render /routes.caddy /etc/caddy/routes.caddy
 COPY --from=render /maintenance.generated.caddy /etc/caddy/maintenance.generated.caddy
-# file_server's root holds nothing but this one file: no other config or
-# secret material sits under it for a path rewrite to ever reach.
 COPY deploy/caddy/production/maintenance.html /etc/caddy/maintenance-site/maintenance.html
 COPY --chmod=0755 deploy/caddy/production/entrypoint.sh /usr/local/bin/aboutme-caddy
 USER 10001:10001
