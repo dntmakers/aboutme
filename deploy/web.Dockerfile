@@ -27,9 +27,11 @@ RUN pnpm --dir apps/web run build
 RUN set -e; out=apps/web/.output; test -f "$out/server/index.mjs"; \
     hits=$(find "$out" \( -ipath '*node-forge*' -o -ipath '*listhen*' \
       -o -ipath '*/node_modules/braces*' -o -ipath '*/node_modules/micromatch*' \
-      -o -ipath '*/node_modules/fast-glob*' -o -ipath '*/node_modules/globby*' \)); \
+      -o -ipath '*/node_modules/fast-glob*' -o -ipath '*/node_modules/globby*' \
+      -o -ipath '*/node_modules/tar' -o -ipath '*/node_modules/tar/*' \
+      -o -ipath '*/node_modules/@mapbox/node-pre-gyp*' \)); \
     if [ -n "$hits" ]; then printf '%s\n' "$hits"; exit 1; fi; \
-    rc=0; hits=$(grep -rliE 'node-forge|listhen|micromatch|fast-glob|globby' "$out") || rc=$?; [ "$rc" -le 1 ]; \
+    rc=0; hits=$(grep -rliE 'node-forge|listhen|micromatch|fast-glob|globby|node-pre-gyp|TAR_ENTRY_INVALID' "$out") || rc=$?; [ "$rc" -le 1 ]; \
     hits=$(printf '%s\n' "$hits" | grep -v '/package\.json$' || true); \
     if [ -n "$hits" ]; then printf '%s\n' "$hits"; exit 1; fi
 
