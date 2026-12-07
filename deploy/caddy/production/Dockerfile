@@ -20,7 +20,8 @@ COPY deploy/caddy/production/maintenance.html /maintenance.html
 RUN bash /maintenance-render.sh /maintenance.html >/maintenance.generated.caddy
 
 FROM docker.io/library/alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
-RUN apk add --no-cache ca-certificates mailcap \
+RUN apk upgrade --no-cache \
+    && apk add --no-cache ca-certificates mailcap \
     && addgroup -S -g 10001 caddy \
     && adduser -S -D -H -u 10001 -G caddy -h /data -s /sbin/nologin caddy \
     && mkdir -p /config/caddy /data/caddy /etc/caddy /run/caddy /var/log/caddy/waf /var/log/caddy/crowdsec \
