@@ -259,16 +259,18 @@ for (const file of hosted.filter((path) => path.startsWith(".github/workflows/")
     }
   }
 }
-const cachePin = "55cc8345863c7cc4c66a329aec7e433d2d1c52a9";
+const fixturePin = "a".repeat(40);
 const tools = [
   { name: "caddy", version: "2.11.9", hash: "sha512", digest: "0e85544340290a16ce4bfb76fe7d65e9de1bf3a6e67f5ccfff30b30d27ea4c73e078077b7bf3e58ae60b6b12e44327705287059c775bca5782e8ee85ea7edd75", archive: "caddy.tar.gz", packaged: "caddy_2.11.9_linux_amd64.tar.gz", binary: "caddy", extract: "tar -xzf" },
   { name: "opentofu", version: "1.12.6", hash: "sha256", digest: "5dc43da4f750f33873dc25e94587128709e819e544b7be9016b255316153c3a8", archive: "tofu.zip", packaged: "tofu_1.12.6_linux_amd64.zip", binary: "tofu", extract: "unzip -q" },
 ];
 function checkInstaller(action, tool) {
   const list = action.runs.steps;
-  const restore = list.find((step) => step.uses === `actions/cache/restore@${cachePin}`);
-  const save = list.find((step) => step.uses === `actions/cache/save@${cachePin}`);
+  const restore = list.find((step) => step.uses?.startsWith("actions/cache/restore@"));
+  const save = list.find((step) => step.uses?.startsWith("actions/cache/save@"));
   assert.ok(restore && save, `${tool.name}: separate cache restore and save`);
+  for (const step of [restore, save]) assert.match(step.uses, /^actions\/cache\/(restore|save)@[a-f0-9]{40}$/, `${tool.name}: cache action needs a full commit pin`);
+  assert.equal(restore.uses.split("@")[1], save.uses.split("@")[1], `${tool.name}: cache restore and save share one pin`);
   assert.equal(restore.with.path, `\${{ runner.temp }}/${tool.archive}`);
   assert.ok(restore.with.key.includes(tool.version) && restore.with.key.includes(tool.digest), `${tool.name}: version and digest cache key`);
   assert.equal(restore.with["restore-keys"], undefined, `${tool.name}: exact archive cache only`);
@@ -438,7 +440,7 @@ function checkPackagedInstaller(action) {
 const golangciAction = load(".github/actions/install-golangci-lint/action.yml");
 const golangciInstall = checkPackagedInstaller(golangciAction);
 for (const mutate of [
-  (a) => { a.runs.steps.unshift({ uses: `actions/cache/restore@${cachePin}`, with: { path: "${{ runner.temp }}/golangci-lint.tar.gz", key: golangci.digest } }); },
+  (a) => { a.runs.steps.unshift({ uses: `actions/cache/restore@${fixturePin}`, with: { path: "${{ runner.temp }}/golangci-lint.tar.gz", key: golangci.digest } }); },
   (a) => { a.runs.steps[0].if = "${{ false }}"; },
   (a) => { a.runs.steps[0].run = a.runs.steps[0].run.replace("sha256sum -c -", "true"); },
   (a) => { a.runs.steps[0].run += `curl -fsSL -o "$RUNNER_TEMP/ci-tools/${golangci.packaged}" https://github.com/golangci/golangci-lint/releases/download/v${golangci.version}/${golangci.packaged}\n`; },

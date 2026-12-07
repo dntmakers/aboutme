@@ -420,7 +420,7 @@ done
 [[ $failures == 0 ]] || fail "$failures publication bypasses"
 
 expected_prefix=$(cat <<'YAML'
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@FULL_COMMIT_PIN
         with:
           repository: ${{ github.repository }}
           ref: refs/heads/main
@@ -439,7 +439,8 @@ YAML
 )
 for job in eligibility $write_jobs; do
   body=$(job_body "$job")
-  prefix=$(awk '/^    steps:$/ { found=1; next } found { print; if (/^        run: /) exit }' <<<"$body")
+  prefix=$(awk '/^    steps:$/ { found=1; next } found { print; if (/^        run: /) exit }' <<<"$body" |
+    sed -E 's|^(      - uses: actions/checkout)@[0-9a-f]{40} # v[0-9]+\.[0-9]+\.[0-9]+[^ ]*$|\1@FULL_COMMIT_PIN|')
   [[ $prefix == "$expected_prefix" ]] || fail "$job does not start with the trusted main gate"
   grep -Eq '^      actions: read$' <<<"$body" || fail "$job cannot refresh CI evidence"
 done
