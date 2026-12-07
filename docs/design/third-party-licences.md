@@ -96,10 +96,12 @@ first-party AGPL entry and the base layers below sit outside this list.
 
 ## Base layers and the corresponding source
 
-The runtime images build on unmodified upstream images pulled by digest: the
-official Node.js Alpine image for web, Alpine for caddy, Ubuntu for the server,
-and none for the observer. Those layers include GPL and LGPL software, such as
-BusyBox on Alpine and GNU packages on Ubuntu, some under GPLv3.
+The runtime images build on upstream images pulled by digest: the official
+Node.js Alpine image for web, Alpine for caddy, Ubuntu for the server, and none
+for the observer. The web and caddy runtime stages run `apk upgrade` first, so a
+release carries Alpine's security fixes before Docker Hub rebuilds the base.
+Those layers include GPL and LGPL software, such as BusyBox on Alpine and GNU
+packages on Ubuntu, some under GPLv3.
 
 Images carry only what they run. The server's runtime stage moves from the
 Playwright image, which also carries Firefox, WebKit, FFmpeg, a headless shell,
@@ -158,8 +160,9 @@ uploads to every release.
 A base package whose installed files lack its required notice, such as musl,
 whose package ships only its libraries, gets the notice from
 `third_party/licences/base/`, committed per base image digest. The build fails
-when the package list of a pinned base image no longer matches its committed
-inventory, so a digest change brings a reviewed notice update.
+when the package list of a pinned base image, read before the `apk upgrade`
+step, no longer matches its committed inventory, so a digest change brings a
+reviewed notice update.
 
 ## Checks
 

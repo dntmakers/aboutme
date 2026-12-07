@@ -20,7 +20,8 @@ COPY deploy/caddy/production/maintenance.html /maintenance.html
 RUN bash /maintenance-render.sh /maintenance.html >/maintenance.generated.caddy
 
 FROM docker.io/library/alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
-RUN apk add --no-cache ca-certificates mailcap \
+RUN apk upgrade --no-cache \
+    && apk add --no-cache ca-certificates mailcap \
     && addgroup -S -g 10001 caddy \
     && adduser -S -D -H -u 10001 -G caddy -h /data -s /sbin/nologin caddy \
     && mkdir -p /config/caddy /data/caddy /etc/caddy /run/caddy /var/log/caddy/waf /var/log/caddy/crowdsec \
@@ -35,8 +36,6 @@ COPY deploy/caddy/production/edges/ /etc/caddy/edges/
 COPY deploy/caddy/production/coraza/ /etc/caddy/coraza/
 COPY --from=render /routes.caddy /etc/caddy/routes.caddy
 COPY --from=render /maintenance.generated.caddy /etc/caddy/maintenance.generated.caddy
-# file_server's root holds nothing but this one file: no other config or
-# secret material sits under it for a path rewrite to ever reach.
 COPY deploy/caddy/production/maintenance.html /etc/caddy/maintenance-site/maintenance.html
 COPY --chmod=0755 deploy/caddy/production/entrypoint.sh /usr/local/bin/aboutme-caddy
 USER 10001:10001

@@ -38,7 +38,8 @@ FROM docker.io/library/node:24.22.2-alpine3.24@sha256:8a32c8cf649a49915a66e81e7a
 
 WORKDIR /app
 
-RUN addgroup -S aboutme && adduser -S aboutme -G aboutme \
+RUN apk upgrade --no-cache \
+    && addgroup -S aboutme && adduser -S aboutme -G aboutme \
     && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /opt/yarn-v* \
     && rm -f /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
         /usr/local/bin/yarn /usr/local/bin/yarnpkg \
