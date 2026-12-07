@@ -17,7 +17,7 @@
   },
   "dependencies": {
     "@aboutme/schema": "workspace:*",
-    "@lucide/vue": "1.87.0",
+    "@lucide/vue": "1.88.0",
     "@nuxt/nitro-server": "4.7.1",
     "@pinia/nuxt": "1.0.3",
     "@vue/compiler-dom": "3.5.47",
