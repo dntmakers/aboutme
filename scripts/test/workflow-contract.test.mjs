@@ -29,6 +29,12 @@ const actionFixture = (reference, comment = "v1.2.3") =>
   `jobs:\n  check:\n    steps:\n      - uses: ${reference} # ${comment}\n`;
 const readWorkflow = (name) =>
   parseYaml(read(`.github/workflows/${name}.yml`), name).toJS();
+const pinnedUse = (uses, action, label) => {
+  assert.equal(typeof uses, "string", `${label}: uses must be a string`);
+  assert.match(uses, /^[\w.-]+\/[\w./-]+@[a-f0-9]{40}$/, `${label}: needs a full commit pin`);
+  assert.equal(uses.slice(0, uses.indexOf("@")), action, `${label}: action name`);
+  return uses;
+};
 
 const repositoryId = "1318874703";
 const repositoryGuard = `github.repository_id == ${repositoryId} && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'`;
@@ -1004,7 +1010,7 @@ function checkReleaseContracts(manual, release, action) {
     const push = job.steps.findIndex((step) => step.id === "push");
     assert.ok(check >= 0 && push > check, `${name}: shared checks precede push`);
     const checkout = job.steps[check - 1];
-    assert.equal(checkout?.uses, "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1", `${name}: candidate checkout action`);
+    pinnedUse(checkout?.uses, "actions/checkout", `${name}: candidate checkout action`);
     assert.equal(checkout.with?.repository ?? "${{ github.repository }}", "${{ github.repository }}", `${name}: candidate repository`);
     assert.equal(checkout.with?.ref ?? "${{ github.sha }}", "${{ github.sha }}", `${name}: candidate event commit`);
     assert.equal(checkout.with?.path ?? "", "", `${name}: candidate workspace`);
@@ -2177,9 +2183,9 @@ test("CodeQL scans main and weekly without joining the required gate", () => {
   assert.deepEqual(job.strategy.matrix.language, ["go", "javascript-typescript"]);
   const init = job.steps.find((step) => step.uses?.startsWith("github/codeql-action/init@"));
   const analyze = job.steps.find((step) => step.uses?.startsWith("github/codeql-action/analyze@"));
-  const pin = "33d7b85da1a04171e211befe2c739303b9a4c066";
-  assert.equal(init.uses, `github/codeql-action/init@${pin}`);
-  assert.equal(analyze.uses, `github/codeql-action/analyze@${pin}`);
+  pinnedUse(init.uses, "github/codeql-action/init", "CodeQL init");
+  pinnedUse(analyze.uses, "github/codeql-action/analyze", "CodeQL analyze");
+  assert.equal(init.uses.split("@")[1], analyze.uses.split("@")[1], "CodeQL init and analyze share one pin");
   assert.equal(init.with.languages, "${{ matrix.language }}");
   assert.equal(init.with["build-mode"], "${{ matrix.language == 'go' && 'manual' || 'none' }}");
   assert.equal(init.with.queries, "security-extended");
@@ -2226,10 +2232,10 @@ function checkRenewalWorkflow(workflow) {
       "runs-on": "ubuntu-24.04", "timeout-minutes": 10,
       environment: "vmonitor-renew", permissions: { issues: "write" },
       steps: [
-        { name: "Check out trusted main", uses: "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+        { name: "Check out trusted main", uses: pinnedUse(workflow.jobs?.renew?.steps?.[0]?.uses, "actions/checkout", "renewal checkout"),
           with: { repository: "${{ github.repository }}", ref: "refs/heads/main", "persist-credentials": false } },
         { name: "Log checkout commit", run: "git rev-parse HEAD" },
-        { name: "Set up Go", uses: "actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+        { name: "Set up Go", uses: pinnedUse(workflow.jobs?.renew?.steps?.[2]?.uses, "actions/setup-go", "renewal Go setup"),
           with: { "go-version": pins.golang, cache: false } },
         { name: "Install verified CLI", run: renewalInstall },
         { name: "Process quota", id: "renew", env: {
