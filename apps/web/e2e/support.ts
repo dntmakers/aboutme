@@ -325,12 +325,13 @@ export function filterSheetContract(
 
 // Nuxt 4.7 (nuxt/nuxt#36760) yields on rAF and setTimeout before SSR mount.
 export async function hydratePausedPage(page: Page): Promise<number> {
-  const needsFrame = await page.evaluate(() => {
+  const initial = await page.evaluate(() => {
     const root = document.getElementById('__nuxt') as (HTMLElement & {
       __vue_app__?: unknown;
     }) | null;
-    if (root?.__vue_app__ !== undefined) return false;
-    if (performance.getEntriesByType('paint').length > 0) return false;
+    if (root?.__vue_app__ !== undefined) {
+      return { mounted: true, painted: false };
+    }
     const probe = window as Window & { __nuxtHydrationReady?: boolean };
     probe.__nuxtHydrationReady = false;
     requestAnimationFrame(() => {
@@ -338,32 +339,36 @@ export async function hydratePausedPage(page: Page): Promise<number> {
         probe.__nuxtHydrationReady = true;
       });
     });
-    return true;
+    return {
+      mounted: false,
+      painted: performance.getEntriesByType('paint').length > 0,
+    };
   });
-  if (needsFrame) {
-    let ready = false;
-    for (let step = 0; step < 100 && !ready; step += 1) {
-      await page.clock.runFor(1);
-      ready = await page.evaluate(() => Boolean(
-        (window as Window & {
-          __nuxtHydrationReady?: boolean;
-        }).__nuxtHydrationReady,
-      ));
-    }
-    if (!ready) {
+  if (initial.mounted) return page.evaluate(() => Date.now());
+
+  const zeroOnlyUntil = initial.painted ? Date.now() + 500 : 0;
+  let fakeMs = 0;
+  await expect.poll(async () => {
+    await page.clock.runFor(0);
+    const state = await page.evaluate(() => ({
+      mounted: Boolean((document.getElementById('__nuxt') as (HTMLElement & {
+        __vue_app__?: unknown;
+      }) | null)?.__vue_app__),
+      probeReady: Boolean((window as Window & {
+        __nuxtHydrationReady?: boolean;
+      }).__nuxtHydrationReady),
+    }));
+    if (state.mounted) return true;
+    if (state.probeReady || Date.now() < zeroOnlyUntil) return false;
+    if (fakeMs >= 100) {
       throw new Error(
         'Paused clock did not fire an animation frame within 100 ms.',
       );
     }
-  }
-  await expect.poll(async () => {
-    await page.clock.runFor(0);
-    return page.evaluate(() => Boolean(
-      (document.getElementById('__nuxt') as HTMLElement & {
-        __vue_app__?: unknown;
-      } | null)?.__vue_app__,
-    ));
-  }).toBe(true);
+    fakeMs += 1;
+    await page.clock.runFor(1);
+    return false;
+  }, { intervals: [10] }).toBe(true);
   return page.evaluate(() => Date.now());
 }
 
