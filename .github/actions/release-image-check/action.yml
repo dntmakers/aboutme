@@ -28,6 +28,8 @@ runs:
     - name: Smoke-test release image
       id: smoke-test-release-image
       shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
       run: |
         [ "$(docker inspect --format '{{.Os}}/{{.Architecture}}' "$IMAGE")" = "linux/$ARCH" ]
         case "$NAME" in
@@ -44,10 +46,26 @@ runs:
             ;;
           web)
             docker run -d --name smoke -e HOST=0.0.0.0 -e PORT=3000 -p 127.0.0.1:3000:3000 "$IMAGE"
+            ready=0
             for _ in $(seq 1 30); do
-              curl -fsS -o /dev/null http://127.0.0.1:3000/ && exit 0
+              if curl -fsS -o /dev/null http://127.0.0.1:3000/; then
+                ready=1
+                break
+              fi
               sleep 1
             done
+            if [ "$ready" = 1 ]; then
+              body=$(mktemp)
+              status=$(curl -sS -o "$body" -w '%{http_code}' \
+                -X POST -H 'Content-Type: application/json; charset=utf-8' \
+                --data-binary "@$ACTION_PATH/web-readiness-payload.json" \
+                http://127.0.0.1:3000/internal-render/public || true)
+              if [ "$status" = 200 ] && grep -Fq 'Readiness Probe' "$body"; then
+                rm -f "$body"
+                exit 0
+              fi
+              rm -f "$body"
+            fi
             docker logs smoke
             exit 1
             ;;
