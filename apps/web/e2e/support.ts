@@ -323,4 +323,20 @@ export function filterSheetContract(
   };
 }
 
+// Nuxt 4.7 (nuxt/nuxt#36760) yields on rAF and setTimeout before SSR mount.
+export async function hydratePausedPage(page: Page): Promise<number> {
+  await expect.poll(async () => {
+    await page.clock.runFor(0);
+    const hydrated = await page.evaluate(() => Boolean(
+      (document.getElementById('__nuxt') as HTMLElement & {
+        __vue_app__?: unknown;
+      } | null)?.__vue_app__,
+    ));
+    if (hydrated) return true;
+    await page.clock.runFor(16);
+    return false;
+  }).toBe(true);
+  return page.evaluate(() => Date.now());
+}
+
 export { expectRendererPageMembership } from './renderer-membership';

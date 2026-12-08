@@ -4,6 +4,7 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {
   applyStyleMutation, mutateAttribute, mutationTest, proveMutation,
 } from './style-mutation';
+import { hydratePausedPage } from './support';
 import {
   BAND, BAR, CLIPPING, darkDesk, DESK, expectContinuous, expectedScale,
   expectNoClipping, expectPageIndex, expectPager, expectPagesAria,
@@ -83,6 +84,7 @@ async function openStaged(
   await openPublicPages(page, {
     template: 'classic-serif', lng: 'en', width, height, settle: false,
   });
+  await hydratePausedPage(page);
   await expect(page.locator(
     '.public-pages[data-state="staging"] .paged-resume'
     + '[data-pagination-settled="true"]',
@@ -95,6 +97,7 @@ async function openTimedOut(page: Page): Promise<void> {
   await openPublicPages(page, {
     template: 'classic-serif', lng: 'en', width: 1440, settle: false,
   });
+  await hydratePausedPage(page);
   await expectPagesState(page, 'staging');
   await expectStaging(page);
   await page.clock.runFor(3_000);

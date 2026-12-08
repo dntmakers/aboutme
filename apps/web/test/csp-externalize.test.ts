@@ -1,9 +1,13 @@
 // @vitest-environment node
 
 import { Buffer } from 'node:buffer';
+import { renderDevBadge } from 'nuxt/internal/dev-error';
 import { describe, expect, it } from 'vitest';
 
-import { externalizeNuxtBootstrap } from '../server/utils/cspExternalize';
+import {
+  externalizeNuxtBootstrap,
+  stripNuxtDevErrorBadge,
+} from '../server/utils/cspExternalize';
 
 describe('Nuxt CSP bootstrap externalizer', () => {
   it('moves executable config and payload bytes out of inline scripts', () => {
@@ -32,4 +36,22 @@ describe('Nuxt CSP bootstrap externalizer', () => {
       '<script>window.__NUXT__={};window.__NUXT__.config={}</script>',
     )).toThrow('Nuxt bootstrap must contain config and payload together.');
   });
+
+  it('strips the Nuxt dev error badge inline script and badge loader',
+    async () => {
+      const badge = await renderDevBadge({
+        cwd: '/app',
+        channel: '/__nuxt_error',
+      });
+      expect(badge).toContain('<script>window.__NUXT_DEV_ERROR__=');
+      expect(badge).toContain('/badge.js');
+
+      const head = [
+        '<script src="/theme-bootstrap.js"></script>',
+        badge,
+      ];
+      expect(stripNuxtDevErrorBadge(head)).toEqual([
+        '<script src="/theme-bootstrap.js"></script>',
+      ]);
+    });
 });

@@ -11,6 +11,21 @@ const PAYLOAD_PATTERN
     '(?=[^>]*\\bid="__NUXT_DATA__")',
     '([^>]*)>([\\s\\S]*?)<\\/script>',
   ].join(''), 'g');
+const DEV_BADGE_PATTERN
+  = new RegExp([
+    '<script(?:\\s+nonce="[^"]*")?>window\\.__NUXT_DEV_ERROR__=',
+    '[\\s\\S]*?<\\/script>',
+    '(?:<script\\s+type="application\\/json"(?:\\s+nonce="[^"]*")?>',
+    '[\\s\\S]*?<\\/script>\\n?',
+    '<script\\s+defer(?:\\s+nonce="[^"]*")?\\s+src="[^"]*\\/badge\\.js',
+    '[^"]*"><\\/script>)?',
+  ].join(''), 'g');
+
+export function stripNuxtDevErrorBadge(head: readonly string[]): string[] {
+  return head
+    .map((chunk) => chunk.replace(DEV_BADGE_PATTERN, '').trim())
+    .filter((chunk) => chunk.length > 0);
+}
 
 const encoded = (value: string): string =>
   Buffer.from(value, 'utf8').toString('base64');
