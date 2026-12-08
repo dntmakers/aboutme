@@ -1,6 +1,14 @@
-import { externalizeNuxtBootstrap } from '../utils/cspExternalize';
+import {
+  externalizeNuxtBootstrap,
+  stripNuxtDevErrorBadge,
+} from '../utils/cspExternalize';
 
 export default defineNitroPlugin((nitro) => {
+  if (import.meta.dev) {
+    nitro.hooks.hook('render:html', (html) => {
+      html.head = stripNuxtDevErrorBadge(html.head);
+    });
+  }
   nitro.hooks.hook('render:response', (response, context) => {
     if (typeof response.body !== 'string') return;
     const runtimeConfig = useRuntimeConfig(context.event);

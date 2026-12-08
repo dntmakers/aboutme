@@ -11,6 +11,34 @@ const PAYLOAD_PATTERN
     '(?=[^>]*\\bid="__NUXT_DATA__")',
     '([^>]*)>([\\s\\S]*?)<\\/script>',
   ].join(''), 'g');
+const SCRIPT_BODY = '(?:(?!<\\/script>)[\\s\\S])*';
+const DEV_BADGE_PATTERN
+  = new RegExp([
+    '<script(?:\\s+nonce="[^"]*")?>window\\.__NUXT_DEV_ERROR__=',
+    `${SCRIPT_BODY}<\\/script>`,
+    '<script(?=[^>]*\\btype="application\\/json")',
+    '(?:\\s+(?:type="application\\/json"|nonce="[^"]*"))+>',
+    `${SCRIPT_BODY}<\\/script>\\n?`,
+    '<script(?=[^>]*\\bdefer\\b)(?=[^>]*\\bsrc="[^"]*\\/badge\\.js[^"]*")',
+    '(?:\\s+(?:defer|nonce="[^"]*"|src="[^"]*\\/badge\\.js[^"]*"))+>',
+    '<\\/script>',
+  ].join(''), 'g');
+const DEV_BADGE_LEFTOVER_PATTERN
+  = /window\.__NUXT_DEV_ERROR__=|<script\b[^>]*\bsrc="[^"]*\/badge\.js[^"]*"/;
+
+export function stripNuxtDevErrorBadge(head: readonly string[]): string[] {
+  const result: string[] = [];
+  for (const chunk of head) {
+    const cleaned = chunk.replace(DEV_BADGE_PATTERN, '').trim();
+    if (DEV_BADGE_LEFTOVER_PATTERN.test(cleaned)) {
+      throw new Error(
+        'Nuxt dev error badge markup did not match expected format.',
+      );
+    }
+    if (cleaned.length > 0) result.push(cleaned);
+  }
+  return result;
+}
 
 const encoded = (value: string): string =>
   Buffer.from(value, 'utf8').toString('base64');

@@ -10,7 +10,7 @@ hookable nuxt
 klona
 nostics
 object-identity
-ofetch
+ofetch nuxt
 ohash
 ufo
 unhead

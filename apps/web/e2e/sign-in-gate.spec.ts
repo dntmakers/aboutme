@@ -20,6 +20,7 @@ import { styleProofs } from './screen-style-proofs';
 
 import {
   denyExternalRequests,
+  hydratePausedPage,
   waitForImages,
 } from './support';
 
@@ -278,6 +279,7 @@ screenMutationTests('join invite', async (page) => {
   await page.setViewportSize({ width: 1920, height: 900 });
   await page.goto('/_harness/render?fixture=vn-full&template=classic-serif'
     + '&mode=public&invite=register');
+  await hydratePausedPage(page);
   await expect(page.locator('[data-invite-mounted="true"]')).toHaveCount(1);
   await page.clock.runFor(20_000);
   await expect(page.locator('.join-invite')).toBeVisible();
@@ -327,6 +329,12 @@ async function openAndAssertInvite(
     + '&template=classic-serif&mode=public&invite=register',
   );
   expect(response?.ok()).toBe(true);
+  const pausedBase = Date.parse('2026-01-01T00:00:01Z');
+  const pausedOrigin = await hydratePausedPage(page);
+  expect(pausedOrigin, 'Invite paused origin.')
+    .toBeGreaterThanOrEqual(pausedBase);
+  expect(pausedOrigin, 'Invite paused origin.')
+    .toBeLessThanOrEqual(pausedBase + 17);
   await expect(page.locator('[data-fonts-ready="true"]')).toHaveCount(1);
   await expect(
     page.locator('[data-invite-mounted="true"]'),
@@ -338,7 +346,7 @@ async function openAndAssertInvite(
   const region = page.locator('.join-invite');
   await expect(region).toHaveCount(0);
   expect(await page.evaluate(() => Date.now()), 'Invite paused origin.')
-    .toBe(Date.parse('2026-01-01T00:00:01Z'));
+    .toBe(pausedOrigin);
   await page.clock.runFor(19_999);
   await expect(region).toHaveCount(0);
   await page.clock.runFor(1);

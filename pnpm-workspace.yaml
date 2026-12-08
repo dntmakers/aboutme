@@ -16,7 +16,7 @@ virtualStoreType: project
 virtualStoreDir: node_modules/.pnpm
 
 patchedDependencies:
-  vue-router@5.5.1: apps/web/patches/vue-router@5.5.1.patch
+  vue-router@5.6.1: apps/web/patches/vue-router@5.6.1.patch
 
 overrides:
   zod: ^4.6.6

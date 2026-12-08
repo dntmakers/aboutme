@@ -237,7 +237,10 @@ is the only page that starts one: a module worker that runs pdf.js
 
 `script-src` never carries `'unsafe-inline'` on either policy: Nuxt's own
 hydration payload is externalized into a same-origin script file for every
-response. The homepage and template pages each render their JSON-LD as a
+response. Under `nuxt dev`, Nuxt adds an inline error-badge script to the head
+(<https://github.com/nuxt/nuxt/pull/36918>); a development-only render hook
+removes it, so development pages keep the same policy and the badge does not
+load. The homepage and template pages each render their JSON-LD as a
 `<script type="application/ld+json">` block. Per the HTML spec, a script with
 that type is a data block the browser never executes
 (<https://html.spec.whatwg.org/multipage/scripting.html#data-block>), so
