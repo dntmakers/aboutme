@@ -46,6 +46,8 @@ runs:
             ;;
           web)
             docker run -d --name smoke -e HOST=0.0.0.0 -e PORT=3000 -p 127.0.0.1:3000:3000 "$IMAGE"
+            body=""
+            trap '[ -z "$body" ] || rm -f "$body"; docker rm -f smoke >/dev/null 2>&1 || true' EXIT
             ready=0
             for _ in $(seq 1 30); do
               if curl -fsS -o /dev/null http://127.0.0.1:3000/; then
@@ -54,6 +56,7 @@ runs:
               fi
               sleep 1
             done
+            status=""
             if [ "$ready" = 1 ]; then
               body=$(mktemp)
               status=$(curl -sS -o "$body" -w '%{http_code}' \
@@ -61,11 +64,10 @@ runs:
                 --data-binary "@$ACTION_PATH/web-readiness-payload.json" \
                 http://127.0.0.1:3000/internal-render/public || true)
               if [ "$status" = 200 ] && grep -Fq 'Readiness Probe' "$body"; then
-                rm -f "$body"
                 exit 0
               fi
-              rm -f "$body"
             fi
+            printf 'web smoke failed (ready=%s, status=%s)\n' "$ready" "${status:-none}" >&2
             docker logs smoke
             exit 1
             ;;

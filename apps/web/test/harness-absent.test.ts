@@ -205,7 +205,15 @@ describe('build-only renderer harness', () => {
         ),
       ),
     ).toBe(false);
-    expect(readFileSync(workerPath, 'utf8')).not.toContain('js-scheme-bare');
+    const publicWorkerSource = readFileSync(workerPath, 'utf8');
+    expect(publicWorkerSource).not.toContain('js-scheme-bare');
+    expect(publicWorkerSource.toLowerCase()).not.toContain('dompurify');
+    expect(publicWorkerSource.toLowerCase()).not.toContain(
+      'nested-script-tag-stripping-bypass',
+    );
+    expect(
+      readFileSync(printWorkerPath, 'utf8').toLowerCase(),
+    ).not.toContain('dompurify');
     expect(readFileSync(hydrationPath, 'utf8')).not.toContain('js-scheme-bare');
   });
 
@@ -216,11 +224,11 @@ describe('build-only renderer harness', () => {
       const isolatedDir = mkdtempSync(
         join(tmpdir(), 'aboutme-isolated-workers-'),
       );
-      const isolatedPublic = join(isolatedDir, 'public-render.mjs');
-      const isolatedPrint = join(isolatedDir, 'print.mjs');
-      copyFileSync(workerPath, isolatedPublic);
-      copyFileSync(printWorkerPath, isolatedPrint);
       try {
+        const isolatedPublic = join(isolatedDir, 'public-render.mjs');
+        const isolatedPrint = join(isolatedDir, 'print.mjs');
+        copyFileSync(workerPath, isolatedPublic);
+        copyFileSync(printWorkerPath, isolatedPrint);
         chdir(isolatedDir);
         const first = await renderWorker(isolatedPublic, renderRequest);
         const second = await renderWorker(isolatedPublic, renderRequest);

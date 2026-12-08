@@ -18,6 +18,10 @@ import {
   publicScriptVersion,
   publicStyleVersion,
 } from './server/utils/print/assets';
+import {
+  WORKER_ALLOWED_PACKAGES,
+  workerDependencyGuardPlugin,
+} from './server/utils/workerDependencyGuard';
 
 const harnessEnabled = process.env.NUXT_HARNESS === '1';
 const isolatedBuildTest = process.env.NUXT_BUILD_TEST === '1';
@@ -70,7 +74,14 @@ const buildPublicRenderWorker = async (
       '__ABOUTME_PUBLIC_STYLE_VERSION__': JSON.stringify(styleVersion),
       '__ABOUTME_PUBLIC_SCRIPT_VERSION__': JSON.stringify(scriptVersion),
     },
-    plugins: [publicRenderSanitizerPlugin(), vue()],
+    plugins: [
+      publicRenderSanitizerPlugin(),
+      vue(),
+      workerDependencyGuardPlugin(
+        'public-render worker',
+        WORKER_ALLOWED_PACKAGES,
+      ),
+    ],
     resolve: {
       alias: {
         '#public-render-validator': publicResumeValidator,
