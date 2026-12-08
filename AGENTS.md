@@ -73,7 +73,7 @@ This file holds the rules every agent needs on every task. Topic files in `instr
 
 ## AI agent definitions
 
-The owner talks to the primary agent, the manager, which runs on Claude Code's default prompt with `CLAUDE.md`. It plans, briefs, verifies each worker itself, runs bounded local checks, and owns documentation, design and ADR decisions, Git, tags, deploys, and the answer to the owner. GPT Sol drafts designs, GPT Astra reviews them, GPT Terra implements, troubleshoots, and runs QA, and GPT Sol reviews code; [workflow](instructions/workflow.md#models-and-ownership) owns dispatch, routing, and the Claude stand-ins. No model reviews its own work, and Astra and Fable never write code. Workers take one bounded brief and report to the primary.
+The owner talks to the primary agent, the manager, which runs on Claude Code's default prompt with `CLAUDE.md`. It plans, briefs, verifies each worker itself, runs bounded local checks, and owns documentation, design and ADR decisions, Git, tags, deploys, and the answer to the owner. GPT Sol drafts designs, Carbon reviews them, GPT Terra implements, troubleshoots, and runs QA, and GPT Sol reviews code; [workflow](instructions/workflow.md#models-and-ownership) owns dispatch, routing, the fallbacks, and the Claude stand-ins. No model reviews its own work, and Carbon, Astra, and Fable never write code. Workers take one bounded brief and report to the primary.
 
 The primary assigns a lane and exact owned paths to each implementer brief. Design drafts belong to the designer and decisions to the primary; QA owns proofs, display evidence, release checks, and persona dogfooding, never product fixes.
 
