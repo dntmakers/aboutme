@@ -109,8 +109,8 @@ func TestReadinessRenderRequestMatchesReleaseSmokePayload(t *testing.T) {
 		}
 		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"text/html; charset=utf-8"}}, Body: io.NopCloser(bytes.NewBufferString("<!doctype html>"))}, nil
 	})})
-	if err := renderer.Probe(context.Background(), readinessRenderRequest(origin)); err != nil {
-		t.Fatalf("Probe() error = %v", err)
+	if probeErr := renderer.Probe(context.Background(), readinessRenderRequest(origin)); probeErr != nil {
+		t.Fatalf("Probe() error = %v", probeErr)
 	}
 	payloadPath := filepath.Join("..", "..", "..", "..", ".github", "actions", "release-image-check", "web-readiness-payload.json")
 	fixtureBytes, err := os.ReadFile(payloadPath)
