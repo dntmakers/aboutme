@@ -3,6 +3,11 @@ import { dirname, resolve } from 'node:path';
 import vue from '@vitejs/plugin-vue';
 import { build as viteBuild } from 'vite';
 
+import {
+  WORKER_ALLOWED_PACKAGES,
+  workerDependencyGuardPlugin,
+} from '../workerDependencyGuard';
+
 const editorSanitizer = resolve('app/utils/sanitizeRichText.ts');
 const printSanitizer = resolve('server/workers/print/print-sanitize.ts');
 
@@ -25,7 +30,15 @@ export async function buildPrintWorker(
 ): Promise<void> {
   await viteBuild({
     configFile: false,
-    plugins: [printSanitizerPlugin(), vue()],
+    define: { 'process.env.NODE_ENV': JSON.stringify('production') },
+    plugins: [
+      printSanitizerPlugin(),
+      vue(),
+      workerDependencyGuardPlugin(
+        'print worker',
+        WORKER_ALLOWED_PACKAGES,
+      ),
+    ],
     resolve: {
       alias: {
         '#print-document-validator': validatorPath,
@@ -52,8 +65,8 @@ export async function buildPrintWorker(
       },
     },
     ssr: {
-      noExternal: ['vue', 'vue/server-renderer', '@lucide/vue'],
-      external: ['@aboutme/schema', '@aboutme/schema/sanitizer'],
+      noExternal: true,
+      resolve: { conditions: ['import', 'module', 'default'] },
     },
   });
 }

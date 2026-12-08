@@ -6,6 +6,9 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
+	"reflect"
 	"testing"
 
 	schema "danny.vn/aboutme/packages/schema/gen/go"
@@ -85,6 +88,44 @@ func TestReadinessRenderRequestPostsValidMinimalPublicResume(t *testing.T) {
 	customization := resume.Document.Customization
 	if customization.Font.Family != schema.Inter || customization.Font.BaseSizePx != 14 || customization.Colors.Primary != "#1a1a1a" || customization.Colors.Text != "#1a1a1a" || customization.Colors.Background != "#ffffff" || customization.Spacing.SectionGap != 16 || customization.Spacing.EntryGap != 8 || customization.Spacing.LineHeight != 1.4 || customization.Heading.Style != schema.Normal || customization.Heading.ShowRule || customization.Layout.Columns != 1 || len(customization.Layout.Sections.Main) != 1 || customization.Layout.Sections.Main[0] != "profile" || len(customization.Layout.Sections.Sidebar) != 0 || customization.SectionDisplay.Skill.Style != schema.Text || customization.SectionDisplay.Language.Style != schema.Text || customization.PageFormat != schema.A4 || customization.DateFormat != schema.MmYyyy {
 		t.Fatalf("PublicCustomization does not satisfy the closed minimal contract: %#v", customization)
+	}
+}
+
+func TestReadinessRenderRequestMatchesReleaseSmokePayload(t *testing.T) {
+	origin, err := publicresume.ParsePublicOrigin("https://aboutme.example", "production")
+	if err != nil {
+		t.Fatal(err)
+	}
+	renderOrigin, err := directrender.ParseRenderOrigin("http://127.0.0.1:20030", "development")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var actualBytes []byte
+	renderer := directrender.New(renderOrigin, &http.Client{Transport: readinessRoundTrip(func(request *http.Request) (*http.Response, error) {
+		var readErr error
+		actualBytes, readErr = io.ReadAll(request.Body)
+		if readErr != nil {
+			return nil, readErr
+		}
+		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"text/html; charset=utf-8"}}, Body: io.NopCloser(bytes.NewBufferString("<!doctype html>"))}, nil
+	})})
+	if probeErr := renderer.Probe(context.Background(), readinessRenderRequest(origin)); probeErr != nil {
+		t.Fatalf("Probe() error = %v", probeErr)
+	}
+	payloadPath := filepath.Join("..", "..", "..", "..", ".github", "actions", "release-image-check", "web-readiness-payload.json")
+	fixtureBytes, err := os.ReadFile(payloadPath)
+	if err != nil {
+		t.Fatalf("ReadFile(%q) error = %v", payloadPath, err)
+	}
+	var actual, fixture any
+	if err := json.Unmarshal(actualBytes, &actual); err != nil {
+		t.Fatalf("Unmarshal(actual) error = %v", err)
+	}
+	if err := json.Unmarshal(fixtureBytes, &fixture); err != nil {
+		t.Fatalf("Unmarshal(fixture) error = %v", err)
+	}
+	if !reflect.DeepEqual(actual, fixture) {
+		t.Fatalf("readinessRenderRequest drifted from %s:\ngot:  %#v\nwant: %#v", payloadPath, actual, fixture)
 	}
 }
 

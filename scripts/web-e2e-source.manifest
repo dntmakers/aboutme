@@ -761,6 +761,7 @@ apps/web/server/utils/public-render/project-decode.ts
 apps/web/server/utils/public-render/project-envelope.ts
 apps/web/server/utils/public-render/runner.ts
 apps/web/server/utils/public-render/worker-build.ts
+apps/web/server/utils/workerDependencyGuard.ts
 apps/web/server/workers/print/print-sanitize.ts
 apps/web/server/workers/print/render.ts
 apps/web/server/workers/print/vue-style.d.ts

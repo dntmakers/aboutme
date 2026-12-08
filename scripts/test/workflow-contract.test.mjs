@@ -798,16 +798,59 @@ printf '%s\\n' "$1" >> "$TRACE_FILE"
 if [ "$1" = scan-image ] && [ "$FAIL_STAGE" = scan ]; then exit 1; fi
 `, { mode: 0o700 });
   const stub = `
+sleep() { :; }
 timeout() {
   [ "$1" = 30 ] || return 125
   shift
   "$@"
+}
+curl() {
+  local out="" method="GET" header="" data="" url=""
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      -o) out=$2; shift 2 ;;
+      -X) method=$2; shift 2 ;;
+      -H) header=$2; shift 2 ;;
+      --data-binary) data=$2; shift 2 ;;
+      -w) shift 2 ;;
+      -*) shift ;;
+      *) url=$1; shift ;;
+    esac
+  done
+  case "$url" in
+    http://127.0.0.1:3000/)
+      printf 'curl get\\n' >> "$TRACE_FILE"
+      [ "$FAIL_STAGE" != web-get ] ;;
+    http://127.0.0.1:3000/internal-render/public)
+      [ "$method" = POST ] || return 125
+      [ "$header" = "Content-Type: application/json; charset=utf-8" ] || return 125
+      [ "$data" = "@$ACTION_PATH/web-readiness-payload.json" ] || return 125
+      [ -f "$ACTION_PATH/web-readiness-payload.json" ] || return 125
+      [ -n "$out" ] || return 125
+      printf 'curl post\\n' >> "$TRACE_FILE"
+      case "$FAIL_STAGE" in
+        web-render-status)
+          printf '<!doctype html><title>Temporarily unavailable</title>\\n' > "$out"
+          printf '500' ;;
+        web-render-body)
+          printf '<!doctype html><title>Other Page</title>\\n' > "$out"
+          printf '200' ;;
+        *)
+          printf '<!doctype html><title>Readiness Probe</title>\\n' > "$out"
+          printf '200' ;;
+      esac ;;
+    *) return 125 ;;
+  esac
 }
 docker() {
   printf 'docker %s\\n' "$1" >> "$TRACE_FILE"
   case "$1" in
     build) [ "$FAIL_STAGE" != build ] ;;
     inspect) printf 'linux/%s\\n' "$ARCH" ;;
+    logs) printf 'docker logs %s\\n' "$2" >> "$TRACE_FILE" ;;
+    rm)
+      [ "$2" = -f ] && [ "$3" = smoke ] || return 125
+      printf 'docker rm %s\\n' "$3" >> "$TRACE_FILE" ;;
     run)
       if [[ $* == *"--user 0:0"* ]]; then
         printf 'contents\\n' >> "$TRACE_FILE"
@@ -845,15 +888,20 @@ docker() {
     assert.equal(step.if, "env.NAME == 'server'", `${step.name}: supported condition`);
     return `if [[ "$NAME" == server ]]; then\n${command}\nfi`;
   }).join("\n") + '\nprintf "push\\n" >> "$TRACE_FILE"\n';
+  const actionPath = join(root, ".github/actions/release-image-check");
   try {
-    for (const name of ["caddy", "server"]) {
+    for (const name of ["caddy", "server", "web"]) {
+      const stages = name === "web"
+        ? ["none", "build", "smoke", "web-get", "web-render-status", "web-render-body", "scan"]
+        : ["none", "build", "smoke", "scan", "probe-usage", "probe-status", "probe-queue", "probe-reencrypt", "probe-output", "probe-timeout", "contents"];
       for (const arch of ["arm64", "amd64"]) {
-        for (const stage of ["none", "build", "smoke", "scan", "probe-usage", "probe-status", "probe-queue", "probe-reencrypt", "probe-output", "probe-timeout", "contents"]) {
+        for (const stage of stages) {
           rmSync(trace, { force: true });
           const result = spawnSync("bash", ["-e", "-o", "pipefail", "-c", script], {
             cwd: directory,
             env: { ...process.env, TRACE_FILE: trace, FAIL_STAGE: stage, NAME: name,
-              ARCH: arch, IMAGE: "fixture", DOCKERFILE: "fixture", REPORT_NAME: "fixture", RUNNER_TEMP: directory },
+              ARCH: arch, IMAGE: "fixture", DOCKERFILE: "fixture", REPORT_NAME: "fixture",
+              RUNNER_TEMP: directory, ACTION_PATH: actionPath },
             encoding: "utf8", timeout: 5000,
           });
           assert.ifError(result.error);
@@ -861,6 +909,23 @@ docker() {
           assert.equal(result.status, succeeds ? 0 : 1, `${name}/${arch}/${stage}: ${result.stderr}`);
           const commands = readFileSync(trace, "utf8").trim().split("\n");
           assert.equal(commands.includes("push"), succeeds, `${name}/${arch}/${stage}: publication`);
+          if (name === "web" && !["build", "smoke"].includes(stage)) {
+            assert.ok(commands.includes("docker rm smoke"), `${name}/${arch}/${stage}: smoke container removed`);
+            assert.ok(commands.includes("curl get"), `${name}/${arch}/${stage}: web GET / probe`);
+            if (stage === "web-get") {
+              assert.ok(!commands.includes("curl post"), `${name}/${arch}/${stage}: render POST skipped when GET / fails`);
+              assert.ok(commands.includes("docker logs smoke"), `${name}/${arch}/${stage}: logs printed on failure`);
+            } else {
+              assert.ok(commands.includes("curl post"), `${name}/${arch}/${stage}: web POST /internal-render/public probe`);
+              if (stage === "web-render-status") {
+                assert.ok(commands.includes("docker logs smoke"), `${name}/${arch}/${stage}: logs printed on non-200`);
+                assert.match(result.stderr, /status=500/, `${name}/${arch}/${stage}: non-200 status logged`);
+              } else if (stage === "web-render-body") {
+                assert.ok(commands.includes("docker logs smoke"), `${name}/${arch}/${stage}: logs printed on missing body text`);
+                assert.match(result.stderr, /status=200/, `${name}/${arch}/${stage}: status logged on body mismatch`);
+              }
+            }
+          }
           if (succeeds) {
             assert.ok(commands.includes("scan-image"), "scan must run");
             assert.ok(commands.includes("report"), "report must run");
@@ -1053,6 +1118,8 @@ function checkReleaseContracts(manual, release, action) {
     }
     if (step.run) assert.equal(step.shell, "bash");
   }
+  const smoke = action.runs.steps.find((step) => step.id === "smoke-test-release-image");
+  assert.equal(smoke.env.ACTION_PATH, "${{ github.action_path }}");
   const contents = action.runs.steps.find((step) => step.id === "check-server-runtime-contents");
   for (const text of serverContentsChecks) {
     assert.ok(contents.run.includes(text), `server runtime contents: ${text}`);

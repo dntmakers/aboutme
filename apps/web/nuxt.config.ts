@@ -18,6 +18,10 @@ import {
   publicScriptVersion,
   publicStyleVersion,
 } from './server/utils/print/assets';
+import {
+  WORKER_ALLOWED_PACKAGES,
+  workerDependencyGuardPlugin,
+} from './server/utils/workerDependencyGuard';
 
 const harnessEnabled = process.env.NUXT_HARNESS === '1';
 const isolatedBuildTest = process.env.NUXT_BUILD_TEST === '1';
@@ -66,10 +70,18 @@ const buildPublicRenderWorker = async (
   await viteBuild({
     configFile: false,
     define: {
-      __ABOUTME_PUBLIC_STYLE_VERSION__: JSON.stringify(styleVersion),
-      __ABOUTME_PUBLIC_SCRIPT_VERSION__: JSON.stringify(scriptVersion),
+      'process.env.NODE_ENV': JSON.stringify('production'),
+      '__ABOUTME_PUBLIC_STYLE_VERSION__': JSON.stringify(styleVersion),
+      '__ABOUTME_PUBLIC_SCRIPT_VERSION__': JSON.stringify(scriptVersion),
     },
-    plugins: [publicRenderSanitizerPlugin(), vue()],
+    plugins: [
+      publicRenderSanitizerPlugin(),
+      vue(),
+      workerDependencyGuardPlugin(
+        'public-render worker',
+        WORKER_ALLOWED_PACKAGES,
+      ),
+    ],
     resolve: {
       alias: {
         '#public-render-validator': publicResumeValidator,
@@ -91,9 +103,9 @@ const buildPublicRenderWorker = async (
       },
     },
     ssr: {
-      // @lucide/vue's inject() needs the one bundled vue instance during SSR.
-      noExternal: ['vue', 'vue/server-renderer', '@lucide/vue'],
-      external: ['@aboutme/schema', '@aboutme/schema/sanitizer'],
+      // Nitro skips dependency tracing for Rollup assets (Nitro externals).
+      noExternal: true,
+      resolve: { conditions: ['import', 'module', 'default'] },
     },
   });
 };
