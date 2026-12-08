@@ -232,3 +232,7 @@ above retains this exemption.
   author's model.
   [Workflow](../../instructions/workflow.md#models-and-ownership) owns the
   routes; records name model families, not versioned IDs.
+- 2026-12-08: The owner added the Antigravity models Carbon and Neon to the
+  routes. Carbon reviews designs first, with GPT Astra as its fallback; Neon is
+  the fallback writer for designs and implementation, and Carbon the fallback
+  code reviewer. Role agents in `.claude/agents/` load the role rules.

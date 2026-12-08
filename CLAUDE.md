@@ -3,11 +3,11 @@
 ## Claude Code specifics
 
 - The primary session is the manager on Claude Code's default prompt; its duties are in AGENTS.md "AI agent definitions". Do not set `agent` in `.claude/settings.json`: an agent body replaces the default prompt ([sub-agents](https://code.claude.com/docs/en/sub-agents.md)).
-- The owner chooses the primary session's model. Agent dispatch, model routes, stand-ins, and fallbacks are in [workflow](instructions/workflow.md#models-and-ownership); worker role rules are in [roles](instructions/roles.md).
+- The owner chooses the primary session's model. Agent dispatch, model routes, stand-ins, and fallbacks are in [workflow](instructions/workflow.md#models-and-ownership); worker role rules are in [roles](instructions/roles.md), loaded by the role agents in `.claude/agents/`.
 - When a worker stops with a question, answer it with SendMessage to the same agent instead of starting a fresh one. Put standing answers for small ambiguities in the brief.
 - Write briefs with a quoted heredoc (`<<'EOF'`) plus placeholder substitution; an unquoted heredoc expands `$(...)` and once ran an uncapped `make ci`.
 - Point workers at the reviewed design and exact source files; a brief that invites reading a whole dependency can spend the run without writing anything.
-- Keep temporary files and review reports in the scratchpad outside the repository. Findings not fixed at once become lines in `docs/plans/backlog.md`.
+- Keep temporary files and review reports in the scratchpad outside the repository; an Antigravity review bundle goes under `.dev/review/` ([workflow](instructions/workflow.md#models-and-ownership)). Findings not fixed at once become lines in `docs/plans/backlog.md`.
 
 ## Commands
 

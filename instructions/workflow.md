@@ -4,21 +4,25 @@ The primary session is the manager. It plans, briefs, verifies each worker itsel
 
 ## Models and ownership
 
-Routes (owner, 2026-11-22):
+Routes (owner, 2026-12-08). Use the first route that works, left to right:
 
-|Work|Role|GPT agent|Claude stand-in|
-|-|-|-|-|
-|Design, ADR, contract, or UI spec draft|`designer`|Sol|Opus|
-|Design review|`reviewer`|Astra|Fable|
-|Implementation, troubleshooting with its fix, and QA proofs|`implementer`|Terra|Sonnet|
-|Code review and fix confirmation, including adversarial passes|`reviewer`|Sol|Opus|
-|Searches, summaries, mechanical reading|-|-|`Explore` agent|
+|Work|Role|First|Fallback|Claude stand-in|
+|-|-|-|-|-|
+|Design, ADR, contract, or UI spec draft|`designer`|Sol|Neon|Opus|
+|Design review|`reviewer`|Carbon|Astra|Fable|
+|Implementation, troubleshooting with its fix, and QA proofs|`implementer`|Terra|Neon|Sonnet|
+|Code review and fix confirmation, including adversarial passes|`reviewer`|Sol|Carbon|Opus|
+|Searches, summaries, mechanical reading|-|-|-|`Explore` agent|
 
-The primary writes documentation and prose itself, edits every design draft, and decides. Role rules are in [roles](roles.md); each brief names the role and points the worker there. A reviewer never runs on the author's model, and Astra and Fable never write code.
+The primary writes documentation and prose itself, edits every design draft, and decides. Role rules are in [roles](roles.md); each brief names the role and points the worker there. A reviewer never runs on the author's model, and Carbon, Astra, and Fable never write code. Sol, Terra, and Astra are GPT agents; Carbon and Neon are Antigravity models.
 
-Dispatch each worker as a fresh `Agent` subagent with `subagent_type` `terra`, `sol`, or `astra` and no `model` override. These are the owner's user-level agents; each alias resolves to the newest model of its family, so plans and briefs name the family, never a model ID. The worker's first report line is its runtime model ID, which must belong to the named family. When a user-level agent cannot be dispatched, use the Codex plugin (`codex:codex-rescue` agent for work, `/codex:review` or `/codex:adversarial-review` for review) with `--model` set to the newest ID of the family; when GPT is unavailable, use the Claude stand-in with the `Agent` `model` `sonnet`, `opus`, or `fable`. Never fork for independent review: a fork inherits the parent model and context.
+Dispatch GPT and Claude workers as fresh `Agent` subagents through the role agents in `.claude/agents/`: `designer` (Sol), `implementer` (Terra), and `reviewer` (Sol). Each loads its role rules, so a brief holds only the task. For a Claude stand-in, pass `model` `sonnet`, `opus`, or `fable` to the same role agent; for Astra, use `subagent_type` `astra` and name the role in the brief. Never use Luna. Terra, Sol, and Astra are the owner's user-level agents; each alias resolves to the newest model of its family, so plans and briefs name the family, never a model ID. The worker's first report line is its runtime model ID, which must belong to the named family. When a user-level agent cannot be dispatched, use the Codex plugin (`codex:codex-rescue` agent for work, `/codex:review` or `/codex:adversarial-review` for review) with `--model` set to the newest ID of the family.
 
-These agents have every tool, so a reviewer brief forbids edits, writing commands, and Git. The reviewer gets the code or design, the authorities, the diff, and the check output, never the author's conclusions. Resume the same reviewer with SendMessage to confirm fixes, and answer a worker's question with SendMessage to the same agent instead of starting a fresh one. Subagents each work in their own worktree and never change Git state or dispatch other agents. The owner chooses the primary session's model.
+Antigravity runs through the duolane bridge (`mcp__plugin_duolane_agy__*`, available while `duolane agy serve` runs). Model IDs come from `model_options` of `agy_create_session`, never from memory; Neon and Carbon are the newest IDs of those names. A writer turn is `agy_send_message` with the Neon ID: it can edit files and its session opens in the main checkout, so the brief names the worktree by absolute path and forbids Git state changes. A review turn is `agy_send_review` with the Carbon ID. It reads only files inside the main checkout and runs no commands: put the brief, the diff, the check output, and the full text of each changed file in one bundle under the locally excluded `.dev/review/` of the main checkout, tell the reviewer that the checkout is the state before the change, and delete the bundle after the review. A review turn is not a sandbox, so the brief still forbids edits. Wait for a turn with a background `duolane agy wait` or a small `haiku` relay agent that returns the result unchanged, and continue a worker in the same Antigravity session, passing the model again on each turn. Bundles hold only what the public repository may hold: no secrets, credentials, or personal data.
+
+When a route is down or a turn fails twice, take the next column: Neon when the GPT writer fails, Carbon when Sol fails or wrote the change, Astra when the bridge or Carbon fails. When neither works, use the Claude stand-in. Never fork for independent review: a fork inherits the parent model and context.
+
+Workers have every tool their route allows, so a reviewer brief forbids edits, writing commands, and Git. The reviewer gets the code or design, the authorities, the diff, and the check output, never the author's conclusions. Resume the same reviewer to confirm fixes, and answer a worker's question in the same agent or Antigravity session instead of starting a fresh one. Subagents each work in their own worktree and never change Git state or dispatch other agents. The owner chooses the primary session's model.
 
 The owner approves product-visible choices before code starts.
 
