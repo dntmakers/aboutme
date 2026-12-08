@@ -1,11 +1,13 @@
 // @vitest-environment node
 
 import {
+  copyFileSync,
   existsSync,
   mkdtempSync,
   readFileSync,
   rmSync,
 } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
@@ -59,16 +61,20 @@ describe('print worker build', () => {
       const source = readFileSync(worker, 'utf8').toLowerCase();
       expect(source).not.toContain('dompurify');
       expect(source).not.toContain('nested-script-tag-stripping-bypass');
+      const isolatedDir = mkdtempSync(join(tmpdir(), 'aboutme-print-worker-'));
+      directories.push(isolatedDir);
+      const isolatedWorker = join(isolatedDir, 'print.mjs');
+      copyFileSync(worker, isolatedWorker);
       await expect(runPrintWorker(printEnvelope(), {
         signal: new AbortController().signal,
         deadlineMs: PRINT_WORKER_DEADLINE_MS,
-        workerUrl: new URL(`file://${worker}`),
+        workerUrl: new URL(`file://${isolatedWorker}`),
       })).resolves.toContain('data-print-document="true"');
       expect(readFileSync(css, 'utf8')).toContain('.preview-card-body');
       const card = await runPrintWorker(cardEnvelope(), {
         signal: new AbortController().signal,
         deadlineMs: PRINT_WORKER_DEADLINE_MS,
-        workerUrl: new URL(`file://${worker}`),
+        workerUrl: new URL(`file://${isolatedWorker}`),
       });
       expect(card).toContain('<body class="preview-card-print">');
       expect(card).toContain('Nguyễn Văn An');

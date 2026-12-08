@@ -25,6 +25,7 @@ export async function buildPrintWorker(
 ): Promise<void> {
   await viteBuild({
     configFile: false,
+    define: { 'process.env.NODE_ENV': JSON.stringify('production') },
     plugins: [printSanitizerPlugin(), vue()],
     resolve: {
       alias: {
@@ -52,8 +53,8 @@ export async function buildPrintWorker(
       },
     },
     ssr: {
-      noExternal: ['vue', 'vue/server-renderer', '@lucide/vue'],
-      external: ['@aboutme/schema', '@aboutme/schema/sanitizer'],
+      noExternal: true,
+      resolve: { conditions: ['import', 'module', 'default'] },
     },
   });
 }

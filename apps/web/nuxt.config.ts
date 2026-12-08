@@ -66,8 +66,9 @@ const buildPublicRenderWorker = async (
   await viteBuild({
     configFile: false,
     define: {
-      __ABOUTME_PUBLIC_STYLE_VERSION__: JSON.stringify(styleVersion),
-      __ABOUTME_PUBLIC_SCRIPT_VERSION__: JSON.stringify(scriptVersion),
+      'process.env.NODE_ENV': JSON.stringify('production'),
+      '__ABOUTME_PUBLIC_STYLE_VERSION__': JSON.stringify(styleVersion),
+      '__ABOUTME_PUBLIC_SCRIPT_VERSION__': JSON.stringify(scriptVersion),
     },
     plugins: [publicRenderSanitizerPlugin(), vue()],
     resolve: {
@@ -91,9 +92,9 @@ const buildPublicRenderWorker = async (
       },
     },
     ssr: {
-      // @lucide/vue's inject() needs the one bundled vue instance during SSR.
-      noExternal: ['vue', 'vue/server-renderer', '@lucide/vue'],
-      external: ['@aboutme/schema', '@aboutme/schema/sanitizer'],
+      // Nitro skips dependency tracing for Rollup assets (Nitro externals).
+      noExternal: true,
+      resolve: { conditions: ['import', 'module', 'default'] },
     },
   });
 };

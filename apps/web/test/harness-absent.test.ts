@@ -1,17 +1,22 @@
 // @vitest-environment node
 
 import {
+  copyFileSync,
   existsSync,
+  mkdtempSync,
   readFileSync,
   readdirSync,
   rmSync,
   statSync,
 } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { chdir, cwd } from 'node:process';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { Worker } from 'node:worker_threads';
 import { beforeAll, describe, expect, it } from 'vitest';
+
+import { printEnvelope } from './print/fixture';
 
 const webRoot = resolve(import.meta.dirname, '..');
 const nuxtBin = resolve(webRoot, 'node_modules/nuxt/bin/nuxt.mjs');
@@ -23,6 +28,10 @@ const normalTestOutputRoot = resolve(outputRoot, 'normal-test');
 const workerPath = resolve(
   normalTestOutputRoot,
   'server/workers/public-render.mjs',
+);
+const printWorkerPath = resolve(
+  normalTestOutputRoot,
+  'server/workers/print.mjs',
 );
 const hydrationPath = resolve(
   normalTestOutputRoot,
@@ -58,12 +67,15 @@ const renderRequest = {
   faviconHref: '',
 };
 
-const render = async (): Promise<{ html: string; exit: number }> =>
+const renderWorker = async (
+  path: string,
+  workerData: unknown,
+): Promise<{ html: string; exit: number }> =>
   new Promise((resolveRender, reject) => {
     let html: string | undefined;
-    const worker = new Worker(new URL(`file://${workerPath}`), {
+    const worker = new Worker(new URL(`file://${path}`), {
       execArgv: [],
-      workerData: renderRequest,
+      workerData,
     });
     worker.once('message', (message: { html?: unknown }) => {
       if (typeof message.html === 'string') html = message.html;
@@ -198,18 +210,29 @@ describe('build-only renderer harness', () => {
   });
 
   it(
-    'renders deterministic bytes and exits cleanly from another cwd',
+    'renders deterministic bytes and exits cleanly without ancestor modules',
     async () => {
       const original = cwd();
+      const isolatedDir = mkdtempSync(
+        join(tmpdir(), 'aboutme-isolated-workers-'),
+      );
+      const isolatedPublic = join(isolatedDir, 'public-render.mjs');
+      const isolatedPrint = join(isolatedDir, 'print.mjs');
+      copyFileSync(workerPath, isolatedPublic);
+      copyFileSync(printWorkerPath, isolatedPrint);
       try {
-        chdir('/tmp');
-        const first = await render();
-        const second = await render();
+        chdir(isolatedDir);
+        const first = await renderWorker(isolatedPublic, renderRequest);
+        const second = await renderWorker(isolatedPublic, renderRequest);
         expect(first).toEqual(second);
         expect(first.exit).toBe(0);
         expect(first.html).toContain('<title>Ada Lovelace — Resume</title>');
+        const printed = await renderWorker(isolatedPrint, printEnvelope());
+        expect(printed.exit).toBe(0);
+        expect(printed.html).toContain('data-print-document="true"');
       } finally {
         chdir(original);
+        rmSync(isolatedDir, { force: true, recursive: true });
       }
     },
   );
