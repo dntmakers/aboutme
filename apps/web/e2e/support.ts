@@ -325,16 +325,44 @@ export function filterSheetContract(
 
 // Nuxt 4.7 (nuxt/nuxt#36760) yields on rAF and setTimeout before SSR mount.
 export async function hydratePausedPage(page: Page): Promise<number> {
+  const needsFrame = await page.evaluate(() => {
+    const root = document.getElementById('__nuxt') as (HTMLElement & {
+      __vue_app__?: unknown;
+    }) | null;
+    if (root?.__vue_app__ !== undefined) return false;
+    if (performance.getEntriesByType('paint').length > 0) return false;
+    const probe = window as Window & { __nuxtHydrationReady?: boolean };
+    probe.__nuxtHydrationReady = false;
+    requestAnimationFrame(() => {
+      setTimeout(() => {
+        probe.__nuxtHydrationReady = true;
+      });
+    });
+    return true;
+  });
+  if (needsFrame) {
+    let ready = false;
+    for (let step = 0; step < 100 && !ready; step += 1) {
+      await page.clock.runFor(1);
+      ready = await page.evaluate(() => Boolean(
+        (window as Window & {
+          __nuxtHydrationReady?: boolean;
+        }).__nuxtHydrationReady,
+      ));
+    }
+    if (!ready) {
+      throw new Error(
+        'Paused clock did not fire an animation frame within 100 ms.',
+      );
+    }
+  }
   await expect.poll(async () => {
     await page.clock.runFor(0);
-    const hydrated = await page.evaluate(() => Boolean(
+    return page.evaluate(() => Boolean(
       (document.getElementById('__nuxt') as HTMLElement & {
         __vue_app__?: unknown;
       } | null)?.__vue_app__,
     ));
-    if (hydrated) return true;
-    await page.clock.runFor(16);
-    return false;
   }).toBe(true);
   return page.evaluate(() => Date.now());
 }

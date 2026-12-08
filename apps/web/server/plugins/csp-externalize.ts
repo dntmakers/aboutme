@@ -5,7 +5,6 @@ import {
 
 export default defineNitroPlugin((nitro) => {
   if (import.meta.dev) {
-    // Nuxt 4.7 (nuxt/nuxt#36918) injects an inline dev badge script.
     nitro.hooks.hook('render:html', (html) => {
       html.head = stripNuxtDevErrorBadge(html.head);
     });

@@ -329,7 +329,12 @@ async function openAndAssertInvite(
     + '&template=classic-serif&mode=public&invite=register',
   );
   expect(response?.ok()).toBe(true);
+  const pausedBase = Date.parse('2026-01-01T00:00:01Z');
   const pausedOrigin = await hydratePausedPage(page);
+  expect(pausedOrigin, 'Invite paused origin.')
+    .toBeGreaterThanOrEqual(pausedBase);
+  expect(pausedOrigin, 'Invite paused origin.')
+    .toBeLessThanOrEqual(pausedBase + 17);
   await expect(page.locator('[data-fonts-ready="true"]')).toHaveCount(1);
   await expect(
     page.locator('[data-invite-mounted="true"]'),

@@ -37,21 +37,59 @@ describe('Nuxt CSP bootstrap externalizer', () => {
     )).toThrow('Nuxt bootstrap must contain config and payload together.');
   });
 
-  it('strips the Nuxt dev error badge inline script and badge loader',
+  it('strips the Nuxt dev error badge with or without a nonce',
+    async () => {
+      const themeScript = '<script src="/theme-bootstrap.js"></script>';
+      const jsonLd = '<script type="application/ld+json">'
+        + '{"@context":"https://schema.org","@type":"WebSite"}</script>';
+
+      for (const nonce of [undefined, 'test-nonce-123']) {
+        const badge = await renderDevBadge({
+          cwd: '/app',
+          channel: '/__nuxt_error',
+          ...(nonce === undefined ? {} : { nonce }),
+        });
+        expect(badge).toContain('window.__NUXT_DEV_ERROR__=');
+        expect(badge).toContain('/badge.js');
+        if (nonce !== undefined) {
+          expect(badge).toContain(`nonce="${nonce}"`);
+        }
+
+        expect(stripNuxtDevErrorBadge([themeScript, badge])).toEqual([
+          themeScript,
+        ]);
+        expect(
+          stripNuxtDevErrorBadge([`${themeScript}${badge}${jsonLd}`]),
+        ).toEqual([`${themeScript}${jsonLd}`]);
+      }
+
+      const reorderedNonce = [
+        '<script nonce="n1">window.__NUXT_DEV_ERROR__={"requestId":"1"}'
+        + '</script>',
+        '<script nonce="n1" type="application/json">{"overlay":{}}</script>\n',
+        '<script nonce="n1" src="/__nuxt_error/badge.js?v=1" defer></script>',
+      ].join('');
+      expect(
+        stripNuxtDevErrorBadge([`${themeScript}${reorderedNonce}${jsonLd}`]),
+      ).toEqual([`${themeScript}${jsonLd}`]);
+    });
+
+  it('fails closed when Nuxt dev error badge loader markup does not match',
     async () => {
       const badge = await renderDevBadge({
         cwd: '/app',
         channel: '/__nuxt_error',
       });
-      expect(badge).toContain('<script>window.__NUXT_DEV_ERROR__=');
-      expect(badge).toContain('/badge.js');
+      const unexpectedLoader = badge.replace(
+        '<script defer ',
+        '<script type="module" ',
+      );
+      expect(unexpectedLoader).not.toBe(badge);
+      expect(() => stripNuxtDevErrorBadge([unexpectedLoader]))
+        .toThrow('Nuxt dev error badge');
 
-      const head = [
-        '<script src="/theme-bootstrap.js"></script>',
-        badge,
-      ];
-      expect(stripNuxtDevErrorBadge(head)).toEqual([
-        '<script src="/theme-bootstrap.js"></script>',
-      ]);
+      const inlineOnly = badge.slice(0, badge.indexOf('</script>') + 9);
+      expect(() => stripNuxtDevErrorBadge([inlineOnly]))
+        .toThrow('Nuxt dev error badge');
     });
 });
