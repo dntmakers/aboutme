@@ -6,7 +6,7 @@
   "packageManager": "pnpm@12.21.0",
   "devDependencies": {
     "@axe-core/playwright": "4.13.0",
-    "@modelcontextprotocol/sdk": "1.32.2",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "@playwright/test": "1.64.0"
   }
 }
