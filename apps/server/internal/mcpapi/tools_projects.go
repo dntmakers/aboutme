@@ -192,102 +192,104 @@ func registerProjectTools(server *mcp.Server, runtime *toolRuntime) {
 			return nil, projectOutput{Project: project}, nil
 		})
 
-	mcp.AddTool(server, presented(&mcp.Tool{Name: "create_project", Description: "Create a library project."}),
-		func(ctx context.Context, _ *mcp.CallToolRequest, input createProjectInput) (*mcp.CallToolResult, projectMutationOutput, error) {
+	addReviewedTool(server, runtime, &mcp.Tool{Name: "create_project", Description: "Create a library project."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, input createProjectInput) (resumeapi.AgentResponse, error) {
 			payload, err := projectPayload(input.Document, input.Slug)
 			if err != nil {
-				return nil, projectMutationOutput{}, err
+				return resumeapi.AgentResponse{}, err
 			}
-			response, err := runtime.executeProject(ctx, projectsCreateScopes, projectapi.AgentCall{
+			return runtime.executeProject(ctx, projectsCreateScopes, projectapi.AgentCall{
 				Operation: projectapi.AgentCreateProject, IdempotencyKey: input.IdempotencyKey, Payload: payload,
 			})
-			if err != nil {
-				return nil, projectMutationOutput{}, err
-			}
-			project, err := projectData(response.Body)
-			if err != nil {
-				return nil, projectMutationOutput{}, err
-			}
-			revision, err := projectRevision(project)
-			return nil, projectMutationOutput{Revision: revision, Project: project}, err
+		}, createdProject,
+		func(input createProjectInput, body []byte) (reviewedProjectMutationOutput, error) {
+			output, err := createdProject(input, body)
+			return reviewedProjectMutationOutput{Outcome: outcomeSaved, projectMutationOutput: output}, err
 		})
 
-	mcp.AddTool(server, presented(&mcp.Tool{Name: "update_project", Description: "Replace a library project's slug and complete document using revision compare-and-swap."}),
-		func(ctx context.Context, _ *mcp.CallToolRequest, input updateProjectInput) (*mcp.CallToolResult, updateProjectOutput, error) {
+	addReviewedTool(server, runtime, &mcp.Tool{Name: "update_project", Description: "Replace a library project's slug and complete document using revision compare-and-swap."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, input updateProjectInput) (resumeapi.AgentResponse, error) {
 			payload, err := projectPayload(input.Document, &input.Slug)
 			if err != nil {
-				return nil, updateProjectOutput{}, err
+				return resumeapi.AgentResponse{}, err
 			}
-			response, err := runtime.executeProject(ctx, projectsChangeScopes, projectapi.AgentCall{
+			return runtime.executeProject(ctx, projectsChangeScopes, projectapi.AgentCall{
 				Operation: projectapi.AgentUpdateProject, IdempotencyKey: input.IdempotencyKey,
 				ProjectID: input.ProjectID, Revision: input.Revision, Payload: payload,
 			})
-			if err != nil {
-				return nil, updateProjectOutput{}, err
-			}
-			data, err := projectData(response.Body)
-			if err != nil {
-				return nil, updateProjectOutput{}, err
-			}
-			project, ok := data["project"].(map[string]any)
-			if !ok {
-				return nil, updateProjectOutput{}, closedToolError("agent_access_unavailable")
-			}
-			revision, err := projectRevision(project)
-			if err != nil {
-				return nil, updateProjectOutput{}, err
-			}
-			changed, err := changedResumesOf(data)
-			return nil, updateProjectOutput{Revision: revision, Project: project, ChangedResumes: changed}, err
+		}, updatedProject,
+		func(input updateProjectInput, body []byte) (reviewedUpdateProjectOutput, error) {
+			output, err := updatedProject(input, body)
+			return reviewedUpdateProjectOutput{Outcome: outcomeSaved, updateProjectOutput: output}, err
 		})
 
-	mcp.AddTool(server, presented(&mcp.Tool{Name: "delete_project", Description: "Delete a library project and unlink it from every resume using its current revision."}),
-		func(ctx context.Context, _ *mcp.CallToolRequest, input deleteProjectInput) (*mcp.CallToolResult, deleteProjectOutput, error) {
-			response, err := runtime.executeProject(ctx, projectsChangeScopes, projectapi.AgentCall{
+	addReviewedTool(server, runtime, &mcp.Tool{Name: "delete_project", Description: "Delete a library project and unlink it from every resume using its current revision."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, input deleteProjectInput) (resumeapi.AgentResponse, error) {
+			return runtime.executeProject(ctx, projectsChangeScopes, projectapi.AgentCall{
 				Operation: projectapi.AgentDeleteProject, IdempotencyKey: input.IdempotencyKey,
 				ProjectID: input.ProjectID, Revision: input.Revision,
 			})
-			if err != nil {
-				return nil, deleteProjectOutput{}, err
-			}
-			data, err := projectData(response.Body)
-			if err != nil {
-				return nil, deleteProjectOutput{}, err
-			}
-			changed, err := changedResumesOf(data)
-			return nil, deleteProjectOutput{ID: input.ProjectID, Deleted: true, ChangedResumes: changed}, err
+		}, deletedProject,
+		func(input deleteProjectInput, body []byte) (reviewedDeleteProjectOutput, error) {
+			output, err := deletedProject(input, body)
+			return reviewedDeleteProjectOutput{Outcome: outcomeSaved, deleteProjectOutput: output}, err
 		})
 
-	mcp.AddTool(server, presented(&mcp.Tool{Name: "link_project", Description: "Link a library project to a resume, inserting a prefilled project entry or linking an existing unlinked entry."}),
-		func(ctx context.Context, _ *mcp.CallToolRequest, input linkProjectInput) (*mcp.CallToolResult, mutationOutput, error) {
+	addResumeWrite(server, runtime, &mcp.Tool{Name: "link_project", Description: "Link a library project to a resume, inserting a prefilled project entry or linking an existing unlinked entry."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, input linkProjectInput) (resumeapi.AgentResponse, error) {
 			payload, err := marshalPayload(struct {
 				ProjectID string  `json:"projectId"`
 				EntryID   *string `json:"entryId,omitempty"`
 			}{ProjectID: input.ProjectID, EntryID: input.EntryID})
 			if err != nil {
-				return nil, mutationOutput{}, err
+				return resumeapi.AgentResponse{}, err
 			}
-			response, err := runtime.executeWith(ctx, projectLinkScopes, resumeapi.AgentCall{
+			return runtime.executeWith(ctx, projectLinkScopes, resumeapi.AgentCall{
 				Operation: resumeapi.AgentLinkProject, IdempotencyKey: input.IdempotencyKey,
 				ResumeID: input.ResumeID, Revision: input.Revision, Payload: payload,
 			})
-			if err != nil {
-				return nil, mutationOutput{}, err
-			}
-			output, err := responseMutation(response.Body)
-			return nil, output, err
 		})
 
-	mcp.AddTool(server, presented(&mcp.Tool{Name: "refresh_project_entry", Description: "Repeat the library prefill of one linked project entry using revision compare-and-swap."}),
-		func(ctx context.Context, _ *mcp.CallToolRequest, input refreshProjectEntryInput) (*mcp.CallToolResult, mutationOutput, error) {
-			response, err := runtime.executeWith(ctx, projectLinkScopes, resumeapi.AgentCall{
+	addResumeWrite(server, runtime, &mcp.Tool{Name: "refresh_project_entry", Description: "Repeat the library prefill of one linked project entry using revision compare-and-swap."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, input refreshProjectEntryInput) (resumeapi.AgentResponse, error) {
+			return runtime.executeWith(ctx, projectLinkScopes, resumeapi.AgentCall{
 				Operation: resumeapi.AgentRefreshProjectEntry, IdempotencyKey: input.IdempotencyKey,
 				ResumeID: input.ResumeID, Revision: input.Revision, EntryID: input.EntryID,
 			})
-			if err != nil {
-				return nil, mutationOutput{}, err
-			}
-			output, err := responseMutation(response.Body)
-			return nil, output, err
 		})
+}
+
+func createdProject(_ createProjectInput, body []byte) (projectMutationOutput, error) {
+	project, err := projectData(body)
+	if err != nil {
+		return projectMutationOutput{}, err
+	}
+	revision, err := projectRevision(project)
+	return projectMutationOutput{Revision: revision, Project: project}, err
+}
+
+func updatedProject(_ updateProjectInput, body []byte) (updateProjectOutput, error) {
+	data, err := projectData(body)
+	if err != nil {
+		return updateProjectOutput{}, err
+	}
+	project, ok := data["project"].(map[string]any)
+	if !ok {
+		return updateProjectOutput{}, closedToolError("agent_access_unavailable")
+	}
+	revision, err := projectRevision(project)
+	if err != nil {
+		return updateProjectOutput{}, err
+	}
+	changed, err := changedResumesOf(data)
+	return updateProjectOutput{Revision: revision, Project: project, ChangedResumes: changed}, err
+}
+
+func deletedProject(input deleteProjectInput, body []byte) (deleteProjectOutput, error) {
+	data, err := projectData(body)
+	if err != nil {
+		return deleteProjectOutput{}, err
+	}
+	changed, err := changedResumesOf(data)
+	return deleteProjectOutput{ID: input.ProjectID, Deleted: true, ChangedResumes: changed}, err
 }

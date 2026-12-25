@@ -25,6 +25,7 @@ type ServerDependencies struct {
 	Projects            ProjectExecutor
 	Rates               *RatePolicies
 	MaxRequestBodyBytes int64
+	ChangeReviewEnabled bool
 }
 
 type requestAuthority struct {
@@ -40,11 +41,11 @@ func NewServer(dependencies ServerDependencies) (http.Handler, error) {
 		return nil, errors.New("mcp server: invalid dependencies")
 	}
 	server := mcp.NewServer(serverImplementation(dependencies.Bearer.publicOrigin), &mcp.ServerOptions{
-		Instructions: serverInstructions,
+		Instructions: serverInstructions(dependencies.ChangeReviewEnabled),
 		// The MCP Go SDK defaults tools.listChanged to true; a subscriptions/listen on it holds the POST until the client leaves.
 		Capabilities: &mcp.ServerCapabilities{Prompts: &mcp.PromptCapabilities{}, Tools: &mcp.ToolCapabilities{}},
 	})
-	runtime := &toolRuntime{resumes: dependencies.Resumes, projects: dependencies.Projects}
+	runtime := &toolRuntime{resumes: dependencies.Resumes, projects: dependencies.Projects, changeReview: dependencies.ChangeReviewEnabled}
 	registerReadTools(server, runtime)
 	registerLifecycleTools(server, runtime)
 	registerContentTools(server, runtime)
@@ -52,6 +53,9 @@ func NewServer(dependencies ServerDependencies) (http.Handler, error) {
 	registerProjectTools(server, runtime)
 	registerGuideTool(server, runtime)
 	registerComparisonTool(server, runtime)
+	if runtime.changeReview {
+		registerProposalTools(server, runtime)
+	}
 	registerPrompts(server)
 	server.AddReceivingMiddleware(closeToolErrors, closePromptErrors)
 
@@ -169,7 +173,8 @@ func closeToolErrors(next mcp.MethodHandler) mcp.MethodHandler {
 func closedToolCode(code string) bool {
 	switch code {
 	case "validation_failed", "revision_conflict", "not_found", "payload_too_large", "scope_denied",
-		"rate_limited", "limit_reached", "slug_unavailable", "agent_access_unavailable":
+		"rate_limited", "limit_reached", "slug_unavailable", "agent_access_unavailable",
+		"owner_review_required", "proposal_limit":
 		return true
 	default:
 		return false

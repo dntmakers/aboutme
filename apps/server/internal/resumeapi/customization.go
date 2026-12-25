@@ -80,6 +80,7 @@ func (s *Service) handleUpdateResumeCustomization(w http.ResponseWriter, r *http
 		},
 		Run:        aggregateOperation{service: s},
 		Transition: s.nonDrainingTransition,
+		Review:     reviewProposes,
 	})
 }
 

@@ -17,6 +17,9 @@ func (b boundApply) authorizeReplace(ctx context.Context, q *store.Queries) erro
 	if err := b.actor.authorize(ctx, q); err != nil {
 		return err
 	}
+	if err := b.service.transactionReview(ctx, q, b.actor, b.id); err != nil {
+		return err
+	}
 	current, err := b.service.match(ctx, q, b.actor.owner, b.id, b.revision)
 	if err != nil {
 		return err

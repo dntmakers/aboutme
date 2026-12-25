@@ -236,7 +236,7 @@ Accepted and rejected parts leave the proposal. When none remain it is decided.
 - A read tool, `list_proposals`, needs `resumes:read` and returns the calling
   grant's own proposals that are pending or decided in the last 7 days, with
   each change's outcome. No tool shows another grant's proposals. The registry
-  grows to 23 tools.
+  grows by one, to 25 tools.
 - The closed error vocabulary gains `owner_review_required` and
   `proposal_limit`.
 - The server instructions, the consent screen and the in-app guide say that
@@ -304,7 +304,7 @@ state, so no revocation fence is added.
 | Anonymous visitor      | Nothing new is public                                                                                                                                                                                                        |
 
 The release test for review: with review effective on a published resume, call
-every one of the 23 tools with valid input, then compare the revision, the
+every one of the 25 tools with valid input, then compare the revision, the
 public HTML, JSON, Markdown, PDF, photo and project pages, the preview card, the
 showcase listing, `sitemap.xml` and `llms.txt` with their state before. They
 must be unchanged.

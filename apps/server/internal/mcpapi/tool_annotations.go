@@ -25,6 +25,7 @@ func toolPresentationFor(name string) (toolPresentation, bool) {
 		"get_project":               {"Get a project", effectRead},
 		"get_guide":                 {"Get an aboutme guide", effectRead},
 		"get_resume_for_comparison": {"Get a resume for comparison", effectRead},
+		"list_proposals":            {"List proposals", effectRead},
 		"create_resume":             {"Create a resume", effectCreate},
 		"create_project":            {"Create a project", effectCreate},
 		"link_project":              {"Link a project", effectLink},

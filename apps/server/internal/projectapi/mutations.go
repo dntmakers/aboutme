@@ -111,6 +111,12 @@ func (s *Service) mutateAs(w http.ResponseWriter, r *http.Request, actorOf func(
 		writeStored(w, cached)
 		return
 	}
+	if r.Method != http.MethodPost {
+		if err = s.preflightReview(r.Context(), actor, id); err != nil {
+			writeError(w, mapError(err))
+			return
+		}
+	}
 	call := boundApply{service: s, ctx: r.Context(), actor: actor, id: id, revision: headers.revision, input: input}
 	var result resume.ExecuteResult
 	switch r.Method {
@@ -159,6 +165,9 @@ func (b boundApply) requireRecent(ctx context.Context, q *store.Queries) error {
 
 func (b boundApply) authorizeDelete(ctx context.Context, q *store.Queries) error {
 	if err := b.actor.authorize(ctx, q); err != nil {
+		return err
+	}
+	if err := b.service.transactionReview(ctx, q, b.actor, b.id); err != nil {
 		return err
 	}
 	if _, err := b.service.match(ctx, q, b.actor.owner, b.id, b.revision); err != nil {

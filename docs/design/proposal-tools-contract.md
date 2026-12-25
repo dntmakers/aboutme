@@ -1,9 +1,11 @@
 # Proposal tools contract
 
 Status: Accepted (2026-12-25) under the owner's instruction to build the
-accepted [change review](change-review.md) design. Not implemented yet. This
-page fixes how the MCP tools propose instead of saving, their results, the owner
-stream frame, the server instructions, the code layout and the tests. The
+accepted [change review](change-review.md) design. The seam, the results,
+`list_proposals`, the refusals and the instructions are built; the owner routes,
+the owner frame, export and retention are not. This page fixes how the MCP tools
+propose instead of saving, their results, the owner stream frame, the server
+instructions, the code layout and the tests. The
 [proposal contract](proposal-contract.md) fixes storage, parts and decisions,
 and its terms S, V and P apply here. Screens and every other string belong to
 the UI spec.
@@ -74,7 +76,9 @@ lock:
    The idempotency record commits with them.
 
 The request, its operation identity and its fingerprint are those of a saving
-call.
+call. A view that links a library project the owner has since deleted answers
+`not_found` for every write until the assistant removes that link, because the
+proposing writer runs the store's own link check.
 
 ## Results
 
@@ -82,9 +86,9 @@ With the flag off, the registry, every schema and every result are byte for byte
 those of the release before. `NewServer` takes the flag and registers either the
 current output types or the ones below; it never sends an empty new field.
 
-With the flag on, the registry has 23 tools. Inputs do not change. Existing
-fields keep their meaning: `state` and `revision` always describe the stored
-resume.
+With the flag on, the registry has 25 tools: the 24 of the release before and
+`list_proposals`. Inputs do not change. Existing fields keep their meaning:
+`state` and `revision` always describe the stored resume.
 
 | Result                 | Shape with the flag on                                                                                   |
 | ---------------------- | -------------------------------------------------------------------------------------------------------- |
@@ -99,6 +103,14 @@ resume.
   returns it only while the calling grant has a pending proposal, and also when
   review is no longer effective.
 - `pending_changes` counts the calling grant's own changes.
+- `get_resume_for_comparison` compares the `view` when there is one, because the
+  assistant would propose from that text. Its `revision` stays the stored one.
+- A read checks the stored document but not the `view`. An owner edit and a
+  pending change can each be valid and invalid together; the assistant must see
+  that view to repair it. The next write then answers `validation_failed` until
+  its result is valid.
+- A proposed answer that replays after the flag goes off returns the stored
+  resume in the old shape, because the registered output type has no `view`.
 - `reviewEnabled` and `pendingChangeCount` join `signInToView` and `showcase` in
   `stripAgentOnlyFields`: no tool shows the setting itself or that another
   assistant has proposals.
@@ -153,6 +165,10 @@ by the calling grant and account, and returns, newest first:
 - Proposal `state` is `pending`, `decided`, `expired` or `withdrawn`. Change
   `state` is `pending`, `stale`, `accepted`, `rejected`, `dismissed`, `expired`
   or `withdrawn`; a decided change adds `decided_at`.
+- A pending proposal past `expires_at` that no sweep has closed yet is listed as
+  `expired`, its undecided changes too, with `expires_at` as `decided_at`. It
+  leaves the list 7 days after that time. The state then does not depend on when
+  the sweep runs.
 - It returns keys and outcomes, never part values. The assistant reads its
   proposed text with `get_resume`.
 - With project proposals, an item with `kind` `project` has `project_id` in
@@ -263,7 +279,7 @@ imports no handler package. `oauthsrv` calls the withdraw query directly.
 
 | Invariant                                         | Test                                                                                                                                                                                                                                                                                                                                                  |
 | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Release test**: no tool changes anything public | On a published resume under review with a photo, a linked project and a showcase listing, call each of the 23 tools with valid input, taking the list from the registry so a new tool fails the test. Compare revision, public HTML, JSON, Markdown, PDF, photo, project pages, preview card, showcase, `sitemap.xml` and `llms.txt` before and after |
+| **Release test**: no tool changes anything public | On a published resume under review with a photo, a linked project and a showcase listing, call each of the 25 tools with valid input, taking the list from the registry so a new tool fails the test. Compare revision, public HTML, JSON, Markdown, PDF, photo, project pages, preview card, showcase, `sitemap.xml` and `llms.txt` before and after |
 | A new tool fails closed                           | An agent operation on an existing resume without a `Review` policy is refused under review; every current one sets it                                                                                                                                                                                                                                 |
 | Flag off changes nothing                          | Golden registry, schemas and one result per tool; owner routes 404; pending proposals hidden, still expiring and exported; shown again when the flag returns                                                                                                                                                                                          |
 | The key list is complete                          | For every field of the document schema, changing it yields exactly one listed part; applying `diff(S, D)` to S gives D, over generated documents                                                                                                                                                                                                      |

@@ -109,6 +109,7 @@ func (s *Service) handleUploadResumePhoto(w http.ResponseWriter, r *http.Request
 		},
 		Run:        photoCandidateOperation{aggregateOperation{service: s}},
 		Transition: s.nonDrainingTransition,
+		Review:     reviewRefuses,
 		Finalize: func(ctx context.Context, prepared preparedInput, result resume.ExecuteResult, executeErr error) {
 			s.finalizePhotoCandidate(candidate)(ctx, prepared, result, executeErr)
 		},

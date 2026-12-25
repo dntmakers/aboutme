@@ -51,6 +51,11 @@ func newStaticMCPHandler(t *testing.T) (http.Handler, string) {
 
 func newStaticMCPHandlerFor(t *testing.T, scopes string, resumes AgentExecutor) (http.Handler, string) {
 	t.Helper()
+	return newStaticMCPServer(t, scopes, ServerDependencies{Resumes: resumes, Projects: &recordingProjectExecutor{}})
+}
+
+func newStaticMCPServer(t *testing.T, scopes string, dependencies ServerDependencies) (http.Handler, string) {
+	t.Helper()
 	now := time.Date(2026, 11, 19, 4, 0, 0, 0, time.UTC)
 	userID := uuid.MustParse("018f5b6a-9a3e-7c21-8b1e-0000000000a0")
 	grantID := uuid.MustParse("018f5b6a-9a3e-7c21-8b1e-0000000000a1")
@@ -71,10 +76,8 @@ func newStaticMCPHandlerFor(t *testing.T, scopes string, resumes AgentExecutor) 
 	if err != nil {
 		t.Fatalf("NewToken: %v", err)
 	}
-	handler, err := NewServer(ServerDependencies{
-		Bearer: bearer, Resumes: resumes, Projects: &recordingProjectExecutor{}, Rates: mustTestMCPRates(t),
-		MaxRequestBodyBytes: maxMCPRequestBytes,
-	})
+	dependencies.Bearer, dependencies.Rates, dependencies.MaxRequestBodyBytes = bearer, mustTestMCPRates(t), maxMCPRequestBytes
+	handler, err := NewServer(dependencies)
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
 	}

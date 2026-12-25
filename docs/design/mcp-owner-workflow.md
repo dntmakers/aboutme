@@ -24,8 +24,10 @@ The exact tool registry has 24 tools: `list_resumes`, `get_resume`,
 `link_project`, and `refresh_project_entry`. The runner checks the whole
 registry but calls no project tool. With the
 [change review](proposal-tools-contract.md#results) flag on, the registry also
-has `list_proposals`; the runner accepts exactly these 22 tools, or these and
-that one. Its one target is unpublished, so its writes always save.
+has `list_proposals`; the runner accepts exactly these 24 tools, or these and
+that one, and its evidence counts the 24 it requires. It reads the `review` and
+`outcome` fields of that release and refuses any other new field. Its one target
+is unpublished, so its writes always save; a `proposed` answer stops the run.
 
 ## OAuth server contract
 
