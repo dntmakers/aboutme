@@ -8,6 +8,7 @@
 |`internal/protocol/`|Closed JSON types, strict decoding, canonical bytes, hashes, tags, and times|
 |`internal/delivery/`|Pure transitions over delivery state and journals; no files, clock, or processes|
 |`internal/state/`|File access, locks, fence, journal, baseline, and status writes|
+|`internal/state/statetest/`|Simulated disk for `state.Files` with failed calls and power cuts, and the shared file contract|
 |`internal/admission/`|Admission, enrollment, configuration and polling commands, and the interfaces they need|
 |`control/`|Embedded policy, allowed signers, and control versions|
 
