@@ -14,6 +14,7 @@ enum DecisionProblem {
   stale,
   revision,
   invalid,
+  linked,
   network,
   busy,
   failed,
@@ -98,6 +99,12 @@ class ProposalsViewModel extends ViewModel {
     final had = _withdrawals > 0;
     _withdrawals = 0;
     return had;
+  }
+
+  void closeResult() {
+    _decided = null;
+    _isGone = false;
+    changed();
   }
 
   void _resumeChanged() {
@@ -326,6 +333,8 @@ class ProposalsViewModel extends ViewModel {
         );
       case (_, 'document_invalid'):
         _alerts[target] = const DecisionAlert(DecisionProblem.invalid);
+      case (_, 'project_already_linked'):
+        _alerts[target] = const DecisionAlert(DecisionProblem.linked);
       default:
         _alerts[target] = const DecisionAlert(DecisionProblem.failed);
     }

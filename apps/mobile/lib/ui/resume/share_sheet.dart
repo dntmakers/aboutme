@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -36,6 +37,7 @@ class _ShareRows extends StatefulWidget {
 class _ShareRowsState extends State<_ShareRows> {
   bool _isPreparing = false;
   bool _asksAboutSaved = false;
+  bool _savesFile = false;
   String? _error;
 
   String get _id => widget.metadata.id;
@@ -48,7 +50,11 @@ class _ShareRowsState extends State<_ShareRows> {
     return box is RenderBox ? box.localToGlobal(Offset.zero) & box.size : null;
   }
 
-  Future<void> _sharePdf(Rect? origin, {bool acceptsSaved = false}) async {
+  Future<void> _sharePdf(
+    Rect? origin, {
+    bool acceptsSaved = false,
+    bool savesFile = false,
+  }) async {
     final messages = Messages.of(context);
     final resumes = context.read<ResumeRepository>();
     final pdfs = context.read<PdfRepository>();
@@ -56,6 +62,7 @@ class _ShareRowsState extends State<_ShareRows> {
     setState(() {
       _isPreparing = true;
       _asksAboutSaved = false;
+      _savesFile = savesFile;
       _error = null;
     });
     final opened = await resumes.open(_id);
@@ -90,7 +97,27 @@ class _ShareRowsState extends State<_ShareRows> {
       }
     });
     if (outcome case Done(:final value)) {
-      await device.shareFile(value.file, origin: origin);
+      if (savesFile) {
+        await _saveFile(device, value.file, messages);
+      } else {
+        await device.shareFile(value.file, origin: origin);
+      }
+    }
+  }
+
+  Future<void> _saveFile(
+    DeviceServices device,
+    File file,
+    Messages messages,
+  ) async {
+    try {
+      final isSaved = await device.saveFile(file);
+      if (!mounted || !isSaved) return;
+      final messenger = ScaffoldMessenger.of(context);
+      Navigator.of(context).pop();
+      tellWith(messenger, messages.sharePdfSaveDone);
+    } on Object {
+      if (mounted) setState(() => _error = messages.sharePdfSaveFailed);
     }
   }
 
@@ -158,6 +185,13 @@ class _ShareRowsState extends State<_ShareRows> {
                 : () => unawaited(_sharePdf(_origin(context))),
           ),
         ),
+        AppRow(
+          title: messages.sharePdfSave,
+          icon: Icons.save_alt,
+          onPressed: _isPreparing
+              ? null
+              : () => unawaited(_sharePdf(null, savesFile: true)),
+        ),
         if (!metadata.isPublic) MutedText(messages.shareDraftPdfNote),
         if (_error case final String error) ...[
           const SizedBox(height: 12),
@@ -180,8 +214,13 @@ class _ShareRowsState extends State<_ShareRows> {
           Builder(
             builder: (context) => AppButton(
               label: messages.sharePdfSaved,
-              onPressed: () =>
-                  unawaited(_sharePdf(_origin(context), acceptsSaved: true)),
+              onPressed: () => unawaited(
+                _sharePdf(
+                  _origin(context),
+                  acceptsSaved: true,
+                  savesFile: _savesFile,
+                ),
+              ),
             ),
           ),
           AppButton(

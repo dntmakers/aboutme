@@ -57,10 +57,13 @@ class ResumeScreen extends StatelessWidget {
     final model = context.watch<ResumeViewModel>();
     final base = '/resumes/${model.resumeId}';
     final showsPreview = model.view == ResumeView.preview && !isPane;
-    return AppPage(
+    return EditPage(
       title: model.metadata.title,
-      titleDetail: StateMark(markOf(model.saveState)),
-      leading: BackButton(onPressed: () => context.go('/resumes')),
+      isPane: isPane,
+      leading: BackButton(
+        onPressed: () => context.go(originOf(context) ?? '/resumes'),
+      ),
+      backTo: originOf(context),
       onRefresh: model.refresh,
       actions: [
         NamedIconButton(

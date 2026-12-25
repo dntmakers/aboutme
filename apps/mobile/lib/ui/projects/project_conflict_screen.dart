@@ -4,16 +4,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../document/json.dart';
-import '../../document/rich_text.dart';
 import '../../editing/intents.dart';
 import '../../editing/project_merge.dart';
 import '../../l10n/generated/messages.dart';
 import '../core/buttons.dart';
 import '../core/colors.dart';
+import '../core/conflict_compare.dart';
 import '../core/formats.dart';
 import '../core/notices.dart';
 import '../core/page.dart';
-import '../core/value_compare.dart';
 import '../resume/field_labels.dart';
 import 'project_view_model.dart';
 
@@ -80,13 +79,8 @@ class _ProjectConflictsState extends State<_ProjectConflicts> {
 
   static String _text(Formats formats, List<String> path, Presence value) {
     final content = value.value;
-    if (!value.present || content == null) {
-      return formats.messages.conflictEmptyValue;
-    }
+    if (!value.present || content == null) return '';
     if (path.first == 'dates') return dateRangeText(formats, content);
-    if (path.last == 'description') {
-      return RichTextDocument.parse('$content').plainText;
-    }
     if (path.first == 'defaultLanguage') {
       return formats.languageName('$content');
     }
@@ -149,17 +143,10 @@ class _ProjectConflictsState extends State<_ProjectConflicts> {
           ),
         ),
         const SizedBox(height: 12),
-        ValueCompare(
-          firstLabel: messages.conflictLatest,
-          first: Text(
-            _text(formats, path, conflict.latest),
-            style: context.text.bodyLarge,
-          ),
-          secondLabel: messages.conflictYours,
-          second: Text(
-            _text(formats, path, conflict.edit.value),
-            style: context.text.bodyLarge,
-          ),
+        ConflictCompare(
+          isRich: path.last == 'description',
+          latest: _text(formats, path, conflict.latest),
+          yours: _text(formats, path, conflict.edit.value),
         ),
         const SizedBox(height: 16),
         AppButton(

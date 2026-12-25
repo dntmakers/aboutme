@@ -177,6 +177,13 @@ void main() {
     app.server.resumes.items.remove(draftResumeId);
     await app.go('/resumes/new');
     await app.enter(words.createTitle, 'CV mới');
+    expect(
+      tester
+          .widget<EditableText>(app.fieldOf(words.createTitle))
+          .controller
+          .text,
+      'CV mới',
+    );
     app.server.plan('createResume', Fault.lostResponse);
     await app.tapText(words.listCreate);
     expect(find.text(words.createUncertain), findsOneWidget);

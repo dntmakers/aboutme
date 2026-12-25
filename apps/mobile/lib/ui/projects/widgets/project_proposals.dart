@@ -19,6 +19,7 @@ import '../../core/page.dart';
 import '../../core/sheets.dart';
 import '../../proposals/proposals_view_model.dart';
 import '../../proposals/widgets/claims_block.dart';
+import '../../proposals/widgets/proposal_group.dart';
 import '../project_linking.dart';
 import '../project_proposals_view_model.dart';
 import '../project_screen.dart';
@@ -36,20 +37,54 @@ class ProjectProposalsSection extends StatelessWidget {
   );
 }
 
-class _Section extends StatelessWidget {
+class _Section extends StatefulWidget {
   const _Section();
+
+  @override
+  State<_Section> createState() => _SectionState();
+}
+
+class _SectionState extends State<_Section> {
+  late final ProjectProposalsViewModel _model = context.read();
+
+  @override
+  void initState() {
+    super.initState();
+    _model.addListener(_tell);
+  }
+
+  @override
+  void dispose() {
+    _model.removeListener(_tell);
+    super.dispose();
+  }
+
+  void _tell() {
+    if (!mounted) return;
+    final notice = _model.takeNotice();
+    if (notice == null) return;
+    final messages = Messages.of(context);
+    final public = _model.publishedResumeIds.length;
+    showNotice(context, switch (notice) {
+      ProjectDecisionNotice.accepted =>
+        public > 0
+            ? messages.projectProposalsAcceptedPublic(public)
+            : messages.projectProposalsAccepted,
+      ProjectDecisionNotice.rejected => messages.projectProposalsRejected,
+      ProjectDecisionNotice.dismissed => messages.projectProposalsDismissed,
+      ProjectDecisionNotice.gone => messages.proposalsGone,
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final messages = Messages.of(context);
     final model = context.watch<ProjectProposalsViewModel>();
     final proposals = model.proposals;
-    final notice = model.notice;
     final failure = model.failure;
-    if (proposals.isEmpty && notice == null && failure == null) {
+    if (proposals.isEmpty && failure == null) {
       return const SizedBox.shrink();
     }
-    final public = model.publishedResumeIds.length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -60,24 +95,6 @@ class _Section extends StatelessWidget {
             kind: BannerKind.error,
             action: messages.commonTryAgain,
             onAction: () => unawaited(model.load()),
-          ),
-        if (notice != null)
-          StatusBanner(
-            title: switch (notice) {
-              ProjectDecisionNotice.accepted =>
-                public > 0
-                    ? messages.projectProposalsAcceptedPublic(public)
-                    : messages.projectProposalsAccepted,
-              ProjectDecisionNotice.gone => messages.proposalsGone,
-            },
-            kind: notice == ProjectDecisionNotice.accepted
-                ? BannerKind.success
-                : BannerKind.info,
-          ),
-        if (proposals.isNotEmpty && model.isBlocked)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: MutedText(messages.proposalsBlocked),
           ),
         for (final proposal in proposals)
           _ProposalCard(key: ValueKey(proposal.id), proposal: proposal),
@@ -137,6 +154,15 @@ class _ProposalCard extends StatelessWidget {
           if (model.wasUpdated(proposal.id)) Tag(messages.proposalsUpdatedTag),
         ],
       ),
+      MutedText(
+        expiryText(messages, proposal.source.expiresAt),
+        style: context.text.bodySmall,
+      ),
+      if (!proposal.source.isConnected)
+        MutedText(
+          messages.proposalsDisconnected,
+          style: context.text.bodySmall,
+        ),
       const SizedBox(height: 8),
     ];
   }
@@ -185,6 +211,8 @@ class _ProposalCard extends StatelessWidget {
         MutedText(messages.projectProposalsSeveral),
       const SizedBox(height: 12),
       ..._alert(context),
+      if (model.isBlocked)
+        ExcludeSemantics(child: BlockedReason(messages.proposalsBlocked)),
       Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -198,6 +226,10 @@ class _ProposalCard extends StatelessWidget {
               semanticLabel: '${messages.proposalsAccept}: ${_name(messages)}',
               needsConnection: true,
               isOffline: isOffline,
+              disabledReason: model.isBlocked
+                  ? messages.proposalsBlocked
+                  : null,
+              showsReason: false,
               onPressed: model.isBusy || model.isBlocked
                   ? null
                   : () => unawaited(_accept(context, model, project)),
@@ -273,11 +305,11 @@ class _ProposalCard extends StatelessWidget {
             DecisionProblem.invalid => messages.projectProposalsInvalid,
             DecisionProblem.network => messages.proposalsNetwork,
             DecisionProblem.busy => messages.proposalsBusy,
+            DecisionProblem.linked ||
             DecisionProblem.failed => messages.proposalsFailed,
           },
         },
         kind: BannerKind.error,
-        isAssertive: true,
       ),
       const SizedBox(height: 12),
     ];
@@ -289,11 +321,14 @@ class _ProposalCard extends StatelessWidget {
     ProjectViewModel project,
   ) async {
     if (!proposal.isDeletion) {
-      final outcome = await model.accept(proposal);
+      final outcome = await sendConfirmed(
+        context,
+        () => model.accept(proposal),
+      );
       if (outcome
           case Failed(failure: Failure(kind: FailureKind.reauthRequired))
           when context.mounted) {
-        await showReauth(context);
+        showNotice(context, Messages.of(context).reauthFailed);
       }
       return;
     }
@@ -322,32 +357,13 @@ class _RejectButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final messages = Messages.of(context);
     final model = context.watch<ProjectProposalsViewModel>();
     return AppButton(
       label: label,
       kind: ButtonKind.outline,
       needsConnection: true,
       isOffline: context.watch<AppState>().isOffline,
-      onPressed: model.isBusy
-          ? null
-          : () => unawaited(_reject(context, model, messages)),
+      onPressed: model.isBusy ? null : () => unawaited(model.reject(proposal)),
     );
-  }
-
-  Future<void> _reject(
-    BuildContext context,
-    ProjectProposalsViewModel model,
-    Messages messages,
-  ) async {
-    final outcome = await model.reject(proposal);
-    if (outcome is Done && context.mounted) {
-      showNotice(
-        context,
-        proposal.isStale
-            ? messages.projectProposalsDismissed
-            : messages.projectProposalsRejected,
-      );
-    }
   }
 }

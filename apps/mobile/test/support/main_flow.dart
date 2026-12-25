@@ -37,7 +37,6 @@ Future<void> runMainFlow(WidgetTester tester) async {
 
   await app.go('/resumes/$draftResumeId/publish');
   await app.enter(words.publishSlug, 'cv-tieng-anh');
-  await app.tapText(words.publishLive);
   await app.tapText(words.publishPublish);
   expect(app.server.resumes.items[draftResumeId]!['live'], isTrue);
 

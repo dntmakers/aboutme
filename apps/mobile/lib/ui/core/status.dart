@@ -52,7 +52,7 @@ class StateMark extends StatelessWidget {
         children: [
           Icon(
             switch (kind) {
-              StateMarkKind.saved => Icons.edit_note,
+              StateMarkKind.saved => Icons.check,
               StateMarkKind.unsaved => Icons.more_horiz,
               StateMarkKind.saving => Icons.sync,
               StateMarkKind.retrying => Icons.sync_problem_outlined,

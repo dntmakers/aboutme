@@ -6,6 +6,7 @@ String failureText(Messages messages, Failure failure, {String? fallback}) =>
       FailureKind.offline => messages.commonNeedsConnection,
       FailureKind.busy => busyText(messages, failure.retryAfter),
       FailureKind.sessionLost => messages.sessionBody,
+      FailureKind.reauthRequired => messages.reauthFailed,
       _ => fallback ?? messages.commonError,
     };
 

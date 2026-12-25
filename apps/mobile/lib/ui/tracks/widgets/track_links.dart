@@ -62,7 +62,7 @@ class _LinkRow extends StatelessWidget {
     final messages = Messages.of(context);
     final model = context.read<TrackFormViewModel>();
     final number = index + 1;
-    final address = link.url.trim();
+    final address = withScheme(link.url);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -74,20 +74,20 @@ class _LinkRow extends StatelessWidget {
                 label: messages.trackLinkAddress(number),
                 value: link.url,
                 keyboardType: TextInputType.url,
-                error: model.isBadAddress(link)
+                normalize: withScheme,
+                check: (address) =>
+                    model.isBadAddress(
+                      TrackLink(url: address, label: link.label),
+                    )
                     ? messages.trackLinkHttps
                     : null,
                 onChanged: (value) => model.setLink(index, url: value),
-                onCommit: (_) {},
               ),
               CommitField(
                 label: messages.trackLinkLabelName(number),
                 value: link.label,
-                error: model.isLongLabel(link)
-                    ? messages.projectsErrorsTooLong(maxTrackLinkLabelLength)
-                    : null,
+                maxLength: maxTrackLinkLabelLength,
                 onChanged: (value) => model.setLink(index, label: value),
-                onCommit: (_) {},
               ),
             ],
           ),

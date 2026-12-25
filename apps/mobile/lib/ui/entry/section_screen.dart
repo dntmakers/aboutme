@@ -60,7 +60,7 @@ class SectionScreen extends StatelessWidget {
     bool ownsName(EditIntent intent) =>
         intent is SectionMetadata && intent.sectionKey == sectionKey;
     final nameIssue = model.issuesWhere(ownsName).firstOrNull;
-    return AppPage(
+    return EditPage(
       title: sectionName(messages, section),
       actions: [
         NamedIconButton(
@@ -80,12 +80,14 @@ class SectionScreen extends StatelessWidget {
             : () => unawaited(_add(context, model, type, entries)),
       ),
       children: [
-        const ConflictBanner(),
+        const SavingBanners(),
         CommitField(
           label: messages.controlsSectionName,
           value: section['displayName'] as String? ?? '',
           hint: messages.sectionHeadingHint(sectionTypeName(messages, type)),
           isLast: true,
+          maxLength: maxSectionNameLength,
+          holdAs: '${model.resumeId}.$sectionKey.displayName',
           isMarked: model.conflictWhere(ownsName) != null,
           error: nameIssue == null ? null : issueText(messages, nameIssue),
           onCommit: (value) => model.edit(
@@ -114,9 +116,6 @@ class SectionScreen extends StatelessWidget {
                   minHeight: 64,
                   onPressed: () =>
                       context.go(_path(model, entry['id']! as String)),
-                  trailing: const ExcludeSemantics(
-                    child: Icon(Icons.chevron_right),
-                  ),
                   child: _EntrySummary(
                     type: type,
                     entry: entry,

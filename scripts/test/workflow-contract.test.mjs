@@ -1436,7 +1436,7 @@ test("the mobile job builds unsigned and the iOS build stays outside the aggrega
     "dart format --output=none --set-exit-if-changed lib test integration_test",
     "analyze --no-pub --fatal-infos",
     "test --no-pub",
-    "build appbundle --release --no-pub",
+    "build appbundle --release",
     "check-app-config.py android",
     "python3 -I scripts/copy-to-arb.py --check",
     "node --no-warnings tool/web-copy.mjs",

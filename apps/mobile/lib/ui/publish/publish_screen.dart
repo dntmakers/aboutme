@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../document/document_view.dart';
+import '../../document/json.dart';
 import '../../l10n/generated/messages.dart';
 import '../../repositories/outcome.dart';
 import '../../repositories/publish_repository.dart';
@@ -36,8 +38,21 @@ class PublishScreen extends StatelessWidget {
   );
 }
 
-class _PublishForm extends StatelessWidget {
+class _PublishForm extends StatefulWidget {
   const _PublishForm();
+
+  @override
+  State<_PublishForm> createState() => _PublishFormState();
+}
+
+class _PublishFormState extends State<_PublishForm> {
+  final FocusNode _address = FocusNode();
+
+  @override
+  void dispose() {
+    _address.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -45,35 +60,38 @@ class _PublishForm extends StatelessWidget {
     final model = context.watch<PublishViewModel>();
     return AppPage(
       title: messages.publishTitle,
-      bottom: const _Submit(),
+      result: model.failure == null ? null : _Failure(model: model),
+      resultId: model.results,
+      bottom: _Submit(address: _address),
       children: [
         const ConflictBanner(),
         MutedText(messages.publishStagedNote, style: context.text.bodyLarge),
         const SizedBox(height: 16),
         const _Outcome(),
-        _Address(model: model),
+        _Address(model: model, focus: _address),
         const AccessFields(),
         const PageFields(),
         const SizedBox(height: 8),
-        _Summary(settings: model.draft),
+        _Summary(model: model),
       ],
     );
   }
 }
 
 class _Address extends StatelessWidget {
-  const _Address({required this.model});
+  const _Address({required this.model, required this.focus});
 
   final PublishViewModel model;
+  final FocusNode focus;
 
   @override
   Widget build(BuildContext context) {
     final messages = Messages.of(context);
     final code = model.issueOf('slug');
-    final isUntouched = model.draft.slug.isEmpty && model.stored.slug.isEmpty;
     return CommitField(
       label: messages.publishSlug,
       value: model.draft.slug,
+      focusNode: focus,
       prefix: 'aboutme.vn/',
       keyboardType: TextInputType.visiblePassword,
       isRequired: true,
@@ -83,13 +101,16 @@ class _Address extends StatelessWidget {
       error: switch (code) {
         'slug_taken' => messages.publishSlugTaken,
         final String code => publishIssueText(messages, code),
-        null when !model.isSlugValid && !isUntouched =>
-          messages.publishIssueInvalidFormat,
         null => null,
       },
+      check: (value) =>
+          value.trim().isEmpty ||
+              value.trim() == model.stored.slug ||
+              isPublicSlug(value.trim())
+          ? null
+          : messages.publishIssueInvalidFormat,
       onChanged: (value) =>
           model.change(model.draft.copyWith(slug: value.trim())),
-      onCommit: (_) {},
     );
   }
 }
@@ -106,29 +127,98 @@ String publishIssueText(Messages messages, String code) => switch (code) {
 };
 
 class _Summary extends StatelessWidget {
-  const _Summary({required this.settings});
+  const _Summary({required this.model});
 
-  final PublishSettings settings;
+  final PublishViewModel model;
 
   @override
   Widget build(BuildContext context) {
     final messages = Messages.of(context);
+    final settings = model.draft;
     final slug = settings.slug.trim();
-    if (slug.isEmpty) return const SizedBox.shrink();
     final link = 'aboutme.vn/$slug';
+    final document = context.watch<ResumeViewModel>().document;
     final lines = settings.live
         ? [
-            if (settings.signInToView)
-              messages.publishSummarySignIn(link)
-            else
-              messages.publishSummaryLive(link),
+            if (slug.isNotEmpty)
+              settings.signInToView
+                  ? messages.publishSummarySignIn(link)
+                  : messages.publishSummaryLive(link),
+            messages.publishShows(_shown(messages, document).join(', ')),
+            if (settings.downloadEnabled) messages.publishSummaryPdf,
             if (settings.seoGeoEnabled) messages.publishSummarySearch,
           ]
-        : [messages.publishSummaryOff(link)];
+        : [
+            if (model.stored.live)
+              messages.publishSummaryOff('aboutme.vn/${model.stored.slug}')
+            else
+              messages.publishSummaryPrivate,
+          ];
     return Semantics(
       liveRegion: true,
       child: Text(lines.join(' '), style: context.text.bodyMedium),
     );
+  }
+
+  static List<String> _shown(Messages messages, Json document) {
+    final contacts = contactsOf(document).where(
+      (contact) =>
+          contact['isHidden'] != true &&
+          (contact['value'] as String? ?? '').isNotEmpty,
+    );
+    final sections = [
+      for (final section in placedSections(document))
+        [
+          for (final entry in section.entries)
+            if (entry['isHidden'] != true) entry,
+        ],
+    ].where((entries) => entries.isNotEmpty);
+    final projects = {
+      for (final entries in sections)
+        for (final entry in entries) ?entry['projectId'],
+    };
+    return [
+      messages.publishShowsName,
+      if (photoOf(document) != null) messages.publishShowsPhoto,
+      if (contacts.isNotEmpty) messages.publishShowsContacts(contacts.length),
+      if (sections.isNotEmpty) messages.publishShowsSections(sections.length),
+      if (projects.isNotEmpty) messages.publishShowsProjects(projects.length),
+    ];
+  }
+}
+
+class _Failure extends StatelessWidget {
+  const _Failure({required this.model});
+
+  final PublishViewModel model;
+
+  @override
+  Widget build(BuildContext context) => StatusBanner(
+    title: _text(Messages.of(context), model.failure!),
+    kind: BannerKind.error,
+    onClose: model.closeFailure,
+  );
+
+  String _text(Messages messages, Failure failure) {
+    if (failure.code == unsentChangesCode) return messages.publishBlockedSaving;
+    if (failure.code == 'slug_taken') return messages.publishSlugTaken;
+    if (failure.isUncertain) return messages.publishUnknown;
+    return switch (failure.kind) {
+      FailureKind.changed => messages.publishStale,
+      FailureKind.busy => messages.publishRateLimited,
+      FailureKind.refused => switch (failure.issues.firstOrNull) {
+        final issue? when !model.hasFieldIssue => publishIssueText(
+          messages,
+          issue.code,
+        ),
+        _ => messages.publishInvalid,
+      },
+      _ => failureText(
+        messages,
+        failure,
+        fallback: messages.publishFailedGeneric,
+      ),
+    };
   }
 }
 
@@ -139,20 +229,6 @@ class _Outcome extends StatelessWidget {
   Widget build(BuildContext context) {
     final messages = Messages.of(context);
     final model = context.watch<PublishViewModel>();
-    final failure = model.failure;
-    if (failure != null) {
-      if (failure.kind == FailureKind.reauthRequired) {
-        return const SizedBox.shrink();
-      }
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 16),
-        child: StatusBanner(
-          title: _failureText(messages, model, failure),
-          kind: BannerKind.error,
-          isAssertive: true,
-        ),
-      );
-    }
     final slug = model.stored.slug;
     final address = context.read<AppState>().info.publicAddress(slug);
     return Column(
@@ -212,36 +288,12 @@ class _Outcome extends StatelessWidget {
       ],
     );
   }
-
-  String _failureText(
-    Messages messages,
-    PublishViewModel model,
-    Failure failure,
-  ) {
-    if (failure.code == unsentChangesCode) return messages.publishBlockedSaving;
-    if (failure.code == 'slug_taken') return messages.publishSlugTaken;
-    if (failure.isUncertain) return messages.publishUnknown;
-    return switch (failure.kind) {
-      FailureKind.changed => messages.publishStale,
-      FailureKind.busy => messages.publishRateLimited,
-      FailureKind.refused => switch (failure.issues.firstOrNull) {
-        final issue? when !model.hasFieldIssue => publishIssueText(
-          messages,
-          issue.code,
-        ),
-        _ => messages.publishInvalid,
-      },
-      _ => failureText(
-        messages,
-        failure,
-        fallback: messages.publishFailedGeneric,
-      ),
-    };
-  }
 }
 
 class _Submit extends StatelessWidget {
-  const _Submit();
+  const _Submit({required this.address});
+
+  final FocusNode address;
 
   @override
   Widget build(BuildContext context) {
@@ -256,7 +308,9 @@ class _Submit extends StatelessWidget {
           ? messages.publishUnpublish
           : model.stored.live
           ? messages.publishUpdate
-          : messages.publishPublish,
+          : model.draft.live
+          ? messages.publishPublish
+          : messages.commonSave,
       kind: model.isUnpublishing ? ButtonKind.destructive : ButtonKind.seal,
       isBusy: model.isBusy,
       needsConnection: true,
@@ -266,6 +320,9 @@ class _Submit extends StatelessWidget {
         PublishBlock.saving => messages.publishBlockedSaving,
         PublishBlock.conflict => messages.publishBlockedConflict,
         PublishBlock.issue => messages.publishBlockedIssue,
+        PublishBlock.address => messages.publishNeedsAddress,
+        PublishBlock.fields => messages.commonFixFields,
+        PublishBlock.private => messages.publishSummaryPrivate,
       },
       onPressed: model.canSubmit
           ? () => unawaited(_submit(context, model))
@@ -273,10 +330,7 @@ class _Submit extends StatelessWidget {
     );
   }
 
-  static Future<void> _submit(
-    BuildContext context,
-    PublishViewModel model,
-  ) async {
+  Future<void> _submit(BuildContext context, PublishViewModel model) async {
     final messages = Messages.of(context);
     final link = 'aboutme.vn/${model.stored.slug}';
     final asks = model.isUnpublishing || model.changesAddress;
@@ -304,12 +358,11 @@ class _Submit extends StatelessWidget {
       );
       if (!isSure) return;
     }
-    final outcome = await model.submit();
     if (!context.mounted) return;
-    if (outcome case Failed(
-      failure: Failure(kind: FailureKind.reauthRequired),
-    )) {
-      await showReauth(context);
+    var sends = 0;
+    await sendConfirmed(context, () => model.submit(isRepeat: sends++ > 0));
+    if (context.mounted && model.issueOf('slug') != null) {
+      address.requestFocus();
     }
   }
 }

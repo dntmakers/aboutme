@@ -109,6 +109,8 @@ class FakeDevice implements DeviceServices {
   final List<Uri> opened = [];
   final List<Uri> sharedLinks = [];
   final List<File> sharedFiles = [];
+  final List<File> savedFiles = [];
+  bool savesFiles = true;
   Uint8List? photo;
   int pages = 2;
 
@@ -116,6 +118,12 @@ class FakeDevice implements DeviceServices {
   Future<bool> openInBrowser(Uri address) async {
     opened.add(address);
     return true;
+  }
+
+  @override
+  Future<bool> saveFile(File file) async {
+    if (savesFiles) savedFiles.add(file);
+    return savesFiles;
   }
 
   @override

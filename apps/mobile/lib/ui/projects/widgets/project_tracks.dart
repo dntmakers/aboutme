@@ -74,7 +74,8 @@ class _ProjectTracksSectionState extends State<ProjectTracksSection> {
                   Formats.of(context).trackDate(entry.content.date),
                   style: context.text.bodySmall,
                 ),
-                onTap: () => context.go('/tracks/${entry.id}'),
+                onTap: () =>
+                    context.go(withOrigin(context, '/tracks/${entry.id}')),
               ),
           ],
         },

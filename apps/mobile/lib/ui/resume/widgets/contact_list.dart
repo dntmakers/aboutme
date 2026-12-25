@@ -9,6 +9,7 @@ import '../../../document/ids.dart';
 import '../../../document/json.dart';
 import '../../../editing/intents.dart';
 import '../../../l10n/generated/messages.dart';
+import '../../core/app_state.dart';
 import '../../core/buttons.dart';
 import '../../core/chips.dart';
 import '../../core/choices.dart';
@@ -28,34 +29,24 @@ class ContactList extends StatefulWidget {
 }
 
 class _ContactListState extends State<ContactList> {
-  final Map<String, String> _held = {};
-
   static bool _owns(EditIntent intent) =>
       intent is PersonalField && intent.path == 'details';
 
-  void _write(ResumeViewModel model, List<Json> contacts) => model.edit(
+  String _holdAs(ResumeViewModel model, String id, String type) =>
+      '${model.resumeId}.contact.$id.$type';
+
+  bool _write(ResumeViewModel model, List<Json> contacts) => model.edit(
     PersonalField(
       'details',
       contacts.isEmpty ? const Presence.absent() : Presence.of(contacts),
     ),
   );
 
-  void _change(ResumeViewModel model, String id, Json Function(Json) change) =>
+  bool _change(ResumeViewModel model, String id, Json Function(Json) change) =>
       _write(model, [
         for (final contact in contactsOf(model.document))
           contact['id'] == id ? change(contact) : contact,
       ]);
-
-  void _setValue(ResumeViewModel model, Json contact, String value) {
-    final id = contact['id']! as String;
-    final text = value.trim();
-    if (contactNeedsHttps(contact['type']! as String) && !isHttpsLink(text)) {
-      if (mounted) setState(() => _held[id] = text);
-      return;
-    }
-    _held.remove(id);
-    _change(model, id, (item) => {...item, 'value': text});
-  }
 
   Future<void> _setType(ResumeViewModel model, Json contact) async {
     final messages = Messages.of(context);
@@ -70,11 +61,14 @@ class _ContactListState extends State<ContactList> {
       ],
     );
     if (type == null) return;
-    final value = _held[id] ?? contact['value'] as String? ?? '';
+    if (!mounted) return;
+    final held = context.read<AppState>().held;
+    final last = _holdAs(model, id, contact['type']! as String);
+    final typed = held.read<String>(last) ?? contact['value'] as String? ?? '';
+    final value = contactNeedsHttps(type) ? withScheme(typed) : typed.trim();
     final fits = !contactNeedsHttps(type) || isHttpsLink(value);
-    if (mounted) {
-      setState(() => fits ? _held.remove(id) : _held[id] = value);
-    }
+    held.release(last);
+    if (!fits) held.hold(_holdAs(model, id, type), typed);
     _change(
       model,
       id,
@@ -178,10 +172,18 @@ class _ContactListState extends State<ContactList> {
           _ContactCard(
             key: ValueKey(contact['id']),
             contact: contact,
-            heldValue: _held[contact['id']],
+            holdAs: _holdAs(
+              model,
+              contact['id']! as String,
+              contact['type']! as String,
+            ),
             isMarked: isMarked,
             onType: () => unawaited(_setType(model, contact)),
-            onValue: (value) => _setValue(model, contact, value),
+            onValue: (value) => _change(
+              model,
+              contact['id']! as String,
+              (item) => {...item, 'value': value},
+            ),
             onLabel: (value) => _change(
               model,
               contact['id']! as String,
@@ -222,7 +224,7 @@ class _ContactListState extends State<ContactList> {
 class _ContactCard extends StatelessWidget {
   const _ContactCard({
     required this.contact,
-    required this.heldValue,
+    required this.holdAs,
     required this.isMarked,
     required this.onType,
     required this.onValue,
@@ -233,11 +235,11 @@ class _ContactCard extends StatelessWidget {
   });
 
   final Json contact;
-  final String? heldValue;
+  final String holdAs;
   final bool isMarked;
   final VoidCallback onType;
-  final ValueChanged<String> onValue;
-  final ValueChanged<String> onLabel;
+  final bool Function(String value) onValue;
+  final bool Function(String value) onLabel;
   final VoidCallback onDisplay;
   final VoidCallback onMore;
 
@@ -292,11 +294,18 @@ class _ContactCard extends StatelessWidget {
             onPressed: onType,
           ),
           CommitField(
+            key: ValueKey(type),
             label: messages.fieldsPersonalValue,
-            value: heldValue ?? contact['value'] as String? ?? '',
+            value: contact['value'] as String? ?? '',
             keyboardType: _keyboard(type),
             maxLength: maxContactLength,
-            error: heldValue == null ? null : messages.fieldsPersonalUrlError,
+            holdAs: holdAs,
+            normalize: contactNeedsHttps(type)
+                ? withScheme
+                : (value) => value.trim(),
+            check: (value) => !contactNeedsHttps(type) || isHttpsLink(value)
+                ? null
+                : messages.fieldsPersonalUrlError,
             onCommit: onValue,
           ),
           if (type == 'custom' ||
@@ -306,6 +315,7 @@ class _ContactCard extends StatelessWidget {
               label: messages.fieldsPersonalLabel,
               value: contact['label'] as String? ?? '',
               maxLength: maxContactLabelLength,
+              holdAs: '$holdAs.label',
               onCommit: onLabel,
             ),
           if (type != 'location')

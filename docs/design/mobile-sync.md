@@ -68,6 +68,29 @@ progress, and keep their key in memory so Try again replays the same request
 while the app runs. After a restart the app reads the state instead of
 resending.
 
+## Track drafts
+
+A track saves with a button, so its text is not a queued edit. One file per
+entry holds a draft: the format version, the account, the form's content, the
+stored entry it started from, and, once Save is pressed, an idempotency key and
+the time of the first send.
+
+- The form writes its draft one second after typing stops, when the app loses
+  focus and when the screen closes. Opening the entry, or New entry, restores it
+  and offers Discard draft.
+- Save records the draft with its key before it sends, online or not. An unknown
+  or busy answer keeps it queued; the app resends with the same key on its
+  backoff, on reconnect, on return to the foreground and at start.
+- An edit always carries the revision it started from, so an entry changed
+  elsewhere is never overwritten. That answer, a deleted project, a full diary
+  or a refused field stops the draft for the person to review. An entry deleted
+  elsewhere leaves its text as a draft of a new one.
+- A create first sent 23 hours ago or more is not resent, because the server may
+  have forgotten its key; it waits for review.
+- Tracks lists drafts and queued entries under their own heading. Sign-out,
+  another account and account deletion count them, warn and remove them, as they
+  do journals.
+
 ## Offline
 
 | Available without a connection                               | Needs a connection                                        |
@@ -76,6 +99,7 @@ resending.
 | Editing those resumes' content and order, and those projects | Creating, deleting, publishing, photo, restore, proposals |
 | The last PDF of a resume while the app keeps it              | A PDF of newer edits, history, views, sharing a new PDF   |
 | Copying the public link                                      | Sign in, recent sign-in, devices, account deletion        |
+| Writing a track, kept as a draft until it is sent            | Reading, searching and deleting tracks                    |
 
 The app does not ask the system whether it is online, since a captive network
 answers yes. A transport failure marks the app offline, shows one quiet line,
@@ -109,13 +133,14 @@ on the server and a message route through a third party.
 
 ## Local storage
 
-| Data                                 | Place                                                                                         | Removed                                          |
-| ------------------------------------ | --------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| Access and refresh token, session ID | iOS Keychain, `unlocked_this_device`, not synchronized; Android, AES-GCM under a Keystore key | Sign out, session loss confirmed by the server   |
-| Journal                              | Application support directory                                                                 | When empty, and on every removal below           |
-| Cached list, resumes, projects       | Application support directory, at most 16 MiB, least recently used first                      | Sign out, account change, account deletion       |
-| PDFs and the shared file             | Temporary directory                                                                           | Start, sign out, and when a newer PDF is adopted |
-| Language and theme                   | A settings file                                                                               | Uninstall                                        |
+| Data                                 | Place                                                                                         | Removed                                            |
+| ------------------------------------ | --------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| Access and refresh token, session ID | iOS Keychain, `unlocked_this_device`, not synchronized; Android, AES-GCM under a Keystore key | Sign out, session loss confirmed by the server     |
+| Journal                              | Application support directory                                                                 | When empty, and on every removal below             |
+| Track drafts                         | Application support directory                                                                 | When sent or discarded, and on every removal below |
+| Cached list, resumes, projects       | Application support directory, at most 16 MiB, least recently used first                      | Sign out, account change, account deletion         |
+| PDFs and the shared file             | Temporary directory                                                                           | Start, sign out, and when a newer PDF is adopted   |
+| Language and theme                   | A settings file                                                                               | Uninstall                                          |
 
 - iOS sets complete data protection as the default for the app's files, and the
   app delegate excludes its directory from backup. Android disables cloud backup
@@ -154,5 +179,7 @@ it.
 - A stored attempt at 22 hours 59 minutes replays; at 23 hours it reads first.
 - Another account's journal is never sent. Sign out leaves no journal, cache,
   PDF or token.
+- A track draft survives a kill, is sent once by effect, and is never sent past
+  23 hours, for another account, or over a newer revision.
 - A truncated journal, a full disk and an unknown format version each lead to
   the stated message and no request.

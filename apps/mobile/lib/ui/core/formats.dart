@@ -40,7 +40,7 @@ class Formats {
       return messages.listRelativeTimeHours(passed.inHours);
     }
     if (passed.inDays < 7) return messages.listRelativeTimeDays(passed.inDays);
-    final day = instant.toUtc();
+    final day = instant.toLocal();
     return messages.listRelativeTimeDate(
       '${day.day}',
       _isVietnamese ? '${day.month}' : DateFormat('MMM', 'en').format(day),

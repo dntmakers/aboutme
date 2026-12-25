@@ -115,11 +115,16 @@ scan already covers the tree.
 catalogs, tests `check-store-build.sh`, and runs
 `dart format --output=none --set-exit-if-changed lib test integration_test`,
 `flutter analyze --fatal-infos`, `flutter test`, and
-`flutter build appbundle --release` without a signing key. It uses Java 21 and
-the Android SDK of the runner image. `scripts/check-app-config.py` checks the
-merged Android manifest: `INTERNET` and AndroidX's own receiver permission only,
-`usesCleartextTraffic` and `allowBackup` both set to `false`, and one claimed
-path. The unsigned bundle and its SHA-256 are an artifact for 7 days.
+`flutter build appbundle --release` without a signing key. That build resolves
+packages itself: Flutter 3.50 rewrites the plugin registrant for release,
+without development plugins, only when `pub get` runs inside the build
+([flutter#163774](https://github.com/flutter/flutter/issues/163774)), so
+`--no-pub` would leave `integration_test` in it. The job then fails if
+`pubspec.lock` changed or the registrant still names that plugin. It uses Java
+21 and the Android SDK of the runner image. `scripts/check-app-config.py` checks
+the merged Android manifest: `INTERNET` and AndroidX's own receiver permission
+only, `usesCleartextTraffic` and `allowBackup` both set to `false`, and one
+claimed path. The unsigned bundle and its SHA-256 are an artifact for 7 days.
 
 It needs only `preflight` and runs for the `full` and `no-web` selections. When
 it lands, `ci.needs`, the expected job keys, the permitted `prose` skips and
@@ -156,10 +161,10 @@ build number rises by one with every store upload and is the value that
 A release tag needs green `ci` and `ios` runs on that exact commit. Store builds
 are made on the owner's Mac from the clean tag:
 
-- `flutter build appbundle --release`, signed when the environment variable
-  `ABOUTME_ANDROID_KEY_PROPERTIES` names a properties file outside the
-  repository. Without it the Gradle build produces an unsigned bundle and never
-  falls back to the debug key.
+- `flutter build appbundle --release`, never with `--no-pub`, signed when the
+  environment variable `ABOUTME_ANDROID_KEY_PROPERTIES` names a properties file
+  outside the repository. Without it the Gradle build produces an unsigned
+  bundle and never falls back to the debug key.
 - `flutter build ipa --release`, signed by Xcode's automatic signing.
   `ios/Flutter/Signing.xcconfig`, ignored by Git, names the team and is
   optional.

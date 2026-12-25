@@ -703,7 +703,11 @@ jobs:
       - name: Build the unsigned Android bundle
         working-directory: apps/mobile
         run: |
-          flutter --suppress-analytics build appbundle --release --no-pub
+          flutter --suppress-analytics build appbundle --release
+          git diff --exit-code -- pubspec.lock
+          registrant=android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java
+          grep -q 'class GeneratedPluginRegistrant' "$registrant"
+          if grep -n integration_test "$registrant"; then exit 1; fi
           cd build/app/outputs/bundle/release
           sha256sum app-release.aab > app-release.aab.sha256
       - name: Check the merged Android manifest

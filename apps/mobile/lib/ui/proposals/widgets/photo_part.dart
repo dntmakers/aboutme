@@ -33,9 +33,14 @@ class _WithPhoto extends StatelessWidget {
 }
 
 class PhotoCropPart extends StatelessWidget {
-  const PhotoCropPart({required this.item, super.key});
+  const PhotoCropPart({
+    required this.item,
+    this.isProposedOnly = false,
+    super.key,
+  });
 
   final ProposalItem item;
+  final bool isProposedOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -55,14 +60,21 @@ class PhotoCropPart extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ValueCompare(
-              firstLabel: messages.proposalsCurrent,
-              first: side(crop(item.current)),
-              secondLabel: messages.proposalsProposed,
-              second: side(crop(item.proposed)),
-            ),
-            if (bytes == null && !photo.isLoading)
-              MutedText(messages.proposalsPhotoUnavailable),
+            if (isProposedOnly)
+              side(crop(item.proposed))
+            else
+              ValueCompare(
+                firstLabel: messages.proposalsCurrent,
+                first: side(crop(item.current)),
+                secondLabel: messages.proposalsProposed,
+                second: side(crop(item.proposed)),
+              ),
+            if (photo.isMissing)
+              MutedText(
+                isProposedOnly
+                    ? messages.proposalsPhotoCurrentUnavailable
+                    : messages.proposalsPhotoUnavailable,
+              ),
           ],
         );
       },
@@ -71,11 +83,14 @@ class PhotoCropPart extends StatelessWidget {
 }
 
 class PhotoRemovalPart extends StatelessWidget {
-  const PhotoRemovalPart({super.key});
+  const PhotoRemovalPart({this.isProposedOnly = false, super.key});
+
+  final bool isProposedOnly;
 
   @override
   Widget build(BuildContext context) {
     final messages = Messages.of(context);
+    if (isProposedOnly) return Text(messages.proposalsPhotoDeleteNote);
     return _WithPhoto(
       builder: (context, photo) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -95,6 +110,8 @@ class PhotoRemovalPart extends StatelessWidget {
               child: _Thumbnail(label: messages.proposalsNoPhoto),
             ),
           ),
+          if (photo.isMissing)
+            MutedText(messages.proposalsPhotoCurrentUnavailable),
           const SizedBox(height: 8),
           Text(messages.proposalsPhotoDeleteNote),
         ],

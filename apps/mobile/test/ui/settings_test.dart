@@ -135,9 +135,6 @@ void main() {
     expect(app.server.account.isDeleted, isFalse);
     await app.tapText(words.reauthContinue);
     expect(app.server.account.reauths, 1);
-    expect(app.server.account.isDeleted, isFalse);
-    expect(find.text(words.reauthDone), findsOneWidget);
-    await app.tap(find.text(words.privacyDeleteAction).last);
     expect(app.server.account.isDeleted, isTrue);
     await app.stop();
   });

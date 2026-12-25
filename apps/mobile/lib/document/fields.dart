@@ -134,6 +134,13 @@ bool isDraftLink(String value) =>
 bool isHttpsLink(String value) =>
     value.isEmpty || (value.startsWith('https://') && isDraftLink(value));
 
+final RegExp _bareAddress = RegExp(r'^[^\s/:@]+\.[^\s/:@]+(:\d+)?(/\S*)?$');
+
+String withScheme(String value) {
+  final text = value.trim();
+  return _bareAddress.hasMatch(text) ? 'https://$text' : text;
+}
+
 final RegExp _languageTag = RegExp(r'^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$');
 
 bool isLanguageTag(String value) =>

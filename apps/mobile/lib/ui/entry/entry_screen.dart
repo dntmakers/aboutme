@@ -49,8 +49,8 @@ class EntryScreen extends StatelessWidget {
         title: messages.controlsSections,
         children: [
           NotFoundPanel(
-            title: messages.editorConflictControlSelectEntry,
-            body: messages.fieldsSectionEntryChanged,
+            title: messages.entryGoneTitle,
+            body: messages.entryGoneBody,
             action: messages.commonBack,
             onAction: () => context.go(_sectionPath(model)),
           ),
@@ -61,10 +61,11 @@ class EntryScreen extends StatelessWidget {
     final entry = entries[index];
     final name = entryName(messages, type, entry, index);
     final fields = entryFields[type] ?? const <EntryField>[];
-    return AppPage(
+    return EditPage(
       title: name,
+      backTo: originOf(context),
       children: [
-        const ConflictBanner(),
+        const SavingBanners(),
         if (type == 'project' && entry['projectId'] != null) ...[
           LinkedProjectNote(sectionKey: sectionKey, entry: entry),
           const SizedBox(height: 16),
@@ -160,8 +161,6 @@ class _EntryFieldEditor extends StatefulWidget {
 }
 
 class _EntryFieldEditorState extends State<_EntryFieldEditor> {
-  String? _heldLink;
-
   String get _entryId => widget.entry['id']! as String;
 
   String get _path => widget.field.path;
@@ -171,7 +170,7 @@ class _EntryFieldEditorState extends State<_EntryFieldEditor> {
       intent.entryId == _entryId &&
       intent.path == _path;
 
-  void _write(ResumeViewModel model, Object? value) => model.edit(
+  bool _write(ResumeViewModel model, Object? value) => model.edit(
     EntryFieldEdit(
       sectionKey: widget.sectionKey,
       entryId: _entryId,
@@ -179,16 +178,6 @@ class _EntryFieldEditorState extends State<_EntryFieldEditor> {
       value: value == null ? const Presence.absent() : Presence.of(value),
     ),
   );
-
-  void _writeText(ResumeViewModel model, String value) {
-    final text = value.trim();
-    if (widget.field.kind == FieldKind.link && !isDraftLink(text)) {
-      if (mounted) setState(() => _heldLink = text);
-      return;
-    }
-    _heldLink = null;
-    _write(model, text.isEmpty ? null : text);
-  }
 
   Future<void> _chooseLevel(ResumeViewModel model, int? level) async {
     final messages = Messages.of(context);
@@ -220,20 +209,22 @@ class _EntryFieldEditorState extends State<_EntryFieldEditor> {
         final isLink = widget.field.kind == FieldKind.link;
         return CommitField(
           label: label,
-          value: _heldLink ?? value as String? ?? '',
+          value: value as String? ?? '',
           keyboardType: isLink ? TextInputType.url : null,
           capitalization: isLink
               ? TextCapitalization.none
               : TextCapitalization.sentences,
-          maxLength: widget.field.maxLength,
+          maxLength: widget.field.maxLength > 0 ? widget.field.maxLength : null,
+          holdAs: '${model.resumeId}.$_entryId.$_path',
+          normalize: isLink ? withScheme : null,
+          check: isLink
+              ? (text) => isDraftLink(text) ? null : messages.fieldsLinksInvalid
+              : null,
           isMarked: isMarked,
           isLast: widget.isLast,
-          error: _heldLink != null
-              ? messages.fieldsLinksInvalid
-              : _isTooLong(value)
-              ? messages.fieldsSectionTooLong
-              : error,
-          onCommit: (text) => _writeText(model, text),
+          error: error,
+          onCommit: (text) =>
+              _write(model, text.trim().isEmpty ? null : text.trim()),
         );
       case FieldKind.richText:
         return RichTextField(
@@ -243,6 +234,10 @@ class _EntryFieldEditorState extends State<_EntryFieldEditor> {
             label: label,
             source: value as String? ?? '',
             locale: Locale(model.metadata.lng),
+            mark: ChangeNotifierProvider.value(
+              value: model,
+              child: const ResumeMark(),
+            ),
             onCommit: (text) => _write(model, text),
             onEditOnWeb: () => openResumeOnWeb(context, model.resumeId),
           ),
@@ -251,6 +246,7 @@ class _EntryFieldEditorState extends State<_EntryFieldEditor> {
         return DateRangeField(
           value: DateRangeDraft.fromJson(value),
           isMarked: isMarked,
+          holdAs: '${model.resumeId}.$_entryId.$_path',
           error: error,
           onCommit: (range) =>
               _write(model, range.isEmpty ? null : range.toJson()),
@@ -274,9 +270,4 @@ class _EntryFieldEditorState extends State<_EntryFieldEditor> {
         );
     }
   }
-
-  bool _isTooLong(Object? value) =>
-      value is String &&
-      widget.field.maxLength > 0 &&
-      codePoints(value) > widget.field.maxLength;
 }

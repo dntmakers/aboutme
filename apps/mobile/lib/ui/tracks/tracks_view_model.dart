@@ -4,6 +4,8 @@ import '../../document/project.dart';
 import '../../repositories/outcome.dart';
 import '../../repositories/project_repository.dart';
 import '../../repositories/track.dart';
+import '../../repositories/track_draft.dart';
+import '../../repositories/track_drafts.dart';
 import '../../repositories/track_repository.dart';
 import '../core/view_model.dart';
 
@@ -24,9 +26,10 @@ class UnlinkedTrack {
 }
 
 class TracksViewModel extends ViewModel {
-  TracksViewModel(this._tracks, this._projects, String? projectId)
+  TracksViewModel(this._tracks, this._drafts, this._projects, String? projectId)
     : _search = projectId == null ? _tracks.filter.search : '' {
     watch(_tracks);
+    watch(_drafts);
     watch(_projects);
     if (_projects.projects == null) unawaited(_projects.load());
     if (projectId == null) {
@@ -37,6 +40,7 @@ class TracksViewModel extends ViewModel {
   }
 
   final TrackRepository _tracks;
+  final TrackDrafts _drafts;
   final ProjectRepository _projects;
   Timer? _typing;
   String _search;
@@ -45,6 +49,10 @@ class TracksViewModel extends ViewModel {
   bool _moreFailed = false;
   bool _isLinking = false;
   UnlinkedTrack? _unlinked;
+
+  List<TrackDraft> get drafts => _drafts.all;
+
+  Future<void> discard(TrackDraft draft) => _drafts.discard(draft.id);
 
   List<TrackEntry>? get entries => _tracks.entries;
 

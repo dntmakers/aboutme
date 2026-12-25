@@ -47,6 +47,7 @@ class StartProjectScreen extends StatefulWidget {
 class _StartProjectScreenState extends State<StartProjectScreen> {
   late String _name = widget.entry.content.title;
   late List<String> _technologies = widget.entry.content.technologies;
+  String _typedTechnology = '';
   late bool _useText = _hasText;
   String _repositoryUrl = '';
   String _demoUrl = '';
@@ -66,7 +67,15 @@ class _StartProjectScreenState extends State<StartProjectScreen> {
   }
 
   Future<void> _create() async {
-    setState(() => _wasSubmitted = true);
+    setState(() {
+      _wasSubmitted = true;
+      _technologies = addChips(
+        _technologies,
+        _typedTechnology,
+        maxCount: maxTechnologies,
+        maxLength: maxTechnologyLength,
+      ).values;
+    });
     if (!_isNameValid) return;
     final messages = Messages.of(context);
     final navigator = Navigator.of(context);
@@ -144,6 +153,13 @@ class _StartProjectScreenState extends State<StartProjectScreen> {
       title: messages.tracksStartProject,
       leading: const CloseLeading(),
       canPop: !_isBusy,
+      result: _error == null
+          ? null
+          : StatusBanner(
+              title: _error!,
+              kind: BannerKind.error,
+              onClose: () => setState(() => _error = null),
+            ),
       bottom: AppButton(
         label: messages.trackToProjectCreate,
         isBusy: _isBusy,
@@ -154,10 +170,6 @@ class _StartProjectScreenState extends State<StartProjectScreen> {
       children: [
         MutedText(messages.trackToProjectLead),
         const SizedBox(height: 16),
-        if (_error case final String error) ...[
-          StatusBanner(title: error, kind: BannerKind.error, isAssertive: true),
-          const SizedBox(height: 16),
-        ],
         CommitField(
           label: messages.trackToProjectName,
           value: _name,
@@ -167,7 +179,6 @@ class _StartProjectScreenState extends State<StartProjectScreen> {
               ? messages.projectsCreateInvalid
               : refused('name'),
           onChanged: (value) => setState(() => _name = value),
-          onCommit: (_) {},
         ),
         ChipInput(
           label: messages.projectsTechnologies,
@@ -181,6 +192,7 @@ class _StartProjectScreenState extends State<StartProjectScreen> {
             maxTechnologyLength,
           ),
           removeName: messages.projectsRemoveTechnology,
+          onTyped: (value) => _typedTechnology = value,
           onChanged: (values) => setState(() => _technologies = values),
         ),
         SwitchRow(

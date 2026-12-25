@@ -46,6 +46,8 @@ class NewResumeViewModel extends ViewModel {
 
   bool get isOther => _isOther;
 
+  String get title => _title;
+
   String get code => _code;
 
   bool get titleMissing => _wasSubmitted && _title.trim().isEmpty;
@@ -102,6 +104,11 @@ class NewResumeViewModel extends ViewModel {
     }
   }
 
+  void closeFailure() {
+    _failure = null;
+    changed();
+  }
+
   void abandon() {
     _resumes.abandonCreate();
     _isUncertain = false;
@@ -133,10 +140,34 @@ class _NewResumeBody extends StatelessWidget {
     return AppPage(
       title: messages.newTitle,
       canPop: !model.isBusy,
+      result: model.isUncertain
+          ? StatusBanner(
+              title: messages.createUncertain,
+              kind: BannerKind.error,
+              action: messages.createRefreshList,
+              onAction: () => unawaited(_check(context, model)),
+              otherAction: messages.createAbandon,
+              onOtherAction: model.abandon,
+            )
+          : failure == null
+          ? null
+          : StatusBanner(
+              title: failure.code == 'resume_cap_exceeded'
+                  ? messages.createCap(maxResumes)
+                  : failureText(
+                      messages,
+                      failure,
+                      fallback: messages.createCreateFailed,
+                    ),
+              kind: BannerKind.error,
+              onClose: model.closeFailure,
+            ),
       bottom: AppButton(
         label: model.isBusy ? messages.createCreating : messages.listCreate,
         needsConnection: true,
         isOffline: isOffline,
+        disabledReason: model.isUncertain ? messages.createUncertain : null,
+        showsReason: false,
         onPressed: model.isBusy || model.isUncertain
             ? null
             : () => unawaited(_create(context, model)),
@@ -144,49 +175,15 @@ class _NewResumeBody extends StatelessWidget {
       children: [
         MutedText(messages.newLead, style: context.text.bodyLarge),
         const SizedBox(height: 24),
-        if (model.isUncertain) ...[
-          StatusBanner(title: messages.createUncertain, kind: BannerKind.error),
-          const SizedBox(height: 12),
-          ButtonGroup(
-            children: [
-              AppButton(
-                label: messages.createRefreshList,
-                onPressed: () => unawaited(_check(context, model)),
-              ),
-              AppButton(
-                label: messages.createAbandon,
-                kind: ButtonKind.outline,
-                onPressed: model.abandon,
-              ),
-            ],
-          ),
-          const SizedBox(height: 24),
-        ] else if (failure != null) ...[
-          StatusBanner(
-            title: failure.code == 'resume_cap_exceeded'
-                ? messages.createCap(maxResumes)
-                : failureText(
-                    messages,
-                    failure,
-                    fallback: messages.createCreateFailed,
-                  ),
-            kind: BannerKind.error,
-          ),
-          const SizedBox(height: 16),
-        ],
         CommitField(
           label: messages.createTitle,
-          value: '',
+          value: model.title,
+          maxLength: maxTitleLength,
           isRequired: true,
           isLast: true,
           capitalization: TextCapitalization.sentences,
           onChanged: (value) => model.title = value,
-          onCommit: (value) => model.title = value,
-          error: model.titleMissing
-              ? messages.createTitleRequired
-              : model.titleTooLong
-              ? messages.editorIssueLimit
-              : null,
+          error: model.titleMissing ? messages.createTitleRequired : null,
         ),
         Semantics(
           header: true,
@@ -211,7 +208,6 @@ class _NewResumeBody extends StatelessWidget {
             hint: messages.createLanguageHint,
             isLast: true,
             onChanged: (value) => model.code = value,
-            onCommit: (value) => model.code = value,
             error: model.codeInvalid ? messages.createLanguageError : null,
           ),
         MutedText(messages.createBlankLanguageHint),

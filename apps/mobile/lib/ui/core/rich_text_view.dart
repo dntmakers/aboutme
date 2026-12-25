@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../document/hidden_characters.dart';
 import '../../document/rich_text.dart';
+import '../../l10n/generated/messages.dart';
 import 'colors.dart';
 
 class RichTextView extends StatelessWidget {
@@ -193,22 +194,32 @@ class MarkedRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (mark == BlockMark.none) return child;
+    final messages = Messages.of(context);
     return MetaData(
       metaData: markTag,
-      child: Container(
-        padding: const EdgeInsetsDirectional.only(start: 9),
-        decoration: BoxDecoration(
-          border: BorderDirectional(
-            start: BorderSide(
-              width: 3,
-              color: mark == BlockMark.removed
-                  ? context.colors.outline
-                  : context.colors.onSurface,
-            ),
-          ),
+      child: MergeSemantics(
+        child: Semantics(
+          label: mark == BlockMark.removed
+              ? messages.proposalsMarkRemoved
+              : messages.proposalsMarkChanged,
+          child: _edge(context),
         ),
-        child: child,
       ),
     );
   }
+
+  Widget _edge(BuildContext context) => Container(
+    padding: const EdgeInsetsDirectional.only(start: 9),
+    decoration: BoxDecoration(
+      border: BorderDirectional(
+        start: BorderSide(
+          width: 3,
+          color: mark == BlockMark.removed
+              ? context.colors.outline
+              : context.colors.onSurface,
+        ),
+      ),
+    ),
+    child: child,
+  );
 }

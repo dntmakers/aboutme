@@ -212,10 +212,11 @@ run the shared `hostile-corpus.json` and every fixture in `packages/schema`.
 Pasted text enters as plain text.
 
 **Photo.** The system photo picker supplies one image without a library or
-camera permission. The app re-encodes it as JPEG within the
-[upload bounds](budgets.md), uploads it once, and sets the crop with drag, pinch
-or labelled buttons. The server's normalization and metadata removal are
-unchanged.
+camera permission. The picker re-encodes it at 1,600 px and JPEG quality 85. A
+picture still over the [upload bounds](budgets.md) is redrawn smaller as PNG
+until it fits. The app uploads it once and sets the crop with drag, pinch or
+labelled buttons, on a page that does not scroll. The server's normalization and
+metadata removal are unchanged.
 
 **Projects.** Linking, refreshing and unlinking use the
 [projects contract](projects-contract.md#owner-api). Saving a project that a
@@ -257,8 +258,11 @@ Direct packages are pinned to exact versions in `pubspec.yaml`, and
 | `characters`                    | 1.4.1          | Cutting text and counting its length by what a person sees as a letter   |
 | `flutter_lints` (development)   | 6.0.0          | Analyzer rules                                                           |
 
-All are MIT, BSD or Apache licensed. A new direct package needs a reason in this
-table. The package tree must contain no analytics, advertising, crash or
+Saving the PDF uses no package: the app's own platform channel opens Android's
+`ACTION_CREATE_DOCUMENT` or iOS's `UIDocumentPickerViewController` and copies
+one file, which a file-picker package would wrap with much more native code. All
+packages are MIT, BSD or Apache licensed. A new direct package needs a reason in
+this table. The package tree must contain no analytics, advertising, crash or
 attribution SDK, and a test fails on a denied name in `pubspec.lock`.
 
 ## Platforms
@@ -299,7 +303,7 @@ Accessibility is a release requirement, as it is on the web.
   Save state, conflicts and failures are announced once, politely, when they
   change.
 - Touch targets are at least 48 by 48 dp. Reordering has Move up and Move down
-  actions as well as dragging. Cropping has labelled buttons.
+  in each row's menu as well as dragging. Cropping has labelled buttons.
 - Text follows the system size to 200 percent without clipping, and rows wrap
   rather than truncate a field's value.
 - Text contrast is at least 4.5 to 1 and control edges at least 3 to 1 in both
