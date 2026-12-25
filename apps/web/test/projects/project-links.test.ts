@@ -13,14 +13,6 @@ import { fakeAuth, resumeSummary as summary, sequence } from './fixtures';
 const BASE = 'http://localhost/api/v1';
 const PROJECT = '0190f000-0000-7000-8000-0000000000c1';
 
-// The test environment's Request drops headers given as a Headers object.
-class PlainHeadersRequest extends Request {
-  constructor(input: RequestInfo | URL, init?: RequestInit) {
-    const headers = Object.fromEntries(new Headers(init?.headers).entries());
-    super(input, { ...init, headers });
-  }
-}
-
 function respond(status: number, body?: unknown): Response {
   return new Response(body === undefined ? null : JSON.stringify(body), {
     status,
@@ -43,9 +35,7 @@ function recorder(...responses: Response[]) {
   });
   return {
     requests,
-    api: createProjectLinksApi({
-      baseUrl: BASE, fetch, Request: PlainHeadersRequest,
-    }),
+    api: createProjectLinksApi({ baseUrl: BASE, fetch }),
   };
 }
 

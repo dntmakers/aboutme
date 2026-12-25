@@ -48,6 +48,8 @@ Both `pnpm-workspace.yaml` files set:
 - Dependency build scripts run only for packages listed in `allowBuilds`.
   `strictDepBuilds` stays on, so a new build script fails the install until a
   reviewed change allows it.
+- `permissions` denies the agent skills a dependency ships, by package name, so
+  pnpm never links them into the checkout.
 - `verifyDepsBeforeRun: error`, so `pnpm run` and `pnpm exec` refuse stale
   dependencies and never install. Static tooling keeps its REFUSED and exit 2
   result for missing or stale tools.
