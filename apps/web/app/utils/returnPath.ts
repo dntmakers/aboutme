@@ -87,6 +87,7 @@ const APP_ROUTE_PATTERNS: readonly RegExp[] = [
   /^\/reset-password$/u,
   /^\/verify-email$/u,
   /^\/authorize$/u,
+  /^\/authorize\/app$/u,
   /^\/privacy$/u,
   /^\/terms$/u,
   /^\/templates(?:\/[^/]+)?$/u,

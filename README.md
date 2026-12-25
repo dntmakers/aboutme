@@ -43,7 +43,8 @@ Production runs on one GreenNode host in Vietnam with Cloudflare DNS-only. See
 the [production runbook](docs/runbooks/production.md) for operations.
 
 The [architecture](docs/architecture.md) describes implemented behavior. The
-[design](docs/design/README.md) records intended behavior. Flutter is deferred.
+[design](docs/design/README.md) records intended behavior. The Flutter app is
+designed, not shipped.
 
 ## Repository
 
@@ -51,7 +52,7 @@ The [architecture](docs/architecture.md) describes implemented behavior. The
 | ----------------- | ------------------------------------------------------------------------------ |
 | `apps/server`     | Go API: authentication, resume domain, media, publish, public read, OAuth, MCP |
 | `apps/web`        | Nuxt SSR, authenticated editor, renderer, public pages, generated API client   |
-| `apps/mobile`     | Deferred Flutter client                                                        |
+| `apps/mobile`     | Flutter app for iOS and Android, built, not shipped                            |
 | `packages/schema` | Resume JSON Schema, immutable releases, generated types, fixtures, and presets |
 | `deploy`          | Vietnam host deployment, Compose, Caddy images, observer, and browser harness  |
 | `docs`            | Design, ADRs, API contract, plans, guides, standards, and runbooks             |

@@ -8,6 +8,7 @@ export type SettingsCopy = {
     readonly unknown: string;
     readonly on: (browser: string, system: string) => string;
   };
+  readonly nativeApp: (platform: string | null) => string;
   readonly currentDevice: string;
   readonly lastSeen: (time: string) => string;
   readonly logOut: string;
@@ -38,6 +39,9 @@ export const settingsCopy: WorkspaceCopy<SettingsCopy> = {
       unknown: 'Trình duyệt không xác định',
       on: (browser, system) => `${browser} trên ${system}`,
     },
+    nativeApp: (platform) => (platform === null
+      ? 'Ứng dụng aboutme'
+      : `Ứng dụng aboutme trên ${platform}`),
     currentDevice: 'Thiết bị này',
     lastSeen: (time) => `Hoạt động lần cuối ${time}`,
     logOut: 'Đăng xuất',
@@ -71,6 +75,9 @@ export const settingsCopy: WorkspaceCopy<SettingsCopy> = {
       unknown: 'Unknown browser',
       on: (browser, system) => `${browser} on ${system}`,
     },
+    nativeApp: (platform) => (platform === null
+      ? 'aboutme app'
+      : `aboutme app on ${platform}`),
     currentDevice: 'This device',
     lastSeen: (time) => `Last seen ${time}`,
     logOut: 'Log out',

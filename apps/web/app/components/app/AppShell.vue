@@ -11,6 +11,7 @@ import {
 } from '../../knowledge/paths';
 import { cn } from '@/lib/utils';
 import { requiresSession, validateReturnPath } from '@/utils/returnPath';
+import { authPath, isIosAppFlow } from '@/utils/nativeApp';
 import AccountMenu from './AccountMenu.vue';
 import AppLogo from './AppLogo.vue';
 import LocaleToggle from './LocaleToggle.vue';
@@ -33,12 +34,16 @@ const explicitNext = computed(() => (
     ? validateReturnPath(route.query.next)
     : null
 ));
-const signInLink = computed(() => (explicitNext.value
-  ? `/login?next=${encodeURIComponent(explicitNext.value)}`
-  : '/login'));
-const createAccountLink = computed(() => (explicitNext.value
-  ? `/register?next=${encodeURIComponent(explicitNext.value)}`
-  : '/register'));
+const iosApp = computed(() => (
+  (route.path === '/login' || route.path === '/register')
+  && isIosAppFlow(route.query)
+));
+const signInLink = computed(
+  () => authPath('/login', explicitNext.value, iosApp.value),
+);
+const createAccountLink = computed(
+  () => authPath('/register', explicitNext.value, iosApp.value),
+);
 const shellLocale = useRouteLocale();
 const copy = computed(() => shellCopy[shellLocale.value]);
 const onTemplatesPath = computed(() =>

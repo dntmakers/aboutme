@@ -34,6 +34,7 @@ type WorkspaceTitles = {
   readonly editor: string;
   readonly settings: string;
   readonly authorize: string;
+  readonly authorizeApp: string;
   readonly views: string;
   readonly projects: string;
   readonly skills: string;
@@ -47,6 +48,7 @@ export const workspaceTitles: WorkspaceCopy<WorkspaceTitles> = {
     editor: pageTitle('CV'),
     settings: pageTitle('Cài đặt'),
     authorize: pageTitle('Cấp quyền cho tác nhân'),
+    authorizeApp: pageTitle('Tiếp tục vào ứng dụng'),
     views: pageTitle('Lượt xem'),
     projects: pageTitle('Dự án'),
     skills: pageTitle('Kỹ năng'),
@@ -58,6 +60,7 @@ export const workspaceTitles: WorkspaceCopy<WorkspaceTitles> = {
     editor: pageTitle('Resume'),
     settings: pageTitle('Settings'),
     authorize: pageTitle('Authorize an agent'),
+    authorizeApp: pageTitle('Continue to the app'),
     views: pageTitle('Views'),
     projects: pageTitle('Projects'),
     skills: pageTitle('Skills'),

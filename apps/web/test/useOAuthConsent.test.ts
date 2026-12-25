@@ -85,7 +85,7 @@ describe('useOAuthConsent', () => {
       });
 
       const wrapper = await mountSuspended(Probe);
-      const result = await wrapper.vm.decide(query, decision);
+      const result = await wrapper.vm.decide(query, decision, 'csrf-token');
       expect(result).toEqual({
         redirectTo: 'https://agent.example/callback?code=x',
       });
@@ -177,27 +177,12 @@ describe('useOAuthConsent', () => {
       },
     });
     const wrapper = await mountSuspended(Probe);
-    await expect(wrapper.vm.decide(query, 'approve')).rejects.toMatchObject({
+    await expect(wrapper.vm.decide(
+      query, 'approve', 'csrf-token',
+    )).rejects.toMatchObject({
       kind,
     });
     expect(calls).toBe(1);
-  });
-
-  it('maps persistent CSRF rejection to unavailable', async () => {
-    let calls = 0;
-    registerEndpoint('/api/v1/oauth/consent', {
-      method: 'POST',
-      handler: (event) => {
-        calls += 1;
-        setResponseStatus(event, 403);
-        return { error: { code: 'csrf_rejected', message: 'x' } };
-      },
-    });
-    const wrapper = await mountSuspended(Probe);
-    await expect(wrapper.vm.decide(query, 'approve')).rejects.toMatchObject({
-      kind: 'unavailable',
-    });
-    expect(calls).toBe(2);
   });
 
   it('does not retry a general 4xx mutation', async () => {
@@ -211,29 +196,32 @@ describe('useOAuthConsent', () => {
       },
     });
     const wrapper = await mountSuspended(Probe);
-    await expect(wrapper.vm.decide(query, 'approve')).rejects.toBeInstanceOf(
+    await expect(wrapper.vm.decide(
+      query, 'approve', 'csrf-token',
+    )).rejects.toBeInstanceOf(
       OAuthConsentFailure,
     );
     expect(calls).toBe(1);
   });
 
-  it('retries only the established exact csrf rejection once', async () => {
+  it('sends a CSRF-rejected decision exactly once', async () => {
     let calls = 0;
+    let token: string | undefined;
     registerEndpoint('/api/v1/oauth/consent', {
       method: 'POST',
       handler: (event) => {
         calls += 1;
-        if (calls === 1) {
-          setResponseStatus(event, 403);
-          return { error: { code: 'csrf_rejected', message: 'x' } };
-        }
-        return { data: { redirectTo: 'https://agent.example/callback' } };
+        token = Object.entries(event.node.req.headers).find(
+          ([name]) => name.toLowerCase() === 'x-csrf-token',
+        )?.[1] as string;
+        setResponseStatus(event, 403);
+        return { error: { code: 'csrf_rejected', message: 'x' } };
       },
     });
     const wrapper = await mountSuspended(Probe);
-    await expect(wrapper.vm.decide(query, 'approve')).resolves.toEqual({
-      redirectTo: 'https://agent.example/callback',
-    });
-    expect(calls).toBe(2);
+    await expect(wrapper.vm.decide(query, 'approve', 'shown-token'))
+      .rejects.toMatchObject({ kind: 'csrf-rejected' });
+    expect(calls).toBe(1);
+    expect(token).toBe('shown-token');
   });
 });

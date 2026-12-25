@@ -18,16 +18,25 @@ import {
 import { pageTitle } from '@/i18n/meta';
 import { remember } from '@/utils/pendingReturnPath';
 import { validateReturnPath } from '@/utils/returnPath';
+import { authPath, isIosAppFlow } from '@/utils/nativeApp';
 
 const route = useRoute();
 const { locale } = useLocale();
 const explicitNext = computed(() => validateReturnPath(route.query.next));
-const signInLink = computed(() => (explicitNext.value
-  ? `/login?next=${encodeURIComponent(explicitNext.value)}`
-  : '/login'));
+const iosApp = computed(() => isIosAppFlow(route.query));
+const signInLink = computed(
+  () => authPath('/login', explicitNext.value, iosApp.value),
+);
 const copy = computed(() => authCopy[locale.value]);
 useHead(computed(() => ({ title: pageTitle(copy.value.createAccount) })));
-const { loginProviders, passwordRegistration, resolved } = useCapabilities();
+const {
+  loginProviders: enabledProviders,
+  passwordRegistration,
+  resolved,
+} = useCapabilities();
+const loginProviders = computed(
+  () => (iosApp.value ? [] : enabledProviders.value),
+);
 const closedByServer = ref(false);
 const formState = computed<'pending' | 'open' | 'closed'>(() => {
   if (closedByServer.value) return 'closed';
@@ -227,7 +236,7 @@ async function onSubmit() {
         kind="info"
         testid="register-closed"
       >
-        {{ copy.register.closed }}
+        {{ iosApp ? copy.register.closedInApp : copy.register.closed }}
       </StatusBanner>
       <template v-if="loginProviders.length > 0">
         <ProviderButtons
@@ -244,7 +253,7 @@ async function onSubmit() {
       </template>
     </template>
     <div
-      v-if="!success && !resolved"
+      v-if="!success && !resolved && !iosApp"
       aria-hidden="true"
       class="invisible"
       data-testid="provider-placeholder"

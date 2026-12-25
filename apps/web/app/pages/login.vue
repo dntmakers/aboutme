@@ -20,6 +20,7 @@ import {
   isAppRoute,
   validateReturnPath,
 } from '@/utils/returnPath';
+import { authPath, isIosAppFlow } from '@/utils/nativeApp';
 
 const route = useRoute();
 // Nuxt nests login/second-factor.vue under this page (file-based routing).
@@ -35,9 +36,13 @@ const explicitNext = computed(() => validateReturnPath(route.query.next));
 const loginDestination = computed(
   () => explicitNext.value ?? DEFAULT_RETURN_PATH,
 );
-const registerLink = computed(() => (explicitNext.value
-  ? `/register?next=${encodeURIComponent(explicitNext.value)}`
-  : '/register'));
+const iosApp = computed(() => isIosAppFlow(route.query));
+const registerLink = computed(
+  () => authPath('/register', explicitNext.value, iosApp.value),
+);
+const forgotPasswordLink = computed(() => (iosApp.value
+  ? authPath('/forgot-password', explicitNext.value, true)
+  : '/forgot-password'));
 
 const errorMessages: Record<string, AuthMessage> = {
   auth_failed: 'providerFailed',
@@ -187,8 +192,15 @@ async function onSubmit() {
         {{ pending ? copy.login.pending : copy.signIn }}
       </Button>
     </form>
+    <p
+      v-if="iosApp"
+      class="mt-6 text-sm text-muted-foreground"
+      data-testid="login-app-providers-note"
+    >
+      {{ copy.login.appProvidersNote }}
+    </p>
     <div
-      v-if="!resolved"
+      v-else-if="!resolved"
       aria-hidden="true"
       class="invisible"
       data-testid="provider-placeholder"
@@ -229,7 +241,7 @@ async function onSubmit() {
     <nav class="mt-6 flex justify-between gap-3 text-sm">
       <NuxtLink
         class="text-link underline-offset-4 hover:underline"
-        to="/forgot-password"
+        :to="forgotPasswordLink"
       >
         {{ copy.login.forgotPassword }}
       </NuxtLink>

@@ -48,6 +48,7 @@ describe('workspace locale', () => {
     '/app/skills',
     '/app/tracks',
     '/authorize',
+    '/authorize/app',
     '/app/import/linkedin',
   ])('localizes %s', (path) => {
     expect(isLocalizedPath(path)).toBe(true);

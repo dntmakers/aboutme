@@ -18,7 +18,7 @@ Shipped history lives in GitHub Releases and git history.
 
 - [backlog.md](backlog.md): open follow-ups, Vietnam production work, acceptance evidence, and launch gates.
 - [roadmap.md](roadmap.md): v0.9 to v1.x, accepted by the owner on 2026-11-10 and amended on 2026-11-15.
-- Flutter app: deferred beyond web v1 (AC-API-002).
+- Flutter app: designed, not shipped ([mobile app](../design/mobile-app.md), AC-API-002).
 
 ## Gates
 
