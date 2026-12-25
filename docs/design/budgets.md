@@ -330,6 +330,22 @@ entry-count bound alone cannot guarantee the byte bound for maximum-size names
 and redirect lists. Rate-limiter key bounds and overflow remain the runtime
 bounds above; in-flight state contains only admitted fetches.
 
+## Native app sessions
+
+[Mobile sign-in](mobile-auth.md) adds these bounds when it ships.
+
+| Bound                               | Value                                                                |
+| ----------------------------------- | -------------------------------------------------------------------- |
+| Authorization code                  | 60 s, one use                                                        |
+| Access token / refresh token        | 15 min / one use, within the 30-day idle and 90-day absolute session |
+| Live native sessions per account    | ≤ 10; the next sign-in revokes the least recently seen               |
+| Exchange, refresh and reauth per IP | ≤ 120/min together                                                   |
+| Refresh per session                 | ≤ 10/min                                                             |
+| Approval per account and IP         | Counts as a privileged OAuth start                                   |
+| Request body                        | ≤ 4 KiB                                                              |
+| Superseded token pairs              | Deleted after 7 days, ≤ 200 rows per refresh                         |
+| Expired code cleanup                | ≤ 200 rows per approval                                              |
+
 ## Viewer analytics
 
 [Viewer analytics](viewer-analytics/README.md) adds these bounds.
