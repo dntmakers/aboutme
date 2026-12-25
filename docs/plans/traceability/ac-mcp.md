@@ -1,7 +1,7 @@
 # AC-MCP traceability rows
 
-Twenty acceptance-criterion rows use the `AC-MCP-` prefix. The first ten have
-recorded proof. CIMD rows remain in progress, and the change review rows are planned. The design clause column names the amended Approved v4 clause
+Twenty-nine acceptance-criterion rows use the `AC-MCP-` prefix. The first ten have
+recorded proof. CIMD rows remain in progress, and the change review and assistant review rows are planned. The design clause column names the amended Approved v4 clause
 ([product](../../design/product.md#agent-access),
 [API](../../design/api.md#agent-access-and-the-bearer-world),
 [security](../../design/security.md#agent-authorization-and-the-bearer-world),
@@ -43,3 +43,20 @@ proof with Claude Code passed on 2026-10-14; hosted Claude remains unproven.
 | AC-MCP-018 | [proposal contract](../../design/proposal-contract.md#merging-a-tool-call) | A tool call edits the assistant's own view, keeps unrelated changes separate, joins related parts, starts a new change over a moved part, and gives each touched change a new sequence number | PLANNED | None yet |
 | AC-MCP-019 | [proposal contract](../../design/proposal-contract.md#accept) | Accept writes exactly the parts and sequence numbers the owner saw, in one revision after one checkpoint, or nothing; a changed or stale selection is refused, and no agent reaches a proposal route | PLANNED | None yet |
 | AC-MCP-020 | [tools contract](../../design/proposal-tools-contract.md#list_proposals) | An assistant reads the state and outcome of its own grant's proposals for 7 days, never values, another assistant's proposals or the review setting | PLANNED | None yet |
+
+These rows cover the assistant review features
+([design](../../design/assistant-review.md),
+[sources](../../design/proposal-sources.md),
+[client proofs](../../design/assistant-client-proofs.md)). None has started.
+
+| ID | Design clause | Statement | State | Test / acceptance reference |
+|-|-|-|-|-|
+| AC-MCP-021 | Assistant review: guide registry | Each guide returns byte-equal text through its prompt and `get_guide` in both languages, at most 16 KiB, with one closed `language` argument and Vietnamese as the default | OPEN | None yet |
+| AC-MCP-022 | Assistant review: prompts | A wrong or extra prompt argument answers `-32602` without repeating the input; prompts advertise no list change; `prompts/get` spends the tool allowance | OPEN | None yet |
+| AC-MCP-023 | Assistant review: comparison tool | `get_resume_for_comparison` accepts only a resume UUID, returns plain text lines without name, contact details, photo, links or styling, marks hidden entries and stores nothing | OPEN | None yet |
+| AC-MCP-024 | Assistant review: tool registry | The registry has 25 tools, each with a title and four explicit annotations | OPEN | None yet |
+| AC-MCP-025 | Proposal sources: input | A source is a closed kind and a bounded one-line note; a refused note saves nothing and appears in no response, log or row; a direct save stores no source | OPEN | None yet |
+| AC-MCP-026 | Proposal sources: claims | The server marks every added achievement line, number and fact without a source by the fixed rules, and an older claim never takes a later call's source silently | OPEN | None yet |
+| AC-MCP-027 | Proposal sources: storage | Claims share the proposal's lock, limits, export and deletion; a missing or outdated value is detected again on read without a write | OPEN | None yet |
+| AC-MCP-028 | Proposal sources: review screen | Each change lists its new content in both languages, unsourced first, says the assistant named the source, and accept works with or without one | OPEN | None yet |
+| AC-MCP-029 | Client proofs | Hosted Claude and ChatGPT each complete a review and a comparison, and no marker or phrase of the pasted job post is in the account export | OPEN | None yet; a person runs the proof |

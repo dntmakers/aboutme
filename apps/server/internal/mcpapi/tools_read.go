@@ -148,7 +148,7 @@ func responseMutation(body []byte) (mutationOutput, error) {
 }
 
 func registerReadTools(server *mcp.Server, runtime *toolRuntime) {
-	mcp.AddTool(server, &mcp.Tool{Name: "list_resumes", Description: "List resumes owned by the authorized user."},
+	mcp.AddTool(server, presented(&mcp.Tool{Name: "list_resumes", Description: "List resumes owned by the authorized user."}),
 		func(ctx context.Context, _ *mcp.CallToolRequest, _ emptyInput) (*mcp.CallToolResult, listResumesOutput, error) {
 			response, err := runtime.execute(ctx, oauthsrv.ScopeResumesRead, resumeapi.AgentCall{Operation: resumeapi.AgentListResumes})
 			if err != nil {
@@ -166,7 +166,7 @@ func registerReadTools(server *mcp.Server, runtime *toolRuntime) {
 			return nil, listResumesOutput{Resumes: envelope.Data}, nil
 		})
 
-	mcp.AddTool(server, &mcp.Tool{Name: "get_resume", Description: "Read one complete canonical resume."},
+	mcp.AddTool(server, presented(&mcp.Tool{Name: "get_resume", Description: "Read one complete canonical resume."}),
 		func(ctx context.Context, _ *mcp.CallToolRequest, input resumeIDInput) (*mcp.CallToolResult, resumeStateOutput, error) {
 			response, err := runtime.execute(ctx, oauthsrv.ScopeResumesRead, resumeapi.AgentCall{
 				Operation: resumeapi.AgentGetResume, ResumeID: input.ResumeID,
