@@ -28,19 +28,19 @@ pinned `ansible-pull` against the verified local repository, exact checkout SHA,
 one fork, and `deploy/vn/ansible/site.yml`. Never follow a moving branch or use
 `--only-if-changed`.
 
-| Transition               | Required behavior                                                                                                        |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| `admitted → prepared`    | Stage exact images; verify configuration baseline, secret names, disk space, managed manifest, policy, and compatibility |
-| `prepared → backed_up`   | Deploy: successful annotated pgBackRest incremental backup; rollback skips backup                                        |
-| `→ quiescent`            | Persist intent; stop job timers/jobs; start maintenance; stop serving Caddy, Go, and web; prove stops                    |
-| `→ maintenance_proved`   | Accept fresh external maintenance proof                                                                                  |
-| `→ host_applied`         | Persist host-write intent before convergence; verify resulting managed manifest                                          |
-| `→ rendered`             | Persist render intent before unit writes; render exact digests and recheck compatibility                                 |
-| `→ migrated`             | Deploy: persist migration intent before dispatch; prove success; rollback skips migration                                |
-| `→ started`              | Persist startup intent; start web and Go; prove local readiness; start Caddy; stop and prove maintenance stopped         |
-| `→ smoke`                | Start expected timers; obtain external smoke proofs; remove the test ban                                                 |
-| `→ ready_to_commit`      | Verify running digests, floors, configuration, timers, proof set, and no pending step                                    |
-| `→ committed → complete` | Apply completion and cleanup protocol                                                                                    |
+| Transition               | Required behavior                                                                                                                                          |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `admitted → prepared`    | Stage exact images; verify configuration baseline, secret names, disk space, managed manifest, policy, and compatibility                                   |
+| `prepared → backed_up`   | Deploy: successful annotated pgBackRest incremental backup; rollback skips backup                                                                          |
+| `→ quiescent`            | Persist intent; stop job timers/jobs; start maintenance; stop serving Caddy, Go, and web; prove stops                                                      |
+| `→ maintenance_proved`   | Accept fresh external maintenance proof                                                                                                                    |
+| `→ host_applied`         | Persist host-write intent before convergence; verify resulting managed manifest                                                                            |
+| `→ rendered`             | Persist render intent before unit writes; render exact digests and recheck compatibility                                                                   |
+| `→ migrated`             | Deploy: persist migration intent; raise the security floor to the target's schema floor if it is higher; dispatch; prove success; rollback skips migration |
+| `→ started`              | Persist startup intent; start web and Go; prove local readiness; start Caddy; stop and prove maintenance stopped                                           |
+| `→ smoke`                | Start expected timers; obtain external smoke proofs; remove the test ban                                                                                   |
+| `→ ready_to_commit`      | Verify running digests, floors, configuration, timers, proof set, and no pending step                                                                      |
+| `→ committed → complete` | Apply completion and cleanup protocol                                                                                                                      |
 
 Fsync `pending_step` and each relevant sticky intent before a side effect; clear
 the step only after explicit verification. Missing results mean uncertainty.
@@ -66,28 +66,32 @@ applied.
 `ExecStopPost` always invokes immutable cleanup with the exact binding and
 service invocation. Exit status alone never determines success:
 
-| Durable state                         | Cleanup action                                                                                                                                                   |
-| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Exact completion exists               | Revoke permits and remove temporary resources; preserve settled serving containers and timers; never establish maintenance merely because the coordinator exited |
-| No completion; activation only        | Revoke permits, retain any floor already written, leave serving unchanged, retain ownership                                                                      |
-| No completion; deploy or rollback     | Revoke permits, stop application/jobs, establish maintenance, record failure or uncertainty, retain ownership                                                    |
-| Missing, corrupt, or mismatched state | Refuse release; require attended recovery; never act on another operation                                                                                        |
+| Durable state                                         | Cleanup action                                                                                                                                                   |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Exact completion exists                               | Revoke permits and remove temporary resources; preserve settled serving containers and timers; never establish maintenance merely because the coordinator exited |
+| No completion; activation only                        | Revoke permits, retain any floor already written, leave serving unchanged, retain ownership                                                                      |
+| No completion; deploy or rollback, no quiesce intent  | Revoke permits, leave serving unchanged, record failure, retain ownership                                                                                        |
+| No completion; deploy or rollback, quiesce intent set | Revoke permits, stop application/jobs, establish maintenance, record failure or uncertainty, retain ownership                                                    |
+| Missing, corrupt, or mismatched state                 | Refuse release; require attended recovery; never act on another operation                                                                                        |
 
 Cleanup marks `done` only after verification. Failure retains ownership and
 records `unknown` when possible. A committed deployment with failed cleanup
 remains committed with unresolved cleanup.
 
-A separate reconciliation pass releases ownership only after the executor is
-inactive or failed, its systemd job is empty, its cgroup and invocation are
-gone, `ExecStopPost` has finished, and cleanup is done. It then marks the
-journal complete. Every admission path repeats these lifecycle checks under the
-locks.
+A separate reconciliation unit runs when the deployment unit stops, with success
+or failure, at boot, and on an operator's request. When the executor is gone and
+cleanup is not done, it runs the same cleanup again. It releases ownership only
+when an exact completion exists and only after the executor is inactive or
+failed, its systemd job is empty, its cgroup and invocation are gone,
+`ExecStopPost` has finished, and cleanup is done. It then marks the journal
+complete. Every admission path repeats these lifecycle checks under the locks.
 
 An exact fence completion repairs a journal interrupted during commit without
-rerunning deployment. After reboot, incomplete operations cannot start serving
-units without current-boot, live-invocation permits naming operation, unit, and
-digest. Committed operations may start only settled digests under existing
-guards; ownership still blocks admission until reconciliation finishes.
+rerunning deployment. After reboot, incomplete operations with a quiesce intent
+cannot start serving units without current-boot, live-invocation permits naming
+operation, unit, and digest. Committed operations, and incomplete ones without a
+quiesce intent, may start only settled digests under existing guards; ownership
+still blocks admission until reconciliation finishes.
 
 ## Ansible scope and compatibility
 
@@ -101,10 +105,10 @@ downloads.
 Initially converge unchanged enrolled configuration. Move one ordinary
 responsibility at a time from `host/install.sh`, removing its former writer.
 Keep the installer as an attended entry point into shared roles; never run it
-inside an owned deployment. The managed manifest records path, owner, mode,
-content hash, and handler. Preserve local flags, secrets, and operation records;
-delete only explicitly retired managed paths. Unchanged convergence causes no
-changes or restarts.
+inside an owned deployment. The managed manifest records source, path, owner,
+mode, and any handler; the content hash comes from the verified source file.
+Preserve local flags, secrets, and operation records; delete only explicitly
+retired managed paths. Unchanged convergence causes no changes or restarts.
 
 Preserve package fingerprints, pins and holds, PostgreSQL reload behavior,
 pgBackRest, CrowdSec admission, Quadlet templates, firewall, sysctl, tmpfiles,

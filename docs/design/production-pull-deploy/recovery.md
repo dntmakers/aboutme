@@ -22,9 +22,11 @@ resumption.
 
 Stage and validate changes through reviewed administrative helpers. Keep secret
 values within existing custody, never commands or reports. Coordinated key
-rotations retain their safety protocol and reconcile this barrier before
-completing. Ordinary changes must leave running service safe until
-reapplication; other changes use attended maintenance.
+rotations keep their own fence and safety protocol. This barrier cannot open
+while a rotation owns the fence, so the operator enrolls the new inputs with
+`config_begin` and `config_finish` afterwards; until then drift refuses
+admission and polling resumption. Ordinary changes must leave running service
+safe until reapplication; other changes use attended maintenance.
 
 `config_finish` requires the exact transaction, epoch, current expectation
 revision, and recovery binding. Verify schemas, permissions, secret references,
@@ -47,9 +49,10 @@ configuration transaction inside a live `settle_repaired` recovery invocation.
 `config_begin` supplies the exact non-null retained binding and current
 revision. Require pause, matching owner/journal/executor, no completion for that
 binding, no configuration transaction, and the recovery termination proofs
-below. The recovery invocation must establish maintenance, stop affected
-consumers, and persist the applicable sticky intents before permitting input
-writes.
+below. The recovery invocation must stop affected consumers, prove them stopped,
+and persist the applicable sticky intents before permitting input writes. It
+also establishes maintenance. If maintenance cannot start, it records that and
+still permits the writes, because the repair may be what maintenance needs.
 
 Persist that binding in `ConfigChange`, reserve the next configuration revision,
 and increment expectation revision before repair helpers write. Keep operation
@@ -93,8 +96,8 @@ migration, and requires verified evidence that the failed release applied no
 migration and the target reads every stored document version. It never rewrites
 document versions or restores the database automatically. A database restore
 explicitly names its recovery target and loss of later writes. Restoring
-delivery state or a host snapshot requires fresh paused enrollment with a new
-epoch.
+delivery state or a host snapshot, or losing a journal, requires fresh paused
+enrollment with a new epoch.
 
 Recovery requires pause, exact binding/revision, terminated prior executor and
 cleanup, and proof that matching migrators, containers, queued starts, and
@@ -115,6 +118,16 @@ Refuse terminal completion unless independent measurements match it, the
 baseline remains unchanged, both configuration revisions agree, and no
 configuration transaction remains. Other recovery actions require null
 `proposed_installed`.
+
+`settle_repaired` accepts any operation with a readable journal, including one
+whose cleanup is `unknown`; it proves the stopped state itself. The proposed
+release may be the previous one, the target, or a newer one, at or above the
+security floor. The host verifies it with the evidence rules for an SSH
+`deploy`, or `rollback` when it is older than the previous one. The operator's
+command may dispatch the migration of the proposed release once, after recording
+the current migration state and proving that no earlier migrator remains.
+Starting the previous release during `restore_previous` does not set the
+target-startup intent.
 
 The evidence hash binds a private recovery record; a hash alone is insufficient.
 Preserve original intents. `failed` means known failure, `unknown` means

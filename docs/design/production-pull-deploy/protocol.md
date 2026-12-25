@@ -85,6 +85,19 @@ time; SSH requests use creation time checked against host time. Expiry is
 exactly 24 hours later. Admission requires synchronized time, no future creation
 time, and an unexpired request.
 
+`server`, `web`, `caddy` and `ObserverState.digest` in `Installed` are amd64
+image digests, which are what the units run. `Request.images` also carries the
+index and arm64 digests.
+
+`bundle_hash` hashes the canonical array of `{mode,path,sha256}` entries, sorted
+by path, for every tracked file below `deploy/vn/ansible`, `deploy/vn/edge`,
+`deploy/vn/host` and `deploy/vn/scripts` at the coordinator commit.
+`toolchain_hash` hashes the bytes of `deploy/vn/ansible/requirements.lock`.
+`policy_hash` hashes the canonical object `{allowed_signers:H,policy:H}`, whose
+members hash the bytes of those two enrolled files. `control_version` is the
+integer compiled into the host program. Admission requires all four to equal
+what the host measures.
+
 `migration_manifest` hashes canonical sorted `{path,sha256}` entries for
 migration SQL bytes. Supported document versions come from the target release
 contract. The host independently measures live compatibility.

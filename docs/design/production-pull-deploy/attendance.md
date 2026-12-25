@@ -41,12 +41,14 @@ AdminCommand =
 ```
 
 `attend` creates and returns `Attendance`, privately bound to the authenticated
-key. It arms admission for ten minutes. Admission binds the session to the exact
-operation; challenge reads and proofs require the same currently authorized key
-and session. Allow one session per request/operation. Egress cannot change after
-admission; an address change requires stopping the operation and attended
-recovery with a fresh session. Recovery may attach a fresh session to its
-retained binding without consuming another generation.
+key. It arms admission for ten minutes. When polling is active it also starts
+one discovery pass, so the cache wait and the next timer pass fit in that time.
+Admission binds the session to the exact operation; challenge reads and proofs
+require the same currently authorized key and session. Allow one session per
+request/operation. Egress cannot change after admission; an address change
+requires stopping the operation and attended recovery with a fresh session.
+Recovery may attach a fresh session to its retained binding without consuming
+another generation.
 
 The checker declares its public HTTP egress IPv4, which may differ from its VPN
 SSH source. Store attendance, key binding, address, challenges, and ban
