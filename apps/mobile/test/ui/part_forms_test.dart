@@ -81,4 +81,41 @@ void main() {
       expect(_shows(kind, proposed: 'x'), isFalse, reason: kind);
     }
   });
+
+  test('refuses a value that does not have the type of its field', () {
+    final section = asJson(sections['work']);
+    final entry = asJson(asList(section['entries']).first);
+    for (final odd in <Json>[
+      {'jobTitle': 7},
+      {'description': <Object?>[]},
+      {'dates': 'soon'},
+      {
+        'dates': {'start': 2024},
+      },
+      {'isHidden': 'yes'},
+    ]) {
+      expect(_shows('entry', proposed: {...entry, ...odd}), isFalse);
+      expect(
+        _shows(
+          'section',
+          proposed: {
+            ...section..remove('iconKey'),
+            'entries': [
+              {...entry, ...odd},
+            ],
+          },
+        ),
+        isFalse,
+      );
+      final field = odd.keys.single;
+      expect(
+        _shows('entryField', field: field, proposed: odd[field]),
+        isFalse,
+        reason: field,
+      );
+    }
+    expect(_shows('section', proposed: {...section, 'entries': 1}), isFalse);
+    expect(_shows('details', proposed: ['phone']), isFalse);
+    expect(_shows('entryField', field: 'jobTitle'), isTrue);
+  });
 }

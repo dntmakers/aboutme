@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useRevealedKeys } from '@/composables/useRevealedKeys';
+import { useHeldWork } from '@/composables/useUnsavedNavigationGuard';
 import { computed, ref, watch } from 'vue';
 
 import FormDialog from '@/components/app/FormDialog.vue';
@@ -41,9 +43,21 @@ const name = computed(() =>
   props.project === null
     ? ''
     : projectName(props.project).trim() || props.copy.untitled);
+const title = computed(() => {
+  if (props.kind === 'delete') return props.copy.deleteTitle;
+  return props.proposedSlug === undefined
+    ? props.copy.addressTitle
+    : props.copy.proposalAddressTitle;
+});
+const validSlug = computed(() => isProjectSlug(slug.value));
+const revealed = useRevealedKeys(() => validSlug.value ? [] : ['slug']);
 const slugError = computed(() => {
   if (props.kind !== 'address') return undefined;
-  if (!isProjectSlug(slug.value)) return props.copy.addressInvalid;
+  if (!validSlug.value) {
+    return props.proposedSlug !== undefined || revealed.shows('slug')
+      ? props.copy.addressInvalid
+      : undefined;
+  }
   if (state.value.kind === 'slug-taken') return props.copy.slugTaken;
   if (state.value.kind === 'slug-held') return props.copy.slugHeld;
   return undefined;
@@ -53,7 +67,7 @@ const linkedCount = computed(() =>
 const canSubmit = computed(() =>
   props.project !== null
   && (props.kind === 'delete'
-    || (isProjectSlug(slug.value) && slug.value !== props.project.slug)));
+    || (slug.value !== '' && slug.value !== props.project.slug)));
 const message = computed(() => {
   switch (state.value.kind) {
     case 'stale': return props.copy.changedElsewhere;
@@ -70,12 +84,16 @@ const retryProviderStart = computed(() =>
   || state.value.kind === 'provider-start-invalid'
   || state.value.kind === 'provider-started-rate-limited');
 
+const firstSlug = (): string =>
+  props.proposedSlug ?? props.project?.slug ?? '';
+
 watch(() => [props.open, props.project?.id] as const, ([open]) => {
   if (!open) return;
   props.action.reset();
-  slug.value = props.proposedSlug ?? props.project?.slug ?? '';
+  slug.value = firstSlug();
   password.value = '';
   providerLinkActivated.value = false;
+  revealed.reset();
 }, { immediate: true });
 
 watch(slug, () => {
@@ -86,6 +104,10 @@ watch(slug, () => {
 
 function submit(): void {
   if (props.project === null || !canSubmit.value) return;
+  if (props.kind === 'address' && !validSlug.value) {
+    revealed.reveal('slug');
+    return;
+  }
   void props.action.start(props.kind, props.project, slug.value);
 }
 
@@ -99,12 +121,15 @@ function close(): void {
   props.action.reset();
   emit('close');
 }
+
+useHeldWork(() => props.open && props.kind === 'address'
+  && slug.value !== firstSlug());
 </script>
 
 <template>
   <FormDialog
     :open="open"
-    :title="kind === 'address' ? copy.addressTitle : copy.deleteTitle"
+    :title="title"
     :description="kind === 'delete' ? copy.deleteDescription(name) : undefined"
     :submit-label="kind === 'address' ? copy.changeAddress : copy.deleteProject"
     :cancel-label="copy.cancel"
@@ -119,12 +144,13 @@ function close(): void {
         id="project-new-address"
         v-model="slug"
         :label="copy.newAddress"
-        :hint="copy.addressHint"
+        :hint="proposedSlug === undefined ? copy.addressHint : undefined"
         :error="slugError"
         :disabled="busy || reauthStep || proposedSlug !== undefined"
         autocomplete="off"
         name="slug"
         :control-attrs="{ 'data-action': 'project-new-address' }"
+        @focusout="revealed.reveal('slug')"
       />
       <p class="text-sm text-muted-foreground">
         {{ copy.addressNote }}

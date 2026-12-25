@@ -131,7 +131,7 @@ func TestProjectProposal_AcceptEqualsTheOwnersSave(t *testing.T) {
 			if direct.Code != http.StatusOK || through.Code != http.StatusOK {
 				t.Fatalf("owner %d %s, accept %d %s", direct.Code, direct.Body, through.Code, through.Body)
 			}
-			if tc.body == "" && !strings.Contains(through.Body.String(), `"project":null`) {
+			if tc.body == "" && string(dataField(t, through.Body.Bytes(), "project")) != "null" {
 				t.Fatalf("accepted deletion = %s", through.Body)
 			}
 			if direct.Header().Get("ETag") != through.Header().Get("ETag") || ownedRevoked.Load() != acceptedRevoked.Load() {

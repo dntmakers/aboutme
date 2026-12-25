@@ -476,6 +476,11 @@ copy_script "$bundle/host/crowdsec-window-check.sh"
 copy_script "$bundle/host/operation-run.sh"
 copy_script "$bundle/host/operation-state.sh"
 copy_script "$bundle/host/operation-account.sh"
+copy_script "$bundle/host/operation-keys.sh"
+copy_script "$bundle/host/operation-rotation.sh"
+copy_script "$bundle/host/operation-archive.sh"
+copy_script "$bundle/host/operation-reload.sh"
+copy_script "$bundle/host/operation-repair.sh"
 copy_script "$bundle/host/job-run.sh"
 copy_script "$bundle/host/deployment-document.sh"
 copy_script "$bundle/host/workload-lock.sh"
@@ -510,6 +515,11 @@ for f in "$bundle"/host/env/*.env.example; do
     install --compare -m 0644 "$f" "$target"
   fi
 done
+if [[ -e /etc/aboutme/operations.json || -L /etc/aboutme/operations.json ]]; then
+  say "kept existing /etc/aboutme/operations.json"
+else
+  install -o root -g root -m 0600 "$bundle/host/env/operations.json.example" /etc/aboutme/operations.json
+fi
 if [ -x "$lib/fence.sh" ]; then
   "$lib/fence.sh" init
 else

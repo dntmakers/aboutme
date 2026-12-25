@@ -7,7 +7,11 @@ import 'package:provider/provider.dart';
 import '../../../l10n/generated/messages.dart';
 import '../../core/app_state.dart';
 import '../../core/notices.dart';
+import '../../core/page.dart';
+import '../../core/status.dart';
+import '../../core/unreadable_notice.dart';
 import '../conflict_screen.dart';
+import '../field_labels.dart';
 import '../resume_view_model.dart';
 
 class ConflictBanner extends StatelessWidget {
@@ -31,20 +35,28 @@ class ConflictBanner extends StatelessWidget {
   }
 }
 
-class ResumeBanners extends StatelessWidget {
-  const ResumeBanners({super.key});
+class SavingBanners extends StatelessWidget {
+  const SavingBanners({super.key});
 
   @override
   Widget build(BuildContext context) {
     final messages = Messages.of(context);
     final model = context.watch<ResumeViewModel>();
-    final state = context.watch<AppState>();
-    final pending = model.savedMetadata.pendingChangeCount;
+    final refused = {
+      for (final intent in model.refusedEdits)
+        editTarget(messages, model.document, intent),
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const ConflictBanner(),
         for (final banner in [
+          if (refused.isNotEmpty)
+            StatusBanner(
+              title: messages.editorCheckFields,
+              body: refused.join('\n'),
+              kind: BannerKind.error,
+            ),
           if (model.isHeldTooLong)
             StatusBanner(
               title: messages.editorUnknownWriteTitle,
@@ -61,17 +73,85 @@ class ResumeBanners extends StatelessWidget {
               action: messages.commonTryAgain,
               onAction: () => unawaited(model.retry()),
             ),
-          if (model.journalIsFull)
-            StatusBanner(
-              title: messages.resumeJournalFull,
+        ])
+          Padding(padding: const EdgeInsets.only(bottom: 12), child: banner),
+      ],
+    );
+  }
+}
+
+class ResumeMark extends StatelessWidget {
+  const ResumeMark({super.key});
+
+  @override
+  Widget build(BuildContext context) =>
+      StateMark(markOf(context.watch<ResumeViewModel>().saveState));
+}
+
+class EditPage extends StatelessWidget {
+  const EditPage({
+    required this.title,
+    required this.children,
+    this.leading,
+    this.actions = const [],
+    this.bottom,
+    this.backTo,
+    this.onRefresh,
+    this.isPane = false,
+    super.key,
+  });
+
+  final String title;
+  final List<Widget> children;
+  final Widget? leading;
+  final List<Widget> actions;
+  final Widget? bottom;
+  final String? backTo;
+  final Future<void> Function()? onRefresh;
+  final bool isPane;
+
+  @override
+  Widget build(BuildContext context) {
+    final model = context.watch<ResumeViewModel>();
+    return AppPage(
+      title: title,
+      titleDetail: const ResumeMark(),
+      leading: leading,
+      actions: actions,
+      bottom: bottom,
+      backTo: backTo,
+      onRefresh: onRefresh,
+      result: model.journalIsFull && !isPane
+          ? StatusBanner(
+              title: Messages.of(context).resumeJournalFull,
               kind: BannerKind.error,
-            ),
+              onClose: model.dismissJournalFull,
+            )
+          : null,
+      children: children,
+    );
+  }
+}
+
+class ResumeBanners extends StatelessWidget {
+  const ResumeBanners({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final messages = Messages.of(context);
+    final model = context.watch<ResumeViewModel>();
+    final state = context.watch<AppState>();
+    final pending = model.savedMetadata.pendingChangeCount;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SavingBanners(),
+        for (final banner in [
           if (model.wasUnreadable)
-            StatusBanner(
+            UnreadableNotice(
               title: messages.resumeJournalUnreadable,
-              kind: BannerKind.error,
-              action: messages.commonClose,
-              onAction: model.dismissUnreadable,
+              text: model.unreadableText,
+              onClose: model.dismissUnreadable,
             ),
           if (state.offers.changeReview && pending > 0)
             StatusBanner(

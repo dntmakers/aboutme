@@ -45,7 +45,7 @@ func TestSharedReviewMigrationUpDownUpKeepsLiveResumesClosed(t *testing.T) {
 			t.Fatalf("%s: %v", stage, err)
 		}
 		var closed bool
-		if err = conn.QueryRow(ctx, `SELECT live AND reviews_enabled IS NULL FROM resumes WHERE id = $1`, resumeID).Scan(&closed); err != nil || !closed {
+		if err = conn.QueryRow(ctx, `SELECT live AND feedback_enabled IS NULL FROM resumes WHERE id = $1`, resumeID).Scan(&closed); err != nil || !closed {
 			t.Fatalf("%s: a live resume does not start with a null setting: %v", stage, err)
 		}
 		if _, err = conn.Exec(ctx, `INSERT INTO resume_reviews (resume_id, reviewer_id, reviewer_name, slug_seen, created_at, updated_at)
@@ -61,7 +61,7 @@ func TestSharedReviewMigrationUpDownUpKeepsLiveResumesClosed(t *testing.T) {
 		var absent bool
 		if err = conn.QueryRow(ctx, `SELECT to_regclass('public.resume_reviews') IS NULL AND to_regclass('public.resume_review_comments') IS NULL
 			AND to_regclass('public.review_blocks') IS NULL AND to_regclass('public.review_removals') IS NULL AND NOT EXISTS (
-				SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'resumes' AND column_name = 'reviews_enabled'
+				SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'resumes' AND column_name = 'feedback_enabled'
 			)`).Scan(&absent); err != nil || !absent {
 			t.Fatalf("down left review storage: %v", err)
 		}

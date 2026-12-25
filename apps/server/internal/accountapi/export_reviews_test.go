@@ -22,10 +22,10 @@ const reviewExportHeadroom = 6 * 1024 * 1024
 type exportedReviews struct {
 	Data struct {
 		Resumes []struct {
-			ID             uuid.UUID        `json:"id"`
-			ReviewsEnabled *bool            `json:"reviewsEnabled"`
-			Reviews        []map[string]any `json:"reviews"`
-			RemovedReviews []map[string]any `json:"removedReviews"`
+			ID              uuid.UUID        `json:"id"`
+			FeedbackEnabled *bool            `json:"feedbackEnabled"`
+			Reviews         []map[string]any `json:"reviews"`
+			RemovedReviews  []map[string]any `json:"removedReviews"`
 		} `json:"resumes"`
 		WrittenReviews []map[string]any `json:"writtenReviews"`
 		RemovedReviews []map[string]any `json:"removedReviews"`
@@ -90,7 +90,7 @@ func TestExport_HoldsReviewsOfBothSides(t *testing.T) {
 	h := newExportTestHarness(t)
 	now := h.service.now()
 	mine := h.insertResume(t, "Mine", false, nil)
-	h.exec(t, "UPDATE resumes SET slug = $2, live = true, reviews_enabled = true WHERE id = $1", mine.ID, "mine-"+uuid.NewString()[:8])
+	h.exec(t, "UPDATE resumes SET slug = $2, live = true, feedback_enabled = true WHERE id = $1", mine.ID, "mine-"+uuid.NewString()[:8])
 	other := h.reviewer(t)
 	theirs, err := h.q.CreateResume(h.ctx, store.CreateResumeParams{
 		UserID: other.ID, Title: "Private title", SchemaVersion: mine.SchemaVersion, PersonalDetails: mine.PersonalDetails, Content: mine.Content, Customization: mine.Customization,
@@ -113,8 +113,8 @@ func TestExport_HoldsReviewsOfBothSides(t *testing.T) {
 		t.Fatalf("export = %s", raw)
 	}
 	exported := bundle.Data.Resumes[0]
-	if exported.ReviewsEnabled == nil || !*exported.ReviewsEnabled {
-		t.Errorf("reviewsEnabled = %v, want true", exported.ReviewsEnabled)
+	if exported.FeedbackEnabled == nil || !*exported.FeedbackEnabled {
+		t.Errorf("feedbackEnabled = %v, want true", exported.FeedbackEnabled)
 	}
 	for name, tc := range map[string]struct {
 		got  map[string]any
@@ -158,7 +158,7 @@ func TestExport_NoReviewsAreEmptyLists(t *testing.T) {
 	h := newExportTestHarness(t)
 	h.insertResume(t, "Mine", false, nil)
 	bundle, raw := h.exportReviews(t)
-	if bundle.Data.Resumes[0].ReviewsEnabled != nil || !strings.Contains(raw, `"reviewsEnabled":null`) {
+	if bundle.Data.Resumes[0].FeedbackEnabled != nil || !strings.Contains(raw, `"feedbackEnabled":null`) {
 		t.Errorf("an unset choice = %s, want null", raw)
 	}
 	if bundle.Data.Resumes[0].Reviews == nil || bundle.Data.Resumes[0].RemovedReviews == nil || bundle.Data.WrittenReviews == nil || bundle.Data.RemovedReviews == nil || bundle.Data.ReviewBlocks == nil {

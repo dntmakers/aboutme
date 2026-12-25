@@ -161,6 +161,10 @@ func TestRouteWireVersionPolicyIsComplete(t *testing.T) {
 	}
 }
 
+func resumeAPIPath(path string) bool {
+	return strings.HasPrefix(path, "/resumes") && !strings.HasPrefix(path, "/resumes/{id}/reviews")
+}
+
 func TestRouteInventoryEqualsOpenAPI(t *testing.T) {
 	t.Parallel()
 
@@ -189,7 +193,7 @@ func TestRouteInventoryEqualsOpenAPI(t *testing.T) {
 	}
 	var declared []string
 	for path, operations := range document.Paths {
-		if !strings.HasPrefix(path, "/resumes") || strings.HasPrefix(path, "/resumes/{id}/reviews") {
+		if !resumeAPIPath(path) {
 			continue
 		}
 		for method, operation := range map[string]*operation{

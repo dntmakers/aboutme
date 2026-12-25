@@ -15,7 +15,7 @@ export interface PublishCommand extends PublishShowcaseFields {
   readonly reviewEnabled?: boolean;
   readonly publicTitle?: string;
   readonly faviconEmoji?: string;
-  readonly reviewsEnabled?: boolean;
+  readonly feedbackEnabled?: boolean;
 }
 
 export interface FrozenPublishAttempt {

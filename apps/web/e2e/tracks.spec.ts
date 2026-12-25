@@ -175,6 +175,8 @@ for (const width of [390, 1440]) {
 
       await page.getByRole('button', { name: copy.newEntry }).click();
       const dialog = page.getByRole('dialog');
+      await expect(dialog.getByRole('button', { name: copy.save }))
+        .toBeInViewport({ ratio: 1 });
       await dialog.getByLabel(copy.title, { exact: true }).fill('Caching');
       await dialog.getByRole('button', { name: copy.save }).click();
       await expect(page.getByTestId('track-status')).toHaveText(copy.saved);

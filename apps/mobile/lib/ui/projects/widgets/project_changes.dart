@@ -85,7 +85,11 @@ class _Comparison {
             messages.projectProposalsLanguageRemoved(
               formats.languageName(language),
             ),
-            const SizedBox.shrink(),
+            _RemovedLanguage(
+              text: asJson(before[language]),
+              language: language,
+              isShown: !isProposedOnly,
+            ),
           ),
       ?_plain(
         messages.projectProposalsDefaultLanguage,
@@ -149,6 +153,11 @@ class _Comparison {
       isProposedOnly
           ? _TagList(to)
           : MarkedPair(
+              summary: messages.proposalsBlockSummary(
+                0,
+                {...to}.difference({...from}).length,
+                {...from}.difference({...to}).length,
+              ),
               current: _TagList(
                 from,
                 marked: {...from}.difference({...to}),
@@ -208,17 +217,45 @@ class _TagList extends StatelessWidget {
         for (final name in names)
           if (!marked.contains(name))
             Tag(name)
-          else if (isRemoved)
-            Text(
-              name,
-              style: context.text.bodyMedium?.copyWith(
-                decoration: TextDecoration.lineThrough,
-              ),
-            )
           else
-            MarkedRow(mark: BlockMark.changed, child: Text(name)),
+            MarkedRow(
+              mark: isRemoved ? BlockMark.removed : BlockMark.changed,
+              child: Text(
+                name,
+                style: isRemoved
+                    ? context.text.bodyMedium?.copyWith(
+                        decoration: TextDecoration.lineThrough,
+                      )
+                    : null,
+              ),
+            ),
       ],
     );
+  }
+}
+
+class _RemovedLanguage extends StatelessWidget {
+  const _RemovedLanguage({
+    required this.text,
+    required this.language,
+    required this.isShown,
+  });
+
+  final Json text;
+  final String language;
+  final bool isShown;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasText = _textFields.any(
+      (field) => (text[field] as String? ?? '').isNotEmpty,
+    );
+    return isShown && hasText
+        ? Disclosure(
+            label: Messages.of(context).projectProposalsRemovedText,
+            child: _LanguageText(text: text, language: language),
+          )
+        : const SizedBox.shrink();
   }
 }
 

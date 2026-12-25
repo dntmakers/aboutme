@@ -1,7 +1,6 @@
 package config_test
 
 import (
-	"strings"
 	"testing"
 
 	"danny.vn/aboutme/apps/server/internal/config"
@@ -21,7 +20,7 @@ func TestLoad_ChangeReviewFlag(t *testing.T) {
 		vars := validDevEnv()
 		vars["CHANGE_REVIEW_ENABLED"] = raw
 		_, err := config.Load(env(vars))
-		if err == nil || !strings.Contains(err.Error(), "CHANGE_REVIEW_ENABLED") || strings.Contains(err.Error(), raw) {
+		if err == nil || err.Error() != "config: CHANGE_REVIEW_ENABLED must be true or false" {
 			t.Fatalf("Load(%q) error = %v, want the variable name without the raw value", raw, err)
 		}
 	}

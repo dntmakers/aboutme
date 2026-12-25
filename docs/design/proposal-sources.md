@@ -31,7 +31,7 @@ input, the only tools whose proposals carry text the assistant wrote:
 One source covers one call. Claims from two sources take two calls.
 `link_project` and `refresh_project_entry` take no input: their text comes from
 the library, so the server records `library_project` with the project's name,
-cut to the note limits.
+cut to the note limits, or no source when nothing is left of the name.
 
 ### Keeping job post text out
 
@@ -40,7 +40,9 @@ proves nothing about the owner. The note is a name, not a quotation. After NFC
 and trimming, the server refuses with `validation_failed` a note that:
 
 - is shorter than 2 or longer than 80 code points, or has more than 12 words;
-- has a line break, tab or other control character;
+- has a line break, tab, other control character, or a format character (Unicode
+  `Cf`: direction overrides and isolates, zero-width characters, soft hyphen,
+  byte order mark, tags), which would hide or reorder the shown name;
 - contains `://`, `www.` or `@`;
 - comes with an unknown kind or any other member.
 
@@ -113,8 +115,15 @@ Text is NFKC, lower case, with white space collapsed. Vietnamese marks stay, so
 `ban` and `bán` differ. A word is a run of letters, marks and digits holding at
 least one letter.
 
-A number starts with an ASCII digit that no letter comes right before, so `K8s`,
-`S3` and `HTML5` hold none, while `300ms`, `3x` and `10GB` hold 300, 3 and 10.
+Before numbers are read, nonspacing marks (`Mn`) and format characters (`Cf`)
+are removed, so an invisible character neither hides nor splits a number, and a
+decimal digit of any script (`Nd`) is read by its value. The Arabic percent,
+decimal and thousands signs read as `%`, `.` and `,`.
+
+A digit run that no letter comes right before is a number: `300ms`, `3x` and
+`10GB` hold 300, 3 and 10. A run that follows a letter, as in `K8s`, `HTML5` or
+`USD2M`, is a number unless its whole word, with any suffix or `%` after it,
+occurs in the known text. It is compared as that word and never by value.
 
 1. Read `.` and `,` between digits as separators. When every group after the
    first has exactly three digits, and the first has one to three and is not
@@ -130,7 +139,8 @@ A number starts with an ASCII digit that no letter comes right before, so `K8s`,
 
 Known gaps, accepted: a number written in words is not a number, though a new
 line is still a claim; `1.234` reads as 1,234; a year or version counts as a
-number; a small untrue change to a known line with no number is not marked.
+number; a small untrue change to a known line with no number is not marked; a
+product name new to the known text is marked as a number.
 
 ### Examples
 
@@ -272,33 +282,37 @@ none. Copy is in `apps/web/app/i18n/proposal-claims.ts`.
  Nguồn trợ lý nêu: tài liệu bạn đưa, “2025 annual report”
 ```
 
-| Element        | Value                                                                                                                                 |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Block          | 16 px above, a 1 px `--hairline` top rule, 12 px padding above the heading; full width at every breakpoint                            |
-| Heading        | `h4`, 14/1.5, weight 600, `--foreground`                                                                                              |
-| List           | `ul`; unsourced claims first, then stored order; items separated by 12 px; five shown, the rest behind a `link` button                |
-| No source chip | Pill, 1 px `--input` border, no fill, 12/1.5 weight 600, `--foreground`, 2 px by 8 px padding, `CircleHelp` icon 14 px, `aria-hidden` |
-| Numbers        | After the chip, 12/1.5, weight 600, tabular digits, 8 px gap, wrapping; joined by a comma and a space                                 |
-| Line           | 14/1.5, weight 500, wraps with `overflow-wrap: anywhere`; plain text only, never HTML                                                 |
-| Source line    | 14/1.5, `--muted-foreground`                                                                                                          |
-| Panel summary  | One line above the changes when any pending change has an unsourced claim, 14/1.5, `role="status"`                                    |
+| Element           | Value                                                                                                                                                                 |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Block             | 16 px above, a 1 px `--hairline` top rule, 12 px padding above the heading; full width at every breakpoint                                                            |
+| Heading           | `h5` inside a resume card, `h4` inside a project card, one level under the card's title; 14/1.5, weight 600, `--foreground`                                           |
+| Check line        | `check` under the heading when any claim has no source, 14/1.5, `--muted-foreground`                                                                                  |
+| List              | `ul`; unsourced claims first, then stored order; items separated by 12 px; five shown, the rest behind a `link` button                                                |
+| No source chip    | Pill, 1 px `--input` border, no fill and no icon, 12/1.5 weight 600, `--foreground`, 2 px by 8 px padding                                                             |
+| Numbers           | After the chip, 12/1.5, weight 600, tabular digits, 8 px gap, wrapping; joined by a comma and a space                                                                 |
+| Line              | 14/1.5, weight 500, wraps with `overflow-wrap: anywhere`; plain text only, never HTML                                                                                 |
+| Source line       | 14/1.5, `--muted-foreground`                                                                                                                                          |
+| Assistant's count | `count(n)` in the assistant's second line, after the expiry, when any of its pending changes has an unsourced claim ([assistants](ui/proposed-changes.md#assistants)) |
 
-The chip uses a border, an icon and words, with no color of its own, because a
-state is a mark and never a color ([tokens](ui/typography-and-tokens.md#rules)).
-It is not a warning: Accept, Reject and Accept all work the same with or without
-it. The Accept button of a change with unsourced claims gains `aria-describedby`
+The chip uses a border and words, with no color of its own, because a state is a
+mark and never a color ([tokens](ui/typography-and-tokens.md#rules)). It carries
+no icon: a question mark in a pill reads as a help button. It names the
+assistant, so the owner does not take it for a missing link on the resume. It is
+not a warning: Accept, Reject and Accept all work the same with or without it.
+The Accept button of a change with unsourced claims gains `aria-describedby`
 naming the block's heading. A stale change still shows its claims.
 
-| Key                      | Vietnamese                                                                    | English                                                                                    |
-| ------------------------ | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `heading`                | Nội dung mới                                                                  | New content                                                                                |
-| `unsourced`              | Chưa có nguồn                                                                 | No source                                                                                  |
-| `summary(n)`             | {n} thay đổi có nội dung mới chưa có nguồn. Hãy kiểm tra trước khi chấp nhận. | {n} changes add content with no source. Check them before you accept. (1: `1 change adds`) |
-| `source.owner_statement` | Nguồn trợ lý nêu: bạn nói trong cuộc trò chuyện                               | Source named by the assistant: you said it in the chat                                     |
-| `source.owner_document`  | Nguồn trợ lý nêu: tài liệu bạn đưa, “{note}”                                  | Source named by the assistant: a document you gave, “{note}”                               |
-| `source.resume`          | Nguồn trợ lý nêu: CV khác của bạn, “{note}”                                   | Source named by the assistant: another resume of yours, “{note}”                           |
-| `source.library_project` | Nguồn trợ lý nêu: dự án “{note}” trong thư viện                               | Source named by the assistant: library project “{note}”                                    |
-| `more(n)`                | Xem thêm {n} mục                                                              | Show {n} more                                                                              |
+| Key                      | Vietnamese                                                  | English                                                          |
+| ------------------------ | ----------------------------------------------------------- | ---------------------------------------------------------------- |
+| `heading`                | Nội dung mới                                                | New content                                                      |
+| `unsourced`              | Trợ lý chưa nêu nguồn                                       | No source named                                                  |
+| `check`                  | Hãy kiểm tra xem có đúng với bạn không trước khi chấp nhận. | Check that it is true for you before you accept.                 |
+| `count(n)`               | {n} thay đổi chưa nêu nguồn                                 | {n} changes with no source named (1: `1 change`)                 |
+| `source.owner_statement` | Nguồn trợ lý nêu: bạn nói trong cuộc trò chuyện             | Source named by the assistant: you said it in the chat           |
+| `source.owner_document`  | Nguồn trợ lý nêu: tài liệu bạn đưa, “{note}”                | Source named by the assistant: a document you gave, “{note}”     |
+| `source.resume`          | Nguồn trợ lý nêu: CV khác của bạn, “{note}”                 | Source named by the assistant: another resume of yours, “{note}” |
+| `source.library_project` | Nguồn trợ lý nêu: dự án “{note}” trong thư viện             | Source named by the assistant: library project “{note}”          |
+| `more(n)`                | Xem thêm {n} mục                                            | Show {n} more                                                    |
 
 A note renders in its own `bdi`, so a name written right to left cannot reorder
 the words around it. The screen cuts a line past 200 characters and a note past
@@ -314,9 +328,11 @@ review uses the same component.
   named it, and the owner still decides.
 - Source notes and claim lines are user content: shown as text, never logged,
   never in telemetry, and never on a public page, preview or cache.
-- Detection reads only text already bounded by the document limits. At most
-  2,000 known lines are compared per call; lines past that count as unknown,
-  which can only add marks.
+- Detection reads only text already bounded by the document limits. A known text
+  counts its first 2,000 lines. A new line walks at most 64 line matches for
+  each of its distinct words; past that it counts as unknown. Both limits only
+  add marks. A rich text field holds at most 16,384 code points and a proposal 1
+  MiB, so one call walks at most about 34 million matches.
 
 ## Files
 
@@ -373,7 +389,12 @@ review uses the same component.
 8. **A claim's source moves only with its part.** A part whose proposed value
    did not change keeps its stored claims, so a change that joins an older part
    never sources its text. A claim that moves to another part counts as new.
-9. **The line limit is per known text.** The first 2,000 lines of each known
-   text count.
+9. **Detection is linear in the new text.** 64 matches a word covers any entry
+   of 64 lines or fewer. It runs while the account is locked, so a repeated-word
+   text must not cost 2,000 steps a word.
 10. **Export format 5.** Sources ship after the release that wrote format 4; a
     skipped number would be harmless.
+11. **A trigger, not a check, clears claims on a closed row.** A check would
+    make the release before this one fail to close a proposal that holds claims,
+    and the migration would then raise the
+    [schema floor](release-floors.md#schema-floor).

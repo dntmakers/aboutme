@@ -29,7 +29,7 @@ export function useSharedProjects(
       generation += 1;
       const mine = generation;
       const ids = key === '' ? [] : key.split(' ');
-      shared.value = new Set(ids);
+      shared.value = new Set(ids.filter((id) => shared.value.has(id)));
       if (ids.length === 0) return;
       const [published, ...linked] = await Promise.all([
         library.published(),

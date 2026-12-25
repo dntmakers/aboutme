@@ -3823,7 +3823,7 @@ paths:
                     signInToView: false
                     reviewEnabled: true
                     showcase: null
-                    reviewsEnabled: null
+                    feedbackEnabled: null
                     schemaVersion: 6
                     createdAt: 2026-08-01T09:00:00Z
                     updatedAt: 2026-08-11T18:20:00Z
@@ -3937,7 +3937,7 @@ paths:
                   signInToView: false
                   reviewEnabled: true
                   showcase: null
-                  reviewsEnabled: null
+                  feedbackEnabled: null
                   schemaVersion: 6
                   createdAt: 2026-08-12T09:00:00Z
                   updatedAt: 2026-08-12T09:00:00Z
@@ -3981,12 +3981,27 @@ paths:
         Another account's resume id is indistinguishable from a missing one:
         both are `404 resume_not_found`, so the API is not an existence
         oracle.
+
+
+        The strong `ETag` is the revision, which every change to the returned
+        representation advances. `If-None-Match` accepts one well-formed
+        strong tag: the current revision is `304` with no body, a different
+        tag is `200`.
       parameters:
         - $ref: "#/components/parameters/ResumeID"
         - $ref: "#/components/parameters/SchemaVersionHeader"
+        - $ref: "#/components/parameters/IfNoneMatch"
       responses:
         "200":
           $ref: "#/components/responses/ResumeRead"
+        "304":
+          description: The caller's `If-None-Match` matches the current
+            revision. Zero bytes and no `Content-Type`.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ParentETag"
+            X-Resume-Schema-Version:
+              $ref: "#/components/headers/EmittedSchemaVersion"
         "400":
           $ref: "#/components/responses/ResumeReadBadRequest"
         "401":
@@ -8183,7 +8198,7 @@ components:
               signInToView: false
               reviewEnabled: true
               showcase: null
-              reviewsEnabled: null
+              feedbackEnabled: null
               schemaVersion: 6
               createdAt: 2026-08-01T09:00:00Z
               updatedAt: 2026-08-11T18:20:00Z
@@ -8220,7 +8235,7 @@ components:
               signInToView: false
               reviewEnabled: true
               showcase: null
-              reviewsEnabled: null
+              feedbackEnabled: null
               schemaVersion: 6
               createdAt: 2026-08-01T09:00:00Z
               updatedAt: 2026-08-12T09:05:00Z
@@ -8523,8 +8538,8 @@ components:
     ResumeProposalAcceptConflict:
       description: >-
         `proposal_changed` when a selected change has another sequence number,
-        was already decided, or its proposal expired or was withdrawn;
-        `proposal_stale` when the resume, a linked project or the document
+        no longer holds the same changes, was already decided, or its proposal
+        expired or was withdrawn; `proposal_stale` when the resume, a linked project or the document
         version moved under a selected change, which can then only be
         dismissed; `project_already_linked` when two entries would name the
         same project; or `idempotency_key_reuse`. Nothing is saved.
@@ -8539,8 +8554,8 @@ components:
     ProposalRejectConflict:
       description: >-
         `proposal_changed` when a selected change has another sequence number,
-        was already decided, or its proposal expired or was withdrawn; or
-        `idempotency_key_reuse`. Nothing is closed.
+        no longer holds the same changes, was already decided, or its proposal
+        expired or was withdrawn; or `idempotency_key_reuse`. Nothing is closed.
       content:
         application/json:
           schema:
@@ -11393,7 +11408,8 @@ components:
           type: string
           description: >-
             Public page title. Omitted keeps the stored value; empty or
-            white-space-only clears it to the default "<full name> — Resume".
+            white-space-only clears it to the default "<full name> — CV" when
+            the resume language is Vietnamese, else "<full name> — Resume".
             Otherwise the trimmed value must be at most 70 grapheme clusters
             (`too_long`) and hold no control or format characters other than
             U+200D ZERO WIDTH JOINER (`invalid_characters`). It is text; the
@@ -11444,7 +11460,7 @@ components:
             Turning it off leaves pending proposals for the owner to decide.
             Only the web app sets it: no MCP tool reads or changes it. See
             `docs/design/proposal-contract.md`.
-        reviewsEnabled:
+        feedbackEnabled:
           type: boolean
           description: >-
             Let signed-in people send the owner private feedback on this
@@ -11545,7 +11561,7 @@ components:
           maxItems: 30
           items:
             $ref: "#/components/schemas/PublicProjectLink"
-        reviewsOpen:
+        feedbackOpen:
           type: boolean
           description: >-
             Whether the page offers the link to send the owner feedback. Every
@@ -12499,8 +12515,8 @@ components:
           type: string
           format: date
           description: >-
-            A calendar date from 1970-01-01 to the day after the server's UTC
-            date.
+            A calendar date from 1970-01-01 to one day after the
+            date it is anywhere on Earth (the server's UTC time plus 14 hours).
         kind:
           $ref: "#/components/schemas/TrackKind"
         title:
@@ -13793,15 +13809,21 @@ components:
                     - type: "null"
                     - $ref: "#/components/schemas/PublicPhotoCrop"
             - type: object
-              description: The columns and their section order.
+              description: >-
+                The columns and their section order. Null when a stale change can
+                no longer be read.
               required: [kind, current, proposed]
               properties:
                 kind:
                   const: structure
                 current:
-                  $ref: "#/components/schemas/ProposalStructure"
+                  anyOf:
+                    - type: "null"
+                    - $ref: "#/components/schemas/ProposalStructure"
                 proposed:
-                  $ref: "#/components/schemas/ProposalStructure"
+                  anyOf:
+                    - type: "null"
+                    - $ref: "#/components/schemas/ProposalStructure"
             - type: object
               description: The entry order of one section.
               required: [kind, current, proposed]
@@ -14318,7 +14340,7 @@ components:
         - signInToView
         - reviewEnabled
         - showcase
-        - reviewsEnabled
+        - feedbackEnabled
         - schemaVersion
         - createdAt
         - updatedAt
@@ -14357,6 +14379,7 @@ components:
           type: [string, "null"]
           description: >-
             The public page's browser-tab title, or null for the default
+            "<full name> — CV" when the resume language is Vietnamese, else
             "<full name> — Resume". Public, like the slug.
         faviconEmoji:
           type: [string, "null"]
@@ -14385,7 +14408,7 @@ components:
           anyOf:
             - type: "null"
             - $ref: "#/components/schemas/ResumeShowcase"
-        reviewsEnabled:
+        feedbackEnabled:
           type: [boolean, "null"]
           description: >-
             The stored feedback setting: null until the owner first sets it, and
@@ -14420,7 +14443,7 @@ components:
         showcase:
           state: listed
           role: backend
-        reviewsEnabled: true
+        feedbackEnabled: true
         schemaVersion: 6
         createdAt: 2026-08-01T09:00:00Z
         updatedAt: 2026-08-11T18:20:00Z
@@ -16099,9 +16122,9 @@ components:
       in: header
       required: false
       description: >-
-        Conditional representation read. Owner photo and public routes accept
-        exactly one well-formed strong entity tag: an exact match returns
-        `304` with no body, while a different tag returns `200` and the
+        Conditional representation read. Owner resume, owner photo and public
+        routes accept exactly one well-formed strong entity tag: an exact
+        match returns `304` with no body, while a different tag returns `200` and the
         selected bytes.
 
 

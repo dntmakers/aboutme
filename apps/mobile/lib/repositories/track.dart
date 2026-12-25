@@ -9,6 +9,7 @@ const int maxTrackTechnologyLength = 40;
 const int maxTrackLinks = 5;
 const int maxTrackLinkLength = 1024;
 const int maxTrackLinkLabelLength = 80;
+const int maxTrackSearchLength = 80;
 
 enum TrackKind { learning, work, project, achievement, note }
 

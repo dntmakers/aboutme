@@ -77,7 +77,7 @@ func (f *reviewDeletionFixture) owner(t *testing.T) reviewAccount {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.exec(t, "UPDATE resumes SET slug = $2, live = true, reviews_enabled = true WHERE id = $1", created.ID, account.slug)
+	f.exec(t, "UPDATE resumes SET slug = $2, live = true, feedback_enabled = true WHERE id = $1", created.ID, account.slug)
 	if account.resume, err = f.q.GetResumeForUser(f.ctx, store.GetResumeForUserParams{ID: created.ID, UserID: account.id}); err != nil {
 		t.Fatal(err)
 	}

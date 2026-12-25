@@ -7,11 +7,11 @@ import '../resume/resume_view_model.dart';
 
 enum PublishResult { none, published, unpublished }
 
-enum PublishBlock { none, saving, conflict, issue }
+enum PublishBlock { none, saving, conflict, issue, address, fields, private }
 
 class PublishViewModel extends ViewModel {
   PublishViewModel(this._resume, this._publish)
-    : _draft = PublishSettings.of(_resume.savedMetadata),
+    : _draft = _opening(PublishSettings.of(_resume.savedMetadata)),
       _stored = PublishSettings.of(_resume.savedMetadata) {
     _resume.addListener(_resumeChanged);
   }
@@ -24,6 +24,15 @@ class PublishViewModel extends ViewModel {
   bool _isBusy = false;
   PublishResult _result = PublishResult.none;
   Failure? _failure;
+
+  int _results = 0;
+
+  static PublishSettings _opening(PublishSettings stored) =>
+      stored.slug.isEmpty && !stored.live
+      ? stored.copyWith(live: true)
+      : stored;
+
+  int get results => _results;
 
   PublishSettings get draft => _draft;
 
@@ -52,22 +61,20 @@ class PublishViewModel extends ViewModel {
       ? PublishBlock.issue
       : _resume.hasUnsent
       ? PublishBlock.saving
+      : _draft.slug.trim().isEmpty
+      ? (_draft.live ? PublishBlock.address : PublishBlock.private)
+      : !isSlugValid ||
+            publicTitleProblem(_draft.publicTitle) != null ||
+            !isPublicIcon(_draft.faviconEmoji)
+      ? PublishBlock.fields
       : PublishBlock.none;
 
   bool get isSlugValid {
     final slug = _draft.slug.trim();
-    return slug == _stored.slug && slug.isNotEmpty ||
-        isPublicSlug(slug) ||
-        slug.isEmpty && !_draft.live && _stored.slug.isEmpty;
+    return slug == _stored.slug || isPublicSlug(slug);
   }
 
-  bool get canSubmit =>
-      !_isBusy &&
-      block == PublishBlock.none &&
-      isSlugValid &&
-      (_draft.live || _draft.slug.trim().isNotEmpty) &&
-      publicTitleProblem(_draft.publicTitle) == null &&
-      isPublicIcon(_draft.faviconEmoji);
+  bool get canSubmit => !_isBusy && block == PublishBlock.none;
 
   String? issueOf(String field) {
     final failure = _failure;
@@ -94,6 +101,11 @@ class PublishViewModel extends ViewModel {
     changed();
   }
 
+  void closeFailure() {
+    _failure = null;
+    changed();
+  }
+
   void setLive({required bool live}) => change(
     live
         ? _draft.copyWith(live: true)
@@ -108,9 +120,9 @@ class PublishViewModel extends ViewModel {
     if (!_resume.isReady || _isBusy) return;
     final latest = PublishSettings.of(_resume.savedMetadata);
     if (!_isSame(latest, _stored)) {
-      final isUntouched = _isSame(_draft, _stored);
+      final isUntouched = _isSame(_draft, _opening(_stored));
       _stored = latest;
-      if (isUntouched) _draft = latest;
+      if (isUntouched) _draft = _opening(latest);
     }
     changed();
   }
@@ -118,7 +130,7 @@ class PublishViewModel extends ViewModel {
   static bool _isSame(PublishSettings one, PublishSettings other) =>
       one.fingerprint.join('\n') == other.fingerprint.join('\n');
 
-  Future<Outcome<void>> submit() async {
+  Future<Outcome<void>> submit({bool isRepeat = false}) async {
     _isBusy = true;
     _failure = null;
     _result = PublishResult.none;
@@ -133,11 +145,15 @@ class PublishViewModel extends ViewModel {
         _result = _stored.live
             ? PublishResult.published
             : PublishResult.unpublished;
+        _results += 1;
       case Failed(:final failure):
-        _failure = failure;
+        if (failure.kind != FailureKind.reauthRequired || isRepeat) {
+          _failure = failure;
+        }
+        if (issueOf('slug') != null) _results += 1;
         if (failure.kind == FailureKind.changed) {
           _stored = PublishSettings.of(_resume.savedMetadata);
-          _draft = _stored;
+          _draft = _opening(_stored);
         }
     }
     changed();

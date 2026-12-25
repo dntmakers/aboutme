@@ -98,9 +98,23 @@ func (w *reviewWorld) representations(t *testing.T) string {
 		}
 		fmt.Fprintf(&out, "%s\t%s\t%x\n", path, response.Header().Get("ETag"), response.Body.Bytes())
 	}
+	linkHidden := false
+	for _, section := range stored.Doc.Content {
+		for _, entry := range section.ProjectEntries {
+			linkHidden = linkHidden || entry.ID == w.linkedEntry && entry.IsHidden != nil && *entry.IsHidden
+		}
+	}
 	for _, path := range []string{"/" + slug, "/" + slug + "/projects", "/" + slug + "/projects/" + w.atlas.Slug} {
 		asked := len(renders.requests)
-		if response := read(path); len(renders.requests) != asked+1 {
+		response := read(path)
+		if linkHidden && path != "/"+slug {
+			if response.Code != http.StatusNotFound || len(renders.requests) != asked {
+				t.Fatalf("%s = %d for a hidden project, want 404", path, response.Code)
+			}
+			out.WriteString(path + "\thidden\n")
+			continue
+		}
+		if len(renders.requests) != asked+1 {
 			t.Fatalf("%s = %d without a render request", path, response.Code)
 		}
 		out.WriteString(path + "\t" + renders.requests[asked] + "\n")

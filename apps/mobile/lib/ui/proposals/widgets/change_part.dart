@@ -130,9 +130,15 @@ class ChangePart extends StatelessWidget {
       case 'details':
         return (messages.fieldsPersonalContactDetails, _contacts(messages));
       case 'photo':
-        return (messages.proposalsPhotoDelete, const PhotoRemovalPart());
+        return (
+          messages.proposalsPhotoDelete,
+          PhotoRemovalPart(isProposedOnly: isProposedOnly),
+        );
       case 'photoCrop':
-        return (messages.proposalsPhotoCrop, PhotoCropPart(item: item));
+        return (
+          messages.proposalsPhotoCrop,
+          PhotoCropPart(item: item, isProposedOnly: isProposedOnly),
+        );
       case 'structure':
         return (messages.proposalsPlacement, _structure(messages));
       case 'entryOrder':

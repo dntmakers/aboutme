@@ -19,6 +19,14 @@ class ProjectsViewModel extends ViewModel {
 
   Failure? get failure => _failure;
 
+  Iterable<String> get unreadable => _projects.unreadable.ids;
+
+  String? unreadableText(String projectId) =>
+      _projects.unreadable.textOf(projectId);
+
+  Future<void> dismissUnreadable(String projectId) =>
+      _projects.dismissUnreadable(projectId);
+
   bool get isFull => (projects?.length ?? 0) >= maxProjects;
 
   SaveState saveStateOf(String projectId) =>

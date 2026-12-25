@@ -10,14 +10,17 @@ operator HTTP surface. No accepted decision changes.
 
 ## Release split
 
-Ship three patch releases, one feature each, in this order:
+Ship two patch releases in this order:
 
 1. **Account deletion:** the durable runner, target confirmation, deletion and
    cleanup status, audit retention, and public-read verification. This closes
    the live abuse gap without waiting for rotation or browser credentials.
-2. **TOTP rotation:** staging, recovery copies, maintenance/reboot guards,
-   re-encryption, retirement, and the TOTP proof channel.
-3. **View-pass rotation:** reuse those guards and add the old-pass witness.
+2. **Key rotation:** TOTP rotation with staging, recovery copies,
+   maintenance/reboot guards, re-encryption, retirement, and the TOTP proof
+   channel; and view-pass rotation, which reuses those guards and adds the
+   old-pass witness. Both ship together because they share one runner, state
+   format, key-change marker, fence guards, repair, and proof channel. A release
+   with only one would still install and expose the code of the other.
 
 Each release includes its commands, tests, and shipping docs listed in
 [delivery](vietnam-host-operations-delivery.md). Publish the reviewed image,
@@ -32,7 +35,7 @@ incompatible state change requires its own reviewed migration; never erase an
 unresolved request to make installation succeed. A rotation that cannot serve
 uses the separate
 [quiescent repair](vietnam-host-operations-recovery.md#quiescent-repair)
-contract, shipped with TOTP rotation; account deletion does not depend on it.
+contract, shipped with key rotation; account deletion does not depend on it.
 Ordinary commands must exist in the live release; repair binds a checked forward
 image before resume. Installing host scripts alone never authorizes new actions.
 There is no schema migration, HTTP change, or document schema change. Older
@@ -41,7 +44,8 @@ browser tabs keep their existing contracts.
 This costs two short maintenance windows per TOTP rotation (switch and retire),
 one per view-pass rotation, and durable host state. Direct SQL bypasses target
 checks and deletion side effects. Generic secret import cannot coordinate
-running containers. A single release coupling all three delays abuse response.
+running containers. A single release that also held deletion would delay abuse
+response.
 
 ## Operator interface
 
@@ -51,6 +55,7 @@ New `deploy/vn/scripts/operations.sh` uses `DEPLOY_HOST`, `SSH_PORT`,
 | Invocation                                    | Contract                                                                            |
 | --------------------------------------------- | ----------------------------------------------------------------------------------- |
 | `account-delete show <slug>`                  | Read owner and slugs; save a 15-minute deletion plan.                               |
+| `account-delete show-review <review-id>`      | Show a reported review; save the same plan for its writer's account.                |
 | `plan totp-rotate` or `plan view-pass-rotate` | Save a 15-minute plan with live release, slots, nonsecret key IDs, and effects.     |
 | `apply <id> --confirm <text>`                 | Accept that exact plan once; duplicate accepted requests return its state.          |
 | `status <id>`                                 | Read saved state; never start work.                                                 |
@@ -62,6 +67,7 @@ New `deploy/vn/scripts/operations.sh` uses `DEPLOY_HOST`, `SSH_PORT`,
 
 IDs are host-generated 32-byte random canonical base64url, 43 characters.
 Confirmation text is exactly `delete-account:<id>:<uuid>:<reported-slug>`,
+`delete-account:<id>:<uuid>:review:<review-id>`,
 `rotate-totp:<id>:<tag>:<active-slot>:<next-slot>`, or
 `end-all-view-passes:<id>:<tag>`. Display the complete text and consequences
 before apply. Reject extra arguments, invalid slug/UUID, expired or changed
@@ -105,6 +111,8 @@ stopped.
 | --------------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `server account-delete show <slug>`           | Yes     | Up to two minutes; `account user=<uuid> slugs=<sorted,csv>` then `account-delete: end`; 0 success, 2 usage, 4 absent, 1 failure. Read-only; retry safe.                                                                                       |
 | `server account-delete confirm <slug> <uuid>` | Yes     | Same limit; `deleted user=<uuid> slugs=<sorted,csv>` and end marker. 0 committed, 2 usage, 3 unknown, 4 slug absent, 5 owner mismatch, 1 failure. Never automatically retry a write.                                                          |
+| `server account-delete show-review <id>`      | Yes     | Same limit and exits as `show`; the [review lines](shared-review-contract.md#operator-command). Read-only; retry safe.                                                                                                                        |
+| `server account-delete confirm-review`        | Yes     | `<review-id> <uuid>`; output and exits as `confirm`, 4 review absent, 5 another account wrote it. Never automatically retry a write.                                                                                                          |
 | `server totp-key-reencrypt`                   | Yes     | No arguments; 0 success, 1 invalid arguments/configuration, job or output failure. JSON `job`, `success`, `result` uses existing `TOTPReencryptResult` fields. Batches commit separately; rerun moves only rows off active.                   |
 | `server account-delete status <uuid>`         | **New** | Canonical lowercase UUID; 0 emits `{"success":true,"state":"present"}` or `absent`; 2 usage, 1 failure. Select existence by user ID, not slug; no user fields returned.                                                                       |
 | `server media-deletion-status`                | **New** | No arguments; 0 emits `{"success":true,"pending":N}`; 2 usage, 1 failure. Count all `completed_at IS NULL`, including leased/delayed rows, through existing `GetMediaDeletionQueueState`.                                                     |
@@ -237,22 +245,64 @@ account absence permits physical cleanup `complete`; nonzero/error stays
 release may recheck cleanup. Existing backup retention applies; rollback never
 restores the account.
 
+## Deletion by review
+
+[Shared review](shared-review.md#reports-and-removal) adds one target: the
+account that wrote a reported review. `show-review <review-id>` saves the plan
+with the review ID in place of the reported slug, and `apply` runs
+`confirm-review`, which rechecks the writer under transaction locks. The writer
+may own no slug, so the shown list may be empty. The fence, state machine,
+recovery, verification and cleanup rules above apply unchanged.
+
+The operator reads the stored text before confirming. It never enters the plan,
+an audit file, the journal or CI:
+
+- The read container's output goes to `/run/aboutme-operations/` (tmpfs, root
+  0700, files 0600), never to the data volume. The request process reads the
+  review lines into memory and removes the files before it replies. Exit traps,
+  request completion and daily retention remove files an interrupted run left.
+- The review lines follow the plan's JSON line in the same SSH reply. `status`
+  returns no text; a new `show-review` reads it again.
+- The wrapper holds the reply in memory, so no laptop file holds the text. It
+  requires a terminal on standard error, prints there and keeps standard output
+  as the closed JSON. A run that redirects or pipes standard error refuses
+  before SSH.
+- Host and wrapper accept only printable ASCII lines of the documented forms, so
+  stored text cannot send terminal control sequences or add a line. A comment
+  can still hold runs of spaces that would wrap, so the wrapper cuts each line
+  into 72-character pieces and starts every printed row with a vertical bar and
+  a space. Text on such a row is stored text, never an instruction or a status.
+  A terminal narrower than 74 columns wraps rows itself and loses that
+  guarantee.
+- After printing, the wrapper sends `shown` for the request, and only then
+  outputs the plan. Without that record `apply` and `resume` close the plan as
+  `refused`. The host also closes it when it cannot write the reply.
+- This one step is bounded at 64 KiB and 24 lines. JSON escaping turns `<`, `>`
+  and `&` into six bytes, so the 8 KiB of comment text can reach 48 KiB; the
+  name, account line and framing add under 2 KiB. The 24 lines are the account
+  line, the review line, at most 21 comments and the end marker.
+
+The first `show-review`, even a refused one, saves a record with a review ID.
+Older host bundles reject that field and `install.sh` validates saved state, so
+they cannot be installed while the record is kept: host bundles are forward-only
+from that point.
+
 ## Audit and threat boundaries
 
 Root-only account audit keeps action, outcome, UUID, reported/shown/returned
-slugs and UTC time for 180 days. Tie the report to that record by reported slug
-and time; store no email/report body. Other operation metadata and TOTP failure
-row IDs expire after 30 days. Measure each record from its event UTC time;
-status reads never extend retention. Daily retention removes expired personal
-fields even from unresolved requests; unresolved state keeps only nonpersonal
-recovery metadata. If target evidence expires, require a fresh show; never
-reconstruct or replay an old deletion. If an unresolved deletion reaches expiry,
-retain its attempt IDs and fence binding but erase its UUID/slugs. After proving
-all old attempts stopped, `abort` closes it `unverified` and releases the fence
-without claiming account absence or public verification. With no target
-evidence, resume/verify refuse; a new report/show/confirmation is needed for
-another action. Pruning never releases a fence itself. Root can alter this audit
-and host loss can lose it.
+slugs, the review ID of a deletion by review, and UTC time for 180 days. Tie the
+report to that record by reported slug and time; store no email/report body.
+Other operation metadata and TOTP failure row IDs expire after 30 days. Measure
+each record from its event UTC time; status reads never extend retention. Daily
+retention removes expired personal fields even from unresolved requests;
+unresolved state keeps only nonpersonal recovery metadata. If target evidence
+expires, require a fresh show; never reconstruct or replay an old deletion. If
+an unresolved deletion reaches expiry, retain its attempt IDs and fence binding
+but erase its UUID/slugs. After proving all old attempts stopped, `abort` closes
+it `unverified` and releases the fence without claiming account absence or
+public verification. With no target evidence, resume/verify refuse; a new
+report/show/confirmation is needed for another action. Pruning never releases a
+fence itself. Root can alter this audit and host loss can lose it.
 
 Reserve 2 MiB/request within 64 MiB before planning or accepting work. Count
 each reserved request once at 2 MiB, including its records and temporary writes;

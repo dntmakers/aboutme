@@ -30,7 +30,6 @@ class ResumeViewModel extends ViewModel {
   ResumeView _view = ResumeView.edit;
   bool _isOpening = true;
   bool _journalIsFull = false;
-  bool _wasUnreadable = false;
 
   ResumeQueue? get queue => _queue;
 
@@ -44,7 +43,9 @@ class ResumeViewModel extends ViewModel {
 
   bool get journalIsFull => _journalIsFull;
 
-  bool get wasUnreadable => _wasUnreadable;
+  bool get wasUnreadable => repository.unreadable.holds(resumeId);
+
+  String? get unreadableText => repository.unreadable.textOf(resumeId);
 
   ResumeSnapshot get current => _queue!.current;
 
@@ -93,7 +94,6 @@ class ResumeViewModel extends ViewModel {
       case Done(:final value):
         _queue = value;
         _failure = null;
-        _wasUnreadable = repository.takeUnreadable(resumeId);
       case Failed(:final failure):
         _failure = failure;
     }
@@ -117,6 +117,16 @@ class ResumeViewModel extends ViewModel {
           .where((conflict) => matches(conflict.command.intent))
           .firstOrNull;
 
+  List<EditIntent> get refusedEdits => [
+    for (final command in _queue?.unsent ?? const <EditCommand>[])
+      if (_queue?.issues[command.id]?.isNotEmpty ?? false) command.intent,
+  ];
+
+  void dismissJournalFull() {
+    _journalIsFull = false;
+    changed();
+  }
+
   ProjectNotice? takeNotice() => _queue?.takeNotice();
 
   Future<void> refresh() async => _queue?.refresh();
@@ -128,10 +138,7 @@ class ResumeViewModel extends ViewModel {
     await repository.forgetResume(resumeId);
   }
 
-  void dismissUnreadable() {
-    _wasUnreadable = false;
-    changed();
-  }
+  Future<void> dismissUnreadable() => repository.dismissUnreadable(resumeId);
 
   List<PlacedSection> get sections => placedSections(document);
 

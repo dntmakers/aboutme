@@ -32,6 +32,7 @@ mockNuxtImport('useAuth', () => () => ({
   csrfToken: ref('token'),
   authState: ref('authenticated'),
   refresh: async () => {},
+  recheckAccount: () => null,
 }));
 
 const HOSTILE = [
@@ -68,7 +69,7 @@ function panel(
             live: true,
             slug: 'sample-person',
             signInToView: false,
-            reviewsEnabled: true,
+            feedbackEnabled: true,
           },
         },
         current: { document: published.document },

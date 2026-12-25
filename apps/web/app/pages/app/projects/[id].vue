@@ -36,7 +36,10 @@ import {
 } from '@/components/projects/projectDocument';
 import { issueMessage, issueTarget } from '@/components/projects/projectIssues';
 import { useProjectEvidence } from '@/components/projects/projectEvidenceState';
-import { takeUnlinked } from '@/components/projects/projectLinks';
+import {
+  takeStarted,
+  takeUnlinked,
+} from '@/components/projects/projectLinks';
 import { useProjectResumes } from '@/components/projects/projectResumesState';
 import { useProjectReview } from '@/components/projects/projectReview';
 import { Button } from '@/components/ui/button';
@@ -89,8 +92,14 @@ function confirmLeave(): Promise<boolean> {
   });
 }
 
+const technologyText = ref('');
+const technologies
+  = ref<InstanceType<typeof ProjectTechnologies> | null>(null);
+const holdsTechnology = computed(() => technologyText.value.trim() !== '');
+
 useLeaveGuard(() => !leaving && (drafts.flushAll()
-  || editor.dirty.value || editor.saving.value), confirmLeave);
+  || holdsTechnology.value || editor.dirty.value || editor.saving.value),
+confirmLeave);
 
 const active = ref('');
 const languageOpen = ref(false);
@@ -108,7 +117,7 @@ const errors = computed<Record<string, string>>(() => Object.fromEntries(
   editor.issues.value.map((issue) =>
     [issue.path, issueMessage(issue, copy.value)])));
 const changed = computed(() =>
-  editor.dirty.value || drafts.count.value > 0);
+  editor.dirty.value || holdsTechnology.value || drafts.count.value > 0);
 const resumes = useProjectResumes(editor.loaded, changed, { api, auth });
 const evidenceApi = createProjectEvidenceApi();
 const evidence = useProjectEvidence(editor, changed, {
@@ -161,6 +170,10 @@ const {
 });
 const titleHeading = ref<HTMLElement | null>(null);
 const notLinked = takeUnlinked(id);
+const started = takeStarted(id);
+const showNextStep = computed(() => started
+  && loaded.value !== null
+  && resumes.linked.value.size === 0);
 const saveMark = computed(() => {
   if (editor.saving.value) return 'saving';
   if (!changed.value) return 'saved';
@@ -178,6 +191,7 @@ const noticeText = computed(() => {
 
 watch(() => editor.generation.value, () => {
   active.value = draft.value?.defaultLanguage ?? '';
+  technologyText.value = '';
 }, { immediate: true });
 
 watch(() => editor.notice.value, async (next) => {
@@ -216,6 +230,10 @@ function focusById(target: string): void {
   });
 }
 
+function focusResumes(): void {
+  document.getElementById('project-resumes-title')?.focus();
+}
+
 function focusIssue(path: string): void {
   const target = issueTarget(path);
   if (target.language !== null) active.value = target.language;
@@ -251,7 +269,13 @@ function removeLanguage(): void {
 async function save(): Promise<void> {
   if (evidenceWriting.value || proposals.busy.value) return;
   const held = drafts.flushAll();
-  await editor.save(held ? [{ path: 'dates', code: 'date-range-order' }] : []);
+  const technology = technologies.value?.commit() ?? null;
+  await editor.save([
+    ...(held ? [{ path: 'dates', code: 'date-range-order' } as const] : []),
+    ...(technology === null
+      ? []
+      : [{ path: 'technologies', code: technology }]),
+  ]);
 }
 
 function focusEvidenceOpener(): void {
@@ -379,6 +403,21 @@ function closeRelease(): void {
           {{ copy.reload }}
         </Button>
       </StatusBanner>
+      <p
+        v-if="showNextStep"
+        class="mb-6 text-sm"
+        data-testid="project-next-step"
+      >
+        {{ copy.notOnResume }}
+        <Button
+          class="h-auto p-0 underline pointer-coarse:min-h-11"
+          type="button"
+          variant="link"
+          @click="focusResumes"
+        >
+          {{ copy.showOnResumes }}
+        </Button>
+      </p>
       <ProjectProposals
         v-if="changeReview"
         v-bind="proposalSection"
@@ -516,6 +555,8 @@ function closeRelease(): void {
         />
         <ProjectTechnologies
           id="project-technologies"
+          ref="technologies"
+          v-model:text="technologyText"
           v-model="draft.technologies"
           :copy="copy"
           :error="errors.technologies"

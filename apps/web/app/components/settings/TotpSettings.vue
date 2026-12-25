@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import ConfirmDialog from '../app/ConfirmDialog.vue';
+import HeldWorkNotice from '../app/HeldWorkNotice.vue';
 import FormField from '../app/FormField.vue';
 import StatusBanner from '../app/StatusBanner.vue';
 import { Button } from '../ui/button';
@@ -317,6 +318,7 @@ async function confirmRemove(): Promise<void> {
         <DialogHeader>
           <DialogTitle>{{ setupTitle }}</DialogTitle>
           <DialogDescription>{{ copy.setupDescription }}</DialogDescription>
+          <HeldWorkNotice />
         </DialogHeader>
         <p
           v-if="replacing"

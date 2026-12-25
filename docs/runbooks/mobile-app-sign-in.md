@@ -24,10 +24,10 @@ Android needs two digests, both shown in Play Console for Play App Signing: the
 app signing certificate, which signs what the store delivers, and the upload
 certificate, which signs a build installed directly.
 
-The server refuses to start when a value is malformed, when the feature is on
-with neither platform set, or when the development redirect is on for the
-production origin. The deploy then fails its readiness check; follow
-[Failed deploy](deploy.md#failed-deploy).
+The deploy checks `flags.env` before any downtime. It stops when a value is
+malformed, the feature is on with neither platform set, or the development
+redirect is on. The server refuses the same values at start, except that it
+accepts the development redirect on a loopback origin.
 
 ## Turn on
 
@@ -86,7 +86,8 @@ to update; it does not block its requests.
 
 Set `NATIVE_APP_ENABLED=false` and deploy the same tag again. Native routes and
 both files answer `404`, and every app request is refused as signed out. Browser
-sessions are untouched. App sessions stay in the database, and an app that still
-holds its tokens works again if the feature returns within their life. To end
-them for good, the account's owner ends the device or logs out everywhere on the
-web.
+sessions are untouched. Off signs every app out: when the server starts, it
+revokes all app sessions and logs `native app access is off` with their number.
+If the feature returns, each person signs in again. Wait for that line before
+turning the feature back on; `ending native app sessions failed; retrying` means
+that some may remain, and the server tries again every minute.

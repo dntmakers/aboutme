@@ -7,10 +7,11 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../api/client_info.dart';
-import '../api/operation.dart';
+import '../api/connection.dart';
 import '../api/transport.dart';
 import '../document/resume.dart';
 import '../editing/runtime.dart';
+import '../repositories/account_lease.dart';
 import '../repositories/account_repository.dart';
 import '../repositories/capability_repository.dart';
 import '../repositories/connection_repository.dart';
@@ -24,6 +25,7 @@ import '../repositories/realtime.dart';
 import '../repositories/resume_repository.dart';
 import '../repositories/session_repository.dart';
 import '../repositories/settings_repository.dart';
+import '../repositories/track_drafts.dart';
 import '../repositories/track_repository.dart';
 import '../repositories/views_repository.dart';
 import '../session/native_auth.dart';
@@ -32,6 +34,7 @@ import '../session/system_browser.dart';
 import '../session/token_vault.dart';
 import '../storage/app_storage.dart';
 import '../storage/pdf_files.dart';
+import '../storage/transient_copies.dart';
 import '../ui/core/app_state.dart';
 import '../ui/core/device_services.dart';
 import 'config.dart';
@@ -59,6 +62,13 @@ Future<String> _systemVersion() async {
   }
 }
 
+Future<List<Directory>> _copyPlaces() async => [
+  await getTemporaryDirectory(),
+  if (Platform.isIOS) Directory.systemTemp,
+];
+
+Future<void> _forgetPicked() async => removePickedCopies(await _copyPlaces());
+
 class AppDependencies {
   AppDependencies({
     required AppConfig config,
@@ -69,12 +79,11 @@ class AppDependencies {
     required http.Client client,
     required AppLanguage deviceLanguage,
     this.device = const PlatformDeviceServices(),
-    OperationTable? operations,
     EditorRuntime runtime = const SystemRuntime(),
   }) : transport = ApiTransport(
          endpoint: ServerEndpoint(config.origin),
          info: info,
-         operations: operations ?? shippingOperations,
+         operations: shippingOperations,
          schemaVersion: resumeSchemaVersion,
          client: client,
        ),
@@ -89,26 +98,23 @@ class AppDependencies {
       ),
       transport: transport,
     );
-    session = SessionRepository(
-      manager: manager,
-      vault: vault,
-      storage: storage,
-    );
-    String? account() => manager.accountId;
+    session = SessionRepository(manager: manager, storage: storage)
+      ..closeData = _leave
+      ..addListener(_sessionChanged);
     resumes = ResumeRepository(
       transport: transport,
       storage: storage,
-      account: account,
+      scope: _scope,
       runtime: runtime,
     );
     projects = ProjectRepository(
       transport: transport,
       storage: storage,
-      account: account,
+      scope: _scope,
       resumes: resumes,
       runtime: runtime,
     );
-    proposals = ProposalRepository(transport, resumes, projects);
+    proposals = ProposalRepository(transport, resumes, projects, _scope);
     realtime = Realtime(
       transport: transport,
       resumes: resumes,
@@ -117,13 +123,19 @@ class AppDependencies {
     );
     connection = ConnectionRepository(transport);
     capabilities = CapabilityRepository(transport);
-    accounts = AccountRepository(transport);
+    accounts = AccountRepository(transport, _scope);
     publish = PublishRepository(resumes);
-    history = HistoryRepository(transport, resumes);
-    views = ViewsRepository(transport);
-    tracks = TrackRepository(transport);
-    photos = PhotoRepository(resumes);
-    pdfs = PdfRepository(transport, PdfFiles(storage.documents));
+    history = HistoryRepository(transport, resumes, _scope);
+    views = ViewsRepository(transport, _scope);
+    tracks = TrackRepository(transport, _scope);
+    trackDrafts = TrackDrafts(
+      tracks,
+      storage.trackDrafts,
+      _scope,
+      runtime: runtime,
+    );
+    photos = PhotoRepository(resumes, _scope);
+    pdfs = PdfRepository(transport, PdfFiles(storage.documents), _scope);
     state = AppState(
       info: AppInfo(
         version: info.version,
@@ -137,11 +149,9 @@ class AppDependencies {
       connection: connection,
       resumes: resumes,
       projects: projects,
+      trackDrafts: trackDrafts,
       account: accounts,
     );
-    session
-      ..closeData = _leave
-      ..addListener(_sessionChanged);
     connection.addListener(_connectionChanged);
   }
 
@@ -153,10 +163,12 @@ class AppDependencies {
     storage: AppStorage(
       support: await getApplicationSupportDirectory(),
       temporary: await getTemporaryDirectory(),
+      copies: await _copyPlaces(),
     ),
     vault: const KeystoreTokenVault(),
+    device: const PlatformDeviceServices(forgetPicked: _forgetPicked),
     browser: const WebAuthBrowser(),
-    client: http.Client(),
+    client: openClient(),
     deviceLanguage: deviceLanguage,
   );
 
@@ -176,11 +188,16 @@ class AppDependencies {
   late final HistoryRepository history;
   late final ViewsRepository views;
   late final TrackRepository tracks;
+  late final TrackDrafts trackDrafts;
   late final PhotoRepository photos;
   late final PdfRepository pdfs;
   late final AppState state;
 
-  String? _openAccount;
+  final AccountScope _scope = AccountScope();
+  Future<void>? _leaving;
+
+  AccountLease? get lease => _scope.current;
+
   SessionStatus _known = SessionStatus.loading;
   bool _isForeground = true;
   bool _wasOffline = false;
@@ -210,6 +227,7 @@ class AppDependencies {
     if (session.status != SessionStatus.signedIn) return;
     resumes.wake();
     projects.wake();
+    trackDrafts.wake();
     if (realtime.isRunning) {
       realtime.readAgain();
     } else {
@@ -222,6 +240,7 @@ class AppDependencies {
     if (_wasOffline && !isOffline) {
       resumes.wake();
       projects.wake();
+      trackDrafts.wake();
       if (!capabilities.isKnown) unawaited(capabilities.load());
     } else if (isOffline && !_wasOffline) {
       realtime.connectAgain();
@@ -231,7 +250,9 @@ class AppDependencies {
 
   void _sessionChanged() {
     final status = session.status;
-    if (status == _known && session.accountId == _openAccount) return;
+    if (status == _known && session.accountId == _scope.current?.accountId) {
+      return;
+    }
     _known = status;
     switch (status) {
       case SessionStatus.loading:
@@ -248,22 +269,30 @@ class AppDependencies {
   }
 
   Future<void> _enter(String account) async {
-    if (_openAccount == account) {
+    if (_scope.current?.accountId == account) {
       await resumes.resumeSession();
       await projects.resumeSession();
+      trackDrafts.wake();
     } else {
-      await _leave();
-      _openAccount = account;
-      await resumes.restore(account);
-      await projects.restore(account);
+      if (_scope.current != null || _leaving != null) await _leave();
+      final lease = _scope.open(account);
+      await Future.wait([
+        resumes.restore(),
+        projects.restore(),
+        trackDrafts.restore(),
+      ]);
+      if (!lease.isOpen) return;
     }
     if (_isForeground) realtime.start();
     unawaited(capabilities.load());
     unawaited(accounts.loadProfile());
   }
 
-  Future<void> _leave() async {
-    _openAccount = null;
+  Future<void> _leave() =>
+      _leaving ??= _closeData().whenComplete(() => _leaving = null);
+
+  Future<void> _closeData() async {
+    _scope.close();
     realtime.stop();
     accounts.clear();
     tracks.clear();
@@ -271,8 +300,8 @@ class AppDependencies {
     history.forgetRequests();
     photos.clear();
     pdfs.clear();
-    await resumes.close();
-    await projects.close();
+    state.held.clear();
+    await Future.wait([resumes.close(), projects.close(), trackDrafts.close()]);
   }
 
   Future<void> close() async {

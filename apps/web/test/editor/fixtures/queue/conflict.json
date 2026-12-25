@@ -1,0 +1,33 @@
+{ "start": { "revision": "4", "title": "Resume", "fullName": "An", "headline": "Engineer", "entries": { "entry-1": "Engineer", "entry-2": "Lead" } },
+  "cases": [
+    { "name": "the same field changed elsewhere stops the queue until the person takes the latest", "steps": [
+      { "change": { "fullName": "Xuân" } },
+      { "edit": { "kind": "personalField", "path": "fullName", "value": { "present": true, "value": "Bình" } } },
+      { "edit": { "kind": "personalField", "path": "headline", "value": { "present": true, "value": "Lead" } } },
+      { "pass": 1100 },
+      { "check": { "state": "conflict", "conflicts": 1, "queued": 2, "sent": 1, "shown": { "fullName": "Bình", "headline": "Lead" } } },
+      { "pass": 60000 },
+      { "check": { "state": "conflict", "sent": 1 } },
+      { "choose": "latest" },
+      { "pass": 3000 },
+      { "check": { "state": "saved", "conflicts": 0, "queued": 0, "sent": 2, "shown": { "fullName": "Xuân", "headline": "Lead" }, "server": { "fullName": "Xuân", "headline": "Lead", "revision": "6" } } }
+    ] },
+    { "name": "the person keeps their value over the other device's", "steps": [
+      { "change": { "fullName": "Xuân" } },
+      { "edit": { "kind": "personalField", "path": "fullName", "value": { "present": true, "value": "Bình" } } },
+      { "pass": 1100 },
+      { "check": { "state": "conflict", "sent": 1 } },
+      { "choose": "mine" },
+      { "pass": 3000 },
+      { "check": { "state": "saved", "conflicts": 0, "sent": 2, "keys": 2, "ifMatch": ["4", "5"], "server": { "fullName": "Bình", "revision": "6" } } }
+    ] },
+    { "name": "an entry deleted elsewhere is not brought back by an edit", "steps": [
+      { "change": { "entries": { "entry-1": null } } },
+      { "edit": { "kind": "entryField", "sectionKey": "work", "entryId": "entry-1", "path": "jobTitle", "value": { "present": true, "value": "Staff" } } },
+      { "pass": 1100 },
+      { "check": { "state": "conflict", "conflicts": 1, "sent": 1 } },
+      { "choose": "latest" },
+      { "pass": 3000 },
+      { "check": { "state": "saved", "queued": 0, "sent": 1, "shown": { "entries": { "entry-2": "Lead" } }, "server": { "entries": { "entry-2": "Lead" }, "revision": "5" } } }
+    ] }
+  ] }

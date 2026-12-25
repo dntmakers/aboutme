@@ -104,6 +104,7 @@ class _ProposalsState extends State<_Proposals> {
     return AppPage(
       title: messages.editorProposals,
       onRefresh: model.load,
+      result: _result(messages, model),
       actions: [
         if (model.count > 0)
           Padding(
@@ -136,6 +137,23 @@ class _ProposalsState extends State<_Proposals> {
           ..._loaded(context, model, proposals),
       ],
     );
+  }
+
+  Widget? _result(Messages messages, ProposalsViewModel model) {
+    final decided = model.decided;
+    if (decided != null) {
+      return Focus(
+        focusNode: _banner,
+        child: _DecidedBanner(decided: decided, onClose: model.closeResult),
+      );
+    }
+    return model.isGone
+        ? StatusBanner(
+            title: messages.proposalsGone,
+            kind: BannerKind.error,
+            onClose: model.closeResult,
+          )
+        : null;
   }
 
   List<Widget> _loaded(
@@ -186,19 +204,6 @@ class _ProposalsState extends State<_Proposals> {
             onAction: () => unawaited(model.load()),
           ),
         ),
-      if (model.isBlocked && proposals.isNotEmpty)
-        spaced(MutedText(messages.proposalsBlocked)),
-      if (model.isGone)
-        spaced(
-          StatusBanner(title: messages.proposalsGone, kind: BannerKind.error),
-        ),
-      if (model.decided case final Decided decided)
-        spaced(
-          Focus(
-            focusNode: _banner,
-            child: _DecidedBanner(decided: decided),
-          ),
-        ),
       if (proposals.isEmpty)
         EmptyState(
           title: messages.proposalsEmptyTitle,
@@ -228,9 +233,10 @@ class _ProposalsState extends State<_Proposals> {
 }
 
 class _DecidedBanner extends StatelessWidget {
-  const _DecidedBanner({required this.decided});
+  const _DecidedBanner({required this.decided, required this.onClose});
 
   final Decided decided;
+  final VoidCallback onClose;
 
   @override
   Widget build(BuildContext context) {
@@ -250,6 +256,7 @@ class _DecidedBanner extends StatelessWidget {
         Decision.dismiss => messages.proposalsDismissed,
       },
       kind: BannerKind.success,
+      onClose: onClose,
       action: isAccepted ? messages.proposalsOpenHistory : null,
       onAction: isAccepted
           ? () => context.go('/resumes/${resume.resumeId}/history')

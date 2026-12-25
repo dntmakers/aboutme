@@ -373,7 +373,7 @@ type Resume struct {
 	SessionStartedAt   *time.Time
 	SessionLastWriteAt *time.Time
 	ReviewEnabled      bool
-	ReviewsEnabled     pgtype.Bool
+	FeedbackEnabled    pgtype.Bool
 }
 
 type ResumeCheckpoint struct {

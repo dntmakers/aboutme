@@ -266,6 +266,7 @@ test('name collisions stop generation', () => {
 test('every nativeBearer operation is generated and the list adds only unauthenticated ones', () => {
   const open = contract({}, { security: [] });
   assert.match(run().get('operations.dart'), /const writeThing = /);
+  assert.match(run().get('operations.dart'), /const generatedOperations = <Operation<Object\?, Object\?>>\[\n  writeThing,\n\];/);
   assert.match(run(open, ['writeThing']).get('operations.dart'), /auth: ApiAuth\.none,/);
   assert.doesNotMatch(run(open).get('operations.dart'), /const writeThing = /);
   refuses(() => run(contract(), ['missing']), /operations\.json\/missing: no such operation/);
@@ -293,6 +294,8 @@ test('the contract and the server list hold the same operations', () => {
   assert.deepEqual(bearer, [...server].sort());
   const generated = generate(loadInputs()).get('operations.dart');
   for (const id of bearer) assert.ok(generated.includes(`  id: '${id}',`), id);
+  const [, list] = generated.match(/const generatedOperations = [^[]*\[\n([^\]]*)\];/);
+  assert.equal(list.trim().split('\n').length, generated.match(/^  id: '/gm).length);
 });
 
 test('a schema version or allowlist that disagrees with the document stops generation', () => {

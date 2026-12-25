@@ -5,6 +5,10 @@ import 'package:aboutme/editing/runtime.dart';
 class FakeRuntime implements EditorRuntime {
   FakeRuntime([DateTime? start]) : _now = start ?? DateTime.utc(2026, 3, 1, 8);
 
+  FakeRuntime.after(FakeRuntime earlier)
+    : _now = earlier._now,
+      _ids = earlier._ids;
+
   DateTime _now;
   int _ids = 0;
   final List<_FakeTimer> _timers = [];

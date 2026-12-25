@@ -2,6 +2,8 @@
 [Unit]
 OnFailure=aboutme-alert@%N.service
 Description=aboutme Caddy
+ConditionPathExists=!/srv/data/host-operations/key-change.json
+ConditionPathIsSymbolicLink=!/srv/data/host-operations/key-change.json
 After=aboutme-server.service crowdsec.service
 Requires=aboutme-crowdsec-retention-startup.service
 After=aboutme-crowdsec-retention-startup.service

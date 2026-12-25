@@ -29,7 +29,11 @@ MANIFEST = """<manifest xmlns:android="http://schemas.android.com/apk/res/androi
 </manifest>"""
 
 INFO = {"CFBundleIdentifier": "vn.aboutme.app", "MinimumOSVersion": "17.4"}
-ENTITLEMENTS = {"com.apple.developer.associated-domains": ["webcredentials:aboutme.vn"]}
+ENTITLEMENTS = {
+    "com.apple.developer.associated-domains": ["webcredentials:aboutme.vn"],
+    "com.apple.developer.default-data-protection": "NSFileProtectionComplete",
+}
+RUNNER = Path(__file__).resolve().parents[2] / "ios/Runner"
 PRIVACY = {
     "NSPrivacyTracking": False,
     "NSPrivacyCollectedDataTypes": [
@@ -78,11 +82,19 @@ class IosBuildTest(unittest.TestCase):
         self.assert_refused("permission text", info={**INFO, "NSCameraUsageDescription": "x"})
         self.assert_refused("scheme", info={**INFO, "CFBundleURLTypes": [{"CFBundleURLSchemes": ["vn.aboutme.app.dev"]}]})
         self.assert_refused("associated domains", entitlements={})
+        self.assert_refused("data protection", entitlements={})
+        weaker = {"com.apple.developer.default-data-protection": "NSFileProtectionNone"}
+        self.assert_refused("data protection", entitlements={**ENTITLEMENTS, **weaker})
         self.assert_refused("unexpected entitlement", entitlements={**ENTITLEMENTS, "aps-environment": "production"})
         self.assert_refused("tracking", privacy={**PRIVACY, "NSPrivacyTracking": True})
         extra = copy.deepcopy(PRIVACY)
         extra["NSPrivacyCollectedDataTypes"].pop()
         self.assert_refused("collected data types", privacy=extra)
+
+    def test_accepts_the_files_of_the_app(self):
+        entitlements = check.read_plist(RUNNER / "Runner.entitlements")
+        privacy = check.read_plist(RUNNER / "PrivacyInfo.xcprivacy")
+        self.assertEqual(check.ios_problems(INFO, entitlements, privacy), [])
 
     def test_command_reads_binary_property_lists(self):
         with tempfile.TemporaryDirectory() as directory:

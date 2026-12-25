@@ -68,7 +68,7 @@ type PublishShowcaseCopy = {
   readonly issueOpenView: string;
 };
 
-type PublishReviewsCopy = {
+type PublishFeedbackSwitchCopy = {
   readonly label: string;
   readonly help: string;
   readonly needsPublic: string;
@@ -91,7 +91,7 @@ export type PublishCopy = {
   readonly discoveryOffForSignIn: string;
   readonly signInToView: string;
   readonly signInToViewHelp: string;
-  readonly reviews: PublishReviewsCopy;
+  readonly feedback: PublishFeedbackSwitchCopy;
   readonly showcase: PublishShowcaseCopy;
   readonly publish: string;
   readonly update: string;
@@ -165,7 +165,7 @@ export const publishCopy: WorkspaceCopy<PublishCopy> = {
     signInToView: 'Yêu cầu đăng nhập để xem',
     signInToViewHelp:
       'Người xem đăng nhập bằng Google hoặc LinkedIn. Bạn không thấy họ là ai.',
-    reviews: {
+    feedback: {
       label: 'Nhận góp ý',
       help: 'Người đã đăng nhập có thể gửi góp ý cho CV này. Chỉ bạn và '
         + 'người viết đọc được.',
@@ -283,12 +283,11 @@ export const publishCopy: WorkspaceCopy<PublishCopy> = {
     },
     review: {
       label: 'Xem lại thay đổi của trợ lý AI',
-      help: 'Khi CV này công khai, thay đổi của trợ lý AI chờ bạn chấp nhận '
-        + 'rồi mới được lưu, nên trang công khai giữ nguyên cho đến lúc đó. '
-        + 'Trợ lý cũng không tải ảnh lên hay xóa được CV này. Chỉnh sửa của '
-        + 'bạn vẫn được lưu ngay.',
-      needsPublic: 'Chỉ có hiệu lực khi CV công khai. Với CV chưa công khai, '
-        + 'trợ lý lưu thay đổi trực tiếp.',
+      help: 'Thay đổi của trợ lý AI chờ bạn chấp nhận rồi mới lên trang công '
+        + 'khai. Trợ lý cũng không tải ảnh lên hay xóa được CV này. Chỉnh sửa '
+        + 'của bạn vẫn lưu ngay.',
+      needsPublic: 'Chỉ áp dụng khi bật CV công khai. Với bản nháp, trợ lý AI '
+        + 'lưu thay đổi trực tiếp.',
       offWarning: 'Khi tắt, trợ lý AI lưu thay đổi thẳng lên CV đang công khai '
         + 'và người xem thấy ngay. Trợ lý cũng có thể đổi ảnh hoặc xóa CV này.',
       offWaiting: (count) => `${count} thay đổi đang chờ vẫn ở lại để bạn xem. `
@@ -323,7 +322,7 @@ export const publishCopy: WorkspaceCopy<PublishCopy> = {
     signInToView: 'Require sign-in to view',
     signInToViewHelp:
       'Viewers sign in with Google or LinkedIn. You do not see who they are.',
-    reviews: {
+    feedback: {
       label: 'Accept feedback',
       help: 'Signed-in people can send feedback on this resume. Only you and '
         + 'the writer can read it.',
@@ -444,12 +443,11 @@ export const publishCopy: WorkspaceCopy<PublishCopy> = {
     },
     review: {
       label: 'Review assistant changes',
-      help: 'While this resume is public, an AI assistant\'s changes wait '
-        + 'until you accept them, so the public page stays as it is until '
-        + 'then. An assistant also can\'t upload a photo to it or delete it. '
-        + 'Your own edits still save at once.',
-      needsPublic: 'Takes effect only while the resume is public. On an '
-        + 'unpublished resume, assistants save changes directly.',
+      help: 'An AI assistant\'s changes reach the public page only after you '
+        + 'accept them. Assistants also can\'t upload a photo or delete this '
+        + 'resume. Your own edits still save at once.',
+      needsPublic: 'Applies only while Public resume is on. On a draft, AI '
+        + 'assistants save changes directly.',
       offWarning: 'With this off, an AI assistant saves changes straight to '
         + 'the public resume, and visitors see them at once. An assistant can '
         + 'also replace the photo or delete this resume.',

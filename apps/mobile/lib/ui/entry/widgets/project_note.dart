@@ -121,7 +121,8 @@ class _LinkedProjectNoteState extends State<LinkedProjectNote> {
                 AppButton(
                   label: messages.fieldsProjectLinksOpenProject,
                   kind: ButtonKind.text,
-                  onPressed: () => context.go('/projects/$projectId'),
+                  onPressed: () =>
+                      context.go(withOrigin(context, '/projects/$projectId')),
                 ),
               ],
             ),
@@ -150,9 +151,9 @@ class _UnlinkedProjectActionsState extends State<UnlinkedProjectActions> {
   String? _busy;
   String? _error;
 
-  Future<bool> _link(ResumeViewModel model, LibraryProject project) async {
+  Future<bool?> _link(ResumeViewModel model, LibraryProject project) async {
     if (!await confirmSharedProject(context, project, model.resumeId)) {
-      return false;
+      return null;
     }
     final linked = await linkToResume(
       model.queue!,
@@ -183,7 +184,7 @@ class _UnlinkedProjectActionsState extends State<UnlinkedProjectActions> {
     if (!mounted) return;
     setState(() {
       _busy = null;
-      _error = isLinked || model.hasUnsent
+      _error = (isLinked ?? true) || model.hasUnsent
           ? null
           : messages.fieldsProjectLinksEntryNotLinked;
     });
@@ -225,9 +226,13 @@ class _UnlinkedProjectActionsState extends State<UnlinkedProjectActions> {
         if (!mounted) return;
         setState(() {
           _busy = null;
-          _error = isLinked ? null : messages.fieldsProjectLinksSavedNotLinked;
+          _error = isLinked ?? false
+              ? null
+              : messages.fieldsProjectLinksSavedNotLinked;
         });
-        if (isLinked) showNotice(context, messages.fieldsProjectLinksSaved);
+        if (isLinked ?? false) {
+          showNotice(context, messages.fieldsProjectLinksSaved);
+        }
     }
   }
 

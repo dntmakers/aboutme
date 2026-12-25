@@ -21,12 +21,12 @@ import (
 func TestSharedReview_ResumeStateDropsTheSetting(t *testing.T) {
 	t.Parallel()
 	for _, value := range []string{"true", "false", "null"} {
-		data, err := responseData([]byte(`{"data":{"id":"a","revision":"1","reviewsEnabled":` + value + `}}`))
+		data, err := responseData([]byte(`{"data":{"id":"a","revision":"1","feedbackEnabled":` + value + `}}`))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, present := data["reviewsEnabled"]; present || data["revision"] != "1" {
-			t.Fatalf("state = %v, want only the review setting removed", data)
+		if _, present := data["feedbackEnabled"]; present || data["revision"] != "1" {
+			t.Fatalf("state = %v, want only the feedback setting removed", data)
 		}
 	}
 }
@@ -57,7 +57,7 @@ func TestSharedReview_NoToolNamesOrTakesAReview(t *testing.T) {
 func TestSharedReview_NoToolResultCarriesAReviewOrTheSetting(t *testing.T) {
 	w := newProjectToolWorld(t, projectToolAllScopes)
 	const secret = "A private comment"
-	if _, err := w.h.pool.Exec(t.Context(), `UPDATE resumes SET slug = $2, live = true, reviews_enabled = true WHERE id = $1`,
+	if _, err := w.h.pool.Exec(t.Context(), `UPDATE resumes SET slug = $2, live = true, feedback_enabled = true WHERE id = $1`,
 		w.resume.ID, "agent-"+uuid.NewString()[:8]); err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +93,7 @@ func TestSharedReview_NoToolResultCarriesAReviewOrTheSetting(t *testing.T) {
 		}},
 	} {
 		raw := string(requireProjectToolSuccess(t, w.session, call.tool, call.arguments()))
-		for _, forbidden := range []string{"reviewsEnabled", "reviews", secret, "Private typed name"} {
+		for _, forbidden := range []string{"feedbackEnabled", "reviews", secret, "Private typed name"} {
 			if strings.Contains(raw, forbidden) {
 				t.Errorf("%s returned %q in %s", call.tool, forbidden, raw)
 			}

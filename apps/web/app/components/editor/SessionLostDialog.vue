@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HeldWorkNotice from '../app/HeldWorkNotice.vue';
 import { computed, ref } from 'vue';
 
 import {
@@ -44,6 +45,7 @@ async function discardAndSignIn(): Promise<void> {
         <AlertDialogDescription>
           {{ copy.sessionLostDescription }}
         </AlertDialogDescription>
+        <HeldWorkNotice />
         <LocaleToggle
           :label="copy.localeLabel"
           @pointerdown.prevent

@@ -777,7 +777,7 @@ func securityExitOpenAPIResumeOperations(t *testing.T) []securityExitOpenAPIOper
 
 	var operations []securityExitOpenAPIOperation
 	for path, item := range document.Paths {
-		if !strings.HasPrefix(path, "/resumes") {
+		if !resumeAPIPath(path) {
 			continue
 		}
 		for method, declared := range map[string]*operation{

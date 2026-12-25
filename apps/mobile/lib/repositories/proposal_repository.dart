@@ -8,6 +8,7 @@ import '../document/json.dart';
 import '../document/project.dart';
 import '../document/resume.dart';
 import '../document/revision.dart';
+import 'account_lease.dart';
 import 'api_caller.dart';
 import 'held_requests.dart';
 import 'outcome.dart';
@@ -16,59 +17,15 @@ import 'project_repository.dart';
 import 'proposals.dart';
 import 'resume_repository.dart';
 
-const OperationTable proposalOperations = OperationTable({
-  'listResumeProposals': OperationShape(
-    id: 'listResumeProposals',
-    method: 'GET',
-    path: '/resumes/{id}/proposals',
-    needsSession: true,
-    successStatuses: [200],
-  ),
-  'acceptResumeProposal': OperationShape(
-    id: 'acceptResumeProposal',
-    method: 'POST',
-    path: '/resumes/{id}/proposals/{proposalId}/accept',
-    needsSession: true,
-    successStatuses: [200],
-    requestMediaType: 'application/json',
-  ),
-  'rejectResumeProposal': OperationShape(
-    id: 'rejectResumeProposal',
-    method: 'POST',
-    path: '/resumes/{id}/proposals/{proposalId}/reject',
-    needsSession: true,
-    successStatuses: [204],
-    requestMediaType: 'application/json',
-  ),
-  'listProjectProposals': OperationShape(
-    id: 'listProjectProposals',
-    method: 'GET',
-    path: '/projects/{id}/proposals',
-    needsSession: true,
-    successStatuses: [200],
-  ),
-  'acceptProjectProposal': OperationShape(
-    id: 'acceptProjectProposal',
-    method: 'POST',
-    path: '/projects/{id}/proposals/{proposalId}/accept',
-    needsSession: true,
-    successStatuses: [200],
-    requestMediaType: 'application/json',
-  ),
-  'rejectProjectProposal': OperationShape(
-    id: 'rejectProjectProposal',
-    method: 'POST',
-    path: '/projects/{id}/proposals/{proposalId}/reject',
-    needsSession: true,
-    successStatuses: [204],
-    requestMediaType: 'application/json',
-  ),
-});
-
 class ProposalRepository {
-  ProposalRepository(ApiTransport transport, this._resumes, this._projects)
-    : _caller = ApiCaller(transport);
+  ProposalRepository(
+    ApiTransport transport,
+    this._resumes,
+    this._projects,
+    this._scope,
+  ) : _caller = ApiCaller(transport, _scope);
 
+  final AccountScope _scope;
   final ApiCaller _caller;
   final ResumeRepository _resumes;
   final ProjectRepository _projects;
@@ -145,7 +102,8 @@ class ProposalRepository {
     ProjectProposal proposal, {
     required String revision,
   }) async {
-    final outcome = await _requests.send(
+    final lease = _scope.current;
+    final outcome = (await _requests.send(
       'accept:${proposal.id}',
       intent: '${proposal.sequence}',
       build: (key) => ApiRequest.json(
@@ -164,7 +122,7 @@ class ProposalRepository {
           resumes: changedResumesOf(data),
         ),
       ),
-    );
+    )).within(lease);
     if (outcome case Done(:final value)) {
       final project = value.project;
       if (project == null) {

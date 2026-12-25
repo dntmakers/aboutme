@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 
 import CheckboxField from '@/components/app/CheckboxField.vue';
 import FormDialog from '@/components/app/FormDialog.vue';
@@ -11,9 +11,12 @@ import ProjectTechnologies
 import { PROJECT_LIMIT } from '@/components/projects/projectDocument';
 import type { TrackProjectsController }
   from '@/composables/useTrackProjects';
+import { useRevealedKeys } from '@/composables/useRevealedKeys';
+import { useHeldWork } from '@/composables/useUnsavedNavigationGuard';
 import type { Locale } from '@/i18n/locale';
 import { projectsCopy } from '@/i18n/projects';
 import type { TracksCopy } from '@/i18n/tracks';
+import { useDialogAccountChange } from './accountChange';
 import { linkText, type TrackEntry } from './trackDocument';
 import {
   descriptionFits,
@@ -32,6 +35,11 @@ const emit = defineEmits<{ close: [] }>();
 
 const name = ref('');
 const technologies = ref<string[]>([]);
+const technologyText = ref('');
+const technologyField
+  = ref<InstanceType<typeof ProjectTechnologies> | null>(null);
+const validName = computed(() => validProjectName(name.value));
+const revealed = useRevealedKeys(() => validName.value ? [] : ['name']);
 const useText = ref(true);
 const repository = ref('');
 const demo = ref('');
@@ -40,11 +48,21 @@ watch(() => props.entry, (entry, previous) => {
   if (entry === null || entry.id === previous?.id) return;
   name.value = entry.title;
   technologies.value = [...entry.technologies];
+  technologyText.value = '';
+  revealed.reset();
   useText.value = entry.body !== '';
   repository.value = '';
   demo.value = '';
 }, { immediate: true });
 
+useHeldWork(() => props.entry !== null && (
+  name.value !== props.entry.title
+  || technologies.value.join('\n') !== props.entry.technologies.join('\n')
+  || useText.value !== (props.entry.body !== '')
+  || repository.value !== '' || demo.value !== ''));
+
+const { changed: accountChanged, showNotice }
+  = useDialogAccountChange(() => props.entry !== null);
 const hasText = computed(() => (props.entry?.body ?? '') !== '');
 const textFits = computed(() =>
   descriptionFits(descriptionFromText(props.entry?.body ?? '')));
@@ -68,7 +86,16 @@ const message = computed(() => {
 
 async function submit(): Promise<void> {
   const entry = props.entry;
-  if (entry === null || !validProjectName(name.value)) return;
+  if (entry === null) return;
+  revealed.reveal('name');
+  const held = technologyField.value?.commit() ?? null;
+  if (!validName.value || held !== null) {
+    await nextTick();
+    document.getElementById(
+      validName.value ? 'track-project-technologies' : 'track-project-name',
+    )?.focus();
+    return;
+  }
   const done = await props.controller.start(entry, projectFromTrack(entry, {
     name: name.value,
     technologies: technologies.value,
@@ -77,6 +104,7 @@ async function submit(): Promise<void> {
     demoUrl: demo.value,
   }, props.locale));
   if (done) emit('close');
+  else showNotice();
 }
 </script>
 
@@ -88,10 +116,12 @@ async function submit(): Promise<void> {
     :description="copy.startDescription"
     :open="entry !== null"
     :restore-focus="false"
-    :submit-disabled="!validProjectName(name)"
+    :submit-disabled="name.trim() === ''"
     :submit-label="copy.createProject"
+    :submit-note="accountChanged ? copy.otherAccount : undefined"
     :title="copy.startTitle"
     class="sm:max-w-[36rem]"
+    pinned-actions
     submit-action="track-project-create"
     @cancel="emit('close')"
     @submit="submit"
@@ -100,24 +130,29 @@ async function submit(): Promise<void> {
       id="track-project-name"
       v-model="name"
       :disabled="busy"
-      :error="name.trim() !== '' && !validProjectName(name)
+      :error="revealed.shows('name')
         ? projectsCopy[locale].createInvalid
         : undefined"
       :label="copy.projectName"
       autocomplete="off"
       name="name"
       required
+      @focusout="name.trim() !== '' && revealed.reveal('name')"
     />
     <ProjectTechnologies
       id="track-project-technologies"
+      ref="technologyField"
       v-model="technologies"
+      v-model:text="technologyText"
       :copy="projectsCopy[locale]"
+      :disabled="busy"
       ignore-case
     />
     <CheckboxField
+      v-if="hasText"
       id="track-project-use-text"
-      :description="hasText && !textFits ? copy.descriptionFull : undefined"
-      :disabled="busy || !hasText || !textFits"
+      :description="textFits ? undefined : copy.descriptionFull"
+      :disabled="busy || !textFits"
       :label="copy.useText"
       :model-value="useDescription"
       @update:model-value="useText = $event"

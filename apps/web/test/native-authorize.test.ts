@@ -12,12 +12,15 @@ import {
   isIosAppFlow,
   parseNativeAuthorizeQuery,
 } from '../app/utils/nativeApp';
+import { loadNewPage } from './support/account';
 import { registerCapabilities } from './support/capabilities';
 import { setSiteLocale } from './support/locale';
 import { settle } from './support/settle';
 
 registerCapabilities();
+const reload = vi.hoisted(() => vi.fn());
 mockNuxtImport('navigateTo', () => vi.fn());
+mockNuxtImport('reloadNuxtApp', () => reload);
 
 const mocks = vi.hoisted(() => ({ get: vi.fn(), decide: vi.fn() }));
 vi.mock(
@@ -67,6 +70,8 @@ function route(overrides: Partial<typeof query> = {}): string {
 beforeEach(() => {
   setSiteLocale('en');
   userId = 'user-1';
+  loadNewPage();
+  reload.mockClear();
   vi.mocked(navigateTo).mockClear();
   mocks.get.mockReset();
   mocks.decide.mockReset();
@@ -175,7 +180,7 @@ describe('/authorize/app', () => {
     await settle();
 
     expect(mocks.decide).not.toHaveBeenCalled();
-    expect(mocks.get).toHaveBeenCalledTimes(2);
+    expect(reload).toHaveBeenCalledOnce();
   });
 
   it('sends a deny decision on Cancel', async () => {

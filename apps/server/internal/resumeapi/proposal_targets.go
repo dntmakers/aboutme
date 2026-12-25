@@ -73,7 +73,8 @@ func (x *proposalIndex) sections(key string) []proposalSectionValue {
 
 func (x *proposalIndex) sectionRef(key string) proposalSectionRefJSON {
 	ref := proposalSectionRefJSON{Key: key}
-	for _, section := range x.sections(key) {
+	if sections := x.sections(key); len(sections) > 0 {
+		section := sections[0]
 		ref.SectionType = section.SectionType
 		if section.DisplayName != nil {
 			ref.DisplayName = *section.DisplayName

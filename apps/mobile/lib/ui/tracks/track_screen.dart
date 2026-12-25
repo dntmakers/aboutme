@@ -6,6 +6,8 @@ import 'package:provider/provider.dart';
 
 import '../../l10n/generated/messages.dart';
 import '../../repositories/track.dart';
+import '../../repositories/track_draft.dart';
+import '../../repositories/track_drafts.dart';
 import '../core/app_state.dart';
 import '../core/buttons.dart';
 import '../core/chips.dart';
@@ -31,8 +33,12 @@ class TrackScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ChangeNotifierProvider(
     key: ValueKey(entryId),
-    create: (context) =>
-        TrackFormViewModel(context.read(), context.read(), entryId: entryId),
+    create: (context) => TrackFormViewModel(
+      context.read(),
+      context.read(),
+      context.read(),
+      entryId: entryId,
+    ),
     child: const _Track(),
   );
 }
@@ -48,10 +54,19 @@ class _TrackState extends State<_Track> {
   final Map<TrackField, FocusNode> _focus = {
     for (final field in TrackField.values) field: FocusNode(),
   };
+  late final TrackFormViewModel _model = context.read();
+  late final AppLifecycleListener _lifecycle;
   bool _isLeaving = false;
 
   @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onInactive: _model.keepDraft);
+  }
+
+  @override
   void dispose() {
+    _lifecycle.dispose();
     for (final node in _focus.values) {
       node.dispose();
     }
@@ -59,11 +74,11 @@ class _TrackState extends State<_Track> {
   }
 
   void _leave() {
-    setState(() => _isLeaving = true);
-    context.go('/tracks');
+    _isLeaving = true;
+    context.go(originOf(context) ?? '/tracks');
   }
 
-  Future<void> _askToLeave() async {
+  Future<void> _discard(TrackFormViewModel model) async {
     final messages = Messages.of(context);
     final isDiscarded = await showConfirm(
       context,
@@ -75,17 +90,22 @@ class _TrackState extends State<_Track> {
       needsConnection: false,
       onConfirm: () async => const ActionDone(),
     );
-    if (isDiscarded && mounted) _leave();
+    if (isDiscarded) await model.discardDraft();
   }
 
   Future<void> _save(TrackFormViewModel model) async {
     final messages = Messages.of(context);
     FocusScope.of(context).unfocus();
-    final result = await model.save();
+    final result = await model.save(
+      isOffline: context.read<AppState>().isOffline,
+    );
     if (!mounted) return;
     switch (result) {
       case TrackSaveResult.saved:
         showNotice(context, messages.tracksSaved);
+        _leave();
+      case TrackSaveResult.queued:
+        showNotice(context, messages.tracksQueuedSaved);
         _leave();
       case TrackSaveResult.gone:
         showNotice(context, messages.trackNotFound);
@@ -145,21 +165,71 @@ class _TrackState extends State<_Track> {
         ],
       );
     }
-    final mustAsk = model.isChanged && !_isLeaving;
-    return AppPage(
+    final page = AppPage(
       title: title,
-      canPop: !mustAsk && !model.isBusy,
-      onBlockedPop: () {
-        if (mustAsk && !model.isBusy) unawaited(_askToLeave());
-      },
+      canPop: !model.isBusy,
+      backTo: originOf(context),
+      result: _problem(context, model),
       bottom: AppButton(
         label: messages.commonSave,
         isBusy: model.isBusy,
-        needsConnection: true,
-        isOffline: isOffline,
+        disabledReason: model.needsTitle
+            ? messages.trackNeedsTitle
+            : model.hasBadFields
+            ? messages.commonFixFields
+            : model.isChanged
+            ? null
+            : messages.commonNothingChanged,
         onPressed: model.canSave ? () => unawaited(_save(model)) : null,
       ),
       children: _form(context, model, isOffline: isOffline),
+    );
+    return PopScope(
+      onPopInvokedWithResult: (didPop, _) => _left(model, didPop: didPop),
+      child: page,
+    );
+  }
+
+  void _left(TrackFormViewModel model, {required bool didPop}) {
+    if (_isLeaving || model.isBusy) return;
+    if (!didPop && originOf(context) == null) return;
+    if (!model.isChanged) return;
+    model.keepDraft();
+    showNotice(context, Messages.of(context).trackDraftKept);
+  }
+
+  static Widget? _problem(BuildContext context, TrackFormViewModel model) {
+    final problem = model.problem;
+    if (problem == null) return null;
+    final messages = Messages.of(context);
+    final isChanged = problem == TrackDraftProblem.changed;
+    return StatusBanner(
+      title: switch (problem) {
+        TrackDraftProblem.changed => messages.trackChanged,
+        TrackDraftProblem.gone => messages.trackNotFound,
+        TrackDraftProblem.projectDeleted => messages.trackProjectDeleted,
+        TrackDraftProblem.full => messages.trackLimit,
+        TrackDraftProblem.uncertain => messages.trackMaybeSaved,
+        TrackDraftProblem.refused =>
+          model.hasRefusedFields
+              ? messages.commonFixFields
+              : messages.trackSaveFailed,
+      },
+      kind: BannerKind.error,
+      onClose: model.closeProblem,
+      action: isChanged ? messages.trackReload : null,
+      onAction: () => unawaited(model.reload()),
+      otherAction: isChanged ? messages.conflictCopyYours : null,
+      onOtherAction: () => unawaited(
+        copyText(
+          context,
+          [
+            model.title,
+            model.body,
+          ].where((text) => text.trim().isNotEmpty).join('\n\n'),
+          message: messages.conflictCopied,
+        ),
+      ),
     );
   }
 
@@ -171,26 +241,15 @@ class _TrackState extends State<_Track> {
     final messages = Messages.of(context);
     final formats = Formats.of(context);
     final entry = model.entry;
-    final problem = model.problem;
     final project = model.project;
     String? refused(TrackField field) =>
         model.refuses(field) ? messages.editorIssueGeneric : null;
     return [
-      if (isOffline) ...[
-        StatusBanner(title: messages.tracksOffline),
-        const SizedBox(height: 16),
-      ],
-      if (problem != null) ...[
+      if (model.wasRestored) ...[
         StatusBanner(
-          title: switch (problem) {
-            TrackProblem.changed => messages.trackChanged,
-            TrackProblem.projectDeleted => messages.trackProjectDeleted,
-            TrackProblem.full => messages.trackLimit,
-            TrackProblem.failed => messages.trackSaveFailed,
-          },
-          kind: BannerKind.error,
-          action: problem == TrackProblem.changed ? messages.trackReload : null,
-          onAction: () => unawaited(model.reload()),
+          title: messages.trackDraftRestored,
+          action: messages.trackDraftDiscard,
+          onAction: () => unawaited(_discard(model)),
         ),
         const SizedBox(height: 16),
       ],
@@ -233,12 +292,10 @@ class _TrackState extends State<_Track> {
         focusNode: _focus[TrackField.title],
         capitalization: TextCapitalization.sentences,
         hint: counterHint(messages, model.title, maxTrackTitleLength),
-        error: model.titleTooLong
-            ? messages.projectsErrorsTooLong(maxTrackTitleLength)
-            : refused(TrackField.title),
+        maxLength: maxTrackTitleLength,
+        error: refused(TrackField.title),
         onChanged: (value) =>
             model.set(TrackField.title, () => model.title = value),
-        onCommit: (_) {},
       ),
       CommitField(
         key: ValueKey('body-${model.generation}'),
@@ -256,7 +313,6 @@ class _TrackState extends State<_Track> {
             : refused(TrackField.body),
         onChanged: (value) =>
             model.set(TrackField.body, () => model.body = value),
-        onCommit: (_) {},
       ),
       Focus(
         focusNode: _focus[TrackField.technologies],
@@ -274,6 +330,7 @@ class _TrackState extends State<_Track> {
             maxTrackTechnologyLength,
           ),
           removeName: messages.projectsRemoveTechnology,
+          onTyped: model.typeTechnology,
           onChanged: (values) => model.set(
             TrackField.technologies,
             () => model.technologies = values,

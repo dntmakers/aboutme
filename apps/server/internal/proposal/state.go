@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"cmp"
 	"encoding/json"
+	"math"
 	"slices"
 	"time"
 
@@ -117,7 +118,13 @@ func AllDone(snapshot Snapshot, parts []Part) (bool, error) {
 	return true, nil
 }
 
-func (s Snapshot) version() int32 { return int32(s.Doc.SchemaVersion) }
+func (s Snapshot) version() int32 {
+	version := s.Doc.SchemaVersion
+	if version < 1 || version > math.MaxInt32 {
+		return 0
+	}
+	return int32(version)
+}
 
 const (
 	StatePending   = "pending"

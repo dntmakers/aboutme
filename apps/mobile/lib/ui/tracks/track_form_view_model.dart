@@ -1,5 +1,4 @@
 import 'dart:async';
-
 import 'dart:convert';
 
 import '../../document/fields.dart';
@@ -7,36 +6,45 @@ import '../../document/project.dart';
 import '../../repositories/outcome.dart';
 import '../../repositories/project_repository.dart';
 import '../../repositories/track.dart';
+import '../../repositories/track_draft.dart';
+import '../../repositories/track_drafts.dart';
 import '../../repositories/track_repository.dart';
+import '../core/chips.dart';
 import '../core/view_model.dart';
+
+const Duration _draftDelay = Duration(seconds: 1);
 
 enum TrackField { date, kind, title, body, technologies, links, project }
 
-enum TrackSaveResult { saved, gone, failed }
-
-enum TrackProblem { changed, projectDeleted, full, failed }
-
 class TrackFormViewModel extends ViewModel {
-  TrackFormViewModel(this._tracks, this._projects, {required this.entryId}) {
+  TrackFormViewModel(
+    this._tracks,
+    this._drafts,
+    this._projects, {
+    required String? entryId,
+  }) : _id = entryId ?? newTrackId {
     if (_projects.projects == null) unawaited(_projects.load());
     watch(_projects);
-    final id = entryId;
-    if (id == null) {
-      _use(
-        TrackContent(
-          date: trackDay(DateTime.now()),
-          kind: TrackKind.learning,
-          title: '',
-        ),
-      );
+    final draft = _drafts.reopen(_id);
+    if (draft != null) {
+      _restore(draft);
+    } else if (entryId == null) {
+      _use(_blank);
     } else {
       unawaited(load());
     }
   }
 
+  static TrackContent get _blank => TrackContent(
+    date: trackDay(DateTime.now()),
+    kind: TrackKind.learning,
+    title: '',
+  );
+
   final TrackRepository _tracks;
+  final TrackDrafts _drafts;
   final ProjectRepository _projects;
-  final String? entryId;
+  final String _id;
 
   TrackEntry? _entry;
   late TrackContent _base;
@@ -44,7 +52,11 @@ class TrackFormViewModel extends ViewModel {
   bool _isBusy = false;
   bool _isGone = false;
   Failure? _loadFailure;
-  TrackProblem? _problem;
+  TrackDraftProblem? _problem;
+  bool _wasRestored = false;
+  bool _isFinished = false;
+  Timer? _typing;
+  String _pending = '';
   Set<TrackField> _refused = const {};
   int _generation = 0;
 
@@ -62,7 +74,9 @@ class TrackFormViewModel extends ViewModel {
 
   bool get isGone => _isGone;
 
-  bool get isNew => entryId == null;
+  bool get isNew => _entry == null;
+
+  bool get wasRestored => _wasRestored;
 
   int get generation => _generation;
 
@@ -70,7 +84,9 @@ class TrackFormViewModel extends ViewModel {
 
   Failure? get loadFailure => _loadFailure;
 
-  TrackProblem? get problem => _problem;
+  TrackDraftProblem? get problem => _problem;
+
+  bool get hasRefusedFields => _refused.isNotEmpty;
 
   bool refuses(TrackField field) => _refused.contains(field);
 
@@ -91,10 +107,12 @@ class TrackFormViewModel extends ViewModel {
   bool get bodyTooLong => bodyBytes > maxTrackBodyBytes;
 
   bool isBadAddress(TrackLink link) {
-    final isBlank = link.url.trim().isEmpty && link.label.trim().isEmpty;
+    final address = withScheme(link.url);
+    final isBlank = address.isEmpty && link.label.trim().isEmpty;
     return !isBlank &&
-        (!isHttpsLink(link.url.trim()) ||
-            link.url.trim().length > maxTrackLinkLength);
+        (address.isEmpty ||
+            !isHttpsLink(address) ||
+            address.length > maxTrackLinkLength);
   }
 
   bool isLongLabel(TrackLink link) =>
@@ -105,11 +123,16 @@ class TrackFormViewModel extends ViewModel {
     kind: kind,
     title: title.trim(),
     body: body,
-    technologies: technologies,
+    technologies: addChips(
+      technologies,
+      _pending,
+      maxCount: maxTrackTechnologies,
+      maxLength: maxTrackTechnologyLength,
+    ).values,
     links: [
       for (final link in links)
         if (link.url.trim().isNotEmpty || link.label.trim().isNotEmpty)
-          TrackLink(url: link.url.trim(), label: link.label.trim()),
+          TrackLink(url: withScheme(link.url), label: link.label.trim()),
     ],
     projectId: projectId,
   );
@@ -117,18 +140,64 @@ class TrackFormViewModel extends ViewModel {
   bool get isChanged =>
       _isReady && jsonEncode(content.toJson()) != jsonEncode(_base.toJson());
 
-  bool get canSave =>
-      isChanged &&
-      !_isBusy &&
-      title.trim().isNotEmpty &&
-      !titleTooLong &&
-      !bodyTooLong &&
-      !links.any((link) => isBadAddress(link) || isLongLabel(link));
+  bool get needsTitle => title.trim().isEmpty;
+
+  bool get hasBadFields =>
+      titleTooLong ||
+      bodyTooLong ||
+      links.any((link) => isBadAddress(link) || isLongLabel(link));
+
+  bool get canSave => isChanged && !_isBusy && !needsTitle && !hasBadFields;
+
+  void typeTechnology(String value) {
+    _pending = value;
+    _keepSoon();
+    changed();
+  }
+
+  void _keepSoon() {
+    _typing?.cancel();
+    _typing = Timer(_draftDelay, keepDraft);
+  }
+
+  void keepDraft() {
+    _typing?.cancel();
+    _typing = null;
+    if (!_isReady || _isBusy || _isFinished) return;
+    if (isChanged) {
+      _drafts.keep(_id, content, entry: _entry);
+    } else {
+      unawaited(_drafts.discard(_id));
+    }
+  }
+
+  void _restore(TrackDraft draft) {
+    _entry = draft.entry;
+    _use(draft.content);
+    _base = draft.entry?.content ?? _blank;
+    _problem = draft.problem;
+    _wasRestored = true;
+    if (_problem == TrackDraftProblem.projectDeleted) {
+      unawaited(_projects.load());
+    }
+  }
+
+  Future<void> discardDraft() async {
+    await _drafts.discard(_id);
+    if (isDisposed) return;
+    _use(_entry?.content ?? _blank);
+    changed();
+  }
+
+  void closeProblem() {
+    _problem = null;
+    changed();
+  }
 
   Future<void> load() async {
     _loadFailure = null;
     changed();
-    final known = _tracks.find(entryId!);
+    final known = _tracks.find(_id);
     if (known != null) {
       _entry = known;
       _use(known.content);
@@ -139,18 +208,20 @@ class TrackFormViewModel extends ViewModel {
   }
 
   Future<void> reload() async {
-    final outcome = await _tracks.read(entryId!);
+    final outcome = await _tracks.read(_id);
     if (isDisposed) return;
     switch (outcome) {
       case Done(:final value):
+        await _drafts.discard(_id);
+        if (isDisposed) return;
         _entry = value;
         _use(value.content);
       case Failed(:final failure):
         if (failure.kind == FailureKind.notFound) {
           _isGone = true;
-          _tracks.forget(entryId!);
+          _tracks.forget(_id);
         } else if (_isReady) {
-          _problem = TrackProblem.failed;
+          _problem = TrackDraftProblem.refused;
         } else {
           _loadFailure = failure;
         }
@@ -168,6 +239,8 @@ class TrackFormViewModel extends ViewModel {
     links = content.links;
     projectId = content.projectId;
     _problem = null;
+    _wasRestored = false;
+    _pending = '';
     _refused = const {};
     _generation += 1;
     _isReady = true;
@@ -176,6 +249,7 @@ class TrackFormViewModel extends ViewModel {
   void set(TrackField field, void Function() change) {
     change();
     _refused = _refused.difference({field});
+    _keepSoon();
     changed();
   }
 
@@ -197,42 +271,34 @@ class TrackFormViewModel extends ViewModel {
     _generation += 1;
   });
 
-  Future<TrackSaveResult> save() async {
+  Future<TrackSaveResult> save({required bool isOffline}) async {
+    _typing?.cancel();
     _isBusy = true;
     _problem = null;
     _refused = const {};
     changed();
-    final entry = _entry;
-    final outcome = entry == null
-        ? await _tracks.create(content)
-        : await _tracks.replace(entry, content);
+    final sent = await _drafts.submit(
+      _id,
+      content,
+      entry: _entry,
+      isOffline: isOffline,
+    );
     _isBusy = false;
-    if (isDisposed) return TrackSaveResult.failed;
-    if (outcome case Failed(:final failure)) {
-      if (failure.kind == FailureKind.notFound &&
-          failure.code == 'track_entry_not_found') {
-        _tracks.forget(entry!.id);
-        return TrackSaveResult.gone;
-      }
-      _problem = switch ((failure.kind, failure.code)) {
-        (FailureKind.changed, _) => TrackProblem.changed,
-        (_, 'project_not_found') => TrackProblem.projectDeleted,
-        (_, 'track_limit') => TrackProblem.full,
-        (_, 'document_invalid') => null,
-        _ => TrackProblem.failed,
-      };
-      if (_problem == TrackProblem.projectDeleted) {
-        projectId = null;
-        unawaited(_projects.load());
-      }
-      if (failure.code == 'document_invalid') {
-        _refused = {for (final issue in failure.issues) ?_fieldOf(issue.path)};
-        if (_refused.isEmpty) _problem = TrackProblem.failed;
-      }
-      changed();
-      return TrackSaveResult.failed;
+    if (sent.result != TrackSaveResult.failed) {
+      _isFinished = true;
+      return sent.result;
     }
-    return TrackSaveResult.saved;
+    if (isDisposed) return sent.result;
+    _problem = sent.draft?.problem ?? TrackDraftProblem.refused;
+    if (_problem == TrackDraftProblem.projectDeleted) {
+      projectId = null;
+      unawaited(_projects.load());
+    }
+    _refused = {
+      for (final issue in [...?sent.failure?.issues]) ?_fieldOf(issue.path),
+    };
+    changed();
+    return sent.result;
   }
 
   static TrackField? _fieldOf(String path) {
@@ -244,5 +310,23 @@ class TrackFormViewModel extends ViewModel {
         : TrackField.values.asNameMap()[name];
   }
 
-  Future<Outcome<void>> delete() => _tracks.delete(_entry!);
+  Future<Outcome<void>> delete() async {
+    final outcome = await _tracks.delete(_entry!);
+    final isGone = switch (outcome) {
+      Done() => true,
+      Failed(:final failure) => failure.kind == FailureKind.notFound,
+    };
+    if (isGone) {
+      _isFinished = true;
+      _typing?.cancel();
+      await _drafts.discard(_id);
+    }
+    return outcome;
+  }
+
+  @override
+  void dispose() {
+    if (_typing?.isActive ?? false) scheduleMicrotask(keepDraft);
+    super.dispose();
+  }
 }

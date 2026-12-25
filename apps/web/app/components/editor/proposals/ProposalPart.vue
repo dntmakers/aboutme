@@ -62,7 +62,18 @@ interface ContactRow {
   readonly id: string;
   readonly type: string;
   readonly detail: PersonalDetail;
-  readonly marked: boolean;
+  readonly display: string | null;
+  readonly change: 'added' | 'changed' | 'removed' | null;
+}
+
+function displayLabel(detail: PersonalDetail): string {
+  const personal = editorFieldsCopy[locale.value].personal;
+  const label = {
+    short: personal.shortAddress,
+    full: personal.fullAddress,
+    label: personal.labelDisplay,
+  }[detail.display ?? 'short'];
+  return `${personal.showAs}: ${label}`;
 }
 
 function contactRows(
@@ -73,14 +84,20 @@ function contactRows(
   const personal = editorFieldsCopy[locale.value].personal;
   return rows.map((detail) => {
     const match = other.find((item) => item.id === detail.id);
+    const differs = match !== undefined
+      && JSON.stringify(match) !== JSON.stringify(detail);
+    let change: ContactRow['change'] = null;
+    if (match === undefined) {
+      change = side === 'proposed' ? 'added' : 'removed';
+    } else if (differs && side === 'proposed') change = 'changed';
     return {
       id: detail.id,
       type: personal[detail.type],
       detail,
-      marked: match === undefined || (
-        side === 'proposed'
-        && JSON.stringify(match) !== JSON.stringify(detail)
-      ),
+      display: differs && match.display !== detail.display
+        ? displayLabel(detail)
+        : null,
+      change,
     };
   });
 }
@@ -88,9 +105,15 @@ function contactRows(
 const contacts = computed(() => {
   const part = props.part;
   if (part.kind !== 'contacts') return undefined;
+  const current = contactRows(part.current, part.proposed, 'current');
+  const proposed = contactRows(part.proposed, part.current, 'proposed');
+  const count = (change: ContactRow['change']) =>
+    [...current, ...proposed].filter((row) => row.change === change).length;
   return {
-    current: contactRows(part.current, part.proposed, 'current'),
-    proposed: contactRows(part.proposed, part.current, 'proposed'),
+    current,
+    proposed,
+    summary: copy.value.itemSummary(
+      count('added'), count('changed'), count('removed')),
   };
 });
 
@@ -205,33 +228,44 @@ function entryKey(snapshot: EntrySnapshot): string {
       v-else-if="contacts"
       :lang="context.lng"
       :proposed-only="proposedOnly"
+      :summary="contacts.summary"
     >
       <template
         v-for="side in (['current', 'proposed'] as const)"
         :key="side"
         #[side]
       >
-        <ul class="grid gap-1">
+        <ul
+          class="grid gap-1"
+          :class="contacts[side].some((row) => row.change !== null)
+            ? 'pl-3' : ''"
+        >
           <li
             v-for="row in contacts[side]"
             :key="row.id"
-            :class="[
-              row.marked && !proposedOnly && side === 'proposed'
-                ? '-ml-3 border-l-[3px] border-foreground pl-[9px]' : '',
-              row.marked && side === 'current'
-                ? 'text-muted-foreground line-through decoration-1' : '',
-            ]"
+            :class="row.change !== null && !proposedOnly
+              && side === 'proposed'
+              ? '-ml-3 border-l-[3px] border-foreground pl-[9px]' : ''"
             :data-mark="
-              !row.marked || proposedOnly ? undefined
+              row.change === null || proposedOnly ? undefined
               : side === 'current' ? 'removed' : 'changed'
             "
           >
-            <span class="font-semibold">{{ row.type }}</span>:
-            <bdi>{{ row.detail.value }}</bdi>
-            <template v-if="row.detail.label">
-              · <bdi>{{ row.detail.label }}</bdi>
-            </template>
-            <span v-if="row.detail.isHidden"> · {{ copy.hidden }}</span>
+            <component
+              :is="row.change === null || proposedOnly ? 'span'
+                : side === 'current' ? 'del' : 'ins'"
+              :class="row.change === 'removed'
+                ? 'text-muted-foreground line-through decoration-1'
+                : 'no-underline'"
+            >
+              <span class="font-semibold">{{ row.type }}</span>:
+              <bdi>{{ row.detail.value }}</bdi>
+              <template v-if="row.detail.label">
+                · <bdi>{{ row.detail.label }}</bdi>
+              </template>
+              <span v-if="row.display !== null"> · {{ row.display }}</span>
+              <span v-if="row.detail.isHidden"> · {{ copy.hidden }}</span>
+            </component>
           </li>
           <li
             v-if="contacts[side].length === 0"
@@ -363,6 +397,7 @@ function entryKey(snapshot: EntrySnapshot): string {
       <ProposalProject
         :context="context"
         :pin="part.pin"
+        :proposed-only="proposedOnly"
       />
     </template>
     <template v-else-if="part.kind === 'projectRefresh'">
@@ -374,12 +409,16 @@ function entryKey(snapshot: EntrySnapshot): string {
         :part="{ ...field, id: `${part.id}-${index}`, place: part.place }"
         :proposed-only="proposedOnly"
       />
-      <p class="text-sm">
+      <p
+        v-if="!proposedOnly"
+        class="text-sm"
+      >
         {{ copy.projectRefreshNote }}
       </p>
       <ProposalProject
         :context="context"
         :pin="part.pin"
+        :proposed-only="proposedOnly"
       />
     </template>
   </div>

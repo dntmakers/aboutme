@@ -1,6 +1,10 @@
 import { computed, ref, type ComputedRef, type Ref } from 'vue';
 
-import type { useAuth } from '../composables/useAuth';
+import {
+  isPinnedAccount,
+  sendOwnerWrite,
+  type WriterAuth,
+} from '../composables/pinnedWrite';
 import type { useResumeStore } from '../stores/resumes';
 import type { ServerValidationIssue } from './attempt';
 import { displayProposals } from './proposalDisplay';
@@ -17,6 +21,7 @@ import type {
   ProposalListState,
   ResultBanner,
   ResultContent,
+  ResultPlace,
 } from './proposalState';
 import {
   createProposalsApi,
@@ -25,8 +30,8 @@ import {
   type ProposalWrite,
   type ProposalWriteResult,
 } from './proposalsApi';
-import { parseRevision } from './revision';
-import type { EditorRuntime } from './types';
+import { compareRevision, parseRevision } from './revision';
+import type { EditorRuntime, Revision } from './types';
 
 export interface ProposalsControllerDeps {
   readonly resumeId: string;
@@ -38,14 +43,12 @@ export interface ProposalsControllerDeps {
     | 'setTemplateState'
     | 'markSessionLost'
   >;
-  readonly auth: Pick<
-    ReturnType<typeof useAuth>,
-    'user' | 'csrfToken' | 'authState' | 'refresh'
-  >;
+  readonly auth: WriterAuth;
   readonly runtime: Pick<EditorRuntime, 'uuid' | 'nowEpochMs' | 'delay'>;
   readonly api?: ProposalsApi;
   readonly refresh: () => Promise<unknown>;
   readonly acceptBlocked?: () => boolean;
+  readonly accountChanged?: () => boolean;
 }
 
 export interface ProposalsController {
@@ -68,7 +71,7 @@ export interface ProposalsController {
   start(): void;
   stop(): void;
   open(): void;
-  close(): void;
+  close(options?: { readonly keepMarks: boolean }): void;
   reload(): Promise<void>;
   frame(): void;
   revisionChanged(): void;
@@ -168,9 +171,9 @@ export function createProposalsController(
     groups.value = { ...groups.value, [id]: { alert } };
   }
 
-  function setBanner(next: ResultContent): void {
+  function setBanner(next: ResultContent, at?: ResultPlace): void {
     bannerId += 1;
-    banner.value = { ...next, id: bannerId };
+    banner.value = { ...next, id: bannerId, ...(at && { at }) };
   }
 
   function reset(): void {
@@ -200,10 +203,13 @@ export function createProposalsController(
       const last = Math.max(0, ...before.map((change) => change.sequence));
       for (const change of proposal.changes) {
         const old = before.find((item) => item.id === change.id);
-        if (old === undefined) {
-          if (change.sequence > last) added.push(proposal);
-        } else if (differs(old, change)) {
+        const moved = old === undefined
+          ? successors([change], before).length > 0
+          : differs(old, change);
+        if (moved) {
           cards.value = { ...cards.value, [change.id]: { updated: true } };
+        } else if (old === undefined && change.sequence > last) {
+          added.push(proposal);
         }
       }
     }
@@ -223,11 +229,14 @@ export function createProposalsController(
     }
   }
 
+  const accountChanged = (): boolean => deps.accountChanged?.() === true;
+
   async function readOnce(): Promise<void> {
+    if (accountChanged()) return;
     const mine = epoch;
     const before = sent;
     const result = await api.list(deps.resumeId);
-    if (mine !== epoch) return;
+    if (mine !== epoch || accountChanged()) return;
     if (before !== sent || held()) {
       queued = true;
       return;
@@ -286,30 +295,11 @@ export function createProposalsController(
     await reload();
   }
 
-  async function dispatch(
-    write: ProposalWrite,
-  ): Promise<ProposalWriteResult> {
-    let refreshed = false;
-    for (;;) {
-      const csrf = deps.auth.csrfToken.value;
-      const state = deps.auth.authState.value;
-      const sameOwner = deps.auth.user.value?.id === write.ownerId;
-      if (state === 'anonymous' || (state === 'authenticated' && !sameOwner)) {
-        return { kind: 'session-lost' };
-      }
-      if (csrf === null || state !== 'authenticated') {
-        return { kind: 'failed' };
-      }
-      const result = await api.write(write, csrf);
-      if (result.kind !== 'csrf-rejected') return result;
-      if (refreshed) return { kind: 'failed' };
-      refreshed = true;
-      try {
-        await deps.auth.refresh();
-      } catch {
-        return { kind: 'failed' };
-      }
-    }
+  function seenRevision(listed: Revision): Revision {
+    const held = deps.store.recordFor(deps.resumeId)?.accepted.revision;
+    return held !== undefined && compareRevision(held, listed) > 0
+      ? held
+      : listed;
   }
 
   function frozen(action: Action, ownerId: string): ProposalWrite | null {
@@ -325,7 +315,7 @@ export function createProposalsController(
     let revision;
     if (action.operation === 'accept') {
       if (list.value.kind !== 'ready') return null;
-      revision = list.value.revision;
+      revision = seenRevision(list.value.revision);
     }
     const write = freezeProposalWrite(
       {
@@ -348,8 +338,15 @@ export function createProposalsController(
     }
   }
 
-  function removeLocal(action: Action): void {
-    if (list.value.kind !== 'ready') return;
+  function removeLocal(
+    action: Action,
+    result: ResultContent,
+    revision?: Revision,
+  ): void {
+    if (list.value.kind !== 'ready') {
+      setBanner(result);
+      return;
+    }
     const gone = new Set(action.changes.map((change) => change.id));
     const shown = proposals();
     const group = shown.find((item) => item.id === action.proposalId);
@@ -358,11 +355,15 @@ export function createProposalsController(
     const next = rest[Math.min(index, rest.length - 1)];
     list.value = {
       ...list.value,
+      revision: revision ?? list.value.revision,
       proposals: shown.flatMap((proposal) => {
         if (proposal.id !== action.proposalId) return [proposal];
         return rest.length === 0 ? [] : [{ ...proposal, changes: rest }];
       }),
     };
+    setBanner(result, next === undefined
+      ? undefined
+      : { proposalId: action.proposalId, before: rest[index]?.id ?? null });
     focusRequest.value = next === undefined
       ? { kind: 'banner' }
       : { kind: 'card', changeId: next.id };
@@ -416,15 +417,17 @@ export function createProposalsController(
         deps.store.adoptComplete(deps.resumeId, result.resume);
         deps.store.setTemplateState(deps.resumeId, null);
         dialog.value = null;
-        removeLocal(action);
-        setBanner({ kind: 'accepted', count: action.changes.length });
+        removeLocal(
+          action,
+          { kind: 'accepted', count: action.changes.length },
+          result.resume.revision,
+        );
         await freshRead();
         return;
       case 'done':
         forget(write);
         dialog.value = null;
-        removeLocal(action);
-        setBanner(action.kind === 'dismiss'
+        removeLocal(action, action.kind === 'dismiss'
           ? { kind: 'dismissed' }
           : { kind: 'rejected', count: action.changes.length });
         await freshRead();
@@ -474,6 +477,12 @@ export function createProposalsController(
         report(action, 'invalid', { kind: 'invalidAll' });
         focusGroup(action);
         return;
+      case 'project-linked':
+        forget(write);
+        dialog.value = null;
+        report(action, 'projectLinked', { kind: 'projectLinkedAll' });
+        focusGroup(action);
+        return;
       case 'gone':
         forget(write);
         dialog.value = null;
@@ -508,9 +517,7 @@ export function createProposalsController(
         return;
       }
       case 'session-lost':
-        writes.clear();
-        dialog.value = null;
-        deps.store.markSessionLost(deps.resumeId);
+        loseSession();
         return;
       default:
         forget(write);
@@ -520,16 +527,30 @@ export function createProposalsController(
     }
   }
 
+  function loseSession(): void {
+    writes.clear();
+    dialog.value = null;
+    deps.store.markSessionLost(deps.resumeId);
+  }
+
+  const refused = (action: Action): boolean =>
+    busy.value || coolingDown.value || !online.value
+    || action.changes.length === 0
+    || (action.operation === 'accept' && deps.acceptBlocked?.() === true);
+
   async function run(action: Action): Promise<void> {
-    const ownerId = deps.auth.user.value?.id;
-    if (busy.value || coolingDown.value || !online.value) return;
-    if (ownerId === undefined || action.changes.length === 0) return;
-    if (action.operation === 'accept' && deps.acceptBlocked?.() === true) {
+    if (refused(action)) return;
+    const mine = epoch;
+    const pinned = await isPinnedAccount(deps.auth);
+    if (mine !== epoch || refused(action)) return;
+    if (!pinned) {
+      loseSession();
       return;
     }
+    const ownerId = deps.auth.user.value?.id;
+    if (ownerId === undefined) return;
     const write = frozen(action, ownerId);
     if (write === null) return;
-    const mine = epoch;
     sent += 1;
     busy.value = true;
     banner.value = null;
@@ -543,7 +564,8 @@ export function createProposalsController(
     } else {
       patchCard(action.changes[0]!.id, { busy: action.kind });
     }
-    const result = await dispatch(write);
+    const result: ProposalWriteResult = await sendOwnerWrite(
+      deps.auth, ownerId, (csrfToken) => api.write(write, csrfToken));
     if (mine !== epoch) return;
     busy.value = false;
     for (const change of action.changes) {
@@ -619,7 +641,7 @@ export function createProposalsController(
       announcement.value = null;
       void reload();
     },
-    close() {
+    close(options) {
       panelOpen = false;
       banner.value = null;
       announcement.value = null;
@@ -627,7 +649,11 @@ export function createProposalsController(
       focusRequest.value = null;
       groups.value = {};
       issues.value = {};
-      cards.value = {};
+      cards.value = options?.keepMarks === true
+        ? Object.fromEntries(Object.entries(cards.value)
+            .filter(([, card]) => card.updated)
+            .map(([id]) => [id, { updated: true }]))
+        : {};
       flushQueued();
     },
     reload,

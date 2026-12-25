@@ -23,6 +23,8 @@
   "commonOffline": "Không có kết nối. Thay đổi được giữ trên thiết bị này.",
   "commonBackOnline": "Đã có kết nối trở lại.",
   "commonNeedsConnection": "Thao tác này cần kết nối mạng.",
+  "commonFixFields": "Sửa các trường được đánh dấu để tiếp tục.",
+  "commonNothingChanged": "Chưa có gì thay đổi.",
   "commonOpensBrowser": "Mở trong trình duyệt",
   "commonCopied": "Đã sao chép",
   "commonRequired": "bắt buộc",
@@ -91,12 +93,29 @@
       }
     }
   },
+  "sessionOtherProjects": "Thiết bị này còn thay đổi chưa gửi của tài khoản trước trong {n} dự án. Nếu tiếp tục, chúng sẽ bị xóa.",
+  "@sessionOtherProjects": {
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "sessionOtherTracks": "Thiết bị này còn {n} mục nhật ký chưa gửi của tài khoản trước. Nếu tiếp tục, chúng sẽ bị xóa.",
+  "@sessionOtherTracks": {
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "sessionOtherBack": "Đăng nhập tài khoản trước",
   "sessionOtherDiscard": "Xóa và tiếp tục",
   "reauthTitle": "Xác nhận đây là bạn",
-  "reauthBody": "Thao tác này cần bạn đăng nhập lại. Trình duyệt sẽ mở aboutme.vn rồi đưa bạn quay lại đây.",
+  "reauthBody": "Thao tác này cần bạn đăng nhập lại. Trình duyệt sẽ mở aboutme.vn; khi bạn quay lại, thao tác sẽ tự hoàn tất.",
   "reauthContinue": "Mở trình duyệt",
-  "reauthDone": "Đã xác nhận. Hãy bấm lại nút để hoàn tất.",
   "reauthWrongAccount": "Bạn đã đăng nhập bằng tài khoản khác trong trình duyệt. Hãy thử lại với tài khoản này.",
   "reauthFailed": "Chưa xác nhận được. Hãy thử lại.",
   "listShare": "Chia sẻ",
@@ -107,6 +126,9 @@
   "sharePdf": "Chia sẻ PDF",
   "sharePreparingPdf": "Đang chuẩn bị PDF…",
   "sharePdfFailed": "Chưa tạo được PDF. Hãy thử lại.",
+  "sharePdfSave": "Lưu PDF vào máy",
+  "sharePdfSaveDone": "Đã lưu PDF.",
+  "sharePdfSaveFailed": "Chưa lưu được PDF. Hãy thử lại hoặc chọn nơi khác.",
   "sharePdfNotLatestTitle": "PDF chưa có thay đổi mới nhất",
   "sharePdfNotLatestBody": "Một số thay đổi chưa được lưu. Bạn có thể chia sẻ bản đã lưu, hoặc chờ lưu xong.",
   "sharePdfSaved": "Chia sẻ bản đã lưu",
@@ -139,10 +161,29 @@
       }
     }
   },
+  "signOutUnsentProjects": "{n} dự án còn thay đổi chưa gửi. Nếu đăng xuất, các thay đổi đó sẽ mất.",
+  "@signOutUnsentProjects": {
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "signOutUnsentTracks": "{n} mục nhật ký chưa được gửi. Nếu đăng xuất, các mục đó sẽ mất.",
+  "@signOutUnsentTracks": {
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "signOutStay": "Ở lại",
   "signOutBrowserNote": "Trình duyệt trên thiết bị này có thể vẫn đang đăng nhập aboutme.vn.",
   "signOutManageOnWeb": "Quản lý thiết bị trên web",
   "signOutOfflineNote": "Bạn đang không có kết nối, nên phiên trên máy chủ sẽ tự hết hạn. Bạn cũng có thể kết thúc nó từ danh sách thiết bị trên web.",
+  "signOutKeptOnDevice": "Thiết bị này chưa xóa được thông tin đăng nhập đã lưu. Ứng dụng sẽ không dùng lại và sẽ thử xóa khi mở lần sau.",
   "devicesDevices": "Thiết bị đã đăng nhập",
   "devicesUnknownDevice": "Thiết bị không xác định",
   "devicesUserAgentUnknown": "Trình duyệt không xác định",
@@ -183,11 +224,11 @@
   "devicesEndAllBody": "Mọi trình duyệt và ứng dụng, kể cả ứng dụng này, sẽ bị đăng xuất.",
   "devicesEnded": "Đã đăng xuất thiết bị đó.",
   "devicesLoadFailed": "Không tải được danh sách thiết bị.",
-  "agentsTitle": "Tác nhân đã kết nối",
-  "agentsLoading": "Đang tải tác nhân đã kết nối…",
-  "agentsUnavailable": "Không thể tải tác nhân đã kết nối. Hãy thử lại.",
-  "agentsEmptyTitle": "Chưa có tác nhân nào được kết nối.",
-  "agentsEmptyDescription": "Tác nhân kết nối qua MCP sau khi bạn cấp quyền.",
+  "agentsTitle": "Trợ lý AI đã kết nối",
+  "agentsLoading": "Đang tải trợ lý AI đã kết nối…",
+  "agentsUnavailable": "Không tải được danh sách trợ lý AI đã kết nối. Hãy thử lại.",
+  "agentsEmptyTitle": "Chưa có trợ lý AI nào được kết nối.",
+  "agentsEmptyDescription": "Trợ lý AI kết nối qua MCP sau khi bạn cấp quyền.",
   "agentsGuideLink": "Xem cách kết nối trợ lý AI",
   "agentsScopesResumesRead": "Đọc CV",
   "agentsScopesResumesWrite": "Chỉnh sửa CV",
@@ -200,9 +241,13 @@
   "agentsNeverUsed": "Chưa từng dùng",
   "agentsRevoke": "Thu hồi",
   "agentsRevokeTitle": "Thu hồi quyền truy cập",
-  "agentsRevokeDescription": "Thu hồi quyền truy cập của tác nhân đã kết nối này?",
-  "agentsRevokeDescriptionReview": "Thu hồi quyền truy cập của tác nhân đã kết nối này? Những thay đổi nó đã đề xuất và còn chờ bạn xem lại sẽ bị hủy.",
+  "agentsRevokeDescription": "Thu hồi quyền truy cập của trợ lý AI này?",
+  "agentsRevokeDescriptionReview": "Thu hồi quyền truy cập của trợ lý AI này? Các thay đổi trợ lý đã đề xuất và còn chờ bạn xem lại sẽ bị hủy.",
   "agentsRevokeConfirm": "Thu hồi quyền truy cập",
+  "agentsDisconnected": "Đã ngắt kết nối, còn thay đổi đang chờ",
+  "agentsWithdraw": "Hủy các thay đổi",
+  "agentsWithdrawTitle": "Hủy các thay đổi đang chờ?",
+  "agentsWithdrawDescription": "Trợ lý AI này đã tự ngắt kết nối. Nếu muốn giữ lại thay đổi nào, hãy mở CV hoặc dự án để chấp nhận trước; hủy ở đây sẽ xóa mọi thay đổi còn chờ và đưa trợ lý ra khỏi danh sách này.",
   "agentsHost": "({host})",
   "@agentsHost": {
     "placeholders": {
@@ -398,7 +443,7 @@
   "createLanguageNameEn": "Tiếng Anh",
   "createLanguageOther": "Ngôn ngữ khác…",
   "createLanguageCode": "Mã ngôn ngữ",
-  "createLanguageHint": "Thẻ BCP 47, như fr hoặc zh-Hant.",
+  "createLanguageHint": "Mã ngôn ngữ, ví dụ fr hoặc zh-Hant.",
   "createLanguageError": "Nhập mã ngôn ngữ, như fr hoặc zh-Hant.",
   "newTitle": "CV mới",
   "newLead": "CV mới bắt đầu trống và riêng tư.",
@@ -489,6 +534,7 @@
   "resumeHeldBody": "Không kết nối được với máy chủ. Thay đổi được giữ trên thiết bị này và sẽ được gửi lại.",
   "resumeJournalFull": "Thiết bị đang giữ quá nhiều thay đổi chưa gửi. Hãy kết nối mạng để lưu trước khi sửa tiếp.",
   "resumeJournalUnreadable": "Không đọc được các thay đổi chưa gửi trên thiết bị này. CV đã được tải lại từ máy chủ.",
+  "unreadableKept": "Bạn có thể sao chép phần còn lại dưới dạng văn bản. Khi đóng thông báo này, phần đó sẽ bị xóa.",
   "resumeGoneTitle": "CV này không còn nữa",
   "resumeGoneBody": "Thiết bị này còn giữ nội dung bạn chưa gửi. Hãy sao chép nếu bạn muốn giữ lại.",
   "resumeGoneCopy": "Sao chép nội dung",
@@ -511,6 +557,17 @@
     }
   },
   "previewPageHint": "Nội dung trang có ở phần Chỉnh sửa dưới dạng văn bản.",
+  "previewOpen": "Mở trang {page} toàn màn hình",
+  "@previewOpen": {
+    "placeholders": {
+      "page": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "previewNext": "Trang sau",
+  "previewPrevious": "Trang trước",
   "sectionsEntry": "Mục {number}",
   "@sectionsEntry": {
     "placeholders": {
@@ -666,6 +723,9 @@
   },
   "conflictLater": "Để sau",
   "conflictResolved": "Đã giải quyết.",
+  "conflictCopyYours": "Sao chép nội dung của bạn",
+  "conflictCopyAndOpen": "Sao chép nội dung của bạn rồi mở phần này",
+  "conflictCopied": "Đã sao chép nội dung của bạn.",
   "fieldsPersonalTitle": "Thông tin cá nhân",
   "fieldsPersonalFullName": "Họ và tên",
   "fieldsPersonalHeadline": "Tiêu đề",
@@ -688,7 +748,7 @@
   "fieldsPersonalShortAddress": "Địa chỉ ngắn",
   "fieldsPersonalFullAddress": "Địa chỉ đầy đủ",
   "fieldsPersonalLabelDisplay": "Nhãn",
-  "fieldsPersonalLabelHint": "Nhãn hiển thị nhãn của thông tin, hoặc tên loại.",
+  "fieldsPersonalLabelHint": "Hiển thị nhãn bạn đặt; nếu chưa đặt thì hiển thị tên loại.",
   "fieldsPersonalEmail": "Email",
   "fieldsPersonalPhone": "Điện thoại",
   "fieldsPersonalLocation": "Địa điểm",
@@ -854,6 +914,9 @@
     }
   },
   "entryRefreshPublic": "CV đang công khai. Nội dung mới hiển thị ngay.",
+  "entryGoneTitle": "Mục này không còn nữa",
+  "entryGoneBody": "Có thể mục đã bị xóa ở nơi khác.",
+  "personalHeadlineExample": "Ví dụ: Backend Engineer",
   "richTextToolbar": "Điều khiển văn bản có định dạng",
   "richTextEditorLabel": "Văn bản có định dạng",
   "richTextParagraph": "Đoạn văn",
@@ -870,6 +933,10 @@
   "textReadOnlyTitle": "Chưa sửa được văn bản này trong ứng dụng",
   "textReadOnlyBody": "Văn bản có định dạng mà ứng dụng chưa hỗ trợ. Hãy sửa trên web để không mất định dạng.",
   "textEditOnWeb": "Sửa trên web",
+  "textTooLongTitle": "Văn bản quá dài nên chưa được lưu",
+  "textTooLongBody": "Nếu thoát bây giờ, phần bạn viết từ lần lưu gần nhất sẽ mất. Hãy rút gọn, hoặc sao chép trước khi thoát.",
+  "textCopyAll": "Sao chép toàn bộ",
+  "textDiscard": "Bỏ phần chưa lưu",
   "controlsPhoto": "Ảnh",
   "controlsNoPhoto": "Chưa có ảnh.",
   "controlsUploadPhoto": "Tải ảnh lên",
@@ -928,6 +995,8 @@
   "photoNudgeRight": "Dịch sang phải",
   "photoPublicNote": "CV đang công khai nên ảnh mới hiển thị ngay khi tải lên.",
   "photoDeletePublic": "CV đang công khai. Ảnh sẽ biến mất khỏi trang công khai ngay.",
+  "photoBlocked": "Chờ các thay đổi của bạn được lưu, hoặc giải quyết chúng, rồi thử lại.",
+  "photoCropLater": "Ảnh đã được tải lên nhưng chưa mở được phần cắt. Bạn có thể cắt ảnh sau.",
   "publishTitle": "Xuất bản CV",
   "publishDescription": "Chọn cách chia sẻ CV này công khai.",
   "publishSlug": "Đường dẫn",
@@ -936,7 +1005,7 @@
   "publishLive": "CV công khai",
   "publishLiveHelp": "CV công khai được gửi trực tiếp từ máy chủ của chúng tôi tại Việt Nam.",
   "publishDownload": "Tải PDF",
-  "publishDownloadHelp": "Khách truy cập có thể tải PDF. Bạn luôn có thể xuất bản PDF của mình.",
+  "publishDownloadHelp": "Cho phép người xem tải PDF. Bạn thì luôn tải được PDF của mình.",
   "publishDiscovery": "SEO và GEO",
   "publishDiscoveryHelp": "SEO và GEO cho phép công cụ tìm kiếm và công cụ trả lời AI tìm thấy và dùng lại nội dung CV công khai.",
   "publishDiscoveryOffForSignIn": "Tắt vì CV yêu cầu đăng nhập để xem.",
@@ -962,8 +1031,8 @@
   "publishShowcaseListed": "Đang hiện trong trang Cộng đồng.",
   "publishShowcaseIssueOpenView": "Tùy chọn này cần tắt Yêu cầu đăng nhập để xem.",
   "publishReviewLabel": "Xem lại thay đổi của trợ lý AI",
-  "publishReviewHelp": "Khi CV này công khai, thay đổi của trợ lý AI chờ bạn chấp nhận rồi mới được lưu, nên trang công khai giữ nguyên cho đến lúc đó. Trợ lý cũng không tải ảnh lên hay xóa được CV này. Chỉnh sửa của bạn vẫn được lưu ngay.",
-  "publishReviewNeedsPublic": "Chỉ có hiệu lực khi CV công khai. Với CV chưa công khai, trợ lý lưu thay đổi trực tiếp.",
+  "publishReviewHelp": "Thay đổi của trợ lý AI sẽ chờ bạn chấp nhận rồi mới lên trang công khai. Trợ lý cũng không tải ảnh lên hay xóa được CV này; chỉnh sửa của bạn vẫn lưu ngay.",
+  "publishReviewNeedsPublic": "Chỉ áp dụng khi bật CV công khai. Với bản nháp, trợ lý lưu thay đổi trực tiếp.",
   "publishReviewOffWarning": "Khi tắt, trợ lý AI lưu thay đổi thẳng lên CV đang công khai và người xem thấy ngay. Trợ lý cũng có thể đổi ảnh hoặc xóa CV này.",
   "publishReviewOffWaiting": "{n} thay đổi đang chờ vẫn ở lại để bạn xem. Chúng không tự được chấp nhận.",
   "@publishReviewOffWaiting": {
@@ -1052,7 +1121,7 @@
     }
   },
   "publishSummarySearch": "Công cụ tìm kiếm và công cụ trả lời AI có thể tìm thấy CV này.",
-  "publishSummaryOff": "Liên kết {link} sẽ ngừng hoạt động, cùng PDF và các trang dự án của nó.",
+  "publishSummaryOff": "Liên kết {link}, PDF và các trang dự án kèm theo sẽ ngừng hoạt động.",
   "@publishSummaryOff": {
     "placeholders": {
       "link": {
@@ -1060,6 +1129,46 @@
       }
     }
   },
+  "publishSummaryPrivate": "CV này vẫn riêng tư. Bật CV công khai để xuất bản.",
+  "publishSummaryPdf": "Người xem tải được PDF.",
+  "publishShows": "Trang công khai hiển thị {items}. Mục bạn đã ẩn không xuất hiện.",
+  "@publishShows": {
+    "placeholders": {
+      "items": {
+        "type": "String"
+      }
+    }
+  },
+  "publishShowsName": "tên và tiêu đề của bạn",
+  "publishShowsPhoto": "ảnh của bạn",
+  "publishShowsContacts": "{n} thông tin liên hệ",
+  "@publishShowsContacts": {
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "publishShowsSections": "{n} phần nội dung",
+  "@publishShowsSections": {
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "publishShowsProjects": "{n} trang dự án",
+  "@publishShowsProjects": {
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "publishNeedsAddress": "Nhập đường dẫn để xuất bản.",
   "publishUnpublishTitle": "Hủy xuất bản CV này?",
   "publishUnpublishNote": "Bạn có thể xuất bản lại sau.",
   "publishAddressTitle": "Đổi đường dẫn công khai?",
@@ -1307,7 +1416,7 @@
       }
     }
   },
-  "proposalsLead": "Trợ lý AI đề xuất các thay đổi dưới đây. Chưa thay đổi nào được lưu vào CV cho đến khi bạn chấp nhận.",
+  "proposalsLead": "Trợ lý AI đề xuất các thay đổi dưới đây. Chưa có gì được lưu vào CV cho đến khi bạn chấp nhận.",
   "proposalsCount": "{n} đang chờ",
   "@proposalsCount": {
     "placeholders": {
@@ -1377,7 +1486,7 @@
       }
     }
   },
-  "proposalsRetention": "Thay đổi bạn chưa quyết định sẽ tự hết hạn 14 ngày sau thay đổi đầu tiên của trợ lý đó.",
+  "proposalsRetention": "Thay đổi chưa quyết định sẽ tự hết hạn sau 14 ngày kể từ đề xuất đầu tiên trong đợt chờ này của trợ lý.",
   "proposalsArrived": "{name} vừa đề xuất {n} thay đổi mới.",
   "@proposalsArrived": {
     "placeholders": {
@@ -1432,7 +1541,7 @@
   "proposalsDeleteEntryNote": "Mục này sẽ bị xóa khỏi CV.",
   "proposalsNewSection": "Phần mới",
   "proposalsDeletedSection": "Phần sẽ bị xóa",
-  "proposalsDeleteSectionNote": "Phần này và {n} mục trong đó sẽ bị xóa khỏi CV.",
+  "proposalsDeleteSectionNote": "{n, plural, =0{Phần này sẽ bị xóa khỏi CV.} other{Phần này và {n} mục trong đó sẽ bị xóa khỏi CV.}}",
   "@proposalsDeleteSectionNote": {
     "placeholders": {
       "n": {
@@ -1489,9 +1598,12 @@
   "proposalsPhotoCrop": "Vùng cắt ảnh",
   "proposalsPhotoDelete": "Xóa ảnh",
   "proposalsNoCrop": "Không cắt",
+  "proposalsMarkChanged": "Mới hoặc đã đổi:",
+  "proposalsMarkRemoved": "Đã bỏ:",
   "proposalsNoPhoto": "Không có ảnh",
   "proposalsPhotoUnavailable": "Không tải được ảnh để so sánh. Nếu bạn chấp nhận, vùng cắt vẫn thay đổi.",
-  "proposalsProjectLink": "Thêm dự án {project} vào CV",
+  "proposalsPhotoCurrentUnavailable": "Không tải được ảnh hiện tại.",
+  "proposalsProjectLink": "Thêm dự án “{project}” vào CV",
   "@proposalsProjectLink": {
     "placeholders": {
       "project": {
@@ -1499,7 +1611,7 @@
       }
     }
   },
-  "proposalsProjectRefresh": "Lấy lại nội dung từ dự án {project}",
+  "proposalsProjectRefresh": "Lấy lại nội dung từ dự án “{project}”",
   "@proposalsProjectRefresh": {
     "placeholders": {
       "project": {
@@ -1562,8 +1674,43 @@
     }
   },
   "proposalsSourceLabel": "Nguồn trợ lý nêu",
-  "proposalsNoSource": "Không nêu nguồn",
-  "proposalsNoSourceHelp": "Trợ lý không cho biết thông tin này lấy từ đâu. Hãy tự kiểm tra trước khi chấp nhận.",
+  "proposalsNoSource": "Trợ lý chưa nêu nguồn",
+  "proposalsNoSourceHelp": "Hãy kiểm tra xem có đúng với bạn không trước khi chấp nhận.",
+  "proposalsNewContent": "Nội dung mới",
+  "proposalsMoreClaims": "Xem thêm {n} mục",
+  "@proposalsMoreClaims": {
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "proposalsSourceOwner": "Bạn nói trong cuộc trò chuyện",
+  "proposalsSourceDocument": "Tài liệu bạn đưa, “{note}”",
+  "@proposalsSourceDocument": {
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "proposalsSourceResume": "CV khác của bạn, “{note}”",
+  "@proposalsSourceResume": {
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "proposalsSourceProject": "Dự án “{note}” trong thư viện",
+  "@proposalsSourceProject": {
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
+  },
   "proposalsStale": "Không còn áp dụng được: CV hoặc dự án liên quan đã thay đổi sau khi trợ lý đề xuất.",
   "proposalsStaleShow": "Xem nội dung đã đề xuất",
   "proposalsAccept": "Chấp nhận",
@@ -1602,7 +1749,7 @@
       }
     }
   },
-  "proposalsAcceptAllUnsourced": "{n} thay đổi trong số này không nêu nguồn.",
+  "proposalsAcceptAllUnsourced": "{n} thay đổi trong số này thêm nội dung mà trợ lý chưa nêu nguồn.",
   "@proposalsAcceptAllUnsourced": {
     "placeholders": {
       "n": {
@@ -1670,8 +1817,9 @@
     }
   },
   "proposalsRevisionChanged": "CV vừa thay đổi ở nơi khác, và trình chỉnh sửa đã tải bản mới nhất. Hãy xem lại rồi chấp nhận lần nữa.",
-  "proposalsInvalid": "Không thể chấp nhận thay đổi này vì CV sau thay đổi không đạt các kiểm tra hiện tại. CV không thay đổi.",
-  "proposalsInvalidAll": "Không thể chấp nhận tất cả cùng lúc vì CV sau các thay đổi không đạt các kiểm tra hiện tại. Hãy chấp nhận từng thay đổi để biết thay đổi nào bị chặn. CV không thay đổi.",
+  "proposalsInvalid": "Chưa thể chấp nhận thay đổi này vì làm CV thiếu thông tin bắt buộc hoặc vượt quá giới hạn độ dài. CV không thay đổi.",
+  "proposalsInvalidAll": "Chưa thể chấp nhận tất cả cùng lúc vì làm CV thiếu thông tin bắt buộc hoặc vượt quá giới hạn độ dài. Hãy chấp nhận từng thay đổi để xem thay đổi nào bị chặn. CV không thay đổi.",
+  "proposalsProjectLinked": "Dự án này đã được gắn ở một mục khác trong CV. Hãy từ chối thay đổi này hoặc gỡ liên kết ở mục kia trước.",
   "proposalsNetwork": "Chưa xác nhận được vì lỗi kết nối. Hãy thử lại; thay đổi sẽ không bị áp dụng hai lần.",
   "proposalsBusy": "Hệ thống đang bận. Hãy thử lại sau ít phút.",
   "proposalsFailed": "Chưa thực hiện được. CV không thay đổi.",
@@ -1993,6 +2141,15 @@
   "projectEvidenceOnWebNote": "GitHub được kết nối và kiểm tra trên web.",
   "projectEvidenceEmpty": "Chưa có bằng chứng.",
   "projectTechnologiesHintTouch": "Nhập rồi bấm Xong hoặc dấu phẩy để thêm.",
+  "projectJournalUnreadable": "Không đọc được các thay đổi chưa gửi trên thiết bị này. Dự án đã được tải lại từ máy chủ.",
+  "projectRemoveLanguageBody": "Xóa nội dung {language} của dự án này? Không thể hoàn tác.",
+  "@projectRemoveLanguageBody": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
   "projectProposalsTitle": "Thay đổi được đề xuất",
   "projectProposalsLeadUpdate": "{name} đề xuất sửa dự án này. Dự án giữ nguyên cho đến khi bạn chấp nhận.",
   "@projectProposalsLeadUpdate": {
@@ -2027,7 +2184,7 @@
       }
     }
   },
-  "projectProposalsLanguageRemoved": "Bỏ ngôn ngữ {language} cùng nội dung của nó",
+  "projectProposalsLanguageRemoved": "Bỏ ngôn ngữ {language} và toàn bộ nội dung bằng ngôn ngữ này",
   "@projectProposalsLanguageRemoved": {
     "placeholders": {
       "language": {
@@ -2035,8 +2192,9 @@
       }
     }
   },
+  "projectProposalsRemovedText": "Xem nội dung sẽ bị xóa",
   "projectProposalsDefaultLanguage": "Ngôn ngữ mặc định",
-  "projectProposalsDeletePages": "Các trang dự án công khai của nó sẽ ngừng hoạt động.",
+  "projectProposalsDeletePages": "Các trang công khai của dự án này sẽ ngừng hoạt động.",
   "projectProposalsPublicEffect": "Dự án đang hiện trên {n} CV công khai ({titles}). Khi bạn chấp nhận, trang dự án ở các CV đó đổi ngay.",
   "@projectProposalsPublicEffect": {
     "placeholders": {
@@ -2064,7 +2222,7 @@
       }
     }
   },
-  "projectProposalsDeletedByAccept": "Đã xóa dự án {name} theo đề xuất bạn chấp nhận.",
+  "projectProposalsDeletedByAccept": "Đã xóa dự án “{name}” theo đề xuất bạn đã chấp nhận.",
   "@projectProposalsDeletedByAccept": {
     "placeholders": {
       "name": {
@@ -2074,7 +2232,7 @@
   },
   "projectProposalsRejected": "Đã từ chối đề xuất. Dự án không thay đổi.",
   "projectProposalsDismissed": "Đã bỏ qua đề xuất không còn áp dụng được.",
-  "projectProposalsInvalid": "Không thể chấp nhận vì dự án sau thay đổi không đạt các kiểm tra hiện tại. Dự án không thay đổi.",
+  "projectProposalsInvalid": "Chưa thể chấp nhận đề xuất này vì làm dự án thiếu thông tin bắt buộc hoặc vượt quá giới hạn độ dài. Dự án không thay đổi.",
   "projectProposalsLoadFailed": "Không tải được các đề xuất cho dự án này.",
   "tracksTitle": "Nhật ký",
   "tracksLead": "Ghi lại việc bạn học và làm. Chỉ mình bạn xem được.",
@@ -2250,7 +2408,7 @@
   "projectTracksTitle": "Nhật ký liên quan",
   "projectTracksSeeAll": "Xem tất cả trong Nhật ký",
   "projectTracksEmpty": "Chưa có mục nhật ký nào gắn với dự án này.",
-  "tracksOffline": "Cần kết nối mạng để xem và ghi nhật ký.",
+  "tracksOffline": "Cần kết nối mạng để xem nhật ký. Mục bạn ghi được giữ trên thiết bị này và gửi khi có mạng.",
   "tracksActiveFilters": "Bộ lọc, {n} đang bật",
   "@tracksActiveFilters": {
     "placeholders": {
@@ -2305,39 +2463,15 @@
     }
   },
   "trackProjectUnsent": "Chờ các thay đổi của dự án này được lưu rồi thử lại.",
-  "proposalsNewContent": "Nội dung mới",
-  "proposalsMoreClaims": "Xem thêm {n} mục",
-  "@proposalsMoreClaims": {
-    "placeholders": {
-      "n": {
-        "type": "int",
-        "format": "decimalPattern"
-      }
-    }
-  },
-  "proposalsSourceOwner": "Bạn nói trong cuộc trò chuyện",
-  "proposalsSourceDocument": "Tài liệu bạn đưa, “{note}”",
-  "@proposalsSourceDocument": {
-    "placeholders": {
-      "note": {
-        "type": "String"
-      }
-    }
-  },
-  "proposalsSourceResume": "CV khác của bạn, “{note}”",
-  "@proposalsSourceResume": {
-    "placeholders": {
-      "note": {
-        "type": "String"
-      }
-    }
-  },
-  "proposalsSourceProject": "Dự án “{note}” trong thư viện",
-  "@proposalsSourceProject": {
-    "placeholders": {
-      "note": {
-        "type": "String"
-      }
-    }
-  }
+  "tracksOnDevice": "Trên thiết bị này",
+  "tracksDraft": "Bản nháp chưa lưu",
+  "tracksQueued": "Chờ gửi",
+  "tracksNeedsReview": "Chưa gửi được, cần xem lại",
+  "tracksUntitled": "Chưa có tiêu đề",
+  "tracksQueuedSaved": "Đã giữ mục này trên thiết bị và sẽ gửi khi có mạng.",
+  "trackDraftRestored": "Đã khôi phục phần bạn viết dở.",
+  "trackDraftDiscard": "Bỏ bản nháp",
+  "trackDraftKept": "Đã giữ bản nháp trên thiết bị này.",
+  "trackMaybeSaved": "Chưa rõ mục này đã được lưu chưa. Hãy xem lại danh sách trước khi lưu lần nữa.",
+  "trackNeedsTitle": "Thêm tiêu đề để lưu."
 }

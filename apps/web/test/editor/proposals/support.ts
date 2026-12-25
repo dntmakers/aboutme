@@ -28,6 +28,7 @@ export const context: ProposalContext = {
   publicLink: 'aboutme.vn/sample',
   photo: { kind: 'unavailable' },
   sharedProjectIds: new Set(),
+  places: new Map([['work', new Set(['one'])]]),
 };
 
 const workSection = {
@@ -181,6 +182,7 @@ export function fakeDeps(initial: ResumeProposal[]) {
     csrfToken: ref<string | null>('csrf-1'),
     authState: ref('authenticated'),
     refresh: vi.fn(async () => {}),
+    recheckAccount: vi.fn((): Promise<boolean> | null => null),
   };
   const blocked = { value: false };
   let n = 0;

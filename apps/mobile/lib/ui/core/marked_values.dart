@@ -12,6 +12,8 @@ import 'value_compare.dart';
 
 const double _clippedHeight = 240;
 
+typedef CompareLabels = ({String first, String second});
+
 class MarkedSpan extends TextSpan {
   const MarkedSpan({super.text, super.style});
 }
@@ -20,12 +22,14 @@ class WordCompare extends StatelessWidget {
   const WordCompare({
     required this.current,
     required this.proposed,
+    this.labels,
     this.locale,
     super.key,
   });
 
   final String current;
   final String proposed;
+  final CompareLabels? labels;
   final Locale? locale;
 
   @override
@@ -33,6 +37,7 @@ class WordCompare extends StatelessWidget {
     final messages = Messages.of(context);
     final difference = compareWords(current, proposed);
     return MarkedPair(
+      labels: labels,
       note: difference == null ? messages.proposalsMarksSkipped : null,
       summary: difference == null
           ? null
@@ -98,12 +103,14 @@ class RichCompare extends StatelessWidget {
   const RichCompare({
     required this.current,
     required this.proposed,
+    this.labels,
     this.locale,
     super.key,
   });
 
   final String current;
   final String proposed;
+  final CompareLabels? labels;
   final Locale? locale;
 
   @override
@@ -123,6 +130,7 @@ class RichCompare extends StatelessWidget {
                 marked?.contains(index) ?? false ? mark : BlockMark.none,
           );
     return MarkedPair(
+      labels: labels,
       note: difference == null ? messages.proposalsMarksSkipped : null,
       summary: difference == null
           ? null
@@ -141,6 +149,7 @@ class MarkedPair extends StatefulWidget {
   const MarkedPair({
     required this.current,
     required this.proposed,
+    this.labels,
     this.summary,
     this.note,
     super.key,
@@ -148,6 +157,7 @@ class MarkedPair extends StatefulWidget {
 
   final Widget current;
   final Widget proposed;
+  final CompareLabels? labels;
   final String? summary;
   final String? note;
 
@@ -180,9 +190,9 @@ class _MarkedPairState extends State<MarkedPair> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ValueCompare(
-          firstLabel: messages.proposalsCurrent,
+          firstLabel: widget.labels?.first ?? messages.proposalsCurrent,
           first: side(0, widget.current),
-          secondLabel: messages.proposalsProposed,
+          secondLabel: widget.labels?.second ?? messages.proposalsProposed,
           second: side(1, widget.proposed),
           semanticLabel: widget.summary,
         ),

@@ -16,6 +16,10 @@ class UnknownJournalVersion implements Exception {
   final Object? version;
 }
 
+class OtherAccountJournal implements Exception {
+  const OtherAccountJournal();
+}
+
 class JournalFullException implements Exception {
   const JournalFullException();
 }

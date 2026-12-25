@@ -12,6 +12,7 @@ import (
 
 	schema "danny.vn/aboutme/packages/schema/gen/go"
 
+	"danny.vn/aboutme/apps/server/internal/api"
 	"danny.vn/aboutme/apps/server/internal/resume"
 	"danny.vn/aboutme/apps/server/internal/store"
 )
@@ -49,7 +50,7 @@ type resumeSummaryJSON struct {
 	FaviconEmoji    *string             `json:"faviconEmoji"`
 	SignInToView    bool                `json:"signInToView"`
 	ReviewEnabled   bool                `json:"reviewEnabled"`
-	ReviewsEnabled  *bool               `json:"reviewsEnabled"`
+	FeedbackEnabled *bool               `json:"feedbackEnabled"`
 	Showcase        *resumeShowcaseJSON `json:"showcase"`
 	SchemaVersion   int32               `json:"schemaVersion"`
 	CreatedAt       time.Time           `json:"createdAt"`
@@ -82,8 +83,9 @@ func (s *Service) handleListResumes(w http.ResponseWriter, r *http.Request) {
 		writeResumeError(w, userErr)
 		return
 	}
-	if agent, reviewed := s.reviewedAgent(r.Context()); reviewed {
-		s.writeAgentResult(r.Context(), w, version, func(q *store.Queries) (any, error) { return s.agentResumeList(r.Context(), q, agent, version) })
+	ctx := r.Context()
+	if agent, reviewed := s.reviewedAgent(ctx); reviewed {
+		s.writeAgentResult(ctx, w, version, func(q *store.Queries) (any, error) { return s.agentResumeList(ctx, q, agent, version) })
 		return
 	}
 	reader, ok := s.resumes.(resumePoolReader)
@@ -133,8 +135,9 @@ func (s *Service) handleGetResume(w http.ResponseWriter, r *http.Request) {
 		writeResumeError(w, userErr)
 		return
 	}
-	if agent, reviewed := s.reviewedAgent(r.Context()); reviewed {
-		s.writeAgentResult(r.Context(), w, version, func(q *store.Queries) (any, error) { return s.agentResume(r.Context(), q, agent, id, version) })
+	ctx := r.Context()
+	if agent, reviewed := s.reviewedAgent(ctx); reviewed {
+		s.writeAgentResult(ctx, w, version, func(q *store.Queries) (any, error) { return s.agentResume(ctx, q, agent, id, version) })
 		return
 	}
 	reader, ok := s.resumes.(resumePoolReader)
@@ -145,6 +148,20 @@ func (s *Service) handleGetResume(w http.ResponseWriter, r *http.Request) {
 	row, getErr := reader.Get(r.Context(), userID, id)
 	if getErr != nil {
 		writeResumeError(w, mapMutationError(getErr))
+		return
+	}
+	headers := resumeHeaders(row, version)
+	matched, matchErr := strongIfNoneMatch(r.Header.Values("If-None-Match"), headers["ETag"])
+	if matchErr != nil {
+		writeResumeError(w, matchErr)
+		return
+	}
+	if matched {
+		for name, value := range headers {
+			w.Header().Set(name, value)
+		}
+		w.Header().Set("Cache-Control", api.CacheControlNoStore)
+		w.WriteHeader(http.StatusNotModified)
 		return
 	}
 	response, responseErr := s.makeResumeResponse(row, row.Doc, version, http.StatusOK, false)
@@ -172,7 +189,7 @@ func makeResumeSummary(row resume.Resume, version int32) resumeSummaryJSON {
 		Revision: strconv.FormatInt(row.Revision, 10), Live: row.Live, Slug: row.Slug,
 		DownloadEnabled: row.DownloadEnabled, SEOGeoEnabled: row.SEOGeoEnabled,
 		PublicTitle: row.PublicTitle, FaviconEmoji: row.FaviconEmoji,
-		SignInToView: row.SignInToView, ReviewEnabled: row.ReviewEnabled, ReviewsEnabled: row.ReviewsEnabled, Showcase: showcase,
+		SignInToView: row.SignInToView, ReviewEnabled: row.ReviewEnabled, FeedbackEnabled: row.FeedbackEnabled, Showcase: showcase,
 		SchemaVersion: version, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
 	}
 }

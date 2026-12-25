@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import '../api/operation.dart';
 import '../api/request.dart';
@@ -13,16 +14,20 @@ import '../editing/journal.dart';
 import '../editing/resume_queue.dart';
 import '../editing/runtime.dart';
 import '../storage/app_storage.dart';
+import '../storage/keyed_files.dart';
+import 'account_lease.dart';
 import 'api_caller.dart';
 import 'held_requests.dart';
 import 'journal_files.dart';
 import 'observable.dart';
 import 'outcome.dart';
 import 'resume_gateway.dart';
+import 'unreadable_journals.dart';
 import 'unsent_text.dart';
 
 const String unsentChangesCode = 'unsent_changes';
 const String _listKey = 'resumes';
+const Failure _accountLeft = Failure(FailureKind.sessionLost);
 
 String _cacheKey(String resumeId) => 'resume-$resumeId';
 
@@ -30,17 +35,18 @@ class ResumeRepository extends Observable {
   ResumeRepository({
     required ApiTransport transport,
     required AppStorage storage,
-    required String? Function() account,
+    required AccountScope scope,
     this._runtime = const SystemRuntime(),
-  }) : _caller = ApiCaller(transport),
+  }) : _caller = ApiCaller(transport, scope),
        _storage = storage,
-       _account = account,
-       _gateway = ApiResumeGateway(transport, account),
-       _journals = FileJournalStore(storage.journals);
+       _scope = scope,
+       _gateway = ApiResumeGateway(transport, scope),
+       _journals = FileJournalStore(storage.journals),
+       unreadable = UnreadableJournals(storage.journals);
 
   final ApiCaller _caller;
   final AppStorage _storage;
-  final String? Function() _account;
+  final AccountScope _scope;
   final EditorRuntime _runtime;
   final ResumeGateway _gateway;
   final JournalStore _journals;
@@ -50,7 +56,8 @@ class ResumeRepository extends Observable {
   final Map<String, void Function()> _watchers = {};
   final Map<String, int> _screens = {};
   final Map<String, String> _cached = {};
-  final Set<String> _unreadable = {};
+  final UnreadableJournals unreadable;
+  Future<bool> _restored = Future.value(true);
   final Map<String, Future<Outcome<ResumeQueue>>> _opening = {};
 
   List<ResumeSummary>? _summaries;
@@ -65,7 +72,10 @@ class ResumeRepository extends Observable {
 
   ResumeQueue? queueOf(String resumeId) => _queues[resumeId];
 
-  bool takeUnreadable(String resumeId) => _unreadable.remove(resumeId);
+  Future<void> dismissUnreadable(String resumeId) async {
+    await unreadable.dismiss(resumeId);
+    notify();
+  }
 
   Iterable<ResumeQueue> get unsent =>
       _queues.values.where((queue) => queue.hasWork);
@@ -75,43 +85,59 @@ class ResumeRepository extends Observable {
       unsentText(queue.current.metadata.title, queue.unsent),
   ].join('\n\n');
 
-  Future<List<String>> storedJournalIds() async => [
-    for (final file in await _storage.journals.readAll()) file.key,
-  ];
+  Future<Set<String>> keptIds() async => {
+    for (final queue in unsent) queue.resumeId,
+    ...await _storage.journals.keys(),
+  };
 
-  Future<void> restore(String accountId) async {
-    for (final file in await _storage.journals.readAll()) {
-      if (_queues.containsKey(file.key)) continue;
-      final StoredJournal stored;
-      try {
-        stored = StoredJournal.decode(file.contents ?? '');
-      } on Object {
-        await _storage.journals.setAside(file.key);
-        _unreadable.add(file.key);
-        continue;
+  Future<void> restore() => _restored = _restore(_scope.current);
+
+  Future<bool> _restore(AccountLease? lease) async {
+    if (lease == null) return false;
+    try {
+      await unreadable.restore();
+      for (final file in await _storage.journals.readAll()) {
+        if (!lease.isOpen) return false;
+        await _restoreJournal(file, lease);
       }
-      if (stored.accountId != accountId ||
-          stored.record.accepted.metadata.id != file.key) {
-        continue;
-      }
-      _adoptQueue(
-        ResumeQueue.restored(
-          stored,
-          gateway: _gateway,
-          journal: _journals,
-          runtime: _runtime,
-        ),
-      ).start();
+    } on FileSystemException {
+      return false;
     }
+    if (!lease.isOpen) return false;
     notify();
+    return true;
+  }
+
+  Future<void> _restoreJournal(StoredFile file, AccountLease lease) async {
+    final StoredJournal stored;
+    try {
+      stored = StoredJournal.decode(file.contents ?? '');
+      if (stored.record.accepted.metadata.id != file.key) {
+        throw const JsonShapeException('journal names another resume');
+      }
+    } on Object {
+      return unreadable.setAside(file);
+    }
+    if (stored.accountId != lease.accountId) {
+      return _storage.journals.remove(file.key);
+    }
+    _adoptQueue(
+      ResumeQueue.restored(
+        stored,
+        gateway: _gateway,
+        journal: _journals,
+        runtime: _runtime,
+      ),
+    ).start();
   }
 
   Future<Outcome<void>> load() async {
-    if (_summaries == null) await _loadCachedList();
-    final outcome = await _caller.list(
+    final lease = _scope.current;
+    if (_summaries == null) await _loadCachedList(lease);
+    final outcome = (await _caller.list(
       const ApiRequest(ApiOperation.listResumes),
       ResumeSummary.fromJson,
-    );
+    )).within(lease);
     switch (outcome) {
       case Done(:final value):
         _setSummaries(value);
@@ -128,13 +154,23 @@ class ResumeRepository extends Observable {
       unawaited(known.refresh());
       return Future.value(Done(known));
     }
-    return _opening[resumeId] ??= _open(resumeId).whenComplete(() {
-      unawaited(_opening.remove(resumeId));
+    final running = _opening[resumeId];
+    if (running != null) return running;
+    late final Future<Outcome<ResumeQueue>> opening;
+    opening = _open(resumeId, _scope.current).whenComplete(() {
+      if (identical(_opening[resumeId], opening)) {
+        unawaited(_opening.remove(resumeId));
+      }
     });
+    return _opening[resumeId] = opening;
   }
 
-  Future<bool> isCached(String resumeId) async =>
-      _queues.containsKey(resumeId) || await _readCached(resumeId) != null;
+  Future<bool> isCached(String resumeId) async {
+    final lease = _scope.current;
+    if (lease == null) return false;
+    return _queues.containsKey(resumeId) ||
+        await _readCached(resumeId, lease) != null;
+  }
 
   void retain(String resumeId) =>
       _screens.update(resumeId, (count) => count + 1, ifAbsent: () => 1);
@@ -155,8 +191,12 @@ class ResumeRepository extends Observable {
     required String title,
     required String? lng,
   }) async {
+    final lease = _scope.current;
+    final isRestored = await _restored;
+    if (!lease.holds) return const Failed(_accountLeft);
+    if (!isRestored) return const Failed(Failure(FailureKind.unexpected));
     final body = {'title': title, 'lng': ?lng};
-    final outcome = await _requests.send(
+    final outcome = (await _requests.send(
       'create',
       intent: jsonEncode(body),
       build: (key) => ApiRequest.json(
@@ -165,10 +205,10 @@ class ResumeRepository extends Observable {
         idempotencyKey: key,
       ),
       dispatch: (request) => _caller.call(request, acceptedOf),
-    );
+    )).within(lease);
     return outcome.map((accepted) {
       _putSummary(accepted.summary);
-      return _adoptQueue(_newQueue(accepted));
+      return _adoptQueue(_newQueue(accepted, lease!));
     });
   }
 
@@ -192,6 +232,7 @@ class ResumeRepository extends Observable {
   }
 
   Future<void> forgetResume(String resumeId) async {
+    final lease = _scope.current;
     final queue = _queues[resumeId];
     if (queue != null) {
       _drop(resumeId);
@@ -199,6 +240,7 @@ class ResumeRepository extends Observable {
     }
     await _storage.journals.remove(resumeId);
     await _storage.cache.remove(_cacheKey(resumeId));
+    if (!lease.holds) return;
     final list = _summaries;
     if (list != null) {
       _setSummaries([
@@ -215,12 +257,13 @@ class ResumeRepository extends Observable {
     required ApiRequest Function(AcceptedResume accepted, String key) build,
     String intent = '',
   }) => _exclusively(resumeId, (queue, accepted) async {
-    final outcome = await _requests.send(
+    final lease = _scope.current;
+    final outcome = (await _requests.send(
       '$name:$resumeId',
       intent: intent,
       build: (key) => build(accepted, key),
       dispatch: (request) => _caller.call(request, acceptedOf),
-    );
+    )).within(lease);
     switch (outcome) {
       case Done(:final value):
         queue.adopt(value);
@@ -309,26 +352,40 @@ class ResumeRepository extends Observable {
     await Future.wait([for (final queue in queues) queue.stop()]);
     _summaries = null;
     _cached.clear();
-    _unreadable.clear();
+    _opening.clear();
+    unreadable.clear();
     _requests.clear();
     _isUnsupported = false;
     notify();
   }
 
-  Future<Outcome<ResumeQueue>> _open(String resumeId) async {
-    final cached = await _readCached(resumeId);
+  Future<Outcome<ResumeQueue>> _open(
+    String resumeId,
+    AccountLease? lease,
+  ) async {
+    final isRestored = await _restored;
+    if (!lease.holds) return const Failed(_accountLeft);
+    if (!isRestored) return const Failed(Failure(FailureKind.unexpected));
+    final restored = _queues[resumeId];
+    if (restored != null) {
+      unawaited(restored.refresh());
+      return Done(restored);
+    }
+    final cached = await _readCached(resumeId, lease!);
+    if (!lease.isOpen) return const Failed(_accountLeft);
     if (cached != null) {
-      final queue = _adoptQueue(_newQueue(cached));
+      final queue = _adoptQueue(_newQueue(cached, lease));
       unawaited(queue.refresh(unconditional: true));
       return Done(queue);
     }
     final result = await _gateway.read(resumeId);
+    if (!lease.isOpen) return const Failed(_accountLeft);
     final raced = _queues[resumeId];
     if (raced != null) return Done(raced);
     switch (result) {
       case ReadComplete(:final accepted):
         _putSummary(accepted.summary);
-        return Done(_adoptQueue(_newQueue(accepted)));
+        return Done(_adoptQueue(_newQueue(accepted, lease)));
       case ReadGone():
         return const Failed(Failure(FailureKind.notFound));
       case ReadSessionLost():
@@ -349,13 +406,14 @@ class ResumeRepository extends Observable {
     }
   }
 
-  ResumeQueue _newQueue(AcceptedResume accepted) => ResumeQueue(
-    accepted: accepted,
-    accountId: _account() ?? '',
-    gateway: _gateway,
-    journal: _journals,
-    runtime: _runtime,
-  );
+  ResumeQueue _newQueue(AcceptedResume accepted, AccountLease lease) =>
+      ResumeQueue(
+        accepted: accepted,
+        accountId: lease.accountId,
+        gateway: _gateway,
+        journal: _journals,
+        runtime: _runtime,
+      );
 
   ResumeQueue _adoptQueue(ResumeQueue queue) {
     final id = queue.resumeId;
@@ -375,6 +433,7 @@ class ResumeRepository extends Observable {
       _cached[queue.resumeId] = accepted.revision;
       unawaited(
         _storage.cache.write(
+          queue.accountId,
           _cacheKey(queue.resumeId),
           jsonEncode(accepted.toJson()),
         ),
@@ -402,8 +461,14 @@ class ResumeRepository extends Observable {
     if (queue != null && watcher != null) queue.removeListener(watcher);
   }
 
-  Future<AcceptedResume?> _readCached(String resumeId) async {
-    final stored = await _storage.cache.read(_cacheKey(resumeId));
+  Future<AcceptedResume?> _readCached(
+    String resumeId,
+    AccountLease lease,
+  ) async {
+    final stored = await _storage.cache.read(
+      lease.accountId,
+      _cacheKey(resumeId),
+    );
     if (stored == null) return null;
     try {
       return AcceptedResume.fromJson(asJson(jsonDecode(stored)));
@@ -413,9 +478,10 @@ class ResumeRepository extends Observable {
     }
   }
 
-  Future<void> _loadCachedList() async {
-    final stored = await _storage.cache.read(_listKey);
-    if (stored == null || _summaries != null) return;
+  Future<void> _loadCachedList(AccountLease? lease) async {
+    if (lease == null) return;
+    final stored = await _storage.cache.read(lease.accountId, _listKey);
+    if (!lease.isOpen || stored == null || _summaries != null) return;
     try {
       _summaries = [
         for (final item in asList(jsonDecode(stored)))
@@ -442,9 +508,12 @@ class ResumeRepository extends Observable {
   }
 
   void _setSummaries(List<ResumeSummary> summaries) {
+    final account = _scope.current?.accountId;
+    if (account == null) return;
     _summaries = summaries;
     unawaited(
       _storage.cache.write(
+        account,
         _listKey,
         jsonEncode([for (final summary in summaries) summary.toJson()]),
       ),

@@ -76,11 +76,12 @@ func settleTx(ctx context.Context, q *store.Queries, userID, proposalID uuid.UUI
 func updateTx(ctx context.Context, q *store.Queries, userID, proposalID uuid.UUID, nextSequence int64, size int,
 	claims json.RawMessage, now time.Time,
 ) error {
-	if size > MaxProposalBytes {
-		return ErrLimit
+	bytes, err := storedBytes(size)
+	if err != nil {
+		return err
 	}
 	updated, err := q.UpdateResumeProposal(ctx, store.UpdateResumeProposalParams{
-		UserID: userID, ProposalID: proposalID, NextSequence: nextSequence, ByteSize: int32(size), Claims: claims, UpdatedAt: now,
+		UserID: userID, ProposalID: proposalID, NextSequence: nextSequence, ByteSize: bytes, Claims: claims, UpdatedAt: now,
 	})
 	if err != nil {
 		return fmt.Errorf("proposal: update: %w", err)

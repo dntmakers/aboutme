@@ -55,6 +55,9 @@ func joined(stored *Values, changes []Change, group []int) Decidable {
 			}
 		}
 	}
+	if len(out.Members) > 1 {
+		out.ID = joinedID(out.Members)
+	}
 	sortParts(out.Parts)
 	out.Parts = settled(stored, out.Parts)
 	slices.SortFunc(out.Projects, func(a, b Pin) int { return slices.Compare(a.ID[:], b.ID[:]) })
@@ -71,6 +74,15 @@ func joined(stored *Values, changes []Change, group []int) Decidable {
 		out.State.Pins[i] = PinCurrent
 	}
 	return out
+}
+
+func joinedID(members []uuid.UUID) uuid.UUID {
+	sorted := slices.SortedFunc(slices.Values(members), func(a, b uuid.UUID) int { return slices.Compare(a[:], b[:]) })
+	names := make([]byte, 0, len(sorted)*len(uuid.UUID{}))
+	for _, member := range sorted {
+		names = append(names, member[:]...)
+	}
+	return uuid.NewSHA1(sorted[0], names)
 }
 
 func settled(stored *Values, parts []Part) []Part {

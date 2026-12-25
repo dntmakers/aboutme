@@ -8,6 +8,7 @@ import 'system_browser.dart';
 import 'tokens.dart';
 
 const String nativeClientId = 'vn.aboutme.app';
+const String _endedCode = 'native_session_ended';
 
 enum AuthPurpose {
   signIn('sign_in'),
@@ -28,10 +29,15 @@ class AuthorizationGrant {
 enum AuthProblem { cancelled, offline, unavailable, busy, refused, failed }
 
 class AuthException implements Exception {
-  const AuthException(this.problem, [this.retryAfter]);
+  const AuthException(
+    this.problem, {
+    this.retryAfter,
+    this.isUncertain = false,
+  });
 
   final AuthProblem problem;
   final Duration? retryAfter;
+  final bool isUncertain;
 }
 
 class SessionEndedException implements Exception {
@@ -101,9 +107,7 @@ class NativeAuth {
       ApiRequest.json(ApiOperation.reauthNativeSession, body: _codeBody(grant)),
     );
     if (response.isSuccess) return;
-    final failure = ApiFailure.of(response);
-    if (failure.status == 401) throw const SessionEndedException();
-    throw _problemOf(failure);
+    throw _problemOf(ApiFailure.of(response));
   }
 
   Future<SessionTokens> refresh(String refreshToken) async {
@@ -115,7 +119,9 @@ class NativeAuth {
     );
     if (response.isSuccess) return _tokens(response);
     final failure = ApiFailure.of(response);
-    if (failure.status == 401) throw const SessionEndedException();
+    if (failure.status == 401 && failure.code == _endedCode) {
+      throw const SessionEndedException();
+    }
     throw _problemOf(failure);
   }
 
@@ -129,8 +135,11 @@ class NativeAuth {
   Future<ApiResponse> _send(ApiRequest request) async {
     try {
       return await _transport.send(request);
-    } on ApiTransportException {
-      throw const AuthException(AuthProblem.offline);
+    } on ApiTransportException catch (error) {
+      final wait = error.retryAfter;
+      throw wait == null
+          ? const AuthException(AuthProblem.offline, isUncertain: true)
+          : AuthException(AuthProblem.busy, retryAfter: wait);
     } on NoSessionException {
       throw const SessionEndedException();
     }
@@ -150,13 +159,13 @@ class NativeAuth {
 
   AuthException _problemOf(ApiFailure failure) {
     if (failure.isBusy) {
-      return AuthException(AuthProblem.busy, failure.retryAfter);
+      return AuthException(AuthProblem.busy, retryAfter: failure.retryAfter);
     }
     return AuthException(switch (failure) {
       ApiFailure(status: 404) => AuthProblem.unavailable,
       ApiFailure(code: 'native_code_invalid') => AuthProblem.refused,
       _ => AuthProblem.failed,
-    });
+    }, isUncertain: failure.status >= 500);
   }
 
   String _codeFrom(Uri answer, String state) {

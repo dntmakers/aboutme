@@ -85,11 +85,30 @@ FROM sessions
 WHERE absolute_expires_at <= sqlc.arg(cutoff)::timestamptz
   AND (ua IS NOT NULL OR ip IS NOT NULL);
 
+-- name: DeleteEndedNativeSessionTokensPage :execrows
+WITH doomed AS MATERIALIZED (
+    SELECT held.id
+    FROM sessions AS session
+    CROSS JOIN LATERAL (
+        SELECT pair.id
+        FROM native_session_tokens AS pair
+        WHERE pair.session_id = session.id
+        LIMIT LEAST(sqlc.arg(limit_rows)::int, 5000)
+        FOR UPDATE SKIP LOCKED
+    ) AS held
+    WHERE session.client = 'native'
+      AND (session.revoked_at <= sqlc.arg(now)::timestamptz OR session.absolute_expires_at <= sqlc.arg(now)::timestamptz)
+    LIMIT LEAST(sqlc.arg(limit_rows)::int, 5000)
+)
+DELETE FROM native_session_tokens
+WHERE id = ANY (ARRAY(SELECT doomed.id FROM doomed));
+
 -- name: DeleteExpiredSessionsPage :execrows
 WITH candidates AS MATERIALIZED (
     SELECT id
     FROM sessions
     WHERE absolute_expires_at <= sqlc.arg(cutoff)::timestamptz
+      AND NOT EXISTS (SELECT 1 FROM native_session_tokens AS pair WHERE pair.session_id = sessions.id)
     ORDER BY absolute_expires_at, id
     LIMIT LEAST(sqlc.arg(limit_rows)::int, 1000)
     FOR UPDATE SKIP LOCKED

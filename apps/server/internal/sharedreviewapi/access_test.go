@@ -1,6 +1,7 @@
 package sharedreviewapi
 
 import (
+	"maps"
 	"net/http"
 	"strings"
 	"testing"
@@ -65,6 +66,54 @@ func TestAccess_WritesNeedTheCSRFToken(t *testing.T) {
 		request.header = header
 		if got := f.do(t, request, &owner); got.Code != http.StatusForbidden || errorCode(t, got) != "csrf_rejected" {
 			t.Errorf("%s with a wrong token = %d %s", name, got.Code, got.Body.String())
+		}
+	}
+}
+
+func TestAccess_WritesRefuseAnotherMediaType(t *testing.T) {
+	f := newFixture(t)
+	owner, writer := f.account(t), f.account(t)
+	resume := f.resume(t, owner)
+	review := f.save(t, resume.slug, writer)
+	for name, request := range routeCalls(resume.slug, resume.id.String(), review.ID.String(), review.Comments[0].ID.String(), uuid.NewString()) {
+		if request.method == http.MethodGet {
+			continue
+		}
+		for _, mediaType := range []string{"text/plain", "multipart/form-data; boundary=x"} {
+			header := maps.Clone(request.header)
+			if header == nil {
+				header = map[string]string{}
+			}
+			header["Content-Type"] = mediaType
+			got := f.do(t, call{method: request.method, path: request.path, body: `{}`, header: header}, &owner)
+			if got.Code != http.StatusBadRequest || errorCode(t, got) != "request_invalid" {
+				t.Errorf("%s as %s = %d %s", name, mediaType, got.Code, got.Body.String())
+			}
+		}
+	}
+	if got := f.do(t, call{method: http.MethodGet, path: "/api/v1/reviews/" + review.ID.String()}, &writer); got.Code != http.StatusOK {
+		t.Fatalf("the review after every refusal = %d", got.Code)
+	}
+}
+
+func TestAccess_OtherMethodsAreRefused(t *testing.T) {
+	f := newFixture(t)
+	owner := f.account(t)
+	calls := routeCalls("missing-slug", uuid.NewString(), uuid.NewString(), uuid.NewString(), uuid.NewString())
+	readable := map[string]bool{}
+	for _, request := range calls {
+		if request.method == http.MethodGet {
+			readable[request.path] = true
+		}
+	}
+	for name, request := range calls {
+		if !readable[request.path] {
+			if got := f.do(t, call{method: http.MethodHead, path: request.path}, &owner); got.Code != http.StatusMethodNotAllowed {
+				t.Errorf("HEAD on %s = %d", name, got.Code)
+			}
+		}
+		if got := f.do(t, call{method: http.MethodOptions, path: request.path}, nil); got.Code != http.StatusMethodNotAllowed || errorCode(t, got) != "method_not_allowed" {
+			t.Errorf("OPTIONS on %s = %d %s", name, got.Code, got.Body.String())
 		}
 	}
 }

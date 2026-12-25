@@ -116,10 +116,11 @@ func (s *Service) listProposals(w http.ResponseWriter, r *http.Request) {
 		writeError(w, sessionError())
 		return
 	}
+	ctx := r.Context()
 	var list proposalList
-	if err = s.snapshot(r.Context(), func(q *store.Queries) error {
+	if err = s.snapshot(ctx, func(q *store.Queries) error {
 		var readErr error
-		list, readErr = s.proposalsOf(r.Context(), q, sess.UserID, id)
+		list, readErr = s.proposalsOf(ctx, q, sess.UserID, id)
 		return readErr
 	}); err != nil {
 		writeError(w, mapError(err))

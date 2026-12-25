@@ -156,13 +156,14 @@ func (s *Service) agentResumeList(ctx context.Context, q *store.Queries, agent A
 }
 
 func (s *Service) handleListAgentProposals(w http.ResponseWriter, r *http.Request) {
-	agent, ok := s.reviewedAgent(r.Context())
+	ctx := r.Context()
+	agent, ok := s.reviewedAgent(ctx)
 	if !ok {
 		writeResumeError(w, mapMutationError(resume.ErrNotFound))
 		return
 	}
-	s.writeAgentResult(r.Context(), w, docmigrate.CurrentVersion, func(q *store.Queries) (any, error) {
-		proposals, err := s.agentProposals(r.Context(), q, agent)
+	s.writeAgentResult(ctx, w, docmigrate.CurrentVersion, func(q *store.Queries) (any, error) {
+		proposals, err := s.agentProposals(ctx, q, agent)
 		return struct {
 			Data AgentProposals `json:"data"`
 		}{Data: proposals}, err

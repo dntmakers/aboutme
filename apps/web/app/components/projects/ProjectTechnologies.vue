@@ -4,12 +4,15 @@ import { computed, nextTick, ref } from 'vue';
 
 import FormField from '@/components/app/FormField.vue';
 import { Input } from '@/components/ui/input';
+import { useHeldWork } from '@/composables/useUnsavedNavigationGuard';
 import type { ProjectsCopy } from '@/i18n/projects';
 import {
   characterCount,
   TECHNOLOGY_LENGTH,
   TECHNOLOGY_LIMIT,
 } from './projectDocument';
+
+type TechnologyProblem = 'maxLength' | 'maxItems';
 
 const props = withDefaults(defineProps<{
   readonly id: string;
@@ -21,65 +24,78 @@ const props = withDefaults(defineProps<{
   readonly limit?: number;
   readonly suggestions?: readonly string[];
   readonly ignoreCase?: boolean;
+  readonly disabled?: boolean;
 }>(), { limit: TECHNOLOGY_LIMIT });
 const emit = defineEmits<{ 'update:modelValue': [value: string[]] }>();
+const entry = defineModel<string>('text', { default: '' });
 
-const entry = ref('');
-const tooLong = ref(false);
+const problem = ref<TechnologyProblem | null>(null);
 const input = ref<{ $el?: HTMLInputElement } | null>(null);
 const full = computed(() => props.modelValue.length >= props.limit);
-const hint = computed(() => full.value
-  ? props.copy.technologiesFull(props.limit)
-  : props.copy.technologiesHint);
-const shownError = computed(() => props.error ?? (tooLong.value
-  ? props.copy.technologyTooLong(TECHNOLOGY_LENGTH)
-  : undefined));
+const fullText = computed(() => props.copy.technologiesFull(props.limit));
+const shownError = computed(() => {
+  if (props.error !== undefined) return props.error;
+  switch (problem.value) {
+    case 'maxLength': return props.copy.technologyTooLong(TECHNOLOGY_LENGTH);
+    case 'maxItems': return fullText.value;
+    default: return undefined;
+  }
+});
+const hint = computed(() => {
+  if (!full.value) return props.copy.technologiesHint;
+  return shownError.value === fullText.value ? undefined : fullText.value;
+});
+
+useHeldWork(() => entry.value.trim() !== '');
 
 function has(items: readonly string[], value: string): boolean {
   if (!props.ignoreCase) return items.includes(value);
   return items.some((item) => item.toLowerCase() === value.toLowerCase());
 }
 
-function add(values: readonly string[]): void {
+function add(values: readonly string[], rest = ''): TechnologyProblem | null {
   const next = [...props.modelValue];
-  for (const raw of values) {
+  let found: TechnologyProblem | null = null;
+  let held = rest;
+  for (const [index, raw] of values.entries()) {
     const value = raw.trim();
     if (value === '' || has(next, value)) continue;
-    if (next.length >= props.limit) break;
-    if (characterCount(value) > TECHNOLOGY_LENGTH) {
-      tooLong.value = true;
-      entry.value = value;
-      if (next.length !== props.modelValue.length) {
-        emit('update:modelValue', next);
-      }
-      return;
+    if (characterCount(value) > TECHNOLOGY_LENGTH) found = 'maxLength';
+    else if (next.length >= props.limit) found = 'maxItems';
+    if (found !== null) {
+      held = [value, ...values.slice(index + 1), rest]
+        .map((item) => item.trim())
+        .filter((item) => item !== '')
+        .join(', ');
+      break;
     }
     next.push(value);
   }
-  tooLong.value = false;
-  entry.value = '';
+  problem.value = found;
+  entry.value = held;
   if (next.length !== props.modelValue.length) {
     emit('update:modelValue', next);
   }
+  return found;
+}
+
+function commit(): TechnologyProblem | null {
+  return add(entry.value.split(','));
 }
 
 function onInput(value: string | number): void {
-  const text = String(value);
-  tooLong.value = false;
-  if (!text.includes(',')) {
-    entry.value = text;
-    return;
-  }
-  const parts = text.split(',');
+  const parts = String(value).split(',');
   const last = parts.pop() ?? '';
-  add(parts);
-  if (!tooLong.value) entry.value = last;
+  problem.value = null;
+  if (parts.length === 0) entry.value = last;
+  else add(parts, last);
 }
 
 function onKeydown(event: KeyboardEvent): void {
+  if (event.isComposing) return;
   if (event.key === 'Enter' || event.key === ',') {
     event.preventDefault();
-    add([entry.value]);
+    commit();
   } else if (
     event.key === 'Backspace'
     && entry.value === ''
@@ -95,6 +111,8 @@ function remove(index: number): void {
     props.modelValue.filter((_, position) => position !== index));
   void nextTick(() => input.value?.$el?.focus());
 }
+
+defineExpose({ commit });
 </script>
 
 <template>
@@ -124,9 +142,11 @@ function remove(index: number): void {
           <button
             type="button"
             :aria-label="copy.removeTechnology(item)"
+            :disabled="disabled"
             class="inline-flex size-6 shrink-0 items-center justify-center
               rounded-full hover:bg-accent focus-visible:ring-2
-              focus-visible:ring-ring focus-visible:outline-none"
+              focus-visible:ring-ring focus-visible:outline-none
+              pointer-coarse:size-11"
             @click="remove(index)"
           >
             <X
@@ -142,12 +162,13 @@ function remove(index: number): void {
         :model-value="entry"
         :aria-describedby="describedBy"
         :aria-invalid="invalid"
+        :disabled="disabled"
         autocomplete="off"
         :list="suggestions === undefined ? undefined : `${inputId}-names`"
         data-testid="project-technology-input"
         @update:model-value="onInput"
         @keydown="onKeydown"
-        @blur="add([entry])"
+        @blur="commit"
       />
       <datalist
         v-if="suggestions !== undefined"

@@ -38,6 +38,11 @@ const meData = {
 
 registerEndpoint('/api/v1/me', () => ({ data: meData }));
 
+beforeEach(() => {
+  clearNuxtData();
+  clearNuxtState(['aboutme-account-pin', 'aboutme-account-seen']);
+});
+
 const Probe = defineComponent({
   setup() {
     const { user, csrfToken, identities, authState, logout, mutate, refresh }

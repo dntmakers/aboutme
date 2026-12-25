@@ -331,5 +331,12 @@ service, and daily retention timer.
 Follow the [account-deletion runbook](../../docs/runbooks/account-delete.md) for
 exact confirmation, status/resume/abort, proof prerequisites, and independent
 public and media-cleanup outcomes. Root-only audit on the data volume retains
-UUIDs and slugs for 180 days; it never enters server journald or CI. Only
-account deletion is available in this release.
+UUIDs and slugs for 180 days; it never enters server journald or CI.
+
+## Host key rotation
+
+The same bundle holds the TOTP and view-pass rotation helpers. The installer
+creates `/etc/aboutme/operations.json` (root, mode 0600) only when it is
+missing; replace its placeholder with the owner's age recipient. Follow
+[key rotations](../../docs/runbooks/production.md#key-rotations) for the
+commands, repair, and recovery-copy restore.

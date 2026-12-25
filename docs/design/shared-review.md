@@ -157,7 +157,7 @@ It goes with the resume or either account. A review that expired leaves none.
 
 ## The setting
 
-`reviewsEnabled` is a publication setting beside the showcase switch. It is
+`feedbackEnabled` is a publication setting beside the showcase switch. It is
 owner-only, set only in the publish dialog, and no agent tool reads or changes
 it.
 

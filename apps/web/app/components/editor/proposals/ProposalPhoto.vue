@@ -92,7 +92,8 @@ const frameClass
       class="text-xs text-muted-foreground"
       data-photo-unavailable
     >
-      {{ copy.photoUnavailable }}
+      {{ remove || proposedOnly
+        ? copy.photoLoadFailed : copy.photoUnavailable }}
     </p>
     <p
       v-if="remove"

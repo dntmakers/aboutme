@@ -2,7 +2,6 @@ import 'dart:async';
 
 import '../session/native_auth.dart';
 import '../session/session_manager.dart';
-import '../session/token_vault.dart';
 import '../storage/app_storage.dart';
 import 'observable.dart';
 
@@ -33,23 +32,29 @@ class StoredAccountMarker implements AccountMarker {
 
   @override
   Future<void> clear() => _storage.clearAccount();
+
+  @override
+  Future<bool> isSignedOut() => _storage.isSignedOut();
+
+  @override
+  Future<void> writeSignedOut() => _storage.markSignedOut();
+
+  @override
+  Future<void> clearSignedOut() => _storage.clearSignedOut();
 }
 
 class SessionRepository extends Observable {
-  SessionRepository({
-    required SessionManager manager,
-    required this._vault,
-    required this._storage,
-  }) : _manager = manager {
+  SessionRepository({required SessionManager manager, required this._storage})
+    : _manager = manager {
     _subscription = manager.states.listen((_) => notify());
   }
 
   final SessionManager _manager;
-  final TokenVault _vault;
   final AppStorage _storage;
   late final StreamSubscription<SessionState> _subscription;
 
   Future<void> Function() closeData = _nothing;
+  Future<bool>? _leaving;
 
   static Future<void> _nothing() async {}
 
@@ -62,17 +67,21 @@ class SessionRepository extends Observable {
 
   String? get accountId => _manager.accountId;
 
+  bool get keepsTokens => _manager.keepsTokens;
+
   Future<void> restore() async {
     if (await _storage.isFirstStart()) {
-      await _vault.clear();
+      await _storage.markSignedOut();
       await _storage.markInstalled();
     }
     await _storage.clearDocuments();
     await _manager.restore();
+    if (status == SessionStatus.signedOut) await _storage.removeAccountData();
   }
 
   Future<SignInOutcome> signIn({required String language}) async {
     try {
+      await _leaving;
       final result = await _manager.signIn(language: language);
       return result.isOtherAccount
           ? SignInOutcome.otherAccount
@@ -93,8 +102,7 @@ class SessionRepository extends Observable {
   Future<void> declineOtherAccount() => _manager.declineOffered();
 
   Future<void> acceptOtherAccount() async {
-    await closeData();
-    await _storage.removeAccountData();
+    await _leave(() async => true);
     await _manager.acceptOffered();
   }
 
@@ -114,17 +122,21 @@ class SessionRepository extends Observable {
     }
   }
 
-  Future<bool> signOut() async {
-    final reached = await _manager.signOut();
+  Future<bool> signOut() => _leave(_manager.signOut);
+
+  Future<void> forgetAccount() => _leave(() async {
+    await _manager.forget();
+    return true;
+  });
+
+  Future<bool> _leave(Future<bool> Function() end) =>
+      _leaving ??= _leaveOnce(end).whenComplete(() => _leaving = null);
+
+  Future<bool> _leaveOnce(Future<bool> Function() end) async {
+    final reached = await end();
     await closeData();
     await _storage.removeAccountData();
     return reached;
-  }
-
-  Future<void> forgetAccount() async {
-    await _manager.forget();
-    await closeData();
-    await _storage.removeAccountData();
   }
 
   Future<void> close() => _subscription.cancel();

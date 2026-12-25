@@ -15,6 +15,7 @@ import {
 
 // eslint-disable-next-line max-len -- dialog component import.
 import CreateResumeDialog from '../../app/components/editor/list/CreateResumeDialog.vue';
+import { registerCapabilities } from '../support/capabilities';
 import { setSiteLocale } from '../support/locale';
 // eslint-disable-next-line max-len -- dialog component import.
 import DeleteResumeDialog from '../../app/components/editor/list/DeleteResumeDialog.vue';
@@ -788,6 +789,10 @@ describe('useResumeList', () => {
   );
 
   it('shows waiting changes and new feedback on one card', async () => {
+    clearNuxtData();
+    registerCapabilities({
+      providerLogin: false, agentAccess: true, changeReview: true,
+    });
     const wrapper = await mountSuspended(ResumeList, {
       props: {
         items: [
@@ -800,6 +805,7 @@ describe('useResumeList', () => {
         removalFocusVersion: 0,
       },
     });
+    await flushPromises();
     const both = wrapper.get('[data-testid="resume-row-both"]');
     expect(both.get('[href="/app/resumes/both?panel=proposals"]').text())
       .toContain('2');
@@ -1695,6 +1701,7 @@ describe('resume list page language action', () => {
     const auth = {
       user: computed(() => ({ id: ownerId.value })),
       authState,
+      recheckAccount: () => null,
     };
     const accepted = acceptedFixture();
     const item = summary();

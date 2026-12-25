@@ -1107,6 +1107,8 @@ export interface paths {
          * @description Returns one owned resume and its whole document, projected to the requested wire version. A read never writes: a stored document below the current version is projected in memory and the row keeps its revision and `updated_at` (ADR 0004).
          *
          *     Another account's resume id is indistinguishable from a missing one: both are `404 resume_not_found`, so the API is not an existence oracle.
+         *
+         *     The strong `ETag` is the revision, which every change to the returned representation advances. `If-None-Match` accepts one well-formed strong tag: the current revision is `304` with no body, a different tag is `200`.
          */
         get: operations["getResume"];
         put?: never;
@@ -2900,7 +2902,7 @@ export interface components {
             live: boolean;
             downloadEnabled: boolean;
             seoGeoEnabled: boolean;
-            /** @description Public page title. Omitted keeps the stored value; empty or white-space-only clears it to the default "<full name> — Resume". Otherwise the trimmed value must be at most 70 grapheme clusters (`too_long`) and hold no control or format characters other than U+200D ZERO WIDTH JOINER (`invalid_characters`). It is text; the page escapes it. */
+            /** @description Public page title. Omitted keeps the stored value; empty or white-space-only clears it to the default "<full name> — CV" when the resume language is Vietnamese, else "<full name> — Resume". Otherwise the trimmed value must be at most 70 grapheme clusters (`too_long`) and hold no control or format characters other than U+200D ZERO WIDTH JOINER (`invalid_characters`). It is text; the page escapes it. */
             publicTitle?: string;
             /** @description Public page icon. Omitted keeps the stored value; empty clears it. Otherwise the trimmed value must be exactly one emoji grapheme: an Extended_Pictographic base with only modifiers, variation selectors, ZWJ, and tags after it, or one Regional Indicator flag (`invalid_emoji`). */
             faviconEmoji?: string;
@@ -2913,7 +2915,7 @@ export interface components {
             /** @description Hold assistant changes for review while this resume is live. Omitted keeps the stored value, which starts as true. Any value is a `disabled` publish issue while `CHANGE_REVIEW_ENABLED` is false. Turning it off leaves pending proposals for the owner to decide. Only the web app sets it: no MCP tool reads or changes it. See `docs/design/proposal-contract.md`. */
             reviewEnabled?: boolean;
             /** @description Let signed-in people send the owner private feedback on this resume. Omitted keeps the stored value, which is null until an owner first sets it. It takes effect only while the resume is live with sign in to view off, and causes no publish issue otherwise. Only the web app sets it: no MCP tool reads or changes it. See `docs/design/shared-review.md`. */
-            reviewsEnabled?: boolean;
+            feedbackEnabled?: boolean;
         };
         /** @description One deterministic semantic publish-policy issue. */
         PublishValidationIssue: {
@@ -2945,7 +2947,7 @@ export interface components {
             /** @description The project link context: one page link per visible entry that links an available library project, in layout order (main, then sidebar) and entry order. Every public JSON read carries it, empty when there is none; other uses of this schema omit it. It never carries a project id. */
             projectLinks?: components["schemas"]["PublicProjectLink"][];
             /** @description Whether the page offers the link to send the owner feedback. Every public JSON read carries it; other uses of this schema omit it. It never says whether any review exists. */
-            reviewsOpen?: boolean;
+            feedbackOpen?: boolean;
         };
         /** @description One linking entry and the absolute address of its project page on the canonical origin. */
         PublicProjectLink: {
@@ -3295,7 +3297,7 @@ export interface components {
         TrackEntryContent: {
             /**
              * Format: date
-             * @description A calendar date from 1970-01-01 to the day after the server's UTC date.
+             * @description A calendar date from 1970-01-01 to one day after the date it is anywhere on Earth (the server's UTC time plus 14 hours).
              */
             date: string;
             kind: components["schemas"]["TrackKind"];
@@ -3871,8 +3873,8 @@ export interface components {
         } | {
             /** @constant */
             kind: "structure";
-            current: components["schemas"]["ProposalStructure"];
-            proposed: components["schemas"]["ProposalStructure"];
+            current: null | components["schemas"]["ProposalStructure"];
+            proposed: null | components["schemas"]["ProposalStructure"];
         } | {
             /** @constant */
             kind: "entryOrder";
@@ -4085,7 +4087,7 @@ export interface components {
          *         "state": "listed",
          *         "role": "backend"
          *       },
-         *       "reviewsEnabled": true,
+         *       "feedbackEnabled": true,
          *       "schemaVersion": 6,
          *       "createdAt": "2026-08-01T09:00:00Z",
          *       "updatedAt": "2026-08-11T18:20:00Z"
@@ -4110,7 +4112,7 @@ export interface components {
             downloadEnabled: boolean;
             /** @description Whether this live resume participates in discovery. */
             seoGeoEnabled: boolean;
-            /** @description The public page's browser-tab title, or null for the default "<full name> — Resume". Public, like the slug. */
+            /** @description The public page's browser-tab title, or null for the default "<full name> — CV" when the resume language is Vietnamese, else "<full name> — Resume". Public, like the slug. */
             publicTitle: string | null;
             /** @description One emoji shown as the public page's icon, or null for none. Public, like the slug. */
             faviconEmoji: string | null;
@@ -4121,7 +4123,7 @@ export interface components {
             /** @description The community showcase state of this resume: `null` while the resume is not opted in. Owner-only. It is never part of the document, the public resume JSON, or any MCP tool. See `docs/design/showcase.md`. */
             showcase: null | components["schemas"]["ResumeShowcase"];
             /** @description The stored feedback setting: null until the owner first sets it, and null means closed. Reviews are open only while this is true, the resume is live, and sign in to view is off. Owner-only: never part of the public resume JSON or any MCP tool. See `docs/design/shared-review.md`. */
-            reviewsEnabled: boolean | null;
+            feedbackEnabled: boolean | null;
             /** @description Document version this response was emitted at. Equal to the `X-Resume-Schema-Version` response header. */
             schemaVersion: number;
             /** Format: date-time */
@@ -5455,7 +5457,7 @@ export interface components {
                  *         "signInToView": false,
                  *         "reviewEnabled": true,
                  *         "showcase": null,
-                 *         "reviewsEnabled": null,
+                 *         "feedbackEnabled": null,
                  *         "schemaVersion": 6,
                  *         "createdAt": "2026-08-01T09:00:00Z",
                  *         "updatedAt": "2026-08-11T18:20:00Z",
@@ -5494,7 +5496,7 @@ export interface components {
                  *         "signInToView": false,
                  *         "reviewEnabled": true,
                  *         "showcase": null,
-                 *         "reviewsEnabled": null,
+                 *         "feedbackEnabled": null,
                  *         "schemaVersion": 6,
                  *         "createdAt": "2026-08-01T09:00:00Z",
                  *         "updatedAt": "2026-08-12T09:05:00Z",
@@ -5908,7 +5910,7 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description `proposal_changed` when a selected change has another sequence number, was already decided, or its proposal expired or was withdrawn; `proposal_stale` when the resume, a linked project or the document version moved under a selected change, which can then only be dismissed; `project_already_linked` when two entries would name the same project; or `idempotency_key_reuse`. Nothing is saved. */
+        /** @description `proposal_changed` when a selected change has another sequence number, no longer holds the same changes, was already decided, or its proposal expired or was withdrawn; `proposal_stale` when the resume, a linked project or the document version moved under a selected change, which can then only be dismissed; `project_already_linked` when two entries would name the same project; or `idempotency_key_reuse`. Nothing is saved. */
         ResumeProposalAcceptConflict: {
             headers: {
                 [name: string]: unknown;
@@ -5925,7 +5927,7 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description `proposal_changed` when a selected change has another sequence number, was already decided, or its proposal expired or was withdrawn; or `idempotency_key_reuse`. Nothing is closed. */
+        /** @description `proposal_changed` when a selected change has another sequence number, no longer holds the same changes, was already decided, or its proposal expired or was withdrawn; or `idempotency_key_reuse`. Nothing is closed. */
         ProposalRejectConflict: {
             headers: {
                 [name: string]: unknown;
@@ -7989,7 +7991,7 @@ export interface components {
          */
         SchemaVersionHeader: string;
         /**
-         * @description Conditional representation read. Owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
+         * @description Conditional representation read. Owner resume, owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
          *
          *     Singleton header: a repeated field line, a comma-folded list, a weak tag, or `*` is `400 request_invalid`. This route deliberately does not implement multi-tag negotiation.
          * @example "p-3f2a91c8"
@@ -11388,7 +11390,7 @@ export interface operations {
                      *           "signInToView": false,
                      *           "reviewEnabled": true,
                      *           "showcase": null,
-                     *           "reviewsEnabled": null,
+                     *           "feedbackEnabled": null,
                      *           "schemaVersion": 6,
                      *           "createdAt": "2026-08-01T09:00:00Z",
                      *           "updatedAt": "2026-08-11T18:20:00Z",
@@ -11485,7 +11487,7 @@ export interface operations {
                      *         "signInToView": false,
                      *         "reviewEnabled": true,
                      *         "showcase": null,
-                     *         "reviewsEnabled": null,
+                     *         "feedbackEnabled": null,
                      *         "schemaVersion": 6,
                      *         "createdAt": "2026-08-12T09:00:00Z",
                      *         "updatedAt": "2026-08-12T09:00:00Z",
@@ -11525,6 +11527,13 @@ export interface operations {
                  * @example 2
                  */
                 "X-Resume-Schema-Version"?: components["parameters"]["SchemaVersionHeader"];
+                /**
+                 * @description Conditional representation read. Owner resume, owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
+                 *
+                 *     Singleton header: a repeated field line, a comma-folded list, a weak tag, or `*` is `400 request_invalid`. This route deliberately does not implement multi-tag negotiation.
+                 * @example "p-3f2a91c8"
+                 */
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
             };
             path: {
                 /**
@@ -11538,6 +11547,15 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["ResumeRead"];
+            /** @description The caller's `If-None-Match` matches the current revision. Zero bytes and no `Content-Type`. */
+            304: {
+                headers: {
+                    ETag: components["headers"]["ParentETag"];
+                    "X-Resume-Schema-Version": components["headers"]["EmittedSchemaVersion"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             400: components["responses"]["ResumeReadBadRequest"];
             401: components["responses"]["ResumeUnauthorized"];
             404: components["responses"]["ResumeNotFound"];
@@ -12790,7 +12808,7 @@ export interface operations {
             query?: never;
             header?: {
                 /**
-                 * @description Conditional representation read. Owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
+                 * @description Conditional representation read. Owner resume, owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
                  *
                  *     Singleton header: a repeated field line, a comma-folded list, a weak tag, or `*` is `400 request_invalid`. This route deliberately does not implement multi-tag negotiation.
                  * @example "p-3f2a91c8"
@@ -13706,7 +13724,7 @@ export interface operations {
             query?: never;
             header?: {
                 /**
-                 * @description Conditional representation read. Owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
+                 * @description Conditional representation read. Owner resume, owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
                  *
                  *     Singleton header: a repeated field line, a comma-folded list, a weak tag, or `*` is `400 request_invalid`. This route deliberately does not implement multi-tag negotiation.
                  * @example "p-3f2a91c8"
@@ -13737,7 +13755,7 @@ export interface operations {
             query?: never;
             header?: {
                 /**
-                 * @description Conditional representation read. Owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
+                 * @description Conditional representation read. Owner resume, owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
                  *
                  *     Singleton header: a repeated field line, a comma-folded list, a weak tag, or `*` is `400 request_invalid`. This route deliberately does not implement multi-tag negotiation.
                  * @example "p-3f2a91c8"
@@ -13768,7 +13786,7 @@ export interface operations {
             query?: never;
             header?: {
                 /**
-                 * @description Conditional representation read. Owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
+                 * @description Conditional representation read. Owner resume, owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
                  *
                  *     Singleton header: a repeated field line, a comma-folded list, a weak tag, or `*` is `400 request_invalid`. This route deliberately does not implement multi-tag negotiation.
                  * @example "p-3f2a91c8"
@@ -13799,7 +13817,7 @@ export interface operations {
             query?: never;
             header?: {
                 /**
-                 * @description Conditional representation read. Owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
+                 * @description Conditional representation read. Owner resume, owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
                  *
                  *     Singleton header: a repeated field line, a comma-folded list, a weak tag, or `*` is `400 request_invalid`. This route deliberately does not implement multi-tag negotiation.
                  * @example "p-3f2a91c8"
@@ -13830,7 +13848,7 @@ export interface operations {
             query?: never;
             header?: {
                 /**
-                 * @description Conditional representation read. Owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
+                 * @description Conditional representation read. Owner resume, owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
                  *
                  *     Singleton header: a repeated field line, a comma-folded list, a weak tag, or `*` is `400 request_invalid`. This route deliberately does not implement multi-tag negotiation.
                  * @example "p-3f2a91c8"
@@ -13862,7 +13880,7 @@ export interface operations {
             query?: never;
             header?: {
                 /**
-                 * @description Conditional representation read. Owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
+                 * @description Conditional representation read. Owner resume, owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
                  *
                  *     Singleton header: a repeated field line, a comma-folded list, a weak tag, or `*` is `400 request_invalid`. This route deliberately does not implement multi-tag negotiation.
                  * @example "p-3f2a91c8"
@@ -13894,7 +13912,7 @@ export interface operations {
             query?: never;
             header?: {
                 /**
-                 * @description Conditional representation read. Owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
+                 * @description Conditional representation read. Owner resume, owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
                  *
                  *     Singleton header: a repeated field line, a comma-folded list, a weak tag, or `*` is `400 request_invalid`. This route deliberately does not implement multi-tag negotiation.
                  * @example "p-3f2a91c8"
@@ -13926,7 +13944,7 @@ export interface operations {
             query?: never;
             header?: {
                 /**
-                 * @description Conditional representation read. Owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
+                 * @description Conditional representation read. Owner resume, owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
                  *
                  *     Singleton header: a repeated field line, a comma-folded list, a weak tag, or `*` is `400 request_invalid`. This route deliberately does not implement multi-tag negotiation.
                  * @example "p-3f2a91c8"
@@ -13958,7 +13976,7 @@ export interface operations {
             query?: never;
             header?: {
                 /**
-                 * @description Conditional representation read. Owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
+                 * @description Conditional representation read. Owner resume, owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
                  *
                  *     Singleton header: a repeated field line, a comma-folded list, a weak tag, or `*` is `400 request_invalid`. This route deliberately does not implement multi-tag negotiation.
                  * @example "p-3f2a91c8"
@@ -13995,7 +14013,7 @@ export interface operations {
             query?: never;
             header?: {
                 /**
-                 * @description Conditional representation read. Owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
+                 * @description Conditional representation read. Owner resume, owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
                  *
                  *     Singleton header: a repeated field line, a comma-folded list, a weak tag, or `*` is `400 request_invalid`. This route deliberately does not implement multi-tag negotiation.
                  * @example "p-3f2a91c8"

@@ -250,6 +250,7 @@ class ResumeQueue {
   }
 
   Future<void> acceptLatest(String conflictId) {
+    if (_stopped) return Future.value();
     _record
       ..drop(conflictId)
       ..resolveConflict(conflictId)
@@ -282,6 +283,7 @@ class ResumeQueue {
   }
 
   Future<void> discard() {
+    if (_stopped) return Future.value();
     final sent = _record.attempt != null;
     _clearRetry();
     _timer?.call();
@@ -302,7 +304,7 @@ class ResumeQueue {
   }
 
   Future<void> resumeSession() {
-    if (_gateway.accountId != accountId) return Future.value();
+    if (_stopped || _gateway.accountId != accountId) return Future.value();
     _record
       ..sessionLost = false
       ..readRequired = true;
@@ -315,7 +317,7 @@ class ResumeQueue {
     _timer?.call();
     _timer = null;
     _clearRetry();
-    return _journal.settled();
+    return _journal.close();
   }
 
   EditConflict? _conflict(String id) {

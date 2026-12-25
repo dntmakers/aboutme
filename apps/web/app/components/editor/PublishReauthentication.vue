@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { computed, ref, watch } from 'vue';
+
 import TextField from '@/components/app/TextField.vue';
 import { Button } from '@/components/ui/button';
 import type { PublishCopy } from '../../i18n/publish';
@@ -10,7 +12,7 @@ type ReauthenticationCopyKey
     | 'secondFactorIntro' | 'secondFactorLink' | 'secondFactorContinue'
     | 'secondFactorIncomplete';
 
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
   readonly state: {
     readonly kind: string;
     readonly method?: 'password' | 'provider';
@@ -31,11 +33,38 @@ const emit = defineEmits<{
   'retry-provider': [];
   'continue-second-factor': [];
 }>();
+
+const root = ref<HTMLElement | null>(null);
+const step = computed(() => {
+  if (props.busy) return null;
+  if (props.passwordReauth) return 'password';
+  const { kind, method } = props.state;
+  if (
+    (kind === 'reauth-required' || kind === 'reauth-rate-limited')
+    && method === 'provider'
+  ) return 'provider';
+  return kind === 'provider-started' || kind === 'reauth-second-factor'
+    ? kind
+    : null;
+});
+
+watch(step, (next) => {
+  if (next === null) return;
+  root.value
+    ?.querySelector<HTMLElement>(':is(input, a, button):not(:disabled)')
+    ?.focus();
+}, { flush: 'post' });
+
+function submitPassword(event: KeyboardEvent): void {
+  if (event.isComposing || props.busy || props.password === '') return;
+  emit('submit-password');
+}
 </script>
 
 <template>
   <div
     v-if="passwordReauth"
+    ref="root"
     class="grid gap-3"
   >
     <TextField
@@ -45,6 +74,7 @@ const emit = defineEmits<{
       autocomplete="current-password"
       :disabled="busy"
       :control-attrs="{ 'data-action': `${actionPrefix}-password` }"
+      @keydown.enter="submitPassword"
       @update:model-value="(value) => emit('update:password', value)"
     />
     <Button
@@ -63,6 +93,7 @@ const emit = defineEmits<{
         || state.kind === 'reauth-rate-limited')
         && state.method === 'provider'
     "
+    ref="root"
     class="grid gap-3"
   >
     <p>{{ copy.providerContinue }}</p>
@@ -78,6 +109,7 @@ const emit = defineEmits<{
 
   <div
     v-else-if="state.kind === 'provider-started'"
+    ref="root"
     class="grid gap-3"
   >
     <a
@@ -106,6 +138,7 @@ const emit = defineEmits<{
 
   <div
     v-else-if="state.kind === 'reauth-second-factor'"
+    ref="root"
     class="grid gap-3"
   >
     <p>{{ copy.secondFactorIntro }}</p>

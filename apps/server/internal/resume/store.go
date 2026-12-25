@@ -172,7 +172,7 @@ func toDomain(row store.Resume, doc schema.Resume) Resume {
 		FaviconEmoji:        row.FaviconEmoji,
 		SignInToView:        row.SignInToView,
 		ReviewEnabled:       row.ReviewEnabled,
-		ReviewsEnabled:      store.OptionalBool(row.ReviewsEnabled),
+		FeedbackEnabled:     store.OptionalBool(row.FeedbackEnabled),
 		ViewPassEpoch:       row.ViewPassEpoch,
 		StoredSchemaVersion: row.SchemaVersion,
 		Revision:            row.Revision,

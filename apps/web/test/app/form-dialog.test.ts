@@ -1,5 +1,5 @@
-import { mount } from '@vue/test-utils';
-import { nextTick } from 'vue';
+import { flushPromises, mount } from '@vue/test-utils';
+import { defineComponent, h, nextTick, ref } from 'vue';
 import { describe, expect, it, vi } from 'vitest';
 
 import FormDialog from '../../app/components/app/FormDialog.vue';
@@ -42,6 +42,17 @@ describe('FormDialog', () => {
     );
     await nextTick();
     expect(wrapper.emitted('submit')).toHaveLength(1);
+    wrapper.unmount();
+  });
+  it('keeps pinned actions in view while the form scrolls', async () => {
+    const wrapper = open({ pinnedActions: true });
+    await nextTick();
+    const actions = document.body.querySelector(
+      '[data-testid="dialog-actions"]')!;
+
+    expect([...actions.classList]).toEqual(
+      expect.arrayContaining(['sticky', 'bottom-0', 'bg-popover']));
+    expect(actions.querySelectorAll('button')).toHaveLength(2);
     wrapper.unmount();
   });
   it('emits cancel from close unless busy and overlay click', async () => {
@@ -95,6 +106,48 @@ describe('FormDialog', () => {
       wrapper.unmount();
     },
   );
+  it('skips a disabled control when it opens', async () => {
+    const wrapper = mount(FormDialog, {
+      attachTo: document.body,
+      props: { open: true, title: 'Confirm', submitLabel: 'Save' },
+      slots: { default: '<input id="locked" disabled><input id="password">' },
+    });
+    await nextTick();
+    await nextTick();
+    expect(document.activeElement?.id).toBe('password');
+    wrapper.unmount();
+  });
+  it('keeps focus in the dialog when the focused control goes', async () => {
+    const step = ref('ask');
+    const Host = defineComponent({
+      setup: () => () => h(FormDialog, {
+        open: true, title: 'Confirm', submitLabel: 'Save',
+      }, {
+        default: () => h('input', {
+          id: 'field', disabled: step.value === 'busy',
+        }),
+        footer: () => step.value === 'done'
+          ? []
+          : h('button', {
+              id: 'send', type: 'button', disabled: step.value === 'busy',
+            }),
+      }),
+    });
+    const wrapper = mount(Host, { attachTo: document.body });
+    await flushPromises();
+    const dialog = document.body.querySelector('[role="dialog"]');
+    document.getElementById('send')!.focus();
+    step.value = 'busy';
+    await flushPromises();
+    expect(document.activeElement).toBe(dialog);
+    step.value = 'ask';
+    await flushPromises();
+    expect(document.activeElement?.id).toBe('send');
+    step.value = 'done';
+    await flushPromises();
+    expect(document.activeElement?.id).toBe('field');
+    wrapper.unmount();
+  });
   it('can leave focus for a caller-selected control after close', () => {
     const wrapper = open({ restoreFocus: false });
     const event = { preventDefault: vi.fn() };

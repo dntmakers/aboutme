@@ -15,9 +15,8 @@ const insertProjectProposal = `INSERT INTO project_proposals
 	(user_id, project_id, grant_id, client_name, kind, base_revision, result, byte_size, created_at, updated_at, expires_at)
 	VALUES ($1, $2, $3, 'Assistant', 'update', 1, '{"slug":"atlas","document":{}}', 10, now(), now(), now() + interval '14 days') RETURNING id`
 
-func openProposalDatabase(ctx context.Context, t *testing.T, version int64) (*pgx.Conn, func(int64) error, func(int64) error) {
+func openProposalDatabase(ctx context.Context, t *testing.T, dsn string, version int64) (*pgx.Conn, func(int64) error, func(int64) error) {
 	t.Helper()
-	dsn := newTestDatabase(t)
 	provider, err := migrations.NewProvider(openTestDB(t, dsn), migrations.FS)
 	if err != nil {
 		t.Fatal(err)
@@ -32,7 +31,7 @@ func openProposalDatabase(ctx context.Context, t *testing.T, version int64) (*pg
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		if closeErr := conn.Close(context.Background()); closeErr != nil {
+		if closeErr := conn.Close(context.WithoutCancel(ctx)); closeErr != nil {
 			t.Error(closeErr)
 		}
 	})
@@ -43,7 +42,7 @@ func TestProjectProposalMigrationUpDownUp(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(t.Context(), 2*harnessTimeout)
 	defer cancel()
-	conn, up, down := openProposalDatabase(ctx, t, 23)
+	conn, up, down := openProposalDatabase(ctx, t, newTestDatabase(t), 23)
 	owner := createTestUser(ctx, t, conn)
 	grant := insertOAuthGrant(ctx, t, conn, owner, insertOAuthClient(ctx, t, conn))
 	resumeID := insertReviewRow(ctx, t, conn, insertReviewResume, owner)
@@ -138,7 +137,7 @@ func TestProjectProposalNotifications(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(t.Context(), 2*harnessTimeout)
 	defer cancel()
-	conn, _, _ := openProposalDatabase(ctx, t, 24)
+	conn, _, _ := openProposalDatabase(ctx, t, newTestDatabase(t), 24)
 	owner, projectID := createTestUser(ctx, t, conn), uuid.New()
 	grant := insertOAuthGrant(ctx, t, conn, owner, insertOAuthClient(ctx, t, conn))
 	if _, err := conn.Exec(ctx, `LISTEN aboutme_proposal`); err != nil {

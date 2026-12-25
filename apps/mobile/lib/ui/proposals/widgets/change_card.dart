@@ -36,6 +36,7 @@ String alertText(
   DecisionProblem.revision => messages.proposalsRevisionChanged,
   DecisionProblem.invalid =>
     isGroup ? messages.proposalsInvalidAll : messages.proposalsInvalid,
+  DecisionProblem.linked => messages.proposalsProjectLinked,
   DecisionProblem.network => messages.proposalsNetwork,
   DecisionProblem.busy => messages.proposalsBusy,
   DecisionProblem.failed => messages.proposalsFailed,
@@ -220,6 +221,8 @@ class _ChangeCardState extends State<ChangeCard> {
       semanticLabel: _named(messages.proposalsAccept, messages),
       needsConnection: true,
       isOffline: isOffline,
+      disabledReason: model.isBlocked ? messages.proposalsBlocked : null,
+      showsReason: false,
       onPressed: model.isBusy || model.isBlocked
           ? null
           : () => unawaited(model.accept(widget.proposal, [change])),
@@ -240,7 +243,9 @@ class _ChangeCardState extends State<ChangeCard> {
         ),
         const SizedBox(height: 8),
         reject,
-      ] else
+      ] else ...[
+        if (model.isBlocked)
+          ExcludeSemantics(child: BlockedReason(messages.proposalsBlocked)),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -249,6 +254,7 @@ class _ChangeCardState extends State<ChangeCard> {
             Expanded(child: reject),
           ],
         ),
+      ],
     ];
   }
 
@@ -265,7 +271,6 @@ class _ChangeCardState extends State<ChangeCard> {
       StatusBanner(
         title: alertText(Messages.of(context), alert),
         kind: BannerKind.error,
-        isAssertive: true,
       ),
       const SizedBox(height: 12),
     ];

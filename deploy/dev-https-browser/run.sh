@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
+# shellcheck source=deploy/dev-https-browser/proof-modes.sh
+source "$(dirname "${BASH_SOURCE[0]}")/proof-modes.sh"
+
 browser_stat() {
   if [ "$(uname -s)" = Darwin ]; then
     python3 -I -c 'import os,stat,sys
@@ -92,6 +95,7 @@ mode_input_entries() {
   totp-prod-flag-off | totp-prod-enabled | totp-prod-cleanup)
     printf 'account.env'
     ;;
+  hostops-prod-totp | hostops-prod-view-pass) printf 'account.env\nrequest.json' ;;
   *) printf 'caddy-root.crt' ;;
   esac
 }
@@ -110,6 +114,9 @@ mode_input_diagnostic() {
   totp-prod-flag-off | totp-prod-enabled | totp-prod-cleanup)
     printf 'production input must contain exactly the fictional account file'
     ;;
+  hostops-prod-totp | hostops-prod-view-pass)
+    printf 'production input must contain exactly the account file and the proof request'
+    ;;
   *) printf 'CA input must contain one root' ;;
   esac
 }
@@ -119,6 +126,17 @@ mode_is_totp_production() {
   totp-prod-flag-off | totp-prod-enabled | totp-prod-cleanup) return 0 ;;
   *) return 1 ;;
   esac
+}
+
+mode_is_hostops() {
+  case $1 in
+  hostops-prod-totp | hostops-prod-view-pass) return 0 ;;
+  *) return 1 ;;
+  esac
+}
+
+mode_is_production() {
+  mode_is_totp_production "$1" || mode_is_hostops "$1"
 }
 
 add_shard_env() {
@@ -157,8 +175,11 @@ validate_mode_input_files() {
     validate_factor_accounts_file "$dir/second-factor-accounts.json" "$uid"
     ;;
   esac
-  if mode_is_totp_production "$mode"; then
+  if mode_is_production "$mode"; then
     validate_account_file "$dir/account.env" "$uid"
+  fi
+  if mode_is_hostops "$mode"; then
+    validate_evidence_file "$dir/request.json" "$uid" 1024 'proof request'
   fi
 }
 
@@ -215,65 +236,9 @@ mount_has_option() {
 
 require_valid_mode() {
   case $1 in
-  auth | transport | editor | public | password-auth | mcp | entry | publish | shared-review | exports | privacy | sample-start | linkedin | linkedin-import | second-factor | second-factor-disabled | totp | totp-disabled | totp-prod-flag-off | totp-prod-enabled | totp-prod-cleanup | mcp-sdk | mcp-ts-sdk) ;;
-  *) fail 'mode must be auth, transport, editor, public, password-auth, mcp, entry, publish, shared-review, exports, privacy, sample-start, linkedin, linkedin-import, second-factor, second-factor-disabled, totp, totp-disabled, totp-prod-flag-off, totp-prod-enabled, totp-prod-cleanup, mcp-sdk, or mcp-ts-sdk' ;;
+  auth | transport | editor | public | password-auth | mcp | entry | publish | shared-review | exports | privacy | sample-start | linkedin | linkedin-import | second-factor | second-factor-disabled | totp | totp-disabled | totp-prod-flag-off | totp-prod-enabled | totp-prod-cleanup | hostops-prod-totp | hostops-prod-view-pass | mcp-sdk | mcp-ts-sdk) ;;
+  *) fail 'mode must be auth, transport, editor, public, password-auth, mcp, entry, publish, shared-review, exports, privacy, sample-start, linkedin, linkedin-import, second-factor, second-factor-disabled, totp, totp-disabled, totp-prod-flag-off, totp-prod-enabled, totp-prod-cleanup, hostops-prod-totp, hostops-prod-view-pass, mcp-sdk, or mcp-ts-sdk' ;;
   esac
-}
-
-# mode_proof sets the caller's evidence_name, evidence_limit, proof_name, spec,
-# evidence_extra_name and evidence_extra_limit.
-mode_proof() {
-  case $mode in
-  auth) evidence_name=auth-proof.json evidence_limit=4096 proof_name=authentication spec=auth.spec.ts ;;
-  transport) evidence_name=transport-proof.json evidence_limit=4096 proof_name=transport spec=transport.spec.ts ;;
-  editor) evidence_name=editor-proof.json evidence_limit=8192 proof_name=editor spec=editor.spec.ts ;;
-  public) evidence_name=public-proof.json evidence_limit=4096 proof_name=public spec=public.spec.ts ;;
-  password-auth) evidence_name=password-proof.json evidence_limit=4096 proof_name=password-authentication spec=password-auth.spec.ts ;;
-  mcp) evidence_name=mcp-proof.json evidence_limit=4096 proof_name='MCP agent access' spec=mcp.spec.ts ;;
-  mcp-ts-sdk) evidence_name=mcp-ts-sdk-proof.json evidence_limit=4096 proof_name='MCP TypeScript SDK compatibility' spec=mcp-ts-sdk.spec.ts ;;
-  entry) evidence_name=entry-proof.json evidence_limit=4096 proof_name='entry flow' spec=entry.spec.ts ;;
-  publish) evidence_name=publish-proof.json evidence_limit=8192 proof_name='native HTTPS publish, discovery, and revocation' spec=publish.spec.ts ;;
-  shared-review) evidence_name=shared-review-proof.json evidence_limit=4096 proof_name='feedback on a published resume' spec=shared-review.spec.ts ;;
-  exports) evidence_name=exports-proof.json evidence_limit=8192 proof_name=exports spec=exports.spec.ts ;;
-  privacy) evidence_name=privacy-proof.json evidence_limit=8192 proof_name='account privacy' spec=privacy.spec.ts ;;
-  sample-start) evidence_name=sample-start-proof.json evidence_limit=4096 proof_name='register and start a resume from a sample' spec=sample-start.spec.ts ;;
-  linkedin) evidence_name=linkedin-proof.json evidence_limit=8192 proof_name='LinkedIn sign-in' spec=linkedin.spec.ts ;;
-  linkedin-import) evidence_name=linkedin-import-proof.json evidence_limit=8192 proof_name='LinkedIn import' spec=linkedin-import.spec.ts ;;
-  second-factor) evidence_name=passkey-second-factor-proof.json evidence_limit=8192 proof_name='passkey second factor' spec=second-factor.spec.ts ;;
-  second-factor-disabled) evidence_name=passkey-enrollment-disabled-proof.json evidence_limit=8192 proof_name='disabled passkey enrollment' spec=second-factor.spec.ts ;;
-  totp) evidence_name=totp-second-factor-proof.json evidence_limit=8192 evidence_extra_name=totp-timing.json evidence_extra_limit=4096 proof_name='authenticator-app second factor' spec=totp.spec.ts ;;
-  totp-disabled) evidence_name=totp-enrollment-disabled-proof.json evidence_limit=8192 proof_name='disabled authenticator-app enrollment' spec=totp.spec.ts ;;
-  totp-prod-flag-off)
-    proof_name='production TOTP flag-off proof'
-    spec=totp-production.spec.ts
-    ;;
-  totp-prod-enabled) proof_name='production TOTP enabled proof' spec=totp-production.spec.ts ;;
-  totp-prod-cleanup) proof_name='production TOTP cleanup' spec=totp-production.spec.ts ;;
-  mcp-sdk)
-    proof_name='MCP SDK owner workflow browser handoff'
-    spec=mcp-sdk.spec.ts
-    ;;
-  esac
-}
-
-report_failed_stages() {
-  local mode=$1 log_file=$2
-  case $mode in
-  auth | transport | password-auth) return 0 ;;
-  esac
-  local -a bounded_stages=() failed_stages=()
-  mapfile -t bounded_stages < <(
-    grep -E "^${mode}-stage:[a-z0-9-]+$" "$log_file" || true
-  )
-  mapfile -t failed_stages < <(
-    grep -E "^${mode}-stage:fail-[a-z0-9-]+$" "$log_file" | head -n 6 || true
-  )
-  if [ "${#failed_stages[@]}" -gt 0 ]; then
-    printf 'dev-https-browser: %s\n' "${failed_stages[@]}" >&2
-  elif [ "${#bounded_stages[@]}" -gt 0 ]; then
-    printf 'dev-https-browser: %s\n' \
-      "${bounded_stages[${#bounded_stages[@]} - 1]}" >&2
-  fi
 }
 
 inside_container() {
@@ -289,7 +254,7 @@ inside_container() {
   local production_sdk=0
   [ "$mode" = mcp-sdk ] && [ "$workflow_mode" = production ] && production_sdk=1
   local skip_ca_import=$production_sdk
-  mode_is_totp_production "$mode" && skip_ca_import=1
+  mode_is_production "$mode" && skip_ca_import=1
 
   local root_target root_options input_target input_options
   local evidence_target evidence_options uid input_entries evidence_entries
@@ -371,7 +336,7 @@ inside_container() {
     input_entries=$(find /uat-input -mindepth 1 -maxdepth 1 -exec basename {} \; | sort)
     [ "$input_entries" = "$(mode_input_entries "$mode")" ] ||
       fail "$(mode_input_diagnostic "$mode")"
-    if mode_is_totp_production "$mode"; then
+    if mode_is_production "$mode"; then
       validate_mode_input_files "$mode" /uat-input "$uid"
     else
       [ -f /uat-input/caddy-root.crt ] && [ ! -L /uat-input/caddy-root.crt ] ||
@@ -382,6 +347,17 @@ inside_container() {
         fail 'Caddy root mode must be 0600'
       validate_mode_input_files "$mode" /uat-input "$uid"
     fi
+  fi
+
+  if mode_is_hostops "$mode"; then
+    local channel channel_options
+    for channel in /uat-control:ro /uat-reply:rw; do
+      [ "$(findmnt -n -o TARGET --target "${channel%:*}")" = "${channel%:*}" ] ||
+        fail 'proof channel is not a dedicated mount'
+      channel_options=$(findmnt -n -o OPTIONS --target "${channel%:*}") ||
+        fail 'cannot inspect proof channel options'
+      mount_has_option "$channel_options" "${channel#*:}" || fail 'proof channel has the wrong access'
+    done
   fi
 
   validate_spec_dir /uat-spec "$uid"
@@ -414,7 +390,7 @@ inside_container() {
   ln -s /opt/aboutme-auth/node_modules /tmp/spec/node_modules
 
   local config=playwright.config.ts
-  mode_is_totp_production "$mode" && config=production.config.ts
+  mode_is_production "$mode" && config=production.config.ts
 
   local log_file=/tmp/playwright-uat.log status=0
   cd /tmp/spec
@@ -433,10 +409,13 @@ inside_container() {
     >"$log_file" 2>&1 || status=$?
   if [ "$status" -ne 0 ]; then
     report_failed_stages "$mode" "$log_file"
+    if grep -qxF "${mode}-stage:fail-factor-remains" "$log_file"; then
+      printf 'dev-https-browser: the temporary factor remains on the proof account; follow the recovery steps in docs/runbooks/key-rotation-proofs.md\n' >&2
+    fi
     fail "$proof_name proof failed; volatile browser output was withheld"
   fi
 
-  if [ "$mode" = mcp-sdk ] || mode_is_totp_production "$mode"; then
+  if [ "$mode" = mcp-sdk ] || mode_is_production "$mode"; then
     printf 'dev-https-browser %s proof: PASS\n' "$proof_name"
     return 0
   fi
@@ -473,6 +452,11 @@ host_run() {
   local image=$1 input=$2 spec_input=$3 evidence=$4 mode=${5:-auth}
   local workflow_mode=${6:-} browser_dir=${7:-} credential=${8:-} container_name=${9:-}
   require_valid_mode "$mode"
+  local control_dir= reply_dir=
+  if mode_is_hostops "$mode"; then
+    [ "$#" -eq 7 ] || fail 'rotation proof modes require a control directory and a reply directory'
+    control_dir=$6 reply_dir=$7 workflow_mode= browser_dir=
+  fi
   if [ "$mode" = mcp-sdk ]; then
     [[ $workflow_mode = local || $workflow_mode = production ]] ||
       fail 'mcp-sdk mode requires workflow mode local or production'
@@ -497,6 +481,7 @@ host_run() {
   local -a dir_paths=("$spec_input" "$evidence")
   [ "$production_sdk" -eq 1 ] || dir_paths+=("$input")
   [ "$mode" = mcp-sdk ] && dir_paths+=("$browser_dir")
+  mode_is_hostops "$mode" && dir_paths+=("$control_dir" "$reply_dir")
   [[ $image =~ ^sha256:[0-9a-f]{64}$ ]] ||
     fail 'image must be an immutable sha256 ID'
   for path in "${dir_paths[@]}"; do
@@ -524,6 +509,17 @@ host_run() {
       fail 'cannot resolve MCP credential file'
     dir_paths+=("$browser_dir" "$credential")
   fi
+  if mode_is_hostops "$mode"; then
+    local channel
+    for channel in "$control_dir" "$reply_dir"; do
+      [ "$(browser_stat u "$channel")" = "$(id -u)" ] && [ "$(browser_stat a "$channel")" = 700 ] ||
+        fail 'proof channel directories must be owned 0700 directories'
+      [ -z "$(browser_has_entry "$channel")" ] || fail 'proof channel directories must start empty'
+    done
+    control_dir=$(browser_realpath "$control_dir") || fail 'cannot resolve the control directory'
+    reply_dir=$(browser_realpath "$reply_dir") || fail 'cannot resolve the reply directory'
+    dir_paths+=("$control_dir" "$reply_dir")
+  fi
   for ((i = 0; i < ${#dir_paths[@]}; i++)); do
     for ((j = i + 1; j < ${#dir_paths[@]}; j++)); do
       [ "${dir_paths[i]}" != "${dir_paths[j]}" ] || fail 'mount directories must differ'
@@ -549,7 +545,7 @@ host_run() {
     input_entries=$(browser_entries "$input")
     [ "$input_entries" = "$(mode_input_entries "$mode")" ] ||
       fail "$(mode_input_diagnostic "$mode")"
-    if mode_is_totp_production "$mode"; then
+    if mode_is_production "$mode"; then
       validate_mode_input_files "$mode" "$input" "$uid"
     else
       [ -f "$input/caddy-root.crt" ] && [ ! -L "$input/caddy-root.crt" ] ||
@@ -560,6 +556,10 @@ host_run() {
         fail 'Caddy root mode must be 0600'
       validate_mode_input_files "$mode" "$input" "$uid"
     fi
+  fi
+  if mode_is_hostops "$mode"; then
+    grep -Fxq 'ABOUTME_TEST_IDENTITY=disposable-proof-account' "$input/account.env" ||
+      fail 'the account file does not mark a disposable proof identity'
   fi
   evidence_entries=$(browser_has_entry "$evidence")
   [ -z "$evidence_entries" ] || fail 'evidence output must start empty'
@@ -606,12 +606,18 @@ host_run() {
       "--mount=type=bind,src=$browser_dir,dst=/mcp-browser,rw=true"
     )
   fi
+  if mode_is_hostops "$mode"; then
+    mount_args+=(
+      "--mount=type=bind,src=$control_dir,dst=/uat-control,ro=true"
+      "--mount=type=bind,src=$reply_dir,dst=/uat-reply,rw=true"
+    )
+  fi
   local -a name_args=()
   [ "$mode" = mcp-sdk ] && name_args=("--name=$container_name")
   # Playwright passes --disable-dev-shm-usage, so Chromium keeps shared memory in /tmp (Playwright Chromium launch args).
   local -a resource_args=()
   local tmp_bytes=1073741824
-  if [ "$mode" = mcp-sdk ] || mode_is_totp_production "$mode"; then
+  if [ "$mode" = mcp-sdk ] || mode_is_production "$mode"; then
     resource_args=(--memory=2g --memory-swap=2g --cpus=2)
     tmp_bytes=268435456
   fi

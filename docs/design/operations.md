@@ -6,18 +6,18 @@ exercised at the environment that owns the risk.
 
 ## Privacy lifecycle
 
-| Concern          | Intended behavior                                                                                                                                                                                                                                                                              |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Account deletion | Recent reauthentication, except the operator's out-of-band `account-delete` command ([showcase](showcase-contract.md#derived-values-and-reports), ADR 0003); transactionally revoke sessions, identities, resumes, public generations, and media references; retain slug tombstones            |
-| Media deletion   | Enqueue exact keys with reference revocation; deny access immediately; target physical removal within 24 hours; audit, alert, and retry overdue work                                                                                                                                           |
-| Export           | A JSON bundle of the account's resume documents and related portable data                                                                                                                                                                                                                      |
-| Session metadata | IP and user agent are redacted two days before the session's absolute expiry, so no later than 90 days after sign-in; rotation never extends it. The session row is deleted 7 days after absolute expiry                                                                                       |
-| Slug tombstones  | Hold no account link; deleted by the privacy sweep 180 days after release                                                                                                                                                                                                                      |
-| Feedback         | A [review](shared-review.md#time-and-copies) is kept up to 180 days after its writer's last save: the privacy sweep deletes it from 178 days and reads stop at 180. A deleted review leaves a marker without text for 7 days. Reviews, markers and blocks go with the resume or either account |
-| Audit records    | Security and lifecycle audit records retained for 180 days, including delayed and completed physical deletion                                                                                                                                                                                  |
-| Orphan media     | Weekly idempotent reconciliation of private objects, live references, and deletion jobs, including crash candidates                                                                                                                                                                            |
-| Idempotency data | Expire after 24 hours; hourly bounded global sweep is authoritative, with request-path cleanup only opportunistic                                                                                                                                                                              |
-| Backups          | pgBackRest backups expire after 30 days; disclosures distinguish this delay from live access and private-object deletion                                                                                                                                                                       |
+| Concern          | Intended behavior                                                                                                                                                                                                                                                                                                                           |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Account deletion | Recent reauthentication, except the operator's out-of-band `account-delete` command ([showcase](showcase-contract.md#derived-values-and-reports), [review reports](shared-review.md#reports-and-removal), ADR 0003); transactionally revoke sessions, identities, resumes, public generations, and media references; retain slug tombstones |
+| Media deletion   | Enqueue exact keys with reference revocation; deny access immediately; target physical removal within 24 hours; audit, alert, and retry overdue work                                                                                                                                                                                        |
+| Export           | A JSON bundle of the account's resume documents and related portable data                                                                                                                                                                                                                                                                   |
+| Session metadata | IP and user agent are redacted two days before the session's absolute expiry, so no later than 90 days after sign-in; rotation never extends it. The session row is deleted 7 days after absolute expiry                                                                                                                                    |
+| Slug tombstones  | Hold no account link; deleted by the privacy sweep 180 days after release                                                                                                                                                                                                                                                                   |
+| Feedback         | A [review](shared-review.md#time-and-copies) is kept up to 180 days after its writer's last save: the privacy sweep deletes it from 178 days and reads stop at 180. A deleted review leaves a marker without text for 7 days. Reviews, markers and blocks go with the resume or either account                                              |
+| Audit records    | Security and lifecycle audit records retained for 180 days, including delayed and completed physical deletion                                                                                                                                                                                                                               |
+| Orphan media     | Weekly idempotent reconciliation of private objects, live references, and deletion jobs, including crash candidates                                                                                                                                                                                                                         |
+| Idempotency data | Expire after 24 hours; hourly bounded global sweep is authoritative, with request-path cleanup only opportunistic                                                                                                                                                                                                                           |
+| Backups          | pgBackRest backups expire after 30 days; disclosures distinguish this delay from live access and private-object deletion                                                                                                                                                                                                                    |
 
 Account and resume delete APIs may succeed once reference revocation and every
 applicable deletion job commit together. Object-storage latency does not extend
@@ -87,6 +87,11 @@ commands take PostgreSQL advisory overlap locks, every command has a bounded run
 and fixed numeric result fields, and none starts the HTTP listeners or Chromium.
 A failed scheduled run raises an alarm.
 
+The privacy sweep works through its categories one by one. A category that fails
+does not stop the others: the sweep logs its name and SQLSTATE, continues, and
+then reports the run as failed with the number of failed categories. Only the
+end of the run's time or a lost connection stops it early.
+
 Session IP and user agent are redacted two days before the session's absolute
 expiry, so no later than 90 days after the original sign-in; rotation and
 reissue never extend that expiry, so a redaction cannot be outrun by staying
@@ -98,6 +103,12 @@ and leaves a session it cannot fully lock for a later page, so it takes no user
 lock and cannot deadlock with sign-in, rotation, revocation or account deletion.
 That holds because every path that creates a pending authentication, passkey
 ceremony or TOTP enrollment first locks its session and requires it live.
+
+A native app session can hold 10,000 token pairs, so before it deletes sessions
+the sweep deletes the pairs of every ended one, up to 5,000 in a statement, and
+a session that still holds a pair waits for the next run. No single delete then
+depends on how often an app refreshed.
+
 Lifecycle events contain only a generated event ID, fixed kind, occurrence time
 and an optional media-job ID. Account deletion and media overdue/completion
 events are durable; audit insertion and the state they describe commit together.

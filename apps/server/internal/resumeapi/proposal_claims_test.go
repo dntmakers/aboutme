@@ -14,7 +14,7 @@ func TestDecisionsLeaveNoClaimsOfClosedChanges(t *testing.T) {
 	h.at(time.Now().Add(time.Second))
 	pending := h.propose(t, setTitle("Renamed"))
 	if _, err := h.pool.Exec(h.ctx, `UPDATE resume_proposals SET claims =
-		'{"sequence":"2","claims":[{"part":"personal:headline"},{"part":"title"}]}' WHERE id = $1`, pending.ID); err != nil {
+		'{"sequence":"2","claims":[{"part":"personal:headline"},{"part":"metadata:title"}]}' WHERE id = $1`, pending.ID); err != nil {
 		t.Fatal(err)
 	}
 	claimed := func(id uuid.UUID) int {

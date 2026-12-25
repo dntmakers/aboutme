@@ -5,17 +5,20 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../document/document_view.dart';
+import '../../document/fields.dart';
 import '../../document/ids.dart';
+import '../../document/json.dart';
 import '../../editing/intents.dart';
 import '../../editing/reconcile.dart';
 import '../../l10n/generated/messages.dart';
 import '../core/app_state.dart';
 import '../core/buttons.dart';
 import '../core/colors.dart';
+import '../core/conflict_compare.dart';
 import '../core/formats.dart';
 import '../core/notices.dart';
 import '../core/page.dart';
-import '../core/value_compare.dart';
+import '../core/sheets.dart';
 import 'field_labels.dart';
 import 'resume_view_model.dart';
 
@@ -31,11 +34,12 @@ Future<void> showConflicts(BuildContext context, ResumeViewModel model) =>
     );
 
 class _Control {
-  const _Control(this.label, this.confirmation, [this.path]);
+  const _Control(this.label, this.confirmation, [this.path, this.copied = '']);
 
   final String label;
   final ConflictConfirmation? confirmation;
   final String? path;
+  final String copied;
 }
 
 class ConflictScreen extends StatefulWidget {
@@ -53,6 +57,7 @@ class _ConflictScreenState extends State<ConflictScreen> {
     Messages messages,
     ResumeViewModel model,
     EditConflict conflict,
+    String yours,
   ) {
     final applies = _Control(
       messages.editorConflictControlApplyField,
@@ -68,9 +73,12 @@ class _ConflictScreenState extends State<ConflictScreen> {
         return conflict.kind == ConflictKind.targetChanged
             ? applies
             : _Control(
-                messages.editorConflictControlSelectEntry,
+                yours.isEmpty
+                    ? messages.editorConflictControlSelectEntry
+                    : messages.conflictCopyAndOpen,
                 null,
                 sectionPath(sectionKey),
+                yours,
               );
       case EntryUpsert():
         return _Control(
@@ -113,6 +121,14 @@ class _ConflictScreenState extends State<ConflictScreen> {
     }
   }
 
+  static bool _isRich(Json document, EditIntent intent) =>
+      intent is EntryFieldEdit &&
+      (entryFields[sectionOf(document, intent.sectionKey)?['sectionType']]?.any(
+            (field) =>
+                field.path == intent.path && field.kind == FieldKind.richText,
+          ) ??
+          false);
+
   Future<void> _use(
     ResumeViewModel model,
     EditConflict conflict,
@@ -125,6 +141,10 @@ class _ConflictScreenState extends State<ConflictScreen> {
       _isBusy = true;
       _error = null;
     });
+    if (control.copied.isNotEmpty) {
+      await copyText(context, control.copied, message: messages.conflictCopied);
+      if (!mounted) return;
+    }
     var isDone = true;
     if (control.confirmation case final ConflictConfirmation confirmation) {
       isDone = await model.queue!.applyMine(conflict.id, confirmation);
@@ -176,19 +196,21 @@ class _ConflictScreenState extends State<ConflictScreen> {
         children: [Text(messages.conflictResolved)],
       );
     }
-    final control = _controlOf(messages, model, conflict);
     final formats = Formats.of(context);
     final document = model.document;
     final intent = conflict.command.intent;
-    String text(Presence value) {
-      final shown = editValueText(formats, document, intent, value);
-      return shown.isEmpty ? messages.conflictEmptyValue : shown;
-    }
-
+    final latest = conflict.latest.target;
+    final mine = conflict.command.intended?.target ?? const Presence.absent();
+    final yours = editValueText(formats, document, intent, mine);
+    final control = _controlOf(messages, model, conflict, yours);
+    final isRich = _isRich(document, intent);
     return AppPage(
       title: messages.editorConflictTitle,
       leading: const CloseLeading(),
       canPop: !_isBusy,
+      result: _error == null
+          ? null
+          : StatusBanner(title: _error!, kind: BannerKind.error),
       bottom: ButtonGroup(
         children: [
           if (control != null)
@@ -222,22 +244,13 @@ class _ConflictScreenState extends State<ConflictScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        ValueCompare(
-          firstLabel: messages.conflictLatest,
-          first: Text(
-            text(conflict.latest.target),
-            style: context.text.bodyLarge,
-          ),
-          secondLabel: messages.conflictYours,
-          second: Text(
-            text(conflict.command.intended?.target ?? const Presence.absent()),
-            style: context.text.bodyLarge,
-          ),
+        ConflictCompare(
+          isRich: isRich,
+          latest: isRich
+              ? latest.value as String? ?? ''
+              : editValueText(formats, document, intent, latest),
+          yours: isRich ? mine.value as String? ?? '' : yours,
         ),
-        if (_error case final String error) ...[
-          const SizedBox(height: 16),
-          StatusBanner(title: error, kind: BannerKind.error),
-        ],
         const SizedBox(height: 16),
         AppButton(
           label: messages.conflictLater,

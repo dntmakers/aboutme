@@ -7,7 +7,6 @@ import 'package:aboutme/api/operation.dart';
 import 'package:aboutme/api/request.dart';
 import 'package:aboutme/api/server_events.dart';
 import 'package:aboutme/api/transport.dart';
-import 'package:aboutme/app/operations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -22,24 +21,25 @@ const info = ClientInfo(
 );
 
 class _Tokens implements TokenSource {
-  _Tokens(this.current, [this.next]);
+  _Tokens(this.current, [this.next, this.nextSession = 'one']);
 
   String? current;
   final String? next;
+  final String nextSession;
   int refusals = 0;
-  final List<String> dead = [];
 
   @override
-  Future<String?> accessToken() async => current;
+  Future<SessionToken?> accessToken() async => _token(current, 'one');
 
   @override
-  Future<String?> tokenAfterRefusal(String refused) async {
+  Future<SessionToken?> tokenAfterRefusal(SessionToken refused) async {
     refusals += 1;
-    return next;
+    current = next;
+    return _token(next, nextSession);
   }
 
-  @override
-  Future<void> tokenRefused(String token) async => dead.add(token);
+  static SessionToken? _token(String? value, String sessionId) =>
+      value == null ? null : SessionToken(value: value, sessionId: sessionId);
 }
 
 ApiTransport _transport(MockClientHandler answer, {TokenSource? tokens}) =>
@@ -52,23 +52,12 @@ ApiTransport _transport(MockClientHandler answer, {TokenSource? tokens}) =>
     )..tokens = tokens;
 
 void main() {
-  test('every operation the app names has a shape', () {
-    for (final operation in ApiOperation.values) {
-      expect(testOperations.offers(operation), isTrue, reason: operation.name);
-    }
-  });
-
-  test('operations without a generated client fail as unwired', () {
+  test('an operation the client lacks fails as unwired', () {
     expect(
-      () => shippingOperations.shape(ApiOperation.getMe),
+      () => const OperationTable({}).shape(ApiOperation.getMe),
       throwsA(isA<UnwiredOperation>()),
     );
-    expect(shippingOperations.offers(ApiOperation.listTrackEntries), isTrue);
-    expect(
-      shippingOperations.offers(ApiOperation.acceptResumeProposal),
-      isTrue,
-    );
-  }, skip: shippingOperations.offers(ApiOperation.getMe));
+  });
 
   group('a request', () {
     test(
@@ -141,26 +130,45 @@ void main() {
       expect(seen, ['Bearer amna_old', 'Bearer amna_new']);
     });
 
-    test('reports the new token when it is refused as well', () async {
+    test('refused with a new token as well fails alone', () async {
       final tokens = _Tokens('amna_old', 'amna_new');
-      final transport = _transport(
-        (_) async => http.Response('{}', 401),
-        tokens: tokens,
-      );
-      await transport.send(const ApiRequest(ApiOperation.getMe));
-      expect(tokens.dead, ['amna_new']);
+      var calls = 0;
+      final transport = _transport((_) async {
+        calls += 1;
+        return http.Response('{}', 401);
+      }, tokens: tokens);
+      const request = ApiRequest(ApiOperation.getMe);
+      expect((await transport.send(request)).status, 401);
+      expect((calls, tokens.refusals), (2, 1));
+
+      tokens.current = 'amna_new';
+      expect((await transport.send(request)).status, 401);
+      expect((calls, tokens.refusals), (3, 1));
     });
 
-    test('is not repeated when no other token exists', () async {
+    test('is not repeated when the session is over', () async {
       var calls = 0;
       final transport = _transport((_) async {
         calls += 1;
         return http.Response('{}', 401);
       }, tokens: _Tokens('amna_old'));
-      final response = await transport.send(
-        const ApiRequest(ApiOperation.getMe),
+      await expectLater(
+        transport.send(const ApiRequest(ApiOperation.getMe)),
+        throwsA(isA<NoSessionException>()),
       );
-      expect(response.status, 401);
+      expect(calls, 1);
+    });
+
+    test('is not repeated with a token of another session', () async {
+      var calls = 0;
+      final transport = _transport((_) async {
+        calls += 1;
+        return http.Response('{}', 401);
+      }, tokens: _Tokens('amna_old', 'amna_new', 'two'));
+      await expectLater(
+        transport.send(const ApiRequest(ApiOperation.getMe)),
+        throwsA(isA<ApiTransportException>()),
+      );
       expect(calls, 1);
     });
   });

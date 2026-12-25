@@ -4,22 +4,43 @@ import '../api/request.dart';
 import '../api/transport.dart';
 import '../document/json.dart';
 import '../document/resume.dart';
+import 'account_lease.dart';
 import 'outcome.dart';
 
 class ApiCaller {
-  const ApiCaller(this.transport);
+  const ApiCaller(this.transport, this._scope);
+
+  ApiCaller.public(ApiTransport transport) : this(transport, AccountScope());
 
   final ApiTransport transport;
+  final AccountScope _scope;
 
   Future<Outcome<T>> call<T>(
+    ApiRequest request,
+    T Function(ApiResponse response) read,
+  ) async {
+    if (!transport.operations.shape(request.operation).needsSession) {
+      return _call(request, read);
+    }
+    final lease = _scope.current;
+    if (!lease.holds) return const Failed(Failure(FailureKind.sessionLost));
+    return (await _call(request, read)).within(lease);
+  }
+
+  Future<Outcome<T>> _call<T>(
     ApiRequest request,
     T Function(ApiResponse response) read,
   ) async {
     final ApiResponse response;
     try {
       response = await transport.send(request);
-    } on ApiTransportException {
-      return const Failed(Failure(FailureKind.offline));
+    } on ApiTransportException catch (error) {
+      final wait = error.retryAfter;
+      return Failed(
+        wait == null
+            ? const Failure(FailureKind.offline)
+            : Failure(FailureKind.busy, retryAfter: wait),
+      );
     } on NoSessionException {
       return const Failed(Failure(FailureKind.sessionLost));
     } on UnwiredOperation {
@@ -27,8 +48,9 @@ class ApiCaller {
     }
     if (!response.isSuccess) return Failed(failureOf(response));
     try {
+      final value = read(response);
       transport.operations.shape(request.operation).check?.call(response.json);
-      return Done(read(response));
+      return Done(value);
     } on UnknownDocumentVersion {
       return const Failed(Failure(FailureKind.unsupported));
     } on Object {
@@ -64,7 +86,7 @@ Failure failureOf(ApiResponse response) {
   final kind = switch (failure) {
     ApiFailure(code: 'unsupported_schema_version') => FailureKind.unsupported,
     ApiFailure(code: 'reauth_required') => FailureKind.reauthRequired,
-    ApiFailure(status: 401) => FailureKind.sessionLost,
+    ApiFailure(status: 401) => FailureKind.unexpected,
     ApiFailure(isBusy: true) => FailureKind.busy,
     ApiFailure(status: 404) => FailureKind.notFound,
     ApiFailure(status: 412) => FailureKind.changed,

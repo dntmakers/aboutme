@@ -62,6 +62,11 @@ public file, `/licenses/THIRD_PARTY_NOTICES.txt`, with the client-side and
 vendored entries and their licence texts, and a reference to the font notices.
 It is served as plain text like the font notices.
 
+Every production web build writes the notice, including a build from the
+[browser proof source archive](local-tooling-simplification.md). The archive
+therefore carries the generator, `third_party/licences/` and
+`THIRD_PARTY_NOTICES.md`.
+
 `licenses` joins the public roots through `scripts/generate-public-roots.mjs`,
 together with the existing public directories `font-licenses` and `landing`,
 which are valid resume slugs today and not yet reserved. Before the release that

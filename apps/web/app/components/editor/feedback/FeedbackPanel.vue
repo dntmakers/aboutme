@@ -60,7 +60,7 @@ const {
 
 const open = computed(() => metadata.value.live
   && !metadata.value.signInToView
-  && metadata.value.reviewsEnabled === true);
+  && metadata.value.feedbackEnabled === true);
 const ready = computed(() => view.value === 'ready');
 const empty = computed(() => ready.value && reviews.value.length === 0);
 const count = computed(() => `${reviews.value.length} / ${REVIEW_LIMIT}`);
@@ -115,6 +115,8 @@ async function confirmRemove(): Promise<void> {
     removing.value = null;
     await nextTick();
     focusAfter(result.focus);
+  } else if (result.kind === 'session-lost') {
+    removing.value = null;
   } else {
     removeError.value = result.kind === 'limit'
       ? copy.value.blockLimit

@@ -8,6 +8,7 @@ import '../../document/fields.dart';
 import '../../document/rich_text.dart';
 import '../../l10n/generated/messages.dart';
 import '../core/buttons.dart';
+import '../core/clamped_text.dart';
 import '../core/colors.dart';
 import '../core/fields.dart';
 import '../core/notices.dart';
@@ -24,14 +25,16 @@ class TextTarget {
     required this.onCommit,
     required this.onEditOnWeb,
     this.locale,
+    this.mark,
     this.maxBytes = maxRichTextBytes,
   });
 
   final String label;
   final String source;
-  final ValueChanged<String?> onCommit;
+  final bool Function(String? value) onCommit;
   final VoidCallback onEditOnWeb;
   final Locale? locale;
+  final Widget? mark;
   final int maxBytes;
 }
 
@@ -57,9 +60,12 @@ class _TextScreenState extends State<TextScreen> {
     widget.target.source,
   );
   late final Set<String> _newTabLinks = _stored.newTabLinks;
+  late final quill.Document _document = quill.Document.fromJson(
+    _stored.toDelta(),
+  );
   late final quill.QuillController _editor = quill.QuillController(
-    document: quill.Document.fromJson(_stored.toDelta()),
-    selection: const TextSelection.collapsed(offset: 0),
+    document: _document,
+    selection: TextSelection.collapsed(offset: _document.length - 1),
     config: const quill.QuillControllerConfig(
       // ignore: experimental_member_use
       clipboardConfig: quill.QuillClipboardConfig(
@@ -75,6 +81,9 @@ class _TextScreenState extends State<TextScreen> {
   Timer? _pause;
   late String? _committed = richTextValue(_stored);
   bool _isTooLong = false;
+  bool _isRefused = false;
+
+  bool get _isUnsaved => _isTooLong || _isRefused;
 
   @override
   void initState() {
@@ -116,12 +125,64 @@ class _TextScreenState extends State<TextScreen> {
     );
     final isTooLong =
         value != null && richTextBytes(value) > widget.target.maxBytes;
-    if (mounted && isTooLong != _isTooLong) {
-      setState(() => _isTooLong = isTooLong);
+    final isTaken =
+        !isTooLong && (value == _committed || widget.target.onCommit(value));
+    if (isTaken) _committed = value;
+    final isRefused = !isTooLong && !isTaken;
+    if (mounted && (isTooLong != _isTooLong || isRefused != _isRefused)) {
+      setState(() {
+        _isTooLong = isTooLong;
+        _isRefused = isRefused;
+      });
     }
-    if (isTooLong || value == _committed) return;
-    _committed = value;
-    widget.target.onCommit(value);
+  }
+
+  Future<void> _leave() async {
+    _commit();
+    final navigator = Navigator.of(context);
+    if (_isUnsaved) {
+      final isDiscarded = await _askToDiscard();
+      if (!isDiscarded || !mounted) return;
+    }
+    navigator.pop();
+  }
+
+  Future<bool> _askToDiscard() async {
+    final messages = Messages.of(context);
+    final isDiscarded = await showDialog<bool>(
+      context: context,
+      barrierColor: context.brand.overlay,
+      builder: (dialog) => DialogFrame(
+        title: _isTooLong
+            ? messages.textTooLongTitle
+            : messages.resumeJournalFull,
+        children: [
+          Text(messages.textTooLongBody, style: context.text.bodyMedium),
+          const SizedBox(height: 16),
+          ButtonGroup(
+            children: [
+              AppButton(
+                label: messages.trackKeepEditing,
+                onPressed: () => Navigator.of(dialog).pop(false),
+              ),
+              AppButton(
+                label: messages.textCopyAll,
+                kind: ButtonKind.outline,
+                onPressed: () => unawaited(
+                  copyText(context, _editor.document.toPlainText().trim()),
+                ),
+              ),
+              AppButton(
+                label: messages.textDiscard,
+                kind: ButtonKind.destructive,
+                onPressed: () => Navigator.of(dialog).pop(true),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    return isDiscarded ?? false;
   }
 
   @override
@@ -129,17 +190,33 @@ class _TextScreenState extends State<TextScreen> {
     final messages = Messages.of(context);
     final isEditable = _stored.isExact;
     return PopScope(
+      canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (didPop) _commit();
+        if (!didPop) unawaited(_leave());
       },
       child: Scaffold(
         appBar: AppBar(
           leading: BackButton(
             onPressed: () => Navigator.of(context).maybePop(),
           ),
-          title: Semantics(
-            header: true,
-            child: Text(widget.target.label, style: context.text.titleMedium),
+          toolbarHeight: widget.target.mark == null
+              ? null
+              : titleBarHeight(context),
+          title: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.5,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Semantics(
+                  header: true,
+                  child: ClampedText(
+                    widget.target.label,
+                    style: context.text.titleMedium,
+                  ),
+                ),
+                ?widget.target.mark,
+              ],
+            ),
           ),
           actions: [
             AppButton(
@@ -199,10 +276,14 @@ class _TextScreenState extends State<TextScreen> {
           ),
         ),
       ),
-      if (_isTooLong)
+      if (_isUnsaved)
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: FieldError(messages.fieldsSectionRichTextTooLong),
+          child: FieldError(
+            _isTooLong
+                ? messages.fieldsSectionRichTextTooLong
+                : messages.resumeJournalFull,
+          ),
         ),
       _Toolbar(editor: _editor, onLink: () => unawaited(_link())),
     ],
@@ -400,7 +481,7 @@ class _LinkSheetState extends State<_LinkSheet> {
   }
 
   void _apply() {
-    final href = _href.text.trim();
+    final href = withScheme(_href.text);
     if (!isRichTextLink(href)) {
       setState(() => _isInvalid = true);
       return;

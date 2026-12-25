@@ -43,9 +43,40 @@ void main() {
       tester,
       prepare: (app) => app.server.account.agents.first['connected'] = false,
     );
+    final words = app.words;
     await app.go('/settings/agents');
-    await app.see(app.words.proposalsDisconnected);
-    await app.see(app.words.agentsRevoke);
+    await app.see(words.agentsDisconnected);
+    expect(find.text(words.agentsRevoke), findsNothing);
+    await app.tapText(words.agentsWithdraw);
+    expect(find.text(words.agentsWithdrawTitle), findsOneWidget);
+    expect(find.text(words.agentsWithdrawDescription), findsOneWidget);
+    await app.tap(find.text(words.agentsWithdraw).last);
+    expect(app.server.count('revokeAgentGrant'), 1);
+    expect(find.text(words.agentsEmptyTitle), findsOneWidget);
+    await app.stop();
+  });
+
+  testWidgets('lists ten connected and ten disconnected assistants', (
+    tester,
+  ) async {
+    final app = await TestApp.open(
+      tester,
+      prepare: (app) => app.server.account.agents = [
+        for (var index = 0; index < 20; index += 1)
+          {
+            ...agentGrant(),
+            'id': '90000000-0000-4000-8000-${'$index'.padLeft(12, '0')}',
+            'connected': index < 10,
+          },
+      ],
+    );
+    final words = app.words;
+    await app.go('/settings/agents');
+    final last = '${words.agentsWithdraw}: ${agentGrant()['clientName']}';
+    expect(find.bySemanticsLabel(last), findsNothing);
+    await tester.scrollUntilVisible(find.text(words.agentsGuideLink), 400);
+    expect(find.text(words.agentsWithdraw), findsWidgets);
+    expect(app.server.count('listAgentGrants'), 1);
     await app.stop();
   });
 
@@ -104,9 +135,6 @@ void main() {
     expect(app.server.account.isDeleted, isFalse);
     await app.tapText(words.reauthContinue);
     expect(app.server.account.reauths, 1);
-    expect(app.server.account.isDeleted, isFalse);
-    expect(find.text(words.reauthDone), findsOneWidget);
-    await app.tap(find.text(words.privacyDeleteAction).last);
     expect(app.server.account.isDeleted, isTrue);
     await app.stop();
   });

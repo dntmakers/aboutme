@@ -4,6 +4,20 @@ The data, route and test contract of [shared review](shared-review.md), which
 owns the behavior and its reasons. [OpenAPI](../api/openapi.yaml) owns the exact
 JSON shapes.
 
+## Names
+
+The setting is Feedback, the word the product shows. The assistant
+[review setting](change-review.md) is `reviewEnabled`, a different setting.
+
+| Where                              | Name               |
+| ---------------------------------- | ------------------ |
+| Publish request and owner's resume | `feedbackEnabled`  |
+| Public resume JSON                 | `feedbackOpen`     |
+| Column on `resumes`                | `feedback_enabled` |
+
+Tables, packages, `/reviews` routes, operator commands and export keys keep the
+word review, which names what a person writes.
+
 ## Migration 00028
 
 `apps/server/migrations/00028_shared_review.sql`:
@@ -12,7 +26,7 @@ JSON shapes.
 -- +goose Up
 SET LOCAL lock_timeout = '5s';
 
-ALTER TABLE resumes ADD COLUMN reviews_enabled boolean;
+ALTER TABLE resumes ADD COLUMN feedback_enabled boolean;
 
 CREATE TABLE resume_reviews (
     id uuid PRIMARY KEY DEFAULT uuidv7(),
@@ -101,12 +115,12 @@ DROP TABLE review_removals;
 DROP TABLE review_blocks;
 DROP TABLE resume_review_comments;
 DROP TABLE resume_reviews;
-ALTER TABLE resumes DROP COLUMN reviews_enabled;
+ALTER TABLE resumes DROP COLUMN feedback_enabled;
 ```
 
-- `reviews_enabled` is null until an owner publishes with the switch shown. Null
-  is closed. The column has no default, so a server or web tab from before the
-  release can never open reviews.
+- `feedback_enabled` is null until an owner publishes with the switch shown.
+  Null is closed. The column has no default, so a server or web tab from before
+  the release can never open reviews.
 - `review_removals` is the [marker](shared-review.md#removed-reviews) of a
   removed review and keeps its ID. `UPDATE` is granted only because `FOR UPDATE`
   needs it; no query changes a row.
@@ -149,7 +163,7 @@ to both. The save never updates the resume row.
 **Save**, in one transaction after the text rules pass:
 
 1. Lock the writer. Resolve the slug, lock the resume, and read `live`,
-   `sign_in_to_view`, `reviews_enabled`, the owner and the block.
+   `sign_in_to_view`, `feedback_enabled`, the owner and the block.
 2. The owner gets `review_own_resume`. A closed or blocking resume gets
    `review_unavailable`.
 3. Lock the writer's stored review. One older than 180 days is deleted and
@@ -199,11 +213,11 @@ to neither the caller's resume nor the caller answers like a missing one.
 the review revision the owner read. Deletes, seen and block take none: each
 means the same whatever the writer saved since.
 
-**The setting.** `PublishResumeRequest.reviewsEnabled` is an optional boolean;
+**The setting.** `PublishResumeRequest.feedbackEnabled` is an optional boolean;
 omitted keeps the stored value, and it has no publish issue. The owner's resume
-resource and summary return `reviewsEnabled` as the stored boolean or null. The
+resource and summary return `feedbackEnabled` as the stored boolean or null. The
 agent facade removes it from its responses, as it does `showcase`. Public JSON
-reads carry `reviewsOpen`: live, sign in to view off, and stored true.
+reads carry `feedbackOpen`: live, sign in to view off, and stored true.
 
 ### Errors
 
@@ -241,12 +255,12 @@ name, text, slug or review ID.
 ## Public page
 
 The Go public render request for a resume page gains `reviewUrl`,
-`/app/review/{slug}`, only while `reviewsOpen` is true. The bar shows one
+`/app/review/{slug}`, only while `feedbackOpen` is true. The bar shows one
 `a.public-review` inside `span.public-actions`, before Projects and Download.
 Go's HTML validator accepts it exactly once, with exactly `class` and `href`,
 that address and the language's label as its only text child, outside the
 article, and requires it when `reviewUrl` is set. The browser updates the link
-from `reviewsOpen` on each live refetch. `htmlFormatVersion` rises. Preview
+from `feedbackOpen` on each live refetch. `htmlFormatVersion` rises. Preview
 card, Markdown, JSON-LD, PDF, sitemap, `llms.txt`, showcase and project pages do
 not change.
 
@@ -296,19 +310,20 @@ JSON strings escape every character outside printable ASCII, so stored text
 cannot drive a terminal. `operations.sh account-delete show-review <review-id>`
 saves the 15-minute plan with the review ID in place of the slug, and `apply`
 takes `delete-account:<operation-id>:<user-id>:review:<review-id>`. The plan and
-audit files hold no name or text; the wrapper prints the review lines to the
-operator only.
+audit files hold no name or text.
+[Host operations](vietnam-host-operations.md#deletion-by-review) owns how the
+review lines reach the operator only, and their output bound.
 
 ## Files
 
-| Area                                              | Files                                                                                                                                                                                                                                                                                                                                                           |
-| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Go domain, `apps/server/internal/sharedreview`    | `text.go` (name and body rules), `anchor.go` (projection lookup), `types.go`, `save.go`, `written.go`, `received.go`, `removed.go` (markers), `blocks.go`, `limits.go`                                                                                                                                                                                          |
-| Go routes, `apps/server/internal/sharedreviewapi` | `service.go` (dependencies, route specs, limiters), `targets.go`, `written.go`, `received.go`, `blocks.go`, `dto.go`, `errors.go`                                                                                                                                                                                                                               |
-| SQL                                               | `sql/shared_review.sql`; additions to `account_deletion.sql`, `account_export.sql`, `privacy_retention.sql` and the publish queries                                                                                                                                                                                                                             |
-| Go changes                                        | `internal/resumeapi` (publish input, resource, delete locks), `internal/publicresume` and `internal/publicapi` (`reviewsOpen`, link, validator), `internal/directrender`, `internal/mcpapi` (field removal), `internal/accountapi` (export, delete locks, operator), `internal/privacyretention`, `cmd/server/account_delete.go`, `internal/app` (registration) |
-| Host                                              | `deploy/vn/scripts/operations.sh`, `deploy/vn/host/operation-account.sh`, `operation-run.sh`, `operation-state.sh`, `docs/runbooks/account-delete.md`                                                                                                                                                                                                           |
-| Web                                               | The [UI design](ui/shared-review.md#files) lists them                                                                                                                                                                                                                                                                                                           |
+| Area                                              | Files                                                                                                                                                                                                                                                                                                                                                            |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Go domain, `apps/server/internal/sharedreview`    | `text.go` (name and body rules), `anchor.go` (projection lookup), `types.go`, `save.go`, `written.go`, `received.go`, `removed.go` (markers), `blocks.go`, `limits.go`                                                                                                                                                                                           |
+| Go routes, `apps/server/internal/sharedreviewapi` | `service.go` (dependencies, route specs, limiters), `targets.go`, `written.go`, `received.go`, `blocks.go`, `dto.go`, `errors.go`                                                                                                                                                                                                                                |
+| SQL                                               | `sql/shared_review.sql`; additions to `account_deletion.sql`, `account_export.sql`, `privacy_retention.sql` and the publish queries                                                                                                                                                                                                                              |
+| Go changes                                        | `internal/resumeapi` (publish input, resource, delete locks), `internal/publicresume` and `internal/publicapi` (`feedbackOpen`, link, validator), `internal/directrender`, `internal/mcpapi` (field removal), `internal/accountapi` (export, delete locks, operator), `internal/privacyretention`, `cmd/server/account_delete.go`, `internal/app` (registration) |
+| Host                                              | `deploy/vn/scripts/operations.sh`, `deploy/vn/host/operation-account.sh`, `operation-run.sh`, `operation-state.sh`, `docs/runbooks/account-delete.md`                                                                                                                                                                                                            |
+| Web                                               | The [UI design](ui/shared-review.md#files) lists them                                                                                                                                                                                                                                                                                                            |
 
 ## Doc changes in the same release
 
@@ -332,7 +347,7 @@ Each test fails when its invariant is broken on purpose.
 | No public representation shows a review              | `publicapi/review_privacy_test.go`: HTML, JSON, Markdown, card and PDF are byte-equal with 0 and 50 reviews                                                                                                    |
 | A public page never depends on the session           | Same file, with real sessions: the page is byte-equal with no cookie, the owner's, a writer's and a blocked account's                                                                                          |
 | The link shows only while open                       | `publicapi/review_link_test.go`: the table of live, sign in to view and null, false, true; the validator rejects a missing, second, moved or altered link                                                      |
-| Null is closed, and an omitted field keeps the value | `resumeapi/publish_reviews_test.go`, and `migrations/shared_review_test.go` for a live resume migrated from 00027                                                                                              |
+| Null is closed, and an omitted field keeps the value | `resumeapi/publish_feedback_test.go`, and `migrations/shared_review_test.go` for a live resume migrated from 00027                                                                                             |
 | No save commits after closing succeeds               | `sharedreview/save_race_test.go`: a save held before its locks while switch off, unpublish, sign in to view, rename and block each commit                                                                      |
 | Every refusal looks the same                         | `sharedreviewapi/unavailable_test.go`: missing, private, gated, closed, full and blocked answer byte-equal bodies and headers but the request ID                                                               |
 | The owner learns only the typed name                 | `sharedreviewapi/dto_test.go`: exact key sets, and a seeded email, account name, avatar key and user ID appear in no owner response or export                                                                  |

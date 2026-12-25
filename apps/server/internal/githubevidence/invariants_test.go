@@ -229,7 +229,7 @@ func newInvariantHarness(t *testing.T) *invHarness {
 		}
 	})
 	sessions.SetEndListener(svc)
-	authService, err := auth.NewService(logger, config.Config{PublicOrigin: testOrigin}, pool)
+	authService, err := auth.NewService(logger, config.Config{PublicOrigin: testOrigin, NativeApp: config.NativeAppConfig{Enabled: true}}, pool)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -328,6 +328,7 @@ type callerRun struct {
 	enrollmentID string
 	totpSecret   string
 	project      uuid.UUID
+	native       nativeCaller
 }
 
 func (c *callerRun) serve(method, path, body string) *httptest.ResponseRecorder {
@@ -477,7 +478,7 @@ const newPassword = "a long enough brand new password"
 
 func callerCases() []callerCase {
 	var cases []callerCase
-	for _, group := range [][]callerCase{signOutCases(), deletionCases(), evidenceCases(), factorCases()} {
+	for _, group := range [][]callerCase{signOutCases(), nativeCases(), deletionCases(), evidenceCases(), factorCases()} {
 		cases = append(cases, group...)
 	}
 	return cases

@@ -8,8 +8,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"danny.vn/aboutme/apps/server/internal/publicresume"
 	schema "danny.vn/aboutme/packages/schema/gen/go"
+
+	"danny.vn/aboutme/apps/server/internal/publicresume"
 )
 
 const (

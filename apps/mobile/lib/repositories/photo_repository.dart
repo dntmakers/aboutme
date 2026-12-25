@@ -4,6 +4,7 @@ import '../api/operation.dart';
 import '../api/request.dart';
 import '../document/resume.dart';
 import '../document/revision.dart';
+import 'account_lease.dart';
 import 'outcome.dart';
 import 'resume_repository.dart';
 
@@ -22,8 +23,9 @@ String? photoMediaType(Uint8List bytes) {
 }
 
 class PhotoRepository {
-  PhotoRepository(this._resumes);
+  PhotoRepository(this._resumes, this._scope);
 
+  final AccountScope _scope;
   final ResumeRepository _resumes;
   final Map<String, ({String key, Uint8List bytes})> _kept = {};
 
@@ -35,7 +37,8 @@ class PhotoRepository {
   Future<Outcome<Uint8List>> read(String resumeId, String photoKey) async {
     final known = kept(resumeId, photoKey);
     if (known != null) return Done(known);
-    final outcome = await _resumes.readPhoto(resumeId);
+    final lease = _scope.current;
+    final outcome = (await _resumes.readPhoto(resumeId)).within(lease);
     return outcome.map((response) {
       _kept[resumeId] = (key: photoKey, bytes: response.bytes);
       return response.bytes;

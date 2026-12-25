@@ -129,18 +129,18 @@ holding one chip per active filter (role, language, template) and then Clear
 all.
 
 **Chip** (`data-action="showcase-filter-remove"`, `data-filter` set to `role`,
-`lang`, or `template`). The whole chip is one button: 36 px high, 12 px left and
-10 px right padding, full radius, `--secondary` fill, 1 px `--border`, 14 px
-weight 500 `--foreground`, `--accent` on hover. The label comes first: the role
-label, the language label, or the template name or “Thiết kế riêng” / “Custom
-design”, truncated with an ellipsis past 14 rem. A lucide `X` at 14 px follows
-it, 4 px away, `aria-hidden`. The accessible name is “{label}, gỡ bộ lọc” or
-“{label}, remove filter”, so it starts with the visible text. Activating it sets
-that one filter to All.
+`lang`, or `template`). The whole chip is one button: 36 px high (44 px under a
+coarse pointer), 12 px left and 10 px right padding, full radius, `--secondary`
+fill, 1 px `--border`, 14 px weight 500 `--foreground`, `--accent` on hover. The
+label comes first: the role label, the language label, or the template name or
+“Thiết kế riêng” / “Custom design”, truncated with an ellipsis past 14 rem. A
+lucide `X` at 14 px follows it, 4 px away, `aria-hidden`. The accessible name is
+“{label}, gỡ bộ lọc” or “{label}, remove filter”, so it starts with the visible
+text. Activating it sets that one filter to All.
 
-**Clear all** (`data-action="showcase-filters-clear-all"`). A 36 px text button,
-8 px side padding, 14 px weight 500 `--link`, underlined: “Xóa hết” or “Clear
-all”. It sets every filter to All.
+**Clear all** (`data-action="showcase-filters-clear-all"`). A 36 px text button
+(44 px under a coarse pointer), 8 px side padding, 14 px weight 500 `--link`,
+underlined: “Xóa hết” or “Clear all”. It sets every filter to All.
 
 ## Rail from 1024 px
 

@@ -89,7 +89,7 @@ func NewHTMLHandler(dependencies HTMLDependencies) (http.Handler, error) {
 			return
 		}
 		page := withEntryPoints(expectedPublicPage(snapshot.Public, snapshot.PublicTitle, snapshot.FaviconEmoji), snapshot.Public.Slug, snapshot.ProjectLinks, dependencies.PublicOrigin)
-		if snapshot.ReviewsOpen {
+		if snapshot.FeedbackOpen {
 			page.ReviewURL = reviewPath(snapshot.Public.Slug)
 		}
 		if snapshot.SignInToView {
@@ -186,7 +186,7 @@ type publicPage struct {
 
 func expectedPublicPage(resume publicresume.PublicResume, publicTitle, faviconEmoji *string) publicPage {
 	page := publicPage{
-		Title:   publicpage.EffectiveTitle(publicTitle, resume.Document.PersonalDetails.FullName),
+		Title:   publicpage.EffectiveTitle(publicTitle, resume.Document.PersonalDetails.FullName, resume.Lng),
 		Preview: previewmeta.For(resume, publicTitle),
 	}
 	if faviconEmoji != nil && *faviconEmoji != "" {

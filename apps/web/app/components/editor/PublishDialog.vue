@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useHeldWork } from '@/composables/useUnsavedNavigationGuard';
 import { computed, ref, useId, watch } from 'vue';
 
 import FormDialog from '@/components/app/FormDialog.vue';
@@ -10,7 +11,7 @@ import {
   canonicalPublicPath,
   type PublishCommand,
 } from '../../editor/publishApi';
-import { usePublishReviews } from '../../editor/publishReviews';
+import { usePublishFeedbackSwitch } from '../../editor/publishFeedbackSwitch';
 import { usePublishShowcase } from '../../editor/publishShowcase';
 import {
   changedPublicPageFields,
@@ -24,11 +25,11 @@ import { editorShellCopy } from '@/i18n/editor-shell';
 import { publishCopy } from '../../i18n/publish';
 import PublishAccess from './PublishAccess.vue';
 import PublishFeedback from './PublishFeedback.vue';
+import PublishFeedbackSwitch from './PublishFeedbackSwitch.vue';
 import PublishPageFields from './PublishPageFields.vue';
 import PublishPreview from './PublishPreview.vue';
 import PublishReauthentication from './PublishReauthentication.vue';
 import PublishResult from './PublishResult.vue';
-import PublishReviews from './PublishReviews.vue';
 import PublishShowcase from './PublishShowcase.vue';
 import PublishReview from './PublishReview.vue';
 import SealRing from './SealRing.vue';
@@ -89,7 +90,7 @@ const showcase = usePublishShowcase({
   issues: computed(() =>
     (state.value.kind === 'invalid' ? state.value.issues : [])),
 });
-const reviews = usePublishReviews({ live, signInToView });
+const feedback = usePublishFeedbackSwitch({ live, signInToView });
 const slugValid = computed(
   () =>
     (slug.value === '' && !live.value)
@@ -106,6 +107,7 @@ const slugDescribedBy = computed(() => [
 ].join(' '));
 const defaultTitle = computed(() => defaultPublicTitle(
   props.record.current.document.personalDetails.fullName,
+  props.record.current.metadata.lng,
 ));
 const showSignInToView = computed(
   () => signInToViewCapability.value || storedSignInToView.value,
@@ -152,7 +154,7 @@ function syncMetadata(metadata: ResumeRecord['accepted']['metadata']): void {
   signInToView.value = metadata.signInToView;
   storedSignInToView.value = metadata.signInToView;
   showcase.sync(metadata);
-  reviews.sync(metadata);
+  feedback.sync(metadata);
   storedReviewEnabled.value = metadata.reviewEnabled !== false;
   reviewEnabled.value = storedReviewEnabled.value;
   slug.value = metadata.slug ?? '';
@@ -227,11 +229,12 @@ function command(): PublishCommand {
     ...(signInToView.value === storedSignInToView.value
       ? {}
       : { signInToView: signInToView.value }),
-    ...(reviewEnabled.value === storedReviewEnabled.value
+    ...(!changeReview.value
+      || reviewEnabled.value === storedReviewEnabled.value
       ? {}
       : { reviewEnabled: reviewEnabled.value }),
     ...showcase.fields(),
-    ...reviews.fields(),
+    ...feedback.fields(),
   };
 }
 
@@ -272,6 +275,11 @@ function focusIssue(path: string): void {
   close();
   emit('focus-issue', path);
 }
+
+useHeldWork(() => props.open && (
+  slug.value !== (props.record.accepted.metadata.slug ?? '')
+  || pageTitle.value !== (storedPage.value.publicTitle ?? '')
+  || tabIcon.value !== (storedPage.value.faviconEmoji ?? '')));
 </script>
 
 <template>
@@ -385,14 +393,14 @@ function focusIssue(path: string): void {
           :label="copy.signInToView"
           :description="copy.signInToViewHelp"
         />
-        <PublishReviews
+        <PublishFeedbackSwitch
           :busy="busy"
           :copy="copy"
-          :model-value="reviews.state.value.value"
-          :reason="reviews.state.value.reason"
+          :model-value="feedback.state.value.value"
+          :reason="feedback.state.value.reason"
           :resume-id="record.accepted.metadata.id"
-          :stored="reviews.stored.value"
-          @update:model-value="reviews.set"
+          :stored="feedback.stored.value"
+          @update:model-value="feedback.set"
         />
         <PublishShowcase
           :busy="busy"

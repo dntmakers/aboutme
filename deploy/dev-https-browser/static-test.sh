@@ -48,7 +48,7 @@ for file in "${SPEC_FILES[@]}"; do
   [[ $file =~ ^[a-z0-9][a-z0-9.-]*\.(ts|mjs)$ ]] || fail 'invalid spec source name'
 done
 for file in Dockerfile base.Containerfile package.json pnpm-workspace.yaml pnpm-lock.yaml \
-  run.sh verify-evidence.mjs spec-sources.txt \
+  run.sh proof-modes.sh verify-evidence.mjs spec-sources.txt \
   "${SPEC_FILES[@]}"; do
   [ -f "$SOURCE/$file" ] || fail "missing $file"
 done
@@ -95,6 +95,43 @@ for (const found of [workspace, harness]) {
   }
 }
 NODE
+node --input-type=module - "$SOURCE" <<'NODE' || fail 'rotation proof guards drifted'
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { stripTypeScriptTypes } from 'node:module';
+
+const source = process.argv[2];
+const read = (name) => readFileSync(`${source}/${name}`, 'utf8');
+const guards = await import(`data:text/javascript,${encodeURIComponent(stripTypeScriptTypes(read('host-operations-guards.ts')))}`);
+
+const identity = { signedInEmail: 'proof@example.test', expectedEmail: 'proof@example.test', ownedSlugs: ['proof-slug'], slug: 'proof-slug' };
+assert.equal(guards.matchesProofIdentity(identity), true);
+assert.equal(guards.matchesProofIdentity({ ...identity, signedInEmail: 'owner@example.test' }), false);
+assert.equal(guards.matchesProofIdentity({ ...identity, ownedSlugs: ['other-slug'] }), false);
+assert.equal(guards.matchesProofIdentity({ ...identity, signedInEmail: undefined, expectedEmail: undefined }), false);
+
+let now = 0;
+const clock = { now: () => now, sleep: async (ms) => { now += ms; } };
+let attempts = 0;
+assert.equal(await guards.retryUntil(async () => { if (++attempts < 4) throw new Error('maintenance'); }, 100, 10, clock), true);
+assert.equal(attempts, 4);
+now = 0;
+attempts = 0;
+assert.equal(await guards.retryUntil(async () => { attempts += 1; throw new Error('maintenance'); }, 100, 10, clock), false);
+assert.equal(attempts, 10);
+await assert.rejects(guards.withDeadline(new Promise(() => {}), Date.now() + 20), /deadline/);
+await assert.rejects(guards.withDeadline(Promise.reject(new Error('inner')), Date.now() + 5_000), /inner/);
+
+assert.ok(guards.TEST_TIMEOUT_MS >= guards.PHASE_BUDGET_MS + guards.CLEANUP_BUDGET_MS + 5 * 60_000);
+const wrapper = readFileSync(`${source}/../../scripts/host-operations-proof.sh`, 'utf8');
+const browserLimit = Number(/--timeout (\d+) -- "\$root\/deploy\/dev-https-browser\/run\.sh"/.exec(wrapper)?.[1]);
+assert.ok(browserLimit * 1000 > guards.TEST_TIMEOUT_MS, 'the wrapper stops the browser before cleanup ends');
+
+const spec = read('host-operations-production.spec.ts');
+assert.ok(spec.indexOf('matchesProofIdentity(') < spec.indexOf("getByTestId('totp-setup-start')"), 'identity is checked after enrollment starts');
+assert.ok(spec.includes('retryUntil(') && spec.includes('FACTOR_REMAINS'));
+NODE
+
 node --input-type=module - "$SOURCE" <<'NODE' || fail 'publish console diagnostic drifted'
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -401,6 +438,7 @@ for file in \
   deploy/dev-https-browser/package.json \
   deploy/dev-https-browser/pnpm-lock.yaml \
   deploy/dev-https-browser/pnpm-workspace.yaml \
+  deploy/dev-https-browser/proof-modes.sh \
   deploy/dev-https-browser/run.sh \
   deploy/dev-https-browser/spec-sources.txt; do
   grep -Eq "^[[:blank:]]*${file//./\\.}[[:blank:]]+\\\\$" "$ROOT/Makefile" ||
@@ -431,7 +469,7 @@ readonly INPUT=$WORK/path-alias/input
 readonly MCP_INPUT=$WORK/mcp-input
 readonly EVIDENCE=$WORK/evidence
 install -d -m 0700 "$CONTEXT" "$FAKE_BIN" "$INPUT" "$MCP_INPUT" "$EVIDENCE"
-for file in Dockerfile package.json pnpm-workspace.yaml pnpm-lock.yaml run.sh verify-evidence.mjs \
+for file in Dockerfile package.json pnpm-workspace.yaml pnpm-lock.yaml run.sh proof-modes.sh verify-evidence.mjs \
   spec-sources.txt "${SPEC_FILES[@]}"; do
   cp -- "$SOURCE/$file" "$CONTEXT/$file"
 done
@@ -489,7 +527,7 @@ build)
       exit 1
     fi
   done <"$context/spec-sources.txt"
-  grep -Fq 'COPY run.sh verify-evidence.mjs spec-sources.txt' "$context/Dockerfile"
+  grep -Fq 'COPY run.sh proof-modes.sh verify-evidence.mjs spec-sources.txt' "$context/Dockerfile"
   [ -f "$context/verify-evidence.mjs" ] && [ ! -L "$context/verify-evidence.mjs" ]
   printf '%s\n' built >"$FAKE_IMAGE_META"
   ;;
@@ -526,7 +564,7 @@ run)
     before_index=$(($# - 2))
     [ "${!previous_index}" = mcp-sdk ] && [ "${!before_index}" = "$FAKE_EXPECTED_IMAGE_ID" ]
     ;;
-  transport | editor | public | password-auth | mcp | entry | publish | shared-review | exports | privacy | sample-start | linkedin | linkedin-import | second-factor | second-factor-disabled | mcp-sdk | mcp-ts-sdk)
+  transport | editor | public | password-auth | mcp | entry | publish | shared-review | exports | privacy | sample-start | linkedin | linkedin-import | second-factor | second-factor-disabled | mcp-sdk | mcp-ts-sdk | hostops-prod-totp | hostops-prod-view-pass)
     previous_index=$(($# - 1))
     [ "${!previous_index}" = "$FAKE_EXPECTED_IMAGE_ID" ]
     ;;
@@ -871,9 +909,59 @@ if output=$(FAKE_INSPECT_MODE=good "$CONTEXT/run.sh" \
   "$IMAGE_ID" "$INPUT" "$SPEC_INPUT" "$INVALID_MODE_EVIDENCE" invalid 2>&1); then
   fail 'invalid host mode was accepted'
 fi
-grep -Fq 'mode must be auth, transport, editor, public, password-auth, mcp, entry, publish, shared-review, exports, privacy, sample-start, linkedin, linkedin-import, second-factor, second-factor-disabled, totp, totp-disabled, totp-prod-flag-off, totp-prod-enabled, totp-prod-cleanup, mcp-sdk, or mcp-ts-sdk' <<<"$output" ||
+grep -Fq 'mode must be auth, transport, editor, public, password-auth, mcp, entry, publish, shared-review, exports, privacy, sample-start, linkedin, linkedin-import, second-factor, second-factor-disabled, totp, totp-disabled, totp-prod-flag-off, totp-prod-enabled, totp-prod-cleanup, hostops-prod-totp, hostops-prod-view-pass, mcp-sdk, or mcp-ts-sdk' <<<"$output" ||
   fail 'invalid host mode returned the wrong diagnostic'
 [ ! -s "$CALL_LOG" ] || fail 'invalid host mode reached Podman'
+
+readonly HOSTOPS_INPUT=$WORK/hostops-input
+install -d -m 0700 "$HOSTOPS_INPUT"
+printf 'synthetic=1\n' >"$HOSTOPS_INPUT/account.env"
+printf '{}\n' >"$HOSTOPS_INPUT/request.json"
+chmod 0600 "$HOSTOPS_INPUT"/*
+install -d -m 0700 "$WORK/unmarked-evidence" "$WORK/unmarked-control" "$WORK/unmarked-reply"
+: >"$CALL_LOG"
+if output=$(FAKE_INSPECT_MODE=good "$CONTEXT/run.sh" "$IMAGE_ID" "$HOSTOPS_INPUT" "$SPEC_INPUT" \
+  "$WORK/unmarked-evidence" hostops-prod-totp "$WORK/unmarked-control" "$WORK/unmarked-reply" 2>&1); then
+  fail 'an account without the proof identity marker was accepted'
+fi
+grep -Fq 'the account file does not mark a disposable proof identity' <<<"$output" ||
+  fail 'unmarked account returned the wrong diagnostic'
+[ ! -s "$CALL_LOG" ] || fail 'unmarked account reached Podman'
+printf 'ABOUTME_TEST_IDENTITY=disposable-proof-account\n' >>"$HOSTOPS_INPUT/account.env"
+for mode in hostops-prod-totp hostops-prod-view-pass; do
+  install -d -m 0700 "$WORK/$mode-evidence" "$WORK/$mode-control" "$WORK/$mode-reply"
+  : >"$CALL_LOG"
+  FAKE_INSPECT_MODE=good "$CONTEXT/run.sh" "$IMAGE_ID" "$HOSTOPS_INPUT" "$SPEC_INPUT" \
+    "$WORK/$mode-evidence" "$mode" "$WORK/$mode-control" "$WORK/$mode-reply"
+  tr '\0' '\n' <"$CALL_LOG" >"$READABLE_LOG"
+  grep -Fxq -- "--mount=type=bind,src=$CANONICAL_WORK/$mode-control,dst=/uat-control,ro=true" "$READABLE_LOG" ||
+    fail "$mode control mount is not read-only"
+  grep -Fxq -- "--mount=type=bind,src=$CANONICAL_WORK/$mode-reply,dst=/uat-reply,rw=true" "$READABLE_LOG" ||
+    fail "$mode reply mount is missing"
+  [ "$(grep -Ec '^--mount=type=bind,.*dst=/' "$READABLE_LOG")" -eq 5 ] ||
+    fail "$mode has an unexpected bind mount count"
+  grep -Fxq -- '--memory=2g' "$READABLE_LOG" && grep -Fxq -- '--cpus=2' "$READABLE_LOG" ||
+    fail "$mode resource caps are missing"
+done
+hostops_refused() {
+  local name=$1 expected=$2 output
+  shift 2
+  : >"$CALL_LOG"
+  if output=$(FAKE_INSPECT_MODE=good "$CONTEXT/run.sh" "$IMAGE_ID" "$@" 2>&1); then
+    fail "$name was accepted"
+  fi
+  grep -Fq "$expected" <<<"$output" || wrong_diagnostic "$name" "$expected" "$output"
+  [ ! -s "$CALL_LOG" ] || fail "$name reached Podman"
+}
+install -d -m 0700 "$WORK/refused-evidence" "$WORK/refused-control" "$WORK/refused-reply"
+readonly HOSTOPS_ARGS=("$HOSTOPS_INPUT" "$SPEC_INPUT" "$WORK/refused-evidence" hostops-prod-totp)
+hostops_refused 'missing channel' 'require a control directory and a reply directory' "${HOSTOPS_ARGS[@]}"
+: >"$WORK/refused-reply/result.json"
+hostops_refused 'stale reply' 'proof channel directories must start empty' \
+  "${HOSTOPS_ARGS[@]}" "$WORK/refused-control" "$WORK/refused-reply"
+rm "$WORK/refused-reply/result.json" "$HOSTOPS_INPUT/request.json"
+hostops_refused 'missing request' 'exactly the account file and the proof request' \
+  "${HOSTOPS_ARGS[@]}" "$WORK/refused-control" "$WORK/refused-reply"
 
 for source in "$SOURCE"/*.sh "$SOURCE"/*.ts "$SOURCE"/*.mjs "$SOURCE"/Dockerfile; do
   if grep -nE '[[:blank:]]+$' "$source"; then
@@ -1477,6 +1565,7 @@ install -d -m 0700 "$INSIDE_INPUT" "$INSIDE_SPEC" "$INSIDE_EVIDENCE" \
 cp -- "$SOURCE/spec-sources.txt" "$INSIDE_ROOT/spec-sources.txt"
 cp -- "$SOURCE/package.json" "$INSIDE_APP/package.json"
 cp -- "$SOURCE/verify-evidence.mjs" "$INSIDE_APP/verify-evidence.mjs"
+cp -- "$SOURCE/proof-modes.sh" "$INSIDE_ROOT/proof-modes.sh"
 cp -- "$INPUT/caddy-root.crt" "$INSIDE_INPUT/caddy-root.crt"
 for file in "${SPEC_FILES[@]}"; do
   cp -- "$SOURCE/$file" "$INSIDE_SPEC/$file"
@@ -1982,7 +2071,7 @@ if output=$(FAKE_BROWSER_MODE=good PATH="$INSIDE_BIN:$PATH" \
   "$INSIDE_RUN" --inside invalid 2>&1); then
   fail 'invalid inside mode was accepted'
 fi
-grep -Fq 'mode must be auth, transport, editor, public, password-auth, mcp, entry, publish, shared-review, exports, privacy, sample-start, linkedin, linkedin-import, second-factor, second-factor-disabled, totp, totp-disabled, totp-prod-flag-off, totp-prod-enabled, totp-prod-cleanup, mcp-sdk, or mcp-ts-sdk' <<<"$output" ||
+grep -Fq 'mode must be auth, transport, editor, public, password-auth, mcp, entry, publish, shared-review, exports, privacy, sample-start, linkedin, linkedin-import, second-factor, second-factor-disabled, totp, totp-disabled, totp-prod-flag-off, totp-prod-enabled, totp-prod-cleanup, hostops-prod-totp, hostops-prod-view-pass, mcp-sdk, or mcp-ts-sdk' <<<"$output" ||
   fail 'invalid inside mode returned the wrong diagnostic'
 [ ! -s "$BROWSER_LOG" ] || fail 'invalid inside mode reached the browser'
 
@@ -2680,7 +2769,7 @@ install -d -m 0700 "$HOST_REPO/scripts/lib" "$HOST_REPO/apps/server" \
 cp -- "$ROOT/scripts/dev-https-check.sh" "$HOST_REPO/scripts/dev-https-check.sh"
 cp -- "$ROOT/scripts/lib/platform.sh" "$HOST_REPO/scripts/lib/platform.sh"
 cp -- "$ROOT/scripts/lib/dev-https-browser-stage.sh" "$HOST_REPO/scripts/lib/dev-https-browser-stage.sh"
-for file in Dockerfile package.json pnpm-workspace.yaml pnpm-lock.yaml run.sh verify-evidence.mjs \
+for file in Dockerfile package.json pnpm-workspace.yaml pnpm-lock.yaml run.sh proof-modes.sh verify-evidence.mjs \
   spec-sources.txt "${SPEC_FILES[@]}"; do
   cp -- "$SOURCE/$file" "$HOST_REPO/deploy/dev-https-browser/$file"
 done
@@ -2784,8 +2873,8 @@ run_host_fixture_case() {
   chmod 0600 "$state/input/caddy-root.crt" "$state/secrets/auth-email-capture-bearer" "$state/run/server.env"
   source_hash=$(
     cd "$HOST_REPO"
-    for file in Dockerfile package.json pnpm-lock.yaml pnpm-workspace.yaml run.sh spec-sources.txt \
-      verify-evidence.mjs; do
+    for file in Dockerfile package.json pnpm-lock.yaml pnpm-workspace.yaml proof-modes.sh run.sh \
+      spec-sources.txt verify-evidence.mjs; do
       path=deploy/dev-https-browser/$file
       printf '%s\0' "$path"
       platform_sha256sum "$path"

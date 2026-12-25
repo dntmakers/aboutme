@@ -39,12 +39,13 @@ write_service_env() {
       "$dev_https_view_pass_key" true true >"$file"
     printf 'OAUTH_CIMD_ENABLED=%q\nOAUTH_CIMD_DEV_STUB_ADDR=%q\nSSL_CERT_FILE=%q\n' \
       true "127.0.0.1:$CADDY_PORT" "$CADDY_ROOT" >>"$file"
+    printf 'CHANGE_REVIEW_ENABLED=%q\n' true >>"$file"
     local chromium_path
     chromium_path=$(node "$ROOT/scripts/chromium-path.mjs") || return 1
     printf 'PRINT_LISTEN_ADDR=%q\nCHROMIUM_PATH=%q\n' "$PRINT_LISTEN_ADDR" "$chromium_path" >>"$file"
     ;;
   mail-capture) : >"$file" ;;
-  web) printf 'NUXT_PRINT_ORIGIN=%q\n' "http://$PRINT_LISTEN_ADDR" >"$file" ;;
+  web) printf 'NUXT_PRINT_ORIGIN=%q\nCHANGE_REVIEW_ENABLED=%q\n' "http://$PRINT_LISTEN_ADDR" true >"$file" ;;
   caddy)
     printf 'XDG_CONFIG_HOME=%q\nXDG_DATA_HOME=%q\n' "$CADDY_DIR/config" "$CADDY_DIR/data" >"$file"
     ;;

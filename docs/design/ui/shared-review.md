@@ -194,9 +194,9 @@ nothing when the count is 0 or its read fails.
 
 ## Publish switch
 
-`PublishReviews.vue` sits after Require sign-in to view and before the showcase
-switch, a `SwitchField` with `data-action="publish-reviews"` and the help text
-14 px below its label column.
+`PublishFeedbackSwitch.vue` sits after Require sign-in to view and before the
+showcase switch, a `SwitchField` with `data-action="publish-feedback"` and the
+help text 14 px below its label column.
 
 | Condition                              | Switch                                                            |
 | -------------------------------------- | ----------------------------------------------------------------- |
@@ -206,8 +206,8 @@ switch, a `SwitchField` with `data-action="publish-reviews"` and the help text
 | Stored value null, resume already live | Off, help `help`                                                  |
 | Otherwise                              | The stored value                                                  |
 
-The request carries `reviewsEnabled` only when the switch is enabled. Turning it
-off while feedback exists shows `offKeeps` under the help.
+The request carries `feedbackEnabled` only when the switch is enabled. Turning
+it off while feedback exists shows `offKeeps` under the help.
 
 ## Keyboard, screen readers and motion
 
@@ -353,7 +353,7 @@ The report email's subject is `Report feedback: {id}`, and its body is empty.
 | `components/shared-review/ReviewResume.vue`                                                                                                                      | The read-only resume through `EditorPreview`                                                                                                                                                                                                                                                                                                           |
 | `components/shared-review/WrittenReviewRow.vue`, `ReviewText.vue`                                                                                                | A row of the list; the one component that shows review text, text only                                                                                                                                                                                                                                                                                 |
 | `components/editor/feedback/FeedbackPanel.vue`, `FeedbackCard.vue`, `FeedbackRemoved.vue`, `FeedbackBlocked.vue`, `FeedbackReportDialog.vue`, `FeedbackTool.vue` | The owner's panel                                                                                                                                                                                                                                                                                                                                      |
-| `components/editor/PublishReviews.vue`, `editor/publishReviews.ts`                                                                                               | The switch and its state table                                                                                                                                                                                                                                                                                                                         |
+| `components/editor/PublishFeedbackSwitch.vue`, `editor/publishFeedbackSwitch.ts`                                                                                 | The switch and its state table                                                                                                                                                                                                                                                                                                                         |
 | `shared-review/anchors.ts`, `shared-review/draft.ts`                                                                                                             | Part options and labels; the form draft                                                                                                                                                                                                                                                                                                                |
 | `shared-review/textRules.ts`                                                                                                                                     | The same text rules as the server, for early messages                                                                                                                                                                                                                                                                                                  |
 | `composables/sharedReviewApi.ts`, `useSharedReview.ts`, `useWrittenReviews.ts`, `useReviewCounts.ts`, `useReceivedReviews.ts`, `useFeedbackLink.ts`              | Requests and state                                                                                                                                                                                                                                                                                                                                     |
@@ -366,7 +366,7 @@ The report email's subject is `Report feedback: {id}`, and its body is empty.
 | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Every state in both tables shows its copy | `test/shared-review/{form,written,received}.test.ts`, in both languages                                                                                            |
 | A draft survives every failed save        | `form.test.ts`: 401, 404, 409, 412, 422, 429, 500 and a network failure                                                                                            |
-| The switch follows its table              | `test/editor/publish-reviews.test.ts`                                                                                                                              |
+| The switch follows its table              | `test/editor/publish-feedback-switch.test.ts`                                                                                                                      |
 | Labels follow edits, hides and deletions  | `test/shared-review/anchors.test.ts`                                                                                                                               |
 | Sign-in returns to the review page        | `test/return-path.test.ts`                                                                                                                                         |
 | Layout holds                              | Display assertions at 320, 360, 390, 768 and 1440 px, light and dark: no overflow, target sizes, bar rows, eight rail tools, a 1,000-character word, stacked marks |

@@ -69,10 +69,13 @@ func LibrarySource(name string) *Source {
 	if runes := []rune(cleaned); len(runes) > maxNoteRunes {
 		cleaned = strings.TrimSpace(string(runes[:maxNoteRunes]))
 	}
+	if cleaned == "" {
+		return nil
+	}
 	return &Source{Kind: KindLibraryProject, Note: cleaned}
 }
 
-func breaksNote(r rune) bool { return unicode.IsControl(r) || unicode.In(r, unicode.Zl, unicode.Zp) }
+func breaksNote(r rune) bool { return unicode.In(r, unicode.Cc, unicode.Cf, unicode.Zl, unicode.Zp) }
 
 func holdsAddress(value string) bool {
 	lower := strings.ToLower(value)

@@ -1,8 +1,12 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
+import '../../document/fields.dart';
 import '../../l10n/generated/messages.dart';
+import 'app_state.dart';
 import 'colors.dart';
+import 'held_inputs.dart';
 
 class FieldBlock extends StatelessWidget {
   const FieldBlock({
@@ -75,8 +79,12 @@ class CommitField extends StatefulWidget {
   const CommitField({
     required this.label,
     required this.value,
-    required this.onCommit,
+    this.onCommit,
     this.onChanged,
+    this.check,
+    this.normalize,
+    this.holdAs,
+    this.isCorrected = true,
     this.hint,
     this.placeholder,
     this.error,
@@ -97,8 +105,12 @@ class CommitField extends StatefulWidget {
 
   final String label;
   final String value;
-  final ValueChanged<String> onCommit;
+  final bool Function(String value)? onCommit;
   final ValueChanged<String>? onChanged;
+  final String? Function(String value)? check;
+  final String Function(String value)? normalize;
+  final String? holdAs;
+  final bool isCorrected;
   final String? hint;
   final String? placeholder;
   final String? error;
@@ -120,18 +132,28 @@ class CommitField extends StatefulWidget {
 }
 
 class _CommitFieldState extends State<CommitField> {
+  late final HeldInputs? _held = context.read<AppState?>()?.held;
   late final TextEditingController _text = TextEditingController(
-    text: widget.value,
+    text: _held?.read<String>(widget.holdAs) ?? widget.value,
   );
   FocusNode? _own;
   late String _committed = widget.value;
   late final AppLifecycleListener _lifecycle;
+  bool _isRefused = false;
+  bool _isFull = false;
+  bool _isLeaving = false;
 
   FocusNode get _focus => widget.focusNode ?? (_own ??= FocusNode());
+
+  bool get _isTooLong {
+    final limit = widget.maxLength;
+    return limit != null && codePoints(_text.text.trim()) > limit;
+  }
 
   @override
   void initState() {
     super.initState();
+    _isRefused = _text.text != widget.value;
     _focus.addListener(_focusChanged);
     _lifecycle = AppLifecycleListener(onInactive: _commit);
   }
@@ -139,31 +161,83 @@ class _CommitFieldState extends State<CommitField> {
   @override
   void didUpdateWidget(CommitField old) {
     super.didUpdateWidget(old);
-    if (!_focus.hasFocus && widget.value != _text.text) {
-      _text.text = widget.value;
-    }
-    if (!_focus.hasFocus) _committed = widget.value;
+    if (_focus.hasFocus) return;
+    final isReplaced =
+        widget.onCommit == null &&
+        widget.value != old.value &&
+        widget.value != _value;
+    if (_isRefused && !isReplaced) return;
+    _isRefused = false;
+    if (widget.value != _text.text) _text.text = widget.value;
+    _committed = widget.value;
   }
 
   void _focusChanged() {
     if (_focus.hasFocus) {
-      _committed = widget.value;
+      if (!_isRefused) _committed = widget.value;
     } else {
       _commit();
     }
   }
 
+  String get _value => widget.normalize?.call(_text.text) ?? _text.text;
+
   void _commit() {
-    final value = _text.text;
-    if (value == _committed) return;
-    _committed = value;
-    widget.onCommit(value);
+    final value = _value;
+    if (value == _committed && !_isRefused) {
+      _held?.release(widget.holdAs);
+      return _show(value);
+    }
+    final isValid = !_isTooLong && widget.check?.call(value) == null;
+    final isTaken = isValid && (widget.onCommit?.call(value) ?? true);
+    _isFull = isValid && !isTaken;
+    _isRefused = !isTaken;
+    if (isTaken) {
+      _committed = value;
+      _held?.release(widget.holdAs);
+      if (widget.onCommit == null && value != _text.text) {
+        widget.onChanged?.call(value);
+      }
+      _show(value);
+    } else {
+      _held?.hold(widget.holdAs, _text.text);
+    }
+    if (!_isLeaving) setState(() {});
+  }
+
+  void _show(String value) {
+    if (_isLeaving || _focus.hasFocus || value == _text.text) return;
+    _text.text = value;
+  }
+
+  void _typed(String value) {
+    setState(() {
+      if (widget.check?.call(_value) == null) _isRefused = false;
+      _isFull = false;
+    });
+    widget.onChanged?.call(value);
+  }
+
+  String? _problem(Messages messages) {
+    final limit = widget.maxLength;
+    if (limit != null && _isTooLong) {
+      return messages.projectsErrorsTooLong(limit);
+    }
+    if (_isFull) return messages.resumeJournalFull;
+    return _isRefused ? widget.check?.call(_value) : null;
   }
 
   @override
   void deactivate() {
+    _isLeaving = true;
     _commit();
     super.deactivate();
+  }
+
+  @override
+  void activate() {
+    super.activate();
+    _isLeaving = false;
   }
 
   @override
@@ -178,7 +252,8 @@ class _CommitFieldState extends State<CommitField> {
   @override
   Widget build(BuildContext context) {
     final messages = Messages.of(context);
-    final hasEdge = widget.error != null || widget.isMarked;
+    final error = _problem(messages) ?? widget.error;
+    final hasEdge = error != null || widget.isMarked;
     final edge = OutlineInputBorder(
       borderRadius: BorderRadius.circular(10),
       borderSide: BorderSide(color: context.colors.error, width: 2),
@@ -187,7 +262,7 @@ class _CommitFieldState extends State<CommitField> {
     return FieldBlock(
       label: widget.label,
       hint: widget.hint,
-      error: widget.error,
+      error: error,
       child: Semantics(
         label: widget.isRequired
             ? '${widget.label}, ${messages.commonRequired}'
@@ -206,11 +281,12 @@ class _CommitFieldState extends State<CommitField> {
           textCapitalization: widget.capitalization,
           maxLines: widget.maxLines,
           minLines: widget.minLines,
-          autocorrect: widget.keyboardType != TextInputType.url,
+          autocorrect:
+              widget.isCorrected && widget.keyboardType != TextInputType.url,
           inputFormatters: widget.formatters,
           style: context.text.bodyLarge,
           scrollPadding: const EdgeInsets.all(48),
-          onChanged: widget.onChanged,
+          onChanged: _typed,
           onSubmitted: isLong ? null : (_) => _commit(),
           decoration: InputDecoration(
             hintText: widget.placeholder,

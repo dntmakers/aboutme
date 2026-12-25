@@ -43,17 +43,11 @@ bool canShowItem(ProposalItem item) {
   final type = item.sectionType ?? '';
   final sides = [item.current, item.proposed];
   return switch (item.kind) {
-    'entryField' =>
-      item.field == 'isHidden' ||
-          item.field == 'projectId' ||
-          _fieldOf(type, item.field) != null,
+    'entryField' => sides.every((side) => _value(type, item.field, side)),
     'entry' => sides.every((side) => side == null || _entry(type, side)),
     'section' => sides.every((side) => side == null || _section(side)),
     'details' => sides.every(
-      (side) =>
-          side == null ||
-          asList(side)
-              .every((row) => _contactFields.containsAll(asJson(row).keys)),
+      (side) => side == null || side is List && side.every(_contact),
     ),
     _ => true,
   };
@@ -64,22 +58,54 @@ EntryField? _fieldOf(String type, String? path) =>
 
 FieldKind? fieldKindOf(String type, String? path) => _fieldOf(type, path)?.kind;
 
-bool _entry(String type, Object side) => asJson(side).keys.every(
-  (key) =>
-      key == 'id' ||
-      key == 'isHidden' ||
-      key == 'projectId' ||
-      _fieldOf(type, key) != null,
-);
+bool _value(String type, String? path, Object? value) {
+  final kind = fieldKindOf(type, path);
+  return switch (path) {
+    'isHidden' => value is bool?,
+    'id' || 'projectId' => value is String?,
+    _ => switch (kind) {
+      null => false,
+      _ when value == null => true,
+      FieldKind.text || FieldKind.link || FieldKind.richText => value is String,
+      FieldKind.level => value is int,
+      FieldKind.yearMonth => _yearMonth(value),
+      FieldKind.dateRange => _dateRange(value),
+    },
+  };
+}
 
-bool _section(Object side) {
-  final section = asJson(side);
-  final type = section['sectionType'] as String? ?? '';
-  final icon = section['iconKey'];
-  return section.keys.every(_sectionFields.contains) &&
+bool _yearMonth(Object? value) =>
+    value is Json && value['y'] is int && value['m'] is int?;
+
+bool _dateRange(Object? value) =>
+    value is Json &&
+    _yearMonth(value['start']) &&
+    (value['end'] == null || _yearMonth(value['end'])) &&
+    value['present'] is bool?;
+
+bool _contact(Object? row) =>
+    row is Json &&
+    _contactFields.containsAll(row.keys) &&
+    row['type'] is String &&
+    row['isHidden'] is bool? &&
+    const ['value', 'label', 'display'].every((key) => row[key] is String?);
+
+bool _entry(String type, Object? side) =>
+    side is Json &&
+    side.entries.every((field) => _value(type, field.key, field.value));
+
+bool _section(Object? side) {
+  if (side is! Json) return false;
+  final type = side['sectionType'];
+  final icon = side['iconKey'];
+  final entries = side['entries'];
+  return side.keys.every(_sectionFields.contains) &&
+      type is String &&
       entryFields.containsKey(type) &&
+      side['displayName'] is String? &&
       (icon == null || icon == builtInSectionIcon(type)) &&
-      asList(section['entries']).every((entry) => _entry(type, entry!));
+      entries is List &&
+      entries.every((entry) => _entry(type, entry));
 }
 
 String partSectionName(Messages messages, ProposalItem item) =>

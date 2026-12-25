@@ -26,10 +26,9 @@ class DeleteAccountScreen extends StatefulWidget {
 }
 
 class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
-  int _kept = 0;
+  KeptWork _kept = const KeptWork();
   String _typed = '';
   bool _isBusy = false;
-  bool _isConfirmed = false;
   String? _error;
 
   @override
@@ -39,7 +38,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
   }
 
   Future<void> _count() async {
-    final kept = await context.read<AppState>().keptCount();
+    final kept = await context.read<AppState>().keptWork();
     if (mounted) setState(() => _kept = kept);
   }
 
@@ -50,21 +49,15 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
     final router = GoRouter.of(context);
     setState(() {
       _isBusy = true;
-      _isConfirmed = false;
       _error = null;
     });
-    final outcome = await accounts.deleteAccount();
+    final outcome = await sendConfirmed(context, accounts.deleteAccount);
+    if (outcome == null) {
+      if (mounted) setState(() => _isBusy = false);
+      return;
+    }
     if (outcome case Failed(:final failure)) {
       if (!mounted) return;
-      if (failure.kind == FailureKind.reauthRequired) {
-        final isConfirmed = await showReauth(context);
-        if (!mounted) return;
-        setState(() {
-          _isBusy = false;
-          _isConfirmed = isConfirmed;
-        });
-        return;
-      }
       setState(() {
         _isBusy = false;
         _error = switch (failure.kind) {
@@ -94,7 +87,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
         Text(messages.privacyDeleteDescription, style: context.text.bodyLarge),
         const SizedBox(height: 12),
         Text(messages.privacyDeletionDisclosure, style: context.text.bodyLarge),
-        if (_kept > 0) ...[
+        if (!_kept.isEmpty) ...[
           const SizedBox(height: 12),
           StatusBanner(title: messages.deleteAccountUnsent),
         ],
@@ -105,15 +98,12 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
           isEnabled: !_isBusy,
           isLast: true,
           capitalization: TextCapitalization.characters,
+          keyboardType: TextInputType.visiblePassword,
+          isCorrected: false,
           onChanged: (value) => setState(() => _typed = value),
-          onCommit: (_) {},
         ),
-        if (_isConfirmed) ...[
-          StatusBanner(title: messages.reauthDone, kind: BannerKind.success),
-          const SizedBox(height: 16),
-        ],
         if (_error case final String error) ...[
-          StatusBanner(title: error, kind: BannerKind.error, isAssertive: true),
+          StatusBanner(title: error, kind: BannerKind.error),
           const SizedBox(height: 16),
         ],
         AppButton(
@@ -122,6 +112,9 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
           isBusy: _isBusy,
           needsConnection: true,
           isOffline: context.watch<AppState>().isOffline,
+          disabledReason: _typed.trim() == _typedWord
+              ? null
+              : messages.privacyDeleteConfirmInput,
           onPressed: _isBusy || _typed.trim() != _typedWord
               ? null
               : () => unawaited(_delete()),

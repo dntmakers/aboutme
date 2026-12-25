@@ -28,20 +28,26 @@ the discarded pair ends the session by presenting its refresh token. Its access
 token stops at once; a superseded pair's keeps its own short life.
 
 The server therefore keeps the refresh digest of every pair until its session
-row is deleted. A retired token always names its session and ends it, however
-long ago it was replaced; the [threats page](mobile-auth-threats.md#attackers)
-sets this rule. The access digest goes when it can open nothing: at once for a
+ends. A retired token always names its live session and ends it, however long
+ago it was replaced; the [threats page](mobile-auth-threats.md#attackers) sets
+this rule. Once a session is revoked or past its absolute end, its pairs prove
+nothing more, because an unknown token gets the same answer, and the daily sweep
+deletes them. The access digest goes when it can open nothing: at once for a
 discarded pair, at the first refresh after its expiry for a superseded one.
 
 Each refresh adds one row. The app refreshes in the last minute of an access
 token, so at most about 9,260 times in 90 days. A session holds at most 10,000
-pairs, and the refresh after that ends it. Reuse is checked before the limit per
-session, so a flood of refreshes cannot delay it.
+pairs, and the refresh after that ends it. A pair names the one it replaces
+without a foreign key, whose action would run once for each deleted pair when an
+account goes. Reuse is checked before the limit per session, so a flood of
+refreshes cannot delay it.
 
-The refresh locks the user, then the session, so two refreshes serialize. A
-first use of the successor can race a repeat of the old token, and the pair's
-row lock decides: if the use commits first, the repeat is reuse and ends the
-session; if the repeat commits first, the use answers `401`.
+The refresh locks the user, the session, then the pairs, and reads the clock
+after the last lock, so two refreshes serialize and one that waited past the
+session's end changes nothing. A first use of the successor can race a repeat of
+the old token, and the pair's row lock decides: if the use commits first, the
+repeat is reuse and ends the session; if the repeat commits first, the use
+answers `401`.
 
 The app follows four rules so that an honest client never looks like a thief:
 one refresh runs at a time; a new pair is written to the keystore before either

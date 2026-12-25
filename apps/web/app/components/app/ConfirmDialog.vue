@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
+import HeldWorkNotice from './HeldWorkNotice.vue';
 import StatusBanner from './StatusBanner.vue';
 
 const props = withDefaults(
@@ -123,7 +124,13 @@ function onEscape(event: Event): void {
         <AlertDialogDescription v-if="description !== undefined">
           {{ description }}
         </AlertDialogDescription>
-        <slot name="header-actions" />
+        <div
+          v-if="$slots['header-actions']"
+          class="flex justify-center sm:justify-start"
+        >
+          <slot name="header-actions" />
+        </div>
+        <HeldWorkNotice />
       </AlertDialogHeader>
       <StatusBanner
         v-if="error !== undefined"
@@ -146,6 +153,7 @@ function onEscape(event: Event): void {
       <AlertDialogFooter>
         <Button
           ref="cancelButton"
+          class="pointer-coarse:h-11"
           :data-action="cancelAction"
           :disabled="busy"
           type="button"
@@ -156,6 +164,7 @@ function onEscape(event: Event): void {
         </Button>
         <Button
           ref="confirmButton"
+          class="pointer-coarse:h-11"
           :data-action="confirmAction"
           :disabled="!canConfirm"
           type="button"

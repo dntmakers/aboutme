@@ -94,6 +94,23 @@ describe('EditorRegionTabs', () => {
     wrapper.unmount();
   });
 
+  it('shows the waiting count on Edit only while Preview is open',
+    async () => {
+      const wrapper = mount(EditorRegionTabs, {
+        props: { modelValue: 'preview', waiting: 12 },
+      });
+      const edit = wrapper.get('[data-action="show-editor"]');
+      const badge = edit.get('[data-tab-waiting]');
+      expect(badge.text()).toBe('9+');
+      expect(badge.attributes('aria-hidden')).toBe('true');
+      expect(edit.get('.sr-only').text())
+        .toBe(', 12 changes waiting for your review');
+      await wrapper.setProps({ modelValue: 'editor' });
+      expect(wrapper.find('[data-tab-waiting]').exists()).toBe(false);
+      await wrapper.setProps({ modelValue: 'preview', waiting: 0 });
+      expect(wrapper.find('[data-tab-waiting]').exists()).toBe(false);
+    });
+
   it('follows the site locale', async () => {
     setSiteLocale('vi');
     const wrapper = mount(EditorRegionTabs, {

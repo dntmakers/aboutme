@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue';
 import ConfirmDialog from '../app/ConfirmDialog.vue';
+import HeldWorkNotice from '../app/HeldWorkNotice.vue';
 import EmptyState from '../app/EmptyState.vue';
 import LoadingState from '../app/LoadingState.vue';
 import StatusBanner from '../app/StatusBanner.vue';
@@ -574,6 +575,7 @@ function formatTimestamp(value: string): string {
         <DialogHeader>
           <DialogTitle>{{ revealTitle }}</DialogTitle>
           <DialogDescription>{{ copy.revealDescription }}</DialogDescription>
+          <HeldWorkNotice />
         </DialogHeader>
         <ol
           v-if="revealedCodes"

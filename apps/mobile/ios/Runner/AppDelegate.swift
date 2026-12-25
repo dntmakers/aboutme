@@ -3,6 +3,8 @@ import UIKit
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
+  private var saving: FileSave?
+
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
@@ -18,10 +20,27 @@ import UIKit
     FlutterMethodChannel(
       name: "vn.aboutme.app/platform",
       binaryMessenger: registrar.messenger()
-    ).setMethodCallHandler { call, result in
+    ).setMethodCallHandler { [weak self] call, result in
       switch call.method {
       case "systemVersion":
         result(UIDevice.current.systemVersion)
+      case "saveFile":
+        guard let self, let path = (call.arguments as? [String: Any])?["path"] as? String,
+          let screen = registrar.viewController
+        else {
+          result(FlutterError(code: "unavailable", message: nil, details: nil))
+          return
+        }
+        guard self.saving == nil else {
+          result(FlutterError(code: "busy", message: nil, details: nil))
+          return
+        }
+        let saving = FileSave { isSaved in
+          self.saving = nil
+          result(isSaved)
+        }
+        self.saving = saving
+        saving.start(URL(fileURLWithPath: path), over: screen)
       default:
         result(FlutterMethodNotImplemented)
       }
@@ -42,5 +61,29 @@ import UIKit
       values.isExcludedFromBackup = true
       try? directory.setResourceValues(values)
     }
+  }
+}
+
+private final class FileSave: NSObject, UIDocumentPickerDelegate {
+  private let finish: (Bool) -> Void
+
+  init(finish: @escaping (Bool) -> Void) {
+    self.finish = finish
+  }
+
+  func start(_ file: URL, over screen: UIViewController) {
+    let picker = UIDocumentPickerViewController(forExporting: [file], asCopy: true)
+    picker.delegate = self
+    var top = screen
+    while let next = top.presentedViewController { top = next }
+    top.present(picker, animated: true)
+  }
+
+  func documentPicker(_ picker: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+    finish(!urls.isEmpty)
+  }
+
+  func documentPickerWasCancelled(_ picker: UIDocumentPickerViewController) {
+    finish(false)
   }
 }

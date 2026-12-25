@@ -133,7 +133,10 @@ func (x *proposalIndex) present(key proposal.Key, value json.RawMessage) (json.R
 	case proposal.KindPhotoCrop:
 		return cropOf(value), nil
 	case proposal.KindStructure:
-		columns, _ := read[schema.Sections](value)
+		columns, ok := read[schema.Sections](value)
+		if !ok {
+			return nil, nil
+		}
 		return json.Marshal(proposalStructureJSON{Main: x.sectionRefs(columns.Main), Sidebar: x.sectionRefs(columns.Sidebar)})
 	case proposal.KindEntryOrder:
 		ids, ok := read[[]string](value)

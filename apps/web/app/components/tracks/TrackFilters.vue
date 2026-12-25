@@ -40,14 +40,18 @@ const sheetOpen = ref(false);
 const openButton = ref<{ $el?: HTMLElement } | null>(null);
 const wide = useMediaQuery('(width >= 1024px)');
 let timer: ReturnType<typeof setTimeout> | undefined;
+let composing = false;
+let sent = props.filters.q ?? '';
 
 watch(wide, (isWide) => {
   if (isWide) sheetOpen.value = false;
 });
-watch(() => props.filters.q, (next) => {
-  if ((next ?? '') !== search.value.trim()) search.value = next ?? '';
+watch(() => props.filters.q ?? '', (next) => {
+  if (next === sent || composing || timer !== undefined) return;
+  sent = next;
+  search.value = next;
 });
-onBeforeUnmount(() => clearTimeout(timer));
+onBeforeUnmount(stopTimer);
 
 const technologyOptions = computed(() => {
   const chosen = props.filters.technology;
@@ -72,20 +76,46 @@ const chips = computed(() => {
   ];
 });
 
+function stopTimer(): void {
+  clearTimeout(timer);
+  timer = undefined;
+}
+
+function send(filters: TrackFilterValues): void {
+  stopTimer();
+  sent = search.value.trim();
+  emit('change', { ...filters, q: sent === '' ? undefined : sent });
+}
+
 function set(key: TrackFilterKey, value: string | undefined): void {
-  emit('change', { ...props.filters, [key]: value === '' ? undefined : value });
+  send({ ...props.filters, [key]: value === '' ? undefined : value });
 }
 
 function commit(): void {
-  clearTimeout(timer);
-  const q = search.value.trim();
-  if (q !== (props.filters.q ?? '')) set('q', q);
+  stopTimer();
+  if (search.value.trim() !== (props.filters.q ?? '')) send(props.filters);
+}
+
+function commitLater(): void {
+  stopTimer();
+  if (!composing) timer = setTimeout(commit, SEARCH_DELAY_MS);
 }
 
 function onSearch(value: string | number): void {
   search.value = String(value);
-  clearTimeout(timer);
-  timer = setTimeout(commit, SEARCH_DELAY_MS);
+  commitLater();
+}
+
+function onComposition(active: boolean): void {
+  composing = active;
+  commitLater();
+}
+
+function clearSearch(): void {
+  stopTimer();
+  composing = false;
+  sent = '';
+  search.value = '';
 }
 
 function selected(event: Event): string {
@@ -93,13 +123,15 @@ function selected(event: Event): string {
 }
 
 function clearSheet(): void {
-  emit('change', { q: props.filters.q });
+  send({});
 }
 
 function remove(key: string, last: boolean): void {
   set(key as TrackFilterKey, undefined);
   if (last) void nextTick(() => openButton.value?.$el?.focus());
 }
+
+defineExpose({ clearSearch });
 </script>
 
 <template>
@@ -120,7 +152,7 @@ function remove(key: string, last: boolean): void {
         <span class="sr-only">{{ copy.technologyFilter }}</span>
         <NativeSelect
           :model-value="filters.technology ?? ''"
-          class="max-w-36"
+          class="field-sizing-content max-w-44 truncate xl:max-w-64"
           data-testid="tracks-technology"
           @change="set('technology', selected($event))"
         >
@@ -140,7 +172,7 @@ function remove(key: string, last: boolean): void {
         <span class="sr-only">{{ copy.projectFilter }}</span>
         <NativeSelect
           :model-value="filters.projectId ?? ''"
-          class="max-w-36"
+          class="field-sizing-content max-w-44 truncate xl:max-w-64"
           data-testid="tracks-project"
           @change="set('projectId', selected($event))"
         >
@@ -172,10 +204,12 @@ function remove(key: string, last: boolean): void {
           :model-value="search"
           :placeholder="copy.search"
           autocomplete="off"
-          class="pl-9 pointer-coarse:h-11"
+          class="pr-2 pl-9 max-lg:h-11 pointer-coarse:h-11"
           data-testid="tracks-search"
           enterkeyhint="search"
           type="search"
+          @compositionend="onComposition(false)"
+          @compositionstart="onComposition(true)"
           @update:model-value="onSearch"
         />
       </form>
@@ -185,7 +219,7 @@ function remove(key: string, last: boolean): void {
           :aria-label="chips.length > 0
             ? controls.filtersActive(chips.length)
             : undefined"
-          class="h-11 lg:hidden"
+          class="h-11 px-3.5 has-[>svg]:px-3.5 lg:hidden"
           data-action="tracks-filters-open"
           type="button"
           variant="outline"
@@ -220,7 +254,9 @@ function remove(key: string, last: boolean): void {
       status=""
       @clear="clearSheet"
     >
-      <div class="grid gap-4">
+      <div
+        class="grid gap-4 [&_[data-slot=native-select-wrapper]]:w-full"
+      >
         <TrackKindControl
           :all-label="copy.allKinds"
           :kinds="copy.kinds"

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:aboutme/api/client_info.dart';
 import 'package:aboutme/api/transport.dart';
 import 'package:aboutme/document/resume.dart';
+import 'package:aboutme/repositories/account_lease.dart';
 import 'package:aboutme/repositories/project_repository.dart';
 import 'package:aboutme/repositories/proposal_repository.dart';
 import 'package:aboutme/repositories/realtime.dart';
@@ -22,13 +23,11 @@ class _Tokens implements TokenSource {
   final String _token;
 
   @override
-  Future<String?> accessToken() async => _token;
+  Future<SessionToken?> accessToken() async =>
+      SessionToken(value: _token, sessionId: 'one');
 
   @override
-  Future<String?> tokenAfterRefusal(String refused) async => null;
-
-  @override
-  Future<void> tokenRefused(String token) async {}
+  Future<SessionToken?> tokenAfterRefusal(SessionToken refused) async => null;
 }
 
 class TestRepositories {
@@ -45,11 +44,11 @@ class TestRepositories {
     projects = ProjectRepository(
       transport: transport,
       storage: storage,
-      account: () => accountId,
+      scope: scope,
       resumes: resumes,
       runtime: clock,
     );
-    proposals = ProposalRepository(transport, resumes, projects);
+    proposals = ProposalRepository(transport, resumes, projects, scope);
     realtime = Realtime(
       transport: transport,
       resumes: resumes,
@@ -59,6 +58,7 @@ class TestRepositories {
   }
 
   final Directory root = Directory.systemTemp.createTempSync('aboutme-repo');
+  final AccountScope scope = AccountScope()..open(accountId);
   final FakeServer server = FakeServer();
   final FakeRuntime clock = FakeRuntime();
   late final AppStorage storage = AppStorage(
@@ -85,7 +85,7 @@ class TestRepositories {
   ResumeRepository newResumes() => ResumeRepository(
     transport: transport,
     storage: storage,
-    account: () => accountId,
+    scope: scope,
     runtime: clock,
   );
 

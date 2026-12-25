@@ -148,8 +148,11 @@ func TestProposalDecisionBodyIsBounded(t *testing.T) {
 			if (err == nil) != tc.ok {
 				t.Fatalf("decode = %v, want ok %t", err, tc.ok)
 			}
-			if tc.ok && len(input.Value.(proposalDecisionInput).Changes) == 0 {
-				t.Fatal("decoded no decision")
+			if !tc.ok {
+				return
+			}
+			if decision, held := input.Value.(proposalDecisionInput); !held || len(decision.Changes) == 0 {
+				t.Fatalf("decoded %+v, want a decision", input.Value)
 			}
 		})
 	}

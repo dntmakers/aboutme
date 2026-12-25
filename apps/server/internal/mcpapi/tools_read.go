@@ -139,7 +139,7 @@ func stripAgentOnlyFields(data map[string]any) {
 	delete(data, "showcase")
 	delete(data, "reviewEnabled")
 	delete(data, "pendingChangeCount")
-	delete(data, "reviewsEnabled")
+	delete(data, "feedbackEnabled")
 }
 
 func responseMutation(body []byte) (mutationOutput, error) {

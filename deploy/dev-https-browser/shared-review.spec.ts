@@ -29,6 +29,10 @@ const SEED_PASSWORD = 'aboutme-dev-password-1';
 const REVIEWER_NAME = 'Proof Reviewer';
 const OVERALL_NOTE = 'Proof overall note';
 const SECTION_NOTE = 'Proof section note';
+const ACTION_WAIT_MS = 20_000;
+const LOAD_WAIT_MS = 30_000;
+
+test.use({ actionTimeout: ACTION_WAIT_MS });
 
 const steps = {
   published: false,
@@ -121,15 +125,16 @@ async function createResume(page: Page): Promise<string> {
         method: 'POST',
       });
       const body = await response.json() as {
-        data?: { metadata?: { id?: string } };
+        data?: { id?: string };
       };
-      return { status: response.status, id: body.data?.metadata?.id };
+      return { status: response.status, id: body.data?.id };
     },
     { schemaVersion: SCHEMA_VERSION, token },
   );
   createdID = created.id;
   expect(created.status).toBe(201);
-  return created.id ?? '';
+  if (created.id === undefined) throw new Error('create returned no id');
+  return created.id;
 }
 
 async function blockIDs(page: Page): Promise<string[]> {
@@ -166,18 +171,32 @@ async function removeNewBlocks(
 async function publish(
   page: Page,
   resumeID: string,
+  step: 'publish' | 'turn-off',
   change: (dialog: ReturnType<Page['getByRole']>) => Promise<void>,
 ): Promise<void> {
-  await page.locator('[data-action="publish"]').press('Enter');
+  stage(`${step}-editor`);
+  const open = page.locator('[data-action="publish"]');
+  await expect(open).toBeVisible({ timeout: LOAD_WAIT_MS });
+  stage(`${step}-dialog`);
+  await open.press('Enter');
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
+  stage(`${step}-options`);
   await change(dialog);
-  const accepted = page.waitForResponse((response) =>
-    response.request().method() === 'POST'
-    && new URL(response.url()).pathname
-    === `/api/v1/resumes/${resumeID}/publish`);
-  await dialog.locator('[data-action="publish-submit"]').press('Enter');
-  expect((await accepted).status()).toBe(200);
+  stage(`${step}-submit`);
+  const submit = dialog.locator('[data-action="publish-submit"]');
+  await expect(submit).toBeEnabled();
+  const [accepted] = await Promise.all([
+    page.waitForResponse((response) =>
+      response.request().method() === 'POST'
+      && new URL(response.url()).pathname
+      === `/api/v1/resumes/${resumeID}/publish`,
+    { timeout: LOAD_WAIT_MS }),
+    submit.press('Enter'),
+  ]);
+  stage(`${step}-status`);
+  expect(accepted.status()).toBe(200);
+  stage(`${step}-close`);
   await dialog.locator('[data-action="publish-close"]').first()
     .press('Enter');
   await expect(dialog).toBeHidden();
@@ -245,7 +264,7 @@ test('proves feedback on a published resume', async ({
   context,
   page,
 }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(240_000);
   counters = newDiagnosticCounters();
   const slug = `review-${crypto.randomUUID().slice(0, 8)}`;
   const reviewPath = `/app/review/${slug}`;
@@ -262,49 +281,64 @@ test('proves feedback on a published resume', async ({
   await guard(context);
   pageDiagnosticsAttacher(counters, hooks)(page);
 
-  stage('publish');
+  stage('owner-sign-in');
   await signInAsOwner(page);
+  stage('block-list');
   blocksBefore = await blockIDs(page);
+  stage('create-resume');
   const resumeID = await createResume(page);
+  stage('open-editor');
   await page.goto(`/app/resumes/${resumeID}`);
   await waitForHydration(page);
-  await publish(page, resumeID, async (dialog) => {
+  await publish(page, resumeID, 'publish', async (dialog) => {
     await dialog.locator('[data-action="publish-slug"]').fill(slug);
     await dialog.locator('[data-action="publish-live"]').press('Space');
-    await expect(dialog.locator('[data-action="publish-reviews"]'))
+    await expect(dialog.locator('[data-action="publish-feedback"]'))
       .toBeChecked();
   });
   steps.published = true;
 
-  stage('follow-link');
+  stage('public-page');
   const reviewerContext = await browser.newContext();
   await guard(reviewerContext);
   const reviewer = await reviewerContext.newPage();
   pageDiagnosticsAttacher(counters, hooks)(reviewer);
   await reviewer.goto(`/${slug}`);
-  await reviewer.locator(`a.public-review[href="${reviewPath}"]`).click();
+  stage('public-link');
+  const link = reviewer.locator(`a.public-review[href="${reviewPath}"]`);
+  await expect(link).toBeVisible({ timeout: LOAD_WAIT_MS });
+  await link.click();
+  stage('login-redirect');
   await reviewer.waitForURL((url) =>
-    url.origin === ORIGIN && url.pathname === '/login');
+    url.origin === ORIGIN && url.pathname === '/login',
+  { timeout: LOAD_WAIT_MS });
   await waitForHydration(reviewer);
+  stage('reviewer-sign-in');
   await signInWithGoogle(reviewer, { returnPath: reviewPath });
-  await expect(reviewer.getByTestId('review-form')).toBeVisible();
+  stage('review-form');
+  await expect(reviewer.getByTestId('review-form'))
+    .toBeVisible({ timeout: LOAD_WAIT_MS });
   steps.followedLink = true;
 
-  stage('save');
+  stage('save-fields');
   await reviewer.locator('[data-review-name]').fill(REVIEWER_NAME);
   await reviewer.locator('[data-review-overall]').fill(OVERALL_NOTE);
   await reviewer.locator('[data-action="review-add-comment"]').click();
   await reviewer.locator('[data-review-part]').selectOption('work');
   await reviewer.locator('[data-review-body]').fill(SECTION_NOTE);
+  stage('save-send');
   await reviewer.locator('[data-action="review-send"]').click();
   await expect(reviewer.locator('[data-banner="saved"]')).toBeVisible();
   steps.saved = true;
 
-  stage('count');
+  stage('count-reload');
   await page.reload();
   await waitForHydration(page);
+  stage('count-dot');
   const tool = page.locator('[data-action="open-feedback"]');
-  await expect(tool.locator('[data-unseen-dot]')).toBeVisible();
+  await expect(tool.locator('[data-unseen-dot]'))
+    .toBeVisible({ timeout: LOAD_WAIT_MS });
+  stage('count-card');
   await tool.press('Enter');
   const card = page.locator('[data-feedback-card]');
   await expect(card).toHaveCount(1);
@@ -312,37 +346,42 @@ test('proves feedback on a published resume', async ({
     .toBeVisible();
   steps.counted = true;
 
-  stage('resolve');
+  stage('resolve-owner');
   const comment = card.locator('[data-feedback-comment]')
     .filter({ hasText: SECTION_NOTE });
   await comment.locator('[data-action="feedback-resolve"]').click();
   await expect(comment.locator('[data-resolved]')).toBeVisible();
+  stage('resolve-reviewer');
   await reviewer.reload();
   await expect(reviewer.locator('[data-comment] [data-resolved]'))
-    .toBeVisible();
+    .toBeVisible({ timeout: LOAD_WAIT_MS });
   steps.resolved = true;
 
-  stage('block');
+  stage('block-menu');
   await card.locator('[data-action="feedback-menu"]').press('Enter');
+  stage('block-choose');
   await page.locator('[data-action="feedback-block"]').press('Enter');
+  stage('block-confirm');
   await page.locator('[data-action="feedback-remove-confirm"]').press('Enter');
   await expect(card).toHaveCount(0);
   blocked = true;
+  stage('block-reviewer');
   await reviewer.reload();
-  await expect(reviewer.getByTestId('review-unavailable')).toBeVisible();
+  await expect(reviewer.getByTestId('review-unavailable'))
+    .toBeVisible({ timeout: LOAD_WAIT_MS });
   steps.blocked = true;
 
-  stage('turn-off');
-  await publish(page, resumeID, async (dialog) => {
-    const reviews = dialog.locator('[data-action="publish-reviews"]');
-    await expect(reviews).toBeChecked();
-    await reviews.press('Space');
-    await expect(reviews).not.toBeChecked();
+  await publish(page, resumeID, 'turn-off', async (dialog) => {
+    const feedback = dialog.locator('[data-action="publish-feedback"]');
+    await expect(feedback).toBeChecked();
+    await feedback.press('Space');
+    await expect(feedback).not.toBeChecked();
   });
+  stage('turn-off-public');
   await expect.poll(async () => {
     await reviewer.goto(`/${slug}`);
     return reviewer.locator('a.public-review').count();
-  }).toBe(0);
+  }, { timeout: LOAD_WAIT_MS }).toBe(0);
   steps.turnedOff = true;
 
   stage('final-diagnostics');

@@ -549,7 +549,7 @@ class PublishErrorErrorDetails {
 }
 
 class PublishResumeRequest {
-  const PublishResumeRequest({this.slug, required this.live, required this.downloadEnabled, required this.seoGeoEnabled, this.publicTitle, this.faviconEmoji, this.signInToView, this.showcaseEnabled, this.showcaseRole, this.reviewEnabled, this.reviewsEnabled});
+  const PublishResumeRequest({this.slug, required this.live, required this.downloadEnabled, required this.seoGeoEnabled, this.publicTitle, this.faviconEmoji, this.signInToView, this.showcaseEnabled, this.showcaseRole, this.reviewEnabled, this.feedbackEnabled});
 
   factory PublishResumeRequest.fromJson(Object? json) {
     final map = asObject(json, 'PublishResumeRequest');
@@ -564,7 +564,7 @@ class PublishResumeRequest {
       showcaseEnabled: map.containsKey('showcaseEnabled') ? asBool(map['showcaseEnabled'], 'PublishResumeRequest.showcaseEnabled') : null,
       showcaseRole: map.containsKey('showcaseRole') ? asString(map['showcaseRole'], 'PublishResumeRequest.showcaseRole') : null,
       reviewEnabled: map.containsKey('reviewEnabled') ? asBool(map['reviewEnabled'], 'PublishResumeRequest.reviewEnabled') : null,
-      reviewsEnabled: map.containsKey('reviewsEnabled') ? asBool(map['reviewsEnabled'], 'PublishResumeRequest.reviewsEnabled') : null,
+      feedbackEnabled: map.containsKey('feedbackEnabled') ? asBool(map['feedbackEnabled'], 'PublishResumeRequest.feedbackEnabled') : null,
     );
   }
 
@@ -578,7 +578,7 @@ class PublishResumeRequest {
   final bool? showcaseEnabled;
   final String? showcaseRole;
   final bool? reviewEnabled;
-  final bool? reviewsEnabled;
+  final bool? feedbackEnabled;
 
   Map<String, Object?> toJson() => {
     'slug': ?slug,
@@ -591,7 +591,7 @@ class PublishResumeRequest {
     'showcaseEnabled': ?showcaseEnabled,
     'showcaseRole': ?showcaseRole,
     'reviewEnabled': ?reviewEnabled,
-    'reviewsEnabled': ?reviewsEnabled,
+    'feedbackEnabled': ?feedbackEnabled,
   };
 }
 
@@ -697,7 +697,7 @@ enum ReorderColumnStructureCommandColumn {
 }
 
 class Resume implements ResumeSummary {
-  const Resume({required this.id, required this.title, required this.lng, required this.revision, required this.live, required this.slug, required this.downloadEnabled, required this.seoGeoEnabled, required this.publicTitle, required this.faviconEmoji, required this.signInToView, required this.reviewEnabled, required this.showcase, required this.reviewsEnabled, required this.schemaVersion, required this.createdAt, required this.updatedAt, required this.document});
+  const Resume({required this.id, required this.title, required this.lng, required this.revision, required this.live, required this.slug, required this.downloadEnabled, required this.seoGeoEnabled, required this.publicTitle, required this.faviconEmoji, required this.signInToView, required this.reviewEnabled, required this.showcase, required this.feedbackEnabled, required this.schemaVersion, required this.createdAt, required this.updatedAt, required this.document});
 
   factory Resume.fromJson(Object? json) {
     final map = asObject(json, 'Resume');
@@ -715,7 +715,7 @@ class Resume implements ResumeSummary {
       signInToView: asBool(map['signInToView'], 'Resume.signInToView'),
       reviewEnabled: asBool(map['reviewEnabled'], 'Resume.reviewEnabled'),
       showcase: map['showcase'] == null ? null : ResumeShowcase.fromJson(map['showcase']),
-      reviewsEnabled: map['reviewsEnabled'] == null ? null : asBool(map['reviewsEnabled'], 'Resume.reviewsEnabled'),
+      feedbackEnabled: map['feedbackEnabled'] == null ? null : asBool(map['feedbackEnabled'], 'Resume.feedbackEnabled'),
       schemaVersion: asInt(map['schemaVersion'], 'Resume.schemaVersion'),
       createdAt: asString(map['createdAt'], 'Resume.createdAt'),
       updatedAt: asString(map['updatedAt'], 'Resume.updatedAt'),
@@ -750,7 +750,7 @@ class Resume implements ResumeSummary {
   @override
   final ResumeShowcase? showcase;
   @override
-  final bool? reviewsEnabled;
+  final bool? feedbackEnabled;
   @override
   final int schemaVersion;
   @override
@@ -774,7 +774,7 @@ class Resume implements ResumeSummary {
     'signInToView': signInToView,
     'reviewEnabled': reviewEnabled,
     'showcase': showcase?.toJson(),
-    'reviewsEnabled': reviewsEnabled,
+    'feedbackEnabled': feedbackEnabled,
     'schemaVersion': schemaVersion,
     'createdAt': createdAt,
     'updatedAt': updatedAt,
@@ -942,7 +942,7 @@ enum ResumeCheckpointSummaryCause {
 }
 
 class ResumeListItem implements ResumeSummary {
-  const ResumeListItem({required this.id, required this.title, required this.lng, required this.revision, required this.live, required this.slug, required this.downloadEnabled, required this.seoGeoEnabled, required this.publicTitle, required this.faviconEmoji, required this.signInToView, required this.reviewEnabled, required this.showcase, required this.reviewsEnabled, required this.schemaVersion, required this.createdAt, required this.updatedAt, required this.pendingChangeCount});
+  const ResumeListItem({required this.id, required this.title, required this.lng, required this.revision, required this.live, required this.slug, required this.downloadEnabled, required this.seoGeoEnabled, required this.publicTitle, required this.faviconEmoji, required this.signInToView, required this.reviewEnabled, required this.showcase, required this.feedbackEnabled, required this.schemaVersion, required this.createdAt, required this.updatedAt, required this.pendingChangeCount});
 
   factory ResumeListItem.fromJson(Object? json) {
     final map = asObject(json, 'ResumeListItem');
@@ -960,7 +960,7 @@ class ResumeListItem implements ResumeSummary {
       signInToView: asBool(map['signInToView'], 'ResumeListItem.signInToView'),
       reviewEnabled: asBool(map['reviewEnabled'], 'ResumeListItem.reviewEnabled'),
       showcase: map['showcase'] == null ? null : ResumeShowcase.fromJson(map['showcase']),
-      reviewsEnabled: map['reviewsEnabled'] == null ? null : asBool(map['reviewsEnabled'], 'ResumeListItem.reviewsEnabled'),
+      feedbackEnabled: map['feedbackEnabled'] == null ? null : asBool(map['feedbackEnabled'], 'ResumeListItem.feedbackEnabled'),
       schemaVersion: asInt(map['schemaVersion'], 'ResumeListItem.schemaVersion'),
       createdAt: asString(map['createdAt'], 'ResumeListItem.createdAt'),
       updatedAt: asString(map['updatedAt'], 'ResumeListItem.updatedAt'),
@@ -995,7 +995,7 @@ class ResumeListItem implements ResumeSummary {
   @override
   final ResumeShowcase? showcase;
   @override
-  final bool? reviewsEnabled;
+  final bool? feedbackEnabled;
   @override
   final int schemaVersion;
   @override
@@ -1019,7 +1019,7 @@ class ResumeListItem implements ResumeSummary {
     'signInToView': signInToView,
     'reviewEnabled': reviewEnabled,
     'showcase': showcase?.toJson(),
-    'reviewsEnabled': reviewsEnabled,
+    'feedbackEnabled': feedbackEnabled,
     'schemaVersion': schemaVersion,
     'createdAt': createdAt,
     'updatedAt': updatedAt,
@@ -1287,7 +1287,7 @@ enum ResumeShowcaseState {
 }
 
 class ResumeSummary {
-  const ResumeSummary({required this.id, required this.title, required this.lng, required this.revision, required this.live, required this.slug, required this.downloadEnabled, required this.seoGeoEnabled, required this.publicTitle, required this.faviconEmoji, required this.signInToView, required this.reviewEnabled, required this.showcase, required this.reviewsEnabled, required this.schemaVersion, required this.createdAt, required this.updatedAt});
+  const ResumeSummary({required this.id, required this.title, required this.lng, required this.revision, required this.live, required this.slug, required this.downloadEnabled, required this.seoGeoEnabled, required this.publicTitle, required this.faviconEmoji, required this.signInToView, required this.reviewEnabled, required this.showcase, required this.feedbackEnabled, required this.schemaVersion, required this.createdAt, required this.updatedAt});
 
   factory ResumeSummary.fromJson(Object? json) {
     final map = asObject(json, 'ResumeSummary');
@@ -1305,7 +1305,7 @@ class ResumeSummary {
       signInToView: asBool(map['signInToView'], 'ResumeSummary.signInToView'),
       reviewEnabled: asBool(map['reviewEnabled'], 'ResumeSummary.reviewEnabled'),
       showcase: map['showcase'] == null ? null : ResumeShowcase.fromJson(map['showcase']),
-      reviewsEnabled: map['reviewsEnabled'] == null ? null : asBool(map['reviewsEnabled'], 'ResumeSummary.reviewsEnabled'),
+      feedbackEnabled: map['feedbackEnabled'] == null ? null : asBool(map['feedbackEnabled'], 'ResumeSummary.feedbackEnabled'),
       schemaVersion: asInt(map['schemaVersion'], 'ResumeSummary.schemaVersion'),
       createdAt: asString(map['createdAt'], 'ResumeSummary.createdAt'),
       updatedAt: asString(map['updatedAt'], 'ResumeSummary.updatedAt'),
@@ -1325,7 +1325,7 @@ class ResumeSummary {
   final bool signInToView;
   final bool reviewEnabled;
   final ResumeShowcase? showcase;
-  final bool? reviewsEnabled;
+  final bool? feedbackEnabled;
   final int schemaVersion;
   final String createdAt;
   final String updatedAt;
@@ -1344,7 +1344,7 @@ class ResumeSummary {
     'signInToView': signInToView,
     'reviewEnabled': reviewEnabled,
     'showcase': showcase?.toJson(),
-    'reviewsEnabled': reviewsEnabled,
+    'feedbackEnabled': feedbackEnabled,
     'schemaVersion': schemaVersion,
     'createdAt': createdAt,
     'updatedAt': updatedAt,

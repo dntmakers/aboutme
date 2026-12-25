@@ -108,6 +108,11 @@ const SUCCESS: Record<string, Success[]> = {
       mediaTypes: ["application/json"],
       headers: ["ETag", "X-Resume-Schema-Version"],
     },
+    {
+      status: "304",
+      mediaTypes: [],
+      headers: ["ETag", "X-Resume-Schema-Version"],
+    },
   ],
   updateResumeMetadata: [
     {
@@ -537,6 +542,9 @@ describe("resume surface", () => {
       } else {
         expect(refs, `${id} (${method} ${path})`).toContain(wanted);
       }
+      if (id === "getResume") {
+        expect(refs).toContain("#/components/parameters/IfNoneMatch");
+      }
     }
   });
 
@@ -695,6 +703,9 @@ describe("resume surface", () => {
       } else {
         expect(refs, `${id} (${method} ${path})`).toContain(wanted);
       }
+      if (id === "getResume") {
+        expect(refs).toContain("#/components/parameters/IfNoneMatch");
+      }
     }
   });
 
@@ -837,7 +848,7 @@ describe("Phase 5A publish and public wire contract", () => {
       "showcaseEnabled",
       "showcaseRole",
       "reviewEnabled",
-      "reviewsEnabled",
+      "feedbackEnabled",
     ]);
     expect(request.properties.reviewEnabled.type).toBe("boolean");
     // The page settings are optional strings: omitted keeps them, and a null
@@ -855,8 +866,8 @@ describe("Phase 5A publish and public wire contract", () => {
     expect(request.properties.showcaseRole.type).toBe("string");
     expect(request.required).not.toContain("showcaseEnabled");
     expect(request.required).not.toContain("showcaseRole");
-    expect(request.properties.reviewsEnabled.type).toBe("boolean");
-    expect(request.required).not.toContain("reviewsEnabled");
+    expect(request.properties.feedbackEnabled.type).toBe("boolean");
+    expect(request.required).not.toContain("feedbackEnabled");
     expect(request.properties.slug).toMatchObject({
       type: "string",
       minLength: 1,
@@ -907,7 +918,7 @@ describe("Phase 5A publish and public wire contract", () => {
       "downloadEnabled",
       "document",
       "projectLinks",
-      "reviewsOpen",
+      "feedbackOpen",
     ]);
     for (const ownerOnly of [
       "id",

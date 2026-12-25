@@ -1,7 +1,7 @@
 -- +goose Up
 SET LOCAL lock_timeout = '5s';
 
-ALTER TABLE resumes ADD COLUMN reviews_enabled boolean;
+ALTER TABLE resumes ADD COLUMN feedback_enabled boolean;
 
 CREATE TABLE resume_reviews (
     id uuid PRIMARY KEY DEFAULT uuidv7(),
@@ -90,4 +90,4 @@ DROP TABLE review_removals;
 DROP TABLE review_blocks;
 DROP TABLE resume_review_comments;
 DROP TABLE resume_reviews;
-ALTER TABLE resumes DROP COLUMN reviews_enabled;
+ALTER TABLE resumes DROP COLUMN feedback_enabled;

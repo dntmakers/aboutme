@@ -101,94 +101,122 @@ class _PhotoCropScreenState extends State<PhotoCropScreen> {
               : () => Navigator.of(context).pop((crop: crop)),
         ),
       ],
-      children: [
-        MutedText(messages.photoCropHintTouch),
-        const SizedBox(height: 16),
-        if (image != null && crop != null)
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final width = constraints.maxWidth;
-              final height = width * image.height / image.width;
-              return GestureDetector(
-                onScaleStart: (_) => _startZoom = _zoom,
-                onScaleUpdate: (details) {
-                  if (details.pointerCount > 1) {
-                    _zoomTo(_startZoom * details.scale);
-                  }
-                  _move(
-                    details.focalPointDelta.dx / width,
-                    details.focalPointDelta.dy / height,
-                  );
-                },
-                child: SizedBox(
-                  width: width,
-                  height: height,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      Image.memory(widget.bytes, fit: BoxFit.fill),
-                      CustomPaint(
-                        painter: _FramePainter(crop, context.brand.overlay),
-                      ),
-                    ],
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final picture = image == null || crop == null
+              ? const SizedBox.expand()
+              : Center(
+                  child: AspectRatio(
+                    aspectRatio: image.width / image.height,
+                    child: _picture(crop),
                   ),
-                ),
-              );
-            },
-          ),
-        const SizedBox(height: 16),
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            NamedIconButton(
-              icon: Icons.arrow_upward,
-              name: messages.photoNudgeUp,
-              onPressed: () => _move(0, -_nudge),
-            ),
-            NamedIconButton(
-              icon: Icons.arrow_downward,
-              name: messages.photoNudgeDown,
-              onPressed: () => _move(0, _nudge),
-            ),
-            NamedIconButton(
-              icon: Icons.arrow_back,
-              name: messages.photoNudgeLeft,
-              onPressed: () => _move(-_nudge, 0),
-            ),
-            NamedIconButton(
-              icon: Icons.arrow_forward,
-              name: messages.photoNudgeRight,
-              onPressed: () => _move(_nudge, 0),
-            ),
-            NamedIconButton(
-              icon: Icons.zoom_out,
-              name: messages.editorZoomOut,
-              onPressed: _zoom <= minCropZoom
-                  ? null
-                  : () => _zoomTo(_zoom - _zoomStep),
-            ),
-            NamedIconButton(
-              icon: Icons.zoom_in,
-              name: messages.editorZoomIn,
-              onPressed: _zoom >= maxCropZoom
-                  ? null
-                  : () => _zoomTo(_zoom + _zoomStep),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        AppButton(
-          label: messages.controlsClearCrop,
-          kind: ButtonKind.outline,
-          onPressed: widget.crop == null
-              ? null
-              : () => Navigator.of(context).pop((crop: null)),
-        ),
-      ],
+                );
+          final controls = SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: _controls(messages),
+          );
+          final room = constraints.biggest;
+          return room.width > room.height
+              ? Row(
+                  children: [
+                    Expanded(child: picture),
+                    SizedBox(width: 280, child: controls),
+                  ],
+                )
+              : Column(
+                  children: [
+                    Expanded(child: picture),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxHeight: room.height * 0.6),
+                      child: controls,
+                    ),
+                  ],
+                );
+        },
+      ),
     );
   }
+
+  Widget _picture(PhotoCrop crop) => LayoutBuilder(
+    builder: (context, constraints) {
+      final size = constraints.biggest;
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onScaleStart: (_) => _startZoom = _zoom,
+        onScaleUpdate: (details) {
+          if (details.pointerCount > 1) _zoomTo(_startZoom * details.scale);
+          _move(
+            details.focalPointDelta.dx / size.width,
+            details.focalPointDelta.dy / size.height,
+          );
+        },
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.memory(widget.bytes, fit: BoxFit.fill),
+            CustomPaint(painter: _FramePainter(crop, context.brand.overlay)),
+          ],
+        ),
+      );
+    },
+  );
+
+  Widget _controls(Messages messages) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      MutedText(messages.photoCropHintTouch),
+      const SizedBox(height: 8),
+      Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          NamedIconButton(
+            icon: Icons.arrow_upward,
+            name: messages.photoNudgeUp,
+            onPressed: () => _move(0, -_nudge),
+          ),
+          NamedIconButton(
+            icon: Icons.arrow_downward,
+            name: messages.photoNudgeDown,
+            onPressed: () => _move(0, _nudge),
+          ),
+          NamedIconButton(
+            icon: Icons.arrow_back,
+            name: messages.photoNudgeLeft,
+            onPressed: () => _move(-_nudge, 0),
+          ),
+          NamedIconButton(
+            icon: Icons.arrow_forward,
+            name: messages.photoNudgeRight,
+            onPressed: () => _move(_nudge, 0),
+          ),
+          NamedIconButton(
+            icon: Icons.zoom_out,
+            name: messages.editorZoomOut,
+            onPressed: _zoom <= minCropZoom
+                ? null
+                : () => _zoomTo(_zoom - _zoomStep),
+          ),
+          NamedIconButton(
+            icon: Icons.zoom_in,
+            name: messages.editorZoomIn,
+            onPressed: _zoom >= maxCropZoom
+                ? null
+                : () => _zoomTo(_zoom + _zoomStep),
+          ),
+        ],
+      ),
+      const SizedBox(height: 8),
+      AppButton(
+        label: messages.controlsClearCrop,
+        kind: ButtonKind.outline,
+        onPressed: widget.crop == null
+            ? null
+            : () => Navigator.of(context).pop((crop: null)),
+      ),
+    ],
+  );
 }
 
 class _FramePainter extends CustomPainter {

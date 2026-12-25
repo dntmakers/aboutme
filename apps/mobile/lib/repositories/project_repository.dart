@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import '../api/operation.dart';
 import '../api/request.dart';
@@ -11,6 +12,8 @@ import '../editing/journal.dart';
 import '../editing/project_queue.dart';
 import '../editing/runtime.dart';
 import '../storage/app_storage.dart';
+import '../storage/keyed_files.dart';
+import 'account_lease.dart';
 import 'api_caller.dart';
 import 'held_requests.dart';
 import 'journal_files.dart';
@@ -18,28 +21,32 @@ import 'observable.dart';
 import 'outcome.dart';
 import 'project_gateway.dart';
 import 'resume_repository.dart';
+import 'unreadable_journals.dart';
+import 'unsent_text.dart';
 
 const String _listKey = 'projects';
+const Failure _accountLeft = Failure(FailureKind.sessionLost);
 
 class ProjectRepository extends Observable {
   ProjectRepository({
     required ApiTransport transport,
     required AppStorage storage,
-    required String? Function() account,
+    required AccountScope scope,
     required this._resumes,
     this._runtime = const SystemRuntime(),
-  }) : _caller = ApiCaller(transport),
+  }) : _caller = ApiCaller(transport, scope),
        _storage = storage,
-       _account = account,
-       _journals = FileJournalStore(storage.projectJournals) {
-    _gateway = ApiProjectGateway(transport, account, (project, resumeIds) {
+       _scope = scope,
+       _journals = FileJournalStore(storage.projectJournals),
+       unreadable = UnreadableJournals(storage.projectJournals) {
+    _gateway = ApiProjectGateway(transport, scope, (project, resumeIds) {
       unawaited(_resumes.refreshChanged(resumeIds));
     });
   }
 
   final ApiCaller _caller;
   final AppStorage _storage;
-  final String? Function() _account;
+  final AccountScope _scope;
   final ResumeRepository _resumes;
   final EditorRuntime _runtime;
   final JournalStore _journals;
@@ -48,7 +55,8 @@ class ProjectRepository extends Observable {
   final Map<String, ProjectQueue> _queues = {};
   final Map<String, void Function()> _watchers = {};
   final Set<String> _screens = {};
-  final Set<String> _unreadable = {};
+  final UnreadableJournals unreadable;
+  Future<bool> _restored = Future.value(true);
 
   List<LibraryProject>? _projects;
 
@@ -64,41 +72,73 @@ class ProjectRepository extends Observable {
   LibraryProject? find(String projectId) =>
       projects?.where((project) => project.id == projectId).firstOrNull;
 
-  bool takeUnreadable(String projectId) => _unreadable.remove(projectId);
+  String get allUnsentText => [
+    for (final queue in unsent)
+      unsentProjectText(queue.current.name, queue.unsent),
+  ].join('\n\n');
+
+  Future<void> dismissUnreadable(String projectId) async {
+    await unreadable.dismiss(projectId);
+    notify();
+  }
+
+  Future<Set<String>> keptIds() async => {
+    for (final queue in unsent) queue.accepted.id,
+    ...await _storage.projectJournals.keys(),
+  };
 
   Iterable<ProjectQueue> get unsent =>
       _queues.values.where((queue) => queue.hasWork);
 
-  Future<void> restore(String accountId) async {
-    for (final file in await _storage.projectJournals.readAll()) {
-      if (_queues.containsKey(file.key)) continue;
-      try {
-        _adoptQueue(
-          ProjectQueue.restored(
-            file.contents ?? '',
-            accountId: accountId,
-            gateway: _gateway,
-            journal: _journals,
-            runtime: _runtime,
-          ),
-        ).start();
-      } on Object {
-        await _storage.projectJournals.setAside(file.key);
-        _unreadable.add(file.key);
+  Future<void> restore() => _restored = _restore(_scope.current);
+
+  Future<bool> _restore(AccountLease? lease) async {
+    if (lease == null) return false;
+    try {
+      await unreadable.restore();
+      for (final file in await _storage.projectJournals.readAll()) {
+        if (!lease.isOpen) return false;
+        await _restoreJournal(file, lease);
       }
+    } on FileSystemException {
+      return false;
     }
+    if (!lease.isOpen) return false;
     notify();
+    return true;
+  }
+
+  Future<void> _restoreJournal(StoredFile file, AccountLease lease) async {
+    final ProjectQueue queue;
+    try {
+      queue = ProjectQueue.restored(
+        file.contents ?? '',
+        accountId: lease.accountId,
+        gateway: _gateway,
+        journal: _journals,
+        runtime: _runtime,
+      );
+      if (queue.accepted.id != file.key) {
+        throw const JsonShapeException('journal names another project');
+      }
+    } on OtherAccountJournal {
+      return _storage.projectJournals.remove(file.key);
+    } on Object {
+      return unreadable.setAside(file);
+    }
+    _adoptQueue(queue).start();
   }
 
   Future<Outcome<void>> load() async {
-    if (_projects == null) await _loadCached();
-    final outcome = await _caller.data(
+    final lease = _scope.current;
+    if (_projects == null) await _loadCached(lease);
+    final outcome = (await _caller.data(
       const ApiRequest(ApiOperation.listProjects),
       (data) => [
         for (final item in asList(data['projects'], 'projects'))
           LibraryProject(asJson(item)),
       ],
-    );
+    )).within(lease);
     return outcome.map((projects) {
       for (final project in projects) {
         _queues[project.id]?.adopt(project);
@@ -108,25 +148,30 @@ class ProjectRepository extends Observable {
   }
 
   Future<Outcome<ProjectQueue>> open(String projectId) async {
+    final lease = _scope.current;
+    final isRestored = await _restored;
+    if (!lease.holds) return const Failed(_accountLeft);
+    if (!isRestored) return const Failed(Failure(FailureKind.unexpected));
+    if (_projects == null) await _loadCached(lease);
+    if (!lease.holds) return const Failed(_accountLeft);
     final known = _queues[projectId];
     if (known != null) {
       unawaited(known.refresh());
       return Done(known);
     }
-    if (_projects == null) await _loadCached();
     final listed = find(projectId);
     if (listed != null) {
-      final queue = _adoptQueue(_newQueue(listed));
+      final queue = _adoptQueue(_newQueue(listed, lease!));
       unawaited(queue.refresh());
       return Done(queue);
     }
-    final outcome = await _caller.data(
+    final outcome = (await _caller.data(
       ApiRequest(ApiOperation.getProject, path: {'id': projectId}),
       LibraryProject.new,
-    );
+    )).within(lease);
     return outcome.map((project) {
       _put(project);
-      return _adoptQueue(_newQueue(project));
+      return _adoptQueue(_newQueue(project, lease!));
     });
   }
 
@@ -153,7 +198,8 @@ class ProjectRepository extends Observable {
     final queue = _queues[projectId];
     final revision = queue?.accepted.revision ?? find(projectId)?.revision;
     if (revision == null) return const Failed(Failure(FailureKind.notFound));
-    final outcome = await _requests.send(
+    final lease = _scope.current;
+    final outcome = (await _requests.send(
       'delete:$projectId',
       build: (key) => ApiRequest(
         ApiOperation.deleteProject,
@@ -163,7 +209,7 @@ class ProjectRepository extends Observable {
         timeout: writeTimeout,
       ),
       dispatch: (request) => _caller.data(request, changedResumesOf),
-    );
+    )).within(lease);
     switch (outcome) {
       case Done(:final value):
         await _remove(projectId);
@@ -183,6 +229,7 @@ class ProjectRepository extends Observable {
     String projectId,
     Json Function(LibraryProject accepted) change,
   ) async {
+    final lease = _scope.current;
     final queue = _queues[projectId];
     if (queue == null) return const Failed(Failure(FailureKind.notFound));
     if (!await queue.settle()) {
@@ -192,7 +239,7 @@ class ProjectRepository extends Observable {
     }
     final accepted = queue.accepted;
     final body = {'slug': accepted.slug, ...change(accepted)};
-    final outcome = await _requests.send(
+    final outcome = (await _requests.send(
       'replace:$projectId',
       intent: '${accepted.revision}:${jsonEncode(body)}',
       build: (key) => ApiRequest.json(
@@ -209,7 +256,7 @@ class ProjectRepository extends Observable {
           resumes: changedResumesOf(data),
         ),
       ),
-    );
+    )).within(lease);
     switch (outcome) {
       case Done(:final value):
         queue.adopt(value.project);
@@ -255,12 +302,13 @@ class ProjectRepository extends Observable {
     await Future.wait([for (final queue in queues) queue.stop()]);
     _projects = null;
     _requests.clear();
-    _unreadable.clear();
+    unreadable.clear();
     notify();
   }
 
   Future<Outcome<LibraryProject>> _create(Json body) async {
-    final outcome = await _requests.send(
+    final lease = _scope.current;
+    final outcome = (await _requests.send(
       'create',
       intent: jsonEncode(body),
       build: (key) => ApiRequest.json(
@@ -269,7 +317,7 @@ class ProjectRepository extends Observable {
         idempotencyKey: key,
       ),
       dispatch: (request) => _caller.data(request, LibraryProject.new),
-    );
+    )).within(lease);
     if (outcome case Done(:final value)) _put(value);
     return outcome;
   }
@@ -280,13 +328,14 @@ class ProjectRepository extends Observable {
     if (latest is Map<String, Object?>) adopt(LibraryProject(latest));
   }
 
-  ProjectQueue _newQueue(LibraryProject project) => ProjectQueue(
-    accepted: project,
-    accountId: _account() ?? '',
-    gateway: _gateway,
-    journal: _journals,
-    runtime: _runtime,
-  );
+  ProjectQueue _newQueue(LibraryProject project, AccountLease lease) =>
+      ProjectQueue(
+        accepted: project,
+        accountId: lease.accountId,
+        gateway: _gateway,
+        journal: _journals,
+        runtime: _runtime,
+      );
 
   ProjectQueue _adoptQueue(ProjectQueue queue) {
     final id = queue.accepted.id;
@@ -328,12 +377,14 @@ class ProjectRepository extends Observable {
   }
 
   Future<void> _remove(String projectId) async {
+    final lease = _scope.current;
     final queue = _queues[projectId];
     if (queue != null) {
       _drop(projectId);
       await queue.stop();
     }
     await _storage.projectJournals.remove(projectId);
+    if (!lease.holds) return;
     final list = _projects;
     if (list != null) {
       _set([
@@ -354,9 +405,12 @@ class ProjectRepository extends Observable {
   }
 
   void _set(List<LibraryProject> projects) {
+    final account = _scope.current?.accountId;
+    if (account == null) return;
     _projects = projects;
     unawaited(
       _storage.cache.write(
+        account,
         _listKey,
         jsonEncode([for (final project in projects) project.json]),
       ),
@@ -364,9 +418,10 @@ class ProjectRepository extends Observable {
     notify();
   }
 
-  Future<void> _loadCached() async {
-    final stored = await _storage.cache.read(_listKey);
-    if (stored == null || _projects != null) return;
+  Future<void> _loadCached(AccountLease? lease) async {
+    if (lease == null) return;
+    final stored = await _storage.cache.read(lease.accountId, _listKey);
+    if (!lease.isOpen || stored == null || _projects != null) return;
     try {
       _projects = [
         for (final item in asList(jsonDecode(stored)))

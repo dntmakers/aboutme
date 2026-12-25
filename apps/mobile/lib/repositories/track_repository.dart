@@ -1,11 +1,11 @@
 import 'dart:async';
-
 import 'dart:convert';
 
 import '../api/operation.dart';
 import '../api/request.dart';
 import '../api/transport.dart';
 import '../document/revision.dart';
+import 'account_lease.dart';
 import 'api_caller.dart';
 import 'held_requests.dart';
 import 'observable.dart';
@@ -14,49 +14,11 @@ import 'track.dart';
 
 const int _pageSize = 50;
 
-const OperationTable trackOperations = OperationTable({
-  'listTrackEntries': OperationShape(
-    id: 'listTrackEntries',
-    method: 'GET',
-    path: '/tracks',
-    needsSession: true,
-    successStatuses: [200],
-  ),
-  'createTrackEntry': OperationShape(
-    id: 'createTrackEntry',
-    method: 'POST',
-    path: '/tracks',
-    needsSession: true,
-    successStatuses: [201],
-    requestMediaType: 'application/json',
-  ),
-  'getTrackEntry': OperationShape(
-    id: 'getTrackEntry',
-    method: 'GET',
-    path: '/tracks/{id}',
-    needsSession: true,
-    successStatuses: [200],
-  ),
-  'replaceTrackEntry': OperationShape(
-    id: 'replaceTrackEntry',
-    method: 'PUT',
-    path: '/tracks/{id}',
-    needsSession: true,
-    successStatuses: [200],
-    requestMediaType: 'application/json',
-  ),
-  'deleteTrackEntry': OperationShape(
-    id: 'deleteTrackEntry',
-    method: 'DELETE',
-    path: '/tracks/{id}',
-    needsSession: true,
-    successStatuses: [200],
-  ),
-});
-
 class TrackRepository extends Observable {
-  TrackRepository(ApiTransport transport) : _caller = ApiCaller(transport);
+  TrackRepository(ApiTransport transport, this._scope)
+    : _caller = ApiCaller(transport, _scope);
 
+  final AccountScope _scope;
   final ApiCaller _caller;
   final HeldRequests _requests = HeldRequests();
   List<TrackEntry>? _entries;
@@ -102,10 +64,15 @@ class TrackRepository extends Observable {
     TrackEntry.fromJson,
   );
 
-  Future<Outcome<TrackEntry>> create(TrackContent content) async {
+  Future<Outcome<TrackEntry>> create(
+    TrackContent content, {
+    String? key,
+  }) async {
     final body = content.toJson();
-    final outcome = await _requests.send(
+    final lease = _scope.current;
+    final outcome = (await _requests.send(
       'create',
+      key: key,
       intent: jsonEncode(body),
       build: (key) => ApiRequest.json(
         ApiOperation.createTrackEntry,
@@ -113,7 +80,7 @@ class TrackRepository extends Observable {
         idempotencyKey: key,
       ),
       dispatch: (request) => _caller.data(request, TrackEntry.fromJson),
-    );
+    )).within(lease);
     if (outcome case Done(:final value)) {
       _total += 1;
       _put(value);
@@ -123,11 +90,14 @@ class TrackRepository extends Observable {
 
   Future<Outcome<TrackEntry>> replace(
     TrackEntry entry,
-    TrackContent content,
-  ) async {
+    TrackContent content, {
+    String? key,
+  }) async {
     final body = content.toJson();
-    final outcome = await _requests.send(
+    final lease = _scope.current;
+    final outcome = (await _requests.send(
       'replace:${entry.id}',
+      key: key,
       intent: '${entry.revision}:${jsonEncode(body)}',
       build: (key) => ApiRequest.json(
         ApiOperation.replaceTrackEntry,
@@ -137,7 +107,7 @@ class TrackRepository extends Observable {
         idempotencyKey: key,
       ),
       dispatch: (request) => _caller.data(request, TrackEntry.fromJson),
-    );
+    )).within(lease);
     switch (outcome) {
       case Done(:final value):
         _put(value);
@@ -148,7 +118,8 @@ class TrackRepository extends Observable {
   }
 
   Future<Outcome<void>> delete(TrackEntry entry) async {
-    final outcome = await _requests.send(
+    final lease = _scope.current;
+    final outcome = (await _requests.send(
       'delete:${entry.id}',
       intent: entry.revision,
       build: (key) => ApiRequest(
@@ -159,7 +130,7 @@ class TrackRepository extends Observable {
         timeout: writeTimeout,
       ),
       dispatch: _caller.done,
-    );
+    )).within(lease);
     switch (outcome) {
       case Done():
         forget(entry.id);

@@ -47,7 +47,7 @@ class Capabilities {
 
 class CapabilityRepository extends Observable {
   CapabilityRepository(ApiTransport transport)
-    : _caller = ApiCaller(transport),
+    : _caller = ApiCaller.public(transport),
       _info = transport.info;
 
   final ApiCaller _caller;

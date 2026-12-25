@@ -221,6 +221,13 @@ class _AddToProjectScreenState extends State<AddToProjectScreen> {
       title: messages.tracksAddToProject,
       leading: const CloseLeading(),
       canPop: !_isBusy,
+      result: _error == null
+          ? null
+          : StatusBanner(
+              title: _error!,
+              kind: BannerKind.error,
+              onClose: () => setState(() => _error = null),
+            ),
       bottom: AppButton(
         label: messages.trackAddAction,
         isBusy: _isBusy,
@@ -230,10 +237,6 @@ class _AddToProjectScreenState extends State<AddToProjectScreen> {
         onPressed: _isBusy || isUnsent ? null : () => unawaited(_add()),
       ),
       children: [
-        if (_error case final String error) ...[
-          StatusBanner(title: error, kind: BannerKind.error, isAssertive: true),
-          const SizedBox(height: 16),
-        ],
         PickerField(
           label: messages.trackProject,
           value: project == null ? '' : projectName(messages, project),

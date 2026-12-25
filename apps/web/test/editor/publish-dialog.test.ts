@@ -6,6 +6,9 @@ import { computed, nextTick, ref, type Ref } from 'vue';
 import PublishDialog from '../../app/components/editor/PublishDialog.vue';
 import PublishResult from '../../app/components/editor/PublishResult.vue';
 import { publishCopy } from '../../app/i18n/publish';
+import {
+  holdsUnsavedWork,
+} from '../../app/composables/useUnsavedNavigationGuard';
 import type {
   ResumeEditorActions,
 } from '../../app/composables/useResumeEditor';
@@ -99,6 +102,28 @@ function dialog(): DOMWrapper<Element> {
 }
 
 describe('PublishDialog', () => {
+  it('says what keeps and loses the typed fields after a switch', async () => {
+    useState('aboutme-account-pin').value = 'ada';
+    useState('aboutme-account-seen').value = 'bob';
+    const record = editorRecord({ live: true, slug: 'ada-lovelace' });
+
+    const harness = await mountDialog(record, actionsFor(record).actions);
+
+    expect(harness.get('[data-testid="held-work-notice"]').text())
+      .toContain('discards your unsaved changes');
+    clearNuxtState(['aboutme-account-pin', 'aboutme-account-seen']);
+  });
+
+  it('reports typed publish fields as held work', async () => {
+    const record = editorRecord({ live: true, slug: 'ada-lovelace' });
+    const harness = await mountDialog(record, actionsFor(record).actions);
+    expect(holdsUnsavedWork()).toBe(false);
+
+    await harness.get('[data-action="publish-slug"]').setValue('ada-next');
+
+    expect(holdsUnsavedWork()).toBe(true);
+  });
+
   it.each([
     ['en', { kind: 'unknown', reason: 'transport' },
       'We could not confirm publication.'],
@@ -531,7 +556,7 @@ describe('PublishDialog', () => {
       live: true,
       downloadEnabled: true,
       seoGeoEnabled: true,
-      reviewsEnabled: true,
+      feedbackEnabled: true,
     } satisfies PublishCommand);
   });
 
@@ -1548,6 +1573,18 @@ describe('PublishDialog browser tab fields', () => {
     return record;
   }
 
+  it('names a Vietnamese resume CV in the default title', async () => {
+    const record = withName(editorRecord(), 'Nguyễn Minh Khoa');
+    record.current.metadata.lng = 'vi-VN';
+    const { actions } = actionsFor(record);
+    const wrapper = await mountDialog(record, actions);
+
+    expect(wrapper.get('[data-action="publish-public-title"]')
+      .attributes('placeholder')).toBe('Nguyễn Minh Khoa — CV');
+    expect(wrapper.get('[data-testid="publish-tab-preview"]')
+      .get('[data-tab-title]').text()).toBe('Nguyễn Minh Khoa — CV');
+  });
+
   it('shows the defaults as placeholder, counter, and tab preview',
     async () => {
       const record = withName(editorRecord(), 'Ada Lovelace');
@@ -1769,6 +1806,20 @@ describe('PublishDialog browser tab fields', () => {
         : expect.not.objectContaining({ reviewEnabled: expect.anything() }));
     });
 
+    it('sends no review setting once the capability goes off', async () => {
+      changeReviewCapability.value = true;
+      const record = editorRecord({
+        live: true, slug: 'ada-lovelace', reviewEnabled: true,
+      });
+      const { actions } = actionsFor(record);
+      const wrapper = await mountDialog(record, actions);
+      await press(wrapper, reviewSwitch);
+      changeReviewCapability.value = false;
+      await press(wrapper, '[data-action="publish-submit"]');
+      const [sent] = vi.mocked(actions.publish.submit).mock.lastCall!;
+      expect(sent).not.toHaveProperty('reviewEnabled');
+    });
+
     it('keeps the stored choice when the resume goes offline', async () => {
       changeReviewCapability.value = true;
       const record = editorRecord({
@@ -1788,11 +1839,11 @@ describe('PublishDialog browser tab fields', () => {
       changeReviewCapability.value = true;
       const record = editorRecord({
         live: true, slug: 'ada-lovelace',
-        reviewEnabled: true, reviewsEnabled: false,
+        reviewEnabled: true, feedbackEnabled: false,
       });
       const { actions } = actionsFor(record);
       const wrapper = await mountDialog(record, actions);
-      const feedback = '[data-action="publish-reviews"]';
+      const feedback = '[data-action="publish-feedback"]';
       expect(wrapper.get(reviewSwitch).attributes('aria-checked'))
         .toBe('true');
       expect(wrapper.get(feedback).attributes('aria-checked')).toBe('false');
@@ -1800,7 +1851,7 @@ describe('PublishDialog browser tab fields', () => {
       await press(wrapper, feedback);
       await press(wrapper, '[data-action="publish-submit"]');
       const [first] = vi.mocked(actions.publish.submit).mock.lastCall!;
-      expect(first).toMatchObject({ reviewsEnabled: true });
+      expect(first).toMatchObject({ feedbackEnabled: true });
       expect(first).not.toHaveProperty('reviewEnabled');
 
       await press(wrapper, feedback);
@@ -1808,7 +1859,7 @@ describe('PublishDialog browser tab fields', () => {
       await press(wrapper, '[data-action="publish-submit"]');
       expect(actions.publish.submit).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          reviewEnabled: false, reviewsEnabled: false,
+          reviewEnabled: false, feedbackEnabled: false,
         }));
     });
 

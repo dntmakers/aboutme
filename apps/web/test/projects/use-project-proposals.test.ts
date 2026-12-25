@@ -69,6 +69,7 @@ async function setup(initial: ProjectProposalItem[] = [item()]) {
     authState: ref('authenticated'),
     identities: ref([]),
     refresh: vi.fn(async () => {}),
+    recheckAccount: vi.fn((): Promise<boolean> | null => null),
     mutate: vi.fn(async (_url: string, options: {
       onStatus: (status: number) => void;
     }) => options.onStatus(204)),
@@ -228,6 +229,8 @@ describe('useProjectProposals', () => {
     expect(t.state.cards.value.p1).toMatchObject({
       alert: 'network', retry: 'accept',
     });
+    expect(t.state.focusRequest.value)
+      .toEqual({ kind: 'accept', proposalId: 'p1' });
     await t.state.accept('p1');
     expect(t.state.confirmation.value).toBeNull();
     expect(t.keys()[1]).toBe(t.keys()[0]);

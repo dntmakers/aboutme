@@ -70,3 +70,60 @@ condition = "AND"
 paths = ['''apps/server/internal/viewcount/challenge_test\.go$''']
 regexTarget = "match"
 regexes = ['''^browserVectorDerivedKey\s*=\s*"10af46ffb1c0c5a2b152bc0a46f02db92ddcfff3d20793675c70f45b8861ce73"$''']
+
+[[allowlists]]
+description = """
+False positive: generic-api-key fires on the two example tokens of the native
+app session in the OpenAPI contract and in the clients generated from it. Their
+bodies are base64url encodings of the byte sequences 0..31 and 31..0. Limited to
+those exact values in those files. Verified 2026-12-25.
+"""
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = [
+  '''docs/api/openapi\.yaml$''',
+  '''apps/web/app/api/generated/openapi\.ts$''',
+  '''apps/mobile/lib/api/generated/contract_examples\.dart$''',
+]
+regexTarget = "match"
+regexes = [
+  '''amna_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8''',
+  '''amnr_HxwdHhsaGRgXFhUUExIREA8ODQwLCgkIBwYFBAMCAQA''',
+]
+
+[[allowlists]]
+description = """
+False positive: generic-api-key fires on a fixture entry UUID whose Go constant
+is named secretEntry, meaning an entry the reviewer must not see. It grants no
+access. Limited to that exact value. Verified 2026-12-25.
+"""
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''apps/server/internal/sharedreview/anchor_test\.go$''']
+regexTarget = "match"
+regexes = ['''6f0d8f5e-6d0b-4b8e-9b55-2f7c2a0c9e14''']
+
+[[allowlists]]
+description = """
+False positive: generic-api-key fires on the example claim key in the proposal
+sources design. It is the start of the SHA-256 digest of the word "test".
+Limited to that exact value. Verified 2026-12-25.
+"""
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''docs/design/proposal-sources\.md$''']
+regexTarget = "match"
+regexes = ['''9f86d081884c7d659a2feaa0c55ad015''']
+
+[[allowlists]]
+description = """
+False positive: generic-api-key fires on two TOTP key identifiers in the host
+operation test. They are derived from the fixed all-zero and all-one test keys
+and name a key without holding it. Limited to those exact values in that file.
+Verified 2026-12-25.
+"""
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''deploy/vn/tests/host-operations-test\.sh$''']
+regexTarget = "match"
+regexes = ['''tk1_t0FlWyjQnyTqF7sRwJ3dpg''', '''tk1_IGfWZJe_8w6pkQMZQQ96Bg''']

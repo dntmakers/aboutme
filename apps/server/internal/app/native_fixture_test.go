@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"fmt"
@@ -45,7 +46,7 @@ func nativeRouterConfig(t *testing.T, dsn string) config.Config {
 		"DATABASE_URL": dsn, "PUBLIC_ORIGIN": nativeRouterOrigin, "ENV": "dev",
 		"PUBLIC_RENDER_ORIGIN": "http://127.0.0.1:20030", "APP_BUILD_DIGEST": "sha256:app", "PUBLIC_RENDERER_BUILD_DIGEST": "sha256:renderer",
 		"MEDIA_BACKEND": "fs", "MEDIA_FS_DIR": t.TempDir(),
-		"PASSWORD_RATE_HMAC_KEY": testTOTPActiveKey, "TOTP_ACTIVE_KEY": testTOTPActiveKey, "VIEW_PASS_KEY": testTOTPActiveKey,
+		"PASSWORD_RATE_HMAC_KEY": base64.RawURLEncoding.EncodeToString(bytes.Repeat([]byte{1}, 32)), "TOTP_ACTIVE_KEY": testTOTPActiveKey, "VIEW_PASS_KEY": testTOTPActiveKey,
 		"AUTH_EMAIL_ACTIVE_KEY_ID": "k1", "AUTH_EMAIL_ACTIVE_KEY": testTOTPActiveKey, "AUTH_EMAIL_MODE": "smtp",
 		"SES_FROM_ADDRESS": "noreply@example.com", "SMTP_HOST": "smtp.example.com", "SMTP_PORT": "2465", "SMTP_TLS": "implicit",
 		"SMTP_USERNAME": "smtp-user", "SMTP_PASSWORD": "smtp-password-value",
@@ -129,6 +130,10 @@ func newNativeRouter(t *testing.T) *nativeRouter {
 	skillEvidence, err := NewSkillEvidence(SkillEvidenceDependencies{Pool: pool, Sessions: sessions, Resumes: resumes, Evidence: evidence})
 	must(err)
 	tracks := NewTracks(TrackDependencies{Config: cfg, Pool: pool, Sessions: sessions, Resumes: resumes})
+	reviews, err := NewSharedReviews(SharedReviewDependencies{
+		Config: cfg, Pool: pool, Projector: projector, Logger: logger, Sessions: sessions, Resumes: resumes,
+	})
+	must(err)
 	agents, err := NewAgents(ctx, cfg, pool, q, resumes, projects, skillEvidence, tracks, sessions)
 	must(err)
 	secondFactor, err := NewSecondFactor(logger, cfg, pool, evidence)
@@ -139,7 +144,7 @@ func newNativeRouter(t *testing.T) *nativeRouter {
 			Coordinator: coordinator, PingDatabase: pool.Ping, Renderer: renderer, PrintQueue: printQueue, PublicOrigin: runtime.PublicOrigin,
 		}),
 		Passwords: passwords.Service, Agents: agents, SecondFactor: secondFactor.RegisterRoutes,
-		Streams: streams, Views: views.Service, Evidence: evidence.RegisterRoutes, SkillEvidence: skillEvidence, Tracks: tracks,
+		Streams: streams, Views: views.Service, Evidence: evidence.RegisterRoutes, SkillEvidence: skillEvidence, Tracks: tracks, Reviews: reviews,
 	})
 	return &nativeRouter{handler: handler, pool: pool, q: q, sessions: sessions, hub: hub}
 }

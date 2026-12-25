@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -12,11 +14,17 @@ import 'notices.dart';
 
 const double wideLayout = 840;
 const double _mediumLayout = 600;
+const double _crampedHeight = 300;
 
 double contentWidth(double available) {
   if (available >= wideLayout - 80) return 640;
   return available >= _mediumLayout ? 560 : double.infinity;
 }
+
+double titleBarHeight(BuildContext context) => math.max(
+  56,
+  MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.5).scale(46) + 8,
+);
 
 IconData shareIcon(BuildContext context) =>
     context.read<AppState>().info.isApple
@@ -26,11 +34,27 @@ IconData shareIcon(BuildContext context) =>
 IconData moreIcon(BuildContext context) =>
     context.read<AppState>().info.isApple ? Icons.more_horiz : Icons.more_vert;
 
+String withOrigin(BuildContext context, String path) => Uri(
+  path: path,
+  queryParameters: {'from': GoRouterState.of(context).uri.path},
+).toString();
+
+String? originOf(BuildContext context) {
+  final from = GoRouterState.of(context).uri.queryParameters['from'];
+  return from != null && from.startsWith('/') && !from.startsWith('//')
+      ? from
+      : null;
+}
+
 class AppPage extends StatefulWidget {
   const AppPage({
-    required this.children,
+    this.children = const [],
+    this.body,
     this.title,
     this.titleDetail,
+    this.result,
+    this.resultId,
+    this.backTo,
     this.actions = const [],
     this.bottom,
     this.onRefresh,
@@ -44,6 +68,10 @@ class AppPage extends StatefulWidget {
   final Widget? titleDetail;
   final List<Widget> actions;
   final List<Widget> children;
+  final Widget? body;
+  final Widget? result;
+  final Object? resultId;
+  final String? backTo;
   final Widget? bottom;
   final Future<void> Function()? onRefresh;
   final Widget? leading;
@@ -55,7 +83,42 @@ class AppPage extends StatefulWidget {
 }
 
 class _AppPageState extends State<AppPage> {
+  final ScrollController _scroll = ScrollController();
   bool _isScrolled = false;
+
+  @override
+  void didUpdateWidget(AppPage old) {
+    super.didUpdateWidget(old);
+    final id = widget.resultId;
+    if (id == null || id == old.resultId) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _showTop());
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _showTop() {
+    if (!mounted || !_scroll.hasClients) return;
+    if (MediaQuery.disableAnimationsOf(context)) return _scroll.jumpTo(0);
+    unawaited(
+      _scroll.animateTo(
+        0,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+      ),
+    );
+  }
+
+  void _onPop() {
+    if (!widget.canPop) {
+      widget.onBlockedPop?.call();
+    } else if (widget.backTo case final String origin) {
+      context.go(origin);
+    }
+  }
 
   bool _onScroll(ScrollNotification notification) {
     final isScrolled = notification.metrics.extentBefore > 0;
@@ -68,72 +131,104 @@ class _AppPageState extends State<AppPage> {
 
   @override
   Widget build(BuildContext context) {
+    final title = widget.title;
     final isOffline = context.select<AppState, bool>(
       (state) => state.isOffline,
     );
-    final title = widget.title;
     return PopScope(
-      canPop: widget.canPop,
+      canPop: widget.canPop && widget.backTo == null,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) widget.onBlockedPop?.call();
+        if (!didPop) _onPop();
       },
-      child: Scaffold(
-        appBar: title == null
-            ? null
-            : AppBar(
-                leading: widget.leading,
-                toolbarHeight: widget.titleDetail == null
-                    ? 56
-                    : math.max(
-                        56,
-                        MediaQuery.textScalerOf(context)
-                                .clamp(maxScaleFactor: 1.5)
-                                .scale(46) +
-                            8,
+      child: LayoutBuilder(
+        builder: (context, constraints) => _page(
+          context,
+          title,
+          isShort: _isShort(context, constraints),
+          isOffline: isOffline,
+        ),
+      ),
+    );
+  }
+
+  static bool _isShort(BuildContext context, BoxConstraints constraints) =>
+      View.of(context).viewInsets.bottom > 0 &&
+      constraints.maxHeight - MediaQuery.viewInsetsOf(context).bottom <
+          _crampedHeight;
+
+  Widget _page(
+    BuildContext context,
+    String? title, {
+    required bool isShort,
+    required bool isOffline,
+  }) {
+    final bottom = isShort ? null : widget.bottom;
+    final result = widget.result;
+    return Scaffold(
+      appBar: title == null
+          ? null
+          : AppBar(
+              leading: widget.leading,
+              toolbarHeight: widget.titleDetail == null
+                  ? 56
+                  : titleBarHeight(context),
+              centerTitle: context.read<AppState>().info.isApple,
+              title: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.5,
+                child: Column(
+                  crossAxisAlignment: context.read<AppState>().info.isApple
+                      ? CrossAxisAlignment.center
+                      : CrossAxisAlignment.start,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: ClampedText(
+                        title,
+                        style: context.text.titleMedium,
                       ),
-                centerTitle: context.read<AppState>().info.isApple,
-                title: MediaQuery.withClampedTextScaling(
-                  maxScaleFactor: 1.5,
-                  child: Column(
-                    crossAxisAlignment: context.read<AppState>().info.isApple
-                        ? CrossAxisAlignment.center
-                        : CrossAxisAlignment.start,
-                    children: [
-                      Semantics(
-                        header: true,
-                        child: ClampedText(
-                          title,
-                          style: context.text.titleMedium,
-                        ),
-                      ),
-                      ?widget.titleDetail,
-                    ],
-                  ),
-                ),
-                actions: widget.actions,
-                shape: _isScrolled
-                    ? Border(
-                        bottom: BorderSide(
-                          color: context.colors.outlineVariant,
-                        ),
-                      )
-                    : null,
-              ),
-        body: SafeArea(
-          top: title == null,
-          bottom: widget.bottom == null,
-          child: Column(
-            children: [
-              if (isOffline) const OfflineLine(),
-              Expanded(
-                child: NotificationListener<ScrollNotification>(
-                  onNotification: _onScroll,
-                  child: _body(),
+                    ),
+                    ?widget.titleDetail,
+                  ],
                 ),
               ),
-              if (widget.bottom != null) BottomActions(child: widget.bottom!),
-            ],
-          ),
+              actions: widget.actions,
+              shape: _isScrolled
+                  ? Border(
+                      bottom: BorderSide(color: context.colors.outlineVariant),
+                    )
+                  : null,
+            ),
+      bottomNavigationBar: bottom == null && result == null
+          ? null
+          : Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.viewInsetsOf(context).bottom,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (result != null)
+                    SafeArea(
+                      top: false,
+                      bottom: bottom == null,
+                      child: _Result(result),
+                    ),
+                  if (bottom != null) BottomActions(child: bottom),
+                ],
+              ),
+            ),
+      body: SafeArea(
+        top: title == null,
+        child: Column(
+          children: [
+            ConnectionLine(isOffline: isOffline),
+            Expanded(
+              child: NotificationListener<ScrollNotification>(
+                onNotification: _onScroll,
+                child: widget.body ?? _body(),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -145,6 +240,7 @@ class _AppPageState extends State<AppPage> {
         final width = contentWidth(constraints.maxWidth);
         final margin = constraints.maxWidth >= _mediumLayout ? 24.0 : 16.0;
         return ListView(
+          controller: _scroll,
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: EdgeInsets.symmetric(vertical: 16, horizontal: margin),
           children: [
@@ -167,6 +263,29 @@ class _AppPageState extends State<AppPage> {
         ? list
         : RefreshIndicator(onRefresh: refresh, child: list);
   }
+}
+
+class _Result extends StatelessWidget {
+  const _Result(this.child);
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: BoxConstraints(
+      maxHeight: MediaQuery.sizeOf(context).height * 0.4,
+    ),
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      child: Center(
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: SizedBox(width: double.infinity, child: child),
+        ),
+      ),
+    ),
+  );
 }
 
 class BottomActions extends StatelessWidget {
@@ -266,16 +385,19 @@ class GroupTitle extends StatelessWidget {
 }
 
 class MutedText extends StatelessWidget {
-  const MutedText(this.text, {this.style, this.name, super.key});
+  const MutedText(this.text, {this.style, this.name, this.maxLines, super.key});
 
   final String text;
   final TextStyle? style;
   final String? name;
+  final int? maxLines;
 
   @override
   Widget build(BuildContext context) => Text(
     text,
     semanticsLabel: name,
+    maxLines: maxLines,
+    overflow: maxLines == null ? null : TextOverflow.ellipsis,
     style: (style ?? context.text.bodyMedium)?.copyWith(
       color: context.colors.onSurfaceVariant,
     ),

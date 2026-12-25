@@ -34,6 +34,7 @@ class FakeAccount {
   String userId = accountId;
   String? _refresh;
   int _issued = 0;
+  int _sessions = 1;
   bool isDeleted = false;
   bool needsReauth = false;
   int reauths = 0;
@@ -124,9 +125,13 @@ class FakeAccount {
         grant.challenge == challenge;
   }
 
-  Reply _exchange(Call call) => _redeems(call.body, 'sign_in')
-      ? issue()
-      : Reply.error(400, 'native_code_invalid');
+  Reply _exchange(Call call) {
+    if (!_redeems(call.body, 'sign_in')) {
+      return Reply.error(400, 'native_code_invalid');
+    }
+    _sessions += 1;
+    return issue();
+  }
 
   Reply _reauth(Call call) {
     if (!_redeems(call.body, 'reauth')) {
@@ -165,7 +170,7 @@ class FakeAccount {
       'accessToken': access,
       'accessExpiresAt': now.add(const Duration(minutes: 15)).toIso8601String(),
       'refreshToken': refresh,
-      'sessionId': '50000000-0000-4000-8000-000000000001',
+      'sessionId': '50000000-0000-4000-8000-${'$_sessions'.padLeft(12, '0')}',
       'userId': userId,
       'sessionExpiresAt': now.add(const Duration(days: 90)).toIso8601String(),
     });

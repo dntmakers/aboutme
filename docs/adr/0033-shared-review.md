@@ -25,7 +25,7 @@ product never scores or ranks people.
 3. **A typed name.** The writer types the name the owner sees, and the owner is
    told it is not verified. The owner never receives the writer's email, account
    name, avatar or account ID.
-4. **The owner's setting.** `reviewsEnabled` is a publication setting, shown on
+4. **The owner's setting.** `feedbackEnabled` is a publication setting, shown on
    when an owner publishes a resume with no stored choice. An empty stored value
    means closed, so resumes already live stay closed until their owner acts. It
    works only while the resume is live with sign in to view off.
@@ -82,3 +82,7 @@ product never scores or ranks people.
 - 2026-12-25: added the 7-day marker to item 8 before release. A writer could
   post abuse, delete it, and so avoid the block and the daily limit. Keeping the
   text of an edited or deleted review as evidence was rejected.
+- 2026-12-25: renamed the setting to `feedbackEnabled` and the public field to
+  `feedbackOpen` before release, because `reviewsEnabled` sat one letter from
+  the assistant review setting `reviewEnabled`. The
+  [contract](../design/shared-review-contract.md) states the names.

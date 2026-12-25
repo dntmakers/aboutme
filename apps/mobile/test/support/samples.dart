@@ -44,6 +44,7 @@ Json resumeJson({
   'signInToView': false,
   'showcase': null,
   'reviewEnabled': true,
+  'feedbackEnabled': true,
   'pendingChangeCount': pending,
   'schemaVersion': resumeSchemaVersion,
   'createdAt': '2026-01-02T03:04:05Z',
@@ -118,12 +119,15 @@ Json trackJson({
 
 Json proposalItem({
   String kind = 'headline',
+  String? key,
+  Json target = const {},
   Object? current = 'Kỹ sư phần mềm và kiến trúc sư hệ thống',
   Object? proposed = 'Kiến trúc sư hệ thống',
 }) => {
-  'key': kind,
+  'key': key ?? kind,
   'kind': kind,
-  'target': <String, Object?>{},
+  'status': 'pending',
+  'target': {'section': null, 'entry': null, 'field': null, ...target},
   'current': current,
   'proposed': proposed,
 };
@@ -137,6 +141,7 @@ Json proposalChange(
 }) => {
   'id': id,
   'sequence': sequence,
+  'createdAt': '2026-02-27T03:04:05Z',
   'updatedAt': '2026-02-28T03:04:05Z',
   'status': status,
   'items': [item ?? proposalItem()],

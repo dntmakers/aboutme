@@ -1,7 +1,7 @@
 # Mobile app UI
 
-Status: Accepted (2026-12-25), not implemented. The layout, theme, states and
-copy of the Flutter app on iOS and Android.
+Status: Accepted (2026-12-25) and built; not yet checked on a device. The
+layout, theme, states and copy of the Flutter app on iOS and Android.
 
 | Fact                                                                 | Owner                                                                                          |
 | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
@@ -226,10 +226,11 @@ the app. The app downloads no font.
   control, such as a 20 dp seal tile or a 24 dp icon, grows its target, not its
   drawing.
 - **Text size.** Text follows the system setting up to 2.0 times
-  (`MediaQuery.withClampedTextScaling`); bottom bar labels and app bar titles
-  stop at 1.5. From 1.3 a row stacks its trailing mark under its text, a button
-  row stacks full width with the primary first, and nothing truncates a field's
-  value. Icons that carry meaning scale with their text up to 1.5.
+  (`MediaQuery.withClampedTextScaling`, once, above every route); bottom bar
+  labels and app bar titles stop at 1.5. From 1.3 a row stacks its trailing mark
+  under its text, a button row stacks full width with the primary first, and
+  nothing truncates a field's value. Icons that carry meaning scale with their
+  text up to 1.5.
 - **Names.** Every icon-only control takes its name from the
   [copy pages](mobile-app-copy.md). A name never includes the control's type. A
   list row is one node: title, secondary lines, then state, with Move up, Move
@@ -238,12 +239,14 @@ the app. The app downloads no font.
 - **Focus order.** Back, title, app bar actions, banners, content from top to
   bottom, bottom action bar, bottom bar. A new screen puts focus on its title; a
   sheet or dialog on its title, then on Cancel for a destructive question;
-  closing one returns focus to its opener. A refused save moves focus to the
-  first field in error, or to the banner when no field owns the error.
+  closing one returns focus to its opener. A refused address or track moves
+  focus to its field; `editorCheckFields` names a refused queued edit on every
+  resume screen.
 - **Announcements.** Save state is announced politely only when it turns to Not
   saved, retrying or Save failed, and when it returns to Saved after one of
   those. Offline and back online, a new conflict, and each list result (deleted,
-  accepted, copied) are polite. An error inside a dialog is assertive.
+  accepted, copied) are polite. A result banner is a live region, announced when
+  it appears.
 - **Language.** Resume content carries the resume's language
   (`TextSpan.locale`), so the screen reader reads an English resume with an
   English voice inside a Vietnamese interface.
@@ -254,22 +257,31 @@ the app. The app downloads no font.
 - Widget tests run `androidTapTargetGuideline`, `iOSTapTargetGuideline`,
   `labeledTapTargetGuideline` and `textContrastGuideline` on every screen.
 
+## Results and blocked buttons
+
+The answer to a button in the bottom bar shows as a `StatusBanner` with Close
+directly above that bar; a finished publish scrolls to the seal at the top
+instead. An answer to a row or a card is a snackbar, or sits on the card. A
+button that cannot be pressed shows its reason above it. The bottom bar hides
+when the keyboard leaves less than 300 dp.
+
 ## System back and gestures
 
 - Back is the app bar button, the iOS edge swipe, and the Android back gesture
   or button. Android declares `android:enableOnBackInvokedCallback="true"`, so
   the predictive back preview works.
 - Back leaves a screen at once and never asks: an unsent edit stays in the
-  queue. On Text it first commits the text. A dialog or sheet with a request in
-  flight is the one thing Back cannot close. Track is the exception: no queue
-  holds its form, so Back with unsaved changes asks before it discards them.
+  queue, and a track's text stays as a draft. On Text it first commits the text,
+  and asks only when that text could not be saved. Nothing else blocks Back but
+  a request in flight. A screen opened from another tab goes back to it.
 - Order: Back closes the keyboard, then a sheet or dialog, then the screen. On
   Android, Back at the root of Projects, Tracks or Settings returns to Resumes,
   and Back on Resumes leaves the app.
-- Every gesture has a visible control. Reordering is a drag on the handle, or
-  Move up and Move down. The preview zooms by pinch from fit to 4 times and by
-  double tap between fit and 2 times; its content is also in Edit. Lists refresh
-  by pull, and each failed read has Try again.
+- Every gesture has a visible control, and no zoom, pan or crop sits inside a
+  scrolling page. Reordering is a drag on the handle, or the row's More menu. A
+  preview page opens full screen, where pinch, double tap and buttons zoom from
+  fit to 4 times; its content is also in Edit. Lists refresh by pull, and each
+  failed read has Try again.
 - A sheet closes by drag, by a tap on the scrim, or by its Close button.
 - No row deletes by swipe; destructive actions live in the row's menu and ask.
 
@@ -309,14 +321,11 @@ times, with `statePublicNote`. Beyond that standing mark:
 
 ## Dependencies and order
 
-- The theme and `lib/ui/core` come first, then Start and the session cover, the
-  resume screens, Publish with Share and Preview, History, Projects, Settings.
 - Proposed changes, the review switch and Tracks ship in the app but stay hidden
   until `GET /capabilities` offers `changeReview` and `tracks`, so no screen
   waits on a server release. A project's proposals also need the release that
   carries the [project proposal contract](../project-proposal-contract.md).
-- A build the server no longer supports shows Update required. The app has no
-  other screen for an older or newer server.
+- A build the server no longer supports shows Update required and nothing else.
 - Limits such as three resumes, 30 projects and 16 contact details are the
   server's; the app shows the refusal copy and never enforces a second rule.
 
@@ -340,9 +349,9 @@ Made under the owner's instruction of 2026-12-25 to decide and continue.
    is reviewed on the web and can only be rejected here.
 6. A project saves like a resume field, on commit, with no Save button and no
    leave prompt, because Back never asks in the app.
-7. Tracks follow the [tracks design](../tracks.md) field for field. They need a
-   connection and save with a Save button, because the journal covers resumes
-   and projects only; Back therefore asks before it discards a track form.
+7. Tracks follow the [tracks design](../tracks.md) field for field. They save
+   with a Save button; what is typed is a
+   [draft on the device](../mobile-sync.md#track-drafts), so Back never asks.
 8. A track link opens in the system browser from the Track form, where its full
    address is on screen. It is the one address from content the app opens, and
    it stays text in the list, since an assistant can write an entry.

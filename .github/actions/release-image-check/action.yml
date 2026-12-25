@@ -102,6 +102,8 @@ runs:
         probe 1 'account-delete status failed' \
           account-delete status 018f5b6a-9a3e-7c21-8b1e-000000000030
         probe 2 'usage: server media-deletion-status' media-deletion-status extra
+        probe 2 'usage: server totp-key-status' totp-key-status extra
+        probe 1 'totp-key-status failed' totp-key-status
         probe 1 'usage: server totp-key-reencrypt' totp-key-reencrypt extra
     - name: Check server runtime contents
       id: check-server-runtime-contents

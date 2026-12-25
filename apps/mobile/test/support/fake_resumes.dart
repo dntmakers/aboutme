@@ -214,9 +214,6 @@ class FakeResumes {
   Reply _read(Call call) {
     final resume = items[call.id];
     if (resume == null) return _missing;
-    if (call.headers['if-none-match'] == '"r${resume['revision']}"') {
-      return const Reply(304);
-    }
     return _full(resume);
   }
 
@@ -304,15 +301,17 @@ class FakeResumes {
     final proposal = waiting
         .where((item) => item['id'] == call.path['proposalId'])
         .firstOrNull;
-    if (proposal == null) return Reply.error(404, 'proposal_not_found');
+    if (proposal == null) return Reply.error(409, 'proposal_changed');
     final changes = asList(proposal['changes']).cast<Json>();
     for (final sent in asList(call.body['changes'])) {
       final known = changes
           .where((item) => item['id'] == asJson(sent)['id'])
           .firstOrNull;
-      if (known == null) return Reply.error(404, 'proposal_not_found');
-      if (known['sequence'] != asJson(sent)['sequence']) {
+      if (known?['sequence'] != asJson(sent)['sequence']) {
         return Reply.error(409, 'proposal_changed');
+      }
+      if (isAccepted && known!['status'] == 'stale') {
+        return Reply.error(409, 'proposal_stale');
       }
     }
     void finish() {

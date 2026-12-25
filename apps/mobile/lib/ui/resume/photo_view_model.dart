@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'dart:typed_data';
 
 import '../../document/document_view.dart';
@@ -25,6 +23,7 @@ class PhotoViewModel extends ViewModel {
 
   String? _shownKey;
   Uint8List? _bytes;
+  Future<void> _reading = Future.value();
   bool _isLoading = false;
   bool _isUploading = false;
   PhotoProblem _problem = PhotoProblem.none;
@@ -35,6 +34,10 @@ class PhotoViewModel extends ViewModel {
   Uint8List? get bytes => _bytes;
 
   bool get isLoading => _isLoading;
+
+  bool get isMissing => photo != null && _bytes == null && !_isLoading;
+
+  Future<void> get read => _reading;
 
   bool get isUploading => _isUploading;
 
@@ -47,7 +50,7 @@ class PhotoViewModel extends ViewModel {
     if (key == _shownKey) return;
     _shownKey = key;
     _bytes = null;
-    if (key != null) unawaited(_read(key));
+    if (key != null) _reading = _read(key);
     changed();
   }
 

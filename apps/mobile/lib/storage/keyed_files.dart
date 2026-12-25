@@ -4,6 +4,8 @@ import 'dart:io';
 import 'atomic_file.dart';
 
 final RegExp _key = RegExp(r'^[a-z0-9-]{1,64}$');
+const String _stored = '.json';
+const String _aside = '.unreadable';
 
 class StoredFile {
   const StoredFile({required this.key, required this.contents});
@@ -17,17 +19,19 @@ class KeyedFiles {
 
   final Directory directory;
 
-  File _file(String key) {
+  File _file(String key, [String ending = _stored]) {
     if (!_key.hasMatch(key)) throw ArgumentError('unexpected storage key');
-    return File('${directory.path}/$key.json');
+    return File('${directory.path}/$key$ending');
   }
 
   Future<void> write(String key, String contents) =>
       writeAtomically(_file(key), utf8.encode(contents));
 
-  Future<String?> read(String key) async {
+  Future<String?> read(String key) => _read(_file(key));
+
+  static Future<String?> _read(File file) async {
     try {
-      return await _file(key).readAsString();
+      return utf8.decode(await file.readAsBytes());
     } on PathNotFoundException {
       return null;
     } on FormatException {
@@ -39,24 +43,38 @@ class KeyedFiles {
 
   Future<void> setAside(String key) async {
     try {
-      await _file(key).rename('${directory.path}/$key.unreadable');
+      await _file(key).rename(_file(key, _aside).path);
     } on PathNotFoundException {
       return;
     }
   }
 
-  Future<List<StoredFile>> readAll() async {
+  Future<void> removeAside(String key) => removeIfPresent(_file(key, _aside));
+
+  Future<List<StoredFile>> readAll() => _readEach(_stored);
+
+  Future<List<StoredFile>> readAside() => _readEach(_aside);
+
+  Future<Set<String>> keys() async => {
+    ...await _keysOf(_stored),
+    ...await _keysOf(_aside),
+  };
+
+  Future<List<StoredFile>> _readEach(String ending) async => [
+    for (final key in await _keysOf(ending))
+      StoredFile(key: key, contents: await _read(_file(key, ending))),
+  ];
+
+  Future<List<String>> _keysOf(String ending) async {
     if (!directory.existsSync()) return const [];
-    final files = <StoredFile>[];
+    final keys = <String>[];
     await for (final entity in directory.list()) {
       final name = entity.uri.pathSegments.last;
-      if (entity is! File || !name.endsWith('.json')) continue;
-      final key = name.substring(0, name.length - '.json'.length);
-      if (!_key.hasMatch(key)) continue;
-      files.add(StoredFile(key: key, contents: await read(key)));
+      if (entity is! File || !name.endsWith(ending)) continue;
+      final key = name.substring(0, name.length - ending.length);
+      if (_key.hasMatch(key)) keys.add(key);
     }
-    files.sort((left, right) => left.key.compareTo(right.key));
-    return files;
+    return keys..sort();
   }
 
   Future<void> clear() => removeIfPresent(directory);

@@ -91,7 +91,7 @@ describe('useReceivedReviews', () => {
     }));
     await controller.load();
     expect(await controller.block(review)).toEqual({ kind: 'limit' });
-    expect(await controller.remove(review)).toEqual({ kind: 'failed' });
+    expect(await controller.remove(review)).toEqual({ kind: 'session-lost' });
     expect(onSessionLost).toHaveBeenCalled();
     controller.dispose();
   });
@@ -184,8 +184,8 @@ describe('a write after another account signed in', () => {
     });
     await controller.load();
     switched(auth);
-    expect(await controller.block(review)).toEqual({ kind: 'failed' });
-    expect(await controller.remove(review)).toEqual({ kind: 'failed' });
+    expect(await controller.block(review)).toEqual({ kind: 'session-lost' });
+    expect(await controller.remove(review)).toEqual({ kind: 'session-lost' });
     expect(await controller.unblock('block-1')).toBe(false);
     expect(api.block).not.toHaveBeenCalled();
     expect(api.deleteReceived).not.toHaveBeenCalled();

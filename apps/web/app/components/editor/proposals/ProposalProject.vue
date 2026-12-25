@@ -15,6 +15,7 @@ import ProposalRichText from './ProposalRichText.vue';
 const props = defineProps<{
   readonly pin: ProjectPin;
   readonly context: ProposalContext;
+  readonly proposedOnly?: boolean;
 }>();
 const { locale } = useLocale();
 const copy = computed(() => editorProposalsCopy[locale.value]);
@@ -92,7 +93,7 @@ const rows = computed(() => {
         </div>
       </dl>
     </details>
-    <template v-if="isPublic">
+    <template v-if="isPublic && !proposedOnly">
       <p data-project-public>
         {{ copy.projectLinkPublic }}
       </p>

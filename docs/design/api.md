@@ -112,6 +112,15 @@ says so. The capabilities read is `security: []`, returns the required
 `{minimumBuild: {ios, android}}`. `POST /auth/password/register` is registered
 only when `PASSWORD_REGISTRATION_ENABLED` is not `false`.
 
+The other fields follow one server setting each: `agentAccess` follows
+`MCP_ENABLED`, `changeReview` `CHANGE_REVIEW_ENABLED`, `signInToView`
+`SIGN_IN_TO_VIEW_ENABLED`, `passkeyEnrollment` `PASSKEY_ENROLLMENT_ENABLED`,
+`totpEnrollment` `TOTP_ENROLLMENT_ENABLED`, `passwordRegistration`
+`PASSWORD_REGISTRATION_ENABLED`, `providerLogin` and `providers`
+`PROVIDER_LOGIN_ENABLED`, and `nativeApp` `NATIVE_APP_ENABLED`.
+`PREVIEW_CARD_ENABLED` turns on [link preview cards](link-preview-card.md) and
+adds no capability field.
+
 Password routes use strict JSON with a 4,096-byte body cap and the exact
 `application/json` media type. Registration and forgot-password return an
 identical `202`; verification, reset, and add/change succeed with `204`.
@@ -183,8 +192,8 @@ one `404 review_unavailable`. A save sends `If-None-Match: *` to create or
 `If-Match` with the review's own revision to replace; a stale one is
 `412 review_changed`, and an identical save succeeds without a write, so these
 routes take no `Idempotency-Key`. `PublishResumeRequest` gains optional
-`reviewsEnabled`, the owner's resume resource returns it as a boolean or null,
-and public JSON reads carry `reviewsOpen`. The
+`feedbackEnabled`, the owner's resume resource returns it as a boolean or null,
+and public JSON reads carry `feedbackOpen`. The
 [contract](shared-review-contract.md#routes) owns the routes and errors.
 
 ### Photo intake

@@ -94,6 +94,8 @@ class _ProposalGroupState extends State<ProposalGroup> {
               messages.proposalsDisconnected,
               style: context.text.bodySmall,
             ),
+          if (proposal.open.length > 1 && model.isBlocked)
+            ExcludeSemantics(child: BlockedReason(messages.proposalsBlocked)),
           Wrap(
             spacing: 8,
             children: [
@@ -103,6 +105,10 @@ class _ProposalGroupState extends State<ProposalGroup> {
                   kind: ButtonKind.outline,
                   needsConnection: true,
                   isOffline: isOffline,
+                  disabledReason: model.isBlocked
+                      ? messages.proposalsBlocked
+                      : null,
+                  showsReason: false,
                   onPressed:
                       model.isBusy ||
                           model.isBlocked ||
@@ -127,7 +133,6 @@ class _ProposalGroupState extends State<ProposalGroup> {
             StatusBanner(
               title: alertText(messages, alert, isGroup: true),
               kind: BannerKind.error,
-              isAssertive: true,
             ),
             const SizedBox(height: 12),
           ],

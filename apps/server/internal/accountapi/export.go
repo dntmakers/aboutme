@@ -177,7 +177,7 @@ type exportResume struct {
 	FaviconEmoji    *string                        `json:"faviconEmoji"`
 	SignInToView    bool                           `json:"signInToView"`
 	ReviewEnabled   bool                           `json:"reviewEnabled"`
-	ReviewsEnabled  *bool                          `json:"reviewsEnabled"`
+	FeedbackEnabled *bool                          `json:"feedbackEnabled"`
 	Showcase        *exportShowcase                `json:"showcase"`
 	Revision        string                         `json:"revision"`
 	SchemaVersion   int32                          `json:"schemaVersion"`
@@ -294,7 +294,7 @@ func (s *Service) exportAttachment(ctx context.Context, userID uuid.UUID) ([]byt
 			FaviconEmoji:    row.FaviconEmoji,
 			SignInToView:    row.SignInToView,
 			ReviewEnabled:   row.ReviewEnabled,
-			ReviewsEnabled:  store.OptionalBool(row.ReviewsEnabled),
+			FeedbackEnabled: store.OptionalBool(row.FeedbackEnabled),
 			Showcase:        exportShowcaseOf(row),
 			Revision:        strconv.FormatInt(row.Revision, 10),
 			SchemaVersion:   s.projector.CurrentVersion(),

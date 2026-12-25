@@ -88,7 +88,10 @@ describe('new content marks', () => {
       setSiteLocale(locale);
       const wrapper = await mount([claim('line')]);
       expect(wrapper.get('[data-unsourced-chip]').text())
-        .toBe(locale === 'vi' ? 'Chưa có nguồn' : 'No source');
+        .toBe(locale === 'vi' ? 'Trợ lý chưa nêu nguồn' : 'No source named');
+      expect(wrapper.find('[data-unsourced-chip] svg').exists()).toBe(false);
+      expect(wrapper.get('[data-claims-check]').text())
+        .toBe(proposalClaimsCopy[locale].check);
       expect(wrapper.find('[data-claim-source]').exists()).toBe(false);
     });
 
@@ -110,7 +113,7 @@ describe('new content marks', () => {
     expect(wrapper.text()).toContain('<b>CV</b>');
   });
 
-  it('summarizes unsourced changes and describes Accept', async () => {
+  it('counts unsourced changes by assistant and describes Accept', async () => {
     const wrapper = await mountSuspended(ProposalsPanel, {
       props: {
         list: {
@@ -124,10 +127,8 @@ describe('new content marks', () => {
         now: NOW,
       },
     });
-    const summary = wrapper.get('[data-claims-summary]');
-    expect(summary.text()).toBe(copy.summary(1));
-    expect(summary.attributes('role')).toBe('status');
-    const heading = wrapper.get('[data-proposal-claims] h4');
+    expect(wrapper.get('[data-group-meta]').text()).toContain(copy.count(1));
+    const heading = wrapper.get('[data-proposal-claims] h5');
     const accept = wrapper.get('[data-action="proposal-accept"]');
     expect(accept.attributes('aria-describedby'))
       .toContain(heading.attributes('id'));
@@ -150,7 +151,9 @@ describe('new content marks', () => {
         now: NOW,
       },
     });
-    expect(wrapper.find('[data-claims-summary]').exists()).toBe(false);
+    expect(wrapper.get('[data-group-meta]').text())
+      .not.toContain('source');
+    expect(wrapper.find('[data-claims-check]').exists()).toBe(false);
     expect(wrapper.find('[data-proposal-claims]').exists()).toBe(true);
   });
 });

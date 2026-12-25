@@ -24,7 +24,7 @@ func (s *Service) Target(ctx context.Context, writer uuid.UUID, slug string) (*W
 		if err != nil {
 			return fmt.Errorf("sharedreview: read target: %w", err)
 		}
-		if admitErr := admitWriter(ctx, q, writer, resume.UserID, resume.ReviewsOpen); admitErr != nil {
+		if admitErr := admitWriter(ctx, q, writer, resume.UserID, resume.FeedbackOpen); admitErr != nil {
 			return admitErr
 		}
 		found, err := listWritten(ctx, q, store.ListWrittenReviewsParams{ReviewerID: writer, StandingAfter: StandingAfter(now), ResumeID: &resume.ID})
@@ -111,7 +111,7 @@ func listWritten(ctx context.Context, q *store.Queries, params store.ListWritten
 	}
 	written := make([]Written, len(rows))
 	for i, row := range rows {
-		written[i] = Written{Review: reviews[i], Slug: row.ResumeReview.SlugSeen, Open: row.ReviewsOpen}
+		written[i] = Written{Review: reviews[i], Slug: row.ResumeReview.SlugSeen, Open: row.FeedbackOpen}
 	}
 	return written, nil
 }

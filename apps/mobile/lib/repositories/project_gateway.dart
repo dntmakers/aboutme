@@ -6,17 +6,18 @@ import '../document/json.dart';
 import '../document/project.dart';
 import '../editing/gateway.dart';
 import '../editing/project_queue.dart';
+import 'account_lease.dart';
 import 'api_caller.dart';
 
 class ApiProjectGateway implements ProjectGateway {
-  const ApiProjectGateway(this._transport, this._account, this._onSaved);
+  const ApiProjectGateway(this._transport, this._scope, this._onSaved);
 
   final ApiTransport _transport;
-  final String? Function() _account;
+  final AccountScope _scope;
   final void Function(LibraryProject project, Set<String> resumeIds) _onSaved;
 
   @override
-  String? get accountId => _account();
+  String? get accountId => _scope.current?.accountId;
 
   @override
   Future<ProjectWriteResult> replace(ProjectAttempt attempt) => _send(
@@ -45,16 +46,18 @@ class ApiProjectGateway implements ProjectGateway {
     ApiRequest request,
     LibraryProject Function(Json data) decode,
   ) async {
+    final lease = _scope.current;
     final ApiResponse response;
     try {
       response = await _transport.send(request);
-    } on ApiTransportException {
-      return const ProjectUnknown();
+    } on ApiTransportException catch (error) {
+      return ProjectUnknown(error.retryAfter ?? Duration.zero);
     } on NoSessionException {
       return const ProjectSessionLost();
     } on UnwiredOperation {
       return const ProjectRefused('unsupported');
     }
+    if (!lease.holds) return const ProjectSessionLost();
     try {
       if (response.isSuccess) return ProjectSaved(decode(dataOf(response)));
       final failure = ApiFailure.of(response);
@@ -63,12 +66,13 @@ class ApiProjectGateway implements ProjectGateway {
           LibraryProject(asJson(failure.details['project'], 'project')),
         );
       }
-      if (failure.status == 401) return const ProjectSessionLost();
       if (failure.status == 404) return const ProjectGone();
       if (failure.isBusy) {
         return ProjectUnknown(failure.retryAfter ?? const Duration(seconds: 1));
       }
-      if (failure.status >= 500 || failure.code == 'unexpected') {
+      if (failure.status >= 500 ||
+          failure.status == 401 ||
+          failure.code == 'unexpected') {
         return const ProjectUnknown();
       }
       return ProjectRefused(failure.code, [

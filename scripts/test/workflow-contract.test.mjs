@@ -819,6 +819,10 @@ docker() {
             probe=status code=1 output='account-delete status failed' ;;
           'media-deletion-status extra')
             probe=queue code=2 output='usage: server media-deletion-status' ;;
+          'totp-key-status extra')
+            probe=key-usage code=2 output='usage: server totp-key-status' ;;
+          'totp-key-status')
+            probe=key-status code=1 output='totp-key-status failed' ;;
           'totp-key-reencrypt extra')
             probe=reencrypt code=1 output='usage: server totp-key-reencrypt' ;;
           *) return 125 ;;
@@ -845,7 +849,7 @@ docker() {
     for (const name of ["caddy", "server", "web"]) {
       const stages = name === "web"
         ? ["none", "build", "smoke", "web-get", "web-render-status", "web-render-body", "licences", "scan"]
-        : ["none", "build", "smoke", "licences", "scan", "probe-usage", "probe-status", "probe-queue", "probe-reencrypt", "probe-output", "probe-timeout", "contents"];
+        : ["none", "build", "smoke", "licences", "scan", "probe-usage", "probe-status", "probe-queue", "probe-key-usage", "probe-key-status", "probe-reencrypt", "probe-output", "probe-timeout", "contents"];
       for (const arch of ["arm64", "amd64"]) {
         for (const stage of stages) {
           rmSync(trace, { force: true });
@@ -883,7 +887,7 @@ docker() {
             assert.ok(commands.includes("report"), "report must run");
             assert.ok(commands.indexOf("scan-image") < commands.indexOf("push"));
             assert.deepEqual(commands.filter((command) => command.startsWith("probe ")),
-              name === "server" ? ["probe usage", "probe status", "probe queue", "probe reencrypt"] : [],
+              name === "server" ? ["probe usage", "probe status", "probe queue", "probe key-usage", "probe key-status", "probe reencrypt"] : [],
               `${name}/${arch}/${stage}: server-only dispatch probes`);
             assert.equal(commands.includes("contents"), name === "server", `${name}/${arch}/${stage}: server-only contents check`);
           }
@@ -1482,8 +1486,11 @@ test("the mobile job builds unsigned and the iOS build stays outside the aggrega
     "dart format --output=none --set-exit-if-changed lib test integration_test",
     "analyze --no-pub --fatal-infos",
     "test --no-pub",
-    "build appbundle --release --no-pub",
+    "build appbundle --release",
     "check-app-config.py android",
+    "python3 -I scripts/copy-to-arb.py --check",
+    "node --no-warnings tool/web-copy.mjs",
+    "python3 -I apps/mobile/scripts/test/check_store_build_test.py",
   ]) {
     assert.ok(commands.includes(command), command);
   }
@@ -2523,4 +2530,16 @@ test("renewal workflow keeps its trusted dispatch and credential boundary", () =
     assert.throws(() => checkRenewalWorkflow(workflow));
   }
   assert.ok(!JSON.stringify(readWorkflow("ci")).includes("vmonitor-renew"));
+});
+
+test("every browser spec is registered with the Makefile, the Playwright config and the evidence collector", () => {
+  const specs = readdirSync(`${root}apps/web/e2e`).filter((name) => name.endsWith(".spec.ts"));
+  const makefile = read("Makefile");
+  const config = read("apps/web/e2e/playwright.config.ts");
+  const collector = read("scripts/collect-browser-diagnostics.py");
+  for (const spec of specs) {
+    assert.ok(makefile.includes(spec), `Makefile: ${spec}`);
+    assert.ok(config.includes(spec), `playwright.config.ts: ${spec}`);
+    assert.ok(collector.includes(`"${spec}":`), `collect-browser-diagnostics.py: ${spec}`);
+  }
 });

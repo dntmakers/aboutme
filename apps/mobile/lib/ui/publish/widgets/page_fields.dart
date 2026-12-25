@@ -18,10 +18,8 @@ class PageFields extends StatelessWidget {
   Widget build(BuildContext context) {
     final messages = Messages.of(context);
     final model = context.watch<PublishViewModel>();
-    final name =
-        personalOf(context.read<ResumeViewModel>().document)['fullName']
-            as String? ??
-        '';
+    final resume = context.read<ResumeViewModel>();
+    final name = personalOf(resume.document)['fullName'] as String? ?? '';
     final draft = model.draft;
     final titleIssue = model.issueOf('publicTitle');
     final iconIssue = model.issueOf('faviconEmoji');
@@ -32,7 +30,7 @@ class PageFields extends StatelessWidget {
         CommitField(
           label: messages.publishPageTitle,
           value: draft.publicTitle,
-          placeholder: name.trim().isEmpty ? null : name.trim(),
+          placeholder: defaultPublicTitle(name, resume.metadata.lng),
           capitalization: TextCapitalization.sentences,
           isEnabled: !model.isBusy,
           hint: messages.publishPageTitleHint(
@@ -53,7 +51,6 @@ class PageFields extends StatelessWidget {
           },
           onChanged: (value) =>
               model.change(draft.copyWith(publicTitle: value)),
-          onCommit: (_) {},
         ),
         CommitField(
           label: messages.publishPageEmoji,
@@ -70,7 +67,6 @@ class PageFields extends StatelessWidget {
                 },
           onChanged: (value) =>
               model.change(draft.copyWith(faviconEmoji: value.trim())),
-          onCommit: (_) {},
         ),
         Semantics(
           label: messages.publishPageSuggestedIcons,

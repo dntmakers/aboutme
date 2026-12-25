@@ -87,11 +87,7 @@ func newResumeAPITestHarness(t *testing.T) *resumeAPITestHarness {
 
 	dsn := testutil.RequireMigratedTestDatabaseURL(t)
 	ctx := context.Background()
-	pool, err := store.NewPool(ctx, dsn)
-	if err != nil {
-		t.Fatalf("open test database: %v", err)
-	}
-	t.Cleanup(func() { pool.Close(context.Background()) })
+	pool := newLockOrderPool(ctx, t, dsn)
 	queries := store.New(pool)
 	projector := docmigrate.NewIdentityProjector()
 	idempotency := resume.NewIdempotencyStore(pool)

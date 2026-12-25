@@ -48,7 +48,13 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON track_entries TO aboutme_app;
 - The owner index serves the list and the keyset cursor. With at most 1,000 rows
   an account, the filters scan the account's rows and need no further index. The
   partial index serves the foreign key.
-- The upper date bound is a Go rule, because a check cannot read the clock.
+- The upper date bound is a Go rule, because a check cannot read the clock. It
+  is the date of the UTC time plus 14 hours, plus one day
+  ([entry](tracks.md#entry)).
+- The web form applies the same field rules before it sends an entry. One table,
+  `apps/server/internal/track/testdata/entry_rules.json`, holds the cases, and
+  both the Go test and the web test read it. The form drops blank link rows and
+  the space around a value first, and its upper date is the device's tomorrow.
 
 **Scopes.** The same migration replaces `oauth_grants_scopes_check` and
 `oauth_authorization_codes_scopes_check`. Each accepts any non-empty subset of

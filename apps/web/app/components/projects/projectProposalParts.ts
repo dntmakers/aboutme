@@ -8,6 +8,13 @@ import {
   formatDateRange,
 } from '../resume/formatDate';
 
+interface LanguageField {
+  readonly key: string;
+  readonly label: string;
+  readonly value: string;
+  readonly rich: boolean;
+}
+
 type TextField = 'name' | 'role' | 'summary' | 'outcome' | 'description';
 
 const TEXT_FIELDS: readonly TextField[] = [
@@ -33,16 +40,10 @@ export type ProjectPartRow = { readonly id: string; readonly heading: string }
       readonly proposed: readonly { name: string; marked: boolean }[];
     }
     | {
-      readonly form: 'languageAdded';
+      readonly form: 'languageAdded' | 'languageRemoved';
       readonly lang: string;
-      readonly fields: readonly {
-        readonly key: string;
-        readonly label: string;
-        readonly value: string;
-        readonly rich: boolean;
-      }[];
+      readonly fields: readonly LanguageField[];
     }
-    | { readonly form: 'languageRemoved' }
   );
 
 function textValue(value: unknown): string | null {
@@ -66,6 +67,19 @@ export function projectProposalParts(
     ? `${project.languageName(language)} · ${label}`
     : label);
   const rows: ProjectPartRow[] = [];
+  const languageFields = (
+    text: ProjectProposalContent['text'][string] | undefined,
+  ): readonly LanguageField[] => TEXT_FIELDS.flatMap((key) => {
+    const value = textValue(text?.[key]);
+    return value === null
+      ? []
+      : [{
+          key,
+          label: project.fields[key],
+          value,
+          rich: key === 'description',
+        }];
+  });
 
   for (const language of languages) {
     const before = current.text[language];
@@ -76,17 +90,7 @@ export function projectProposalParts(
         heading: copy.languageAdded(project.languageName(language)),
         form: 'languageAdded',
         lang: language,
-        fields: TEXT_FIELDS.flatMap((key) => {
-          const value = textValue(after[key]);
-          return value === null
-            ? []
-            : [{
-                key,
-                label: project.fields[key],
-                value,
-                rich: key === 'description',
-              }];
-        }),
+        fields: languageFields(after),
       });
       continue;
     }
@@ -95,6 +99,8 @@ export function projectProposalParts(
         id: `language:${language}`,
         heading: copy.languageRemoved(project.languageName(language)),
         form: 'languageRemoved',
+        lang: language,
+        fields: languageFields(before),
       });
       continue;
     }

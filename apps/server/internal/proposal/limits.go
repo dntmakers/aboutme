@@ -57,3 +57,10 @@ func AccountBytesTx(ctx context.Context, q *store.Queries, userID uuid.UUID, now
 	}
 	return total, nil
 }
+
+func storedBytes(size int) (int32, error) {
+	if size < 0 || size > MaxProposalBytes {
+		return 0, ErrLimit
+	}
+	return int32(size), nil
+}

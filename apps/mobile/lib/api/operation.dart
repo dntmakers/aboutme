@@ -40,7 +40,6 @@ enum ApiOperation {
   replaceProject,
   deleteProject,
   getOwnerEvents,
-  listResumeViewCounts,
   getResumeViewCounts,
   listResumeProposals,
   acceptResumeProposal,
@@ -84,9 +83,6 @@ class OperationShape {
 
 class OperationTable {
   const OperationTable(this._shapes);
-
-  factory OperationTable.merged(Iterable<OperationTable> tables) =>
-      OperationTable({for (final table in tables) ...table._shapes});
 
   final Map<String, OperationShape> _shapes;
 

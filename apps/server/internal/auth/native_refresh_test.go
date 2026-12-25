@@ -205,9 +205,9 @@ func TestNativeRefresh_ConcurrentUseLeavesOneUsablePair(t *testing.T) {
 	for range 2 {
 		go func() { results <- e.refresh(t, first.RefreshToken) }()
 	}
+	answers := []*httptest.ResponseRecorder{<-results, <-results}
 	usable := 0
-	for range 2 {
-		rec := <-results
+	for _, rec := range answers {
 		var body struct {
 			Data nativePair `json:"data"`
 		}

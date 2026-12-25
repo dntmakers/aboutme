@@ -85,7 +85,7 @@ function publicResumeRoot(
       publicResume: publicResume.value,
       homeHref,
       pages: PublicPages,
-      ...(publicResume.value.reviewsOpen === true
+      ...(publicResume.value.feedbackOpen === true
         ? { reviewUrl: `/app/review/${publicResume.value.slug}` }
         : {}),
       ...(entryPoints

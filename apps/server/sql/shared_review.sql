@@ -11,7 +11,7 @@ FOR NO KEY UPDATE;
 
 -- name: GetReviewTargetResume :one
 SELECT id, user_id,
-       (live AND NOT sign_in_to_view AND reviews_enabled IS TRUE)::boolean AS reviews_open
+       (live AND NOT sign_in_to_view AND feedback_enabled IS TRUE)::boolean AS feedback_open
 FROM resumes
 WHERE slug = sqlc.arg(slug)::text;
 
@@ -96,12 +96,12 @@ ORDER BY review_id, position;
 
 -- name: ListWrittenReviews :many
 SELECT sqlc.embed(review),
-       (resume.live AND NOT resume.sign_in_to_view AND resume.reviews_enabled IS TRUE
+       (resume.live AND NOT resume.sign_in_to_view AND resume.feedback_enabled IS TRUE
         AND resume.slug = review.slug_seen
         AND NOT EXISTS (
             SELECT 1 FROM review_blocks AS block
             WHERE block.owner_id = resume.user_id AND block.blocked_id = review.reviewer_id
-        ))::boolean AS reviews_open
+        ))::boolean AS feedback_open
 FROM resume_reviews AS review
 JOIN resumes AS resume ON resume.id = review.resume_id
 WHERE review.reviewer_id = sqlc.arg(reviewer_id)::uuid

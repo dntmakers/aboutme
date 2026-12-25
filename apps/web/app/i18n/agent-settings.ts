@@ -18,24 +18,28 @@ type AgentSettingsCopy = {
   readonly disconnected: string;
   readonly revoke: string;
   readonly revokeTitle: string;
-  readonly revokeDescription: string;
-  readonly revokeDescriptionReview: string;
+  readonly revokeName: (name: string) => string;
+  readonly revokeDescription: (name: string) => string;
+  readonly revokeDescriptionReview: (name: string) => string;
+  readonly actionFailed: string;
   readonly revokeConfirm: string;
   readonly withdraw: string;
+  readonly withdrawName: (name: string) => string;
   readonly withdrawTitle: string;
-  readonly withdrawDescription: string;
+  readonly withdrawDescription: (name: string) => string;
   readonly cancel: string;
 };
 
 export const agentSettingsCopy: WorkspaceCopy<AgentSettingsCopy> = {
   vi: {
-    title: 'Tác nhân đã kết nối',
+    title: 'Trợ lý AI đã kết nối',
     localeLabel: 'Ngôn ngữ',
-    loading: 'Đang tải tác nhân đã kết nối…',
-    unavailable: 'Không thể tải tác nhân đã kết nối. Hãy thử lại.',
+    loading: 'Đang tải trợ lý AI đã kết nối…',
+    unavailable:
+      'Không tải được danh sách trợ lý AI đã kết nối. Hãy thử lại.',
     retry: 'Thử lại',
-    emptyTitle: 'Chưa có tác nhân nào được kết nối.',
-    emptyDescription: 'Tác nhân kết nối qua MCP sau khi bạn cấp quyền.',
+    emptyTitle: 'Chưa có trợ lý AI nào được kết nối.',
+    emptyDescription: 'Trợ lý AI kết nối qua MCP sau khi bạn cấp quyền.',
     guideLink: 'Xem cách kết nối trợ lý AI',
     clientHost: (host) => ` (${host})`,
     scopes: {
@@ -52,26 +56,31 @@ export const agentSettingsCopy: WorkspaceCopy<AgentSettingsCopy> = {
     disconnected: 'Đã ngắt kết nối, còn thay đổi đang chờ',
     revoke: 'Thu hồi',
     revokeTitle: 'Thu hồi quyền truy cập',
-    revokeDescription: 'Thu hồi quyền truy cập của tác nhân đã kết nối này?',
-    revokeDescriptionReview: 'Thu hồi quyền truy cập của tác nhân đã kết '
-      + 'nối này? Những thay đổi nó đã đề xuất và còn chờ bạn xem lại sẽ '
-      + 'bị hủy.',
+    revokeName: (name) => `Thu hồi quyền truy cập của ${name}`,
+    revokeDescription: (name) => `Thu hồi quyền truy cập của ${name}?`,
+    revokeDescriptionReview: (name) =>
+      `Thu hồi quyền truy cập của ${name}? Các thay đổi trợ lý đã đề xuất và `
+      + 'còn chờ bạn xem lại sẽ bị hủy.',
+    actionFailed: 'Chưa thực hiện được. Hãy thử lại.',
     revokeConfirm: 'Thu hồi quyền truy cập',
     withdraw: 'Hủy các thay đổi',
+    withdrawName: (name) => `Hủy các thay đổi của ${name}`,
     withdrawTitle: 'Hủy các thay đổi đang chờ?',
-    withdrawDescription: 'Tác nhân này đã tự ngắt kết nối. Những thay đổi nó '
-      + 'đã đề xuất và còn chờ bạn xem lại sẽ bị hủy, và tác nhân sẽ không '
-      + 'còn trong danh sách này.',
+    withdrawDescription: (name) =>
+      `${name} đã tự ngắt kết nối. Nếu muốn giữ thay đổi nào, hãy mở CV hoặc `
+      + 'dự án để chấp nhận trước. Hủy ở đây sẽ bỏ mọi thay đổi còn chờ và '
+      + 'đưa trợ lý ra khỏi danh sách này.',
     cancel: 'Hủy',
   },
   en: {
-    title: 'Connected agents',
+    title: 'Connected AI assistants',
     localeLabel: 'Language',
-    loading: 'Loading connected agents…',
-    unavailable: 'Connected agents are unavailable. Try again.',
+    loading: 'Loading connected AI assistants…',
+    unavailable: 'Couldn\'t load your connected AI assistants. Try again.',
     retry: 'Retry',
-    emptyTitle: 'No connected agents.',
-    emptyDescription: 'Agents connect through MCP after you approve access.',
+    emptyTitle: 'No connected AI assistants.',
+    emptyDescription:
+      'An AI assistant connects through MCP after you approve access.',
     guideLink: 'See how to connect an AI assistant',
     clientHost: (host) => ` (${host})`,
     scopes: {
@@ -84,20 +93,25 @@ export const agentSettingsCopy: WorkspaceCopy<AgentSettingsCopy> = {
     },
     created: 'Created',
     lastUsed: 'Last used',
-    neverUsed: 'Last used Never',
+    neverUsed: 'Never used',
     disconnected: 'Disconnected, changes waiting',
     revoke: 'Revoke',
     revokeTitle: 'Revoke access',
-    revokeDescription: 'Revoke this connected agent\'s access?',
-    revokeDescriptionReview: 'Revoke this connected agent\'s access? '
-      + 'Changes it proposed that still wait for your review are '
-      + 'discarded.',
+    revokeName: (name) => `Revoke ${name}'s access`,
+    revokeDescription: (name) => `Revoke ${name}'s access?`,
+    revokeDescriptionReview: (name) =>
+      `Revoke ${name}'s access? Changes it proposed that still wait for your `
+      + 'review are discarded.',
+    actionFailed: 'That didn\'t work. Try again.',
     revokeConfirm: 'Revoke access',
     withdraw: 'Withdraw changes',
+    withdrawName: (name) => `Withdraw changes from ${name}`,
     withdrawTitle: 'Withdraw the waiting changes?',
-    withdrawDescription: 'This agent disconnected itself. Changes it proposed '
-      + 'that still wait for your review are discarded, and the agent leaves '
-      + 'this list.',
+    withdrawDescription: (name) =>
+      `${name} disconnected itself. To keep a waiting change, open the resume `
+      + 'or project and accept it first. '
+      + 'Withdrawing here discards every waiting change and removes the '
+      + 'assistant from this list.',
     cancel: 'Cancel',
   },
 };

@@ -214,7 +214,8 @@ keeps to tell them apart.
 ## Authentication mode
 
 While the feature is on, one request has one mode, chosen before any credential
-is read. While it is off, every request is in cookie mode.
+is read. While it is off, every request is in cookie mode, and the server at
+start revokes every native session: off signs every app out for good.
 
 - **No `Authorization` header.** Cookie mode, exactly as today.
 - **Any `Authorization` header, on an operation in the native list.** Bearer
@@ -278,8 +279,8 @@ again if its own proof is older than the window, second factor included. The app
 sends the code to `POST /auth/native/reauth` with its bearer token. The server
 copies the browser session's proof times to the native session when the code
 belongs to the same user, and answers `204`. A code for another account answers
-`400 native_code_invalid` and changes nothing. The app repeats the refused
-request only after the person confirms it again.
+`400 native_code_invalid` and changes nothing. The app then sends the refused
+request again by itself, once.
 
 A new native session starts with the proof times of the browser session that
 approved it.
@@ -357,7 +358,7 @@ Migration 00026 only adds, so it raises no schema floor
 - `native_session_tokens`: `id`, `session_id` (cascade), `generation` (the
   pair's number in its session, unique, 1 to 10,000), `access_digest` and
   `refresh_digest` (32 bytes, each unique), `created_at`, `access_expires_at`,
-  `used_at`, `superseded_at`, `replaces` (self reference, set null). Only a
+  `used_at`, `superseded_at`, `replaces` (a pair ID, no foreign key). Only a
   superseded pair may lack `access_digest`. A discarded pair is superseded and
   no pair replaces it. A partial unique index allows one current pair per
   session.
@@ -368,14 +369,13 @@ Migration 00026 only adds, so it raises no schema floor
   `issued_session_id` (cascade).
 
 Every foreign key has an index, and the application role gets row access only.
-An approval deletes at most 200 codes that expired over a day ago, and the daily
-session sweep deletes the rest, and every pair, with their sessions. The account
-export lists no sessions, so it holds nothing of a native one.
+An approval deletes at most 200 codes that expired over a day ago; the daily
+sweep deletes the pairs of ended sessions, then old sessions with their codes.
+The account export lists no sessions.
 
 A server release from before this migration runs against it: it lists and
 revokes native rows, never authenticates one, and rolling back signs no browser
-out. The down migration deletes native sessions first. Losing the two new tables
-signs app users out and loses nothing else.
+out. The down migration deletes native sessions, which only signs apps out.
 
 ## Tests
 

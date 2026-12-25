@@ -44,10 +44,10 @@ export function knowledgeHead(seo: KnowledgeSeo) {
   return {
     title,
     link: [
-      { rel: 'canonical', href: url },
+      { rel: 'canonical' as const, href: url },
       ...([['vi', 'vi'], ['en', 'en'], ['x-default', 'vi']] as const)
         .map(([hreflang, target]) => ({
-          rel: 'alternate',
+          rel: 'alternate' as const,
           hreflang,
           href: `${siteOrigin}${alternates[target]}`,
         })),

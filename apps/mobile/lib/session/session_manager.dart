@@ -37,7 +37,17 @@ abstract interface class AccountMarker {
   Future<void> write(String accountId);
 
   Future<void> clear();
+
+  Future<bool> isSignedOut();
+
+  Future<void> writeSignedOut();
+
+  Future<void> clearSignedOut();
 }
+
+const Duration _signOutLimit = Duration(seconds: 8);
+const Duration _clearLimit = Duration(seconds: 3);
+const Duration _refreshPause = Duration(seconds: 5);
 
 class SignInResult {
   const SignInResult({required this.accountId, required this.earlierAccountId});
@@ -72,7 +82,11 @@ class SessionManager implements TokenSource {
   SessionState _state = const SessionLoading();
   SessionTokens? _tokens;
   SessionTokens? _offered;
-  Future<String?>? _refreshing;
+  SessionTokens? _rotating;
+  Future<SessionToken?>? _refreshing;
+  DateTime? _refreshNotBefore;
+  bool _keepsTokens = false;
+  Future<void> _vaultWork = Future.value();
 
   SessionState get state => _state;
 
@@ -82,7 +96,15 @@ class SessionManager implements TokenSource {
 
   String? get sessionId => _tokens?.sessionId;
 
+  bool get keepsTokens => _keepsTokens;
+
   Future<void> restore() async {
+    if (await _marker.isSignedOut()) {
+      await _forgetTokens();
+      await _marker.clear();
+      _move(const SignedOut());
+      return;
+    }
     _tokens = await _vault.read();
     final account = await _marker.read();
     final tokens = _tokens;
@@ -93,7 +115,7 @@ class SessionManager implements TokenSource {
     }
     if (tokens != null) {
       _tokens = null;
-      await _vault.clear();
+      await _clearVault();
     }
     _move(account == null ? const SignedOut() : SessionLost(account));
   }
@@ -143,42 +165,75 @@ class SessionManager implements TokenSource {
     try {
       await _auth.confirm(grant);
     } on SessionEndedException {
-      await endSession();
       throw const AuthException(AuthProblem.failed);
     }
   }
 
   Future<bool> signOut() async {
-    var reached = false;
-    if (_tokens != null) {
-      try {
-        final response = await _transport.send(
-          const ApiRequest(
-            ApiOperation.postAuthLogout,
-            timeout: Duration(seconds: 8),
-          ),
-        );
-        reached = response.isSuccess || response.status == 401;
-      } on Object {
-        reached = false;
-      }
-    }
+    final reached =
+        _tokens != null &&
+        await _endRemotely().timeout(_signOutLimit, onTimeout: () => false);
     await forget();
     return reached;
+  }
+
+  Future<bool> _endRemotely() async {
+    try {
+      final response = await _transport.send(
+        const ApiRequest(ApiOperation.postAuthLogout, timeout: _signOutLimit),
+      );
+      return response.isSuccess;
+    } on NoSessionException {
+      return true;
+    } on Object {
+      return false;
+    }
   }
 
   Future<void> forget() async {
     _tokens = null;
     _offered = null;
-    await _vault.clear();
-    await _marker.clear();
-    _move(const SignedOut());
+    try {
+      await _markSignedOut();
+      await _forgetTokens();
+      await _marker.clear();
+    } finally {
+      _move(const SignedOut());
+    }
+  }
+
+  Future<void> _markSignedOut() async {
+    try {
+      await _marker.writeSignedOut();
+    } on Object {
+      return;
+    }
+  }
+
+  Future<void> _forgetTokens() async {
+    _keepsTokens = !await _clearVault();
+    if (!_keepsTokens) await _marker.clearSignedOut();
+  }
+
+  Future<bool> _clearVault() async {
+    try {
+      await _inVault(_vault.clear).timeout(_clearLimit);
+      return true;
+    } on Object {
+      return false;
+    }
+  }
+
+  Future<void> _inVault(Future<void> Function() work) {
+    final next = _vaultWork.then((_) => work());
+    _vaultWork = next.then((_) {}, onError: (_) {});
+    return next;
   }
 
   Future<void> endSession() async {
     final account = _tokens?.userId ?? await _marker.read();
     _tokens = null;
-    await _vault.clear();
+    await _clearVault();
     if (account == null) {
       _move(const SignedOut());
     } else {
@@ -187,62 +242,79 @@ class SessionManager implements TokenSource {
   }
 
   @override
-  Future<String?> accessToken() async {
+  Future<SessionToken?> accessToken() async {
     final tokens = _tokens;
     if (tokens == null) return null;
-    if (tokens.isFresh(_now())) return tokens.accessToken;
-    return _refresh();
+    return tokens.isFresh(_now()) ? _tokenOf(tokens) : _refresh(tokens);
   }
 
   @override
-  Future<String?> tokenAfterRefusal(String refused) async {
+  Future<SessionToken?> tokenAfterRefusal(SessionToken refused) async {
     final tokens = _tokens;
-    if (tokens == null) return null;
-    if (tokens.accessToken != refused) return tokens.accessToken;
-    return _refresh();
+    if (tokens == null || tokens.sessionId != refused.sessionId) return null;
+    return tokens.accessToken == refused.value
+        ? _refresh(tokens)
+        : _tokenOf(tokens);
   }
 
-  @override
-  Future<void> tokenRefused(String token) async {
-    if (_tokens?.accessToken == token) await endSession();
+  static SessionToken _tokenOf(SessionTokens tokens) =>
+      SessionToken(value: tokens.accessToken, sessionId: tokens.sessionId);
+
+  Future<SessionToken?> _refresh(SessionTokens held) {
+    final running = _refreshing;
+    if (running != null && identical(_rotating, held)) return running;
+    _rotating = held;
+    return _refreshing = _rotate(held).whenComplete(() {
+      if (identical(_rotating, held)) _rotating = _refreshing = null;
+    });
   }
 
-  Future<String?> _refresh() =>
-      _refreshing ??= _rotate().whenComplete(() => _refreshing = null);
-
-  Future<String?> _rotate() async {
-    final held = _tokens;
-    if (held == null) return null;
+  Future<SessionToken?> _rotate(SessionTokens held) async {
+    _checkPause();
     for (var attempt = 0; ; attempt += 1) {
       try {
         final next = await _auth.refresh(held.refreshToken);
-        if (!identical(_tokens, held)) return _tokens?.accessToken;
+        if (!identical(_tokens, held)) return null;
         if (next.userId != held.userId || next.sessionId != held.sessionId) {
           await endSession();
           return null;
         }
-        await _vault.write(next);
-        if (!identical(_tokens, held)) {
-          final current = _tokens;
-          await (current == null ? _vault.clear() : _vault.write(current));
-          return current?.accessToken;
-        }
+        await _inVault(() async {
+          if (identical(_tokens, held)) await _vault.write(next);
+        });
+        if (!identical(_tokens, held)) return null;
         _tokens = next;
-        return next.accessToken;
+        return _tokenOf(next);
       } on SessionEndedException {
         if (identical(_tokens, held)) await endSession();
         return null;
-      } on AuthException {
-        if (attempt >= 1) throw const ApiTransportException();
+      } on AuthException catch (error) {
+        if (error.problem == AuthProblem.busy) {
+          _refreshNotBefore = _now().add(error.retryAfter ?? _refreshPause);
+          _checkPause();
+        }
+        if (!error.isUncertain || attempt >= 1) {
+          throw const ApiTransportException();
+        }
+        if (!identical(_tokens, held)) return null;
       } on Object {
         throw const ApiTransportException();
       }
     }
   }
 
+  void _checkPause() {
+    final wait = _refreshNotBefore?.difference(_now());
+    if (wait == null || wait <= Duration.zero) return;
+    throw ApiTransportException(wait);
+  }
+
   Future<void> _adopt(SessionTokens tokens) async {
-    await _vault.write(tokens);
+    await _inVault(() => _vault.write(tokens));
     await _marker.write(tokens.userId);
+    await _marker.clearSignedOut();
+    _keepsTokens = false;
+    _refreshNotBefore = null;
     _tokens = tokens;
     _move(SignedIn(tokens.userId));
   }

@@ -79,5 +79,7 @@ class ApiResponse {
 }
 
 class ApiTransportException implements Exception {
-  const ApiTransportException();
+  const ApiTransportException([this.retryAfter]);
+
+  final Duration? retryAfter;
 }

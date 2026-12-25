@@ -22,8 +22,8 @@ export const GUIDE_DETAILS = {
       + 'claude.ai và nơi quay lại là ứng dụng trên máy tính này '
       + '(localhost), rồi chọn Cho phép. Bạn cần cho phép mỗi lần '
       + 'đăng nhập lại.',
-      'Để gỡ, chạy claude mcp remove aboutme, rồi vào Cài đặt > Tác nhân '
-      + 'đã kết nối trên aboutme.vn để thu hồi quyền của Claude Code.',
+      'Để gỡ, chạy claude mcp remove aboutme, rồi vào Cài đặt > Trợ lý '
+      + 'AI đã kết nối trên aboutme.vn để thu hồi quyền của Claude Code.',
     ],
     trouble: [
       'Claude báo không kết nối được.',
@@ -68,7 +68,7 @@ export const GUIDE_DETAILS = {
       + 'chỉ nhận một mã truy cập riêng mà bạn thu hồi được.',
       'Nội dung trợ lý đọc được sẽ đến dịch vụ AI bạn chọn và theo chính '
       + 'sách của dịch vụ đó. Xem Chính sách quyền riêng tư.',
-      'Thu hồi bất cứ lúc nào trong Cài đặt > Tác nhân đã kết nối. '
+      'Thu hồi bất cứ lúc nào trong Cài đặt > Trợ lý AI đã kết nối. '
       + 'Yêu cầu tiếp theo của trợ lý sẽ bị từ chối; các thay đổi đã lưu '
       + 'vẫn còn.',
     ],
@@ -91,7 +91,7 @@ export const GUIDE_DETAILS = {
       + '(localhost), then choose Approve. You need to approve each time '
       + 'you sign in again.',
       'To remove it, run claude mcp remove aboutme, then revoke Claude '
-      + 'Code\'s access in aboutme.vn Settings > Connected agents.',
+      + 'Code\'s access in aboutme.vn Settings > Connected AI assistants.',
     ],
     trouble: [
       'Claude says it could not connect.',
@@ -100,7 +100,7 @@ export const GUIDE_DETAILS = {
       'The approval page says the request is invalid.',
       'The request expired or was already used. Start the connection '
       + 'again from your assistant.',
-      'The page says you already have 10 connected agents.',
+      'The page says you already have 10 connected AI assistants.',
       'Revoke an old one in Settings, then connect again.',
       'It says there were too many attempts.',
       'aboutme.vn limits how often apps register and sign in. '
@@ -137,7 +137,7 @@ export const GUIDE_DETAILS = {
       + 'its own access token, which you can revoke.',
       'Content the assistant reads goes to the AI service you chose, '
       + 'under that service\'s policy. See the Privacy Policy.',
-      'Revoke any time in Settings > Connected agents. The assistant\'s '
+      'Revoke any time in Settings > Connected AI assistants. The assistant\'s '
       + 'next request is refused; changes it already saved stay.',
     ],
   },

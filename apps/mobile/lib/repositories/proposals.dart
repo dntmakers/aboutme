@@ -1,3 +1,4 @@
+import '../document/hidden_characters.dart';
 import '../document/json.dart';
 import '../document/revision.dart';
 
@@ -96,7 +97,7 @@ class ClaimSource {
         'resume' => ClaimSourceKind.resume,
         'library_project' => ClaimSourceKind.project,
         _ => ClaimSourceKind.unknown,
-      }, readOptionalString(value, 'note') ?? '');
+      }, withoutHiddenCharacters(readOptionalString(value, 'note') ?? ''));
 
   final ClaimSourceKind kind;
   final String note;
@@ -110,7 +111,7 @@ class ProposalClaim {
   });
 
   factory ProposalClaim.fromJson(Json value) => ProposalClaim(
-    line: readString(value, 'line'),
+    line: withoutHiddenCharacters(readString(value, 'line')),
     numbers: readStrings(value, 'numbers'),
     source: value['source'] == null
         ? null
@@ -175,7 +176,7 @@ class ProposalSource {
   factory ProposalSource.fromJson(Json value) {
     final assistant = asJson(value['assistant'], 'assistant');
     return ProposalSource(
-      name: readString(assistant, 'name').trim(),
+      name: withoutHiddenCharacters(readString(assistant, 'name')).trim(),
       isConnected: readBool(assistant, 'connected'),
       expiresAt: readTime(value, 'expiresAt'),
     );

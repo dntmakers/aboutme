@@ -7,6 +7,23 @@ import 'notices.dart';
 
 enum ButtonKind { primary, seal, outline, destructive, text }
 
+class BlockedReason extends StatelessWidget {
+  const BlockedReason(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Text(
+      text,
+      style: context.text.bodyMedium?.copyWith(
+        color: context.colors.onSurfaceVariant,
+      ),
+    ),
+  );
+}
+
 class AppButton extends StatelessWidget {
   const AppButton({
     required this.label,
@@ -14,6 +31,7 @@ class AppButton extends StatelessWidget {
     this.kind = ButtonKind.primary,
     this.icon,
     this.disabledReason,
+    this.showsReason = true,
     this.isBusy = false,
     this.needsConnection = false,
     this.isOffline = false,
@@ -27,6 +45,7 @@ class AppButton extends StatelessWidget {
   final ButtonKind kind;
   final IconData? icon;
   final String? disabledReason;
+  final bool showsReason;
   final bool isBusy;
   final bool needsConnection;
   final bool isOffline;
@@ -67,14 +86,24 @@ class AppButton extends StatelessWidget {
       ),
     );
     if (action != null) return button;
-    return Semantics(
+    final reason = isBusy ? null : disabledReason;
+    final blocked = Semantics(
       button: true,
       enabled: false,
       label: semanticLabel ?? label,
-      hint: disabledReason,
+      hint: reason,
       container: true,
       excludeSemantics: true,
       child: Opacity(opacity: 0.38, child: button),
+    );
+    if (reason == null || !showsReason) return blocked;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ExcludeSemantics(child: BlockedReason(reason)),
+        blocked,
+      ],
     );
   }
 

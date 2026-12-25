@@ -5,6 +5,7 @@ import CheckboxField from '@/components/app/CheckboxField.vue';
 import FormDialog from '@/components/app/FormDialog.vue';
 import SelectField from '@/components/app/SelectField.vue';
 import StatusBanner from '@/components/app/StatusBanner.vue';
+import { Button } from '@/components/ui/button';
 import {
   projectName,
   TECHNOLOGY_LIMIT,
@@ -13,9 +14,11 @@ import {
   publicResumeCount,
   type TrackProjectsController,
 } from '@/composables/useTrackProjects';
+import { useHeldWork } from '@/composables/useUnsavedNavigationGuard';
 import type { Locale } from '@/i18n/locale';
 import { projectsCopy } from '@/i18n/projects';
 import type { TracksCopy } from '@/i18n/tracks';
+import { useDialogAccountChange } from './accountChange';
 import type { TrackEntry } from './trackDocument';
 import {
   appendedDescription,
@@ -32,26 +35,40 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ close: []; linked: [name: string] }>();
 
-const projectId = ref('');
+const chosen = ref<string | null>(null);
 const addTechnologies = ref(false);
 const addText = ref(false);
 const language = ref('');
 
 watch(() => props.entry, (entry, previous) => {
   if (entry === null || entry.id === previous?.id) return;
-  projectId.value = entry.projectId ?? '';
+  chosen.value = null;
   addTechnologies.value = false;
   addText.value = false;
 }, { immediate: true });
 
 const library = computed(() => props.controller.library.value);
-const project = computed(() =>
-  library.value.find((item) => item.id === projectId.value));
+const loaded = computed(() => props.controller.loaded.value);
+const suggested = computed(() => props.entry?.projectId
+  ?? (library.value.length === 1 ? library.value[0]?.id : undefined));
+const project = computed(() => library.value.find(
+  (item) => item.id === (chosen.value ?? suggested.value)));
 const options = computed(() => [
-  ...(project.value === undefined ? [{ value: '', label: '' }] : []),
-  ...library.value.map((item) =>
-    ({ value: item.id, label: projectName(item) })),
+  ...(project.value === undefined
+    ? [{ value: '', label: props.copy.chooseProject }]
+    : []),
+  ...library.value.map((item) => ({
+    value: item.id,
+    label: projectName(item).trim() || projectsCopy[props.locale].untitled,
+  })),
 ]);
+
+useHeldWork(() => props.entry !== null && (
+  (chosen.value !== null && chosen.value !== suggested.value)
+  || addTechnologies.value || addText.value));
+
+const { changed: accountChanged, showNotice }
+  = useDialogAccountChange(() => props.entry !== null);
 const languages = computed(() => {
   const current = project.value;
   if (current === undefined) return [];
@@ -82,6 +99,8 @@ const withTechnologies = computed(() => addTechnologies.value
 const withText = computed(
   () => addText.value && hasText.value && !textBlocked.value);
 const writes = computed(() => withTechnologies.value || withText.value);
+const alreadyLinked = computed(() => project.value !== undefined
+  && project.value.id === props.entry?.projectId && !writes.value);
 const publicUnknown = computed(() => writes.value
   && props.controller.resumes.value === null
   && (project.value?.linkedResumeIds.length ?? 0) > 0);
@@ -102,15 +121,21 @@ const message = computed(() => {
 
 async function submit(): Promise<void> {
   const entry = props.entry;
-  if (entry === null || project.value === undefined || publicUnknown.value) {
-    return;
-  }
+  if (
+    entry === null
+    || project.value === undefined
+    || publicUnknown.value
+    || alreadyLinked.value
+  ) return;
   const outcome = await props.controller.add(entry, project.value.id, {
     technologies: withTechnologies.value,
     text: withText.value,
     language: chosenLanguage.value,
   });
-  if (outcome.kind === 'open') return;
+  if (outcome.kind === 'open') {
+    showNotice();
+    return;
+  }
   if (outcome.kind === 'linked') emit('linked', outcome.name);
   emit('close');
 }
@@ -123,21 +148,57 @@ async function submit(): Promise<void> {
     :close-label="copy.close"
     :open="entry !== null"
     :restore-focus="false"
-    :submit-disabled="project === undefined || publicUnknown"
+    :submit-disabled="project === undefined || publicUnknown
+      || alreadyLinked"
     :submit-label="copy.addToProject"
+    :submit-note="accountChanged ? copy.otherAccount : undefined"
     :title="copy.addTitle"
     class="sm:max-w-[36rem]"
+    pinned-actions
     submit-action="track-add-submit"
     @cancel="emit('close')"
     @submit="submit"
   >
     <SelectField
+      v-if="library.length > 0"
       id="track-add-project"
-      v-model="projectId"
       :disabled="busy"
       :label="copy.project"
+      :model-value="project?.id ?? ''"
       :options="options"
+      @update:model-value="chosen = $event"
     />
+    <p
+      v-else-if="loaded"
+      class="text-sm text-muted-foreground"
+      role="status"
+    >
+      {{ copy.noProjects }}
+    </p>
+    <StatusBanner
+      v-else-if="controller.loadFailed.value"
+      kind="error"
+      testid="track-add-projects-failed"
+    >
+      <p>{{ copy.projectsFailed }}</p>
+      <Button
+        class="mt-2 pointer-coarse:h-11"
+        data-action="track-add-retry"
+        size="sm"
+        type="button"
+        variant="outline"
+        @click="controller.load()"
+      >
+        {{ copy.retry }}
+      </Button>
+    </StatusBanner>
+    <p
+      v-else
+      class="text-sm text-muted-foreground"
+      role="status"
+    >
+      {{ copy.loading }}
+    </p>
     <CheckboxField
       v-if="missing.length > 0"
       id="track-add-technologies"
@@ -150,7 +211,7 @@ async function submit(): Promise<void> {
       @update:model-value="addTechnologies = $event"
     />
     <CheckboxField
-      v-if="hasText"
+      v-if="project !== undefined && hasText"
       id="track-add-text"
       :description="textBlocked ? copy.descriptionFull : undefined"
       :disabled="busy || textBlocked"
@@ -169,6 +230,13 @@ async function submit(): Promise<void> {
       }))"
       @update:model-value="language = $event"
     />
+    <p
+      v-if="alreadyLinked"
+      class="text-sm text-muted-foreground"
+      role="status"
+    >
+      {{ copy.alreadyLinked }}
+    </p>
     <StatusBanner
       v-if="writes && publicCount > 0"
       alert-icon

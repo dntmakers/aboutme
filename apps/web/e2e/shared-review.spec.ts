@@ -9,7 +9,7 @@ const PUBLISHED = {
   revision: '1',
   lng: 'en',
   downloadEnabled: true,
-  reviewsOpen: true,
+  feedbackOpen: true,
   document: {
     schemaVersion: 4,
     personalDetails: { fullName: 'Sample Person' },

@@ -141,19 +141,21 @@ const comments = computed(() => props.review.comments.map((comment) => ({
         v-if="part === null"
         class="text-sm font-semibold"
       >{{ copy.overallLabel }}</span>
-      <button
+      <Button
         v-else-if="part.present && comment.anchor !== null"
         :aria-label="copy.openPart(part.label)"
-        class="min-h-10 justify-self-start text-left text-sm font-semibold
-          underline-offset-4 hover:underline pointer-coarse:min-h-11"
+        class="h-auto min-h-10 justify-self-start whitespace-normal rounded-sm
+          p-0 text-left text-foreground [overflow-wrap:anywhere]
+          pointer-coarse:min-h-11"
         data-action="feedback-open-part"
         type="button"
+        variant="link"
         @click="emit(
           'open', comment.anchor.sectionKey, comment.anchor.entryId,
         )"
       >
         {{ part.label }}
-      </button>
+      </Button>
       <span
         v-else
         class="text-sm font-semibold"

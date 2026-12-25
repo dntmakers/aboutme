@@ -1,11 +1,11 @@
 import { vi } from 'vitest';
 import { ref } from 'vue';
 
+import type { WriterAuth } from '../../app/composables/pinnedWrite';
 import type {
   ApiResult,
   PublicResume,
   ReceivedReview,
-  ReviewAuth,
   ReviewComment,
   SharedReviewApi,
   WrittenReview,
@@ -109,12 +109,14 @@ export const published = {
   },
 } as unknown as PublicResume;
 
-export function fakeAuth(): ReviewAuth {
+export function fakeAuth(): WriterAuth {
   return {
     user: ref({ id: 'user-1', name: 'Reader' }),
     csrfToken: ref('token'),
+    authState: ref('authenticated'),
     refresh: vi.fn(async () => {}),
-  } as unknown as ReviewAuth;
+    recheckAccount: vi.fn(() => null),
+  } as unknown as WriterAuth;
 }
 
 export function fakeApi(overrides: Partial<SharedReviewApi> = {}) {

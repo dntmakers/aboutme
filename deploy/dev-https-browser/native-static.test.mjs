@@ -139,7 +139,9 @@ test('the installation check refuses drift and foreign browsers', () => {
 });
 
 test('specs take run directories from one adapter', () => {
-  const linuxOnly = new Set(['production.config.ts', 'proof-paths.ts', 'totp-production.spec.ts']);
+  const linuxOnly = new Set([
+    'host-operations-channel.ts', 'production.config.ts', 'proof-paths.ts', 'totp-production.spec.ts',
+  ]);
   for (const name of sources.filter((source) => !linuxOnly.has(source))) {
     assert.doesNotMatch(read(name), /['"`]\/(evidence|uat-input|mcp-browser|mcp-credentials|tmp)\b/, name);
   }

@@ -33,7 +33,7 @@ type Snapshot struct {
 	PublicTitle      *string
 	FaviconEmoji     *string
 	SignInToView     bool
-	ReviewsOpen      bool
+	FeedbackOpen     bool
 	ViewPassEpoch    int32
 	ProjectLinks     []ProjectLink
 	photoKey         string
@@ -127,8 +127,8 @@ func (s Snapshot) PhotoKeyDigest() string {
 	return hex.EncodeToString(digest[:])
 }
 
-func ReviewsOpen(row store.Resume) bool {
-	return row.Live && !row.SignInToView && row.ReviewsEnabled.Valid && row.ReviewsEnabled.Bool
+func FeedbackOpen(row store.Resume) bool {
+	return row.Live && !row.SignInToView && row.FeedbackEnabled.Valid && row.FeedbackEnabled.Bool
 }
 
 func (r *Reader) snapshot(row store.Resume) (Snapshot, error) {
@@ -150,7 +150,7 @@ func (r *Reader) snapshot(row store.Resume) (Snapshot, error) {
 	}
 	return Snapshot{
 		ResumeID: row.ID, Revision: row.Revision, DiscoveryEnabled: row.SEOGeoEnabled && !row.SignInToView, Public: public, RevisionTime: row.UpdatedAt,
-		PublicTitle: row.PublicTitle, FaviconEmoji: row.FaviconEmoji, SignInToView: row.SignInToView, ReviewsOpen: ReviewsOpen(row), ViewPassEpoch: row.ViewPassEpoch, photoKey: photoKey,
+		PublicTitle: row.PublicTitle, FaviconEmoji: row.FaviconEmoji, SignInToView: row.SignInToView, FeedbackOpen: FeedbackOpen(row), ViewPassEpoch: row.ViewPassEpoch, photoKey: photoKey,
 	}, nil
 }
 

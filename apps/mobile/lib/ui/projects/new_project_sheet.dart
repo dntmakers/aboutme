@@ -134,7 +134,6 @@ class _NewProjectState extends State<_NewProject> {
               ? messages.projectsCreateInvalid
               : null,
           onChanged: (value) => setState(() => _name = value),
-          onCommit: (_) {},
         ),
         if (resumes.isNotEmpty) ...[
           Text(messages.projectsShowOnResumes, style: context.text.labelMedium),
@@ -177,7 +176,11 @@ class _NewProjectState extends State<_NewProject> {
               isBusy: _isBusy,
               needsConnection: true,
               isOffline: context.watch<AppState>().isOffline,
-              onPressed: _isBusy ? null : () => unawaited(_create(resumes)),
+              onPressed: _isBusy
+                  ? null
+                  : () => unawaited(
+                      SheetGuard.run(context, () => _create(resumes)),
+                    ),
             ),
             AppButton(
               label: messages.commonCancel,

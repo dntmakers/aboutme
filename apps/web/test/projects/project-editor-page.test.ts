@@ -3,6 +3,8 @@ import { flushPromises } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import ProjectEditorPage from '../../app/pages/app/projects/[id].vue';
+import { rememberStarted }
+  from '../../app/components/projects/projectLinks';
 import { setSiteLocale } from '../support/locale';
 import {
   failed,
@@ -331,6 +333,86 @@ describe('project editor text and details', () => {
     expect(document.activeElement)
       .toBe(inDocument('[data-part="start-year"]'));
   });
+
+  it('saves a technology still in the field', async () => {
+    const wrapper = await mountEditor();
+    await typeInto('#project-technologies', 'Redis');
+    expect(wrapper.get('[data-state-mark]').text()).toBe('Unsaved');
+    api.replace.mockResolvedValue(ok(project({ revision: '4' })));
+
+    await save(wrapper);
+
+    expect(api.replace.mock.calls[0]?.[2].technologies)
+      .toEqual(['Go', 'Vue', 'Redis']);
+  });
+
+  it('holds the save on a technology that is too long', async () => {
+    const wrapper = await mountEditor();
+    await typeInto('#project-technologies', 'x'.repeat(41));
+
+    await save(wrapper);
+
+    expect(api.replace).not.toHaveBeenCalled();
+    expect(inDocument('#project-technologies-error').textContent?.trim())
+      .toBe('Use at most 20 technologies of at most 40 characters.');
+    expect(inDocument<HTMLInputElement>('#project-technologies').value)
+      .toHaveLength(41);
+  });
+
+  it('points a project started from an entry to its resumes', async () => {
+    rememberStarted('project-1');
+    const wrapper = await mountEditor(project({ linkedResumeIds: [] }));
+    const step = wrapper.get('[data-testid="project-next-step"]');
+    expect(step.text()).toBe(
+      'This project is not on any resume yet. Next step: Show on resumes');
+
+    await step.get('button').trigger('click');
+
+    expect(document.activeElement)
+      .toBe(inDocument('#project-resumes-title'));
+  });
+
+  it('shows no next step once a resume shows the project', async () => {
+    rememberStarted('project-1');
+    const linked = await mountEditor(
+      project({ linkedResumeIds: ['resume-1'] }));
+    expect(linked.find('[data-testid="project-next-step"]').exists())
+      .toBe(false);
+
+    const opened = await mountEditor(project({ linkedResumeIds: [] }));
+    expect(opened.find('[data-testid="project-next-step"]').exists())
+      .toBe(false);
+  });
+
+  it('names a bad address or language code only after it is typed',
+    async () => {
+      const wrapper = await mountEditor();
+      const leave = async (selector: string) => {
+        inDocument(selector)
+          .dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+        await flushPromises();
+      };
+      await wrapper.get('#project-change-address').trigger('click');
+      await flushPromises();
+      await typeInto('#project-new-address', 'New');
+      expect(document.querySelector('#project-new-address-error')).toBeNull();
+      await leave('#project-new-address');
+      expect(inDocument('#project-new-address-error').textContent?.trim())
+        .toBe('This address does not match the format.');
+      await click('[data-action="project-release-cancel"]');
+
+      await wrapper.get('#project-add-language').trigger('click');
+      await flushPromises();
+      const choice = inDocument<HTMLSelectElement>('#project-language-choice');
+      choice.value = 'other';
+      choice.dispatchEvent(new Event('change', { bubbles: true }));
+      await flushPromises();
+      await typeInto('#project-language-code', 'j');
+      expect(document.querySelector('#project-language-code-error')).toBeNull();
+      await submitDialog();
+      expect(inDocument('#project-language-code-error').textContent?.trim())
+        .toBe('Enter a language code the project does not have yet.');
+    });
 
   it('keeps Save disabled until something changes', async () => {
     const wrapper = await mountEditor();

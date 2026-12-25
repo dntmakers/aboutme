@@ -41,7 +41,9 @@ variant's classes when all of these hold:
 
 The button primitive (`apps/web/app/components/ui/button/index.ts`) carries
 guarded edits for the `default`, `link`, `seal`, and `destructive` variants,
-asserted by `apps/web/test/ui/button-variants.test.ts`. A primitive that needs
+asserted by `apps/web/test/ui/button-variants.test.ts`. Every variant also
+carries the `aria-disabled` look (dimmed, no hover fill), because a button that
+must keep focus to explain itself cannot use `disabled`. A primitive that needs
 new markup or behavior gets a composite in `components/app` instead.
 
 **Renderer isolation.**
@@ -124,3 +126,5 @@ the owner dropped the macOS condition on 2026-11-10.
   `destructive` variant to the guarded edits.
 - 2026-11-10, owner: Context says "the same way" instead of "the same pixels";
   preview line and page breaks stay advisory under ADR 0002.
+- 2026-12-26: the button primitive gains guarded `aria-disabled` classes, so a
+  blocked button that keeps focus no longer looks ready to press.

@@ -148,7 +148,7 @@ func (s *Service) newJSONHandler(reader *publicresume.Reader, cache *publiccache
 			serveLeasedSelected(w, request, lease, withPrivateCacheControl(withDiscoveryRobots(SelectedResponse{Status: cached.Status, Header: cached.Header, Body: cached.Body}, snapshot.DiscoveryEnabled), snapshot.SignInToView), servePublicJSONError)
 			return
 		}
-		response, err := NewPublicJSON(snapshot.Public, snapshot.ProjectLinks, snapshot.ReviewsOpen)
+		response, err := NewPublicJSON(snapshot.Public, snapshot.ProjectLinks, snapshot.FeedbackOpen)
 		if err != nil {
 			servePublicJSONError(w, request, http.StatusServiceUnavailable)
 			return

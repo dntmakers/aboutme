@@ -20,7 +20,6 @@ var trackToolNames = []string{
 
 type trackHarness struct {
 	*bearerHarness
-	clientID uuid.UUID
 }
 
 func newTrackHarness(t *testing.T) *trackHarness {
@@ -99,11 +98,11 @@ func TestTrackTools_FiveToolsWriteAsTheAssistant(t *testing.T) {
 		"idempotency_key": uuid.NewString(), "entry_id": id, "revision": "1", "entry": replacement,
 	}, "revision_conflict")
 	got := trackResult(t, callTrack(t, session, "get_track_entry", map[string]any{"entry_id": id}))
-	if stored, _ := got["entry"].(map[string]any); stored["title"] != "Indexes again" {
+	if stored, held := got["entry"].(map[string]any); !held || stored["title"] != "Indexes again" {
 		t.Fatalf("get = %v", got)
 	}
 	listed := trackResult(t, callTrack(t, session, "list_track_entries", map[string]any{"kind": "learning", "query": "again", "limit": 1}))
-	if entries, _ := listed["entries"].([]any); len(entries) != 1 || listed["total"] != float64(1) || listed["next_cursor"] != nil {
+	if entries, held := listed["entries"].([]any); !held || len(entries) != 1 || listed["total"] != float64(1) || listed["next_cursor"] != nil {
 		t.Fatalf("list = %v", listed)
 	}
 	deleted := trackResult(t, callTrack(t, session, "delete_track_entry", map[string]any{

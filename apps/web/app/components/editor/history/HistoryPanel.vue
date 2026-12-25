@@ -34,6 +34,7 @@ const copy = computed(() => editorHistoryCopy[locale.value]);
 const shell = computed(() => editorShellCopy[locale.value]);
 const list = ref<InstanceType<typeof HistoryList> | null>(null);
 const emptyHeading = ref<HTMLElement | null>(null);
+const undoBlockedId = 'history-undo-blocked';
 
 const items = computed(() =>
   props.controller.list.value.kind === 'ready'
@@ -151,6 +152,7 @@ onBeforeUnmount(() => props.controller.close());
       <Button
         class="ml-2"
         data-action="history-undo"
+        :aria-describedby="restoreBlocked ? undoBlockedId : undefined"
         :aria-disabled="restoreBlocked ? 'true' : undefined"
         :disabled="controller.banner.value.undoId === null"
         size="sm"
@@ -160,6 +162,13 @@ onBeforeUnmount(() => props.controller.close());
       >
         {{ copy.undo }}
       </Button>
+      <p
+        v-if="restoreBlocked"
+        :id="undoBlockedId"
+        class="mt-2"
+      >
+        {{ copy.restoreBlocked }}
+      </p>
     </StatusBanner>
     <StatusBanner
       v-if="controller.loadFailed.value && ready"
