@@ -71,6 +71,20 @@ wide, with `--radius-card`, a `--border` edge, and no shadow. Allow is the main
 pill and Deny an outline pill, since denying deletes nothing. Scope rows are
 separated by `--hairline`.
 
+The app approval page at `/authorize/app` uses the same card. Continue is the
+main pill, Use another account outline, and Cancel ghost
+([flow](../mobile-auth.md#sign-in-flow)). When the browser reports Android
+through User-Agent Client Hints, the page asks for the version before it reads
+the request. The `platform` parameter does not matter, since the app that
+started the flow chooses it. Below Android 12, the page shows one error notice,
+no button, and sends nothing, because an unverified app can receive the app's
+link there: “Ứng dụng aboutme cần Android 12 trở lên. Thiết bị này dùng phiên
+bản cũ hơn nên không thể đăng nhập vào ứng dụng.” or “The aboutme app needs
+Android 12 or later. This device runs an older version, so it cannot sign in to
+the app.” No button appears until the answer arrives. A browser without
+`userAgentData`, without a version, or that rejects the request proceeds. The
+page never reads the version from the `User-Agent` string, which Chrome freezes.
+
 The resume list is a desk of up to three paper cards: one column, three from 768
 px, with 24 px gaps and 32 px from 768 px. Each card is a `.paper-surface` sheet
 at least 160 px high, so it stays white with neutral ink in dark theme. It lifts

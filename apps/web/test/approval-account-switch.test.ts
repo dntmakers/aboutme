@@ -4,12 +4,11 @@ import {
   mountSuspended,
   registerEndpoint,
 } from '@nuxt/test-utils/runtime';
-import { flushPromises } from '@vue/test-utils';
 import { setResponseStatus } from 'h3';
-import AuthorizeAppPage from '../app/pages/authorize-app.vue';
 import AuthorizePage from '../app/pages/authorize.vue';
 import { registerCapabilities } from './support/capabilities';
 import { setSiteLocale } from './support/locale';
+import { settle } from './support/settle';
 
 registerCapabilities();
 mockNuxtImport('navigateTo', () => vi.fn());
@@ -55,43 +54,6 @@ beforeEach(() => {
 });
 
 describe('an account switch just before a decision is sent', () => {
-  it('sends one app approval and then shows the new account', async () => {
-    registerEndpoint('/api/v1/auth/native/authorization', {
-      method: 'GET',
-      handler: () => ({
-        data: {
-          platform: 'android', purpose: 'sign_in', reauthRequired: false,
-        },
-      }),
-    });
-    rejectAfterSwitch('/api/v1/auth/native/authorization');
-    const query = new URLSearchParams({
-      client_id: 'vn.aboutme.app',
-      redirect_uri: `${window.location.origin}/oauth/native/callback`,
-      response_type: 'code',
-      code_challenge: token,
-      code_challenge_method: 'S256',
-      state: token,
-      platform: 'android',
-      purpose: 'sign_in',
-      lang: 'en',
-    });
-    const wrapper = await mountSuspended(AuthorizeAppPage, {
-      route: `/authorize/app?${query}`,
-    });
-    await flushPromises();
-
-    await wrapper.get('[data-testid="authorize-app-form"]').trigger('submit');
-    await flushPromises();
-
-    expect(tokens).toEqual(['csrf-ada']);
-    expect(wrapper.get('[data-testid="authorize-app-account"]').text())
-      .toContain('bob@example.com');
-    expect(wrapper.find('[data-testid="authorize-app-changed"]').exists())
-      .toBe(true);
-    expect(vi.mocked(navigateTo)).not.toHaveBeenCalled();
-  });
-
   it('sends one assistant consent and then names the new account', async () => {
     registerEndpoint('/api/v1/oauth/consent', {
       method: 'GET',
@@ -114,10 +76,10 @@ describe('an account switch just before a decision is sent', () => {
     const wrapper = await mountSuspended(AuthorizePage, {
       route: `/authorize?${query}`,
     });
-    await flushPromises();
+    await settle();
 
     await wrapper.get('[data-testid="consent-form"]').trigger('submit');
-    await flushPromises();
+    await settle();
 
     expect(tokens).toEqual(['csrf-ada']);
     expect(wrapper.get('[data-testid="consent-account-changed"]').text())

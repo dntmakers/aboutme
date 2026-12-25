@@ -6,6 +6,7 @@ import { workspaceTitles } from '@/i18n/meta';
 import { nativeAuthorizeCopy } from '@/i18n/native-authorize';
 import {
   authPath,
+  isAndroidTooOld,
   type NativeAuthorizeRequest,
   parseNativeAuthorizeQuery,
 } from '@/utils/nativeApp';
@@ -37,7 +38,7 @@ const authorization = useNativeAuthorization();
 
 type PageState
   = 'loading' | 'ready' | 'returning' | 'invalid' | 'off'
-    | 'rate-limited' | 'unavailable';
+    | 'rate-limited' | 'unavailable' | 'old-android';
 
 const state = ref<PageState>('loading');
 const request = ref<NativeAuthorizeRequest | null>(null);
@@ -58,6 +59,7 @@ const errorText = computed(() => {
   if (state.value === 'off') return copy.value.off;
   if (state.value === 'rate-limited') return copy.value.rateLimited;
   if (state.value === 'unavailable') return copy.value.unavailable;
+  if (state.value === 'old-android') return copy.value.oldAndroid;
   return null;
 });
 
@@ -103,6 +105,10 @@ async function load(): Promise<void> {
   );
   if (request.value === null) {
     await showError('invalid');
+    return;
+  }
+  if (await isAndroidTooOld()) {
+    await showError('old-android');
     return;
   }
   try {

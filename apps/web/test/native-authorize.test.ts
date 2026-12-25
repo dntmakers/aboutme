@@ -1,10 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   mockNuxtImport,
   mountSuspended,
   registerEndpoint,
 } from '@nuxt/test-utils/runtime';
-import { flushPromises } from '@vue/test-utils';
 import AuthorizeAppPage from '../app/pages/authorize-app.vue';
 import { NativeAuthorizationFailure }
   from '../app/composables/useNativeAuthorization';
@@ -15,6 +14,7 @@ import {
 } from '../app/utils/nativeApp';
 import { registerCapabilities } from './support/capabilities';
 import { setSiteLocale } from './support/locale';
+import { settle } from './support/settle';
 
 registerCapabilities();
 mockNuxtImport('navigateTo', () => vi.fn());
@@ -80,7 +80,7 @@ beforeEach(() => {
 
 async function mount(path = route()) {
   const wrapper = await mountSuspended(AuthorizeAppPage, { route: path });
-  await flushPromises();
+  await settle();
   return wrapper;
 }
 
@@ -154,7 +154,7 @@ describe('/authorize/app', () => {
   it('approves and follows the returned address', async () => {
     const wrapper = await mount();
     await wrapper.get('[data-testid="authorize-app-form"]').trigger('submit');
-    await flushPromises();
+    await settle();
 
     expect(mocks.decide).toHaveBeenCalledWith(
       expect.objectContaining({ platform: 'android' }),
@@ -172,7 +172,7 @@ describe('/authorize/app', () => {
     const wrapper = await mount();
     userId = 'user-2';
     await wrapper.get('[data-testid="authorize-app-form"]').trigger('submit');
-    await flushPromises();
+    await settle();
 
     expect(mocks.decide).not.toHaveBeenCalled();
     expect(mocks.get).toHaveBeenCalledTimes(2);
@@ -181,7 +181,7 @@ describe('/authorize/app', () => {
   it('sends a deny decision on Cancel', async () => {
     const wrapper = await mount();
     await wrapper.get('[data-decision="deny"]').trigger('click');
-    await flushPromises();
+    await settle();
 
     expect(mocks.decide).toHaveBeenCalledWith(
       expect.anything(), 'deny', 'test-csrf-token',
@@ -228,5 +228,88 @@ describe('/authorize/app', () => {
       .toContain(text);
     expect(wrapper.find('[data-testid="authorize-app-retry"]').exists())
       .toBe(retry);
+  });
+});
+
+describe('/authorize/app on Android', () => {
+  const ask = vi.fn();
+
+  function hints(version: Promise<string>, system = 'Android'): void {
+    ask.mockReset();
+    ask.mockImplementation(async () => ({ platformVersion: await version }));
+    Object.defineProperty(navigator, 'userAgentData', {
+      configurable: true,
+      value: { platform: system, getHighEntropyValues: ask },
+    });
+  }
+
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, 'userAgentData');
+  });
+
+  for (const language of ['vi', 'en'] as const) {
+    it(`refuses Android 11 and sends nothing in ${language}`, async () => {
+      setSiteLocale(language);
+      hints(Promise.resolve('11.0.0'));
+      const wrapper = await mount(route({ lang: language }));
+
+      expect(ask).toHaveBeenCalledWith(['platformVersion']);
+      expect(wrapper.get('[data-testid="authorize-app-error"]').text())
+        .toContain(language === 'vi'
+          ? 'cần Android 12 trở lên'
+          : 'needs Android 12 or later');
+      expect(wrapper.find('[data-testid="authorize-app-form"]').exists())
+        .toBe(false);
+      expect(wrapper.findAll('button')).toHaveLength(0);
+      expect(mocks.decide).not.toHaveBeenCalled();
+      expect(vi.mocked(navigateTo)).not.toHaveBeenCalled();
+    });
+  }
+
+  it('offers no button while the version is unknown', async () => {
+    hints(new Promise(() => {}));
+    const wrapper = await mount();
+
+    expect(wrapper.findAll('button')).toHaveLength(0);
+    expect(mocks.decide).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['version 12', () => hints(Promise.resolve('12.0.0'))],
+    ['version 15', () => hints(Promise.resolve('15'))],
+    ['an empty version', () => hints(Promise.resolve(''))],
+    ['a rejected request', () => {
+      const rejected = Promise.reject(new Error('denied'));
+      rejected.catch(() => {});
+      hints(rejected);
+    }],
+    ['no userAgentData', () => {}],
+  ] as const)('proceeds with %s', async (_name, arrange) => {
+    arrange();
+    const wrapper = await mount();
+    await wrapper.get('[data-testid="authorize-app-form"]').trigger('submit');
+    await settle();
+
+    expect(mocks.decide).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses Android 11 whatever platform the request names', async () => {
+    hints(Promise.resolve('11.0.0'));
+    const wrapper = await mount(route({ platform: 'ios' }));
+
+    expect(wrapper.get('[data-testid="authorize-app-error"]').text())
+      .toContain('needs Android 12 or later');
+    expect(wrapper.findAll('button')).toHaveLength(0);
+    expect(mocks.decide).not.toHaveBeenCalled();
+    expect(vi.mocked(navigateTo)).not.toHaveBeenCalled();
+  });
+
+  it('proceeds on a non-Android browser without asking', async () => {
+    hints(Promise.resolve('11.0.0'), 'Windows');
+    const wrapper = await mount();
+
+    expect(ask).not.toHaveBeenCalled();
+    expect(wrapper.find('[data-testid="authorize-app-form"]').exists())
+      .toBe(true);
   });
 });

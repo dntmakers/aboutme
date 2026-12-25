@@ -106,3 +106,26 @@ export function authPath(
   if (next !== null) parts.push(`next=${encodeURIComponent(next)}`);
   return parts.length === 0 ? base : `${base}?${parts.join('&')}`;
 }
+
+interface UserAgentData {
+  readonly platform?: string;
+  getHighEntropyValues(
+    hints: readonly string[],
+  ): Promise<{ readonly platformVersion?: string }>;
+}
+
+const MIN_ANDROID_MAJOR = 12;
+
+export async function isAndroidTooOld(): Promise<boolean> {
+  const data = (navigator as { userAgentData?: UserAgentData }).userAgentData;
+  if (data?.platform !== 'Android') return false;
+  try {
+    const { platformVersion } = await data.getHighEntropyValues(
+      ['platformVersion'],
+    );
+    const major = Number.parseInt(platformVersion ?? '', 10);
+    return major > 0 && major < MIN_ANDROID_MAJOR;
+  } catch {
+    return false;
+  }
+}

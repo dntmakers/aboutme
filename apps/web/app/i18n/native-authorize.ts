@@ -18,6 +18,7 @@ type NativeAuthorizeCopy = {
   readonly unavailable: string;
   readonly signOutFailed: string;
   readonly changed: string;
+  readonly oldAndroid: string;
 };
 
 export const nativeAuthorizeCopy: WorkspaceCopy<NativeAuthorizeCopy> = {
@@ -43,6 +44,9 @@ export const nativeAuthorizeCopy: WorkspaceCopy<NativeAuthorizeCopy> = {
     signOutFailed: 'Không thể đăng xuất tài khoản này. Hãy thử lại.',
     changed: 'Phiên đăng nhập đã thay đổi. '
       + 'Hãy kiểm tra tài khoản rồi chọn lại.',
+    oldAndroid: 'Ứng dụng aboutme cần Android 12 trở lên. '
+      + 'Thiết bị này dùng phiên bản cũ hơn nên không thể đăng nhập vào '
+      + 'ứng dụng.',
   },
   en: {
     title: 'Continue to the aboutme app',
@@ -65,5 +69,7 @@ export const nativeAuthorizeCopy: WorkspaceCopy<NativeAuthorizeCopy> = {
     unavailable: 'Unable to continue signing in. Please try again.',
     signOutFailed: 'Could not sign this account out. Try again.',
     changed: 'Your sign-in changed. Check the account, then choose again.',
+    oldAndroid: 'The aboutme app needs Android 12 or later. '
+      + 'This device runs an older version, so it cannot sign in to the app.',
   },
 };
