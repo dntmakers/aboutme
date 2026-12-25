@@ -204,7 +204,7 @@ EOF
 {
   cat "$base"
   printf '%s\n' '{"ts":1999999999,"level":"error","logger":"http.handlers.waf","msg":"waf_engine_diagnostic","kind":"request_body_error"}'
-  printf '%s\n' '{"ts":1999996400,"level":"warn","logger":"http.handlers.waf","msg":"waf_engine_diagnostic","kind":"macro_key_missing"}'
+  printf '%s\n' '{"ts":1999996400,"level":"warn","logger":"http.handlers.waf","msg":"waf_engine_diagnostic","kind":"request_body_error"}'
 } >"$with_diagnostic"
 
 run_watch "$base" "$work/base.alerts"
@@ -485,7 +485,7 @@ run_watch "$noise" "$work/noise.alerts"
 grep -qxF 'coraza counts in the last hour: matches=280 unparsed=1 diagnostics=0' "$work/noise.alerts.journal"
 
 for ((i=0; i<280; i++)); do
-  printf '%s\n' '{"ts":1999999999,"level":"warn","logger":"http.handlers.waf","msg":"waf_engine_diagnostic","kind":"macro_key_missing"}'
+  printf '%s\n' '{"ts":1999999999,"level":"warn","logger":"http.handlers.waf","msg":"waf_engine_diagnostic","kind":"request_body_error"}'
 done >"$work/diagnostic-noise.log"
 run_watch "$work/diagnostic-noise.log" "$work/diagnostic-noise.alerts"
 [[ ! -s $work/diagnostic-noise.alerts ]] || { echo "Coraza diagnostics triggered mail" >&2; exit 1; }

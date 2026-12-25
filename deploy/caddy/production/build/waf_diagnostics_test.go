@@ -20,14 +20,13 @@ func TestWAFMetadataEncoderRecognizesEngineErrors(t *testing.T) {
 		message string
 		kind    string
 	}{
-		{"key not found in collection, returning the original text", "macro_key_missing"},
 		{"error creating serial log writer", "serial_log_writer_error"},
 		{"Failed to initialize audit log", "audit_log_init_error"},
 		{"Failed to write audit log", "audit_log_write_error"},
 		{"Error converting request length to integer", "request_length_invalid"},
 		{"collection in setvar is not a map", "setvar_collection_not_map"},
 		{"collection in setvar is nil", "setvar_collection_nil"},
-		{"Invalid value", "invalid_value"},
+		{"Current value is not an integer, using 0", "setvar_value_not_integer"},
 		{"Invalid range", "invalid_range"},
 		{"Invalid status", "invalid_status"},
 		{"Invalid audit log part", "invalid_audit_log_part"},
@@ -63,7 +62,9 @@ func TestWAFMetadataEncoderRejectsUnknownEngineMessages(t *testing.T) {
 		"tokenmarker3f8a Failed to process request body",
 		"Failed to process request body\n",
 		"WAF rule violation detected: tokenmarker3f8a",
-		"key not found in collection, returning the original text: tokenmarker3f8a",
+		"Current value is not an integer, using 0: tokenmarker3f8a",
+		"key not found in collection, returning the original text",
+		"Invalid value",
 		"request_body_error",
 		"+tx.tokenmarker3f8a",
 	} {

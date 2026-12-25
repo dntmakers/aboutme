@@ -33,9 +33,9 @@ CLEAN_LINES += tuple(
         "msg": "waf_engine_diagnostic", "kind": kind,
     })
     for kind in (
-        "macro_key_missing", "serial_log_writer_error", "audit_log_init_error",
+        "serial_log_writer_error", "audit_log_init_error",
         "audit_log_write_error", "request_length_invalid", "setvar_collection_not_map",
-        "setvar_collection_nil", "invalid_value", "invalid_range", "invalid_status",
+        "setvar_collection_nil", "setvar_value_not_integer", "invalid_range", "invalid_status",
         "invalid_audit_log_part", "unknown_toggle", "invalid_limit", "invalid_rule_id",
         "invalid_log_level", "regex_collection_unsupported", "string_collection_unsupported",
         "request_headers_repeated", "request_headers_interrupted", "request_body_interrupted",
@@ -187,7 +187,7 @@ class WAFStderrDiagnosticTest(unittest.TestCase):
     def test_extra_diagnostic_field_is_rejected(self):
         records = self.records(json.dumps({
             "ts": 1791966300.9411001, "level": "error", "logger": "http.handlers.waf",
-            "msg": "waf_engine_diagnostic", "kind": "macro_key_missing",
+            "msg": "waf_engine_diagnostic", "kind": "request_body_error",
             "extra": "extramarker3f8a",
         }))
         self.assertEqual(records, [{
@@ -198,7 +198,7 @@ class WAFStderrDiagnosticTest(unittest.TestCase):
     def test_diagnostic_fields_must_be_present_once(self):
         fields = {
             "ts": 1791966300.9411001, "level": "error", "logger": "http.handlers.waf",
-            "msg": "waf_engine_diagnostic", "kind": "macro_key_missing",
+            "msg": "waf_engine_diagnostic", "kind": "request_body_error",
         }
         for key in fields:
             lines = [json.dumps(fields)[:-1] + "," + json.dumps(key) + ":" +
@@ -288,7 +288,7 @@ class WAFStderrDiagnosticTest(unittest.TestCase):
                         line = json.dumps({
                             "ts": 1791966300.9411001, "level": "error",
                             "logger": "http.handlers.waf", "msg": "waf_engine_diagnostic",
-                            "kind": "macro_key_missing", **fields,
+                            "kind": "request_body_error", **fields,
                         })
                         result = self.run_gate(mode, line if stream == "stdout" else "",
                                                line if stream == "stderr" else "")
