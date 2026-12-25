@@ -23,6 +23,7 @@ export type ShellCopy = {
   readonly lightTheme: string;
   readonly darkTheme: string;
   readonly accountChanged: string;
+  readonly reload: string;
 };
 
 export const shellCopy: Record<Locale, ShellCopy> = {
@@ -52,6 +53,7 @@ export const shellCopy: Record<Locale, ShellCopy> = {
       'Trình duyệt này đang đăng nhập bằng một tài khoản khác. '
       + 'Chưa có gì được lưu, và tài khoản đó vẫn đăng nhập '
       + 'cho đến khi bạn đăng xuất.',
+    reload: 'Tải lại trang',
   },
   en: {
     primaryNavigation: 'Primary navigation',
@@ -78,5 +80,6 @@ export const shellCopy: Record<Locale, ShellCopy> = {
     accountChanged:
       'This browser is now signed in with another account. Nothing was saved, '
       + 'and that account stays signed in until you log out.',
+    reload: 'Reload the page',
   },
 };

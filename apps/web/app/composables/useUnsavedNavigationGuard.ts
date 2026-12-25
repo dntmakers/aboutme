@@ -39,6 +39,12 @@ export function useUnsavedNavigationGuard(
   useLeaveGuard(() => flushAndCheckUnsaved(record.value, drafts));
 }
 
+const activeGuards = new Set<() => boolean>();
+
+export function holdsUnsavedWork(): boolean {
+  return [...activeGuards].some((unsafe) => unsafe());
+}
+
 export function useLeaveGuard(
   unsafe: () => boolean,
   confirmLeave?: () => Promise<boolean>,
@@ -50,8 +56,12 @@ export function useLeaveGuard(
   };
 
   onBeforeRouteLeave(() => !unsafe() || (confirmLeave?.() ?? false));
-  onMounted(() => window.addEventListener('beforeunload', beforeUnload));
-  onBeforeUnmount(() =>
-    window.removeEventListener('beforeunload', beforeUnload),
-  );
+  onMounted(() => {
+    activeGuards.add(unsafe);
+    window.addEventListener('beforeunload', beforeUnload);
+  });
+  onBeforeUnmount(() => {
+    activeGuards.delete(unsafe);
+    window.removeEventListener('beforeunload', beforeUnload);
+  });
 }

@@ -6,6 +6,7 @@ import {
   type Locale,
   writeLocaleCookie,
 } from '@/i18n/locale';
+import { holdsUnsavedWork } from './useUnsavedNavigationGuard';
 
 export type AuthProvider = 'google' | 'github' | 'linkedin';
 
@@ -86,6 +87,10 @@ export function takeAccountChangedNotice(): boolean {
   }
 }
 
+export function reloadForAccount(): void {
+  reloadNuxtApp({ force: true });
+}
+
 function useAccountState() {
   const pinned = useState<string | null>('aboutme-account-pin', () => null);
   const seen = useState<string | null>('aboutme-account-seen', () => null);
@@ -101,7 +106,9 @@ function useAccountState() {
     seen.value = userId;
     if (userId !== pinned.value) {
       markAccountChanged(true);
-      reloadNuxtApp({ force: true });
+      queueMicrotask(() => {
+        if (changed.value && !holdsUnsavedWork()) reloadForAccount();
+      });
     } else if (!first) {
       markAccountChanged(false);
     }

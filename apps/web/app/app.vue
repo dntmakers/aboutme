@@ -9,6 +9,16 @@
       testid="account-changed-notice"
     >
       {{ shellCopy[locale].accountChanged }}
+      <Button
+        v-if="accountChanged"
+        class="mt-3"
+        data-testid="account-changed-reload"
+        type="button"
+        variant="outline"
+        @click="reloadForAccount"
+      >
+        {{ shellCopy[locale].reload }}
+      </Button>
     </StatusBanner>
     <NuxtRouteAnnouncer v-if="isAppSurface" />
     <NuxtPage />
@@ -20,8 +30,10 @@
 import AppShell from './components/app/AppShell.vue';
 import SiteFooter from './components/app/SiteFooter.vue';
 import StatusBanner from './components/app/StatusBanner.vue';
+import { Button } from './components/ui/button';
 import { hasSiteFooter } from './components/app/footerRoutes';
 import {
+  reloadForAccount,
   takeAccountChangedNotice,
   useAccountChanged,
 } from './composables/useAuth';

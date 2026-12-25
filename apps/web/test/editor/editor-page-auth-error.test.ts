@@ -374,7 +374,7 @@ describe('a session that comes back as someone else', () => {
     await context.settle(5_000);
 
     expect(context.server.sent).toEqual([]);
-    expect(reload).toHaveBeenCalledOnce();
+    expect(reload).not.toHaveBeenCalled();
     expect(context.record()).toMatchObject({
       sessionLost: true,
       pending: [{ path: 'headline' }],
@@ -390,6 +390,52 @@ describe('a session that comes back as someone else', () => {
     expect(context.server.stored.document.personalDetails.headline)
       .toBe('Staff engineer');
     expect(context.record().sessionLost).toBe(false);
+    context.wrapper.unmount();
+  });
+});
+
+describe('an account switch while the editor is open', () => {
+  it('keeps held edits without reloading and sends them once the pinned '
+    + 'account is back', async () => {
+    const context = await openEditor();
+    reload.mockClear();
+    expect(context.actions.edit(headline('Staff engineer')).kind)
+      .toBe('enqueued');
+    me.answer = { kind: 'user', id: 'owner-2' };
+
+    await context.auth.refresh();
+    await context.settle(5_000);
+
+    expect(context.server.sent).toEqual([]);
+    expect(reload).not.toHaveBeenCalled();
+    expect(useAccountChanged().value).toBe(true);
+    expect(context.record()).toMatchObject({
+      sessionLost: true,
+      pending: [{ path: 'headline' }],
+    });
+
+    me.answer = { kind: 'user', id: 'owner-1' };
+    await context.wrapper.get('[data-action="resume-after-auth"]')
+      .trigger('click');
+    await context.settle(5_000);
+
+    expect(context.server.stored.document.personalDetails.headline)
+      .toBe('Staff engineer');
+    expect(useAccountChanged().value).toBe(false);
+    context.wrapper.unmount();
+  });
+
+  it('reloads once when nothing is held', async () => {
+    const context = await openEditor();
+    reload.mockClear();
+    me.answer = { kind: 'user', id: 'owner-2' };
+
+    await context.auth.refresh();
+    await context.settle(1_000);
+    await context.auth.refresh();
+    await context.settle(1_000);
+
+    expect(reload).toHaveBeenCalledOnce();
     context.wrapper.unmount();
   });
 });

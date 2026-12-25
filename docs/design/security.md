@@ -103,13 +103,15 @@ the deferred mobile client will make the same one-time choice.
 A page writes for one account only. The web client pins the user id from the
 first `GET /me` after a page load or a sign-in on that page, and only sign-in or
 sign-out there replaces the pin. A failed read keeps it. When any later read
-shows another account, the client reloads the page, says that the browser is now
-signed in with another account and that nothing was saved, and sends no write. A
-reload the person cancels leaves writes refused until a read shows the pinned
-account again. With no pinned account it sends nothing. After `csrf_rejected` it
-reads `GET /me` and resends once, only for the pinned account; an ended session
-takes the path to sign-in. The assistant consent page names the account beside
-its decision.
+shows another account, the client sends no write and says that the browser is
+now signed in with another account and that nothing was saved. A page with no
+unsaved or held work reloads once. A page whose leave guard reports such work
+does not reload by itself: the notice offers a reload, and writes stay refused
+until a read shows the pinned account again, when the editor's session recovery
+sends the held work. With no pinned account it sends nothing. After
+`csrf_rejected` it reads `GET /me` and resends once, only for the pinned
+account; an ended session takes the path to sign-in. The assistant consent page
+names the account beside its decision.
 
 Signing in as another account in the same browser replaces the session cookie
 but does not revoke the earlier session, which stays valid until it expires or
