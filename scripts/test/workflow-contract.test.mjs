@@ -952,8 +952,8 @@ const serverRuntimePackages = [
   "xfonts-cyrillic", "xfonts-scalable",
 ];
 const chromiumModes = [
-  "RUN find /ms-playwright/chromium-1248 -type d -exec chmod 0755 {} + \\",
-  "    && find /ms-playwright/chromium-1248 -type f -exec sh -c 'for file; do \\",
+  "RUN find /ms-playwright/chromium-1260 -type d -exec chmod 0755 {} + \\",
+  "    && find /ms-playwright/chromium-1260 -type f -exec sh -c 'for file; do \\",
   "        case \"$(head -c 4 \"$file\" | od -An -tx1 | tr -d \" \\n\")\" in \\",
   "            7f454c46|2321*) chmod 0755 \"$file\" ;; \\",
   "            *) chmod 0644 \"$file\" ;; \\",
@@ -976,7 +976,7 @@ function checkServerDockerfile(text) {
     "from=chromium,source=/etc/ssl/certs/ca-certificates.crt,target=/run/bootstrap-ca.crt",
     "from=chromium",
   ], "the Playwright stage lends only its CA bundle and Chromium");
-  assert.deepEqual(runtime.match(/^COPY --from=chromium .*$/gm), ["COPY --from=chromium --chown=0:0 /ms-playwright/chromium-1248 /ms-playwright/chromium-1248"], "only the pinned Chromium build is copied, owned by root");
+  assert.deepEqual(runtime.match(/^COPY --from=chromium .*$/gm), ["COPY --from=chromium --chown=0:0 /ms-playwright/chromium-1260 /ms-playwright/chromium-1260"], "only the pinned Chromium build is copied, owned by root");
   assert.deepEqual((runtime.match(/\$apt [^\\\n]*/g) ?? []).map((command) => command.trim()), ["$apt update", "$apt -y --no-install-recommends upgrade", "$apt -y --no-install-recommends install"], "apt commands");
   assert.match(runtime, /&& rm -rf \/var\/lib\/apt\/lists\/\* \\\n/, "apt lists are removed");
   const install = runtime.match(/\$apt -y --no-install-recommends install \\\n((?:\s+[^\s&\\]+(?: [^\s&\\]+)* \\\n)+)/);
@@ -996,7 +996,7 @@ test("server runtime is pinned Ubuntu noble with only Playwright's Chromium", ()
   const fixtures = [
     ["Playwright runtime", (text) => text.replace(runtimeFrom, runtimeFrom.replace(/\S+(?= AS runtime)/, text.match(/^FROM (\S+) AS chromium$/m)[1])), /Ubuntu noble/],
     ["unpinned runtime", (text) => text.replace(runtimeFrom, "FROM docker.io/library/ubuntu:noble AS runtime"), /Ubuntu noble/],
-    ["whole Playwright tree", (text) => text.replace("--chown=0:0 /ms-playwright/chromium-1248 /ms-playwright/chromium-1248", "--chown=0:0 /ms-playwright /ms-playwright"), /pinned Chromium build/],
+    ["whole Playwright tree", (text) => text.replace("--chown=0:0 /ms-playwright/chromium-1260 /ms-playwright/chromium-1260", "--chown=0:0 /ms-playwright /ms-playwright"), /pinned Chromium build/],
     ["extra Playwright copy", (text) => text.replace("\nCOPY --from=build /out/server", "\nCOPY --from=chromium /usr/bin/node /usr/bin/node\nCOPY --from=build /out/server"), /CA bundle and Chromium/],
     ["live archive", (text) => text.replace("https://snapshot.ubuntu.com/ubuntu/'\"${UBUNTU_SNAPSHOT}\"/", "http://archive.ubuntu.com/ubuntu/"), /snapshot/],
     ["moving snapshot", (text) => text.replace("ARG UBUNTU_SNAPSHOT=20261225T000000Z", "ARG UBUNTU_SNAPSHOT"), /fixed Ubuntu snapshot/],

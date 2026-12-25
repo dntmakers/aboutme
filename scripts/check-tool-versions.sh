@@ -223,6 +223,9 @@ check_repository_contract() {
   assert_file_line go go.mod "go ${expected[golang]}"
   assert_all_image_versions node deploy/web.Dockerfile \
     docker.io/library/node: "${expected[nodejs]}"
+  assert_file_line node Makefile "WEB_E2E_NODE := ${expected[nodejs]}"
+  assert_file_line node deploy/dev-https-browser/base.Containerfile \
+    "ARG NODE_VERSION=${expected[nodejs]}"
   assert_all_image_versions go deploy/server.Dockerfile \
     docker.io/library/golang: "${expected[golang]}"
   assert_all_image_versions go deploy/caddy/production/Dockerfile \

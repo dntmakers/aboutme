@@ -1,7 +1,7 @@
 terraform {
-  required_version = "= 1.12.6"
+  required_version = "= 1.13.13"
   required_providers {
-    cloudflare = { source = "cloudflare/cloudflare", version = "= 5.27.0" }
+    cloudflare = { source = "cloudflare/cloudflare", version = "= 5.30.0" }
   }
 
   # vStorage in HCM04 answers a create-only PUT on an existing key with 412, so the S3 lock file works (GreenNode vStorage).

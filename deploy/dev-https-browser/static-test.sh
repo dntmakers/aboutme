@@ -10,7 +10,7 @@ bash "$ROOT/scripts/test/platform-helpers-test.sh"
 readonly SOURCE=$ROOT/deploy/dev-https-browser
 readonly IMAGE=aboutme-dev-https-browser:static-test
 readonly IMAGE_ID=sha256:1111111111111111111111111111111111111111111111111111111111111111
-readonly BASE='mcr.microsoft.com/playwright:v1.64.0-noble@sha256:bc72a8df40831ded821e3cbc79c318c21b44d6e51dff9fd89ace7a8249c5b462'
+readonly BASE='mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e4815b5ff11cda4a541946976a4d75be8ad3aa034198628327e1e251067d79e'
 readonly BROWSER_BASE='ghcr.io/dannyota/aboutme-browser-base@sha256:861f8413ebeb789736a7223dbff043eea7af3f3e8233f3992fa712d06bba177e'
 
 fail() {
@@ -475,14 +475,14 @@ build)
   grep -Fq 'io.aboutme.dev-https-browser.contract="2"' "$context/Dockerfile"
   grep -Fq "io.aboutme.dev-https-browser.base=\"$FAKE_EXPECTED_BASE\"" \
     "$context/Dockerfile"
-  grep -Fq 'io.aboutme.dev-https-browser.playwright="1.64.0"' \
+  grep -Fq 'io.aboutme.dev-https-browser.playwright="1.66.1"' \
     "$context/Dockerfile"
   grep -Fq 'io.aboutme.dev-https-browser.libnss3-tools="2:3.98-1ubuntu0.3"' \
     "$context/Dockerfile"
-  grep -Fq '"@playwright/test": "1.64.0"' "$context/package.json"
-  grep -Fqx "  '@playwright/test@1.64.0':" "$context/pnpm-lock.yaml"
-  grep -Fq '"@axe-core/playwright": "4.13.0"' "$context/package.json"
-  grep -Fqx "  '@axe-core/playwright@4.13.0':" "$context/pnpm-lock.yaml"
+  grep -Fq '"@playwright/test": "1.66.1"' "$context/package.json"
+  grep -Fqx "  '@playwright/test@1.66.1':" "$context/pnpm-lock.yaml"
+  grep -Fq '"@axe-core/playwright": "4.14.1"' "$context/package.json"
+  grep -Fqx "  '@axe-core/playwright@4.14.1':" "$context/pnpm-lock.yaml"
   grep -Fq 'pnpm install --frozen-lockfile --offline --ignore-scripts' "$context/Dockerfile"
   while IFS= read -r file; do
     if grep -Fq "$file" "$context/Dockerfile"; then
@@ -504,7 +504,7 @@ image)
   esac
   contract=2
   base=$FAKE_EXPECTED_BASE
-  playwright=1.64.0
+  playwright=1.66.1
   nss='2:3.98-1ubuntu0.3'
   case ${FAKE_INSPECT_MODE:-good} in
   missing-label) contract='' ;;

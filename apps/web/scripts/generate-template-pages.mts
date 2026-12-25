@@ -109,7 +109,7 @@ export async function generatePages(directory: string): Promise<void> {
   try {
     const browser = await chromium.launch({ args: BROWSER_FLAGS });
     try {
-      expect(browser.version()).toBe('156.0.8078.4');
+      expect(browser.version()).toBe('161.0.8219.4');
       const context = await browser.newContext({
         colorScheme: 'light',
         deviceScaleFactor: 1,

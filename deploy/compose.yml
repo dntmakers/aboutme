@@ -2,7 +2,7 @@ name: aboutme
 
 services:
   postgres:
-    image: docker.io/library/postgres:18.6-alpine3.24@sha256:77f585114c32fbca283dc835b0596f4e52b51b4c6662d7810b2f4084f60a1873
+    image: docker.io/library/postgres:18.7-alpine3.25@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-aboutme}
@@ -66,7 +66,7 @@ services:
 
   media:
     # MinIO stopped publishing community images to Docker Hub and quay.io; these Chainguard images build the same source (Chainguard minio image).
-    image: cgr.dev/chainguard/minio@sha256:bd014394a80898e68c149f2311fdf8d5a2c2f3bb2c33b9327ae6d02b4b065ae1
+    image: cgr.dev/chainguard/minio@sha256:c993248207127cc1e7d551822093bfc1c23b11b23fa27dea9b97544de95571b7
     restart: unless-stopped
     command: ["server", "/data"]
     # Podman's ":U" fix-up is not reliably applied from a Compose file (podman issue #16477, podman-compose issue #376).
@@ -93,7 +93,7 @@ services:
       - media
 
   media-init:
-    image: cgr.dev/chainguard/minio-client@sha256:b8b144ab34694ecea25aa352c4be9de4c26ee2a02701521dce02ee5593c57338
+    image: cgr.dev/chainguard/minio-client@sha256:6bca8665beeac562caf45207060372e49e24b60a94eded2107d78a10345852c3
     # The minio-client image has no /bin/sh (Chainguard minio-client image).
     entrypoint: ["/usr/bin/bash", "-c"]
     command:
@@ -205,7 +205,7 @@ services:
       - render
 
   caddy:
-    image: docker.io/library/caddy:2.11.9-alpine@sha256:0bbb055bda6793c999bde78b1b5ce3e89f829fb031af2cf50056ea1246559fee
+    image: docker.io/library/caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     restart: unless-stopped
     depends_on:
       server:

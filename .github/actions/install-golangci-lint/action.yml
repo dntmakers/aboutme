@@ -9,12 +9,12 @@ runs:
     - name: Verify and install golangci-lint
       shell: bash
       run: |
-        archive="$RUNNER_TEMP/ci-tools/golangci-lint-2.15.0-linux-amd64.tar.gz"
+        archive="$RUNNER_TEMP/ci-tools/golangci-lint-2.16.0-linux-amd64.tar.gz"
         if [ ! -f "$archive" ]; then
           echo "::error::$archive is missing: the ci-tools step did not load the package, and golangci-lint has no other source"
           exit 1
         fi
-        echo "9b7fe6a6bf6334b98decf8d86b11415ea7889afdabdd1959fdce23af2a9ebcea  $archive" | sha256sum -c -
+        echo "9bb2f6f4a1d527a30f4dbf185efcb6435e86578f3bef62eb0a476467ca15e758  $archive" | sha256sum -c -
         mkdir -p "$RUNNER_TEMP/golangci-lint"
-        tar -xzf "$archive" -C "$RUNNER_TEMP/golangci-lint" --strip-components=1 golangci-lint-2.15.0-linux-amd64/golangci-lint
+        tar -xzf "$archive" -C "$RUNNER_TEMP/golangci-lint" --strip-components=1 golangci-lint-2.16.0-linux-amd64/golangci-lint
         echo "$RUNNER_TEMP/golangci-lint" >> "$GITHUB_PATH"

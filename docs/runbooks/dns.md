@@ -36,7 +36,7 @@ Cloudflare provides no HTTP proxy or edge cache for production.
 
 ## OpenTofu inputs and credentials
 
-The DNS root uses OpenTofu 1.12.6 and Cloudflare provider 5.27.0. It takes the
+The DNS root uses OpenTofu 1.13.13 and Cloudflare provider 5.30.0. It takes the
 `aboutme.vn` zone ID as `zone_id`, avoiding a zone-list lookup. The owner checks
 that ID against the zone overview before import. Host plans in `deploy/vn/prod/`
 do not need a Cloudflare token.

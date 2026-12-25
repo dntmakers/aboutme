@@ -1,4 +1,4 @@
-FROM docker.io/library/node:24.22.2-alpine3.24@sha256:8a32c8cf649a49915a66e81e7a609223c708d0adabf288ee3f4077d765542f85 AS build
+FROM docker.io/library/node:24.24.0-alpine3.25@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS build
 
 WORKDIR /src
 
@@ -36,7 +36,7 @@ RUN set -e; out=apps/web/.output; test -f "$out/server/index.mjs"; \
     if [ -n "$hits" ]; then printf '%s\n' "$hits"; exit 1; fi
 
 # Nitro's node-server preset bundles its dependencies into .output (Nitro node-server preset docs).
-FROM docker.io/library/node:24.22.2-alpine3.24@sha256:8a32c8cf649a49915a66e81e7a609223c708d0adabf288ee3f4077d765542f85 AS runtime
+FROM docker.io/library/node:24.24.0-alpine3.25@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS runtime
 
 WORKDIR /app
 

@@ -136,7 +136,7 @@ below a 36em container width: probe `36 × container fontSize` minus 1 px and
 exactly that width, using the fixture's independently specified font size. The
 public PDF pages never restack: they scale.
 
-Use the locked Playwright 1.64.0 and its bundled browsers, UTC, device scale 1,
+Use the locked Playwright 1.66.1 and its bundled browsers, UTC, device scale 1,
 reduced motion, explicit locale (`vi-VN` or `en-US`), and fixed clocks/data.
 Wait for fonts, decoded images, hydration and pagination settled markers. Verify
 requested bundled font faces loaded without errors; retain offline font/fallback

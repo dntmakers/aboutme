@@ -3,7 +3,9 @@ SHELL := $(shell command -v bash)
 .PHONY: help ci ci-local check pre-push scan tools-check operational-test operational-test-fast operational-test-dev-https operational-test-browser hooks-install docs-lint lengths-check docs-fmt generate schema-gen schema-check api-gen api-check server-build server-vet server-test server-test-db server-test-media-s3 server-test-resumeapi server-test-resumeapi-s3 observer-test web-build web-lint web-typecheck web-test web-source-manifest-check web-source-manifest-update web-source-build web-no-eval-check web-e2e dev dev-down test-db-up test-db-down test-media-s3-up test-media-s3-down server-test-integration sqlc-gen sqlc-check migrate migrate-check server-migration-test public-roots-check route-table-test dev-native dev-seed dev-native-down dev-native-status dev-native-logs dev-https dev-https-down dev-https-status dev-https-logs mail-capture-static-check dev-https-browser-image dev-https-auth-check dev-https-transport-check dev-https-editor-check dev-https-public-check dev-https-password-check dev-https-mcp-check dev-https-entry-check dev-https-publish-check dev-https-exports-check native-http-check
 
 WEB_E2E_COMMIT := $(shell git rev-parse --verify 'HEAD^{commit}')
-WEB_E2E_IMAGE := mcr.microsoft.com/playwright:v1.64.0-noble@sha256:bc72a8df40831ded821e3cbc79c318c21b44d6e51dff9fd89ace7a8249c5b462
+WEB_E2E_IMAGE := mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e4815b5ff11cda4a541946976a4d75be8ad3aa034198628327e1e251067d79e
+WEB_E2E_NODE := 24.24.0
+WEB_E2E_NODE_SETUP := npm install --prefix /tmp/pinned-node --ignore-scripts node-linux-x64@$(WEB_E2E_NODE); install -m 0755 /tmp/pinned-node/node_modules/node-linux-x64/bin/node /usr/local/bin/node; test "$$(node --version)" = v$(WEB_E2E_NODE)
 WEB_E2E_MANIFEST := scripts/web-e2e-source.manifest
 WEB_E2E_HARNESS_SPECS := screenshot.spec.ts guide-screenshot.spec.ts resume-screen.spec.ts fonts-offline.spec.ts corpus.spec.ts print.spec.ts print-pdf.spec.ts print-mutations.spec.ts samples.spec.ts sample-pages.spec.ts preview-gap.spec.ts card.spec.ts sign-in-gate.spec.ts project-pages.spec.ts entry-points.spec.ts
 WEB_E2E_NORMAL_SPECS := normal-csp.spec.ts gallery.spec.ts gallery-baselines.spec.ts chrome.spec.ts verify.spec.ts showcase.spec.ts showcase-baselines.spec.ts projects.spec.ts
@@ -240,7 +242,7 @@ web-template-pages: ## Generate review-only product page images in the pinned Li
 	  -e TEMPLATE_PAGES_COMMIT="$$commit" \
 	  -e TEMPLATE_PAGES_MANIFEST_SHA256="$$manifest_sha" \
 	  -e TEMPLATE_PAGES_TAR_SHA256="$$tar_sha" -w /tmp '$(WEB_E2E_IMAGE)' \
-	  sh -eu -c 'test "$$(uname -m)" = x86_64; test "$$(uname -s)" = Linux; locale -a | grep -qx C.utf8; test "$$(locale charmap)" = UTF-8; mkdir /tmp/aboutme; tar -xf /candidate.tar -C /tmp/aboutme; test ! -e /tmp/aboutme/.git; test ! -e /tmp/aboutme/.env; test ! -e /tmp/aboutme/.dev; test ! -e /tmp/aboutme/.superpowers; cd /tmp/aboutme; npm install --global --ignore-scripts pnpm@12.30.1; pnpm install --frozen-lockfile --ignore-scripts --filter "@aboutme/web..."; cd apps/web; NUXT_HARNESS=1 node node_modules/nuxt/bin/nuxt.mjs build; node scripts/generate-template-pages.mts --candidate /results/candidate'; \
+	  sh -eu -c 'test "$$(uname -m)" = x86_64; test "$$(uname -s)" = Linux; locale -a | grep -qx C.utf8; test "$$(locale charmap)" = UTF-8; $(WEB_E2E_NODE_SETUP); mkdir /tmp/aboutme; tar -xf /candidate.tar -C /tmp/aboutme; test ! -e /tmp/aboutme/.git; test ! -e /tmp/aboutme/.env; test ! -e /tmp/aboutme/.dev; test ! -e /tmp/aboutme/.superpowers; cd /tmp/aboutme; npm install --global --ignore-scripts pnpm@12.30.1; pnpm install --frozen-lockfile --ignore-scripts --filter "@aboutme/web..."; cd apps/web; NUXT_HARNESS=1 node node_modules/nuxt/bin/nuxt.mjs build; node scripts/generate-template-pages.mts --candidate /results/candidate'; \
 	test "$$(git rev-parse --verify 'HEAD^{commit}')" = "$$commit"; \
 	test -z "$$(git status --porcelain=v1 --untracked-files=all)"
 
@@ -286,7 +288,7 @@ web-e2e: ## Assert display rules in the pinned AMD64 browser
 	  -e WEB_E2E_MUTATIONS="$${WEB_E2E_MUTATIONS-1}" \
 	  -e WEB_E2E_HARNESS_SPECS="$$harness_specs" -e WEB_E2E_NORMAL_SPECS="$$normal_specs" \
 	  -e PLAYWRIGHT_RESULTS_DIR=/results -w /tmp '$(WEB_E2E_IMAGE)' \
-	  sh -eu -c 'test "$$(uname -m)" = x86_64; test "$$TZ" = UTC; test "$$LANG" = C.UTF-8; test "$$LC_ALL" = C.UTF-8; locale -a | grep -qx C.utf8; test "$$(locale charmap)" = UTF-8; chrome_version="$$(/ms-playwright/chromium-1248/chrome-linux64/chrome --version)"; chrome_version="$$(printf "%s" "$$chrome_version" | sed "s/[[:space:]]*$$//")"; test "$$chrome_version" = "Google Chrome for Testing 156.0.8078.4"; mkdir /tmp/aboutme; tar -xf /candidate.tar -C /tmp/aboutme; test ! -e /tmp/aboutme/.git; test ! -e /tmp/aboutme/.env; test ! -e /tmp/aboutme/.dev; test ! -e /tmp/aboutme/.superpowers; cd /tmp/aboutme; npm install --global --ignore-scripts pnpm@12.30.1; pnpm install --frozen-lockfile --ignore-scripts --filter "@aboutme/web..."; cd apps/web; status=0; if [ -n "$$WEB_E2E_HARNESS_SPECS" ]; then PLAYWRIGHT_SURFACE=harness pnpm exec playwright test --config e2e/playwright.config.ts $$WEB_E2E_HARNESS_SPECS || status=$$?; fi; if [ "$$status" -eq 0 ] && [ -n "$$WEB_E2E_NORMAL_SPECS" ]; then PLAYWRIGHT_SURFACE=normal pnpm exec playwright test --config e2e/playwright.config.ts $$WEB_E2E_NORMAL_SPECS || status=$$?; fi; post=0; for path in playwright-report test-results blob-report; do if [ -e "/tmp/aboutme/apps/web/$$path" ]; then echo "unexpected default Playwright output: $$path" >&2; post=1; fi; done; test "$$post" -eq 0 || exit 1; exit "$$status"'; \
+	  sh -eu -c 'test "$$(uname -m)" = x86_64; test "$$TZ" = UTC; test "$$LANG" = C.UTF-8; test "$$LC_ALL" = C.UTF-8; locale -a | grep -qx C.utf8; test "$$(locale charmap)" = UTF-8; chrome_version="$$(/ms-playwright/chromium-1260/chrome-linux64/chrome --version)"; chrome_version="$$(printf "%s" "$$chrome_version" | sed "s/[[:space:]]*$$//")"; test "$$chrome_version" = "Google Chrome for Testing 161.0.8219.4"; $(WEB_E2E_NODE_SETUP); mkdir /tmp/aboutme; tar -xf /candidate.tar -C /tmp/aboutme; test ! -e /tmp/aboutme/.git; test ! -e /tmp/aboutme/.env; test ! -e /tmp/aboutme/.dev; test ! -e /tmp/aboutme/.superpowers; cd /tmp/aboutme; npm install --global --ignore-scripts pnpm@12.30.1; pnpm install --frozen-lockfile --ignore-scripts --filter "@aboutme/web..."; cd apps/web; status=0; if [ -n "$$WEB_E2E_HARNESS_SPECS" ]; then PLAYWRIGHT_SURFACE=harness pnpm exec playwright test --config e2e/playwright.config.ts $$WEB_E2E_HARNESS_SPECS || status=$$?; fi; if [ "$$status" -eq 0 ] && [ -n "$$WEB_E2E_NORMAL_SPECS" ]; then PLAYWRIGHT_SURFACE=normal pnpm exec playwright test --config e2e/playwright.config.ts $$WEB_E2E_NORMAL_SPECS || status=$$?; fi; post=0; for path in playwright-report test-results blob-report; do if [ -e "/tmp/aboutme/apps/web/$$path" ]; then echo "unexpected default Playwright output: $$path" >&2; post=1; fi; done; test "$$post" -eq 0 || exit 1; exit "$$status"'; \
 	test "$$(git rev-parse --verify 'HEAD^{commit}')" = "$$commit"; \
 	test -z "$$(git status --porcelain=v1 --untracked-files=all)"
 
@@ -310,6 +312,7 @@ web-e2e-fast: ## Iterate renderer specs in the pinned browser against the workin
 	  -e PLAYWRIGHT_WORKERS="$${PLAYWRIGHT_WORKERS-4}" \
 	  -e PLAYWRIGHT_SKIP_BUILD="$${PLAYWRIGHT_SKIP_BUILD-0}" \
 	  -w /repo/apps/web '$(WEB_E2E_IMAGE)' \
+	  sh -eu -c '$(WEB_E2E_NODE_SETUP); exec "$$@"' sh \
 	  node_modules/.bin/playwright test --config e2e/playwright.config.ts $(ARGS)
 
 dev: ## HTTP image/network smoke and self-hosting stack; not for daily development
@@ -484,7 +487,7 @@ test-db-up: ## Start THE one aboutme Postgres container (idempotent; serves the 
 	else \
 	  podman run -d --rm --name aboutme-test-db --memory 512m -p 127.0.0.1:20432:5432 \
 	    -e POSTGRES_USER=aboutme -e POSTGRES_PASSWORD=aboutme_dev -e POSTGRES_DB=aboutme \
-	    docker.io/library/postgres:18.6-alpine3.24@sha256:77f585114c32fbca283dc835b0596f4e52b51b4c6662d7810b2f4084f60a1873; \
+	    docker.io/library/postgres:18.7-alpine3.25@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5; \
 	fi
 	@echo "Waiting for aboutme-test-db to accept connections..."
 	@i=0; \

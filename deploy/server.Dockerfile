@@ -1,4 +1,4 @@
-FROM docker.io/library/golang:1.27.5-alpine3.24@sha256:73ccbb50bd7aee45389a12248d61e76f144a841429551fd6208201b535b09868 AS build
+FROM docker.io/library/golang:1.27.5-alpine3.25@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
 
 WORKDIR /src
 
@@ -23,10 +23,10 @@ RUN CGO_ENABLED=0 go -C apps/server build -trimpath -ldflags="-s -w" -o /out/mig
 RUN CGO_ENABLED=0 go -C apps/server build -trimpath -ldflags="-s -w" -o /out/db-setup ./cmd/db-setup
 
 
-FROM mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f AS chromium
+FROM mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199 AS chromium
 
-RUN find /ms-playwright/chromium-1248 -type d -exec chmod 0755 {} + \
-    && find /ms-playwright/chromium-1248 -type f -exec sh -c 'for file; do \
+RUN find /ms-playwright/chromium-1260 -type d -exec chmod 0755 {} + \
+    && find /ms-playwright/chromium-1260 -type f -exec sh -c 'for file; do \
         case "$(head -c 4 "$file" | od -An -tx1 | tr -d " \n")" in \
             7f454c46|2321*) chmod 0755 "$file" ;; \
             *) chmod 0644 "$file" ;; \
@@ -59,10 +59,10 @@ RUN --mount=type=bind,from=chromium,source=/etc/ssl/certs/ca-certificates.crt,ta
     && groupadd --gid 1001 pwuser \
     && useradd --uid 1001 --gid 1001 --groups users --comment ',,,' --create-home --shell /bin/bash pwuser
 
-COPY --from=chromium --chown=0:0 /ms-playwright/chromium-1248 /ms-playwright/chromium-1248
-RUN chromium=/ms-playwright/chromium-1248/chrome-linux64 \
-    && { [ -d "$chromium" ] || chromium=/ms-playwright/chromium-1248/chrome-linux-arm64; } \
-    && { [ -d "$chromium" ] || chromium=/ms-playwright/chromium-1248/chrome-linux; } \
+COPY --from=chromium --chown=0:0 /ms-playwright/chromium-1260 /ms-playwright/chromium-1260
+RUN chromium=/ms-playwright/chromium-1260/chrome-linux64 \
+    && { [ -d "$chromium" ] || chromium=/ms-playwright/chromium-1260/chrome-linux-arm64; } \
+    && { [ -d "$chromium" ] || chromium=/ms-playwright/chromium-1260/chrome-linux; } \
     && ln -s "$chromium" /opt/chromium \
     && test -x /opt/chromium/chrome
 ENV CHROMIUM_PATH=/opt/chromium/chrome TZ=UTC LANG=C.UTF-8 LC_ALL=C.UTF-8

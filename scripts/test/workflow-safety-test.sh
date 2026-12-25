@@ -81,13 +81,13 @@ const golangci = {
   version: golangciVersion,
   directory: `golangci-lint-${golangciVersion}-linux-amd64`,
   packaged: `golangci-lint-${golangciVersion}-linux-amd64.tar.gz`,
-  digest: "9b7fe6a6bf6334b98decf8d86b11415ea7889afdabdd1959fdce23af2a9ebcea",
+  digest: "9bb2f6f4a1d527a30f4dbf185efcb6435e86578f3bef62eb0a476467ca15e758",
 };
 const packageArchives = [
   ["caddy_2.11.9_linux_amd64.tar.gz", "5b8cb7faf8726a2028ad96a66e54e6e81e8f361bc6175e5d22bbd997cc5177fb"],
-  ["tofu_1.12.6_linux_amd64.zip", "5dc43da4f750f33873dc25e94587128709e819e544b7be9016b255316153c3a8"],
-  ["providers/registry.opentofu.org/cloudflare/cloudflare/terraform-provider-cloudflare_5.27.0_linux_amd64.zip", "ae47a9f29594d57e634cc0b5b96a18da5a364f43cbd735622ce5fe808728065f"],
-  ["providers/registry.opentofu.org/vngcloud/vngcloud/terraform-provider-vngcloud_1.3.21_linux_amd64.zip", "d0f8ae399a3c7a8a6d8d2b569542e977426498270062f8d286a202923ffa8fc1"],
+  ["tofu_1.13.13_linux_amd64.zip", "fd5382d25a14f19fd03c6190407bd1e940492b81cbf72c00a6d0743a0eba7068"],
+  ["providers/registry.opentofu.org/cloudflare/cloudflare/terraform-provider-cloudflare_5.30.0_linux_amd64.zip", "e6396e475cb58c23f1069328251c73435cc61af3d592201024eb66bc54831e88"],
+  ["providers/registry.opentofu.org/vngcloud/vngcloud/terraform-provider-vngcloud_1.3.25_linux_amd64.zip", "acaa9b95e61491f5ab160e8e099b51ba7e22b51c815047ff2a2ccc6d0bf84596"],
   [golangci.packaged, golangci.digest],
   ...trivyArchives,
 ];
@@ -262,7 +262,7 @@ for (const file of hosted.filter((path) => path.startsWith(".github/workflows/")
 const fixturePin = "a".repeat(40);
 const tools = [
   { name: "caddy", version: "2.11.9", hash: "sha512", digest: "0e85544340290a16ce4bfb76fe7d65e9de1bf3a6e67f5ccfff30b30d27ea4c73e078077b7bf3e58ae60b6b12e44327705287059c775bca5782e8ee85ea7edd75", archive: "caddy.tar.gz", packaged: "caddy_2.11.9_linux_amd64.tar.gz", binary: "caddy", extract: "tar -xzf" },
-  { name: "opentofu", version: "1.12.6", hash: "sha256", digest: "5dc43da4f750f33873dc25e94587128709e819e544b7be9016b255316153c3a8", archive: "tofu.zip", packaged: "tofu_1.12.6_linux_amd64.zip", binary: "tofu", extract: "unzip -q" },
+  { name: "opentofu", version: "1.13.13", hash: "sha256", digest: "fd5382d25a14f19fd03c6190407bd1e940492b81cbf72c00a6d0743a0eba7068", archive: "tofu.zip", packaged: "tofu_1.13.13_linux_amd64.zip", binary: "tofu", extract: "unzip -q" },
 ];
 function checkInstaller(action, tool) {
   const list = action.runs.steps;

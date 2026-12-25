@@ -1,4 +1,4 @@
-FROM docker.io/library/golang:1.27.5-alpine3.24@sha256:73ccbb50bd7aee45389a12248d61e76f144a841429551fd6208201b535b09868 AS caddy-build
+FROM docker.io/library/golang:1.27.5-alpine3.25@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS caddy-build
 WORKDIR /src
 COPY deploy/caddy/production/build/ ./
 RUN for attempt in 1 2 3; do \
@@ -10,7 +10,7 @@ RUN for attempt in 1 2 3; do \
     done
 RUN CGO_ENABLED=0 go build -tags=coraza.disabled_operators.validateSchema -mod=readonly -trimpath -ldflags="-s -w" -o /out/caddy .
 
-FROM docker.io/library/alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS render
+FROM docker.io/library/alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS render
 RUN apk add --no-cache bash grep openssl
 COPY deploy/caddy/production/render.sh /render.sh
 COPY deploy/caddy/public-roots.generated.caddy /generated.caddy
@@ -19,7 +19,7 @@ COPY deploy/caddy/production/maintenance-render.sh /maintenance-render.sh
 COPY deploy/caddy/production/maintenance.html /maintenance.html
 RUN bash /maintenance-render.sh /maintenance.html >/maintenance.generated.caddy
 
-FROM docker.io/library/alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+FROM docker.io/library/alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 RUN apk upgrade --no-cache \
     && apk add --no-cache ca-certificates mailcap \
     && addgroup -S -g 10001 caddy \

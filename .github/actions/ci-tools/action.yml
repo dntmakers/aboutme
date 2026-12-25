@@ -22,12 +22,12 @@ runs:
         podman rm ci-tools >/dev/null
         cat >"$stage/SHA256SUMS" <<'SUMS'
         5b8cb7faf8726a2028ad96a66e54e6e81e8f361bc6175e5d22bbd997cc5177fb  caddy_2.11.9_linux_amd64.tar.gz
-        5dc43da4f750f33873dc25e94587128709e819e544b7be9016b255316153c3a8  tofu_1.12.6_linux_amd64.zip
-        ae47a9f29594d57e634cc0b5b96a18da5a364f43cbd735622ce5fe808728065f  providers/registry.opentofu.org/cloudflare/cloudflare/terraform-provider-cloudflare_5.27.0_linux_amd64.zip
-        d0f8ae399a3c7a8a6d8d2b569542e977426498270062f8d286a202923ffa8fc1  providers/registry.opentofu.org/vngcloud/vngcloud/terraform-provider-vngcloud_1.3.21_linux_amd64.zip
-        9b7fe6a6bf6334b98decf8d86b11415ea7889afdabdd1959fdce23af2a9ebcea  golangci-lint-2.15.0-linux-amd64.tar.gz
-        c7cbe3137fb8a48a17574bede3dd6beb16742d1e9772929940fc90082c39d9c0  trivy_0.76.1_Linux-64bit.tar.gz
-        e174dff2a6dba5e3ae41f8d0537a6324405bd08132497340304c6b20e0f16a1f  trivy_0.76.1_Linux-ARM64.tar.gz
+        fd5382d25a14f19fd03c6190407bd1e940492b81cbf72c00a6d0743a0eba7068  tofu_1.13.13_linux_amd64.zip
+        e6396e475cb58c23f1069328251c73435cc61af3d592201024eb66bc54831e88  providers/registry.opentofu.org/cloudflare/cloudflare/terraform-provider-cloudflare_5.30.0_linux_amd64.zip
+        acaa9b95e61491f5ab160e8e099b51ba7e22b51c815047ff2a2ccc6d0bf84596  providers/registry.opentofu.org/vngcloud/vngcloud/terraform-provider-vngcloud_1.3.25_linux_amd64.zip
+        9bb2f6f4a1d527a30f4dbf185efcb6435e86578f3bef62eb0a476467ca15e758  golangci-lint-2.16.0-linux-amd64.tar.gz
+        c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  trivy_0.77.0_Linux-64bit.tar.gz
+        fd74c0251b136a68532f1cdbe38c3a52c2da1b4f11b0b81f643babfbc36ca595  trivy_0.77.0_Linux-ARM64.tar.gz
         SUMS
         (
           cd "$stage/tools"

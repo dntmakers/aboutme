@@ -64,7 +64,7 @@
     "@napi-rs/canvas": "1.2.1",
     "@nuxt/eslint": "1.17.0",
     "@nuxt/test-utils": "4.5.0",
-    "@playwright/test": "1.64.0",
+    "@playwright/test": "1.66.1",
     "@tailwindcss/vite": "4.3.5",
     "@vitejs/plugin-vue": "6.1.2",
     "@vue/test-utils": "2.6.0",

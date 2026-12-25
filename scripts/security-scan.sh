@@ -22,10 +22,10 @@
 # holding an archive fetched by hand.
 set -Eeuo pipefail
 
-TRIVY_VERSION=0.76.1
-# Pinned sha256 values come from trivy_0.76.1_checksums.txt (https://github.com/aquasecurity/trivy/releases/tag/v0.76.1); both tarballs carry a GitHub build attestation.
-TRIVY_SHA256_LINUX_ARM64=e174dff2a6dba5e3ae41f8d0537a6324405bd08132497340304c6b20e0f16a1f
-TRIVY_SHA256_LINUX_AMD64=c7cbe3137fb8a48a17574bede3dd6beb16742d1e9772929940fc90082c39d9c0
+TRIVY_VERSION=0.77.0
+# Pinned sha256 values come from trivy_0.77.0_checksums.txt (https://github.com/aquasecurity/trivy/releases/tag/v0.77.0); both tarballs carry a GitHub build attestation.
+TRIVY_SHA256_LINUX_ARM64=fd74c0251b136a68532f1cdbe38c3a52c2da1b4f11b0b81f643babfbc36ca595
+TRIVY_SHA256_LINUX_AMD64=c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
 
 die() {
   printf 'security-scan: %s\n' "$*" >&2

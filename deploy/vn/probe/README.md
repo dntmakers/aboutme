@@ -15,7 +15,7 @@ ssh -p "${SSH_PORT:-22922}" aboutme-admin@HOST \
   sudo env SSH_PORT="${SSH_PORT:-22922}" bash -s < deploy/vn/probe/probe.sh
 ```
 
-The probe pulls one public image, `alpine:3.24`, pinned by digest, so the host
+The probe pulls one public image, `alpine:3.25`, pinned by digest, so the host
 needs outbound access to Docker Hub. Fix every `FAIL` and run it again until it
 ends with `probe: all facts PASS`.
 

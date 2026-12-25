@@ -115,6 +115,7 @@ mkdir -p "$CONTRACT/scripts" "$CONTRACT/.github/workflows" \
 cp "$ROOT/.tool-versions" "$CONTRACT/.tool-versions"
 cp "$ROOT/package.json" "$ROOT/Makefile" "$CONTRACT/"
 cp "$ROOT/deploy/dev-https-browser/package.json" "$ROOT/deploy/dev-https-browser/Dockerfile" \
+  "$ROOT/deploy/dev-https-browser/base.Containerfile" \
   "$CONTRACT/deploy/dev-https-browser/"
 cp "$ROOT/scripts/check-tool-versions.sh" "$CONTRACT/scripts/"
 cp "$ROOT/.github/workflows/ci.yml" "$CONTRACT/.github/workflows/"
@@ -203,6 +204,15 @@ grep -Fq "pnpm: deploy/dev-https-browser/package.json must contain" \
   "$WORK/pnpm-manifest-drift.out" ||
   fail "repository contract did not identify the drifted packageManager pin"
 cp "$ROOT/deploy/dev-https-browser/package.json" "$CONTRACT/deploy/dev-https-browser/"
+
+sed "s/^WEB_E2E_NODE := .*/WEB_E2E_NODE := 99.0.0/" "$ROOT/Makefile" >"$CONTRACT/Makefile"
+if PATH="$BIN:/usr/bin:/bin" "$CONTRACT/scripts/check-tool-versions.sh" ci \
+  >"$WORK/browser-node-drift.out" 2>&1; then
+  fail "repository contract accepted a browser-run Node that differs from .tool-versions"
+fi
+grep -Fq "node: Makefile must contain" "$WORK/browser-node-drift.out" ||
+  fail "repository contract did not identify the drifted browser-run Node"
+cp "$ROOT/Makefile" "$CONTRACT/"
 
 cat >"$BIN/pnpm" <<'EOF'
 #!/usr/bin/env bash

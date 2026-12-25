@@ -1,8 +1,8 @@
 FROM ghcr.io/dannyota/aboutme-browser-base@sha256:861f8413ebeb789736a7223dbff043eea7af3f3e8233f3992fa712d06bba177e
 
 LABEL io.aboutme.dev-https-browser.contract="2" \
-      io.aboutme.dev-https-browser.base="mcr.microsoft.com/playwright:v1.64.0-noble@sha256:bc72a8df40831ded821e3cbc79c318c21b44d6e51dff9fd89ace7a8249c5b462" \
-      io.aboutme.dev-https-browser.playwright="1.64.0" \
+      io.aboutme.dev-https-browser.base="mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e4815b5ff11cda4a541946976a4d75be8ad3aa034198628327e1e251067d79e" \
+      io.aboutme.dev-https-browser.playwright="1.66.1" \
       io.aboutme.dev-https-browser.libnss3-tools="2:3.98-1ubuntu0.3"
 
 USER root

@@ -351,7 +351,7 @@ See [unit-failure retries](telegram-host-alerts.md#unit-failure-retries).
 
 ## Infrastructure code and state
 
-The `vngcloud/vngcloud` OpenTofu provider (1.3.21) covers servers, volumes,
+The `vngcloud/vngcloud` OpenTofu provider (1.3.25) covers servers, volumes,
 security groups, and floating IPs. The `vngcloud` CLI
 (github.com/dannyota/vngcloud, an IAM user with a 0600 credentials file) covers
 IAM, service accounts, buckets and their keys and policies, and billing budgets;

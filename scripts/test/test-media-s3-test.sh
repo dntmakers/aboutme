@@ -24,7 +24,7 @@ case "$1 $2" in
   'network rm') rm -f "$FIXTURE_STATE/network" ;;
   'inspect aboutme-test-media-s3')
     case "$*" in
-      *Config.Image*) printf '%s\n' 'cgr.dev/chainguard/minio@sha256:bd014394a80898e68c149f2311fdf8d5a2c2f3bb2c33b9327ae6d02b4b065ae1' ;;
+      *Config.Image*) printf '%s\n' 'cgr.dev/chainguard/minio@sha256:c993248207127cc1e7d551822093bfc1c23b11b23fa27dea9b97544de95571b7' ;;
       *NetworkSettings.Networks*) printf '%s\n' "${CONTAINER_ALIAS:-minio}" ;;
       *) exit 1 ;;
     esac ;;
@@ -62,9 +62,9 @@ assert_fails() { if run_s3 "$@"; then printf 'unexpected success: %s\n' "$*" >&2
 
 run_s3 up
 assert_call 'network create --label aboutme.test.owner=aboutme-test-media-s3 aboutme-test-media-s3'
-assert_call 'run -d --rm --name aboutme-test-media-s3 --memory 512m --network aboutme-test-media-s3 --network-alias minio -p 127.0.0.1:20091:9000 -e MINIO_ROOT_USER -e MINIO_ROOT_PASSWORD cgr.dev/chainguard/minio@sha256:bd014394a80898e68c149f2311fdf8d5a2c2f3bb2c33b9327ae6d02b4b065ae1 server /data'
-assert_call 'run --rm --network aboutme-test-media-s3 -e MC_HOST_test -e MC_CONFIG_DIR=/tmp/.mc cgr.dev/chainguard/minio-client@sha256:b8b144ab34694ecea25aa352c4be9de4c26ee2a02701521dce02ee5593c57338 mb --ignore-existing test/aboutme-test'
-assert_call 'run --rm --network aboutme-test-media-s3 -e MC_HOST_test -e MC_CONFIG_DIR=/tmp/.mc cgr.dev/chainguard/minio-client@sha256:b8b144ab34694ecea25aa352c4be9de4c26ee2a02701521dce02ee5593c57338 anonymous set none test/aboutme-test'
+assert_call 'run -d --rm --name aboutme-test-media-s3 --memory 512m --network aboutme-test-media-s3 --network-alias minio -p 127.0.0.1:20091:9000 -e MINIO_ROOT_USER -e MINIO_ROOT_PASSWORD cgr.dev/chainguard/minio@sha256:c993248207127cc1e7d551822093bfc1c23b11b23fa27dea9b97544de95571b7 server /data'
+assert_call 'run --rm --network aboutme-test-media-s3 -e MC_HOST_test -e MC_CONFIG_DIR=/tmp/.mc cgr.dev/chainguard/minio-client@sha256:6bca8665beeac562caf45207060372e49e24b60a94eded2107d78a10345852c3 mb --ignore-existing test/aboutme-test'
+assert_call 'run --rm --network aboutme-test-media-s3 -e MC_HOST_test -e MC_CONFIG_DIR=/tmp/.mc cgr.dev/chainguard/minio-client@sha256:6bca8665beeac562caf45207060372e49e24b60a94eded2107d78a10345852c3 anonymous set none test/aboutme-test'
 run_s3 up
 run_s3 run true
 CONTAINER_ALIAS=wrong assert_fails up
