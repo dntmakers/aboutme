@@ -1,0 +1,1030 @@
+{
+  "now": "2026-12-25T23:30:00Z",
+  "latestDate": "2026-12-27",
+  "entry": {
+    "date": "2026-12-25",
+    "kind": "learning",
+    "title": "Learned indexes"
+  },
+  "cases": [
+    {
+      "name": "minimal",
+      "valid": true,
+      "set": {}
+    },
+    {
+      "name": "first date",
+      "valid": true,
+      "set": {
+        "date": "1970-01-01"
+      }
+    },
+    {
+      "name": "day before the first date",
+      "valid": false,
+      "set": {
+        "date": "1969-12-31"
+      }
+    },
+    {
+      "name": "latest date",
+      "valid": true,
+      "set": {
+        "date": "2026-12-27"
+      }
+    },
+    {
+      "name": "day after the latest date",
+      "valid": false,
+      "set": {
+        "date": "2026-12-28"
+      }
+    },
+    {
+      "name": "short date",
+      "valid": false,
+      "set": {
+        "date": "2026-1-5"
+      }
+    },
+    {
+      "name": "impossible date",
+      "valid": false,
+      "set": {
+        "date": "2026-02-30"
+      }
+    },
+    {
+      "name": "leap day",
+      "valid": true,
+      "set": {
+        "date": "2024-02-29"
+      }
+    },
+    {
+      "name": "leap day of a common year",
+      "valid": false,
+      "set": {
+        "date": "2026-02-29"
+      }
+    },
+    {
+      "name": "empty date",
+      "valid": false,
+      "set": {
+        "date": ""
+      }
+    },
+    {
+      "name": "kind work",
+      "valid": true,
+      "set": {
+        "kind": "work"
+      }
+    },
+    {
+      "name": "kind project",
+      "valid": true,
+      "set": {
+        "kind": "project"
+      }
+    },
+    {
+      "name": "kind achievement",
+      "valid": true,
+      "set": {
+        "kind": "achievement"
+      }
+    },
+    {
+      "name": "kind note",
+      "valid": true,
+      "set": {
+        "kind": "note"
+      }
+    },
+    {
+      "name": "unknown kind",
+      "valid": false,
+      "set": {
+        "kind": "diary"
+      }
+    },
+    {
+      "name": "blank title",
+      "valid": false,
+      "set": {
+        "title": "   "
+      }
+    },
+    {
+      "name": "title of only a next line character",
+      "valid": false,
+      "set": {
+        "title": "\u0085"
+      }
+    },
+    {
+      "name": "title of only a byte order mark",
+      "valid": true,
+      "set": {
+        "title": "\ufeff"
+      }
+    },
+    {
+      "name": "title of 120 characters",
+      "valid": true,
+      "set": {
+        "title": "{ộ*120}"
+      }
+    },
+    {
+      "name": "title of 120 characters and padding",
+      "valid": true,
+      "set": {
+        "title": " {a*120}  "
+      }
+    },
+    {
+      "name": "title of 120 characters outside the basic plane",
+      "valid": true,
+      "set": {
+        "title": "{𝕏*120}"
+      }
+    },
+    {
+      "name": "title of 121 characters",
+      "valid": false,
+      "set": {
+        "title": "{a*121}"
+      }
+    },
+    {
+      "name": "title with a tab",
+      "valid": true,
+      "set": {
+        "title": "a\tb"
+      }
+    },
+    {
+      "name": "title with a line break",
+      "valid": false,
+      "set": {
+        "title": "a\nb"
+      }
+    },
+    {
+      "name": "title with a line separator",
+      "valid": false,
+      "set": {
+        "title": "a\u2028b"
+      }
+    },
+    {
+      "name": "title with a paragraph separator",
+      "valid": false,
+      "set": {
+        "title": "a\u2029b"
+      }
+    },
+    {
+      "name": "title with NUL",
+      "valid": false,
+      "set": {
+        "title": "a\u0000b"
+      }
+    },
+    {
+      "name": "title with an escape",
+      "valid": false,
+      "set": {
+        "title": "a\u001bb"
+      }
+    },
+    {
+      "name": "title with a C1 control",
+      "valid": false,
+      "set": {
+        "title": "a\u0085b"
+      }
+    },
+    {
+      "name": "title with a trailing line separator",
+      "valid": true,
+      "set": {
+        "title": "a\u2028"
+      }
+    },
+    {
+      "name": "body of 8192 bytes",
+      "valid": true,
+      "set": {
+        "body": "{a*8192}"
+      }
+    },
+    {
+      "name": "body of 8193 bytes",
+      "valid": false,
+      "set": {
+        "body": "{a*8193}"
+      }
+    },
+    {
+      "name": "body of 4097 two byte characters",
+      "valid": false,
+      "set": {
+        "body": "{ư*4097}"
+      }
+    },
+    {
+      "name": "body of 8192 bytes after line endings",
+      "valid": true,
+      "set": {
+        "body": "{a*8191}\r\n"
+      }
+    },
+    {
+      "name": "body with a tab and lines",
+      "valid": true,
+      "set": {
+        "body": "a\tb\nc\rd\r\ne"
+      }
+    },
+    {
+      "name": "body with a line separator",
+      "valid": true,
+      "set": {
+        "body": "a\u2028b"
+      }
+    },
+    {
+      "name": "body with NUL",
+      "valid": false,
+      "set": {
+        "body": "a\u0000b"
+      }
+    },
+    {
+      "name": "body with a delete character",
+      "valid": false,
+      "set": {
+        "body": "a\u007fb"
+      }
+    },
+    {
+      "name": "body with a C1 control",
+      "valid": false,
+      "set": {
+        "body": "a\u0085b"
+      }
+    },
+    {
+      "name": "10 technologies",
+      "valid": true,
+      "set": {
+        "technologies": [
+          "tech-0",
+          "tech-1",
+          "tech-2",
+          "tech-3",
+          "tech-4",
+          "tech-5",
+          "tech-6",
+          "tech-7",
+          "tech-8",
+          "tech-9"
+        ]
+      }
+    },
+    {
+      "name": "11 technologies",
+      "valid": false,
+      "set": {
+        "technologies": [
+          "tech-0",
+          "tech-1",
+          "tech-2",
+          "tech-3",
+          "tech-4",
+          "tech-5",
+          "tech-6",
+          "tech-7",
+          "tech-8",
+          "tech-9",
+          "tech-10"
+        ]
+      }
+    },
+    {
+      "name": "technology of 40 characters",
+      "valid": true,
+      "set": {
+        "technologies": [
+          "{ộ*40}"
+        ]
+      }
+    },
+    {
+      "name": "technology of 41 characters",
+      "valid": false,
+      "set": {
+        "technologies": [
+          "{a*41}"
+        ]
+      }
+    },
+    {
+      "name": "padded technology of 40 characters",
+      "valid": true,
+      "set": {
+        "technologies": [
+          " {a*40} "
+        ]
+      }
+    },
+    {
+      "name": "blank technology",
+      "valid": false,
+      "set": {
+        "technologies": [
+          " "
+        ]
+      }
+    },
+    {
+      "name": "technology with a line separator",
+      "valid": false,
+      "set": {
+        "technologies": [
+          "a\u2028b"
+        ]
+      }
+    },
+    {
+      "name": "technology with a control character",
+      "valid": false,
+      "set": {
+        "technologies": [
+          "a\u0007b"
+        ]
+      }
+    },
+    {
+      "name": "technologies equal ignoring case",
+      "valid": false,
+      "set": {
+        "technologies": [
+          "Go",
+          " go "
+        ]
+      }
+    },
+    {
+      "name": "technologies equal ignoring Vietnamese case",
+      "valid": false,
+      "set": {
+        "technologies": [
+          "DỮ LIỆU",
+          "dữ liệu"
+        ]
+      }
+    },
+    {
+      "name": "technologies equal ignoring a final sigma",
+      "valid": false,
+      "set": {
+        "technologies": [
+          "ΟΔΟΣ",
+          "οδοσ"
+        ]
+      }
+    },
+    {
+      "name": "technologies equal ignoring a dotted capital I",
+      "valid": false,
+      "set": {
+        "technologies": [
+          "İx",
+          "ix"
+        ]
+      }
+    },
+    {
+      "name": "5 links",
+      "valid": true,
+      "set": {
+        "links": [
+          {
+            "url": "https://example.test/0"
+          },
+          {
+            "url": "https://example.test/1"
+          },
+          {
+            "url": "https://example.test/2"
+          },
+          {
+            "url": "https://example.test/3"
+          },
+          {
+            "url": "https://example.test/4"
+          }
+        ]
+      }
+    },
+    {
+      "name": "6 links",
+      "valid": false,
+      "set": {
+        "links": [
+          {
+            "url": "https://example.test/0"
+          },
+          {
+            "url": "https://example.test/1"
+          },
+          {
+            "url": "https://example.test/2"
+          },
+          {
+            "url": "https://example.test/3"
+          },
+          {
+            "url": "https://example.test/4"
+          },
+          {
+            "url": "https://example.test/5"
+          }
+        ]
+      }
+    },
+    {
+      "name": "link with uppercase scheme",
+      "valid": true,
+      "set": {
+        "links": [
+          {
+            "url": "HTTPS://Example.test/A"
+          }
+        ]
+      }
+    },
+    {
+      "name": "link with bare host",
+      "valid": true,
+      "set": {
+        "links": [
+          {
+            "url": "https://a.test"
+          }
+        ]
+      }
+    },
+    {
+      "name": "link address of 1024 bytes",
+      "valid": true,
+      "set": {
+        "links": [
+          {
+            "url": "https://example.test/{a*1003}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "link with query and fragment",
+      "valid": true,
+      "set": {
+        "links": [
+          {
+            "url": "https://a.test/a?b=c%zz&d=e#f"
+          }
+        ]
+      }
+    },
+    {
+      "name": "link with question mark after the host",
+      "valid": true,
+      "set": {
+        "links": [
+          {
+            "url": "https://a.test?b"
+          }
+        ]
+      }
+    },
+    {
+      "name": "link with port",
+      "valid": true,
+      "set": {
+        "links": [
+          {
+            "url": "https://a.test:8443/a"
+          }
+        ]
+      }
+    },
+    {
+      "name": "link with empty port",
+      "valid": true,
+      "set": {
+        "links": [
+          {
+            "url": "https://a.test:/a"
+          }
+        ]
+      }
+    },
+    {
+      "name": "link with port past the range",
+      "valid": true,
+      "set": {
+        "links": [
+          {
+            "url": "https://a.test:99999/a"
+          }
+        ]
+      }
+    },
+    {
+      "name": "link with user name",
+      "valid": true,
+      "set": {
+        "links": [
+          {
+            "url": "https://me@a.test/a"
+          }
+        ]
+      }
+    },
+    {
+      "name": "link with international host",
+      "valid": true,
+      "set": {
+        "links": [
+          {
+            "url": "https://xã.test/đường"
+          }
+        ]
+      }
+    },
+    {
+      "name": "link with escaped international host",
+      "valid": true,
+      "set": {
+        "links": [
+          {
+            "url": "https://x%C3%A3.test/"
+          }
+        ]
+      }
+    },
+    {
+      "name": "link with IPv6 host",
+      "valid": true,
+      "set": {
+        "links": [
+          {
+            "url": "https://[2001:db8::1]:8443/a"
+          }
+        ]
+      }
+    },
+    {
+      "name": "link with IPv6 host with a zone",
+      "valid": true,
+      "set": {
+        "links": [
+          {
+            "url": "https://[fe80::1%25en0]/a"
+          }
+        ]
+      }
+    },
+    {
+      "name": "link with IPv4 host",
+      "valid": true,
+      "set": {
+        "links": [
+          {
+            "url": "https://192.0.2.1/a"
+          }
+        ]
+      }
+    },
+    {
+      "name": "link with host with an underscore",
+      "valid": true,
+      "set": {
+        "links": [
+          {
+            "url": "https://a_b.test/"
+          }
+        ]
+      }
+    },
+    {
+      "name": "link with path with a pipe",
+      "valid": true,
+      "set": {
+        "links": [
+          {
+            "url": "https://a.test/a|b"
+          }
+        ]
+      }
+    },
+    {
+      "name": "link with path with a backslash",
+      "valid": true,
+      "set": {
+        "links": [
+          {
+            "url": "https://a.test/a\\b"
+          }
+        ]
+      }
+    },
+    {
+      "name": "link address of 1025 bytes",
+      "valid": false,
+      "set": {
+        "links": [
+          {
+            "url": "https://example.test/{a*1004}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "link address of 1024 characters over 1024 bytes",
+      "valid": false,
+      "set": {
+        "links": [
+          {
+            "url": "https://example.test/{ư*1003}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "link with http",
+      "valid": false,
+      "set": {
+        "links": [
+          {
+            "url": "http://a.test"
+          }
+        ]
+      }
+    },
+    {
+      "name": "link with javascript",
+      "valid": false,
+      "set": {
+        "links": [
+          {
+            "url": "javascript:alert(1)"
+          }
+        ]
+      }
+    },
+    {
+      "name": "link with relative address",
+      "valid": false,
+      "set": {
+        "links": [
+          {
+            "url": "/a"
+          }
+        ]
+      }
+    },
+    {
+      "name": "link address without a scheme",
+      "valid": false,
+      "set": {
+        "links": [
+          {
+            "url": "a.test/a"
+          }
+        ]
+      }
+    },
+    {
+      "name": "link with https without slashes",
+      "valid": false,
+      "set": {
+        "links": [
+          {
+            "url": "https:a.test"
+          }
+        ]
+      }
+    },
+    {
+      "name": "link with only the scheme",
+      "valid": false,
+      "set": {
+        "links": [
+          {
+            "url": "https://"
+          }
+        ]
+      }
+    },
+    {
+      "name": "link with no host",
+      "valid": false,
+      "set": {
+        "links": [
+          {
+            "url": "https:///a"
+          }
+        ]
+      }
+    },
+    {
+      "name": "link with only a port",
+      "valid": false,
+      "set": {
+        "links": [
+          {
+            "url": "https://:443/a"
+          }
+        ]
+      }
+    },
+    {
+      "name": "link with space",
+      "valid": false,
+      "set": {
+        "links": [
+          {
+            "url": "https://a.test/a b"
+          }
+        ]
+      }
+    },
+    {
+      "name": "link with no-break space",
+      "valid": false,
+      "set": {
+        "links": [
+          {
+            "url": "https://a.test/a\u00a0b"
+          }
+        ]
+      }
+    },
+    {
+      "name": "link with line separator",
+      "valid": false,
+      "set": {
+        "links": [
+          {
+            "url": "https://a.test/a\u2028b"
+          }
+        ]
+      }
+    },
+    {
+      "name": "link with tab",
+      "valid": false,
+      "set": {
+        "links": [
+          {
+            "url": "https://a.test/a\tb"
+          }
+        ]
+      }
+    },
+    {
+      "name": "link with control character",
+      "valid": false,
+      "set": {
+        "links": [
+          {
+            "url": "https://a.test/a\u0001b"
+          }
+        ]
+      }
+    },
+    {
+      "name": "link with unfinished escape in the path",
+      "valid": false,
+      "set": {
+        "links": [
+          {
+            "url": "https://a.test/100%"
+          }
+        ]
+      }
+    },
+    {
+      "name": "link with unfinished escape in the fragment",
+      "valid": false,
+      "set": {
+        "links": [
+          {
+            "url": "https://a.test/a#100%"
+          }
+        ]
+      }
+    },
+    {
+      "name": "link with two ports",
+      "valid": false,
+      "set": {
+        "links": [
+          {
+            "url": "https://a.test:1:2/a"
+          }
+        ]
+      }
+    },
+    {
+      "name": "link with port of letters",
+      "valid": false,
+      "set": {
+        "links": [
+          {
+            "url": "https://a.test:abc/a"
+          }
+        ]
+      }
+    },
+    {
+      "name": "link with host with a pipe",
+      "valid": false,
+      "set": {
+        "links": [
+          {
+            "url": "https://a|b.test/"
+          }
+        ]
+      }
+    },
+    {
+      "name": "link with host with a backslash",
+      "valid": false,
+      "set": {
+        "links": [
+          {
+            "url": "https://a\\b.test/"
+          }
+        ]
+      }
+    },
+    {
+      "name": "link with escaped ASCII host",
+      "valid": false,
+      "set": {
+        "links": [
+          {
+            "url": "https://a%2Etest/"
+          }
+        ]
+      }
+    },
+    {
+      "name": "link with user name with a pipe",
+      "valid": false,
+      "set": {
+        "links": [
+          {
+            "url": "https://a|b@a.test/"
+          }
+        ]
+      }
+    },
+    {
+      "name": "link with IPv4 in brackets",
+      "valid": false,
+      "set": {
+        "links": [
+          {
+            "url": "https://[192.0.2.1]/a"
+          }
+        ]
+      }
+    },
+    {
+      "name": "link with unclosed bracket",
+      "valid": false,
+      "set": {
+        "links": [
+          {
+            "url": "https://[2001:db8::1/a"
+          }
+        ]
+      }
+    },
+    {
+      "name": "link with bracket inside the host",
+      "valid": false,
+      "set": {
+        "links": [
+          {
+            "url": "https://a[::1]/a"
+          }
+        ]
+      }
+    },
+    {
+      "name": "link with words in brackets",
+      "valid": false,
+      "set": {
+        "links": [
+          {
+            "url": "https://[example]/a"
+          }
+        ]
+      }
+    },
+    {
+      "name": "label without an address",
+      "valid": false,
+      "set": {
+        "links": [
+          {
+            "url": "",
+            "label": "Notes"
+          }
+        ]
+      }
+    },
+    {
+      "name": "label of 80 characters",
+      "valid": true,
+      "set": {
+        "links": [
+          {
+            "url": "https://a.test",
+            "label": "{ộ*80}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "label of 80 characters outside the basic plane",
+      "valid": true,
+      "set": {
+        "links": [
+          {
+            "url": "https://a.test",
+            "label": "{𝕏*80}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "label of 81 characters",
+      "valid": false,
+      "set": {
+        "links": [
+          {
+            "url": "https://a.test",
+            "label": "{a*81}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "label with a tab",
+      "valid": true,
+      "set": {
+        "links": [
+          {
+            "url": "https://a.test",
+            "label": "a\tb"
+          }
+        ]
+      }
+    },
+    {
+      "name": "label with a line separator",
+      "valid": false,
+      "set": {
+        "links": [
+          {
+            "url": "https://a.test",
+            "label": "a\u2028b"
+          }
+        ]
+      }
+    },
+    {
+      "name": "label with a control character",
+      "valid": false,
+      "set": {
+        "links": [
+          {
+            "url": "https://a.test",
+            "label": "a\u0007b"
+          }
+        ]
+      }
+    }
+  ]
+}

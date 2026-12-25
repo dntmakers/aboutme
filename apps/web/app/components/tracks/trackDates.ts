@@ -47,6 +47,13 @@ export function fullDate(date: string, locale: Locale): string {
   }).format(utc);
 }
 
+export function spokenDate(date: string, locale: Locale): string {
+  const day = new Intl.DateTimeFormat(locale === 'vi' ? 'vi-VN' : 'en-US', {
+    weekday: 'long', timeZone: 'UTC',
+  }).format(partsOf(date).utc);
+  return `${day}, ${fullDate(date, locale)}`;
+}
+
 export function shortDate(date: string, locale: Locale): string {
   const { month, day, utc } = partsOf(date);
   const two = (value: number) => String(value).padStart(2, '0');

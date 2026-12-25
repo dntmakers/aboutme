@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRevealedKeys } from '@/composables/useRevealedKeys';
 import { useHeldWork } from '@/composables/useUnsavedNavigationGuard';
 import { computed, ref, watch } from 'vue';
 
@@ -34,7 +35,8 @@ const sharesPublic = computed(() =>
   choosesTwoPublished(props.resumes, chosen.value)
   || (props.privacyNote === true && chosen.value.length >= 2));
 const valid = computed(() =>
-  name.value.trim() !== '' && characterCount(name.value) <= TEXT_LIMITS.name);
+  characterCount(name.value.trim()) <= TEXT_LIMITS.name);
+const revealed = useRevealedKeys(() => valid.value ? [] : ['name']);
 const message = computed(() => {
   switch (props.state) {
     case 'limit': return props.copy.limitReached(PROJECT_LIMIT);
@@ -49,7 +51,14 @@ watch(() => props.open, (open) => {
   if (!open) return;
   name.value = '';
   chosen.value = [];
+  revealed.reset();
 });
+
+function submit(): void {
+  if (name.value.trim() === '') return;
+  if (valid.value) emit('submit', name.value, chosen.value);
+  else revealed.reveal('name');
+}
 
 function choose(resumeId: string, checked: boolean): void {
   const others = chosen.value.filter((id) => id !== resumeId);
@@ -69,20 +78,22 @@ useHeldWork(() => props.open
     :cancel-label="copy.cancel"
     :close-label="copy.close"
     :busy="state === 'busy'"
-    :submit-disabled="!valid"
+    :submit-disabled="name.trim() === ''"
     :restore-focus="false"
     submit-action="project-create-submit"
     @cancel="emit('close')"
-    @submit="valid && emit('submit', name, chosen)"
+    @submit="submit"
   >
     <TextField
       id="project-create-name"
       v-model="name"
       :label="copy.nameLabel"
       :disabled="state === 'busy'"
+      :error="revealed.shows('name') ? copy.createInvalid : undefined"
       autocomplete="off"
       name="name"
       required
+      @focusout="revealed.reveal('name')"
     />
     <fieldset
       v-if="resumes.length > 0"

@@ -7,6 +7,7 @@ import {
   contentFromDraft,
   draftFromEntry,
   emptyDraft,
+  localTomorrow,
   sameContent,
   validateTrack,
   type TrackDraft,
@@ -18,6 +19,7 @@ import {
   trackRouteQuery,
   type TrackFilterValues,
 } from '../components/tracks/trackQuery';
+import { signedOutRedirect } from '../utils/returnPath';
 import { isPinnedAccount, pinnedOwner } from './pinnedWrite';
 import { sendWithCsrf, type ProjectAuth } from './projectsApi';
 import { createTracksApi, type TracksApi } from './tracksApi';
@@ -30,6 +32,7 @@ export interface TracksDeps {
   readonly uuid?: () => string;
   readonly now?: () => Date;
   readonly navigate?: (path: string) => unknown;
+  readonly returnPath?: () => string;
 }
 
 interface ResolvedDeps {
@@ -37,16 +40,25 @@ interface ResolvedDeps {
   readonly auth: ProjectAuth;
   readonly uuid: () => string;
   readonly now: () => Date;
-  readonly navigate: (path: string) => unknown;
+  readonly signIn: () => Promise<void>;
+}
+
+function currentPath(): () => string {
+  const route = useRoute();
+  return () => route.fullPath;
 }
 
 function resolve(deps: TracksDeps): ResolvedDeps {
+  const navigate = deps.navigate ?? ((path: string) => navigateTo(path));
+  const returnPath = deps.returnPath ?? currentPath();
   return {
     api: deps.api ?? createTracksApi(),
     auth: deps.auth ?? useAuth(),
     uuid: deps.uuid ?? (() => crypto.randomUUID()),
     now: deps.now ?? (() => new Date()),
-    navigate: deps.navigate ?? ((path) => navigateTo(path)),
+    signIn: async () => {
+      await navigate(signedOutRedirect(returnPath()));
+    },
   };
 }
 
@@ -63,7 +75,7 @@ export interface TrackListController {
   readonly moreFailed: Ref<boolean>;
   retry(): Promise<void>;
   showMore(): Promise<string | null>;
-  upsert(entry: TrackEntry, created?: boolean): void;
+  upsert(entry: TrackEntry, created?: boolean): boolean;
   drop(id: string): void;
 }
 
@@ -73,11 +85,21 @@ function newerThan(left: TrackEntry, right: TrackEntry): boolean {
     : left.date > right.date;
 }
 
+function placed(
+  entries: readonly TrackEntry[],
+  entry: TrackEntry,
+): TrackEntry[] {
+  const rest = entries.filter((item) => item.id !== entry.id);
+  const at = rest.findIndex((item) => newerThan(entry, item));
+  rest.splice(at === -1 ? rest.length : at, 0, entry);
+  return rest;
+}
+
 export function useTrackList(
   filters: Readonly<Ref<TrackFilterValues>>,
   deps: TracksDeps = {},
 ): TrackListController {
-  const { api, auth, navigate } = resolve(deps);
+  const { api, auth, signIn } = resolve(deps);
   const view = ref<TrackListView>('waiting-auth');
   const entries = ref<readonly TrackEntry[]>([]);
   const nextCursor = ref<string | null>(null);
@@ -90,6 +112,7 @@ export function useTrackList(
   let sequence = 0;
   let signedIn = false;
   let shown = false;
+  const dropped = new Set<string>();
 
   async function load(): Promise<void> {
     if (accountChanged.value) {
@@ -104,13 +127,14 @@ export function useTrackList(
     if (disposed.value || mine !== sequence || accountChanged.value) return;
     if (result.kind === 'ok') {
       shown = true;
+      dropped.clear();
       entries.value = result.value.entries;
       nextCursor.value = result.value.nextCursor;
       total.value = result.value.total;
       technologies.value = result.value.technologies;
       view.value = 'ready';
     } else if (result.kind === 'failed' && result.failure === 'session-lost') {
-      await navigate('/login');
+      await signIn();
     } else {
       view.value = 'unavailable';
     }
@@ -154,13 +178,18 @@ export function useTrackList(
     if (disposed.value || mine !== sequence) return null;
     loadingMore.value = false;
     if (accountChanged.value) return null;
+    if (result.kind === 'failed' && result.failure === 'session-lost') {
+      await signIn();
+      return null;
+    }
     if (result.kind !== 'ok') {
       moreFailed.value = true;
       return null;
     }
     const known = new Set(entries.value.map((entry) => entry.id));
-    const added = result.value.entries.filter((entry) => !known.has(entry.id));
-    entries.value = [...entries.value, ...added];
+    const added = result.value.entries.filter(
+      (entry) => !known.has(entry.id) && !dropped.has(entry.id));
+    entries.value = added.reduce<readonly TrackEntry[]>(placed, entries.value);
     nextCursor.value = result.value.nextCursor;
     total.value = result.value.total;
     technologies.value = result.value.technologies;
@@ -176,19 +205,15 @@ export function useTrackList(
       (left, right) => left.toLowerCase().localeCompare(right.toLowerCase()));
   }
 
-  function upsert(entry: TrackEntry, created = false): void {
-    const rest = entries.value.filter((item) => item.id !== entry.id);
-    const last = rest.at(-1);
-    const loaded = nextCursor.value === null
-      || last === undefined
-      || newerThan(entry, last);
-    if (matchesTrackFilters(entry, filters.value) && loaded) {
-      const at = rest.findIndex((item) => newerThan(entry, item));
-      rest.splice(at === -1 ? rest.length : at, 0, entry);
+  function upsert(entry: TrackEntry, created = false): boolean {
+    const matches = matchesTrackFilters(entry, filters.value);
+    const known = entries.value.some((item) => item.id === entry.id);
+    if (known || created || matches) {
+      entries.value = placed(entries.value, entry);
     }
-    entries.value = rest;
     if (created && total.value !== null) total.value += 1;
     addTechnologies(entry);
+    return matches;
   }
 
   return {
@@ -203,13 +228,14 @@ export function useTrackList(
     showMore,
     upsert,
     drop(id) {
+      dropped.add(id);
       entries.value = entries.value.filter((entry) => entry.id !== id);
       if (total.value !== null) total.value = Math.max(0, total.value - 1);
     },
   };
 }
 
-export type TrackStatus = 'saved' | 'deleted' | 'gone';
+export type TrackStatus = 'saved' | 'saved-outside' | 'deleted' | 'gone';
 
 export type TrackEditorNotice
   = | 'changed-elsewhere'
@@ -224,6 +250,8 @@ export interface TrackEditorController {
   readonly open: Ref<boolean>;
   readonly base: Ref<TrackEntry | null>;
   readonly draft: Ref<TrackDraft>;
+  readonly technologyText: Ref<string>;
+  readonly latest: Ref<string>;
   readonly issues: ComputedRef<readonly TrackIssue[]>;
   readonly dirty: ComputedRef<boolean>;
   readonly canSave: ComputedRef<boolean>;
@@ -245,6 +273,8 @@ export function useTrackEditor(
   const base = ref<TrackEntry | null>(null);
   const draft = ref<TrackDraft>(emptyDraft(now()));
   const initial = ref<TrackDraft>(emptyDraft(now()));
+  const technologyText = ref('');
+  const latest = ref(localTomorrow(now()));
   const saving = ref(false);
   const notice = ref<TrackEditorNotice>(null);
   const keys = intentKeys(uuid);
@@ -252,17 +282,22 @@ export function useTrackEditor(
   const accountChanged = useAccountChanged();
   let winner: TrackEntry | null = null;
 
-  const issues = computed(() => validateTrack(draft.value, now()));
-  const dirty = computed(
-    () => open.value && !sameContent(draft.value, initial.value));
-  const canSave = computed(
-    () => dirty.value && issues.value.length === 0 && !saving.value);
+  const issues = computed(() => validateTrack(draft.value, latest.value));
+  const holdsText = computed(() => technologyText.value.trim() !== '');
+  const dirty = computed(() => open.value
+    && (holdsText.value || !sameContent(draft.value, initial.value)));
+  const canSave = computed(() => dirty.value && !saving.value);
 
   function take(entry: TrackEntry | null): void {
     winner = null;
     base.value = entry;
     initial.value = entry === null ? emptyDraft(now()) : draftFromEntry(entry);
     draft.value = entry === null ? emptyDraft(now()) : draftFromEntry(entry);
+    technologyText.value = '';
+    const tomorrow = localTomorrow(now());
+    latest.value = entry !== null && entry.date > tomorrow
+      ? entry.date
+      : tomorrow;
     notice.value = null;
     keys.settle();
   }
@@ -277,7 +312,7 @@ export function useTrackEditor(
   }
 
   async function save(): Promise<void> {
-    if (!canSave.value) return;
+    if (!canSave.value || holdsText.value || issues.value.length > 0) return;
     saving.value = true;
     notice.value = null;
     const ownerId = await pinnedOwner(auth);
@@ -300,9 +335,9 @@ export function useTrackEditor(
     saving.value = false;
     if (result.kind === 'ok') {
       keys.settle();
-      list.upsert(result.value, current === null);
+      const matches = list.upsert(result.value, current === null);
       close();
-      onStatus('saved');
+      onStatus(matches ? 'saved' : 'saved-outside');
       return;
     }
     if (result.kind === 'stale') {
@@ -361,6 +396,8 @@ export function useTrackEditor(
     open,
     base,
     draft,
+    technologyText,
+    latest,
     issues,
     dirty,
     canSave,
@@ -392,7 +429,7 @@ export function useTrackDelete(
   onStatus: (status: TrackStatus) => void,
   deps: TracksDeps = {},
 ): TrackDeleteController {
-  const { api, auth, uuid, navigate } = resolve(deps);
+  const { api, auth, uuid, signIn } = resolve(deps);
   const target = ref<TrackEntry | null>(null);
   const busy = ref(false);
   const error = ref<TrackDeleteError>(null);
@@ -432,7 +469,7 @@ export function useTrackDelete(
       target.value = result.entry;
       error.value = 'changed-elsewhere';
     } else if (result.kind === 'failed' && result.failure === 'session-lost') {
-      if (!accountChanged.value) await navigate('/login');
+      if (!accountChanged.value) await signIn();
     } else {
       error.value = 'try-again';
     }

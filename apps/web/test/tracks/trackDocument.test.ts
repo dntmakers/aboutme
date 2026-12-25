@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   contentFromDraft,
   emptyDraft,
-  latestDate,
   linkText,
+  localTomorrow,
   validateTrack,
 } from '../../app/components/tracks/trackDocument';
 import { fullDate, monthHeading, shortDate, weekday }
@@ -13,37 +13,39 @@ import { NOW } from './fixtures';
 
 const draft = (overrides = {}) =>
   ({ ...emptyDraft(NOW), title: 'Title', ...overrides });
-const fields = (overrides: object) =>
-  validateTrack(draft(overrides), NOW).map((issue) => issue.field);
+const LATEST = '2026-12-26';
+const issues = (overrides: object) => validateTrack(draft(overrides), LATEST);
+const link = (url: string, label = '') =>
+  issues({ links: [{ url, label }] });
 
 describe('entry validation', () => {
-  it('accepts every field at its bound', () => {
-    expect(validateTrack(draft({
-      date: latestDate(NOW),
-      title: 'ư'.repeat(120),
-      body: 'a'.repeat(8192),
-      technologies: Array.from({ length: 10 }, (_, index) =>
-        `${index}`.padEnd(40, 'x')),
-      links: Array.from({ length: 5 }, () => ({
-        url: 'https://example.invalid/', label: 'l'.repeat(80),
-      })),
-    }), NOW)).toEqual([]);
-    expect(fields({ date: '1970-01-01' })).toEqual([]);
+  it('names the later of today and tomorrow in local time', () => {
+    expect(localTomorrow(new Date(2026, 11, 25, 0, 30))).toBe('2026-12-26');
+    expect(localTomorrow(new Date(2026, 11, 31, 23, 59))).toBe('2027-01-01');
   });
 
-  it('rejects every field past its bound', () => {
-    expect(fields({ date: '1969-12-31' })).toEqual(['date']);
-    expect(fields({ date: '2026-12-27' })).toEqual(['date']);
-    expect(fields({ date: '' })).toEqual(['date']);
-    expect(fields({ title: '   ' })).toEqual(['title']);
-    expect(fields({ title: 'a'.repeat(121) })).toEqual(['title']);
-    expect(fields({ body: 'ư'.repeat(4097) })).toEqual(['body']);
-    expect(fields({ technologies: Array.from({ length: 11 }, String) }))
-      .toEqual(['technologies']);
-    expect(fields({ links: [{ url: 'http://example.invalid', label: '' }] }))
-      .toEqual(['links']);
-    expect(fields({ links: [{ url: '', label: 'No address' }] }))
-      .toEqual(['links']);
+  it('caps the date at the given day', () => {
+    expect(issues({ date: LATEST })).toEqual([]);
+    expect(issues({ date: '2026-12-27' }))
+      .toEqual([{ field: 'date', code: 'range' }]);
+  });
+
+  it('separates the address from its label', () => {
+    expect(link('http://example.invalid')).toEqual([
+      { field: 'links', code: 'scheme', index: 0, part: 'url' }]);
+    expect(link('https://a b.invalid')).toEqual([
+      { field: 'links', code: 'format', index: 0, part: 'url' }]);
+    expect(link(`https://example.invalid/${'ư'.repeat(600)}`)).toEqual([
+      { field: 'links', code: 'maxLength', index: 0, part: 'url' }]);
+    expect(link('', 'Notes')).toEqual([
+      { field: 'links', code: 'required', index: 0, part: 'url' }]);
+    expect(link('https://example.invalid', 'l'.repeat(81))).toEqual([
+      { field: 'links', code: 'maxLength', index: 0, part: 'label' }]);
+  });
+
+  it('ignores padding the request drops', () => {
+    expect(link(' https://example.invalid ', ` ${'l'.repeat(80)} `))
+      .toEqual([]);
   });
 
   it('drops blank link rows and empty labels from the request', () => {

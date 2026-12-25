@@ -31,7 +31,10 @@ const (
 	WriterAgent = "agent"
 )
 
-const dateLayout = "2006-01-02"
+const (
+	dateLayout        = "2006-01-02"
+	easternmostOffset = 14 * time.Hour
+)
 
 var (
 	ErrInvalid         = errors.New("track entry is invalid")

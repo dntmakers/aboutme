@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, shallowRef } from 'vue';
 
+import StatusBanner from '@/components/app/StatusBanner.vue';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { fullDate } from '@/components/tracks/trackDates';
@@ -54,8 +55,14 @@ onMounted(() => void load());
       <span class="sr-only">{{ copy.loading }}</span>
       <Skeleton class="h-4 w-3/5" />
     </div>
-    <div v-else-if="state === 'failed'">
+    <StatusBanner
+      v-else-if="state === 'failed'"
+      kind="error"
+      testid="project-tracks-failed"
+    >
+      <p>{{ copy.relatedFailed }}</p>
       <Button
+        class="mt-2 pointer-coarse:h-11"
         data-action="project-tracks-retry"
         size="sm"
         type="button"
@@ -64,7 +71,7 @@ onMounted(() => void load());
       >
         {{ copy.retry }}
       </Button>
-    </div>
+    </StatusBanner>
     <p
       v-else-if="entries.length === 0"
       class="text-sm text-muted-foreground"

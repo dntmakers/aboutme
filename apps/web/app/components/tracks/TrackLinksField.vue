@@ -8,26 +8,26 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { TracksCopy } from '@/i18n/tracks';
 import {
-  LABEL_LENGTH,
   LINK_LIMIT,
-  URL_LENGTH,
-  type TrackIssue,
   type TrackLinkDraft,
+  type TrackLinkPart,
 } from './trackDocument';
 
 const props = defineProps<{
   readonly modelValue: readonly TrackLinkDraft[];
   readonly copy: TracksCopy;
-  readonly issues: readonly TrackIssue[];
+  readonly errorFor: (
+    index: number,
+    part: TrackLinkPart,
+  ) => string | undefined;
   readonly disabled?: boolean;
 }>();
-const emit = defineEmits<{ 'update:modelValue': [value: TrackLinkDraft[]] }>();
+const emit = defineEmits<{
+  'update:modelValue': [value: TrackLinkDraft[]];
+  'left': [index: number, part: TrackLinkPart];
+  'removing': [index: number];
+}>();
 const root = ref<HTMLElement | null>(null);
-
-function invalid(index: number): boolean {
-  return props.issues.some(
-    (issue) => issue.field === 'links' && issue.index === index);
-}
 
 function change(
   index: number,
@@ -46,6 +46,7 @@ async function add(): Promise<void> {
 }
 
 async function remove(index: number): Promise<void> {
+  emit('removing', index);
   emit('update:modelValue',
     props.modelValue.filter((_, position) => position !== index));
   await nextTick();
@@ -72,7 +73,7 @@ async function remove(index: number): Promise<void> {
     >
       <FormField
         :id="`track-link-url-${index}`"
-        :error="invalid(index) ? copy.linkInvalid : undefined"
+        :error="errorFor(index, 'url')"
         :label="copy.linkAddress(index + 1)"
         class="max-sm:col-span-2"
       >
@@ -82,26 +83,29 @@ async function remove(index: number): Promise<void> {
             :aria-describedby="describedBy"
             :aria-invalid="bad"
             :disabled="disabled"
-            :maxlength="URL_LENGTH"
             :model-value="link.url"
             autocomplete="off"
             inputmode="url"
             type="url"
+            @blur="emit('left', index, 'url')"
             @update:model-value="change(index, 'url', $event)"
           />
         </template>
       </FormField>
       <FormField
         :id="`track-link-label-${index}`"
+        :error="errorFor(index, 'label')"
         :label="copy.linkLabel(index + 1)"
       >
-        <template #default="{ id }">
+        <template #default="{ id, describedBy, invalid: bad }">
           <Input
             :id="id"
+            :aria-describedby="describedBy"
+            :aria-invalid="bad"
             :disabled="disabled"
-            :maxlength="LABEL_LENGTH"
             :model-value="link.label"
             autocomplete="off"
+            @blur="emit('left', index, 'label')"
             @update:model-value="change(index, 'label', $event)"
           />
         </template>
@@ -118,6 +122,7 @@ async function remove(index: number): Promise<void> {
     <div v-if="modelValue.length < LINK_LIMIT">
       <Button
         :disabled="disabled"
+        class="pointer-coarse:h-11"
         data-action="track-link-add"
         size="sm"
         type="button"
