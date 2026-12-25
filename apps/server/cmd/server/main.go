@@ -209,7 +209,8 @@ func run() error {
 	projectService := app.NewProjects(app.ProjectDependencies{
 		Config: cfg, Pool: pool, Sessions: sessionManager, Resumes: resumeService, Evidence: evidence,
 	})
-	agentRoutes, err := app.NewAgents(ctx, cfg, pool, queries, resumeService, projectService, sessionManager)
+	trackService := app.NewTracks(app.TrackDependencies{Config: cfg, Pool: pool, Sessions: sessionManager, Resumes: resumeService})
+	agentRoutes, err := app.NewAgents(ctx, cfg, pool, queries, resumeService, projectService, trackService, sessionManager)
 	if err != nil {
 		return fmt.Errorf("create agent access: %w", err)
 	}
@@ -220,7 +221,7 @@ func run() error {
 
 	handler := app.NewRouter(app.RouterDependencies{
 		Config: cfg, Logger: logger, Readiness: readiness, Public: publicService,
-		Providers: authService, Account: accountService, Resumes: resumeService, Projects: projectService, Passwords: passwordAuth.Service,
+		Providers: authService, Account: accountService, Resumes: resumeService, Projects: projectService, Tracks: trackService, Passwords: passwordAuth.Service,
 		Agents: agentRoutes, SecondFactor: secondFactor.RegisterRoutes, Streams: streams, Views: views.Service,
 		Evidence: evidence.RegisterRoutes,
 	})

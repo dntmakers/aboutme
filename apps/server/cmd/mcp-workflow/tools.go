@@ -11,10 +11,11 @@ import (
 var errToolRegistry = errors.New("tool_registry_invalid")
 
 var requiredTools = [...]string{
-	"create_project", "create_resume", "delete_entry", "delete_photo", "delete_project", "delete_resume",
-	"get_photo", "get_project", "get_resume", "link_project", "list_projects", "list_resumes",
-	"refresh_project_entry", "update_customization", "update_personal_details", "update_photo_crop",
-	"update_project", "update_resume_metadata", "update_section", "update_structure",
+	"create_project", "create_resume", "create_track_entry", "delete_entry", "delete_photo", "delete_project",
+	"delete_resume", "delete_track_entry", "get_photo", "get_project", "get_resume", "get_track_entry",
+	"link_project", "list_projects", "list_resumes", "list_track_entries", "refresh_project_entry",
+	"update_customization", "update_personal_details", "update_photo_crop", "update_project",
+	"update_resume_metadata", "update_section", "update_structure", "update_track_entry",
 	"upload_photo", "upsert_entry",
 }
 

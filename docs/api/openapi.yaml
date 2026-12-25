@@ -1355,23 +1355,23 @@ paths:
       summary: Download the caller’s portable account data
       security:
         - sessionCookie: []
-      description: "Downloads one complete version-3 JSON bundle of the account
+      description: "Downloads one complete version-5 JSON bundle of the account
         profile, up to three current-version resume documents with checkpoint
         history from the last 30 days at accepted versions (unconvertible history
-        is skipped), and the private project library, including hidden/private
-        content and incomplete drafts. Strings are not HTML-escaped. Each
+        is skipped), the private project library, including hidden/private
+        content and incomplete drafts, and every private track entry. Strings are not HTML-escaped. Each
         normalized photo is separate standard-base64 data with its crop;
         document.personalDetails.photo is removed. No backend object keys,
         provider subjects, password/session/CSRF/OAuth credentials or cleanup
         data appear. Reads account and documents in one database snapshot and
         buffers the complete attachment before success. A referenced photo that
         is missing, invalid or over 2 MiB fails the export. Complete response
-        cap: 25,165,824 bytes. No body, query, schema, conditional or
+        cap: 34,603,008 bytes. No body, query, schema, conditional or
         idempotency input is accepted. Separate 5/minute account-and-client-IP
         limit."
       responses:
         "200":
-          description: Complete portable JSON attachment, at most 25,165,824 bytes.
+          description: Complete portable JSON attachment, at most 34,603,008 bytes.
           headers:
             Cache-Control:
               schema:
@@ -1393,7 +1393,7 @@ paths:
                 $ref: "#/components/schemas/AccountExport"
               example:
                 data:
-                  exportVersion: 3
+                  exportVersion: 5
                   exportedAt: 2026-09-06T00:00:00Z
                   account:
                     id: 018f5b6a-9a3e-7c21-8b1e-000000000001
@@ -1404,6 +1404,7 @@ paths:
                     linkedProviders: []
                   resumes: []
                   projects: []
+                  tracks: []
         "400":
           description: Bodiless account operation rejects query, body, schema,
             conditional and idempotency inputs.
@@ -1463,7 +1464,8 @@ paths:
         `totpEnrollment` (`TOTP_ENROLLMENT_ENABLED`), `signInToView`
         (`SIGN_IN_TO_VIEW_ENABLED`), and `githubEvidence`
         (`GITHUB_EVIDENCE_CLIENT_ID` and `GITHUB_EVIDENCE_CLIENT_SECRET`
-        both set). The response
+        both set), and `tracks` (always true in a release that serves the
+        tracks routes; no setting turns it off). The response
         is `Cache-Control: no-store` so a configuration change is visible on the
         next request. It reveals no other configuration.
       responses:
@@ -1488,6 +1490,7 @@ paths:
                   totpEnrollment: false
                   signInToView: false
                   githubEvidence: false
+                  tracks: true
   /auth/logout:
     post:
       operationId: postAuthLogout
@@ -8538,8 +8541,18 @@ components:
       enum: [resumes:read, resumes:write, projects:read, projects:write]
     OAuthAgentGrantScope:
       type: string
-      description: Account-wide permission a connected agent's grant holds.
-      enum: [resumes:read, resumes:write, projects:read, projects:write]
+      description: >-
+        Account-wide permission a connected agent's grant holds. A grant may
+        hold the two tracks scopes before consent offers them.
+      enum:
+        [
+          resumes:read,
+          resumes:write,
+          projects:read,
+          projects:write,
+          tracks:read,
+          tracks:write,
+        ]
     OAuthPublicClientID:
       type: string
       minLength: 9
@@ -8665,7 +8678,7 @@ components:
         scopes:
           type: array
           minItems: 1
-          maxItems: 4
+          maxItems: 6
           uniqueItems: true
           items:
             $ref: "#/components/schemas/OAuthAgentGrantScope"
@@ -9188,6 +9201,7 @@ components:
           totpEnrollment,
           signInToView,
           githubEvidence,
+          tracks,
         ]
       properties:
         providerLogin:
@@ -9243,6 +9257,9 @@ components:
             The `/github-evidence` routes are registered: both
             `GITHUB_EVIDENCE_CLIENT_ID` and `GITHUB_EVIDENCE_CLIENT_SECRET`
             are set. Independent of `providers` and `PROVIDER_LOGIN_ENABLED`.
+        tracks:
+          type: boolean
+          description: The server serves the private tracks routes.
     Identity:
       type: object
       description: One linked OAuth provider identity. `GET /me` exposes the
@@ -10954,7 +10971,7 @@ components:
           properties:
             exportVersion:
               type: integer
-              const: 4
+              const: 5
             exportedAt:
               type: string
               format: date-time

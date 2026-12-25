@@ -1,0 +1,136 @@
+{
+  "version": 1,
+  "groups": [
+    "write",
+    "start",
+    "grow"
+  ],
+  "articles": [
+    {
+      "slug": "resume-language",
+      "group": "write",
+      "published": "2026-12-25",
+      "updated": "2026-12-25",
+      "title": {
+        "vi": "CV tiếng Việt hay tiếng Anh: chọn thế nào?",
+        "en": "Vietnamese or English: choosing your resume language"
+      },
+      "summary": {
+        "vi": "Chọn một ngôn ngữ cho mỗi CV theo tin tuyển dụng, và giữ hai bản nhất quán khi bạn cần cả hai.",
+        "en": "Pick one language per resume from the job post, and keep both versions consistent when you need two."
+      }
+    },
+    {
+      "slug": "resume-sections",
+      "group": "write",
+      "published": "2026-12-25",
+      "updated": "2026-12-25",
+      "title": {
+        "vi": "CV IT cần những mục nào?",
+        "en": "Which sections a tech resume needs"
+      },
+      "summary": {
+        "vi": "Các tiêu đề mà nhà tuyển dụng và phần mềm lọc hồ sơ tìm, thứ tự nên dùng và thông tin nên bỏ.",
+        "en": "The headings recruiters and parsers look for, an order that works and what to leave out."
+      }
+    },
+    {
+      "slug": "english-terms",
+      "group": "write",
+      "published": "2026-12-25",
+      "updated": "2026-12-25",
+      "title": {
+        "vi": "Giữ thuật ngữ tiếng Anh trong CV tiếng Việt",
+        "en": "Keeping English terms in a Vietnamese resume"
+      },
+      "summary": {
+        "vi": "Thuật ngữ nào nên giữ tiếng Anh, câu nào viết tiếng Việt, và cách viết đúng tên công nghệ.",
+        "en": "Which terms stay in English, what to write in Vietnamese and how to spell technology names."
+      }
+    },
+    {
+      "slug": "achievement-bullets",
+      "group": "write",
+      "published": "2026-12-25",
+      "updated": "2026-12-25",
+      "title": {
+        "vi": "Viết gạch đầu dòng có kết quả, không chỉ có nhiệm vụ",
+        "en": "Write bullets that show results, not duties"
+      },
+      "summary": {
+        "vi": "Công thức động từ, phạm vi, công nghệ, kết quả, kèm mẫu tiếng Việt và tiếng Anh.",
+        "en": "A verb, scope, technology and result pattern, with examples in Vietnamese and English."
+      }
+    },
+    {
+      "slug": "entry-details",
+      "group": "write",
+      "published": "2026-12-25",
+      "updated": "2026-12-25",
+      "title": {
+        "vi": "Ngày tháng, học vấn, ngoại ngữ và chứng chỉ",
+        "en": "Dates, education, languages and certificates"
+      },
+      "summary": {
+        "vi": "Cách ghi ngày tháng, địa điểm, điểm ngoại ngữ, GPA, chứng chỉ và liên kết trong từng mục.",
+        "en": "How to write dates, places, language scores, GPA, certificates and links in each entry."
+      }
+    },
+    {
+      "slug": "ats-basics",
+      "group": "write",
+      "published": "2026-12-25",
+      "updated": "2026-12-25",
+      "title": {
+        "vi": "ATS đọc được gì trong CV của bạn?",
+        "en": "What an ATS reads in your resume"
+      },
+      "summary": {
+        "vi": "Phần mềm lọc hồ sơ lấy được gì từ CV, sáu thói quen giữ chữ dễ đọc và cách tự kiểm tra.",
+        "en": "What a resume parser gets from your file, six habits that keep text readable and how to check."
+      }
+    },
+    {
+      "slug": "first-resume",
+      "group": "start",
+      "published": "2026-12-25",
+      "updated": "2026-12-25",
+      "title": {
+        "vi": "CV đầu tiên khi chưa có kinh nghiệm",
+        "en": "Your first resume with no work experience"
+      },
+      "summary": {
+        "vi": "Dùng dự án, đồ án, thực tập và học vấn để lấp chỗ kinh nghiệm, gói gọn trong một trang.",
+        "en": "Use projects, a graduation project, an internship and education in place of experience."
+      }
+    },
+    {
+      "slug": "projects-as-proof",
+      "group": "start",
+      "published": "2026-12-25",
+      "updated": "2026-12-25",
+      "title": {
+        "vi": "Biến dự án thành bằng chứng",
+        "en": "Turn projects into proof"
+      },
+      "summary": {
+        "vi": "Viết dự án để người đọc kiểm tra được: việc bạn làm, công nghệ, kết quả, liên kết và bằng chứng từ GitHub.",
+        "en": "Write projects a reader can check: your role, the stack, the result, a link and GitHub evidence."
+      }
+    },
+    {
+      "slug": "keep-a-record",
+      "group": "grow",
+      "published": false,
+      "updated": "2026-12-25",
+      "title": {
+        "vi": "Ghi lại việc bạn học và làm",
+        "en": "Keep a record of what you learn and do"
+      },
+      "summary": {
+        "vi": "Ghi ngắn gọn việc bạn học và làm trong Nhật ký riêng tư, để sau này viết CV không phải nhớ lại.",
+        "en": "Note what you learn and do in a private Tracks log, so writing a resume later needs no guessing."
+      }
+    }
+  ]
+}

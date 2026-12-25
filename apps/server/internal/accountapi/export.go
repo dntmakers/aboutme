@@ -19,6 +19,7 @@ import (
 	"danny.vn/aboutme/apps/server/internal/auth"
 	"danny.vn/aboutme/apps/server/internal/resume"
 	"danny.vn/aboutme/apps/server/internal/store"
+	"danny.vn/aboutme/apps/server/internal/track"
 )
 
 const (
@@ -26,7 +27,7 @@ const (
 	exportCacheControl      = "no-store, no-transform"
 	exportAttachment        = `attachment; filename="aboutme-export.json"`
 	exportSchemaHeader      = "X-Resume-Schema-Version"
-	exportMaxBytes          = 25_165_824
+	exportMaxBytes          = 34_603_008
 	exportTimeout           = 20 * time.Second
 	exportPhotoTimeout      = 5 * time.Second
 	exportJPEGMaxEdge       = 2048
@@ -127,6 +128,7 @@ type exportData struct {
 	Account          exportProfile           `json:"account"`
 	Resumes          []exportResume          `json:"resumes"`
 	Projects         []exportProject         `json:"projects"`
+	Tracks           []track.Entry           `json:"tracks"`
 	GitHubConnection *exportGitHubConnection `json:"githubConnection,omitempty"`
 }
 
@@ -280,6 +282,10 @@ func (s *Service) exportAttachment(ctx context.Context, userID uuid.UUID) ([]byt
 	if projectErr != nil {
 		return nil, projectErr
 	}
+	tracks, tracksErr := exportTracks(ctx, q, userID)
+	if tracksErr != nil {
+		return nil, tracksErr
+	}
 	connection, connectionErr := exportGitHubConnectionOf(ctx, q, userID)
 	if connectionErr != nil {
 		return nil, connectionErr
@@ -289,7 +295,7 @@ func (s *Service) exportAttachment(ctx context.Context, userID uuid.UUID) ([]byt
 	}
 
 	return marshalExportPayload(exportData{
-		ExportVersion: 3,
+		ExportVersion: 5,
 		ExportedAt:    now,
 		Account: exportProfile{
 			ID: profile.ID, Email: profile.Email, Name: profile.Name,
@@ -298,6 +304,7 @@ func (s *Service) exportAttachment(ctx context.Context, userID uuid.UUID) ([]byt
 		},
 		Resumes:          resumes,
 		Projects:         projects,
+		Tracks:           tracks,
 		GitHubConnection: connection,
 	})
 }

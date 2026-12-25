@@ -96,7 +96,7 @@ Provider start and callback operations are registered only when
 `PROVIDER_LOGIN_ENABLED` enables that provider; the OpenAPI description on each
 says so. The capabilities read is `security: []`, returns the required
 `providerLogin`, `providers`, `agentAccess`, `passwordRegistration`,
-`passkeyEnrollment`, and `totpEnrollment` fields, and uses
+`passkeyEnrollment`, `totpEnrollment`, and `tracks` fields, and uses
 `Cache-Control: no-store, no-transform`. `POST /auth/password/register` is
 registered only when `PASSWORD_REGISTRATION_ENABLED` is not `false`.
 

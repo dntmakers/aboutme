@@ -33,8 +33,11 @@ func Sitemap(origin publicresume.PublicOrigin, slugs []string) ([]byte, error) {
 	if origin.String() == "" {
 		return nil, errors.New("public origin is required")
 	}
-	paths := make([]string, 0, len(sitePages)+len(templateIDs)+len(slugs))
+	paths := make([]string, 0, len(sitePages)+2*len(knowledgeArticles)+2+len(templateIDs)+len(slugs))
 	for _, page := range sitePages {
+		paths = append(paths, page.path)
+	}
+	for _, page := range knowledgePages() {
 		paths = append(paths, page.path)
 	}
 	for _, id := range templateIDs {
@@ -79,6 +82,10 @@ func LLMS(origin publicresume.PublicOrigin, slugs []string) ([]byte, error) {
 		out.WriteString("- [" + page.title + "](" + origin.Resolve(page.path) + ")\n")
 	}
 	out.WriteString("- [Source code](" + repositoryURL + ")\n")
+	out.WriteString("\n## Guides\n\n")
+	for _, page := range knowledgePages() {
+		out.WriteString("- [" + page.title + "](" + origin.Resolve(page.path) + ")\n")
+	}
 	sorted := sortedSlugs(slugs)
 	if len(sorted) > 0 {
 		out.WriteString("\n## Resumes\n\n")

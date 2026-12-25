@@ -8,7 +8,8 @@ the API and the agent tools, and the [page design](ui/tracks.md) owns the screen
 and its copy.
 
 Status: decided on 2026-12-25 under the owner's instruction that roadmap v1.x
-designs choose and record their own decisions. Not built.
+designs choose and record their own decisions. The server side of the first
+release is built; the pages and the second release are not.
 
 ## Decisions
 
@@ -33,7 +34,7 @@ designs choose and record their own decisions. Not built.
 | `title`        | Plain text, 1 to 120 characters after trimming, on one line                                            |
 | `body`         | Plain text, at most 8,192 UTF-8 bytes; line breaks are kept; may be empty                              |
 | `technologies` | At most 10, each 1 to 40 characters after trimming, unique ignoring case                               |
-| `links`        | At most 5 of `{ url, label }`; `url` is absolute `https`, at most 1,024 characters; `label` at most 80 |
+| `links`        | At most 5 of `{ url, label }`; `url` is absolute `https`, at most 1,024 bytes; `label` at most 80      |
 | `projectId`    | Null, or a library project of the same account                                                         |
 
 The server adds `id`, `revision`, `createdBy`, `updatedBy`, `createdAt` and
@@ -158,7 +159,7 @@ page. A write that sets or changes `projectId` also needs `projects:read`. The
 ## Export and deletion
 
 - The account export gains `tracks`, every entry in list order with all its
-  fields, and `exportVersion` rises by one.
+  fields, and `exportVersion` is 5.
 - Deleting an entry removes its row in the request's transaction. Backups keep
   it until they expire after 30 days.
 - Account deletion removes every entry by cascade, through both the self-delete
@@ -213,15 +214,15 @@ each write transaction. Every failure refuses.
 
 ## Release order
 
-1. **Tracks for people.** Migration 00027, the API, the page, the export field
-   and the privacy text. The migration also lets the database store the two
-   scopes, and token checks, token refresh and Connected agents accept a grant
-   that holds them, while no tool, consent page or metadata offers them.
-2. **Tracks for assistants.** The five tools, the consent labels and the
-   advertised scopes. This release raises the
-   [schema floor](release-floors.md#schema-floor) and the tracked floor to the
-   first release, because an older release cannot read a grant with a tracks
-   scope.
+1. **Tracks for people.** Migration 00027, the API, the page, the export field,
+   the privacy text and the five tools. The migration lets the database store
+   the two scopes, and token checks, token refresh and Connected agents accept a
+   grant that holds them. No consent page, registration or metadata offers them,
+   so every tracks tool answers `scope_denied` and a rollback stays safe.
+2. **Tracks for assistants.** The consent labels and the advertised scopes. This
+   release raises the [schema floor](release-floors.md#schema-floor) and the
+   tracked floor to the first release, because an older release cannot read a
+   grant with a tracks scope.
 3. The [Knowledge](knowledge.md) article `keep-a-record` ships with the first
    release or later.
 

@@ -26,7 +26,9 @@ describe("GET /capabilities", () => {
       "providers",
       "signInToView",
       "totpEnrollment",
+      "tracks",
     ]);
+    expect(schema.properties.tracks.type).toBe("boolean");
     expect(schema.properties.passwordRegistration.type).toBe("boolean");
     expect(schema.properties.providerLogin.type).toBe("boolean");
     expect(schema.properties.agentAccess.type).toBe("boolean");

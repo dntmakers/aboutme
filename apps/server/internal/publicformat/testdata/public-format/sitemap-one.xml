@@ -5,6 +5,24 @@
   <url><loc>https://aboutme.example/terms</loc></url>
   <url><loc>https://aboutme.example/templates</loc></url>
   <url><loc>https://aboutme.example/guide/mcp</loc></url>
+  <url><loc>https://aboutme.example/guide</loc></url>
+  <url><loc>https://aboutme.example/guide/en</loc></url>
+  <url><loc>https://aboutme.example/guide/resume-language</loc></url>
+  <url><loc>https://aboutme.example/guide/en/resume-language</loc></url>
+  <url><loc>https://aboutme.example/guide/resume-sections</loc></url>
+  <url><loc>https://aboutme.example/guide/en/resume-sections</loc></url>
+  <url><loc>https://aboutme.example/guide/english-terms</loc></url>
+  <url><loc>https://aboutme.example/guide/en/english-terms</loc></url>
+  <url><loc>https://aboutme.example/guide/achievement-bullets</loc></url>
+  <url><loc>https://aboutme.example/guide/en/achievement-bullets</loc></url>
+  <url><loc>https://aboutme.example/guide/entry-details</loc></url>
+  <url><loc>https://aboutme.example/guide/en/entry-details</loc></url>
+  <url><loc>https://aboutme.example/guide/ats-basics</loc></url>
+  <url><loc>https://aboutme.example/guide/en/ats-basics</loc></url>
+  <url><loc>https://aboutme.example/guide/first-resume</loc></url>
+  <url><loc>https://aboutme.example/guide/en/first-resume</loc></url>
+  <url><loc>https://aboutme.example/guide/projects-as-proof</loc></url>
+  <url><loc>https://aboutme.example/guide/en/projects-as-proof</loc></url>
   <url><loc>https://aboutme.example/templates/academic-dense</loc></url>
   <url><loc>https://aboutme.example/templates/ats-plain</loc></url>
   <url><loc>https://aboutme.example/templates/classic-serif</loc></url>

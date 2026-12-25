@@ -161,6 +161,14 @@ Inside the transaction, under the owner lock, a create or replace:
 A read of one entry and a list never answer `project_not_found`. No error
 message quotes entry text.
 
+## Capability
+
+`GET /capabilities` carries the boolean `tracks`. It is `true` in every release
+that serves these routes, and no flag or setting changes it. The web reads it,
+and so does the mobile app design (`docs/design/mobile-app.md`), so that a client
+never calls tracks routes a server does not have. An absent field means no
+tracks.
+
 ## Agents
 
 `/api/v1/tracks` stays session-only. Tools dispatch in process into the same
@@ -196,7 +204,10 @@ names with the same strict decoder. An entry result is the REST entry resource.
 ## Export
 
 The account export's `data` gains `tracks`: every entry resource of the account
-in list order, at most 1,000. `exportVersion` rises by one in Go and in the
-OpenAPI `AccountExport` schema. The export reads tracks in its snapshot
-transaction, and the export size limit in [budgets](budgets.md) does not change:
-tracks add at most 4 MiB of text.
+in list order, at most 1,000. `exportVersion` is 5 in Go and in the OpenAPI
+`AccountExport` schema: version 4 belongs to assistant proposals and version 6
+to shared review. The export reads tracks in its snapshot transaction, and the
+export size limit in [budgets](budgets.md) is 34,603,008 bytes, 9 MiB above the
+earlier 24 MiB. Tracks add at most 4,194,304 bytes of text, which JSON escaping
+at most doubles, and at most 1,024 bytes of structure for each of 1,000
+entries, 9,412,608 bytes in all.

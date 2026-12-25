@@ -27,6 +27,7 @@ import (
 	"danny.vn/aboutme/apps/server/internal/resume/docmigrate"
 	"danny.vn/aboutme/apps/server/internal/resumeapi"
 	"danny.vn/aboutme/apps/server/internal/store"
+	"danny.vn/aboutme/apps/server/internal/trackapi"
 )
 
 const (
@@ -121,7 +122,8 @@ func startProjectToolServerAt(t *testing.T, h *bearerHarness) (*mcp.ClientSessio
 		AllowSlug: func(uuid.UUID, time.Time) bool { return true }, Clock: h.clock.Now, Links: resumes, Evidence: projectToolEvidence{},
 	})
 	handler, err := NewServer(ServerDependencies{
-		Bearer: h.bearer, Resumes: resumes, Projects: projects, Rates: mustTestMCPRates(t), MaxRequestBodyBytes: maxMCPRequestBytes,
+		Bearer: h.bearer, Resumes: resumes, Projects: projects,
+		Tracks: trackapi.New(h.pool, resume.NewIdempotencyStore(h.pool), trackapi.Options{Clock: h.clock.Now}), Rates: mustTestMCPRates(t), MaxRequestBodyBytes: maxMCPRequestBytes,
 	})
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)

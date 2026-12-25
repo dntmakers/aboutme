@@ -125,3 +125,6 @@ Former ADR 0026, unchanged in substance.
   refuses `upload_photo` and `delete_resume` there, and adds `list_proposals`,
   the `outcome` result field and two closed errors. The tool surface here
   changes when that ships.
+- 2026-12-25: [ADR 0032](0032-private-tracks.md) adds the `tracks:read` and
+  `tracks:write` scopes, so no earlier grant reaches tracks. Storage accepts
+  them before consent offers them.

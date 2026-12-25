@@ -23,6 +23,7 @@ type ServerDependencies struct {
 	Bearer              *Bearer
 	Resumes             AgentExecutor
 	Projects            ProjectExecutor
+	Tracks              TrackExecutor
 	Rates               *RatePolicies
 	MaxRequestBodyBytes int64
 }
@@ -35,7 +36,7 @@ type requestAuthority struct {
 type requestAuthorityKey struct{}
 
 func NewServer(dependencies ServerDependencies) (http.Handler, error) {
-	if dependencies.Bearer == nil || isNil(dependencies.Resumes) || isNil(dependencies.Projects) || dependencies.Rates == nil ||
+	if dependencies.Bearer == nil || isNil(dependencies.Resumes) || isNil(dependencies.Projects) || isNil(dependencies.Tracks) || dependencies.Rates == nil ||
 		dependencies.MaxRequestBodyBytes <= 0 {
 		return nil, errors.New("mcp server: invalid dependencies")
 	}
@@ -44,12 +45,13 @@ func NewServer(dependencies ServerDependencies) (http.Handler, error) {
 		// The MCP Go SDK defaults tools.listChanged to true; a subscriptions/listen on it holds the POST until the client leaves.
 		Capabilities: &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{}},
 	})
-	runtime := &toolRuntime{resumes: dependencies.Resumes, projects: dependencies.Projects}
+	runtime := &toolRuntime{resumes: dependencies.Resumes, projects: dependencies.Projects, tracks: dependencies.Tracks}
 	registerReadTools(server, runtime)
 	registerLifecycleTools(server, runtime)
 	registerContentTools(server, runtime)
 	registerPhotoTools(server, runtime)
 	registerProjectTools(server, runtime)
+	registerTrackTools(server, runtime)
 	server.AddReceivingMiddleware(closeToolErrors)
 
 	streamable := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, &mcp.StreamableHTTPOptions{

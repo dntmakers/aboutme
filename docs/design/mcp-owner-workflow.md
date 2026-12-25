@@ -13,15 +13,18 @@ raw JSON-RPC browser proof stays a separate server regression test. The workflow
 follows [ADR 0018](../adr/0018-mcp-agent-access.md) and changes no MCP tool,
 resume schema, or public contract.
 
-The exact tool registry has 22 tools: `list_resumes`, `get_resume`,
+The exact tool registry has 27 tools: `list_resumes`, `get_resume`,
 `create_resume`, `delete_resume`, `update_resume_metadata`, `upsert_entry`,
 `delete_entry`, `update_section`, `update_structure`, `update_personal_details`,
 `update_customization`, `get_photo`, `upload_photo`, `update_photo_crop`,
 `delete_photo`, and the seven project tools of the
 [projects contract](projects-contract.md#agents): `list_projects`,
 `get_project`, `create_project`, `update_project`, `delete_project`,
-`link_project`, and `refresh_project_entry`. The runner checks the whole
-registry but calls no project tool.
+`link_project`, and `refresh_project_entry`; and the five tracks tools of the
+[tracks contract](tracks-contract.md#agents): `list_track_entries`,
+`get_track_entry`, `create_track_entry`, `update_track_entry`, and
+`delete_track_entry`. The runner checks the whole registry but calls no project
+or tracks tool.
 
 ## OAuth server contract
 

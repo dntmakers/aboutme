@@ -6,4 +6,5 @@ const serverInstructions = "Use list_resumes or get_resume before changing an ex
 	"Mutation results return the complete canonical stored resume. " +
 	"Library projects use list_projects, get_project, create_project, update_project and delete_project; " +
 	"link_project and refresh_project_entry connect a library project to a resume entry. " +
+	"Private track entries use list_track_entries, get_track_entry, create_track_entry, update_track_entry and delete_track_entry. " +
 	"Publishing and public resume reads are not available."
