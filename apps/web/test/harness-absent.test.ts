@@ -159,7 +159,7 @@ describe('build-only renderer harness', () => {
     );
     expect(harnessBytes).toContain('/_harness/render');
     expect(harnessBytes).toContain(
-      'aa570fab912ce9b49b805b07decf274178b3c0092b983c1a1127bed3b213252e',
+      'a3800f357a85b76d1a8c1ccaeb0ef0d0e4db51c2a26fb3af1e9965ef732f1d35',
     );
     expect(harnessBytes).toContain('print-sidebar-overflow');
     expect(harnessBytes).toContain('print-main-overflow');
@@ -179,7 +179,7 @@ describe('build-only renderer harness', () => {
     expect(normalBytes).toContain('/login');
     expect(normalRoutes).not.toContain('path: "/_harness/render"');
     expect(normalBytes).not.toContain(
-      'aa570fab912ce9b49b805b07decf274178b3c0092b983c1a1127bed3b213252e',
+      'a3800f357a85b76d1a8c1ccaeb0ef0d0e4db51c2a26fb3af1e9965ef732f1d35',
     );
     expect(normalBytes).not.toContain('print-sidebar-overflow');
     expect(normalBytes).not.toContain('print-main-overflow');

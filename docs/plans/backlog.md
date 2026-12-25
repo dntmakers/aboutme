@@ -4,8 +4,6 @@ Open items that outlived their shipped plans. One line each, with the evidence t
 
 ## Code
 
-- The render harness's photo fixture (`apps/web/app/pages/_harness/photo-fixture.ts`) is a truncated 192 × 192 PNG: only rows 0 to 74 decode, because row 75 carries an invalid filter byte, so every harness photo paints only the top 40.9 px of its 96 px box and leaves an empty area below it (found 2026-11-18 in the web layout review). Repair it in its own change and regenerate every golden and the public corpus html that carry it.
-
 - [Local tooling](../design/local-tooling-simplification.md#owner-choices-and-combined-jobs), accepted 2026-11-01, is partly built: display assertions have landed, while portable sessions, the wrapper and lock changes (`instructions/resources.md` still gives the interim command), strict native Mac HTTPS, and the `server-runtime-smoke` CI job (absent from `.github/workflows/ci.yml`) are pending. Preserve exact-commit release CI.
 
 ## Vietnam production
