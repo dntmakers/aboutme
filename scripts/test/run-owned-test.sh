@@ -132,11 +132,14 @@ import importlib.util
 import os
 import subprocess
 import sys
+import time
 spec = importlib.util.spec_from_file_location("watchdog", sys.argv.pop(1))
 watchdog = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(watchdog)
 case = sys.argv.pop(1)
-snapshot, launch = watchdog.snapshot, subprocess.Popen
+snapshot, launch, killpg = watchdog.snapshot, subprocess.Popen, os.killpg
+failed_sample = False
+delivered = []
 child = None
 calls = 0
 reaped = 0
@@ -151,27 +154,49 @@ def popen(args, **kwargs):
     return child
 
 
+def await_exit():
+    deadline = time.monotonic() + 30
+    while not subprocess.check_output(["ps", "-o", "stat=", "-p", str(child.pid)], text=True).strip().startswith("Z"):
+        assert time.monotonic() < deadline, "the command did not exit"
+        time.sleep(0.05)
+
+
+def record(group, sig):
+    if failed_sample and child.returncode is not None and sig:
+        delivered.append(int(sig))
+    killpg(group, sig)
+
+
 def observe():
-    global calls, reaped, stalled
+    global calls, reaped, stalled, failed_sample
     calls += 1
+    failed_sample = False
     if child is not None and child.returncode is not None:
         reaped += 1
     due = False
     if case == "loop" and calls == 2:
-        os.waitid(os.P_PID, child.pid, os.WEXITED | os.WNOWAIT)
+        await_exit()
         due = True
-    if case == "final" and child is not None and child.returncode is not None:
+    if case == "stands" and calls == 2:
+        due = True
+    if case == "stands" and calls == 3:
+        open(os.environ["RELEASE"], "w").close()
+        await_exit()
+    if case in ("final", "reaped") and child is not None and child.returncode is not None:
         due = not stalled
     if due:
-        stalled = True
+        stalled = failed_sample = True
         raise subprocess.TimeoutExpired("ps", watchdog.SNAPSHOT_SECONDS)
     return snapshot()
 
 
 watchdog.subprocess.Popen = popen
+watchdog.os.killpg = record
 status = watchdog.main(observe=observe)
 if case == "count":
     print(f"samples after exit: {reaped}")
+if case == "reaped":
+    print(f"signals to a reaped group after a failed sample: {delivered}")
 sys.exit(status)
 EXITED
 exited=(python3 -B "$WORK/exited.py" "$ROOT/scripts/lib/run-owned.py")
@@ -182,12 +207,24 @@ exited_case() {
     grep -Fq 'run-owned: wrapper error: ' "$WORK/out" || fail "$1: no wrapper error"
     if grep -Fq 'not a check failure' "$WORK/out"; then fail "$1: hid the command failure"; fi
     ;;
+  stands)
+    RELEASE=$WORK/release check 1 "${exited[@]}" stands -- \
+      bash -c 'while [ ! -e "$RELEASE" ]; do sleep 0.05; done; exit 1'
+    grep -Fq 'not a check failure' "$WORK/out" || fail 'stands: the stall was not reported while running'
+    grep -Fq 'the command failed on its own before any signal; its status stands' "$WORK/out" ||
+      fail 'stands: the command failure was not restored'
+    ;;
+  reaped)
+    check 1 "${exited[@]}" reaped -- bash -c 'sleep 30 & exit 1'
+    grep -Fxq 'signals to a reaped group after a failed sample: []' "$WORK/out" ||
+      fail 'signalled a reaped group after a failed sample'
+    ;;
   count)
     check 0 "${exited[@]}" count -- bash -c 'sleep 1'
     grep -Fxq 'samples after exit: 1' "$WORK/out" || fail 'extra sample after the group closed'
     ;;
   esac
 }
-for case in ${EXITED_CASES:-loop final count}; do exited_case "$case"; done
+for case in ${EXITED_CASES:-loop final stands reaped count}; do exited_case "$case"; done
 (cd "$WORK" && python3 -B "$ROOT/scripts/test/test_run_owned_lifecycle.py")
 printf 'run-owned tests passed\n'

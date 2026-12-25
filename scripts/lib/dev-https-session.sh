@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 start_session() {
-  local name generated attempt token
+  local name generated attempt token status
   for name in "${SERVICES[@]}"; do write_service_env "$name" || return 1; done
   generated=$(generate_caddyfile) || return 1
   printf '%s' "$generated" >"$CADDYFILE_GEN" || return 1
@@ -9,7 +9,10 @@ start_session() {
   detach "$BASH_BIN" "$ROOT/scripts/lib/dev-https-session.sh" "$ROOT" "$token" \
     >>"$LOG_DIR/session.log" 2>&1 </dev/null || return 1
   for attempt in $(seq 1 100); do
-    if validate_session_anchor && [ "$SESSION_TOKEN" = "$token" ] &&
+    status=0
+    validate_session_anchor || status=$?
+    [ "$status" != 3 ] || return 3
+    if [ "$status" = 0 ] && [ "$SESSION_TOKEN" = "$token" ] &&
       [ -f "$RUN_DIR/session.children" ] && [ "$(wc -l <"$RUN_DIR/session.children")" -eq 6 ]; then
       return 0
     fi

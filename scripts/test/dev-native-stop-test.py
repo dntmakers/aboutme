@@ -292,6 +292,16 @@ def stall_cases(root):
             unverified(result, "interpreter sample")
             assert (binary / "ps.calls").read_text().strip() == "2", "the stall never reached the second ps call"
             assert result.returncode == 2 and not identity.exists()
+
+            use(f"rm -f {shlex.quote(str(pidfile))}; exec sleep 60", 1)
+            pidfile.write_text(str(process.pid))
+            pidfile.chmod(0o600)
+            identity.write_text(record)
+            identity.chmod(0o600)
+            status = run("cmd_status")
+            assert status.returncode != 0 and not pidfile.exists(), status.stderr
+            rows = {line.split()[0]: line.split() for line in status.stdout.splitlines() if line}
+            assert rows["caddy"][1:3] == ["-", "UNVERIFIED"] and "db" in rows, status.stdout
         finally:
             (directory / "release").touch()
             process.wait(timeout=30)
