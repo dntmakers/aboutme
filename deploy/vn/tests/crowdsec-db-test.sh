@@ -107,7 +107,7 @@ start_harness() {
   [[ $("$pgbin/postgres" --version) == 'postgres (PostgreSQL) 18.'* ]] || {
     printf 'FAIL postgresql-version\n'; exit 1;
   }
-  crowdsec -version 2>&1 | grep -qF v1.8.2 || {
+  [[ $(crowdsec -version 2>&1) == *v1.8.2* ]] || {
     printf 'FAIL crowdsec-version\n'; exit 1;
   }
   mount -t tmpfs -o size=256m,mode=0755 tmpfs /run/postgresql

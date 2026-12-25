@@ -159,7 +159,7 @@ integration_stage=consumers
 
 http_status() { curl --noproxy '*' -s -o /dev/null -w '%{http_code}' --max-time 2 --interface "$1" "$2"; }
 status_is() {
-  result=$(http_status "$2" "$3" 2>/dev/null) || result=timeout
+  result=$(http_status "$2" "$3" 2>/dev/null) || result="timeout"
   [[ $result == "$1" ]]
 }
 wait_status() {
@@ -746,7 +746,8 @@ printf 'PASS retained-expired-history-does-not-escalate\n'
   echo "HTTP event contains network enrichment" >&2
   exit 1
 }
-if ss -Htpn | grep -F crowdsec | grep -qvE '127\.0\.0\.1:[0-9]+[[:space:]]+127\.0\.0\.1:[0-9]+'; then
+connections=$(ss -Htpn)
+if grep -F crowdsec <<<"$connections" | grep -vE '127\.0\.0\.1:[0-9]+[[:space:]]+127\.0\.0\.1:[0-9]+' >/dev/null; then
   echo "CrowdSec has a non-local network connection" >&2
   exit 1
 fi
