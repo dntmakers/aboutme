@@ -1,0 +1,509 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../../l10n/generated/messages.dart';
+import '../../repositories/session_repository.dart';
+import 'app_state.dart';
+import 'buttons.dart';
+import 'choices.dart';
+import 'colors.dart';
+import 'fields.dart';
+import 'notices.dart';
+
+Future<T?> showAppSheet<T>(
+  BuildContext context, {
+  required String title,
+  required WidgetBuilder builder,
+}) => showModalBottomSheet<T>(
+  context: context,
+  useRootNavigator: true,
+  isScrollControlled: true,
+  useSafeArea: true,
+  constraints: const BoxConstraints(maxWidth: 640),
+  sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
+      ? AnimationStyle.noAnimation
+      : null,
+  builder: (context) => _Sheet(title: title, child: builder(context)),
+);
+
+class _Sheet extends StatelessWidget {
+  const _Sheet({required this.title, required this.child});
+
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final messages = Messages.of(context);
+    final view = MediaQuery.of(context);
+    return Padding(
+      padding: EdgeInsets.only(bottom: view.viewInsets.bottom),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: view.size.height * 0.9),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Semantics(
+                label: messages.commonSheetHandle,
+                button: true,
+                onTap: () => Navigator.of(context).maybePop(),
+                child: SizedBox(
+                  height: 48,
+                  width: double.infinity,
+                  child: Center(
+                    child: DecoratedBox(
+                      decoration: ShapeDecoration(
+                        color: context.colors.outline,
+                        shape: const StadiumBorder(),
+                      ),
+                      child: const SizedBox(width: 32, height: 4),
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsetsDirectional.only(start: 16, end: 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Semantics(
+                        header: true,
+                        namesRoute: true,
+                        child: Text(title, style: context.text.titleLarge),
+                      ),
+                    ),
+                    NamedIconButton(
+                      icon: Icons.close,
+                      name: messages.commonClose,
+                      onPressed: () => Navigator.of(context).maybePop(),
+                    ),
+                  ],
+                ),
+              ),
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  child: child,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class MenuItem {
+  const MenuItem({
+    required this.label,
+    required this.icon,
+    required this.onSelected,
+    this.isDestructive = false,
+    this.disabledReason,
+    this.trailing,
+    this.name,
+  });
+
+  final String label;
+  final IconData icon;
+  final VoidCallback onSelected;
+  final bool isDestructive;
+  final String? disabledReason;
+  final Widget? trailing;
+  final String? name;
+}
+
+Future<void> showRowMenu(
+  BuildContext context, {
+  required String title,
+  required List<MenuItem> items,
+}) async {
+  final chosen = await showAppSheet<MenuItem>(
+    context,
+    title: title,
+    builder: (context) => Column(
+      children: [
+        for (final item in items)
+          Semantics(
+            label: item.name,
+            enabled: item.disabledReason == null,
+            child: Opacity(
+              opacity: item.disabledReason == null ? 1 : 0.6,
+              child: AppRow(
+                title: item.label,
+                icon: item.icon,
+                trailing: item.trailing,
+                lines: [?item.disabledReason],
+                isDestructive: item.isDestructive,
+                onPressed: item.disabledReason == null
+                    ? () => Navigator.of(context).pop(item)
+                    : null,
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+  chosen?.onSelected();
+}
+
+Future<T?> showChoices<T>(
+  BuildContext context, {
+  required String title,
+  required List<Choice<T>> choices,
+  required T? selected,
+}) => showAppSheet<T>(
+  context,
+  title: title,
+  builder: (context) => RadioRows<T?>(
+    choices: [
+      for (final choice in choices)
+        Choice<T?>(choice.value, choice.label, name: choice.name),
+    ],
+    selected: selected,
+    onSelected: (value) => Navigator.of(context).pop(value),
+  ),
+);
+
+sealed class ActionResult {
+  const ActionResult();
+}
+
+class ActionDone extends ActionResult {
+  const ActionDone();
+}
+
+class ActionFailed extends ActionResult {
+  const ActionFailed(this.message, {this.nextAction, this.isFinal = false});
+
+  final String message;
+  final String? nextAction;
+  final bool isFinal;
+}
+
+class ActionNeedsReauth extends ActionResult {
+  const ActionNeedsReauth();
+}
+
+Future<bool> showConfirm(
+  BuildContext context, {
+  required String title,
+  required List<String> paragraphs,
+  required String action,
+  required Future<ActionResult> Function() onConfirm,
+  String? busyLabel,
+  ButtonKind kind = ButtonKind.primary,
+  String? cancel,
+  String? typedWord,
+  String? typedLabel,
+  bool needsConnection = true,
+}) async {
+  final done = await showDialog<bool>(
+    context: context,
+    barrierColor: context.brand.overlay,
+    builder: (context) => _ConfirmDialog(
+      title: title,
+      paragraphs: paragraphs,
+      action: action,
+      onConfirm: onConfirm,
+      busyLabel: busyLabel,
+      kind: kind,
+      cancel: cancel,
+      typedWord: typedWord,
+      typedLabel: typedLabel,
+      needsConnection: needsConnection,
+    ),
+  );
+  return done ?? false;
+}
+
+class DialogFrame extends StatelessWidget {
+  const DialogFrame({required this.title, required this.children, super.key});
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Dialog(
+    backgroundColor: const Color(0x00000000),
+    elevation: 0,
+    insetPadding: const EdgeInsets.all(16),
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 480),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: context.colors.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: context.brand.hairline),
+          boxShadow: context.brand.shadowDialog,
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Semantics(
+                  header: true,
+                  namesRoute: true,
+                  child: Text(title, style: context.text.titleLarge),
+                ),
+                const SizedBox(height: 12),
+                ...children,
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _ConfirmDialog extends StatefulWidget {
+  const _ConfirmDialog({
+    required this.title,
+    required this.paragraphs,
+    required this.action,
+    required this.onConfirm,
+    required this.busyLabel,
+    required this.kind,
+    required this.cancel,
+    required this.typedWord,
+    required this.typedLabel,
+    required this.needsConnection,
+  });
+
+  final String title;
+  final List<String> paragraphs;
+  final String action;
+  final Future<ActionResult> Function() onConfirm;
+  final String? busyLabel;
+  final ButtonKind kind;
+  final String? cancel;
+  final String? typedWord;
+  final String? typedLabel;
+  final bool needsConnection;
+
+  @override
+  State<_ConfirmDialog> createState() => _ConfirmDialogState();
+}
+
+class _ConfirmDialogState extends State<_ConfirmDialog> {
+  final FocusNode _cancel = FocusNode();
+  bool _isBusy = false;
+  bool _isConfirmed = false;
+  ActionFailed? _failure;
+  String _typed = '';
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && widget.typedWord == null) _cancel.requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    _cancel.dispose();
+    super.dispose();
+  }
+
+  Future<void> _confirm() async {
+    setState(() {
+      _isBusy = true;
+      _failure = null;
+    });
+    final result = await widget.onConfirm();
+    if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
+    setState(() => _isBusy = false);
+    switch (result) {
+      case ActionDone():
+        Navigator.of(context).pop(true);
+      case ActionFailed():
+        setState(() => _failure = result);
+      case ActionNeedsReauth():
+        final confirmed = await showReauth(context);
+        if (mounted) setState(() => _isConfirmed = confirmed);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final messages = Messages.of(context);
+    final word = widget.typedWord;
+    final failure = _failure;
+    final isFinal = failure?.isFinal ?? false;
+    final isReady = !_isBusy && (word == null || _typed.trim() == word);
+    return PopScope(
+      canPop: !_isBusy,
+      child: DialogFrame(
+        title: widget.title,
+        children: [
+          for (final paragraph in widget.paragraphs)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(paragraph, style: context.text.bodyMedium),
+            ),
+          if (word != null)
+            FieldBlock(
+              label: widget.typedLabel ?? word,
+              child: Semantics(
+                label: widget.typedLabel,
+                child: TextField(
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  enabled: !_isBusy,
+                  textCapitalization: TextCapitalization.characters,
+                  style: context.text.bodyLarge,
+                  onChanged: (value) => setState(() => _typed = value),
+                ),
+              ),
+            ),
+          if (_isConfirmed)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: StatusBanner(
+                title: messages.reauthDone,
+                kind: BannerKind.success,
+              ),
+            ),
+          if (failure != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: StatusBanner(
+                title: failure.message,
+                kind: BannerKind.error,
+                isAssertive: true,
+              ),
+            ),
+          const SizedBox(height: 4),
+          ButtonGroup(
+            children: [
+              if (!isFinal)
+                AppButton(
+                  label: _isBusy
+                      ? widget.busyLabel ?? widget.action
+                      : failure?.nextAction ?? widget.action,
+                  kind: widget.kind,
+                  onPressed: isReady ? _confirm : null,
+                  disabledReason: _isBusy ? null : widget.typedLabel,
+                  needsConnection: widget.needsConnection,
+                  isOffline: context.watch<AppState>().isOffline,
+                ),
+              AppButton(
+                label: isFinal
+                    ? messages.commonClose
+                    : widget.cancel ?? messages.commonCancel,
+                kind: ButtonKind.outline,
+                focusNode: _cancel,
+                onPressed: _isBusy
+                    ? null
+                    : () => Navigator.of(context).pop(false),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+Future<bool> showReauth(BuildContext context) async {
+  final done = await showAppSheet<bool>(
+    context,
+    title: Messages.of(context).reauthTitle,
+    builder: (context) => const _Reauth(),
+  );
+  return done ?? false;
+}
+
+class _Reauth extends StatefulWidget {
+  const _Reauth();
+
+  @override
+  State<_Reauth> createState() => _ReauthState();
+}
+
+class _ReauthState extends State<_Reauth> {
+  bool _isWaiting = false;
+  String? _error;
+
+  Future<void> _open() async {
+    final state = context.read<AppState>();
+    final messages = Messages.of(context);
+    setState(() {
+      _isWaiting = true;
+      _error = null;
+    });
+    final outcome = await state.session.confirmIdentity(
+      language: state.language.name,
+    );
+    if (!mounted) return;
+    if (outcome == ReauthOutcome.done) {
+      Navigator.of(context).pop(true);
+      return;
+    }
+    setState(() {
+      _isWaiting = false;
+      _error = switch (outcome) {
+        ReauthOutcome.cancelled => messages.startCancelled,
+        ReauthOutcome.offline => messages.commonNeedsConnection,
+        ReauthOutcome.refused => messages.reauthWrongAccount,
+        _ => messages.reauthFailed,
+      };
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final messages = Messages.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(messages.reauthBody, style: context.text.bodyMedium),
+        const SizedBox(height: 16),
+        if (_error case final String error) ...[
+          StatusBanner(title: error, kind: BannerKind.error),
+          const SizedBox(height: 16),
+        ],
+        ButtonGroup(
+          children: [
+            AppButton(
+              label: _isWaiting
+                  ? messages.startWaiting
+                  : messages.reauthContinue,
+              onPressed: _isWaiting ? null : () => unawaited(_open()),
+            ),
+            AppButton(
+              label: messages.commonCancel,
+              kind: ButtonKind.outline,
+              onPressed: _isWaiting
+                  ? null
+                  : () => Navigator.of(context).pop(false),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+Future<void> copyText(
+  BuildContext context,
+  String text, {
+  String? message,
+}) async {
+  await Clipboard.setData(ClipboardData(text: text));
+  if (context.mounted) {
+    showNotice(context, message ?? Messages.of(context).commonCopied);
+  }
+}
