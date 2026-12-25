@@ -49,8 +49,8 @@ describe('History in the editor shell', () => {
     const rail = wrapper.get('[data-region="app-rail"]');
     const tools = rail.findAll('[data-action]');
     expect(tools.at(-1)!.attributes('data-action')).toBe('open-history');
-    expect(tools).toHaveLength(6);
-    expect(rail.classes()).toContain('max-[22.5rem]:gap-1');
+    expect(tools).toHaveLength(7);
+    expect(rail.classes()).toContain('max-[23.5rem]:gap-0');
 
     const button = wrapper.get('[data-action="open-history"]');
     expect(button.attributes('aria-label')).toBe('History');

@@ -11,6 +11,8 @@ import {
 describe('login and registration return path', () => {
   it.each([
     ['/app/resumes', '/app/resumes'],
+    ['/app/reviews', '/app/reviews'],
+    ['/app/review/sample-person', '/app/review/sample-person'],
     [
       '/app/resumes/0190f0e2-0000-7000-8000-000000000001',
       '/app/resumes/0190f0e2-0000-7000-8000-000000000001',

@@ -43,7 +43,7 @@ describe('privacy and terms pages', () => {
       + 'này chỉ nằm trong trình duyệt suốt phiên của thẻ.',
     );
     expect(wrapper.get('[data-testid="legal-updated"]').text()).toBe(
-      'Cập nhật lần cuối ngày 23/11/2026',
+      'Cập nhật lần cuối ngày 25/12/2026',
     );
     expect(wrapper.text()).toContain(
       'Kết nối GitHub (không bắt buộc): nếu bạn kết nối GitHub để xác nhận '
@@ -117,8 +117,8 @@ describe('privacy and terms pages', () => {
       + 'chỉ DNS (DNS-only), không dùng proxy.',
     );
     expect(wrapper.text()).toContain(
-      'Bản xuất gồm hồ sơ, các CV cùng lịch sử của chúng, và ảnh trong CV '
-      + 'của bạn. '
+      'Bản xuất gồm hồ sơ, các CV kèm lịch sử, ảnh trong CV, và các góp ý '
+      + 'bạn đã gửi và đã nhận. '
       + 'Để lấy lịch sử phiên đăng nhập, hãy liên hệ qua email.',
     );
     expect(wrapper.text()).toContain(
@@ -183,7 +183,7 @@ describe('privacy and terms pages', () => {
       + 'same place. This stays in your browser for the tab session.',
     );
     expect(wrapper.get('[data-testid="legal-updated"]').text()).toBe(
-      'Last updated November 23, 2026',
+      'Last updated December 25, 2026',
     );
     expect(wrapper.text()).toContain(
       'GitHub connection (optional): if you connect GitHub to confirm work '
@@ -268,7 +268,7 @@ describe('privacy and terms pages', () => {
     );
     expect(wrapper.text()).toContain(
       'The export includes your profile, your resumes with their history, '
-      + 'and resume photos. '
+      + 'resume photos, and the feedback you sent and received. '
       + 'Email us for session history.',
     );
     expect(wrapper.text()).toContain(
@@ -381,7 +381,7 @@ describe('privacy and terms pages', () => {
     );
     expect(title(vietnamese)).toBe('Điều khoản sử dụng');
     expect(vietnamese.get('[data-testid="legal-updated"]').text()).toBe(
-      'Cập nhật lần cuối ngày 21/11/2026',
+      'Cập nhật lần cuối ngày 25/12/2026',
     );
     expect(paragraphs(vietnamese)).toContain(
       'Khi điều khoản thay đổi, chúng tôi cập nhật trang này và ngày '
@@ -404,7 +404,7 @@ describe('privacy and terms pages', () => {
     const en = await mountSuspended(TermsPage);
     expect(title(en)).toBe('Terms of Service');
     expect(en.get('[data-testid="legal-updated"]').text()).toBe(
-      'Last updated November 21, 2026',
+      'Last updated December 25, 2026',
     );
     expect(paragraphs(en)).toContain(
       'When these terms change, we update this page and its date. If '

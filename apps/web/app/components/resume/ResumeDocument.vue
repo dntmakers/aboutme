@@ -193,7 +193,8 @@ body:has(> #public-resume) {
 }
 
 .public-download,
-.public-projects {
+.public-projects,
+.public-review {
   position: relative;
   box-sizing: border-box;
   display: inline-flex;
@@ -211,7 +212,8 @@ body:has(> #public-resume) {
   white-space: nowrap;
 }
 
-.public-projects {
+.public-projects,
+.public-review {
   padding-inline: 12px;
 }
 
@@ -232,8 +234,16 @@ body:has(> #public-resume) {
     padding: 0 10px 0 8px;
   }
 
-  .public-projects {
+  .public-projects,
+  .public-review {
     padding-inline: 10px;
+  }
+
+  .public-actions:has(.public-review):has(.public-projects):has(
+    .public-download
+  ) {
+    flex-basis: 100%;
+    justify-content: flex-end;
   }
 
   .public-download-full {
@@ -255,12 +265,14 @@ body:has(> #public-resume) {
 
 @media (pointer: coarse) {
   .public-download,
-  .public-projects {
+  .public-projects,
+  .public-review {
     height: 40px;
   }
 
   .public-download::before,
-  .public-projects::before {
+  .public-projects::before,
+  .public-review::before {
     content: "";
     position: absolute;
     inset: -3px -1px;
@@ -269,13 +281,15 @@ body:has(> #public-resume) {
 
 @media (hover: hover) {
   .public-download:hover,
-  .public-projects:hover {
+  .public-projects:hover,
+  .public-review:hover {
     background: var(--toolbar-button-hover-fill);
   }
 }
 
 .public-download:focus-visible,
-.public-projects:focus-visible {
+.public-projects:focus-visible,
+.public-review:focus-visible {
   outline: 2px solid var(--toolbar-focus-ring);
   outline-offset: 2px;
 }
@@ -286,7 +300,8 @@ body:has(> #public-resume) {
   }
 
   .public-download,
-  .public-projects {
+  .public-projects,
+  .public-review {
     border-color: ButtonBorder;
   }
 }

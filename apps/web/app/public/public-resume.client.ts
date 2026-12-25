@@ -85,6 +85,9 @@ function publicResumeRoot(
       publicResume: publicResume.value,
       homeHref,
       pages: PublicPages,
+      ...(publicResume.value.reviewsOpen === true
+        ? { reviewUrl: `/app/review/${publicResume.value.slug}` }
+        : {}),
       ...(entryPoints
         ? projectEntryPoints(publicResume.value, homeHref)
         : {}),

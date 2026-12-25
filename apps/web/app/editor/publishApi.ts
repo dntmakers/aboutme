@@ -14,6 +14,7 @@ export interface PublishCommand extends PublishShowcaseFields {
   readonly seoGeoEnabled: boolean;
   readonly publicTitle?: string;
   readonly faviconEmoji?: string;
+  readonly reviewsEnabled?: boolean;
 }
 
 export interface FrozenPublishAttempt {

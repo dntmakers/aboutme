@@ -43,6 +43,8 @@ describe('workspace locale', () => {
     '/app/views',
     '/app/views/',
     '/app/views/resume-1',
+    '/app/reviews',
+    '/app/review/sample-person',
     '/app/projects',
     '/app/projects/project-1',
     '/authorize',

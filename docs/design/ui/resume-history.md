@@ -12,8 +12,9 @@ and their copy.
 The editor rail gains History (“Lịch sử”), a 44 px rail tool with the lucide
 `History` icon and `data-action="open-history"`, after the rail's spacer: at the
 bottom of the vertical rail and the end of the horizontal one. Like Design or
-Photo, it opens its panel in the inspector and is pressed while open. Below 360
-px the horizontal rail's gap drops from 8 to 4 px, so six tools fit at 320 px.
+Photo, it opens its panel in the inspector and is pressed while open. The rail's
+sizes on narrow screens are in
+[shell and editor](shell-and-editor.md#tool-rail).
 
 While History is open, errors, conflicts, the held-write banner, and the session
 banner stay above the panel. The top bar is unchanged: save state keeps

@@ -67,6 +67,14 @@ type PublishShowcaseCopy = {
   readonly issueOpenView: string;
 };
 
+type PublishReviewsCopy = {
+  readonly label: string;
+  readonly help: string;
+  readonly needsPublic: string;
+  readonly needsOpenView: string;
+  readonly offKeeps: string;
+};
+
 export type PublishCopy = {
   readonly title: string;
   readonly description: string;
@@ -82,6 +90,7 @@ export type PublishCopy = {
   readonly discoveryOffForSignIn: string;
   readonly signInToView: string;
   readonly signInToViewHelp: string;
+  readonly reviews: PublishReviewsCopy;
   readonly showcase: PublishShowcaseCopy;
   readonly publish: string;
   readonly update: string;
@@ -148,6 +157,14 @@ export const publishCopy: WorkspaceCopy<PublishCopy> = {
     signInToView: 'Yêu cầu đăng nhập để xem',
     signInToViewHelp:
       'Người xem đăng nhập bằng Google hoặc LinkedIn. Bạn không thấy họ là ai.',
+    reviews: {
+      label: 'Nhận góp ý',
+      help: 'Người đã đăng nhập có thể gửi góp ý cho CV này. Chỉ bạn và '
+        + 'người viết đọc được.',
+      needsPublic: 'Bật CV công khai để nhận góp ý.',
+      needsOpenView: 'Không dùng được khi bật Yêu cầu đăng nhập để xem.',
+      offKeeps: 'Góp ý đã nhận vẫn được giữ trong trình chỉnh sửa.',
+    },
     showcase: {
       label: 'Hiện trong trang Cộng đồng',
       help:
@@ -282,6 +299,14 @@ export const publishCopy: WorkspaceCopy<PublishCopy> = {
     signInToView: 'Require sign-in to view',
     signInToViewHelp:
       'Viewers sign in with Google or LinkedIn. You do not see who they are.',
+    reviews: {
+      label: 'Accept feedback',
+      help: 'Signed-in people can send feedback on this resume. Only you and '
+        + 'the writer can read it.',
+      needsPublic: 'Turn on Public resume to accept feedback.',
+      needsOpenView: 'Not available while Require sign-in to view is on.',
+      offKeeps: 'Feedback you already received stays in the editor.',
+    },
     showcase: {
       label: 'Show in the community showcase',
       help:

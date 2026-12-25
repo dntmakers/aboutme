@@ -97,7 +97,9 @@ and stops the page's reads and writes, and the resume opens afresh next time.
 The editor is a four-region workspace on the flat `--editor-canvas` fill, with
 no canvas glows:
 
-1. A 4 rem tool rail for Document, Structure, Design, Templates, and Photo.
+1. A 4 rem tool rail for Document, Structure, Design, Templates, Photo, and
+   [Feedback](shared-review.md#owners-feedback-panel), with
+   [History](resume-history.md) at its end.
 2. A 16.5 rem resume outline with Personal details, `--muted-foreground` section
    icons, a collapsible list, and Add section actions.
 3. A preview region, at least 29.5 rem wide, holding the rendered sheet. The
@@ -107,6 +109,21 @@ no canvas glows:
 
 A project section's Add entry also offers library projects, and a linked entry
 names its project ([projects workspace](projects.md#in-the-resume-editor)).
+
+### Tool rail
+
+The horizontal rail holds up to eight tools and its spacer, so it fits 320 px
+without scrolling:
+
+| Viewport             | Tool width | Gap  | Side padding |
+| -------------------- | ---------- | ---- | ------------ |
+| 27.5 rem and wider   | 44 px      | 8 px | 12 px        |
+| 23.5 rem to 27.5 rem | 40 px      | 4 px | 12 px        |
+| Below 23.5 rem       | 40 px      | none | none         |
+
+Tools stay 44 px high. Eight 44 px wide targets need 352 px, so a tool is 40 px
+wide on a narrow screen, above the 24 px minimum of
+[responsive and accessibility](responsive-and-accessibility.md).
 
 The top bar, rail, outline, and inspector sit on `--background` with `--border`
 rules between them; the preview sits on `--editor-canvas`. Selection is shown by

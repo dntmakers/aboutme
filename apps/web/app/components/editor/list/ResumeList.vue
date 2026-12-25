@@ -17,6 +17,7 @@ import type { ResumeSummary } from '../../../editor/resumeApi';
 import type { ResumeCardSaveState } from '../../../composables/useResumeList';
 import { languageTwinCopy } from '@/i18n/language-twin';
 import { resumeListCopy } from '@/i18n/resume-list';
+import { sharedReviewCopy } from '@/i18n/shared-review';
 import { formatRelativeTime } from '../../../utils/relativeTime';
 import { useNow } from '../../../composables/useNow';
 
@@ -27,9 +28,10 @@ const props = withDefaults(
     removalFocusId: string | null;
     removalFocusVersion: number;
     saveStates?: Readonly<Record<string, ResumeCardSaveState>>;
+    newFeedback?: Readonly<Record<string, number>>;
     now?: Date;
   }>(),
-  { now: undefined, saveStates: () => ({}) },
+  { now: undefined, newFeedback: () => ({}), saveStates: () => ({}) },
 );
 const emit = defineEmits<{
   create: [];
@@ -42,6 +44,7 @@ const root = ref<HTMLElement | null>(null);
 const now = props.now ?? useNow();
 const locale = useRouteLocale();
 const copy = computed(() => resumeListCopy[locale.value]);
+const feedbackCopy = computed(() => sharedReviewCopy[locale.value]);
 const twinCopy = computed(() => languageTwinCopy[locale.value]);
 const atCap = computed(() => props.items.length >= 3);
 
@@ -133,6 +136,16 @@ watch(
           >
             {{ copy.updated(formatRelativeTime(item.updatedAt, now, locale)) }}
           </time>
+        </NuxtLink>
+        <NuxtLink
+          v-if="(newFeedback[item.id] ?? 0) > 0"
+          class="relative z-10 mx-6 flex min-h-10 items-center self-start
+            text-sm font-semibold underline-offset-4 hover:underline
+            focus-visible:underline pointer-coarse:min-h-11"
+          data-new-feedback
+          :to="`/app/resumes/${encodeURIComponent(item.id)}?panel=feedback`"
+        >
+          {{ feedbackCopy.cardNew(newFeedback[item.id]!) }}
         </NuxtLink>
         <span
           class="relative z-10 mt-auto block px-6 pb-5"

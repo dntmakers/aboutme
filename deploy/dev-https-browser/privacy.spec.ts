@@ -88,9 +88,13 @@ function assertPortableExport(value: unknown, resumeID: string): void {
     "exportedAt",
     "projects",
     "resumes",
+    "reviewBlocks",
+    "writtenReviews",
   ]);
-  expect(data.exportVersion).toBe(3);
+  expect(data.exportVersion).toBe(6);
   expect(data.projects).toEqual([]);
+  expect(data.reviewBlocks).toEqual([]);
+  expect(data.writtenReviews).toEqual([]);
   expect(Number.isNaN(Date.parse(data.exportedAt as string))).toBe(false);
   const account = object(data.account);
   expect(Object.keys(account).sort()).toEqual([
@@ -106,6 +110,7 @@ function assertPortableExport(value: unknown, resumeID: string): void {
   expect(Array.isArray(data.resumes)).toBe(true);
   for (const resume of (data.resumes as unknown[]).map(object)) {
     expect(Array.isArray(resume.checkpoints)).toBe(true);
+    expect(resume.reviews).toEqual([]);
   }
   const exportedResume = (data.resumes as unknown[])
     .map(object)

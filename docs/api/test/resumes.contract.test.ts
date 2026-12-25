@@ -450,8 +450,8 @@ const codesIn = (response: any): string[] => {
 
 describe("resume surface", () => {
   it("declares the owner resume, publish, and PDF surface", () => {
-    const declared = Object.keys(doc.paths).filter((p) =>
-      p.startsWith("/resumes"),
+    const declared = Object.keys(doc.paths).filter(
+      (p) => p.startsWith("/resumes") && !p.startsWith("/resumes/{id}/reviews"),
     );
     expect(declared.sort()).toEqual(Object.keys(SURFACE).sort());
 
@@ -788,6 +788,7 @@ describe("Phase 5A publish and public wire contract", () => {
       "signInToView",
       "showcaseEnabled",
       "showcaseRole",
+      "reviewsEnabled",
     ]);
     // The page settings are optional strings: omitted keeps them, and a null
     // is malformed rather than a clear.
@@ -804,6 +805,8 @@ describe("Phase 5A publish and public wire contract", () => {
     expect(request.properties.showcaseRole.type).toBe("string");
     expect(request.required).not.toContain("showcaseEnabled");
     expect(request.required).not.toContain("showcaseRole");
+    expect(request.properties.reviewsEnabled.type).toBe("boolean");
+    expect(request.required).not.toContain("reviewsEnabled");
     expect(request.properties.slug).toMatchObject({
       type: "string",
       minLength: 1,
@@ -854,6 +857,7 @@ describe("Phase 5A publish and public wire contract", () => {
       "downloadEnabled",
       "document",
       "projectLinks",
+      "reviewsOpen",
     ]);
     for (const ownerOnly of [
       "id",

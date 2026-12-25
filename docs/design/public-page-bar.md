@@ -56,6 +56,11 @@ the article. Project pages keep the bar with its ground and bottom rule.
   left of the download anchor, 8 px apart, both inside `span.public-actions`, so
   they wrap together. Its accessible name is its visible label, and no count of
   projects appears.
+- While the resume takes [feedback](shared-review.md), `a.public-review` comes
+  first in `span.public-actions`, before Projects and Download. It keeps exactly
+  `class` and `href`, with its label as the only text child, so the page's HTML
+  is the same for every visitor. With all three actions, below 30 rem the group
+  takes its own row, aligned to the end.
 
 ## Copy
 
@@ -66,6 +71,7 @@ The bar follows the resume language, as today.
 | Credit   | `Tạo bằng aboutme.vn` | `Built with aboutme.vn` |
 | Download | `Tải PDF`             | `Download PDF`          |
 | Projects | `Dự án`               | `Projects`              |
+| Feedback | `Góp ý`               | `Feedback`              |
 
 ## Tokens
 
@@ -98,23 +104,23 @@ button border is the label color.
 
 ## Size and placement
 
-| Property               | Value                                                                                         |
-| ---------------------- | --------------------------------------------------------------------------------------------- |
-| Bar height             | 48 px, or 56 px on a touch screen; 8 px block padding at top and bottom                       |
-| Inner row width        | `min(100% - 32px, page width)`, centered; `calc(100% - 20px)` under 600 px                    |
-| Inner inline padding   | `clamp(6px, 2cqi - 2px, 26px)`                                                                |
-| Row layout             | brand left, actions right; 16 px gap, 8 px on phones                                          |
-| Wrap                   | one row down to 360 px; below that the row wraps with an 8 px row gap and the actions go last |
-| Credit type            | Be Vietnam Pro 500, 13 px on 20 px; 12 px below 30 rem                                        |
-| Mark                   | 20 px high, 19 px wide, 8 px before the credit text                                           |
-| Button                 | 32 px high, pill radius, 1.5 px border                                                        |
-| Button padding         | 10 px left, 12 px right; 8 px and 10 px below 30 rem                                          |
-| Button type            | Be Vietnam Pro 500, 14 px on 20 px; icon 16 px, gap 6px                                       |
-| Button, coarse pointer | 40 px high, same padding                                                                      |
-| Projects button        | the button's style without an icon; 12 px each side, 10 px below 30 rem                       |
-| Touch target           | 44 px high on a coarse pointer; buttons stay 40 px                                            |
-| Credit hover           | link color and underline with a 3 px offset                                                   |
-| Focus                  | 2 px ring, 2 px offset, on the credit and the button                                          |
+| Property               | Value                                                                                          |
+| ---------------------- | ---------------------------------------------------------------------------------------------- |
+| Bar height             | 48 px, or 56 px on a touch screen; 8 px block padding at top and bottom                        |
+| Inner row width        | `min(100% - 32px, page width)`, centered; `calc(100% - 20px)` under 600 px                     |
+| Inner inline padding   | `clamp(6px, 2cqi - 2px, 26px)`                                                                 |
+| Row layout             | brand left, actions right; 16 px gap, 8 px on phones                                           |
+| Wrap                   | one row down to 360 px; below that the row wraps with an 8 px row gap and the actions go last  |
+| Credit type            | Be Vietnam Pro 500, 13 px on 20 px; 12 px below 30 rem                                         |
+| Mark                   | 20 px high, 19 px wide, 8 px before the credit text                                            |
+| Button                 | 32 px high, pill radius, 1.5 px border                                                         |
+| Button padding         | 10 px left, 12 px right; 8 px and 10 px below 30 rem                                           |
+| Button type            | Be Vietnam Pro 500, 14 px on 20 px; icon 16 px, gap 6px                                        |
+| Button, coarse pointer | 40 px high, same padding                                                                       |
+| Text buttons           | Projects and Feedback: the button's style without an icon; 12 px each side, 10 px below 30 rem |
+| Touch target           | 44 px high on a coarse pointer; buttons stay 40 px                                             |
+| Credit hover           | link color and underline with a 3 px offset                                                    |
+| Focus                  | 2 px ring, 2 px offset, on the credit and the button                                           |
 
 The buttons match the application `outline` pill at size `sm`.
 

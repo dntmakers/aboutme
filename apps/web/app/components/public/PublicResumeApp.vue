@@ -36,6 +36,7 @@ export default defineComponent({
     publicResume: { type: Object as PropType<PublicResume>, required: true },
     homeHref: { type: String, required: true },
     projectsUrl: { type: String, default: undefined },
+    reviewUrl: { type: String, default: undefined },
     projectLinks: {
       type: Object as PropType<ProjectLinkMap>,
       default: undefined,
@@ -124,6 +125,8 @@ export default defineComponent({
         creditLabel: vietnamese.value
           ? 'Tạo bằng aboutme.vn'
           : 'Built with aboutme.vn',
+        reviewUrl: props.reviewUrl,
+        reviewLabel: vietnamese.value ? 'Góp ý' : 'Feedback',
         showProjects: showProjects.value,
         projectsUrl: props.projectsUrl,
         projectsLabel: vietnamese.value ? 'Dự án' : 'Projects',

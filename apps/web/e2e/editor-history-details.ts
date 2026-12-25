@@ -54,7 +54,7 @@ const TABS = {
 
 const RAIL_ACTIONS = [
   'open-document', 'open-structure', 'open-design', 'open-templates',
-  'open-photo', 'open-history',
+  'open-photo', 'open-feedback', 'open-history',
 ] as const;
 
 const DOCUMENT = JSON.parse(readFileSync(resolvePath(

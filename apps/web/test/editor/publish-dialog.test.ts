@@ -527,6 +527,7 @@ describe('PublishDialog', () => {
       live: true,
       downloadEnabled: true,
       seoGeoEnabled: true,
+      reviewsEnabled: true,
     } satisfies PublishCommand);
   });
 

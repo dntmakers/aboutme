@@ -5,6 +5,8 @@ import PublicMark from './PublicMark.vue';
 defineProps<{
   homeHref: string;
   creditLabel: string;
+  reviewUrl?: string;
+  reviewLabel: string;
   showProjects: boolean;
   projectsUrl?: string;
   projectsLabel: string;
@@ -25,10 +27,16 @@ defineProps<{
         >{{ creditLabel }}</a>
       </span>
       <span
-        v-if="showProjects"
+        v-if="showProjects || reviewUrl !== undefined"
         class="public-actions"
       >
         <a
+          v-if="reviewUrl !== undefined"
+          class="public-review"
+          :href="reviewUrl"
+        >{{ reviewLabel }}</a>
+        <a
+          v-if="showProjects"
           class="public-projects"
           :href="projectsUrl"
         >{{ projectsLabel }}</a>

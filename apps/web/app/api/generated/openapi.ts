@@ -392,7 +392,7 @@ export interface paths {
         };
         /**
          * Download the caller’s portable account data
-         * @description Downloads one complete version-3 JSON bundle of the account profile, up to three current-version resume documents with checkpoint history from the last 30 days at accepted versions (unconvertible history is skipped), and the private project library, including hidden/private content and incomplete drafts. Strings are not HTML-escaped. Each normalized photo is separate standard-base64 data with its crop; document.personalDetails.photo is removed. No backend object keys, provider subjects, password/session/CSRF/OAuth credentials or cleanup data appear. Reads account and documents in one database snapshot and buffers the complete attachment before success. A referenced photo that is missing, invalid or over 2 MiB fails the export. Complete response cap: 25,165,824 bytes. No body, query, schema, conditional or idempotency input is accepted. Separate 5/minute account-and-client-IP limit.
+         * @description Downloads one complete version-6 JSON bundle of the account profile, up to three current-version resume documents with checkpoint history from the last 30 days at accepted versions (unconvertible history is skipped), the private project library, and the reviews the account received and wrote with its blocks, including hidden/private content and incomplete drafts. Strings are not HTML-escaped. Each normalized photo is separate standard-base64 data with its crop; document.personalDetails.photo is removed. No backend object keys, provider subjects, password/session/CSRF/OAuth credentials or cleanup data appear. Reads account and documents in one database snapshot and buffers the complete attachment before success. A referenced photo that is missing, invalid or over 2 MiB fails the export. Complete response cap: 31,457,280 bytes. No body, query, schema, conditional or idempotency input is accepted. Separate 5/minute account-and-client-IP limit.
          */
         get: operations["getAccountExport"];
         put?: never;
@@ -1215,6 +1215,234 @@ export interface paths {
          *     The photo key is read inside the compare-and-swap transaction and preserved, and the route performs no object-store I/O at all. Ordinary JSON write admission applies; the upload-only limits, `415`, and `media_busy` are unreachable here.
          */
         patch: operations["updateResumePhotoCrop"];
+        trace?: never;
+    };
+    "/review-targets/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check whether the caller may review a resume
+         * @description Returns the caller's stored review of the resume at this slug, or null when they have none and may write one. Reading it records nothing.
+         */
+        get: operations["getReviewTarget"];
+        /**
+         * Create or replace the caller's review
+         * @description Replaces the whole review. Send `If-None-Match: *` to create, or `If-Match` with the review's revision to replace, never both. A save equal to the stored review returns it unchanged whatever the precondition says, so a retry is safe. Changing the text or anchor of a resolved comment reopens it. The request body is at most 32 KiB.
+         */
+        put: operations["saveReview"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the reviews the caller wrote
+         * @description Newest save first, without paging. `slug` is the address at the last save; `open` is true only while reviews are open to the caller and that is still the resume's address.
+         */
+        get: operations["listWrittenReviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reviews/{reviewId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a review the caller wrote
+         * @description Also works after the resume stops taking reviews. A review the caller did not write answers like a missing one.
+         */
+        get: operations["getWrittenReview"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a review the caller wrote
+         * @description Removes the review for both people, also after the resume stops taking reviews. No request body or precondition.
+         */
+        delete: operations["deleteWrittenReview"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/review-counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Count received reviews per owned resume
+         * @description One item for each owned resume that has any review. `unseen` counts reviews saved since the owner last displayed them.
+         */
+        get: operations["listReviewCounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/resumes/{id}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the reviews of an owned resume
+         * @description Newest save first, with every comment, without paging. Works whether or not the resume takes new reviews. The writer appears only by the name they typed. Reading marks nothing as seen.
+         */
+        get: operations["listReceivedReviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/resumes/{id}/reviews/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark displayed reviews as seen
+         * @description Marks each named review as seen up to the revision the owner displayed, so a save that arrives meanwhile stays unseen. Unknown review ids are ignored.
+         */
+        post: operations["markReviewsSeen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/resumes/{id}/reviews/{reviewId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a received review
+         * @description Removes the review for both people. The writer may write again. No request body or precondition.
+         */
+        delete: operations["deleteReceivedReview"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/resumes/{id}/reviews/{reviewId}/comments/{commentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Resolve or reopen a comment
+         * @description Sets the mark the writer also sees. `If-Match` names the review revision the owner read. The review's revision does not change.
+         */
+        patch: operations["setReviewCommentResolved"];
+        trace?: never;
+    };
+    "/resumes/{id}/reviews/{reviewId}/block": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Block the writer of a review
+         * @description Deletes every review that account wrote on any of the owner's resumes and refuses new ones. No request body or precondition. A repeat answers `404`, because the review is gone.
+         */
+        post: operations["blockReviewer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/review-blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the owner's blocks
+         * @description Newest first. A block shows only the name typed in the review it came from.
+         */
+        get: operations["listReviewBlocks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/review-blocks/{blockId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a block
+         * @description The account may write again; its deleted reviews do not return. No request body.
+         */
+        delete: operations["deleteReviewBlock"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/views": {
@@ -2264,6 +2492,8 @@ export interface components {
             showcaseEnabled?: boolean;
             /** @description The role shown with the listing: one of the `ShowcaseRole` values, or empty to clear it. Omitted keeps the stored value. Any other value is `invalid_format`, and a role is allowed only while the switch is on (`invalid_format`). */
             showcaseRole?: string;
+            /** @description Let signed-in people send the owner private feedback on this resume. Omitted keeps the stored value, which is null until an owner first sets it. It takes effect only while the resume is live with sign in to view off, and causes no publish issue otherwise. Only the web app sets it: no MCP tool reads or changes it. See `docs/design/shared-review.md`. */
+            reviewsEnabled?: boolean;
         };
         /** @description One deterministic semantic publish-policy issue. */
         PublishValidationIssue: {
@@ -2294,6 +2524,8 @@ export interface components {
             document: components["schemas"]["PublicResumeDocument"];
             /** @description The project link context: one page link per visible entry that links an available library project, in layout order (main, then sidebar) and entry order. Every public JSON read carries it, empty when there is none; other uses of this schema omit it. It never carries a project id. */
             projectLinks?: components["schemas"]["PublicProjectLink"][];
+            /** @description Whether the page offers the link to send the owner feedback. Every public JSON read carries it; other uses of this schema omit it. It never says whether any review exists. */
+            reviewsOpen?: boolean;
         };
         /** @description One linking entry and the absolute address of its project page on the canonical origin. */
         PublicProjectLink: {
@@ -2716,6 +2948,122 @@ export interface components {
                 };
             };
         };
+        /** @enum {string} */
+        ReviewSectionType: "profile" | "work" | "education" | "skill" | "language" | "certificate" | "project" | "custom";
+        /** @description The section or entry a comment is about. The target may have left the resume since; the ids and type are all the server keeps. */
+        ReviewAnchor: {
+            sectionKey: string;
+            sectionType: components["schemas"]["ReviewSectionType"];
+            /**
+             * Format: uuid
+             * @description Null when the comment is about the whole section.
+             */
+            entryId: string | null;
+        };
+        ReviewComment: {
+            /** Format: uuid */
+            id: string;
+            /** @description Null for the one overall note. */
+            anchor: null | components["schemas"]["ReviewAnchor"];
+            /** @description Plain text. Show it as text, never as HTML or links. */
+            body: string;
+            resolved: boolean;
+        };
+        ReviewTarget: {
+            review: null | components["schemas"]["WrittenReview"];
+        };
+        /** @description One review the caller wrote, without its text. */
+        WrittenReviewSummary: {
+            /** Format: uuid */
+            id: string;
+            /** @description The resume's address when the caller last saved. */
+            slug: string;
+            /** @description Whether the caller may edit now and `slug` is still the resume's address. False says nothing about why. */
+            open: boolean;
+            revision: components["schemas"]["Revision"];
+            commentCount: number;
+            resolvedCount: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /**
+             * Format: date-time
+             * @description 180 days after `updatedAt`.
+             */
+            expiresAt: string;
+        };
+        WrittenReview: components["schemas"]["WrittenReviewSummary"] & {
+            reviewerName: string;
+            comments: components["schemas"]["ReviewComment"][];
+        };
+        /** @description A review of the caller's resume. It never carries the writer's email, account name, avatar or account id. */
+        ReceivedReview: {
+            /** Format: uuid */
+            id: string;
+            /** @description The name the writer typed. Not verified. */
+            reviewerName: string;
+            /**
+             * @description `new` before the owner first displays it, `edited` when the writer saved after that, else `seen`.
+             * @enum {string}
+             */
+            state: "new" | "edited" | "seen";
+            revision: components["schemas"]["Revision"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /**
+             * Format: date-time
+             * @description 180 days after `updatedAt`.
+             */
+            expiresAt: string;
+            comments: components["schemas"]["ReviewComment"][];
+        };
+        /** @description The whole review. Text is trimmed and normalized to NFC. Control characters other than line feed, bidirectional controls, and text holding `://` or `www.` are `review_invalid`. All comment text together is at most 8 KiB of UTF-8. */
+        SaveReviewRequest: {
+            /** @description The name the owner sees, 1 to 80 characters on one line. */
+            reviewerName: string;
+            /** @description In display order: at most one overall note, whose anchor is null, and at most 20 anchored comments; at least one in all. */
+            comments: {
+                /**
+                 * Format: uuid
+                 * @description The id of a stored comment of this review, kept so its resolved mark survives. Omit it for a new comment.
+                 */
+                id?: string;
+                anchor: null | {
+                    sectionKey: string;
+                    /** Format: uuid */
+                    entryId: string | null;
+                };
+                /** @description 1 to 2,000 characters for the overall note, 1 to 1,000 for an anchored comment. */
+                body: string;
+            }[];
+        };
+        MarkReviewsSeenRequest: {
+            reviews: {
+                /** Format: uuid */
+                id: string;
+                revision: components["schemas"]["Revision"];
+            }[];
+        };
+        ResolveReviewCommentRequest: {
+            resolved: boolean;
+        };
+        ReviewCount: {
+            /** Format: uuid */
+            resumeId: string;
+            total: number;
+            unseen: number;
+        };
+        ReviewBlock: {
+            /** Format: uuid */
+            id: string;
+            /** @description The name typed in the review the block came from. */
+            name: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
         ResumeCheckpointActor: {
             /** @constant */
             kind: "owner";
@@ -2757,12 +3105,15 @@ export interface components {
         AccountExport: {
             data: {
                 /** @constant */
-                exportVersion: 3;
+                exportVersion: 6;
                 /** Format: date-time */
                 exportedAt: string;
                 account: components["schemas"]["AccountExportProfile"];
                 resumes: components["schemas"]["AccountExportResume"][];
                 projects: components["schemas"]["AccountExportProject"][];
+                /** @description Reviews the account wrote on other people's resumes. */
+                writtenReviews: components["schemas"]["WrittenReview"][];
+                reviewBlocks: components["schemas"]["ReviewBlock"][];
                 /** @description Present only when a GitHub account is connected for evidence: its GitHub user id, login and connected time. Never holds a token. */
                 githubConnection?: components["schemas"]["GitHubConnection"];
             };
@@ -2784,6 +3135,8 @@ export interface components {
             linkedProviders: ("google" | "github" | "linkedin")[];
         };
         AccountExportResume: components["schemas"]["ResumeSummary"] & {
+            /** @description Reviews received on this resume. */
+            reviews: components["schemas"]["ReceivedReview"][];
             showcase?: null | components["schemas"]["AccountExportShowcase"];
             document: components["schemas"]["AccountExportDocument"];
             photo: components["schemas"]["AccountExportPhoto"];
@@ -2820,6 +3173,7 @@ export interface components {
          *         "state": "listed",
          *         "role": "backend"
          *       },
+         *       "reviewsEnabled": true,
          *       "schemaVersion": 6,
          *       "createdAt": "2026-08-01T09:00:00Z",
          *       "updatedAt": "2026-08-11T18:20:00Z"
@@ -2852,6 +3206,8 @@ export interface components {
             signInToView: boolean;
             /** @description The community showcase state of this resume: `null` while the resume is not opted in. Owner-only. It is never part of the document, the public resume JSON, or any MCP tool. See `docs/design/showcase.md`. */
             showcase: null | components["schemas"]["ResumeShowcase"];
+            /** @description The stored feedback setting: null until the owner first sets it, and null means closed. Reviews are open only while this is true, the resume is live, and sign in to view is off. Owner-only: never part of the public resume JSON or any MCP tool. See `docs/design/shared-review.md`. */
+            reviewsEnabled: boolean | null;
             /** @description Document version this response was emitted at. Equal to the `X-Resume-Schema-Version` response header. */
             schemaVersion: number;
             /** Format: date-time */
@@ -4052,6 +4408,7 @@ export interface components {
                  *         "faviconEmoji": "🚀",
                  *         "signInToView": false,
                  *         "showcase": null,
+                 *         "reviewsEnabled": null,
                  *         "schemaVersion": 6,
                  *         "createdAt": "2026-08-01T09:00:00Z",
                  *         "updatedAt": "2026-08-11T18:20:00Z",
@@ -4089,6 +4446,7 @@ export interface components {
                  *         "faviconEmoji": "🚀",
                  *         "signInToView": false,
                  *         "showcase": null,
+                 *         "reviewsEnabled": null,
                  *         "schemaVersion": 6,
                  *         "createdAt": "2026-08-01T09:00:00Z",
                  *         "updatedAt": "2026-08-12T09:05:00Z",
@@ -4146,6 +4504,299 @@ export interface components {
             };
             content: {
                 "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `invalid_client_ip`; `request_invalid` for a malformed path, body, unknown or repeated field, an unexpected body, or both preconditions at once; or `precondition_malformed`. */
+        ReviewBadRequest: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "request_invalid",
+                 *         "message": "invalid review request"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `review_own_resume`: the caller owns the resume at this slug. */
+        ReviewOwnResume: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "review_own_resume",
+                 *         "message": "this resume belongs to the caller"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `csrf_rejected`, checked before any lookup, or `review_own_resume` when the caller owns the resume at this slug. */
+        ReviewSaveForbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "review_own_resume",
+                 *         "message": "this resume belongs to the caller"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `review_unavailable`: the one answer for a missing, private or sign-in-gated resume, one whose owner takes no reviews or blocked the caller, and one that already holds 50 reviews. The cases are indistinguishable. */
+        ReviewUnavailable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "review_unavailable",
+                 *         "message": "this resume is not taking reviews"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `review_not_found`: missing, deleted, expired, or not the caller's. The cases are indistinguishable. */
+        ReviewNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "review_not_found",
+                 *         "message": "review not found"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `resume_not_found` when the resume is missing or owned by another account; `review_not_found` when it has no such review or comment. */
+        ReceivedReviewNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "review_not_found",
+                 *         "message": "review not found"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `review_changed`: the review's stored revision differs, or a create met a stored review with other content. Read it again. */
+        ReviewChanged: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "review_changed",
+                 *         "message": "the review was saved since it was read"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `precondition_required`: a save sent neither `If-Match` nor `If-None-Match: *`, or a resolve sent no `If-Match`. */
+        ReviewPreconditionRequired: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "precondition_required",
+                 *         "message": "this mutation requires a review precondition"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description A limit on the caller's own reviews: `review_account_full` at 50 standing reviews, or `review_daily_limit` at 10 created in 24 hours. */
+        ReviewLimitReached: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "review_daily_limit",
+                 *         "message": "too many new reviews today"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `review_block_limit`: the owner already has 200 blocks. */
+        ReviewBlockLimit: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "review_block_limit",
+                 *         "message": "too many blocks"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `review_invalid`: a text rule, anchor or comment id. `details.issues[].code` is one of `required`, `too_long`, `too_many`, `too_large`, `duplicate`, `invalid_characters`, `link_not_allowed`, `anchor_unknown` and `comment_unknown`. A hidden entry and a missing one give the same `anchor_unknown`. */
+        ReviewInvalid: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "review_invalid",
+                 *         "message": "review is not valid",
+                 *         "details": {
+                 *           "issues": [
+                 *             {
+                 *               "path": "comments[0].body",
+                 *               "code": "link_not_allowed",
+                 *               "message": "links are not allowed"
+                 *             }
+                 *           ]
+                 *         }
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `method_not_allowed` on a review route. */
+        ReviewMethodNotAllowed: {
+            headers: {
+                /**
+                 * @description Methods this path serves.
+                 * @example GET
+                 */
+                Allow?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "method_not_allowed",
+                 *         "message": "method not allowed"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description The caller's own review. */
+        ReviewSaved: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "data": {
+                 *         "id": "018f5b6a-9a3e-7c21-8b1e-0000000000a1",
+                 *         "slug": "ada-lovelace",
+                 *         "open": true,
+                 *         "revision": "1",
+                 *         "commentCount": 1,
+                 *         "resolvedCount": 0,
+                 *         "createdAt": "2026-12-20T09:00:00Z",
+                 *         "updatedAt": "2026-12-20T09:00:00Z",
+                 *         "expiresAt": "2027-06-18T09:00:00Z",
+                 *         "reviewerName": "Ada",
+                 *         "comments": [
+                 *           {
+                 *             "id": "018f5b6a-9a3e-7c21-8b1e-0000000000b1",
+                 *             "anchor": {
+                 *               "sectionKey": "work",
+                 *               "sectionType": "work",
+                 *               "entryId": "7f9c24e8-3b12-4f6a-9d6e-2b1a5c3d4e5f"
+                 *             },
+                 *             "body": "Say what changed for users.",
+                 *             "resolved": false
+                 *           }
+                 *         ]
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Envelope"] & {
+                    data?: components["schemas"]["WrittenReview"];
+                };
+            };
+        };
+        /** @description The received review after the change. */
+        ReceivedReviewWritten: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "data": {
+                 *         "id": "018f5b6a-9a3e-7c21-8b1e-0000000000a1",
+                 *         "reviewerName": "Ada",
+                 *         "state": "seen",
+                 *         "revision": "1",
+                 *         "createdAt": "2026-12-20T09:00:00Z",
+                 *         "updatedAt": "2026-12-20T09:00:00Z",
+                 *         "expiresAt": "2027-06-18T09:00:00Z",
+                 *         "comments": [
+                 *           {
+                 *             "id": "018f5b6a-9a3e-7c21-8b1e-0000000000b1",
+                 *             "anchor": {
+                 *               "sectionKey": "work",
+                 *               "sectionType": "work",
+                 *               "entryId": "7f9c24e8-3b12-4f6a-9d6e-2b1a5c3d4e5f"
+                 *             },
+                 *             "body": "Say what changed for users.",
+                 *             "resolved": true
+                 *           }
+                 *         ]
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Envelope"] & {
+                    data?: components["schemas"]["ReceivedReview"];
+                };
             };
         };
         /** @description `method_not_allowed` on a history collection or item. */
@@ -6041,6 +6692,31 @@ export interface components {
          */
         ResumeID: string;
         /**
+         * @description A review's id. One the caller has no part in answers like a missing one.
+         * @example 018f5b6a-9a3e-7c21-8b1e-0000000000a1
+         */
+        ReviewID: string;
+        /**
+         * @description The id of a comment of the named review.
+         * @example 018f5b6a-9a3e-7c21-8b1e-0000000000b1
+         */
+        ReviewCommentID: string;
+        /**
+         * @description The id of one of the caller's blocks.
+         * @example 018f5b6a-9a3e-7c21-8b1e-0000000000c1
+         */
+        ReviewBlockID: string;
+        /**
+         * @description The review's revision as `"r<revision>"`, one strong tag in one field line. It is a review revision, never the resume's. Required to replace a review and to resolve a comment; without it those answer `428`.
+         * @example "r1"
+         */
+        ReviewIfMatch: string;
+        /**
+         * @description Exactly `*`, to create a review only when none is stored.
+         * @example *
+         */
+        ReviewIfNoneMatch: "*";
+        /**
          * @description An owned passkey's id (`webauthn_credentials.id`, `uuidv7`). An invalid, missing, foreign, or already-removed id answers the same `404 factor_not_found`.
          * @example 01900000-0000-7000-8000-000000000001
          */
@@ -7297,7 +7973,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Complete portable JSON attachment, at most 25,165,824 bytes. */
+            /** @description Complete portable JSON attachment, at most 31,457,280 bytes. */
             200: {
                 headers: {
                     "Cache-Control"?: "no-store, no-transform";
@@ -7313,7 +7989,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "data": {
-                     *         "exportVersion": 3,
+                     *         "exportVersion": 6,
                      *         "exportedAt": "2026-09-06T00:00:00Z",
                      *         "account": {
                      *           "id": "018f5b6a-9a3e-7c21-8b1e-000000000001",
@@ -7324,7 +8000,9 @@ export interface operations {
                      *           "linkedProviders": []
                      *         },
                      *         "resumes": [],
-                     *         "projects": []
+                     *         "projects": [],
+                     *         "writtenReviews": [],
+                     *         "reviewBlocks": []
                      *       }
                      *     }
                      */
@@ -8794,6 +9472,7 @@ export interface operations {
                      *           "faviconEmoji": "🚀",
                      *           "signInToView": false,
                      *           "showcase": null,
+                     *           "reviewsEnabled": null,
                      *           "schemaVersion": 6,
                      *           "createdAt": "2026-08-01T09:00:00Z",
                      *           "updatedAt": "2026-08-11T18:20:00Z"
@@ -8888,6 +9567,7 @@ export interface operations {
                      *         "faviconEmoji": null,
                      *         "signInToView": false,
                      *         "showcase": null,
+                     *         "reviewsEnabled": null,
                      *         "schemaVersion": 6,
                      *         "createdAt": "2026-08-12T09:00:00Z",
                      *         "updatedAt": "2026-08-12T09:00:00Z",
@@ -10218,6 +10898,546 @@ export interface operations {
             413: components["responses"]["ResumeBodyTooLarge"];
             422: components["responses"]["ResumeDocumentInvalid"];
             428: components["responses"]["ResumePreconditionRequired"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+        };
+    };
+    getReviewTarget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Public resume slug. The router applies this closed grammar, but a malformed, missing, private, renamed, deleted, tombstoned, or flag-disabled slug receives the same `404 public_not_found` response.
+                 * @example ada-lovelace
+                 */
+                slug: components["parameters"]["PublicSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller may review this resume. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": {
+                     *         "review": null
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["ReviewTarget"];
+                    };
+                };
+            };
+            400: components["responses"]["ReviewBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            403: components["responses"]["ReviewOwnResume"];
+            404: components["responses"]["ReviewUnavailable"];
+            405: components["responses"]["ReviewMethodNotAllowed"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+        };
+    };
+    saveReview: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description The review's revision as `"r<revision>"`, one strong tag in one field line. It is a review revision, never the resume's. Required to replace a review and to resolve a comment; without it those answer `428`.
+                 * @example "r1"
+                 */
+                "If-Match"?: components["parameters"]["ReviewIfMatch"];
+                /**
+                 * @description Exactly `*`, to create a review only when none is stored.
+                 * @example *
+                 */
+                "If-None-Match"?: components["parameters"]["ReviewIfNoneMatch"];
+            };
+            path: {
+                /**
+                 * @description Public resume slug. The router applies this closed grammar, but a malformed, missing, private, renamed, deleted, tombstoned, or flag-disabled slug receives the same `404 public_not_found` response.
+                 * @example ada-lovelace
+                 */
+                slug: components["parameters"]["PublicSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "reviewerName": "Ada",
+                 *       "comments": [
+                 *         {
+                 *           "anchor": null,
+                 *           "body": "Clear and short. Put the newest job first."
+                 *         },
+                 *         {
+                 *           "anchor": {
+                 *             "sectionKey": "work",
+                 *             "entryId": "7f9c24e8-3b12-4f6a-9d6e-2b1a5c3d4e5f"
+                 *           },
+                 *           "body": "Say what changed for users."
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["SaveReviewRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["ReviewSaved"];
+            400: components["responses"]["ReviewBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            403: components["responses"]["ReviewSaveForbidden"];
+            404: components["responses"]["ReviewUnavailable"];
+            405: components["responses"]["ReviewMethodNotAllowed"];
+            409: components["responses"]["ReviewLimitReached"];
+            412: components["responses"]["ReviewChanged"];
+            413: components["responses"]["ResumeBodyTooLarge"];
+            422: components["responses"]["ReviewInvalid"];
+            428: components["responses"]["ReviewPreconditionRequired"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+        };
+    };
+    listWrittenReviews: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's reviews of other people's resumes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "018f5b6a-9a3e-7c21-8b1e-0000000000a1",
+                     *           "slug": "ada-lovelace",
+                     *           "open": true,
+                     *           "revision": "2",
+                     *           "commentCount": 2,
+                     *           "resolvedCount": 1,
+                     *           "createdAt": "2026-12-20T09:00:00Z",
+                     *           "updatedAt": "2026-12-21T09:00:00Z",
+                     *           "expiresAt": "2027-06-19T09:00:00Z"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["WrittenReviewSummary"][];
+                    };
+                };
+            };
+            400: components["responses"]["ReviewBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            405: components["responses"]["ReviewMethodNotAllowed"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+        };
+    };
+    getWrittenReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description A review's id. One the caller has no part in answers like a missing one.
+                 * @example 018f5b6a-9a3e-7c21-8b1e-0000000000a1
+                 */
+                reviewId: components["parameters"]["ReviewID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["ReviewSaved"];
+            400: components["responses"]["ReviewBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            404: components["responses"]["ReviewNotFound"];
+            405: components["responses"]["ReviewMethodNotAllowed"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+        };
+    };
+    deleteWrittenReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description A review's id. One the caller has no part in answers like a missing one.
+                 * @example 018f5b6a-9a3e-7c21-8b1e-0000000000a1
+                 */
+                reviewId: components["parameters"]["ReviewID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted for both people. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ReviewBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            403: components["responses"]["ResumeCsrfRejected"];
+            404: components["responses"]["ReviewNotFound"];
+            405: components["responses"]["ReviewMethodNotAllowed"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+        };
+    };
+    listReviewCounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Counts for the owner's resumes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "resumeId": "018f5b6a-9a3e-7c21-8b1e-000000000010",
+                     *           "total": 3,
+                     *           "unseen": 1
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["ReviewCount"][];
+                    };
+                };
+            };
+            400: components["responses"]["ReviewBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            405: components["responses"]["ReviewMethodNotAllowed"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+        };
+    };
+    listReceivedReviews: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description A resume's id (`resumes.id`, `uuidv7`). A resume owned by another account answers exactly like a missing one.
+                 * @example 018f5b6a-9a3e-7c21-8b1e-000000000010
+                 */
+                id: components["parameters"]["ResumeID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The reviews received. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "018f5b6a-9a3e-7c21-8b1e-0000000000a1",
+                     *           "reviewerName": "Ada",
+                     *           "state": "new",
+                     *           "revision": "1",
+                     *           "createdAt": "2026-12-20T09:00:00Z",
+                     *           "updatedAt": "2026-12-20T09:00:00Z",
+                     *           "expiresAt": "2027-06-18T09:00:00Z",
+                     *           "comments": [
+                     *             {
+                     *               "id": "018f5b6a-9a3e-7c21-8b1e-0000000000b1",
+                     *               "anchor": null,
+                     *               "body": "Clear and short.",
+                     *               "resolved": false
+                     *             }
+                     *           ]
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["ReceivedReview"][];
+                    };
+                };
+            };
+            400: components["responses"]["ReviewBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            404: components["responses"]["ResumeNotFound"];
+            405: components["responses"]["ReviewMethodNotAllowed"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+        };
+    };
+    markReviewsSeen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description A resume's id (`resumes.id`, `uuidv7`). A resume owned by another account answers exactly like a missing one.
+                 * @example 018f5b6a-9a3e-7c21-8b1e-000000000010
+                 */
+                id: components["parameters"]["ResumeID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "reviews": [
+                 *         {
+                 *           "id": "018f5b6a-9a3e-7c21-8b1e-0000000000a1",
+                 *           "revision": "1"
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["MarkReviewsSeenRequest"];
+            };
+        };
+        responses: {
+            /** @description Marked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ReviewBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            403: components["responses"]["ResumeCsrfRejected"];
+            404: components["responses"]["ResumeNotFound"];
+            405: components["responses"]["ReviewMethodNotAllowed"];
+            413: components["responses"]["ResumeBodyTooLarge"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+        };
+    };
+    deleteReceivedReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description A resume's id (`resumes.id`, `uuidv7`). A resume owned by another account answers exactly like a missing one.
+                 * @example 018f5b6a-9a3e-7c21-8b1e-000000000010
+                 */
+                id: components["parameters"]["ResumeID"];
+                /**
+                 * @description A review's id. One the caller has no part in answers like a missing one.
+                 * @example 018f5b6a-9a3e-7c21-8b1e-0000000000a1
+                 */
+                reviewId: components["parameters"]["ReviewID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted for both people. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ReviewBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            403: components["responses"]["ResumeCsrfRejected"];
+            404: components["responses"]["ReceivedReviewNotFound"];
+            405: components["responses"]["ReviewMethodNotAllowed"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+        };
+    };
+    setReviewCommentResolved: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description The review's revision as `"r<revision>"`, one strong tag in one field line. It is a review revision, never the resume's. Required to replace a review and to resolve a comment; without it those answer `428`.
+                 * @example "r1"
+                 */
+                "If-Match"?: components["parameters"]["ReviewIfMatch"];
+            };
+            path: {
+                /**
+                 * @description A resume's id (`resumes.id`, `uuidv7`). A resume owned by another account answers exactly like a missing one.
+                 * @example 018f5b6a-9a3e-7c21-8b1e-000000000010
+                 */
+                id: components["parameters"]["ResumeID"];
+                /**
+                 * @description A review's id. One the caller has no part in answers like a missing one.
+                 * @example 018f5b6a-9a3e-7c21-8b1e-0000000000a1
+                 */
+                reviewId: components["parameters"]["ReviewID"];
+                /**
+                 * @description The id of a comment of the named review.
+                 * @example 018f5b6a-9a3e-7c21-8b1e-0000000000b1
+                 */
+                commentId: components["parameters"]["ReviewCommentID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "resolved": true
+                 *     }
+                 */
+                "application/json": components["schemas"]["ResolveReviewCommentRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["ReceivedReviewWritten"];
+            400: components["responses"]["ReviewBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            403: components["responses"]["ResumeCsrfRejected"];
+            404: components["responses"]["ReceivedReviewNotFound"];
+            405: components["responses"]["ReviewMethodNotAllowed"];
+            412: components["responses"]["ReviewChanged"];
+            413: components["responses"]["ResumeBodyTooLarge"];
+            428: components["responses"]["ReviewPreconditionRequired"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+        };
+    };
+    blockReviewer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description A resume's id (`resumes.id`, `uuidv7`). A resume owned by another account answers exactly like a missing one.
+                 * @example 018f5b6a-9a3e-7c21-8b1e-000000000010
+                 */
+                id: components["parameters"]["ResumeID"];
+                /**
+                 * @description A review's id. One the caller has no part in answers like a missing one.
+                 * @example 018f5b6a-9a3e-7c21-8b1e-0000000000a1
+                 */
+                reviewId: components["parameters"]["ReviewID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Blocked, and their reviews deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ReviewBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            403: components["responses"]["ResumeCsrfRejected"];
+            404: components["responses"]["ReceivedReviewNotFound"];
+            405: components["responses"]["ReviewMethodNotAllowed"];
+            409: components["responses"]["ReviewBlockLimit"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+        };
+    };
+    listReviewBlocks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The owner's blocks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "018f5b6a-9a3e-7c21-8b1e-0000000000c1",
+                     *           "name": "Ada",
+                     *           "createdAt": "2026-12-21T09:00:00Z"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["ReviewBlock"][];
+                    };
+                };
+            };
+            400: components["responses"]["ReviewBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            405: components["responses"]["ReviewMethodNotAllowed"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+        };
+    };
+    deleteReviewBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The id of one of the caller's blocks.
+                 * @example 018f5b6a-9a3e-7c21-8b1e-0000000000c1
+                 */
+                blockId: components["parameters"]["ReviewBlockID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ReviewBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            403: components["responses"]["ResumeCsrfRejected"];
+            404: components["responses"]["ReviewNotFound"];
+            405: components["responses"]["ReviewMethodNotAllowed"];
             429: components["responses"]["ResumeRateLimited"];
             500: components["responses"]["ResumeInternalError"];
         };

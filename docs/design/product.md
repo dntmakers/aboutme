@@ -118,6 +118,9 @@ these choices:
    with an optional role from a closed list. It defaults off and can be on only
    while the resume is live with sign in to view off
    ([community showcase](showcase.md#opt-in)).
+6. **Accept feedback** lets signed-in people send private feedback. It can be on
+   only while the resume is live with sign in to view off
+   ([shared review](shared-review.md#the-setting)).
 
 It also sets two optional page details: the browser-tab title (default
 `<full name> — Resume`) and one emoji shown as the page icon (default none).
@@ -132,6 +135,7 @@ Both are public, like the slug
 | Download enabled         | The public PDF route is available and the public page links it; otherwise the route returns `404` and the page shows no link                    |
 | Preview card             | Stored 1200 by 630 PNG with name, headline, and photo, never contact details; live only, independent of download and discovery; ADR 0014        |
 | Showcase on              | Listed on `/showcase` while live with sign in to view off, without review; never changes indexing; ADR 0028                                     |
+| Accept feedback on       | The page links to the feedback form while live with sign in to view off; only the owner and the writer read it                                  |
 
 The sitemap lists `/`, `/privacy`, `/terms`, `/templates`, and each
 `/templates/{id}` page, then every discoverable resume. `llms.txt` follows the
