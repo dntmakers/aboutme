@@ -1,7 +1,7 @@
 # Project pages
 
-Status: Accepted by the owner (2026-11-12). The two pages are implemented; the
-entry points are not. The
+Status: Accepted by the owner (2026-11-12). The two pages and the entry points
+are implemented. The
 [projects design](../projects.md#project-pages-and-entry-points) owns what a
 page shows and when it exists; the [projects contract](../projects-contract.md)
 owns routes, the link context, representations and print. This document owns

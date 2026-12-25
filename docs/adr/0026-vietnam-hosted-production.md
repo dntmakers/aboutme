@@ -126,9 +126,8 @@ no data protection impact assessment (DPIA) or cross-border dossier
 
 ## Amendment: Host alerts through Telegram (2026-11-02)
 
-Status: Accepted (2026-11-02), by the owner. Host SMTP remains in force until
-confirmed receipt and cutover, then is removed. Production cutover is not yet
-done. This does not amend application authentication mail.
+Status: Accepted (2026-11-02), by the owner. Production cut over to Telegram on
+2026-11-03. This does not amend application authentication mail.
 
 Replace the host timer and unit-failure mail sender with one Bot API HTTPS
 `sendMessage` request per alert, using existing curl and jq. Preserve metadata
@@ -165,6 +164,8 @@ receipt, and the narrow transfer exception for chat ID, host source IP, and
 operational alert metadata. Token custody names the approved local source, host
 secrets, and encrypted backups; authentication transfer is distinct from alert
 content. Production cutover is not yet done.
+
+2026-11-03: Production host alerts cut over to Telegram.
 
 ## Amendment: Anonymous-approval pull deployment (2026-11-01)
 

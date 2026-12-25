@@ -9,10 +9,8 @@ defines the Library variant. Part of the [visual design](../../../DESIGN.md).
 
 ## Decision and trade-offs
 
-**Proposed, owner approval required:** adopt the showcase's phone sheet and keep
-desktop rows, without its rail. The roadmap names a desktop rail; approve this
-substitution before implementation. If a rail is required, revise this spec
-first.
+**Built:** the Library uses the showcase's phone sheet and keeps desktop rows,
+without its rail.
 
 Rows wrap instead of hiding choices in a sideways scroller. Below 1024 px the
 sheet leaves more room for cards, while its badge and removable chips expose

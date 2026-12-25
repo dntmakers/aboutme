@@ -42,7 +42,7 @@ selected when History opens and followed by a hairline. Each version shows:
 | `edit`      | `Pencil`     | `causeEdit`; a library rewrite the owner caused reads the same                                           |
 | `assistant` | `Bot`        | `causeAssistant` with the copied display name as text, or `causeAssistantUnnamed` when the name is empty |
 | `restore`   | `RotateCcw`  | `causeRestore`                                                                                           |
-| `accept`    | `CheckCheck` | `causeAccept`; appears from v0.10.1                                                                      |
+| `accept`    | `CheckCheck` | `causeAccept`; appears from v0.10.7                                                                      |
 
 | Time part              | Vietnamese                                             | English                                          |
 | ---------------------- | ------------------------------------------------------ | ------------------------------------------------ |

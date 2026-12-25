@@ -34,7 +34,7 @@ without publishing an account profile.
 | Discovery           | Search engine optimization (SEO) and generative engine optimization (GEO), only after explicit opt-in    |
 | Export              | Owner PDF; optional public PDF                                                                           |
 | Agent access        | Remote Model Context Protocol (MCP) endpoint; editor parity minus publish; account-wide consent scopes   |
-| Viewer analytics    | Owner-only view counts; viewer detail only with consent or sign-in                                       |
+| Viewer analytics    | Owner-only view counts; optional sign in to view; no viewer detail                                       |
 | Community showcase  | Opt-in listing of live resumes at `/showcase`, without review; never indexed ([showcase](showcase.md))   |
 | Mobile              | Deferred until the deployed web v1; the API and document format remain language-neutral                  |
 

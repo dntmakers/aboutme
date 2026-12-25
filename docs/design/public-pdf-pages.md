@@ -1,8 +1,8 @@
 # Public resume as PDF pages
 
-Status: Accepted (2026-11-19), with the owner's decisions below. It replaces the
-[public web layout](public-web-layout.md) and the
-[dark palette rule](public-page-dark-palette.md) when its release lands, amends
+Status: Accepted (2026-11-19), with the owner's decisions below. Released in
+v0.9.35. It replaces the [public web layout](public-web-layout.md) and the
+[dark palette rule](public-page-dark-palette.md), amends
 [ADR 0020](../adr/0020-application-visual-identity.md) and
 [ADR 0013](../adr/0013-resume-header-and-contacts.md), and changes the
 [print pagination table](templates/print.md). The document contract, the render
