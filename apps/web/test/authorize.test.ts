@@ -16,6 +16,12 @@ beforeEach(() => setSiteLocale('en'));
 
 mockNuxtImport('navigateTo', () => vi.fn());
 registerCapabilities();
+mockNuxtImport('useAuth', () => () => ({
+  user: { value: { id: 'user-1', email: 'ada@example.com' } },
+  csrfToken: { value: 'csrf-token' },
+  authState: { value: 'authenticated' },
+  refresh: async () => {},
+}));
 
 const consentMocks = vi.hoisted(() => ({
   get: vi.fn(),
@@ -577,6 +583,7 @@ describe('/authorize', () => {
         ? wrapper.get('[data-testid="consent-form"]').trigger('submit')
         : wrapper.get('[data-decision="deny"]').trigger('click');
       await Promise.all([firstSubmit, secondSubmit]);
+      await flushPromises();
       expect(calls).toBe(1);
       release();
       await flushPromises();
@@ -796,7 +803,9 @@ describe('login next preservation', () => {
       } else {
         await resumed.get('[data-testid="consent-form"]').trigger('submit');
         await flushPromises();
-        expect(consentMocks.decide).toHaveBeenLastCalledWith(query, 'approve');
+        expect(consentMocks.decide).toHaveBeenLastCalledWith(
+          query, 'approve', 'csrf-token',
+        );
         expect(vi.mocked(navigateTo)).toHaveBeenLastCalledWith(
           'https://agent.example/callback?code=fresh', { external: true },
         );

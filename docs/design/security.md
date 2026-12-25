@@ -100,6 +100,16 @@ cookie, and the presence of an arbitrary `Authorization` header never bypasses
 it. The agent token routes below choose bearer instead and never parse a cookie;
 the deferred mobile client will make the same one-time choice.
 
+A write is never resent under a different account. After `csrf_rejected` the web
+client reads `GET /me` again and resends once, only when the signed-in user id
+equals the one it held before the write. When another account is signed in, it
+sends nothing more, reloads the page, and says that the account changed and
+nothing was saved. When the session ended, it takes the ended-session path to
+sign-in. When the read fails, the write fails. Editor, history, publish, and
+project writes compare the id with the owner of the pending change. The
+assistant consent page sends its decision once, with the token read for the
+account it shows.
+
 ## Agent authorization and the bearer world
 
 `internal/oauthsrv` is a first-party OAuth 2.1 authorization server. Agents are

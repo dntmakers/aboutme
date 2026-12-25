@@ -22,6 +22,7 @@ export type ShellCopy = {
   readonly switchToDark: string;
   readonly lightTheme: string;
   readonly darkTheme: string;
+  readonly accountChanged: string;
 };
 
 export const shellCopy: Record<Locale, ShellCopy> = {
@@ -47,6 +48,8 @@ export const shellCopy: Record<Locale, ShellCopy> = {
     switchToDark: 'Chuyển sang chế độ tối',
     lightTheme: 'Chế độ sáng',
     darkTheme: 'Chế độ tối',
+    accountChanged:
+      'Tài khoản đang đăng nhập đã thay đổi. Chưa có gì được lưu.',
   },
   en: {
     primaryNavigation: 'Primary navigation',
@@ -70,5 +73,6 @@ export const shellCopy: Record<Locale, ShellCopy> = {
     switchToDark: 'Switch to dark theme',
     lightTheme: 'Light theme',
     darkTheme: 'Dark theme',
+    accountChanged: 'The signed-in account changed. Nothing was saved.',
   },
 };

@@ -1,6 +1,5 @@
 import { createApiClient } from '../api/client';
 import type { components } from '../api/generated/openapi';
-import { useAuth } from './useAuth';
 
 export type OAuthConsentRequest = Omit<
   components['schemas']['OAuthConsentDecisionRequest'],
@@ -16,7 +15,7 @@ type OAuthConsentDecisionResult
 
 export type OAuthConsentError
   = 'session-required' | 'reauth-required' | 'invalid-request'
-    | 'unavailable' | 'agent-limit';
+    | 'unavailable' | 'agent-limit' | 'csrf-rejected';
 
 export class OAuthConsentFailure extends Error {
   readonly kind: OAuthConsentError;
@@ -154,12 +153,11 @@ export interface UseOAuthConsent {
   decide(
     query: OAuthConsentRequest,
     decision: OAuthConsentDecision,
+    csrfToken: string,
   ): Promise<OAuthConsentDecisionResult>;
 }
 
 export function useOAuthConsent(): UseOAuthConsent {
-  const auth = useAuth();
-
   async function get(query: OAuthConsentRequest): Promise<OAuthConsentView> {
     // The test base is absolute: Node's Request rejects relative URLs.
     const api = import.meta.env.MODE === 'test'
@@ -181,15 +179,22 @@ export function useOAuthConsent(): UseOAuthConsent {
   async function decide(
     query: OAuthConsentRequest,
     decision: OAuthConsentDecision,
+    csrfToken: string,
   ): Promise<OAuthConsentDecisionResult> {
     try {
       const body: components['schemas']['OAuthConsentDecisionRequest'] = {
         ...query,
         decision,
       };
-      const result = await auth.mutate<unknown>('/api/v1/oauth/consent', {
+      const result = await $fetch<unknown>('/api/v1/oauth/consent', {
         method: 'POST',
         body: body as unknown as Record<string, unknown>,
+        credentials: 'include',
+        retry: 0,
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': csrfToken,
+        },
       });
       if (
         typeof result === 'object'
@@ -201,6 +206,9 @@ export function useOAuthConsent(): UseOAuthConsent {
       throw new OAuthConsentFailure('unavailable');
     } catch (error) {
       if (error instanceof OAuthConsentFailure) throw error;
+      if (statusOf(error) === 403 && codeOf(error) === 'csrf_rejected') {
+        throw new OAuthConsentFailure('csrf-rejected');
+      }
       throw mapOAuthConsentError(error);
     }
   }

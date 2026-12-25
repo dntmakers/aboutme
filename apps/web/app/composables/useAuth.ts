@@ -1,4 +1,4 @@
-import { nextTick, type ComputedRef } from 'vue';
+import { nextTick, type ComputedRef, type Ref } from 'vue';
 import type { Router } from 'vue-router';
 import {
   isLocale,
@@ -50,6 +50,48 @@ export interface UseAuthReturn {
 }
 
 export type AuthState = 'loading' | 'authenticated' | 'anonymous' | 'error';
+
+export type SessionChange = 'account_changed' | 'session_ended';
+
+export class SessionChangedError extends Error {
+  readonly kind: SessionChange;
+
+  constructor(kind: SessionChange) {
+    super(`write not resent: ${kind}`);
+    this.name = 'SessionChangedError';
+    this.kind = kind;
+  }
+}
+
+const ACCOUNT_CHANGED_KEY = 'aboutme.accountChanged';
+
+export function useAccountChanged() {
+  return useState<string | null>('aboutme-account-changed', () => null);
+}
+
+export function takeAccountChangedNotice(): boolean {
+  try {
+    const found = sessionStorage.getItem(ACCOUNT_CHANGED_KEY) !== null;
+    sessionStorage.removeItem(ACCOUNT_CHANGED_KEY);
+    return found;
+  } catch {
+    return false;
+  }
+}
+
+function reloadForAccount(
+  announced: Ref<string | null>,
+  userId: string,
+): void {
+  if (announced.value === userId) return;
+  announced.value = userId;
+  try {
+    sessionStorage.setItem(ACCOUNT_CHANGED_KEY, '1');
+  } catch {
+    // Without storage the reload still happens, only the notice is lost.
+  }
+  reloadNuxtApp({ force: true });
+}
 
 function csrfHeaders(
   csrfToken: string | null,
@@ -124,6 +166,7 @@ export async function leaveEndedSession(router: Router): Promise<void> {
 
 export function useAuth(): UseAuthReturn {
   const router = useRouter();
+  const accountChanged = useAccountChanged();
   const {
     data,
     error,
@@ -196,17 +239,34 @@ export function useAuth(): UseAuthReturn {
       });
     };
 
+    const owner = user.value?.id;
     try {
       return await attempt();
     } catch (error) {
       if (!hasErrorCode(error, 'csrf_rejected')) throw error;
       await refresh();
+      if (owner === undefined) throw error;
+      if (authState.value === 'anonymous') {
+        await leaveEndedSession(router);
+        throw new SessionChangedError('session_ended');
+      }
+      const current = user.value?.id;
+      if (current === undefined) throw error;
+      if (current !== owner) {
+        reloadForAccount(accountChanged, current);
+        throw new SessionChangedError('account_changed');
+      }
       return await attempt();
     }
   }
 
   async function logout(): Promise<void> {
-    await mutate('/api/v1/auth/logout', { method: 'POST' });
+    try {
+      await mutate('/api/v1/auth/logout', { method: 'POST' });
+    } catch (error) {
+      if (error instanceof SessionChangedError) return;
+      throw error;
+    }
     data.value = undefined;
     await leaveEndedSession(router);
   }

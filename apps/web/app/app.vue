@@ -1,6 +1,14 @@
 <template>
   <div :class="{ 'aboutme-app': isAppSurface }">
     <AppShell v-if="showAppChrome" />
+    <StatusBanner
+      v-if="isAppSurface && accountNotice"
+      class="mx-auto mt-4 w-[calc(100%-2rem)] max-w-[40rem]"
+      kind="info"
+      testid="account-changed-notice"
+    >
+      {{ shellCopy[locale].accountChanged }}
+    </StatusBanner>
     <NuxtRouteAnnouncer v-if="isAppSurface" />
     <NuxtPage />
     <SiteFooter v-if="showFooter" />
@@ -10,9 +18,15 @@
 <script setup lang="ts">
 import AppShell from './components/app/AppShell.vue';
 import SiteFooter from './components/app/SiteFooter.vue';
+import StatusBanner from './components/app/StatusBanner.vue';
 import { hasSiteFooter } from './components/app/footerRoutes';
+import {
+  takeAccountChangedNotice,
+  useAccountChanged,
+} from './composables/useAuth';
 import { themeColorMeta, useStoredTheme } from './composables/useTheme';
 import { isIndexablePath } from './i18n/meta';
+import { shellCopy } from './i18n/shell';
 import plusJakartaSansUrl
   from './assets/fonts/plus-jakarta-sans-var.woff2?url';
 
@@ -27,6 +41,18 @@ const showFooter = computed(
 const theme = useStoredTheme();
 
 const locale = useRouteLocale();
+
+const accountChanged = useAccountChanged();
+const reloadedForAccount = ref(false);
+const accountNotice = computed(
+  () => reloadedForAccount.value || accountChanged.value !== null,
+);
+onMounted(() => {
+  reloadedForAccount.value = takeAccountChangedNotice();
+});
+watch(() => route.path, () => {
+  reloadedForAccount.value = false;
+});
 
 const indexable = computed(() => isIndexablePath(route.path));
 
