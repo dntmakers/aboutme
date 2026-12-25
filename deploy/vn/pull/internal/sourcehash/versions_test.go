@@ -119,19 +119,27 @@ func TestCheck_ScheduledRunJudgesTheHeadCommitByItsHistory(t *testing.T) {
 	r.refuses("HEAD")
 }
 
-func TestCheck_AnUnreleasedBadEntryCanBeRepaired(t *testing.T) {
+func TestCheck_ABadEntryIsRepairedOnlyByAppending(t *testing.T) {
 	r := repo(t)
 	first := entry(1, r.source("one"))
 	r.list(first)
 	r.commit()
-	right := r.source("two")
-	r.list(first, entry(2, protocol.HashBytes([]byte("wrong"))))
-	bad := r.commit()
+	wrong := entry(2, protocol.HashBytes([]byte("wrong")))
+	r.source("two")
+	r.list(first, wrong)
+	r.commit()
+	right := r.source("three")
+	r.list(first, wrong)
+	fixed := r.commit()
 	r.list(first, entry(2, right))
-	r.accepts(bad)
+	r.refuses(fixed)
+	r.list(first, wrong, entry(3, right))
+	r.accepts(fixed)
 	write(t, r.root, versions, "[] ")
 	unreadable := r.commit()
 	r.list(first, entry(2, right))
+	r.refuses(unreadable)
+	r.list(first, wrong, entry(3, right))
 	r.accepts(unreadable)
 }
 

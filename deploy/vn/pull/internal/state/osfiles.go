@@ -156,7 +156,7 @@ func (o osFiles) SyncDir(dir string) (err error) {
 
 func (o osFiles) Mounted(path string) (bool, error) { return mounted(path) }
 
-func (o osFiles) SameDevice(a, b string) (bool, error) {
+func (o osFiles) SameDirectory(a, b string) (bool, error) {
 	var first, second unix.Stat_t
 	if err := unix.Lstat(a, &first); err != nil {
 		return false, pathError("stat", a, err)
@@ -164,31 +164,26 @@ func (o osFiles) SameDevice(a, b string) (bool, error) {
 	if err := unix.Lstat(b, &second); err != nil {
 		return false, pathError("stat", b, err)
 	}
-	return first.Dev == second.Dev, nil
+	return modeBits(first)&unix.S_IFMT == unix.S_IFDIR && first.Dev == second.Dev && first.Ino == second.Ino, nil
 }
 
 func (o osFiles) Lock(ctx context.Context, path string, wait time.Duration) (_ io.Closer, err error) {
-	dir, base, private, err := o.parent(path)
-	if err != nil {
-		return nil, err
-	}
-	defer closeInto(&err, dir)
 	deadline := time.NewTimer(wait)
 	defer deadline.Stop()
 	var f *os.File
 	var st unix.Stat_t
 	for {
 		if f == nil {
-			if f, st, err = o.openLockFile(dir, base, path, private); err != nil {
+			if f, st, err = o.openLockFile(path); err != nil {
 				return nil, err
 			}
 		}
 		err = unix.Flock(fdOf(f), unix.LOCK_EX|unix.LOCK_NB)
 		switch {
 		case err == nil:
-			current, statErr := sameFile(dir, base, st)
+			current, statErr := o.stillNamed(path, st)
 			if statErr != nil {
-				return nil, errors.Join(pathError("lock", path, statErr), f.Close())
+				return nil, errors.Join(statErr, f.Close())
 			}
 			if current {
 				return f, nil
@@ -210,7 +205,12 @@ func (o osFiles) Lock(ctx context.Context, path string, wait time.Duration) (_ i
 	}
 }
 
-func (o osFiles) openLockFile(dir *os.File, base, path string, private bool) (*os.File, unix.Stat_t, error) {
+func (o osFiles) openLockFile(path string) (_ *os.File, st unix.Stat_t, err error) {
+	dir, base, private, err := o.parent(path)
+	if err != nil {
+		return nil, st, err
+	}
+	defer closeInto(&err, dir)
 	f, st, err := openLock(dir, base, path)
 	if err != nil {
 		return nil, st, err
@@ -222,13 +222,24 @@ func (o osFiles) openLockFile(dir *os.File, base, path string, private bool) (*o
 	return f, st, nil
 }
 
-func sameFile(dir *os.File, base string, held unix.Stat_t) (bool, error) {
+func (o osFiles) stillNamed(path string, held unix.Stat_t) (_ bool, err error) {
+	dir, base, _, err := o.parent(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	defer closeInto(&err, dir)
 	var named unix.Stat_t
-	err := unix.Fstatat(fdOf(dir), base, &named, unix.AT_SYMLINK_NOFOLLOW)
+	err = unix.Fstatat(fdOf(dir), base, &named, unix.AT_SYMLINK_NOFOLLOW)
 	if errors.Is(err, unix.ENOENT) {
 		return false, nil
 	}
-	return err == nil && named.Dev == held.Dev && named.Ino == held.Ino, err
+	if err != nil {
+		return false, pathError("lock", path, err)
+	}
+	return named.Dev == held.Dev && named.Ino == held.Ino, nil
 }
 
 func closeOpen(f *os.File) error {

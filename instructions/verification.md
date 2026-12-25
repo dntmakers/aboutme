@@ -34,7 +34,7 @@ The owner's Ubuntu host (8 CPUs, shared with other projects' VMs) runs the check
 |`apps/server/`, Go schema output, migrations, `docs/api/`|`make server-vet server-test server-test-db`, and `make api-check` for the API contract|
 |Authentication, sessions, editor, publish, or exports flows|the affected `make dev-https-<group>-check` proofs after `make dev-https`|
 |`deploy/vn/`|`gh workflow run vn-infra.yml --ref <branch>`; those tests need a hosted root runner|
-|`deploy/vn/pull/`, `deploy/observer/`, `go.mod`, or `go.sum`|Also `bash scripts/check-control-version.sh origin/main` in a full clone: a changed pull deployment program needs a new control version, and a released entry never changes|
+|`deploy/vn/pull/`, `deploy/observer/`, `go.mod`, or `go.sum`|Also `bash scripts/check-control-version.sh --landing origin/main` in a full clone, on the commit that will become `main` (the `--no-ff` merge on `origin/main`, or a head with `origin/main` on its first-parent history): a changed pull deployment program needs a new control version, and an entry is only ever appended|
 |`apps/server/cmd/server/serve.go`|Also `gh workflow run vn-infra.yml --ref <branch>`: `deploy/vn/tests/deploy-safety-test.sh` reads its stop budget|
 
 ### Pin maintenance

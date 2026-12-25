@@ -32,8 +32,11 @@ new_repo() {
   printf 'package main\n\nfunc main() {}\n' >"$repo/$COMMAND"
 }
 
+event=''
+mode=()
+
 run_check() {
-  (cd "$1" && bash "$ROOT/scripts/check-control-version.sh" "$2") >"$WORK/output" 2>&1
+  (cd "$1" && GITHUB_EVENT_NAME=$event bash "$ROOT/scripts/check-control-version.sh" "${mode[@]}" "$2") >"$WORK/output" 2>&1
 }
 
 accepts() {
@@ -110,6 +113,7 @@ second=$(grep -o 'sha256:[0-9a-f]\{64\}' "$WORK/output")
 printf '[%s]' "$(entry "$second" 1)" >"$history/$VERSIONS"
 rewritten=$(commit "$history" "rewrite the first version")
 refuses "$history" "$listed" "push that rewrites an entry" 'changes or removes an entry'
+grep -Fq 'append a new version' "$WORK/output" || fail 'the refused rewrite names no way out'
 refuses "$history" HEAD "scheduled run of the rewriting commit" 'changes or removes an entry'
 printf 'note\n' >"$history/note"
 later=$(commit "$history" "unrelated change")
@@ -127,5 +131,64 @@ emptied=$(commit "$history" "unrelated change")
 refuses "$history" "$emptied" "released entry gone from the base" 'changes or removes an entry'
 git clone -q --depth 1 "file://$history" "$WORK/shallow"
 refuses "$WORK/shallow" HEAD "shallow clone" 'full history'
+
+with_source() {
+  printf 'package main\n\nfunc main() { println("%s") }\n' "$2" >"$1/$COMMAND"
+}
+
+hash_of() {
+  with_source "$1" "$2"
+  run_check "$1" HEAD || true
+  grep -o 'sha256:[0-9a-f]\{64\}' "$WORK/output" | head -n 1
+}
+
+pushed="$WORK/pushed"
+new_repo "$pushed"
+printf '[]' >"$pushed/$VERSIONS"
+commit "$pushed" "empty list" >/dev/null
+accepts "$pushed" HEAD "empty list"
+one=$(source_hash)
+printf '[%s]' "$(entry "$one" 1)" >"$pushed/$VERSIONS"
+base=$(commit "$pushed" "first version")
+two=$(hash_of "$pushed" two)
+three=$(hash_of "$pushed" three)
+
+git -C "$pushed" checkout -q -f -B amended "$base"
+with_source "$pushed" two
+printf '[%s,%s]' "$(entry "$one" 1)" "$(entry "$two" 2)" >"$pushed/$VERSIONS"
+commit "$pushed" "second version" >/dev/null
+with_source "$pushed" three
+printf '[%s,%s]' "$(entry "$one" 1)" "$(entry "$three" 2)" >"$pushed/$VERSIONS"
+commit "$pushed" "amend the second version" >/dev/null
+accepts "$pushed" "$base" "branch that amends its own entry"
+event=push
+refuses "$pushed" "$base" "push of commits that amend an entry" 'changes or removes an entry'
+git -C "$pushed" checkout -q main
+git -C "$pushed" merge -q --no-ff -m "test: land" amended
+accepts "$pushed" "$base" "push of a merge of that branch"
+event=''
+
+git -C "$pushed" checkout -q -f -B forked "$base"
+with_source "$pushed" two
+printf '[%s,%s]' "$(entry "$one" 1)" "$(entry "$two" 2)" >"$pushed/$VERSIONS"
+commit "$pushed" "version on the branch" >/dev/null
+git -C "$pushed" checkout -q -B moved "$base"
+with_source "$pushed" three
+printf '[%s,%s]' "$(entry "$one" 1)" "$(entry "$three" 2)" >"$pushed/$VERSIONS"
+moved=$(commit "$pushed" "version on main")
+git -C "$pushed" checkout -q forked
+git -C "$pushed" merge -q --no-ff -X theirs -m "test: merge main" moved
+accepts "$pushed" "$moved" "dispatch of a branch that merged main"
+mode=(--landing)
+refuses "$pushed" "$moved" "landing a head that leaves main's first-parent history" 'first-parent'
+mode=()
+event=push
+refuses "$pushed" "$moved" "fast-forward push through a branch that merged main" 'changes or removes an entry'
+event=''
+git -C "$pushed" checkout -q moved
+git -C "$pushed" merge -q --no-ff -m "test: land" forked
+mode=(--landing)
+accepts "$pushed" "$moved" "landing with a merge commit on main"
+mode=()
 
 printf 'check-control-version-test: passed\n'

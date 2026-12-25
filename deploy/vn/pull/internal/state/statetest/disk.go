@@ -43,7 +43,6 @@ type Disk struct {
 	mu     sync.Mutex
 	root   *node
 	mounts map[string]bool
-	apart  map[string]bool
 	locks  map[string]chan struct{}
 	held   map[string]bool
 	calls  int
@@ -53,7 +52,7 @@ type Disk struct {
 }
 
 func New(paths state.Paths) *Disk {
-	d := &Disk{root: newDir(0o755), mounts: map[string]bool{}, apart: map[string]bool{}, locks: map[string]chan struct{}{}, held: map[string]bool{}}
+	d := &Disk{root: newDir(0o755), mounts: map[string]bool{}, locks: map[string]chan struct{}{}, held: map[string]bool{}}
 	d.mkdirAll(filepath.Dir(paths.Fence), 0o755)
 	d.mkdirAll(filepath.Dir(paths.Status), 0o755)
 	d.mkdirAll(paths.Data, 0o755)
@@ -61,6 +60,7 @@ func New(paths state.Paths) *Disk {
 	d.mkdirAll(paths.Run, 0o700)
 	d.mounts[paths.Data] = true
 	d.mounts[filepath.Dir(paths.Fence)] = true
+	d.bind(filepath.Dir(paths.Fence), filepath.Join(paths.Data, "aboutme"))
 	return d
 }
 
@@ -84,6 +84,15 @@ func (d *Disk) mkdirAll(path string, mode fs.FileMode) {
 		}
 		current = next
 	}
+}
+
+func (d *Disk) bind(source, target string) {
+	if source == target {
+		return
+	}
+	n, parent := d.must(source), d.must(filepath.Dir(target))
+	parent.entries[filepath.Base(target)] = n
+	parent.durable[filepath.Base(target)] = n
 }
 
 func (d *Disk) Put(path string, data []byte, mode fs.FileMode) {
@@ -152,16 +161,20 @@ func (d *Disk) Unmount(path string) {
 	delete(d.mounts, path)
 }
 
-func (d *Disk) SeparateDevice(path string) {
+func (d *Disk) Unbind(path string) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	d.apart[path] = true
+	parent := d.must(filepath.Dir(path))
+	n := newDir(0o755)
+	parent.entries[filepath.Base(path)] = n
+	parent.durable[filepath.Base(path)] = n
 }
 
-func (d *Disk) SameDevice(a, b string) (bool, error) {
+func (d *Disk) SameDirectory(a, b string) (bool, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	return !d.apart[a] && !d.apart[b], d.step()
+	n := d.find(a)
+	return n != nil && n == d.find(b), d.step()
 }
 
 func (d *Disk) Snapshot() string {

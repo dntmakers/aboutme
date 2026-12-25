@@ -33,13 +33,14 @@ func disablesTransaction(line string) bool {
 	return strings.EqualFold(strings.TrimSpace(command), "NO TRANSACTION")
 }
 
-var sqlToken = regexp.MustCompile(`^(?:--[^\n]*|'(?:[^']|'')*'?|"(?:[^"]|"")*"?|[\p{L}_][\p{L}\p{N}_$]*|\$(?:[\p{L}_][\p{L}\p{N}_]*)?\$|;|\s+|.)`)
+var sqlToken = regexp.MustCompile(`^(?:--[^\n\r]*|'(?:[^']|'')*'?|"(?:[^"]|"")*"?|[\p{L}_][\p{L}\p{N}_$]*|\$(?:[\p{L}_][\p{L}\p{N}_]*)?\$|;|\s+|.)`)
 
 var escapedText = regexp.MustCompile(`^[eE]'(?:[^'\\]|\\(?s:.)|'')*'?`)
 
 func transactionStatements(sql string) []string {
 	var found []string
 	first, previous, atomic := true, "", 0
+	lead, routine := "", false
 	for len(sql) > 0 {
 		token := escapedText.FindString(sql)
 		if token == "" {
@@ -66,13 +67,21 @@ func transactionStatements(sql string) []string {
 			first, previous = atomic == 0, ""
 		default:
 			word := strings.ToUpper(token)
-			if first && atomic == 0 && slices.Contains(transactionWords, word) {
-				found = append(found, word)
+			if first && atomic == 0 {
+				lead, routine = word, false
+				if slices.Contains(transactionWords, word) {
+					found = append(found, word)
+				}
 			}
+			keyword := previous != "."
 			switch {
-			case previous == "BEGIN" && word == "ATOMIC", atomic > 0 && word == "CASE":
+			case atomic == 0 && previous == "PREPARE" && lead == "PREPARE" && word == "TRANSACTION":
+				found = append(found, "PREPARE TRANSACTION")
+			case lead == "CREATE" && (previous == "CREATE" || previous == "REPLACE") && (word == "FUNCTION" || word == "PROCEDURE"):
+				routine = true
+			case routine && previous == "BEGIN" && word == "ATOMIC", atomic > 0 && keyword && word == "CASE":
 				atomic++
-			case atomic > 0 && word == "END":
+			case atomic > 0 && keyword && word == "END":
 				atomic--
 			}
 			first, previous = false, word
@@ -239,6 +248,13 @@ func TestTransactionViolations_RefusesFixtures(t *testing.T) {
 		{"in a quoted name", "1_a.sql", "-- +goose Up\nSELECT \"a;commit\" FROM t;\n", false},
 		{"in a comment", "1_a.sql", "-- +goose Up\n-- ; COMMIT;\n/* ; END; */\nSELECT 1;\n", false},
 		{"word later in a statement", "1_a.sql", "-- +goose Up\nCREATE TABLE t (i int) ON COMMIT DROP;\n", false},
+		{"after a carriage return comment", "1_a.sql", "-- +goose Up\n-- note\rCOMMIT;\n", true},
+		{"prepare transaction", "1_a.sql", "-- +goose Up\nPREPARE TRANSACTION 'a';\n", true},
+		{"prepared statement", "1_a.sql", "-- +goose Up\nPREPARE s AS SELECT 1;\n", false},
+		{"begin atomic outside a routine", "1_a.sql", "-- +goose Up\nSELECT begin atomic FROM t;\nCOMMIT;\n", true},
+		{"replaced procedure", "1_a.sql", "-- +goose Up\nCREATE OR REPLACE PROCEDURE p() LANGUAGE sql BEGIN ATOMIC\n  SELECT 1;\nEND;\n", false},
+		{"column named case", "1_a.sql", "-- +goose Up\nCREATE FUNCTION f() RETURNS int LANGUAGE sql BEGIN ATOMIC\n  SELECT t.case FROM t;\nEND;\nCOMMIT;\n", true},
+		{"column named end", "1_a.sql", "-- +goose Up\nCREATE FUNCTION f() RETURNS int LANGUAGE sql BEGIN ATOMIC\n  SELECT t . end FROM t;\n  SELECT 2;\nEND;\n", false},
 		{"test file", "2_backfill_test.go", "package x\n", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

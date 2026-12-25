@@ -83,13 +83,15 @@ func TestSingleFile(t *testing.T) {
 	}
 }
 
-func TestOSSameDevice(t *testing.T) {
+func TestOSSameDirectory(t *testing.T) {
 	files := state.OSOwnedBy(uid())
 	root := tempRoot(t)
-	for other, want := range map[string]bool{root: true, "/dev": false} {
-		got, err := files.SameDevice(root, other)
+	child := filepath.Join(root, "child")
+	must(t, os.Mkdir(child, 0o700))
+	for other, want := range map[string]bool{root: true, child: false, "/dev": false} {
+		got, err := files.SameDirectory(root, other)
 		if err != nil || got != want {
-			t.Errorf("SameDevice(%s, %s) = %v, %v; want %v", root, other, got, err, want)
+			t.Errorf("SameDirectory(%s, %s) = %v, %v; want %v", root, other, got, err, want)
 		}
 	}
 }
@@ -98,7 +100,9 @@ func TestLockFileReplacedWhileWaiting(t *testing.T) {
 	files := state.OSOwnedBy(uid())
 	setup := func(t *testing.T) (string, func() error) {
 		t.Helper()
-		path := filepath.Join(tempRoot(t), "fence.lock")
+		dir := filepath.Join(tempRoot(t), "state")
+		must(t, os.Mkdir(dir, 0o700))
+		path := filepath.Join(dir, "fence.lock")
 		old, err := files.Lock(t.Context(), path, time.Second)
 		must(t, err)
 		return path, old.Close
@@ -135,6 +139,23 @@ func TestLockFileReplacedWhileWaiting(t *testing.T) {
 		case <-time.After(300 * time.Millisecond):
 		}
 		must(t, releaseNew())
+		must(t, <-got)
+	})
+	t.Run("takes the file of a replaced directory", func(t *testing.T) {
+		path, releaseOld := setup(t)
+		got := waiter(t, path, 10*time.Second)
+		dir := filepath.Dir(path)
+		must(t, os.Rename(dir, dir+".old"))
+		must(t, os.Mkdir(dir, 0o700))
+		current, err := files.Lock(t.Context(), path, time.Second)
+		must(t, err)
+		must(t, releaseOld())
+		select {
+		case err := <-got:
+			t.Fatalf("took a lock beside the holder of the current file: %v", err)
+		case <-time.After(300 * time.Millisecond):
+		}
+		must(t, current.Close())
 		must(t, <-got)
 	})
 	t.Run("within the same wait", func(t *testing.T) {

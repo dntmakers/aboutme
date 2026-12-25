@@ -102,13 +102,13 @@ func (s *Store) mountedData() error {
 			return fmt.Errorf("%w: %s is not mounted", ErrUnsafe, path)
 		}
 	}
-	fenceDir := filepath.Dir(s.paths.Fence)
-	same, err := s.files.SameDevice(s.paths.Data, fenceDir)
+	fenceDir, bound := filepath.Dir(s.paths.Fence), filepath.Join(s.paths.Data, "aboutme")
+	same, err := s.files.SameDirectory(bound, fenceDir)
 	if err != nil {
-		return fmt.Errorf("state: check device: %w", err)
+		return fmt.Errorf("state: check directory: %w", err)
 	}
 	if !same {
-		return fmt.Errorf("%w: %s is not on the data volume", ErrUnsafe, fenceDir)
+		return fmt.Errorf("%w: %s is not %s on the data volume", ErrUnsafe, fenceDir, bound)
 	}
 	return nil
 }

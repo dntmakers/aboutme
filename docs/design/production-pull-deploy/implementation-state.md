@@ -28,6 +28,10 @@ field as its raw JSON value. `fence.sh` rewrites the file through jq, so Go
 canonicalizes the `delivery` value before its strict comparison. Public status
 is written under the same lock, right after the write it describes.
 
+The program changes state only while `/srv/data` and `/var/lib/aboutme` are
+mounted and `/var/lib/aboutme` is the same directory as `/srv/data/aboutme`. A
+lock holder confirms that its path still names the locked file.
+
 The delivery lock protects journals, baselines, recovery records and sessions.
 It keeps `run`, `cleanup`, `reconcile` and administrative commands from
 interleaving a read of the journal with another's write.

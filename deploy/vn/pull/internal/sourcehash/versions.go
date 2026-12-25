@@ -15,20 +15,30 @@ import (
 func Check(ctx context.Context, root, base string) (protocol.Hash, error) {
 	raw, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(versionsPath)))
 	if err != nil {
-		return "", fmt.Errorf("sourcehash: %w", err)
+		return "", fmt.Errorf("sourcehash: restore versions.json from Git: %w", err)
 	}
 	head, err := protocol.Decode[protocol.ControlVersions](raw)
 	if err != nil {
-		return "", fmt.Errorf("sourcehash: versions.json: %w", err)
+		return "", fmt.Errorf("sourcehash: versions.json is not a canonical list; restore it from Git and append an entry: %w", err)
 	}
 	accepted, err := history(ctx, root, base, raw)
 	if err != nil {
 		return "", fmt.Errorf("sourcehash: %w", err)
 	}
 	if !extends(head, accepted) {
-		return "", errors.New("sourcehash: versions.json changes or removes an entry that a release or an accepted commit of the base holds")
+		return "", rewritten(head, accepted)
 	}
 	return matches(ctx, root, head)
+}
+
+func rewritten(head, accepted protocol.ControlVersions) error {
+	i := 0
+	for i < len(head) && head[i] == accepted[i] {
+		i++
+	}
+	return fmt.Errorf("sourcehash: versions.json changes or removes an entry that a release or an earlier commit holds; "+
+		"restore version %d with source hash %s and append a new version above version %d",
+		accepted[i].Version, accepted[i].SourceHash, accepted[len(accepted)-1].Version)
 }
 
 func extends(list, prefix protocol.ControlVersions) bool {

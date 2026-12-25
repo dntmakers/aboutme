@@ -1,15 +1,11 @@
 package sourcehash
 
 import (
-	"archive/tar"
 	"bytes"
 	"context"
 	"errors"
 	"fmt"
-	"io"
-	"os"
 	"os/exec"
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -56,11 +52,11 @@ func history(ctx context.Context, root, base string, working []byte) (protocol.C
 		return nil, err
 	}
 	if shallow != "false" {
-		return nil, errors.New("the comparison needs full history and tags; this clone is shallow")
+		return nil, errors.New("this clone is shallow and the comparison needs full history and tags; run git fetch --unshallow --tags")
 	}
 	from, err := r.resolve(ctx, base)
 	if err != nil {
-		return nil, fmt.Errorf("base is not a commit: %w", err)
+		return nil, fmt.Errorf("base is not a commit; fetch it and pass it again: %w", err)
 	}
 	if from, err = r.before(ctx, from, working); err != nil {
 		return nil, err
@@ -88,11 +84,6 @@ func history(ctx context.Context, root, base string, working []byte) (protocol.C
 		list, err := protocol.Decode[protocol.ControlVersions](raw)
 		if err != nil || !extends(list, accepted) {
 			continue
-		}
-		if len(list) > len(accepted) {
-			if hash, err := r.hashAt(ctx, commit); err == nil && hash != list[len(list)-1].SourceHash {
-				continue
-			}
 		}
 		accepted = list
 	}
@@ -138,62 +129,9 @@ func (r repository) released(ctx context.Context) (string, protocol.ControlVersi
 		}
 		list, err := protocol.Decode[protocol.ControlVersions](raw)
 		if err != nil {
-			return "", nil, fmt.Errorf("versions.json of %s: %w", tag, err)
+			return "", nil, fmt.Errorf("versions.json of release %s is unreadable; restore the reader of that list, because a release tag never changes: %w", tag, err)
 		}
 		return ref, list, nil
 	}
 	return "", nil, nil
-}
-
-func (r repository) hashAt(ctx context.Context, commit string) (hash protocol.Hash, err error) {
-	dir, err := os.MkdirTemp("", "aboutme-sourcehash-")
-	if err != nil {
-		return "", err
-	}
-	defer func() { err = errors.Join(err, os.RemoveAll(dir)) }()
-	cmd := r.command(ctx, "archive", "--format=tar", commit)
-	stream, err := cmd.StdoutPipe()
-	if err != nil {
-		return "", err
-	}
-	if err = cmd.Start(); err != nil {
-		return "", err
-	}
-	err = extract(stream, dir)
-	_, drainErr := io.Copy(io.Discard, stream)
-	if err = errors.Join(err, drainErr, cmd.Wait()); err != nil {
-		return "", err
-	}
-	return Hash(ctx, dir)
-}
-
-func extract(stream io.Reader, dir string) error {
-	archive := tar.NewReader(stream)
-	for {
-		header, err := archive.Next()
-		if errors.Is(err, io.EOF) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		if header.Typeflag != tar.TypeReg {
-			continue
-		}
-		name := filepath.FromSlash(header.Name)
-		if !filepath.IsLocal(name) {
-			return fmt.Errorf("archive path %q leaves the tree", header.Name)
-		}
-		path := filepath.Join(dir, name)
-		if err = os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-			return err
-		}
-		content, err := io.ReadAll(archive)
-		if err != nil {
-			return err
-		}
-		if err := os.WriteFile(path, content, 0o600); err != nil {
-			return err
-		}
-	}
 }

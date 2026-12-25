@@ -169,11 +169,22 @@ changes the hash. The list may stay empty until `install-control.sh` exists;
 from then on the first entry is required, because the installer is the first
 reader of a version.
 
-`versions.json` itself and the Go version are left out. After a Go upgrade a
-rebuild of the same version has different bytes, and the installer's refusal
-asks for a new version then. A Go test requires the last entry to match. The
-contract job compares the list with the base commit and refuses a changed or
-removed entry.
+The hash also covers the module's `go` line, each command's default debug
+settings and its `default.pgo`. A patch bump of the `go` line therefore needs a
+new control version, because that line changes the built program's defaults.
+`versions.json` itself and the toolchain that runs the build are left out, so a
+rebuild with another toolchain has different bytes and the installer's refusal
+asks for a new version then. A Go test requires the last entry to match.
+
+`scripts/check-control-version.sh` compares the list with a base commit in a
+full clone. The list must extend the one in the newest release tag that holds
+it, then every list on the base's first-parent history since that tag that
+extends the one before it. An entry is never changed or removed, released or
+not: a wrong entry is repaired by appending. Only the newest entry is compared
+with the source. The contract job uses the pull request base or the merge base,
+and on a push also compares with the history before the pushed head. Landing
+passes `--landing`, which refuses a head whose first-parent history lacks
+`origin/main`.
 
 A new version reads every unfinished journal of schema 1. Old versions stay
 until no journal is open. A new policy settles when `resume_polling` writes its

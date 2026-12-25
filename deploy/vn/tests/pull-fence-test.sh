@@ -236,6 +236,11 @@ install -d -m 0755 "$state/deploy-status"
 install -m 0644 "$work/volume/aboutme/fence.json" "$file"
 refuses 'a fence directory off the data volume'
 umount "$state"
+install -d -m 0755 "$data/aboutme.bak/deploy-status"
+install -m 0644 "$file" "$data/aboutme.bak/fence.json"
+mount --bind "$data/aboutme.bak" "$state"
+refuses 'another directory of the data volume as the fence directory'
+umount "$state"
 expect_reply "$enrolled" hold
 expect '.delivery.expectation.paused' 'hold after the refusals'
 

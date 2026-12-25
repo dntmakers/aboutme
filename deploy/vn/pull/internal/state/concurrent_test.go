@@ -15,6 +15,8 @@ type mountedFiles struct{ state.Files }
 
 func (mountedFiles) Mounted(string) (bool, error) { return true, nil }
 
+func (mountedFiles) SameDirectory(string, string) (bool, error) { return true, nil }
+
 func TestTwoUpdatersUnderTheRealLock(t *testing.T) {
 	root := tempRoot(t)
 	p := state.Paths{

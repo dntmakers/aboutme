@@ -64,7 +64,6 @@ func (d *Disk) Crashes() []*Disk {
 		for _, t := range []tear{tearEmpty, tearHalf, tearWhole} {
 			survivor := &Disk{
 				mounts: maps.Clone(d.mounts),
-				apart:  maps.Clone(d.apart),
 				locks:  map[string]chan struct{}{},
 				held:   map[string]bool{},
 			}
