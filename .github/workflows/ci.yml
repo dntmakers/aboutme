@@ -579,6 +579,47 @@ jobs:
           path: .dev/web-e2e-results/*/*/compare/harness/preview-gap-report.json
           if-no-files-found: warn
 
+  mobile:
+    name: Mobile checks
+    needs: [preflight]
+    if: github.event_name != 'pull_request' || needs.preflight.outputs.selection != 'prose'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Use the Java 21 of the runner image
+        run: echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/setup-flutter
+      - name: Check Dart formatting
+        working-directory: apps/mobile
+        run: dart format --output=none --set-exit-if-changed lib test integration_test
+      - name: Analyze the app
+        working-directory: apps/mobile
+        run: flutter --suppress-analytics analyze --no-pub --fatal-infos
+      - name: Test the app
+        working-directory: apps/mobile
+        run: flutter --suppress-analytics test --no-pub
+      - name: Build the unsigned Android bundle
+        working-directory: apps/mobile
+        run: |
+          flutter --suppress-analytics build appbundle --release --no-pub
+          cd build/app/outputs/bundle/release
+          sha256sum app-release.aab > app-release.aab.sha256
+      - name: Check the merged Android manifest
+        working-directory: apps/mobile
+        run: |
+          mapfile -t manifests < <(find build/app/intermediates -path '*merged_manifest*/release/*' -name AndroidManifest.xml)
+          python3 -I scripts/check-app-config.py android "${manifests[@]}"
+      - name: Upload the unsigned Android bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mobile-unsigned-bundle
+          path: |
+            apps/mobile/build/app/outputs/bundle/release/app-release.aab
+            apps/mobile/build/app/outputs/bundle/release/app-release.aab.sha256
+          if-no-files-found: error
+          retention-days: 7
+
   # Runs every trusted-browser proof against the exact candidate through the
   # repository HTTPS harness. GitHub CI cannot see the deployed release
   # fence, the enrollment flags, live identity providers, or the production
@@ -708,6 +749,7 @@ jobs:
       - server-resumeapi
       - web
       - web-e2e
+      - mobile
       - dev-https-proofs
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -751,7 +793,7 @@ jobs:
               keys == (["preflight", "contracts", "operational",
                 "dev-https-static", "macos-tooling", "vn-infra", "server",
                 "server-integration", "server-resumeapi", "web", "web-e2e",
-                "dev-https-proofs"] | sort)
+                "mobile", "dev-https-proofs"] | sort)
               and .preflight.result == "success"
               and (.preflight.outputs.selection as $selection
                 | ($selection == "full" or ($selection == "prose" and $event == "pull_request")
@@ -760,7 +802,7 @@ jobs:
                   .value.result == "success" or
                   (.value.result == "skipped" and (
                     ($selection == "prose" and $event == "pull_request"
-                      and (.key | IN("macos-tooling", "vn-infra", "server", "server-integration", "server-resumeapi", "web", "web-e2e", "dev-https-proofs")))
+                      and (.key | IN("macos-tooling", "vn-infra", "server", "server-integration", "server-resumeapi", "web", "web-e2e", "mobile", "dev-https-proofs")))
                     or ($selection == "no-web" and ($event == "pull_request" or $event == "push") and .key == "web-e2e")
                   )))))
             ' >/dev/null; then

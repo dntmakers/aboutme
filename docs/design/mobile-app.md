@@ -238,7 +238,7 @@ uses it, and it is rebuilt from the journal at start.
 ## Dependencies
 
 Direct packages are pinned to exact versions in `pubspec.yaml`, and
-`pubspec.lock` is committed. Flutter is pinned at 3.50.1 with Dart 3.14.0 in
+`pubspec.lock` is committed. Flutter is pinned at 3.50.4 with Dart 3.14.4 in
 `.tool-versions`; a newer patch replaces the pin in its own change.
 
 | Package                         | Version        | Use                                                                      |

@@ -124,7 +124,7 @@ test("approval probe rejects trigger, authority, gate, and execution drift", () 
   }
 });
 
-const proseJobs = ["macos-tooling", "vn-infra", "server", "server-integration", "server-resumeapi", "web", "web-e2e", "dev-https-proofs"];
+const proseJobs = ["macos-tooling", "vn-infra", "server", "server-integration", "server-resumeapi", "web", "web-e2e", "mobile", "dev-https-proofs"];
 const contractJobs = ["contracts", "operational", "dev-https-static"];
 const selectionCondition = "github.event_name != 'pull_request' || needs.preflight.outputs.selection != 'prose'";
 const webE2eCondition = `(${selectionCondition}) && needs.preflight.outputs.selection != 'no-web'`;
@@ -1233,7 +1233,7 @@ test("aggregate accepts success and only explicit prose skips", () => {
 test("aggregate rejects unrestricted job and event skips", () => {
   for (const condition of [
     '$event == "pull_request"',
-    '(.key | IN("macos-tooling", "vn-infra", "server", "server-integration", "server-resumeapi", "web", "web-e2e", "dev-https-proofs"))',
+    '(.key | IN("macos-tooling", "vn-infra", "server", "server-integration", "server-resumeapi", "web", "web-e2e", "mobile", "dev-https-proofs"))',
   ]) {
     const ci = readWorkflow("ci");
     const step = aggregateStep(ci);
@@ -1383,6 +1383,37 @@ test("CI separates event concurrency and keeps every main push run", () => {
   const ci = readWorkflow("ci");
   assert.equal(ci.concurrency.group, "ci-${{ github.event_name }}-${{ github.event_name == 'push' && github.run_id || github.ref }}");
   assert.equal(ci.concurrency["cancel-in-progress"], "${{ github.event_name != 'push' }}");
+});
+
+test("the mobile job builds unsigned and the iOS build stays outside the aggregate", () => {
+  const job = readWorkflow("ci").jobs.mobile;
+  const commands = job.steps.map((step) => step.run ?? "").join("\n");
+  for (const command of [
+    "dart format --output=none --set-exit-if-changed lib test integration_test",
+    "analyze --no-pub --fatal-infos",
+    "test --no-pub",
+    "build appbundle --release --no-pub",
+    "check-app-config.py android",
+  ]) {
+    assert.ok(commands.includes(command), command);
+  }
+  assert.equal(job.permissions, undefined);
+  assert.equal(job.environment, undefined);
+  assert.equal(job.steps.find((step) => step.with?.name === "mobile-unsigned-bundle").with["retention-days"], 7);
+
+  const ios = readWorkflow("mobile-ios");
+  assert.deepEqual(Object.keys(ios.on).sort(), ["push", "schedule", "workflow_dispatch"]);
+  assert.deepEqual(ios.on.push.branches, ["main"]);
+  for (const path of ["apps/mobile/**", "docs/api/openapi.yaml", "packages/schema/**", ".github/workflows/mobile-ios.yml"]) {
+    assert.ok(ios.on.push.paths.includes(path), path);
+  }
+  assert.deepEqual(ios.permissions, { contents: "read" });
+  assert.equal(ios.jobs.ios["runs-on"], "macos-26");
+  assert.equal(ios.jobs.ios["timeout-minutes"], 45);
+  assert.equal(ios.jobs.ios.permissions, undefined);
+  assert.equal(ios.jobs.ios.environment, undefined);
+  assert.ok(ios.jobs.ios.steps.some((step) => step.run?.includes("build ios --release --no-codesign")));
+  assert.doesNotMatch(read(".github/workflows/mobile-ios.yml"), /secrets\./);
 });
 
 test("browser artifacts contain only staged diagnostics and optional review images", () => {
@@ -1682,6 +1713,7 @@ function checkJobTimeouts(ci, vn) {
     "server-resumeapi": 20,
     web: 20,
     "web-e2e": 60,
+    mobile: 30,
     "dev-https-proofs": 40,
     ci: 5,
   };
@@ -1881,6 +1913,13 @@ test("Dependabot contract rejects missing grouping and changed scope or cadence"
           { "dependency-name": "@axe-core/playwright" },
         ],
       },
+      ...[["pub", "/apps/mobile"], ["gradle", "/apps/mobile/android"]].map(([ecosystem, directory]) => ({
+        "package-ecosystem": ecosystem,
+        directories: [directory],
+        schedule: { interval: "weekly" },
+        "open-pull-requests-limit": 2,
+        groups: { [ecosystem]: { patterns: ["*"], "update-types": ["minor", "patch"] } },
+      })),
     ],
   };
   checkDependabot(valid);
@@ -1945,6 +1984,7 @@ test("one conflicting mirror fails even when another mirror matches", () => {
   const fixtures = [
     ["nodejs", (v) => `with: {node-version: '${v}'}`],
     ["golang", (v) => `with: {go-version: '${v}'}`],
+    ["flutter", (v) => `env: {FLUTTER_VERSION: '${v}'}`],
     ["golangci-lint", (v) => `run: sha256sum -c golangci-lint-${v}-linux-amd64.tar.gz`],
     ["govulncheck", (v) => `run: go install golang.org/x/vuln/cmd/govulncheck@v${v}`],
     ["sqlc", (v) => `run: go install github.com/sqlc-dev/sqlc/cmd/sqlc@v${v}`],
@@ -2006,6 +2046,8 @@ function checkDependabot(config) {
       { "dependency-name": "pdfjs-dist" },
     ]],
     ["npm", ["/deploy/dev-https-browser"], [...browserPackages, { "dependency-name": "@axe-core/playwright" }]],
+    ["pub", ["/apps/mobile"], []],
+    ["gradle", ["/apps/mobile/android"], []],
   ];
   const updates = scopes.map(([ecosystem, directories, ignores]) => ({
     "package-ecosystem": ecosystem,
@@ -2051,6 +2093,7 @@ function checkToolMirrors(source, path, expected, seen = new Set()) {
       for (const [key, nested] of Object.entries(value)) {
         if (key === "node-version") check("nodejs", String(nested));
         if (key === "go-version") check("golang", String(nested));
+        if (key === "FLUTTER_VERSION") check("flutter", String(nested));
         walk(nested);
       }
     }

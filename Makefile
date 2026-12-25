@@ -54,11 +54,12 @@ operational-test-fast: ## operational-test's sub-second-to-low-single-digit-seco
 	bash scripts/test/platform-helpers-test.sh
 	bash -n scripts/test/native-http-capture-test.sh
 	bash scripts/test/native-http-capture-test.sh
-	for f in scripts/check-path-case.sh scripts/test/check-path-case-test.sh scripts/check-adr-sections.sh scripts/test/check-adr-sections-test.sh scripts/check-tool-versions.sh scripts/check-migrations-append-only.sh scripts/check-released-schemas.sh scripts/ci.sh scripts/check-lengths.sh scripts/scan.sh scripts/security-scan.sh scripts/dev-native.sh scripts/dev-https.sh scripts/lib/dev-https-state.sh scripts/lib/dev-https-identity.sh scripts/lib/dev-https-caddy.sh scripts/lib/dev-https-preflight.sh scripts/lib/dev-https-lifecycle.sh scripts/dev-https-test.sh scripts/test-media-s3.sh scripts/test/test-media-s3-test.sh scripts/generate-web-e2e-source-manifest.sh scripts/generate-web-e2e-source-manifest-test.sh scripts/web-e2e-source.sh scripts/web-e2e-source-test.sh deploy/dev-https-browser/run.sh deploy/dev-https-browser/static-test.sh scripts/mcp-owner-workflow.sh scripts/lib/mcp-workflow-fixture.sh scripts/mcp-owner-workflow-test.sh scripts/test/render-topology-test.sh scripts/test/ci-failure-propagation-test.sh scripts/test/ci-lifecycle-test.sh scripts/test/ci-scan-adversarial-test.sh scripts/test/live-db-transcript-secrecy-test.sh scripts/test/server-db-package-inventory-test.sh scripts/test/makefile-safety-test.sh scripts/test/migration-append-only-test.sh scripts/test/scan-products-contract-test.sh scripts/test/toolchain-contract-test.sh scripts/test/workflow-safety-test.sh scripts/test/vmonitor-renew-test.sh scripts/totp-production-proof.sh scripts/lib/dev-https-browser-stage.sh scripts/test/totp-production-proof-test.sh scripts/run-capped.sh scripts/lib/platform.sh scripts/test/run-capped-test.sh scripts/pre-push.sh scripts/test/pre-push-test.sh scripts/ci-browser-proofs.sh scripts/test/ci-browser-proofs-test.sh scripts/ci-background.sh scripts/test/ci-background-test.sh scripts/deployment-document-check.sh scripts/test/deployment-document-check-test.sh scripts/npm-audit.sh scripts/test/npm-audit-test.sh scripts/test/pnpm-policy-test.sh scripts/test/dev-native-web-launch-test.sh scripts/test/check-lengths-test.sh; do bash -n "$$f" || exit 1; done
+	for f in scripts/check-path-case.sh scripts/test/check-path-case-test.sh scripts/check-adr-sections.sh scripts/test/check-adr-sections-test.sh scripts/check-tool-versions.sh scripts/check-migrations-append-only.sh scripts/check-released-schemas.sh scripts/ci.sh scripts/check-lengths.sh scripts/scan.sh scripts/security-scan.sh scripts/dev-native.sh scripts/dev-https.sh scripts/lib/dev-https-state.sh scripts/lib/dev-https-identity.sh scripts/lib/dev-https-caddy.sh scripts/lib/dev-https-preflight.sh scripts/lib/dev-https-lifecycle.sh scripts/dev-https-test.sh scripts/test-media-s3.sh scripts/test/test-media-s3-test.sh scripts/generate-web-e2e-source-manifest.sh scripts/generate-web-e2e-source-manifest-test.sh scripts/web-e2e-source.sh scripts/web-e2e-source-test.sh deploy/dev-https-browser/run.sh deploy/dev-https-browser/static-test.sh scripts/mcp-owner-workflow.sh scripts/lib/mcp-workflow-fixture.sh scripts/mcp-owner-workflow-test.sh scripts/test/render-topology-test.sh scripts/test/ci-failure-propagation-test.sh scripts/test/ci-lifecycle-test.sh scripts/test/ci-scan-adversarial-test.sh scripts/test/live-db-transcript-secrecy-test.sh scripts/test/server-db-package-inventory-test.sh scripts/test/makefile-safety-test.sh scripts/test/migration-append-only-test.sh scripts/test/scan-products-contract-test.sh scripts/test/toolchain-contract-test.sh scripts/test/workflow-safety-test.sh scripts/test/vmonitor-renew-test.sh scripts/totp-production-proof.sh scripts/lib/dev-https-browser-stage.sh scripts/test/totp-production-proof-test.sh scripts/run-capped.sh scripts/lib/platform.sh scripts/test/run-capped-test.sh scripts/pre-push.sh scripts/test/pre-push-test.sh scripts/ci-browser-proofs.sh scripts/test/ci-browser-proofs-test.sh scripts/ci-background.sh scripts/test/ci-background-test.sh scripts/deployment-document-check.sh scripts/test/deployment-document-check-test.sh scripts/npm-audit.sh scripts/test/npm-audit-test.sh scripts/test/pnpm-policy-test.sh scripts/test/dev-native-web-launch-test.sh scripts/test/check-lengths-test.sh apps/mobile/scripts/api-gen.sh apps/mobile/scripts/api-drift-check.sh; do bash -n "$$f" || exit 1; done
 	bash scripts/test/check-adr-sections-test.sh
 	bash scripts/test/check-path-case-test.sh
 	bash scripts/check-path-case.sh
 	bash scripts/test/check-lengths-test.sh
+	python3 -I apps/mobile/scripts/test/check_app_config_test.py
 	bash scripts/test/render-topology-test.sh
 	bash scripts/test/apt-retry-test.sh
 	bash -n scripts/test/db-setup-wiring-test.sh
@@ -131,13 +132,16 @@ schema-gen: ## Regenerate schema types (Go/TS)
 schema-check: ## Fail if generated types drift from the schema
 	cd packages/schema && pnpm run test
 
-api-gen: ## Regenerate the committed TypeScript API client from docs/api/openapi.yaml
+api-gen: ## Regenerate the committed TypeScript and Dart API clients from their sources
 	cd apps/web && pnpm run api:gen
+	bash apps/mobile/scripts/api-gen.sh apps/mobile/lib/api/generated
 
 api-check: ## Lint and test the OpenAPI contract, and fail on generated-client drift
 	pnpm exec redocly lint docs/api/openapi.yaml --config docs/api/redocly.yaml
 	pnpm exec vitest run --dir docs/api/test
 	bash apps/web/scripts/api-drift-check.sh
+	node --test "apps/mobile/scripts/openapi-dart/test/*.test.mjs"
+	bash apps/mobile/scripts/api-drift-check.sh
 
 server-build: ## Build the Go API server
 	cd apps/server && go build ./...
