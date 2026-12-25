@@ -43,6 +43,15 @@ one fork, and `deploy/vn/ansible/site.yml`. Never follow a moving branch or use
 | `→ ready_to_commit`      | Verify running digests, floors, configuration, timers, proof set, and no pending step                                                                                                                                                          |
 | `→ committed → complete` | Apply completion and cleanup protocol                                                                                                                                                                                                          |
 
+A deployment or rollback commits with six proofs: maintenance, health, ready,
+headers, ban and unban. The phase stays `started` while timers start and the
+health, ready, headers and ban proofs arrive; the unban proof moves it to
+`smoke`, and only the final verification to `ready_to_commit`. Activation
+collects health, ready and headers while `admitted`, before it raises the floor.
+Recovery collects its own six, or five without the maintenance proof when
+serving was never stopped or maintenance cannot start. `abort_unchanged` needs
+none.
+
 Fsync `pending_step` and each relevant sticky intent before a side effect; clear
 the step only after explicit verification. Missing results mean uncertainty.
 Never automatically repeat a migration or resume an interrupted deployment. The

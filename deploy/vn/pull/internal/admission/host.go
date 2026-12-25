@@ -6,6 +6,7 @@ import (
 	"io"
 	"time"
 
+	"danny.vn/aboutme/deploy/vn/pull/internal/delivery"
 	"danny.vn/aboutme/deploy/vn/pull/internal/protocol"
 	"danny.vn/aboutme/deploy/vn/pull/internal/state"
 )
@@ -38,6 +39,9 @@ func enrolled(f state.Fence) (protocol.DeliveryState, error) {
 
 func unowned(f state.Fence) error {
 	if s := f.Delivery; s != nil {
+		if delivery.Contradictory(*s) {
+			return refuse(protocol.CodeUnsafeState)
+		}
 		if s.Owner != nil {
 			return refuse(protocol.CodeOwned)
 		}

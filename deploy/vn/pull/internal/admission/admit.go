@@ -81,6 +81,13 @@ func (d Deps) admit(ctx context.Context, r protocol.Request, b protocol.Binding,
 	if err = fresh(e, d.Now()); err != nil {
 		return b, err
 	}
+	session, err := d.Sessions.ForRequest(ctx, b.RequestHash)
+	if err != nil {
+		return b, fmt.Errorf("admission: session: %w", err)
+	}
+	if err = armed(session, r, b, d.Now()); err != nil {
+		return b, err
+	}
 	if err = d.idle(ctx, f); err != nil {
 		return b, err
 	}
@@ -101,7 +108,7 @@ func (d Deps) admit(ctx context.Context, r protocol.Request, b protocol.Binding,
 	if err := d.stage(ctx, r, b, expected.Installed, m.ReleaseJSON); err != nil {
 		return b, err
 	}
-	return b, d.consume(ctx, r, b, e)
+	return b, d.consume(ctx, r, b, e, session)
 }
 
 func hostMatches(r protocol.Request, i protocol.Installed, m Measured, minimum protocol.Tag) error {
@@ -135,7 +142,7 @@ func (d Deps) stage(ctx context.Context, r protocol.Request, b protocol.Binding,
 	return nil
 }
 
-func (d Deps) consume(ctx context.Context, r protocol.Request, b protocol.Binding, e Evidence) error {
+func (d Deps) consume(ctx context.Context, r protocol.Request, b protocol.Binding, e Evidence, session protocol.Attendance) error {
 	token, err := protocol.Token(b)
 	if err != nil {
 		return fmt.Errorf("admission: token: %w", err)
@@ -146,7 +153,7 @@ func (d Deps) consume(ctx context.Context, r protocol.Request, b protocol.Bindin
 		if err != nil {
 			return err
 		}
-		if err := fresh(e, now); err != nil {
+		if err := cmp.Or(fresh(e, now), armed(session, r, b, now)); err != nil {
 			return err
 		}
 		at := string(protocol.NewTime(now))

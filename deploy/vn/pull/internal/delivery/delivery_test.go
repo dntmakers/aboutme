@@ -323,7 +323,7 @@ func TestCommitAndRelease(t *testing.T) {
 		{"release after another completion", with(owned, func(s *state) {
 			s.Completion = ptr(with(*settled.Completion, func(c *protocol.Completion) { c.Binding.Generation = 6 }))
 		}), release, protocol.CodePrecondition},
-		{"release with an open change", with(settled, func(s *state) { s.ConfigChange = change(3, &j.Binding) }), release, protocol.CodeConfigOpen},
+		{"release with an open change", with(settled, func(s *state) { s.ConfigChange = change(3, &j.Binding) }), release, protocol.CodeUnsafeState},
 	}
 	for _, outcome := range protocol.TerminalOutcomes() {
 		cases = append(cases, stateCase{"commit " + string(outcome), owned, commit(outcome), ""})

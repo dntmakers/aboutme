@@ -109,25 +109,25 @@ func (d Deps) replaceable(ctx context.Context, f state.Fence, replace string) er
 	if f.Delivery.Expectation.Epoch != protocol.UUID(replace) {
 		return refuse(protocol.CodeStale)
 	}
-	if f.Delivery.Owner == nil {
-		return d.idle(ctx, f)
-	}
-	j, err := d.ownedJournal(ctx, *f.Delivery.Owner)
+	j, err := d.ownedJournal(ctx, *f.Delivery)
 	if err != nil {
 		return err
 	}
-	if j != nil {
-		return refuse(protocol.CodeOwned)
+	if delivery.Coherent(*f.Delivery, j) {
+		return d.idle(ctx, f)
 	}
 	return d.unitsStopped(ctx)
 }
 
-func (d Deps) ownedJournal(ctx context.Context, owner protocol.Binding) (*protocol.Journal, error) {
-	j, err := d.Store.Journal(ctx, owner.DeploymentID)
+func (d Deps) ownedJournal(ctx context.Context, s protocol.DeliveryState) (*protocol.Journal, error) {
+	if s.Owner == nil {
+		return nil, nil
+	}
+	j, err := d.Store.Journal(ctx, s.Owner.DeploymentID)
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}
-	if err == nil && j.Binding == owner {
+	if err == nil && j.Binding == *s.Owner {
 		return &j, nil
 	}
 	return nil, nil

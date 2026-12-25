@@ -65,11 +65,9 @@ func (d Deps) status(ctx context.Context) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	var j *protocol.Journal
-	if s.Owner != nil {
-		if j, err = d.ownedJournal(ctx, *s.Owner); err != nil {
-			return nil, err
-		}
+	j, err := d.ownedJournal(ctx, s)
+	if err != nil {
+		return nil, err
 	}
 	view, err := delivery.View(s, j, d.today())
 	if err != nil {

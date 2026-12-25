@@ -18,6 +18,8 @@ func Code(err error) protocol.ErrorCode {
 		return protocol.CodeEvidenceUnavailable
 	case errors.Is(err, ErrRefused):
 		return protocol.CodeEvidenceRefused
+	case errors.Is(err, ErrNoSession):
+		return protocol.CodePrecondition
 	case errors.Is(err, state.ErrUnsafe):
 		return protocol.CodeUnsafeState
 	default:

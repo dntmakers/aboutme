@@ -91,7 +91,7 @@ func explore(t *testing.T, h host, first world) {
 		w := queue[0]
 		queue[0] = world{}
 		queue = queue[1:]
-		if from%64 == 0 {
+		if from%256 == 0 {
 			clone(t, w.s)
 			clone(t, *w.j)
 		}
@@ -175,7 +175,7 @@ func TestRandomWalks_KeepTheInvariants(t *testing.T) {
 			if fault := broken(w, e.next); fault != "" {
 				t.Fatalf("seed %d step %d: %s during %q", seed, n, fault, e.name)
 			}
-			if n%8 == 0 && e.next.j != nil {
+			if n%32 == 0 && e.next.j != nil {
 				clone(t, *e.next.j)
 			}
 			if w.s.Expectation != e.next.s.Expectation {

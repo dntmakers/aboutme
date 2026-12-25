@@ -18,6 +18,8 @@ type encodable struct {
 	change    int
 }
 
+var proven = delivery.PreviousChecks{SchemaUnchanged: true, SameDocuments: true}
+
 type builder struct {
 	s          state
 	j          journal
@@ -171,7 +173,7 @@ func requireRecovery(t *testing.T, b builder, c encodable, s state, j journal) {
 		t.Fatalf("%+v: AllowedActions = %v, want %v", c, got, want)
 	}
 	for _, r := range b.recoveries {
-		next, err := delivery.Recover(j, r)
+		next, err := delivery.Recover(j, r, proven)
 		allowed := slices.Contains(want, r.Action) || c.change == 2 && slices.Contains(ordinary(j), r.Action)
 		if (err == nil) != allowed {
 			t.Fatalf("%+v: Recover(%s) = %v", c, r.Action, err)

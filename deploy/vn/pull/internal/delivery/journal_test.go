@@ -60,7 +60,7 @@ func TestClaim(t *testing.T) {
 	if _, err := delivery.Claim(exhausted, executor(last+1)); refusal(t, err) != protocol.CodePrecondition {
 		t.Errorf("Claim after the last attempt = %v", err)
 	}
-	if _, err := delivery.Recover(exhausted, f.repair("v0.10.1")); refusal(t, err) != protocol.CodePrecondition {
+	if _, err := delivery.Recover(exhausted, f.repair("v0.10.1"), proven); refusal(t, err) != protocol.CodePrecondition {
 		t.Errorf("Recover after the last attempt = %v", err)
 	}
 	first, err := delivery.Claim(admitted, executor(0))
@@ -328,7 +328,7 @@ func TestRecover(t *testing.T) {
 	f := load(t)
 	_, admitted := f.owned(t, protocol.ModeDeploy)
 	recoverWith := func(r protocol.Recovery) func(journal) (journal, error) {
-		return func(j journal) (journal, error) { return delivery.Recover(j, r) }
+		return func(j journal) (journal, error) { return delivery.Recover(j, r, proven) }
 	}
 	ended := with(admitted, running(protocol.PhaseFailed, proved(2), pending(protocol.StepPrepare), cleaned(protocol.CleanupDone), func(j *journal) {
 		j.Outcome = protocol.OutcomeUnknown
@@ -409,6 +409,103 @@ func TestRecover(t *testing.T) {
 		}
 	}
 	requireJournals(t, cases)
+}
+
+func TestRecover_NeedsProofBeforeAnOlderReleaseReturns(t *testing.T) {
+	f := load(t)
+	_, admitted := f.owned(t, protocol.ModeDeploy)
+	ended := with(admitted, running(protocol.PhaseFailed, cleaned(protocol.CleanupDone), quiesced))
+	dispatched := func(j *journal) {
+		j.MigrationIntent, j.SchemaBefore, j.Migration = true, ptr("27:28"), dispatch(0, j.Request.Release.SourceCommit)
+	}
+	started := func(j *journal) { j.StartupIntent = true }
+	back := f.returning()
+	newBundle := back
+	newBundle.ProposedInstalled = ptr(with(*back.ProposedInstalled, func(i *protocol.Installed) { i.BundleHash = proofHash(77) }))
+	older := back
+	older.ProposedInstalled = ptr(with(*back.ProposedInstalled, func(i *protocol.Installed) { i.Release.Tag = "v0.9.8" }))
+	none := delivery.PreviousChecks{}
+	schema, documents := delivery.PreviousChecks{SchemaUnchanged: true}, delivery.PreviousChecks{SameDocuments: true}
+	for _, tc := range []struct {
+		name    string
+		from    journal
+		r       protocol.Recovery
+		checks  delivery.PreviousChecks
+		accepts bool
+	}{
+		{"nothing dispatched or started", ended, back, none, true},
+		{"migration, nothing proved", with(ended, dispatched), back, none, false},
+		{"migration, only documents proved", with(ended, dispatched), back, documents, false},
+		{"migration, schema proved", with(ended, dispatched), back, schema, true},
+		{"start, nothing proved", with(ended, started), back, none, false},
+		{"start, only schema proved", with(ended, started), back, schema, false},
+		{"start, documents proved", with(ended, started), back, documents, true},
+		{"both, only schema proved", with(ended, dispatched, started), back, schema, false},
+		{"both, only documents proved", with(ended, dispatched, started), back, documents, false},
+		{"both proved", with(ended, dispatched, started), back, proven, true},
+		{"previous release with new host files, nothing proved", with(ended, dispatched, started), newBundle, none, false},
+		{"previous release with new host files, both proved", with(ended, dispatched, started), newBundle, proven, true},
+		{"release below the previous one after a migration", with(ended, dispatched), older, none, false},
+		{"newer release needs neither", with(ended, dispatched, started), f.repair("v0.10.1"), none, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := delivery.Recover(tc.from, tc.r, tc.checks)
+			want := protocol.CodePrecondition
+			if tc.accepts {
+				want = ""
+			}
+			if got := refusal(t, err); got != want {
+				t.Errorf("refusal = %q, want %q", got, want)
+			}
+		})
+	}
+}
+
+func TestReturnsToPrevious(t *testing.T) {
+	f := load(t)
+	s, j := f.owned(t, protocol.ModeDeploy)
+	replaced := with(s, func(s *state) {
+		i := &s.Expectation.Installed
+		i.ConfigRevision, i.BundleHash, i.BundleCommit = 4, proofHash(77), newCommit
+	})
+	adopted := func(i *protocol.Installed) { i.BundleHash, i.BundleCommit = proofHash(77), newCommit }
+	for _, tc := range []struct {
+		name string
+		s    state
+		edit func(*protocol.Installed)
+		want bool
+	}{
+		{"same snapshot", s, func(*protocol.Installed) {}, true},
+		{"raised floor and new revisions", s, func(i *protocol.Installed) {
+			i.MinimumTag, i.ConfigRevision, i.AppliedConfigRevision = "v0.9.9", 5, 5
+		}, true},
+		{"another image", s, func(i *protocol.Installed) { i.Web = proofHash(78) }, false},
+		{"unenrolled host files", s, adopted, false},
+		{"host files enrolled by the repair", replaced, adopted, true},
+		{"host files from before the repair", replaced, func(*protocol.Installed) {}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := delivery.ReturnsToPrevious(tc.s, j, with(j.Previous, tc.edit)); got != tc.want {
+				t.Errorf("ReturnsToPrevious = %t, want %t", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestRecover_ReturnsWithTheHostFilesOfTheRepair(t *testing.T) {
+	f := load(t)
+	_, admitted := f.owned(t, protocol.ModeDeploy)
+	ended := with(admitted, running(protocol.PhaseFailed, cleaned(protocol.CleanupDone), quiesced))
+	ended.ProposedInstalled = f.repair("v0.10.1").ProposedInstalled
+	back := f.returning()
+	back.ProposedInstalled = ptr(with(*back.ProposedInstalled, func(i *protocol.Installed) { i.BundleHash = proofHash(77) }))
+	if _, err := delivery.Recover(ended, back, proven); err != nil {
+		t.Errorf("Recover = %v, want the previous release accepted after a newer proposal", err)
+	}
+	back.Migrate = true
+	if _, err := delivery.Recover(ended, back, proven); refusal(t, err) != protocol.CodePrecondition {
+		t.Errorf("Recover with a migration = %v", err)
+	}
 }
 
 func TestSettle(t *testing.T) {

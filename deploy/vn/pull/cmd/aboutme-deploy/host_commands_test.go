@@ -66,8 +66,9 @@ func hostDeps(t *testing.T, delivery string) admission.Deps {
 	now := func() time.Time { return time.Date(2026, 12, 25, 2, 0, 0, 0, time.UTC) }
 	return admission.Deps{
 		Store: state.Open(disk, state.DefaultPaths(), now), Evidence: admission.RefusingSource{},
-		Host: stillHost{example[protocol.Candidate](t, "Candidate"), example[protocol.Baseline](t, "Baseline")},
-		Now:  now, Random: strings.NewReader("0123456789abcdeffedcba9876543210"),
+		Sessions: admission.NoSessions{},
+		Host:     stillHost{example[protocol.Candidate](t, "Candidate"), example[protocol.Baseline](t, "Baseline")},
+		Now:      now, Random: strings.NewReader("0123456789abcdeffedcba9876543210"),
 	}
 }
 

@@ -280,9 +280,49 @@ func evidenceRefusals() []refusal {
 	}
 }
 
+func sessionRefusals() []refusal {
+	refused := func(name string, edit func(*fixture, *protocol.Attendance)) refusal {
+		return refusal{name, protocol.CodePrecondition, func(x *fixture) {
+			x.sessions.edit = func(a *protocol.Attendance) { edit(x, a) }
+		}}
+	}
+	return []refusal{
+		{"none", protocol.CodePrecondition, func(x *fixture) { x.sessions.err = admission.ErrNoSession }},
+		{"unreadable", protocol.CodeInternal, func(x *fixture) { x.sessions.err = errors.New("no answer") }},
+		refused("empty", func(_ *fixture, a *protocol.Attendance) { *a = protocol.Attendance{} }),
+		refused("another epoch", func(_ *fixture, a *protocol.Attendance) { a.Epoch = "00000009-0000-4000-8000-000000000009" }),
+		refused("another generation", func(_ *fixture, a *protocol.Attendance) { a.Generation++ }),
+		refused("another request", func(_ *fixture, a *protocol.Attendance) { a.RequestHash = digest("9") }),
+		refused("created in the future", func(x *fixture, a *protocol.Attendance) {
+			a.CreatedAt = protocol.NewTime(x.now.Add(time.Second))
+		}),
+		refused("no longer armed", func(x *fixture, a *protocol.Attendance) { a.AdmitUntil = protocol.NewTime(x.now) }),
+		refused("armed for too long", func(x *fixture, a *protocol.Attendance) {
+			a.AdmitUntil = protocol.NewTime(x.now.Add(8*time.Minute + time.Second))
+		}),
+	}
+}
+
+func TestAdmit_ReadsTheSessionUnderTheDeliveryLock(t *testing.T) {
+	x := newFixture(t).seed()
+	_, err := admission.Admit(t.Context(), x.deps(), x.request)
+	must(t, err)
+	x.wantOrder("lock delivery", "read session", "write previous-release.json", "write fence.json", "unlock delivery")
+}
+
+func TestAdmit_NeedsASessionByDefault(t *testing.T) {
+	x := newFixture(t).seed()
+	d := x.deps()
+	d.Sessions = admission.NoSessions{}
+	_, err := admission.Admit(t.Context(), d, x.request)
+	wantCode(t, err, protocol.CodePrecondition)
+	x.wantUntouched()
+}
+
 func TestAdmit_RefusesWithoutAWrite(t *testing.T) {
 	for group, cases := range map[string][]refusal{
 		"request": requestRefusals(), "state": stateRefusals(), "host": hostRefusals(), "evidence": evidenceRefusals(),
+		"session": sessionRefusals(),
 	} {
 		for _, tc := range cases {
 			t.Run(group+"/"+tc.name, func(t *testing.T) {
@@ -399,9 +439,16 @@ func TestAdmit_ChecksAgainInsideTheFenceWrite(t *testing.T) {
 		{"host operation", protocol.CodeOwned, func(x *fixture) { x.seed(operationFields) }},
 		{"aged evidence", protocol.CodeEvidenceUnavailable, func(x *fixture) { x.now = x.now.Add(91 * time.Second) }},
 		{"expired request", protocol.CodeStale, func(x *fixture) { x.now = x.now.Add(24 * time.Hour) }},
+		{"expired session", protocol.CodePrecondition, func(x *fixture) { x.now = x.now.Add(61 * time.Second) }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			x := newFixture(t).seed()
+			if tc.name == "expired session" {
+				x.sessions.edit = func(a *protocol.Attendance) {
+					a.CreatedAt = protocol.NewTime(x.now.Add(-9 * time.Minute))
+					a.AdmitUntil = protocol.NewTime(x.now.Add(time.Minute))
+				}
+			}
 			x.files.written = func(path string) {
 				if strings.HasSuffix(path, "journal.json") {
 					tc.change(x)

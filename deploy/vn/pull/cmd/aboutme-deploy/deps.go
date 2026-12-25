@@ -25,6 +25,7 @@ func onHost(run hostCommand) func(context.Context, environment, []string) ([]byt
 		return run(ctx, admission.Deps{
 			Store:    state.Open(state.OS(), state.DefaultPaths(), time.Now),
 			Evidence: admission.RefusingSource{},
+			Sessions: admission.NoSessions{},
 			Policy:   policy,
 			Now:      time.Now,
 			Random:   rand.Reader,

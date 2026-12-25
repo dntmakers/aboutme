@@ -21,9 +21,11 @@ Status = {
 Limit status to 4 KiB. Null operation fields mean no delivery operation;
 `config_change` separately identifies a configuration barrier.
 `maintenance_failed` is true when cleanup or recovery could not start the
-maintenance page, and false otherwise. Historical attended deployment below `F`
-may remove this route; use SSH status and keep polling paused until a supported
-release returns. Status reports host claims, not independent attestation.
+maintenance page, and false otherwise. `desired_tag` is the requested release;
+during recovery it is the proposed release, or the previous one when the action
+proposes none. Historical attended deployment below `F` may remove this route;
+use SSH status and keep polling paused until a supported release returns. Status
+reports host claims, not independent attestation.
 
 The file is `/var/lib/aboutme/deploy-status/deploy-status.json`. `install.sh`
 creates its directory, owned by root with mode `0755`. Both Caddy units mount

@@ -24,6 +24,7 @@ func (t Tag) Compare(other Tag) int
 package delivery
 
 type Refusal struct{ Code protocol.ErrorCode }
+type PreviousChecks struct{ SchemaUnchanged, SameDocuments bool }
 type FinishedConfig struct {
   ChangeID     protocol.UUID
   Recovery     *protocol.Binding
@@ -46,8 +47,11 @@ func Claim(j protocol.Journal, e protocol.Executor) (protocol.Journal, error)
 func Begin(j protocol.Journal, step protocol.Step, run *protocol.MigrationRun) (protocol.Journal, error)
 func Finish(j protocol.Journal, phase protocol.Phase, proof *protocol.Hash) (protocol.Journal, error)
 func Cleanup(j protocol.Journal, next protocol.Cleanup, maintenanceFailed bool) (protocol.Journal, error)
-func Recover(j protocol.Journal, r protocol.Recovery) (protocol.Journal, error)
+func Recover(j protocol.Journal, r protocol.Recovery, checks PreviousChecks) (protocol.Journal, error)
 func Settle(j protocol.Journal, outcome protocol.Outcome) (protocol.Journal, error)
+func ReturnsToPrevious(s protocol.DeliveryState, j protocol.Journal, proposed protocol.Installed) bool
+func Contradictory(s protocol.DeliveryState) bool
+func Coherent(s protocol.DeliveryState, j *protocol.Journal) bool
 func AllowedActions(s protocol.DeliveryState, j protocol.Journal) []protocol.RecoveryAction
 func View(s protocol.DeliveryState, j *protocol.Journal, now protocol.Time) (protocol.Status, error)
 ```
@@ -77,6 +81,10 @@ type Fence struct {
 type Operation struct{ ID, Kind, Tag, StartedAt, CheckedAt string }
 type Paths struct{ Fence, Data, Run, Status string }
 
+var ErrUnsafe, ErrStatus error
+
+func OS() Files
+func DefaultPaths() Paths
 func Open(f Files, paths Paths, now func() time.Time) *Store
 func (s *Store) Fence(context.Context) (Fence, error)
 func (s *Store) UpdateFence(context.Context, func(*Fence) error) error
@@ -111,6 +119,9 @@ type EvidenceSource interface {
   ForRelease(context.Context, protocol.Tag, protocol.Mode) (Evidence, error)
   SameDocumentVersions(ctx context.Context, a, b protocol.SHA) (bool, error)
 }
+type SessionSource interface {
+  ForRequest(ctx context.Context, request protocol.Hash) (protocol.Attendance, error)
+}
 type Measured struct {
   Candidate     protocol.Candidate
   Applied       bool
@@ -130,6 +141,7 @@ type Host interface {
 type Deps struct {
   Store    *state.Store
   Evidence EvidenceSource
+  Sessions SessionSource
   Host     Host
   Policy   protocol.Policy
   Now      func() time.Time
@@ -140,6 +152,8 @@ func Admit(context.Context, Deps, protocol.Request) (protocol.Binding, error)
 func Enroll(ctx context.Context, d Deps, c protocol.Candidate, confirm protocol.Hash, replace string) (protocol.Expectation, error)
 func Unenroll(context.Context, Deps, protocol.UUID) error
 func Hold(context.Context, Deps) (bool, error)
+func RefreshStatus(context.Context, Deps) (bool, error)
+func Code(err error) protocol.ErrorCode
 func Handle(context.Context, Deps, []byte) (reply []byte, exit int)
 ```
 
@@ -165,6 +179,58 @@ func Handle(context.Context, Deps, []byte) (reply []byte, exit int)
 - `SameDocumentVersions` compares one blob in `source.git` and uses no network.
   `ForRelease` serves recovery proposals other than `previous`.
 - `Handle` answers verbs of a later release with `invalid_request`.
+- A null `Host` refuses with `precondition` every command that needs one: all
+  except `hold`, `refresh-status` and `status`.
+
+### Transition rules
+
+- `Recover` accepts a release that is not newer than `previous` only with the
+  [schema fact](recovery.md#activation-rollback-and-recovery) when a migration
+  was dispatched, and `previous` itself only with the document fact when the
+  target may have started. A fact the caller did not prove is false. A release
+  older than `previous` proves its documents through rollback evidence.
+- The caller asks for release evidence unless `ReturnsToPrevious` is true.
+- `Contradictory` looks at `delivery` alone and `Coherent` also at the owner's
+  journal. [Contradictory states](implementation-state.md#contradictory-states)
+  lists them. Every transition except `Pause` and `Hold` refuses the first kind
+  with `unsafe_state`, and `AllowedActions` is empty for both. The coordinator,
+  reconciliation and `recover` check `Coherent` before they act.
+- `Hold` does not change the revision. Setting `paused` already changes
+  `expected_state`, and holding a paused host changes nothing.
+- Admission keeps room for 2^20 more revisions, and `BeginConfig` for three, so
+  an operation that was admitted can always finish.
+
+### Store rules
+
+- A directory without group and other permissions holds only files of mode 0600
+  or 0400; any other directory only files of mode 0644. A lock file may also
+  have mode 0600 in a public directory.
+- `Fence`, both `With` functions and every write refuse with `ErrUnsafe`, which
+  maps to `unsafe_state`, unless `/srv/data` and the fence's directory are mount
+  points. A mount at or below `deployments` or `deployment-config` is refused.
+- `ErrStatus` means that the fence or journal write is durable and only public
+  status is old. The command answers `internal`, and `pause` and `unenroll`
+  still change their units.
+- An `UpdateFence` that changes nothing writes only status. Without a readable
+  enrollment the store removes the status file.
+- `PutBaseline` replaces an unselected baseline and refuses to change the
+  enrolled one.
+- `RemoveJournal` refuses the owner's journal with `owned`, and every journal
+  with `unsafe_state` while `delivery` does not decode. It removes
+  `journal.json` first, so a cut leaves a directory without authority, which the
+  next admission removes. That includes the step logs of an operation whose lost
+  journal was settled by `enroll --replace`.
+
+### Attendance session
+
+`Admit` calls `Sessions.ForRequest` under the delivery lock, which protects
+sessions. The session must name the epoch, generation and request hash, must
+have been created at most ten minutes before `admit_until`, and must be open
+then and again inside the fence write. Otherwise admission refuses with
+`precondition` and writes nothing at the first check. Admission does not change
+the session: it names the request hash, and so does the owner's binding.
+`NoSessions` refuses every request until the execution release reads
+`/run/aboutme-deploy/`.
 
 ## Execution release
 

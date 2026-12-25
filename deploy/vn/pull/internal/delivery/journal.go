@@ -177,11 +177,20 @@ func failed(j protocol.Journal) protocol.Journal {
 	return j
 }
 
-func Recover(j protocol.Journal, r protocol.Recovery) (protocol.Journal, error) {
+type PreviousChecks struct{ SchemaUnchanged, SameDocuments bool }
+
+func ReturnsToPrevious(s protocol.DeliveryState, j protocol.Journal, proposed protocol.Installed) bool {
+	enrolled := j.Previous
+	enrolled.BundleCommit = s.Expectation.Installed.BundleCommit
+	enrolled.BundleHash = s.Expectation.Installed.BundleHash
+	return sameSnapshot(proposed, enrolled)
+}
+
+func Recover(j protocol.Journal, r protocol.Recovery, checks PreviousChecks) (protocol.Journal, error) {
 	if r.Validate() != nil {
 		return refuseJournal(protocol.CodeInvalidRequest)
 	}
-	if !recoverable(j, r.Action) || !acceptable(j, r) || nextAttempt(j) > protocol.MaxInteger {
+	if !recoverable(j, r.Action) || !acceptable(j, r, checks) || nextAttempt(j) > protocol.MaxInteger {
 		return refuseJournal(protocol.CodePrecondition)
 	}
 	if r.ProposedInstalled != nil {
@@ -211,20 +220,31 @@ func recoverable(j protocol.Journal, action protocol.RecoveryAction) bool {
 	}
 }
 
-func acceptable(j protocol.Journal, r protocol.Recovery) bool {
+func acceptable(j protocol.Journal, r protocol.Recovery, checks PreviousChecks) bool {
 	proposed := r.ProposedInstalled
 	if proposed == nil {
 		return !r.Migrate
 	}
 	tag := proposed.Release.Tag
 	if tag.Compare(j.Previous.MinimumTag) < 0 || tag.Compare(proposed.MinimumTag) < 0 ||
-		proposed.ConfigRevision != proposed.AppliedConfigRevision {
+		proposed.ConfigRevision != proposed.AppliedConfigRevision || !readable(j, tag, checks) {
 		return false
 	}
-	if sameSnapshot(*proposed, j.Previous) {
+	if sameServing(*proposed, j.Previous) {
 		return !r.Migrate
 	}
 	return j.ProposedInstalled == nil || tag.Compare(j.ProposedInstalled.Release.Tag) >= 0
+}
+
+func readable(j protocol.Journal, tag protocol.Tag, checks PreviousChecks) bool {
+	order := tag.Compare(j.Previous.Release.Tag)
+	if order > 0 {
+		return true
+	}
+	if (j.MigrationIntent || j.Migration != nil) && !checks.SchemaUnchanged {
+		return false
+	}
+	return order < 0 || !j.StartupIntent || checks.SameDocuments
 }
 
 func Settle(j protocol.Journal, outcome protocol.Outcome) (protocol.Journal, error) {

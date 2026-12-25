@@ -7,10 +7,12 @@ See the [design overview](README.md), [protocol](protocol.md), and
 
 `config_revision` identifies enrolled local deployment inputs;
 `applied_config_revision` identifies inputs used by the settled running
-deployment. Enrollment starts them equal. Inputs include flags, preserved
-example-derived settings, secret-file/Podman-secret versions, and other local
-values consumed by rendering or startup. They exclude generated deployment
-outputs and mutable application data.
+deployment. Enrollment starts them at 0 and 0, or at 1 and 0 when the
+[applied check](implementation-interfaces.md#applied-configuration-check) fails.
+Inputs include flags, preserved example-derived settings,
+secret-file/Podman-secret versions, and other local values consumed by rendering
+or startup. They exclude generated deployment outputs and mutable application
+data.
 
 Ordinary changes require pause and `config_begin` with null `recovery_binding`.
 Under bundle then fence lock, require no operation, executor, cleanup, or
@@ -30,10 +32,11 @@ reapplication; other changes use attended maintenance.
 
 `config_finish` requires the exact transaction, epoch, current expectation
 revision, and recovery binding. Verify schemas, permissions, secret references,
-feature floors, release compatibility, and safe runtime state. Write and fsync
-an immutable private baseline indexed by the reserved next revision, then
-atomically select it by advancing `config_revision`, increment expectation
-revision, and clear the transaction. When the
+feature floors, release compatibility, and safe runtime state; `Host.Inputs`
+returns an error unless they hold. Write and fsync an immutable private baseline
+indexed by the reserved next revision, then atomically select it by advancing
+`config_revision`, increment expectation revision, and clear the transaction.
+When the
 [applied check](implementation-interfaces.md#applied-configuration-check)
 passes, the same write also sets `applied_config_revision`. A stopped unit fails
 that check, and recovery never runs it. Otherwise leave the applied revision
@@ -131,10 +134,18 @@ configuration transaction remains. Other recovery actions require null
 whose cleanup is `unknown`; it proves the stopped state itself. Its proposal is
 one of these:
 
-| Proposal          | Accepted when                                                                                            | Evidence                                                           |
-| ----------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| Equals `previous` | Its images are on the host, the floor permits it, the schema check passes, and the document check passes | Host measurement only; no network                                  |
-| Any other release | It is at or above the security floor, and never older than the last proposal                             | As an SSH `deploy`, or `rollback` when it is older than `previous` |
+| Proposal                                        | Accepted when                                                                                            | Evidence                                                           |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Equals `previous`, with the enrolled host files | Its images are on the host, the floor permits it, the schema check passes, and the document check passes | Host measurement only; no network                                  |
+| Any other release                               | It is at or above the security floor, and never older than the last proposal                             | As an SSH `deploy`, or `rollback` when it is older than `previous` |
+
+**Host files.** A repair can replace host scripts through its own configuration
+change. `config_finish` then enrolls the measured `bundle_hash` with the commit
+that the operator names. The previous release with these enrolled host files
+still equals `previous`, so it needs no network evidence, even during an outage.
+The journal keeps the original snapshot; it needs no second one, because the
+fence already holds the enrolled host files and terminal completion measures
+them again. Host files that no change enrolled make it another release.
 
 **Schema check.** No migration was dispatched, or the migration state equals
 `schema_before`. The state is the highest ID and the row count of
@@ -147,12 +158,22 @@ change that needs one must first replace this check.
 cannot read, without any SQL. So either no newer release ever started (no
 startup intent), or `packages/schema/released-versions.json` is the same blob in
 `source.git` at the commit of `previous`, of the target, and of the last
-proposal. A missing file counts as a difference, as in `deploy.sh`. If either
-check fails, propose a release that reads the stored documents.
+proposal. A missing file counts as a difference, as in `deploy.sh`.
+
+The `recover` transition itself refuses `previous` unless the host proved the
+check that applies; a check without a result counts as failed. The schema check
+also applies to every release older than `previous`. If a check fails, propose a
+newer release that reads the stored documents.
 
 A new attempt may propose a newer release than the last one, with a new record
 and evidence hash, because the first fix can be defective too. Returning to
 `previous` under its own row stays possible.
+
+A cleanup that ended as `unknown` accepts only `settle_repaired`; the other two
+actions need `done`. A proposal names equal configuration revisions, and
+completion as `repaired` records the current revision as applied. `aborted`
+keeps the applied revision, and `restored` keeps it or advances it to the
+current one, as measured.
 
 `migrate` is true only when the operator asks for the proposed release's
 migration. The host then proves that no earlier migrator remains and writes the

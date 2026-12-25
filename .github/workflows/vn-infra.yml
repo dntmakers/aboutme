@@ -76,6 +76,11 @@ jobs:
             fi
             "$test"
           done
+      - uses: ./.github/actions/setup-go
+      - name: Test the fence that Go and shell share
+        run: |
+          go build -o "$RUNNER_TEMP/aboutme-deploy" ./deploy/vn/pull/cmd/aboutme-deploy
+          sudo bash deploy/vn/tests/pull-fence-test.sh "$RUNNER_TEMP/aboutme-deploy"
       - name: Test PostgreSQL retention contracts
         if: ${{ !cancelled() }}
         run: |

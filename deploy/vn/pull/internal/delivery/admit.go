@@ -15,6 +15,8 @@ func Admit(s protocol.DeliveryState, r protocol.Request, b protocol.Binding) (pr
 	switch {
 	case b.RequestHash != hash, b.Generation != r.Generation:
 		return refuseState(protocol.CodeInternal)
+	case Contradictory(s):
+		return refuseState(protocol.CodeUnsafeState)
 	case s.Owner != nil:
 		return refuseState(protocol.CodeOwned)
 	case s.ConfigChange != nil:

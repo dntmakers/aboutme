@@ -3,15 +3,11 @@ package delivery
 import "danny.vn/aboutme/deploy/vn/pull/internal/protocol"
 
 func AllowedActions(s protocol.DeliveryState, j protocol.Journal) []protocol.RecoveryAction {
-	if !same(s.Owner, &j.Binding) || completed(s, j.Binding) || !s.Expectation.Paused {
-		return nil
-	}
-	repairOnly := s.ConfigChange != nil
-	if repairOnly && !same(s.ConfigChange.RecoveryBinding, s.Owner) {
+	if s.Owner == nil || !Coherent(s, &j) || completed(s, j.Binding) || !s.Expectation.Paused {
 		return nil
 	}
 	installed := s.Expectation.Installed
-	repairOnly = repairOnly || installed.ConfigRevision != j.Previous.ConfigRevision ||
+	repairOnly := s.ConfigChange != nil || installed.ConfigRevision != j.Previous.ConfigRevision ||
 		j.Previous.Release.Tag.Compare(installed.MinimumTag) < 0
 	var out []protocol.RecoveryAction
 	for _, action := range protocol.RecoveryActions() {

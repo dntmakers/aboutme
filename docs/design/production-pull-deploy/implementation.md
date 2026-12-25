@@ -1,12 +1,15 @@
 # Production pull deployment implementation
 
-Status: Decided (2026-12-25) under the accepted [design](README.md). Nothing
-here is built. This page says how the host side is built; the other pages own
-the contract. [Host state](implementation-state.md) holds files, locks, units,
-crash results and recovery exits.
-[Host interfaces](implementation-interfaces.md) holds the shared JSON shapes and
-shell steps, and [Go interfaces](implementation-go.md) the signatures. Release
-names below are those of the
+Status: Decided (2026-12-25) under the accepted [design](README.md). The durable
+state release is built under `deploy/vn/pull/`: types, transitions, store,
+admission, and the commands marked with that release below. Every admission
+refuses until a later release supplies the host, the verifier and attendance.
+Nothing is installed on production, and the other releases are not built. This
+page says how the host side is built; the other pages own the contract.
+[Host state](implementation-state.md) holds files, locks, units, crash results
+and recovery exits. [Host interfaces](implementation-interfaces.md) holds the
+shared JSON shapes and shell steps, and [Go interfaces](implementation-go.md)
+the signatures. Release names below are those of the
 [release order](README.md#release-order-and-owner-decisions).
 
 ## Decisions

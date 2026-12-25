@@ -45,7 +45,7 @@ and `aboutme-pull.timer` enabled.
 | -------------------------------------------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | `enroll`                                                       | bundle, delivery, `fence.lock`                                             | Idle; no `delivery`                                                                |
 | `enroll --replace`, idle                                       | bundle, delivery, `fence.lock`                                             | Idle; matching epoch                                                               |
-| `enroll --replace`, broken state                               | bundle, delivery, `fence.lock`                                             | Owner with an unusable journal, or undecodable `delivery`                          |
+| `enroll --replace`, broken state                               | bundle, delivery, `fence.lock`                                             | Owner with an unusable journal, a contradictory state, or undecodable `delivery`   |
 | `unenroll`                                                     | bundle, delivery, `fence.lock`                                             | Idle; paused; matching epoch. Then it disables the reconcile unit and the timer    |
 | `hold`                                                         | `fence.lock`                                                               | None; does nothing without `delivery`. The installer already holds the bundle lock |
 | `refresh-status`                                               | `fence.lock`                                                               | None                                                                               |
@@ -183,6 +183,7 @@ Case 1 keeps the site up through a reboot during a backup.
 | Control program defective, missing or hung              | Stop the deploy unit if it runs; `control.sh install`; recover                               |
 | Program cannot run cleanup, site not in maintenance     | `deploy-host.sh <token> <tag> fail-closed`, which needs only shell; then replace the program |
 | Journal or `delivery` missing, unreadable or mismatched | `enroll --replace`                                                                           |
+| [Contradictory](#contradictory-states)                  | `enroll --replace`                                                                           |
 | A key rotation bound a newer image                      | The rotation finishes as today; admission then says `drift`; `enroll --replace` when idle    |
 
 `settle_repaired` with `journal.previous` is measurement only: the previous
@@ -190,6 +191,26 @@ images are present, the floor permits the release, and the schema and document
 checks in [recovery](recovery.md#activation-rollback-and-recovery) pass. It then
 uses `restore-previous`, which skips flag checks for settings newer than that
 release.
+
+### Contradictory states
+
+Correct writes in the order above never leave these states. A lost rename after
+a reported sync, a restored file or a hand edit can. No rule can tell which half
+is true, so each has one exit: `enroll --replace <epoch>`, which measures the
+host again.
+
+| State                                                                          | Answer of admission, `resume_polling`, `config_begin` and `unenroll` |
+| ------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| Journal `committed` or `complete`, but no completion for the owner             | `owned`; the recovery verb answers `unsafe_state`                    |
+| Completion beside a journal that is not ready to commit, committed or complete | The same                                                             |
+| Open configuration change beside the owner's completion                        | `unsafe_state`                                                       |
+| Ordinary change beside an owner, or a repair change of another or no owner     | `unsafe_state`                                                       |
+| Open change whose previous revision is not the enrolled one                    | `unsafe_state`                                                       |
+
+`status` still answers, with no allowed action, so the operator can read the
+epoch. `pause` and `hold` still work. The replacement needs the same proofs as
+for a lost journal, and here it does not require idle state: an open change
+without an owner would otherwise have no way out.
 
 ## Host operations beside a deployment
 

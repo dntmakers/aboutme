@@ -30,6 +30,7 @@ type Host interface {
 type Deps struct {
 	Store    *state.Store
 	Evidence EvidenceSource
+	Sessions SessionSource
 	Host     Host
 	Policy   protocol.Policy
 	Now      func() time.Time

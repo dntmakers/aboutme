@@ -106,7 +106,7 @@ func attemptOf(j journal) uint64 {
 func (h host) operatorEdges(w world, journalled func(string, journal, error)) {
 	for _, action := range delivery.AllowedActions(w.s, *w.j) {
 		if action != protocol.ActionSettleRepaired {
-			next, err := delivery.Recover(*w.j, plain(action))
+			next, err := delivery.Recover(*w.j, plain(action), delivery.PreviousChecks{})
 			if err != nil {
 				h.tb.Fatalf("allowed_actions: %s was offered and refused", action)
 			}
@@ -114,23 +114,23 @@ func (h host) operatorEdges(w world, journalled func(string, journal, error)) {
 			continue
 		}
 		for _, migrate := range []bool{false, true} {
-			next, err := delivery.Recover(*w.j, h.newer(w, migrate))
+			next, err := delivery.Recover(*w.j, h.newer(w, migrate), delivery.PreviousChecks{})
 			if err != nil {
 				h.tb.Fatal("allowed_actions: a repair with a newer release was refused")
 			}
 			journalled(fmt.Sprintf("recover newer %t", migrate), next, nil)
 		}
-		if h.mayReturn(w) {
-			next, err := delivery.Recover(*w.j, h.previous(w))
-			if err != nil {
-				h.tb.Fatal("offline_exit: the previous release was refused although its checks pass")
-			}
-			journalled("recover previous", next, nil)
+		next, err := delivery.Recover(*w.j, h.previous(w), delivery.PreviousChecks{
+			SchemaUnchanged: !w.truth.schemaMoved, SameDocuments: h.sameDocuments,
+		})
+		if err != nil && h.returnable(w) {
+			h.tb.Fatal("offline_exit: the previous release was refused although its checks pass")
 		}
+		journalled("recover previous", next, err)
 	}
 }
 
-func (h host) mayReturn(w world) bool {
+func (h host) returnable(w world) bool {
 	schema := w.j.Migration == nil || !w.truth.schemaMoved
 	documents := !w.j.StartupIntent || h.sameDocuments
 	floor := w.j.Previous.Release.Tag.Compare(w.s.Expectation.Installed.MinimumTag) >= 0

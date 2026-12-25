@@ -30,7 +30,7 @@ func (d Deps) beginConfig(ctx context.Context, c protocol.AdminCommand) (protoco
 		if c.RecoveryBinding == nil {
 			err = d.idle(ctx, f)
 		} else {
-			err = d.repairing(ctx, *c.RecoveryBinding)
+			err = d.repairing(ctx, *f.Delivery)
 		}
 		if err != nil {
 			return err
@@ -57,12 +57,12 @@ func (d Deps) begun(f state.Fence, id protocol.UUID, c protocol.AdminCommand) (p
 	return begun, unowned(f)
 }
 
-func (d Deps) repairing(ctx context.Context, owner protocol.Binding) error {
-	j, err := d.ownedJournal(ctx, owner)
+func (d Deps) repairing(ctx context.Context, s protocol.DeliveryState) error {
+	j, err := d.ownedJournal(ctx, s)
 	if err != nil {
 		return err
 	}
-	if j == nil {
+	if j == nil || !delivery.Coherent(s, j) {
 		return refuse(protocol.CodeUnsafeState)
 	}
 	claimed := j.Phase == protocol.PhaseRecovering && j.Executor != nil && j.Cleanup == protocol.CleanupPending

@@ -117,6 +117,26 @@ func (e *fakeEvidence) ForRequest(context.Context, protocol.Request) (admission.
 	return e.evidence, e.err
 }
 
+type fakeSessions struct {
+	x     *fixture
+	edit  func(*protocol.Attendance)
+	err   error
+	trace *[]string
+}
+
+func (s *fakeSessions) ForRequest(_ context.Context, request protocol.Hash) (protocol.Attendance, error) {
+	*s.trace = append(*s.trace, "read session")
+	a := protocol.Attendance{
+		SessionID: "00000005-0000-4000-8000-000000000005", Epoch: s.x.request.Epoch, Generation: s.x.request.Generation,
+		RequestHash: request, EgressIPv4: "8.8.4.4", EgressChecked: true,
+		CreatedAt: protocol.NewTime(s.x.now.Add(-2 * time.Minute)), AdmitUntil: protocol.NewTime(s.x.now.Add(8 * time.Minute)),
+	}
+	if s.edit != nil {
+		s.edit(&a)
+	}
+	return a, s.err
+}
+
 type fixture struct {
 	t        *testing.T
 	disk     *statetest.Disk
@@ -124,6 +144,7 @@ type fixture struct {
 	trace    *[]string
 	host     *fakeHost
 	evidence *fakeEvidence
+	sessions *fakeSessions
 	policy   protocol.Policy
 	now      time.Time
 	state    protocol.DeliveryState
@@ -190,6 +211,7 @@ func newFixture(t *testing.T) *fixture {
 	}
 	x.request = x.sshRequest()
 	x.evidence = &fakeEvidence{evidence: x.evidenceFor(x.request)}
+	x.sessions = &fakeSessions{x: x, trace: trace}
 	return x
 }
 
@@ -317,7 +339,7 @@ func (x *fixture) putJournal(j protocol.Journal) {
 func (x *fixture) deps() admission.Deps {
 	clock := func() time.Time { return x.now }
 	return admission.Deps{
-		Store: state.Open(x.files, paths(), clock), Evidence: x.evidence, Host: x.host,
+		Store: state.Open(x.files, paths(), clock), Evidence: x.evidence, Sessions: x.sessions, Host: x.host,
 		Policy: x.policy, Now: clock, Random: x.random,
 	}
 }

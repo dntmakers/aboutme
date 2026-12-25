@@ -55,6 +55,8 @@ func Hold(s protocol.DeliveryState) protocol.DeliveryState {
 func Resume(s protocol.DeliveryState, epoch protocol.UUID, revision uint64, policy protocol.Hash) (protocol.DeliveryState, error) {
 	installed := &s.Expectation.Installed
 	switch {
+	case Contradictory(s):
+		return refuseState(protocol.CodeUnsafeState)
 	case !current(s, epoch, revision):
 		return refuseState(protocol.CodeStale)
 	case !s.Expectation.Paused:
@@ -75,6 +77,8 @@ func Resume(s protocol.DeliveryState, epoch protocol.UUID, revision uint64, poli
 func BeginConfig(s protocol.DeliveryState, epoch protocol.UUID, revision uint64, c protocol.ConfigChange) (protocol.DeliveryState, error) {
 	enrolled := s.Expectation.Installed.ConfigRevision
 	switch {
+	case Contradictory(s):
+		return refuseState(protocol.CodeUnsafeState)
 	case !current(s, epoch, revision):
 		return refuseState(protocol.CodeStale)
 	case !s.Expectation.Paused:
@@ -102,14 +106,14 @@ func FinishConfig(s protocol.DeliveryState, epoch protocol.UUID, revision uint64
 	installed := &s.Expectation.Installed
 	change := s.ConfigChange
 	switch {
+	case Contradictory(s):
+		return refuseState(protocol.CodeUnsafeState)
 	case !current(s, epoch, revision):
 		return refuseState(protocol.CodeStale)
 	case change == nil:
 		return refuseState(protocol.CodePrecondition)
 	case change.ChangeID != f.ChangeID, !same(change.RecoveryBinding, f.Recovery):
 		return refuseState(protocol.CodeStale)
-	case change.PreviousRevision != installed.ConfigRevision, change.NextRevision != installed.ConfigRevision+1:
-		return refuseState(protocol.CodeUnsafeState)
 	case f.Applied && f.Recovery != nil, !hasRoom(revision, 1):
 		return refuseState(protocol.CodePrecondition)
 	case f.BundleCommit == nil && f.BundleHash != installed.BundleHash:
@@ -130,6 +134,8 @@ func FinishConfig(s protocol.DeliveryState, epoch protocol.UUID, revision uint64
 func Commit(s protocol.DeliveryState, c protocol.Completion) (protocol.DeliveryState, error) {
 	installed := s.Expectation.Installed
 	switch {
+	case Contradictory(s):
+		return refuseState(protocol.CodeUnsafeState)
 	case !same(s.Owner, &c.Binding):
 		return refuseState(protocol.CodeNotOwned)
 	case s.ConfigChange != nil:
@@ -167,6 +173,8 @@ func settles(installed protocol.Installed, c protocol.Completion) bool {
 
 func Release(s protocol.DeliveryState, b protocol.Binding) (protocol.DeliveryState, error) {
 	switch {
+	case Contradictory(s):
+		return refuseState(protocol.CodeUnsafeState)
 	case !same(s.Owner, &b):
 		return refuseState(protocol.CodeNotOwned)
 	case s.ConfigChange != nil:
@@ -216,4 +224,9 @@ func sameSnapshot(a, b protocol.Installed) bool {
 	a.ConfigRevision, a.AppliedConfigRevision = b.ConfigRevision, b.AppliedConfigRevision
 	a.PolicyHash, a.ToolchainHash = b.PolicyHash, b.ToolchainHash
 	return a == b
+}
+
+func sameServing(a, b protocol.Installed) bool {
+	a.BundleCommit, a.BundleHash = b.BundleCommit, b.BundleHash
+	return sameSnapshot(a, b)
 }

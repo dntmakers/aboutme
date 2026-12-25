@@ -55,16 +55,22 @@ field cannot change what runs: it makes a later request fail, and
 A first `enroll` needs an [idle](implementation-state.md#commands-and-locks)
 host without `delivery`. `enroll --replace <epoch>` is accepted in two cases:
 the host is idle; or there is a delivery owner whose journal is missing,
-unreadable or mismatched, or `delivery` itself does not decode. `<epoch>` is the
-enrolled one. Pass the word `unreadable` instead when `delivery` does not
-decode, and only then. Every enrollment requires a mounted `/srv/data`, no
-deploy or converge unit, no migrator session, and serving that is either
-consistent with `release.json` or stopped.
+unreadable or mismatched, the state is
+[contradictory](implementation-state.md#contradictory-states), or `delivery`
+itself does not decode. `<epoch>` is the enrolled one. Pass the word
+`unreadable` instead when `delivery` does not decode, and only then. Every
+enrollment requires a mounted `/srv/data`, no deploy or converge unit, no
+migrator session, and serving that is either consistent with `release.json` or
+stopped.
 
-It writes a new epoch with `paused` true. It clears the five operation fields
-only if the fence token derives from the retained owner, or if `delivery` is
-unreadable and the kind is `deploy`, `rollback` or `activate`. Any other owner
-is a host operation and keeps its fields.
+It writes a new epoch with `paused` true. Before that write it enables the
+reconciliation unit, which runs at boot once enrolled, and a replacement
+disables the polling timer. `unenroll` disables both after its write and
+succeeds again without an enrollment, so an interrupted run can finish. It
+clears the five operation fields only if the fence token derives from the
+retained owner, or if `delivery` is unreadable and the kind is `deploy`,
+`rollback` or `activate`. Any other owner is a host operation and keeps its
+fields.
 
 ## Measured hashes
 
@@ -79,13 +85,17 @@ Admission compares all four, the configuration baseline, and every other
 [host-measured field](#enrollment) of `Installed` before it writes anything:
 release tag, image digests, maintenance and observer. A mismatch refuses with
 `drift` and spends no generation. So a host that a key rotation repair moved to
-a newer image cannot admit a deployment that would restore the wrong one. A
+a newer image cannot admit a deployment that would restore the wrong one. The
+enrolled `bundle_hash` must match too, because `abort_unchanged` could otherwise
+never prove an unchanged host. The enrolled policy and toolchain hashes need not
+match: a control upgrade changes them, and the next deployment records them. A
 commit that changes only tests or documentation changes no value. `prepare`
 repeats the comparison, because files can change after admission.
 
 Admission also copies `release.json` to `previous-release.json`. Its tags and
-digests must equal `journal.previous`. `restore-previous` receives those copied
-bytes, because `Installed` does not hold the image owner.
+digests must equal `journal.previous`; admission reads them from the copied
+bytes and refuses with `drift` otherwise. `restore-previous` receives those
+copied bytes, because `Installed` does not hold the image owner.
 
 A change to `install.sh` that alters no managed file is not detected, as today.
 The runbook reruns the installer whenever that script changes.
@@ -282,6 +292,28 @@ OperationView = {
   allowed_actions:RecoveryAction[]
 }
 ```
+
+The codes for cases that no other rule names:
+
+| Case                                                                                                         | Code                   |
+| ------------------------------------------------------------------------------------------------------------ | ---------------------- |
+| Confirmed hash is not the candidate's                                                                        | `invalid_request`      |
+| Request created in the future, unsynchronized clock, no armed session, release order, floor, marker, no host | `precondition`         |
+| Expired request                                                                                              | `stale`                |
+| Evidence older than 120 seconds                                                                              | `evidence_unavailable` |
+| `publication` does not fit the release, unknown workflow or environment, denied commit, run or digest        | `evidence_refused`     |
+| Active deploy, converge or reconcile unit, migrator session                                                  | `busy`                 |
+| A host operation holds the fence                                                                             | `owned`                |
+| Serving differs from `release.json`                                                                          | `drift`                |
+| `delivery` unreadable or contradictory, enrolled baseline missing, data not mounted                          | `unsafe_state`         |
+
+Sending an admitted request again returns its binding while it owns the fence. A
+repeated `pause` answers `stale`, because the first one advanced the revision.
+
+While the policy names no floor `F`, every release is legacy: `publication` must
+be null and GitHub requests refuse. Activation also needs the
+[applied check](#applied-configuration-check) to pass, because no other
+measurement proves that the units run.
 
 `operation` is non-null while there is a delivery owner with a readable journal.
 The laptop builds the `RecoveryRecord` from it. `migration_state` is null when
