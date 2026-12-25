@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-declare lib id operations_dir state envelope live_release flags_hash db_secret_id rotation_secrets rotation_flags_file rotation_release_file
+declare -g lib id operations_dir state envelope live_release flags_hash db_secret_id rotation_secrets rotation_flags_file rotation_release_file
 
 rotation_installed_supported() {
   local tag

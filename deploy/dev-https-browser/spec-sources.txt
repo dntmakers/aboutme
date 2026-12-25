@@ -30,6 +30,7 @@ totp-fixture.ts
 totp-production.spec.ts
 host-operations-production.spec.ts
 host-operations-channel.ts
+host-operations-guards.ts
 production.config.ts
 editor-fixtures.ts
 network-policy.ts

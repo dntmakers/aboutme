@@ -27,7 +27,7 @@ for loss in expired failed; do
   (
     fixture_copy "prepared-$loss"
     take_copy
-    request resume
+    request resume || fail "resume refused at line $LINENO"
     case $loss in
       expired)
         edit_saved '.challenge.expiresAt="2000-01-01T00:00:00Z"'
@@ -35,10 +35,10 @@ for loss in expired failed; do
         ;;
       failed) prove fail || fail 'failed witness proof refused' ;;
     esac
-    request resume
+    request resume || fail "resume refused at line $LINENO"
     [[ $(saved .rotation.step) == staged && $(saved .challenge.phase) == prepared && $(saved .proofReceipt) == null ]] || fail "$loss witness advanced"
-    request abort
-    request abort
+    request abort || fail "abort refused at line $LINENO"
+    request abort || fail "abort refused at line $LINENO"
     [[ $(saved .outcome) == aborted && $(<"$FIXTURE/etc/secrets/view-pass-key") == "$old_text" && $(fence_owner) == none ]] || fail 'abort before replacement'
   )
 done
@@ -63,7 +63,6 @@ replaced_after_boot() {
   [[ ! -e $FIXTURE/run/crowdsec-retention-failed ]] || return 1
   [[ ! -e $FIXTURE/records/key-change.json || ! -e $FIXTURE/units/aboutme-server ]] || return 1
   advance switched
-  fixture_retention
   replaced
 }
 crash_each replace resume_unit replaced_after_boot
@@ -81,7 +80,7 @@ echo 'view-pass replacement crash boundaries passed'
     [[ $(<"$FIXTURE/etc/secrets/view-pass-key") == "$new_text" && $(<"$FIXTURE/podman/view-pass-key") == "$new_text" && -e $FIXTURE/units/aboutme-server ]]
   }
   crash_each abort resume_unit forward_abort
-) || fail 'abort after replacement'
+)
 echo 'view-pass abort never restores the old key'
 
 request resume || fail 'replacement refused'
@@ -111,7 +110,7 @@ replaced || fail 'replacement incomplete'
     [[ ! -e $FIXTURE/etc/secrets/staging/$id && $(<"$FIXTURE/etc/secrets/view-pass-key") == "$new_text" ]]
   }
   crash_each closing closing_crash closed_once
-) || fail 'closing cases'
+)
 echo 'view-pass closing cases passed'
 for case in old-secret drifted-key; do
   (
@@ -131,7 +130,7 @@ done
 for loss in lost expired changed; do
   (
     fixture_copy "serving-$loss"
-    request resume
+    request resume || fail "resume refused at line $LINENO"
     [[ $(saved .challenge.phase) == serving ]] || fail 'no serving challenge'
     case $loss in
       expired)
@@ -140,7 +139,7 @@ for loss in lost expired changed; do
         ;;
       changed)
         prove fail || fail 'failed comparison refused'
-        request resume
+        request resume || fail "resume refused at line $LINENO"
         [[ $(saved .phase) == serving && $(saved .action.witnessVerified) == false ]] || fail 'failed comparison verified'
         ;;
     esac

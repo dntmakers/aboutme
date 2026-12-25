@@ -91,8 +91,16 @@ These rules settle points the contract above leaves open.
 - The wrapper never asks for a new challenge after a failed or expired one in
   the same phase. Only the person's `resume` or `verify` does, so no proof is
   repeated into a pass on its own.
-- The browser stops waiting after 45 minutes and then cleans up. The container
-  limit stays 60 minutes.
+- Phases stop at 45 minutes, including one in progress. Cleanup then has 30
+  minutes and retries while the site does not serve. The test limit is 80
+  minutes and the wrapper stops the container after 90.
+- Rotation `account.env` also sets
+  `ABOUTME_TEST_IDENTITY=disposable-proof-account`. The wrapper and the runner
+  refuse to start without it, so an ordinary account file cannot be used by
+  mistake.
+- Before enrolling, the browser requires the signed-in email to equal
+  `ABOUTME_TEST_EMAIL` and the account to own the slug. View-pass creates no
+  session and enrolls nothing, so it has no account check.
 - `--replacement-witness` sets `replacementWitness` in `request.json` and
   applies to TOTP only. It lets a new browser enroll after the switch. Without
   it, a `serving` or `retired` proof fails unless this browser enrolled before

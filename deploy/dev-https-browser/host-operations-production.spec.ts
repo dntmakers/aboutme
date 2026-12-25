@@ -25,6 +25,16 @@ import {
   expectStatus,
 } from './host-operations-channel';
 import {
+  CLEANUP_BUDGET_MS,
+  FACTOR_REMAINS,
+  matchesProofIdentity,
+  PHASE_BUDGET_MS,
+  PROOF_IDENTITY_FIELD,
+  PROOF_IDENTITY_VALUE,
+  retryUntil,
+  withDeadline,
+} from './host-operations-guards';
+import {
   codeForStep,
   stepAt,
   systemClock,
@@ -34,8 +44,7 @@ import {
 const PASS_COOKIE = '__Host-view-pass';
 const GATE_MARKER = 'id="public-gate"';
 const MAINTENANCE_MARKER = 'aboutme:maintenance';
-const PHASE_DEADLINE_MS = 45 * 60_000;
-const CLEANUP_SERVING_MS = 8 * 60_000;
+const CLEANUP_PAUSE_MS = 30_000;
 
 async function anonymousPage(context: BrowserContext): Promise<Page> {
   const page = await context.newPage();
@@ -159,9 +168,30 @@ async function factorState(
   return data;
 }
 
+async function requireProofAccount(page: Page, slug: string): Promise<void> {
+  const [expectedEmail] = await accountFields(['ABOUTME_TEST_EMAIL']);
+  const me = JSON.parse((await probe(page, '/api/v1/me')).body) as {
+    data?: { user?: { email?: string } };
+  };
+  const resumes = JSON.parse((await probe(page, '/api/v1/resumes')).body) as {
+    data?: ReadonlyArray<{ slug: string | null }>;
+  };
+  const matches = matchesProofIdentity({
+    signedInEmail: me.data?.user?.email,
+    expectedEmail,
+    ownedSlugs: (resumes.data ?? []).map((resume) => resume.slug),
+    slug,
+  });
+  if (!matches) {
+    await signOut(page);
+    throw new Error('the signed-in account is not the proof identity');
+  }
+}
+
 async function enrollTotp(
   browser: Browser,
   witness: TotpWitness,
+  slug: string,
 ): Promise<void> {
   const context = await newContext(browser);
   try {
@@ -170,6 +200,7 @@ async function enrollTotp(
       throw new Error('account already has a second factor');
     }
     await visit(page, '/app/settings/sessions');
+    await requireProofAccount(page, slug);
     if ((await factorState(page)).enrolled !== false) {
       throw new Error('account already has a second factor');
     }
@@ -219,7 +250,7 @@ async function proveTotp(
   phase: Exclude<Phase, 'maintenance' | 'finish'>,
 ): Promise<void> {
   if (phase === 'prepared') {
-    if (witness.secret === '') await enrollTotp(browser, witness);
+    if (witness.secret === '') await enrollTotp(browser, witness, request.slug);
     await proveTotpSignIn(browser, witness);
     witness.enrolledBeforeSwitch = true;
     return;
@@ -228,7 +259,7 @@ async function proveTotp(
   if (!witness.enrolledBeforeSwitch) {
     if (!request.replacementWitness)
       throw new Error('no factor from before the switch');
-    if (witness.secret === '') await enrollTotp(browser, witness);
+    if (witness.secret === '') await enrollTotp(browser, witness, request.slug);
   }
   await proveTotpSignIn(browser, witness);
 }
@@ -240,12 +271,8 @@ async function removeTotp(
   if (witness.secret === '') return;
   const context = await newContext(browser);
   try {
-    await expect
-      .poll(
-        async () => (await context.request.get(`${ORIGIN}/readyz`)).status(),
-        { intervals: [10_000], timeout: CLEANUP_SERVING_MS },
-      )
-      .toBe(200);
+    if ((await context.request.get(`${ORIGIN}/readyz`)).status() !== 200)
+      throw new Error('the site is not serving');
     const page = await context.newPage();
     const status = await passwordSignIn(page);
     if (status === 204) return;
@@ -505,43 +532,61 @@ test('proves a key rotation from outside the host', async ({ browser }) => {
   };
   const passWitness: PassWitness = { providerCookies: [] };
   const seen = new Set<string>();
-  const deadline = Date.now() + PHASE_DEADLINE_MS;
+  const deadline = Date.now() + PHASE_BUDGET_MS;
+  const [marker] = await accountFields([PROOF_IDENTITY_FIELD]);
+  if (marker !== PROOF_IDENTITY_VALUE)
+    throw new Error(
+      'the account file does not mark a disposable proof identity',
+    );
   const failures: string[] = [];
   let finish: Challenge | null = null;
-
-  for (;;) {
-    const challenge = await nextChallenge(request, seen, deadline);
-    if (challenge === null) {
-      failures.push('deadline');
-      break;
-    }
-    const { phase } = challenge;
-    if (phase === 'finish') {
-      finish = challenge;
-      break;
-    }
-    stage(`phase-${phase}`);
-    try {
-      if (phase === 'maintenance') await proveMaintenance(browser);
-      else if (totp) await proveTotp(browser, request, totpWitness, phase);
-      else await proveViewPass(browser, request.slug, passWitness, phase);
-      await reply(challenge, 'pass');
-    } catch {
-      stage(`fail-at-${phase}`);
-      failures.push(phase);
-      await reply(challenge, 'fail');
-    }
-  }
-
-  stage('cleanup');
   let cleaned = true;
+
   try {
-    if (totp) await removeTotp(browser, totpWitness);
+    for (;;) {
+      const challenge = await nextChallenge(request, seen, deadline);
+      if (challenge === null) {
+        failures.push('deadline');
+        break;
+      }
+      const { phase } = challenge;
+      if (phase === 'finish') {
+        finish = challenge;
+        break;
+      }
+      stage(`phase-${phase}`);
+      try {
+        await withDeadline(
+          phase === 'maintenance'
+            ? proveMaintenance(browser)
+            : totp
+              ? proveTotp(browser, request, totpWitness, phase)
+              : proveViewPass(browser, request.slug, passWitness, phase),
+          deadline,
+        );
+        await reply(challenge, 'pass');
+      } catch {
+        stage(`fail-at-${phase}`);
+        failures.push(phase);
+        await reply(challenge, 'fail');
+      }
+    }
   } catch {
-    cleaned = false;
-    stage('fail-at-cleanup');
-    failures.push('cleanup');
+    stage('fail-at-channel');
+    failures.push('channel');
+  } finally {
+    stage('cleanup');
+    if (totp) {
+      const end = Date.now() + CLEANUP_BUDGET_MS;
+      cleaned = await retryUntil(
+        () => withDeadline(removeTotp(browser, totpWitness), end),
+        end,
+        CLEANUP_PAUSE_MS,
+      );
+    }
+    if (!cleaned) stage('fail-factor-remains');
   }
   if (finish !== null) await reply(finish, cleaned ? 'pass' : 'fail');
+  if (!cleaned) throw new Error(FACTOR_REMAINS);
   if (failures.length > 0) throw new Error('rotation proof did not pass');
 });

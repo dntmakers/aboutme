@@ -451,6 +451,9 @@ inside_container() {
           "${bounded_stages[${#bounded_stages[@]} - 1]}" >&2
       fi
     fi
+    if grep -qxF "${mode}-stage:fail-factor-remains" "$log_file"; then
+      printf 'dev-https-browser: the temporary factor remains on the proof account; follow the recovery steps in docs/runbooks/key-rotation-proofs.md\n' >&2
+    fi
     fail "$proof_name proof failed; volatile browser output was withheld"
   fi
 
@@ -595,6 +598,10 @@ host_run() {
         fail 'Caddy root mode must be 0600'
       validate_mode_input_files "$mode" "$input" "$uid"
     fi
+  fi
+  if mode_is_hostops "$mode"; then
+    grep -Fxq 'ABOUTME_TEST_IDENTITY=disposable-proof-account' "$input/account.env" ||
+      fail 'the account file does not mark a disposable proof identity'
   fi
   evidence_entries=$(browser_has_entry "$evidence")
   [ -z "$evidence_entries" ] || fail 'evidence output must start empty'

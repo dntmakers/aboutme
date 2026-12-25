@@ -60,7 +60,7 @@ done
   fixture_copy plan-stale
   echo 1 >"$FIXTURE/crash"
   echo request >"$FIXTURE/crash-side"
-  FIXTURE_UNIT=request setsid --wait bash "$FIXTURE/lib/operation-run.sh" request <<<'{"verb":"plan","kind":"totp-rotate"}' >/dev/null 2>&1 || true
+  FIXTURE_UNIT=request new-session bash "$FIXTURE/lib/operation-run.sh" request <<<'{"verb":"plan","kind":"totp-rotate"}' >/dev/null 2>&1 || true
   rm "$FIXTURE/crash" "$FIXTURE/crash-side"
   id=$(only_record) stale=$id
   [[ $(saved .phase) == planning ]] || fail 'interrupted plan request state'
@@ -130,7 +130,7 @@ done
     [[ $(saved .rotation.step) == staged && $(fence_owner) == "$id" ]]
   }
   crash_each apply apply_crash accepted_owned
-) || fail 'apply request crash loop'
+)
 echo 'TOTP plan and confirmation passed'
 
 (
@@ -147,7 +147,7 @@ echo 'TOTP plan and confirmation passed'
     [[ $(export_copy | sha256sum | cut -d' ' -f1) == "$(saved .recoveryCopy.sha256)" ]]
   }
   crash_each stage apply_plan staged_same
-) || fail 'staging crash loop'
+)
 echo 'TOTP staging crash boundaries passed'
 
 (
@@ -168,12 +168,13 @@ for drift in flags release secret; do
   (
     fixture_copy "abort-$drift"
     confirm apply "$confirmation" || fail 'apply refused'
+    take_copy
     case $drift in
       flags) echo 'MCP_ENABLED=true' >>"$FIXTURE/etc/flags.env" ;;
       release) install_release v0.10.10 10010 b ;;
       secret) echo secret99 >"$FIXTURE/podman/db-app-password.id" ;;
     esac
-    if request resume; then [[ $(saved .rotation.step) == staged ]] || fail "resume accepted drift: $drift"; fi
+    if request resume; then fail "resume accepted drift: $drift"; fi
     abort_closed || fail "drift blocked an abort before active writes: $drift"
   )
 done
@@ -233,7 +234,7 @@ if prove fail; then fail 'contradictory proof accepted'; fi
   }
   crash_each quiesce resume_unit quiesced
   : >"$FIXTURE/order"
-  request resume
+  request resume || fail 'quiescence refused'
   [[ $(grep -xE 'drain|workload' "$FIXTURE/order" | head -n2 | tr '\n' ' ') == 'drain workload ' ]] || fail 'jobs drained after the workload lock'
   ! grep -q nested "$FIXTURE/order" || fail 'nested lock'
   # shellcheck disable=SC2329
@@ -256,18 +257,18 @@ if prove fail; then fail 'contradictory proof accepted'; fi
   [[ $(saved .outcome) == aborted && -e $FIXTURE/units/aboutme-server && -e $FIXTURE/units/timers && ! -e $FIXTURE/units/aboutme-maintenance ]] ||
     fail 'abort did not restore serving'
   [[ $(<"$FIXTURE/etc/secrets/totp-key-a") == "$old_text" ]] || fail 'abort changed the active key'
-) || fail 'quiesce boundaries'
+)
 (
   fixture_copy backend-alive
   echo 1 >"$FIXTURE/backends"
-  request resume
+  request resume || fail 'resume with a live backend refused'
   [[ $(saved .rotation.step) == quiescing && $(fence_owner) == "$id" ]] || fail 'live backend proved quiescence'
 )
 advance quiesced
 (
   fixture_copy maintenance-reboot
   ready_proof maintenance
-  rm "$FIXTURE/units/aboutme-maintenance"
+  rm "$FIXTURE/units/aboutme-maintenance" || fail 'maintenance was not running before the reboot'
   edit_saved '.rotation.proofs.maintenance=false | .challenge=null | .proofReceipt=null'
   for unit in aboutme-web aboutme-server aboutme-caddy; do cat "$FIXTURE/release.json" >"$FIXTURE/units/$unit"; done
   request resume || fail 'reboot before the switch refused'
@@ -282,7 +283,7 @@ advance quiesced
   request resume || fail 'reboot at the switch refused'
   [[ $(saved .rotation.step):$(saved .rotation.proofs.maintenance):$(saved .rotation.activeWrites) == quiesced:false:false ]] || fail 'old maintenance proof reused after serving'
   [[ ! -e $FIXTURE/records/key-change.json && ! -e $FIXTURE/units/aboutme-server && $(derived_id totp-key-b) == "$retired" ]] || fail 'keys changed without a new proof'
-  request resume
+  request resume || fail 'resume after a second quiescence refused'
   [[ $(saved .challenge.phase) == maintenance ]] || fail 'no new maintenance challenge'
 )
 echo 'TOTP quiescence passed'
@@ -309,14 +310,17 @@ echo 'TOTP switch crash boundaries passed'
   fixture_copy marker-origin
   touch "$FIXTURE/broken-image"
   jq -r .server_image "$FIXTURE/release.json" >"$FIXTURE/broken-image"
-  request resume
+  request resume || fail "resume refused at line $LINENO"
   [[ $(saved .rotation.step) == starting && ! -e $FIXTURE/units/aboutme-server && $(fence_owner) == "$id" ]] || fail 'failed start released maintenance'
   rm "$FIXTURE/broken-image"
   jq -c '{requestId,release,stage:"switching"}' "$FIXTURE/records/$id/state.json" >"$FIXTURE/marker"
   for event in retention boot; do
     (
       fixture_copy "marker-$event"
+      cat "$FIXTURE/marker" >"$FIXTURE/records/key-change.json"
       "fixture_$event"
+      [[ -e $FIXTURE/records/key-change.json ]] || fail "$event ran without the marker"
+      [[ $event != retention || -e $FIXTURE/units/aboutme-maintenance ]] || fail 'retention under the marker stopped maintenance'
       [[ ! -e $FIXTURE/run/crowdsec-retention-failed && ! -e $FIXTURE/units/aboutme-server && ! -e $FIXTURE/units/aboutme-caddy ]] || fail "$event under the marker"
       request resume || fail "resume refused after $event under the marker"
       switched || fail "$event under the marker blocked recovery"
@@ -342,7 +346,7 @@ echo 'TOTP switch crash boundaries passed'
       fi
     )
   done
-) || fail 'marker cases'
+)
 echo 'TOTP marker cases passed'
 
 request resume || fail 'switch refused'
@@ -355,23 +359,23 @@ switched || fail 'switch incomplete'
   if request retire; then fail 'retired with rows off the active key'; fi
   touch "$FIXTURE/status-broken"
   echo '0 0' >"$FIXTURE/off-active-after"
-  request resume
+  request resume || fail "resume refused at line $LINENO"
   [[ $(saved .rotation.step):$(saved .action.credentialsOffActive) == reencrypting:null ]] || fail 'failed status proved zero'
   rm "$FIXTURE/status-broken"
   jq -cn '{job:"totp-key-reencrypt",success:false,result:{CredentialsReencrypted:0,EnrollmentsReencrypted:0,EnrollmentsExpiredDeleted:0,
     CredentialsOffActiveKey:1,EnrollmentsOffActiveKey:0,Batches:1,DurationMilliseconds:1,LimitReached:false,
     DecryptFailures:[{Kind:"credential",ID:"018f5b6a-9a3e-7c21-8b1e-000000000030"}]}}' >"$FIXTURE/reencrypt-output"
   echo 1 >"$FIXTURE/reencrypt-rc"
-  request resume
+  request resume || fail "resume refused at line $LINENO"
   [[ $(saved .rotation.failureCount) == 1 && $(saved .rotation.step) == reencrypting && $(derived_id totp-key-a) == "$old_key" ]] || fail 'decrypt failure lost evidence or a key'
   echo 0 >"$FIXTURE/reencrypt-rc"
-  request resume
+  request resume || fail "resume refused at line $LINENO"
   [[ $(saved .rotation.step) == reencrypting ]] || fail 'success flag and exit disagreement accepted'
   head -c 2200000 /dev/zero | tr '\0' ' ' >"$FIXTURE/reencrypt-output"
-  request resume
+  request resume || fail "resume refused at line $LINENO"
   [[ $(saved .rotation.step) == reencrypting && ! -e $FIXTURE/run/operation-$id ]] || fail 'oversized re-encryption output accepted or kept'
   rm "$FIXTURE/reencrypt-output"
-  request resume
+  request resume || fail "resume refused at line $LINENO"
   [[ $(saved .rotation.step) == waiting && $(saved .rotation.zeroFirst) == true ]] || fail 'next pass did not finish'
 )
 echo 'TOTP partial batches passed'
@@ -380,23 +384,23 @@ advance waiting
 [[ $(saved .rotation.zeroFirst):$(saved .rotation.zeroSecond) == true:false ]] || fail 'first zero snapshot'
 ready_proof serving
 if request retire; then fail 'retired before the second snapshot'; fi
-request resume
+request resume || fail "resume refused at line $LINENO"
 [[ $(saved .rotation.zeroSecond) == false ]] || fail 'second snapshot ignored the wait'
 (
   fixture_copy regress
   echo 1600 >"$FIXTURE/monotonic"
   echo '0 1' >"$FIXTURE/off-active"
-  request resume
+  request resume || fail "resume refused at line $LINENO"
   [[ $(saved .rotation.step):$(saved .rotation.zeroFirst):$(saved .rotation.proofs.serving) == reencrypting:false:false ]] || fail 'later row kept zero evidence'
 )
 (
   fixture_copy reboot
   echo 018f5b6a-9a3e-7c21-8b1e-000000000002 >"$FIXTURE/boot"
   echo 9000 >"$FIXTURE/monotonic"
-  request resume
+  request resume || fail "resume refused at line $LINENO"
   [[ $(saved .rotation.zeroSecond) == false ]] || fail 'reboot kept the old wait'
   echo 9700 >"$FIXTURE/monotonic"
-  request resume
+  request resume || fail "resume refused at line $LINENO"
   [[ $(saved .rotation.zeroSecond) == true ]] || fail 'reboot wait never finished'
 )
 echo 'TOTP zero snapshots passed'
@@ -489,8 +493,8 @@ for purpose in switch retire; do
   fresh
   archive unpack "$work/restore" <"$work/$purpose.tar" || fail "$purpose archive refused"
   [[ ! -e $work/restore/keys/view && $(jq -r '.viewKeys[].restoreState' "$work/restore/manifest.json" | sort -u) == retired ]] || fail 'restore kept a view key'
-  [[ $(printf '%s\n%s\n%s\n' "$old_key" "$staged" "$old_key" | archive ring "$work/restore") == \
-    "{\"active\":{\"slot\":\"b\",\"keyId\":\"$staged\"},\"previous\":{\"slot\":\"a\",\"keyId\":\"$old_key\"}}" ]] || fail "$purpose ring selection"
+  [[ $(printf '%s\n%s\n%s\n' "$old_key" "$staged" "$old_key" | archive ring "$work/restore" | jq -cS .) == \
+    "{\"active\":{\"keyId\":\"$staged\",\"slot\":\"b\"},\"previous\":{\"keyId\":\"$old_key\",\"slot\":\"a\"}}" ]] || fail "$purpose ring selection"
   [[ $(archive ring "$work/restore" </dev/null | jq -r .active.keyId) == "$staged" ]] || fail 'empty inventory ring'
   if printf '%s\n' "$retired" | archive ring "$work/restore"; then fail 'historical key guessed into the ring'; fi
   if printf '%s\n%s\n%s\n' "$old_key" "$staged" "$retired" | archive ring "$work/restore"; then fail 'three row keys accepted'; fi
@@ -552,7 +556,7 @@ staged=$(saved .action.stagedKeyId) old_key=$(saved .action.activeKeyId)
 advance quiesced
 ready_proof maintenance
 jq -r .server_image "$FIXTURE/release.json" >"$FIXTURE/broken-image"
-request resume
+request resume || fail "resume refused at line $LINENO"
 [[ $(saved .rotation.step) == starting ]] || fail 'the image started'
 bundle=$FIXTURE/bundle
 fixture_scripts "$here/host" "$bundle"
@@ -561,7 +565,7 @@ printf 'exit 1\n' >"$FIXTURE/lib/operation-run.sh"
 release_doc v0.10.10 10010 b >"$FIXTURE/new-release.json"
 (cd "$bundle" && sha256sum operation-*.sh) | jq -R 'split("  ")|{name:.[1],sha256:.[0]}' | jq -cs --slurpfile release "$FIXTURE/new-release.json" \
   '{files:.,reason:"image does not start",release:$release[0]}' >"$FIXTURE/repair.json"
-repair() { FIXTURE_UNIT=$1 setsid --wait bash "$FIXTURE/bundle/operation-repair.sh" apply "$id" "$FIXTURE/bundle" <"$FIXTURE/repair.json" >"$FIXTURE/reply" 2>"$FIXTURE/error"; }
+repair() { FIXTURE_UNIT=$1 new-session bash "$FIXTURE/bundle/operation-repair.sh" apply "$id" "$FIXTURE/bundle" <"$FIXTURE/repair.json" >"$FIXTURE/reply" 2>"$FIXTURE/error"; }
 cp "$FIXTURE/repair.json" "$FIXTURE/good-repair.json"
 for wrong in '.files[0].sha256=("0"*64)' '.files[0].name="install.sh"' '.files=.files[1:]' '.release.release_number=1' '.reason="$(id)"' '.extra=1' \
   '.release.release_tag="v0.10.8" | .release.release_number=10008'; do
@@ -582,7 +586,9 @@ if bash "$FIXTURE/bundle/operation-repair.sh" locked "$id" "$FIXTURE/bundle" <"$
 )
 (
   fixture_copy repair-boot
+  jq -c '{requestId,release,stage:"starting"}' "$FIXTURE/records/$id/state.json" >"$FIXTURE/records/key-change.json"
   fixture_boot
+  [[ ! -e $FIXTURE/units/aboutme-server ]] || fail 'reboot before repair served'
   [[ ! -e $FIXTURE/run/crowdsec-retention-failed ]] || fail 'reboot before repair denied the edge'
   repair '' || fail "repair refused after a reboot: $(<"$FIXTURE/error")"
   [[ $(saved .rotation.repair.stage) == bound && -e $FIXTURE/units/aboutme-maintenance ]] || fail 'repair after a reboot'
@@ -610,7 +616,7 @@ advance waiting
 [[ $(derived_id totp-key-b) == "$staged" && $(derived_id totp-key-a) == "$old_key" ]] || fail 'repair changed the target ring'
 [[ $(jq -r .release_tag "$FIXTURE/release.json") == v0.10.10 && $(saved .rotation.zeroSecond) == false ]] || fail 'repair kept the old image or wait'
 ready_proof serving
-request resume
+request resume || fail "resume refused at line $LINENO"
 bash "$FIXTURE/lib/operation-repair.sh" verify "$id" >/dev/null || fail 'repair verification refused'
 [[ $(saved .rotation.repair.stage):$(saved .phase) == verified:waiting ]] || fail 'repair completed the rotation'
 advance closed

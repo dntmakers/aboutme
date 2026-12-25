@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-declare lib id operations_dir state command_rc command_output
+declare -g lib id operations_dir state command_rc command_output
 rotation_secrets=/etc/aboutme/secrets
 rotation_flags_file=/etc/aboutme/flags.env
 rotation_config=/etc/aboutme/operations.json

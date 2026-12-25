@@ -95,6 +95,43 @@ for (const found of [workspace, harness]) {
   }
 }
 NODE
+node --input-type=module - "$SOURCE" <<'NODE' || fail 'rotation proof guards drifted'
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { stripTypeScriptTypes } from 'node:module';
+
+const source = process.argv[2];
+const read = (name) => readFileSync(`${source}/${name}`, 'utf8');
+const guards = await import(`data:text/javascript,${encodeURIComponent(stripTypeScriptTypes(read('host-operations-guards.ts')))}`);
+
+const identity = { signedInEmail: 'proof@example.test', expectedEmail: 'proof@example.test', ownedSlugs: ['proof-slug'], slug: 'proof-slug' };
+assert.equal(guards.matchesProofIdentity(identity), true);
+assert.equal(guards.matchesProofIdentity({ ...identity, signedInEmail: 'owner@example.test' }), false);
+assert.equal(guards.matchesProofIdentity({ ...identity, ownedSlugs: ['other-slug'] }), false);
+assert.equal(guards.matchesProofIdentity({ ...identity, signedInEmail: undefined, expectedEmail: undefined }), false);
+
+let now = 0;
+const clock = { now: () => now, sleep: async (ms) => { now += ms; } };
+let attempts = 0;
+assert.equal(await guards.retryUntil(async () => { if (++attempts < 4) throw new Error('maintenance'); }, 100, 10, clock), true);
+assert.equal(attempts, 4);
+now = 0;
+attempts = 0;
+assert.equal(await guards.retryUntil(async () => { attempts += 1; throw new Error('maintenance'); }, 100, 10, clock), false);
+assert.equal(attempts, 10);
+await assert.rejects(guards.withDeadline(new Promise(() => {}), Date.now() + 20), /deadline/);
+await assert.rejects(guards.withDeadline(Promise.reject(new Error('inner')), Date.now() + 5_000), /inner/);
+
+assert.ok(guards.TEST_TIMEOUT_MS >= guards.PHASE_BUDGET_MS + guards.CLEANUP_BUDGET_MS + 5 * 60_000);
+const wrapper = readFileSync(`${source}/../../scripts/host-operations-proof.sh`, 'utf8');
+const browserLimit = Number(/--timeout (\d+) -- "\$root\/deploy\/dev-https-browser\/run\.sh"/.exec(wrapper)?.[1]);
+assert.ok(browserLimit * 1000 > guards.TEST_TIMEOUT_MS, 'the wrapper stops the browser before cleanup ends');
+
+const spec = read('host-operations-production.spec.ts');
+assert.ok(spec.indexOf('matchesProofIdentity(') < spec.indexOf("getByTestId('totp-setup-start')"), 'identity is checked after enrollment starts');
+assert.ok(spec.includes('retryUntil(') && spec.includes('FACTOR_REMAINS'));
+NODE
+
 node --input-type=module - "$SOURCE" <<'NODE' || fail 'publish console diagnostic drifted'
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -880,6 +917,16 @@ install -d -m 0700 "$HOSTOPS_INPUT"
 printf 'synthetic=1\n' >"$HOSTOPS_INPUT/account.env"
 printf '{}\n' >"$HOSTOPS_INPUT/request.json"
 chmod 0600 "$HOSTOPS_INPUT"/*
+install -d -m 0700 "$WORK/unmarked-evidence" "$WORK/unmarked-control" "$WORK/unmarked-reply"
+: >"$CALL_LOG"
+if output=$(FAKE_INSPECT_MODE=good "$CONTEXT/run.sh" "$IMAGE_ID" "$HOSTOPS_INPUT" "$SPEC_INPUT" \
+  "$WORK/unmarked-evidence" hostops-prod-totp "$WORK/unmarked-control" "$WORK/unmarked-reply" 2>&1); then
+  fail 'an account without the proof identity marker was accepted'
+fi
+grep -Fq 'the account file does not mark a disposable proof identity' <<<"$output" ||
+  fail 'unmarked account returned the wrong diagnostic'
+[ ! -s "$CALL_LOG" ] || fail 'unmarked account reached Podman'
+printf 'ABOUTME_TEST_IDENTITY=disposable-proof-account\n' >>"$HOSTOPS_INPUT/account.env"
 for mode in hostops-prod-totp hostops-prod-view-pass; do
   install -d -m 0700 "$WORK/$mode-evidence" "$WORK/$mode-control" "$WORK/$mode-reply"
   : >"$CALL_LOG"

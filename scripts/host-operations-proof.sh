@@ -54,7 +54,7 @@ finish_browser() {
   [[ -n $browser ]] && kill -0 "$browser" 2>/dev/null || return 0
   nonce=$(head -c32 /dev/urandom | basenc --base64url | tr -d '=\n')
   post_challenge finish "$nonce"
-  stop_at=$((SECONDS + 660))
+  stop_at=$((SECONDS + 1980))
   while kill -0 "$browser" 2>/dev/null && ((SECONDS < stop_at)); do
     if result=$(read_reply); then
       say "cleanup $result"
@@ -136,6 +136,8 @@ rotation_proof() {
     stop 'the production input directory is missing or not mode 0700'
   [[ -f $input/account.env && ! -L $input/account.env && $(stat -c '%u:%a' "$input/account.env") == "$(id -u):600" ]] ||
     stop 'account.env is missing or not mode 0600'
+  grep -Fxq 'ABOUTME_TEST_IDENTITY=disposable-proof-account' "$input/account.env" ||
+    stop 'account.env does not mark a disposable proof identity'
   local pidfile pid record
   for pidfile in "$root"/.dev/*.pid "$root"/.dev/native-https/run/*.pid; do
     [[ -f $pidfile && ! -L $pidfile ]] || continue
@@ -180,7 +182,7 @@ rotation_proof() {
   image=$(<"$iidfile")
   [[ $image =~ ^sha256:[0-9a-f]{64}$ ]] || stop 'browser image build returned a malformed ID'
 
-  bash "$root/scripts/run-owned.sh" --timeout 3600 -- "$root/deploy/dev-https-browser/run.sh" \
+  bash "$root/scripts/run-owned.sh" --timeout 5400 -- "$root/deploy/dev-https-browser/run.sh" \
     "$image" "$input" "$run/spec" "$run/evidence" "$mode" "$run/control" "$run/reply" &
   browser=$!
   drive_browser
@@ -210,7 +212,7 @@ if (($# > 1)); then
     lock=${ABOUTME_LOCAL_CHECK_LOCK_PATH:-$(local_check_lock_path "$root")}
     exec python3 "$root/scripts/lib/local-check.py" "$lock" 0 \
       env ABOUTME_HOSTOPS_PROOF_CAPPED=1 bash "$root/scripts/run-owned.sh" \
-      --timeout 4500 -- bash "$root/scripts/host-operations-proof.sh" "$@"
+      --timeout 6600 -- bash "$root/scripts/host-operations-proof.sh" "$@"
   fi
   # shellcheck source=deploy/vn/host/operation-state.sh
   source "$root/deploy/vn/host/operation-state.sh"

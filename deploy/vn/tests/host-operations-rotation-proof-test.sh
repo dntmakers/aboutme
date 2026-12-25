@@ -74,7 +74,7 @@ chmod +x "$work/bin/podman" "$work/bin/ssh"
 reset() {
   rm -rf "$client/.dev" "$work"/{verbs,mode,request.json,phases,builds,receipts}
   install -d -m 0700 "$client/.dev" "$client/.dev/host-operations" "$input"
-  printf 'synthetic=1\n' >"$input/account.env"
+  printf 'synthetic=1\nABOUTME_TEST_IDENTITY=disposable-proof-account\n' >"$input/account.env"
   chmod 0600 "$input/account.env"
   jq -cn --arg id "$id" --arg kind "$1" --arg tag "$2" --arg digest "$digest" '{requestId:$id,kind:$kind,phase:"prepared",
     outcome:"pending",release:{release_tag:$tag,server_image:("ghcr.io/dannyota/aboutme-server@"+$digest)},challenge:null}' >"$work/state.json"
@@ -114,6 +114,12 @@ reset view-pass-rotate v0.10.9
 proof "$id" valid-slug --replacement-witness && fail 'view-pass replacement witness accepted'
 reset account-delete v0.10.9
 proof "$id" valid-slug && fail 'deletion request accepted as a rotation'
+for marker in '' 'ABOUTME_TEST_IDENTITY=owner' '#ABOUTME_TEST_IDENTITY=disposable-proof-account'; do
+  reset totp-rotate v0.10.9
+  printf 'synthetic=1\n%s\n' "$marker" >"$input/account.env"
+  proof "$id" valid-slug && fail "unmarked account accepted: $marker"
+  [[ ! -e $work/verbs && ! -e $work/builds ]] || fail 'unmarked account reached the host'
+done
 reset totp-rotate v0.10.9
 chmod 0644 "$input/account.env"
 proof "$id" valid-slug && fail 'readable account file accepted'

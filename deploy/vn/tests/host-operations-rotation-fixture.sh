@@ -87,10 +87,23 @@ base64
 STUB
   cat >"$bin/runuser" <<'STUB'
 #!/usr/bin/env bash
-cat >/dev/null
-cat "$FIXTURE/backends"
+case $(cat) in
+  *"usename = 'aboutme_app'"*) cat "$FIXTURE/backends" ;;
+  *"application_name = :'app'"* | *"length(:'prefix')) = :'prefix'"*) echo 0 ;;
+  *) exit 1 ;;
+esac
 STUB
   printf '#!/usr/bin/env bash\nexit 0\n' >"$bin/mountpoint"
+  cat >"$bin/new-session" <<'STUB'
+#!/usr/bin/env python3
+import os, sys
+pid = os.fork()
+if pid == 0:
+    os.setsid()
+    os.execvp(sys.argv[1], sys.argv[1:])
+code = os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
+sys.exit(code if code >= 0 else 128 - code)
+STUB
   cat >"$bin/systemctl" <<'STUB'
 #!/usr/bin/env bash
 printf 'systemctl %s\n' "$*" >>"$FIXTURE/argv"
@@ -113,7 +126,7 @@ esac
 STUB
   cat >"$bin/unit-run" <<'STUB'
 #!/usr/bin/env bash
-FIXTURE_UNIT=1 setsid --wait bash "$FIXTURE/lib/operation-run.sh" run "${1#*@}" 2>>"$FIXTURE/unit-errors"
+FIXTURE_UNIT=1 new-session bash "$FIXTURE/lib/operation-run.sh" run "${1#*@}" 2>>"$FIXTURE/unit-errors"
 printf '%s\n' "$?" >"$FIXTURE/unit-rc"
 rm -f "$FIXTURE/units/$1"
 STUB
@@ -394,7 +407,7 @@ request_crash() {
   local body
   body=$(jq -cn --arg verb "$1" --arg id "$id" --arg text "${2:-}" '{verb:$verb,requestId:$id}+(if $text=="" then {} else {confirmation:$text} end)')
   echo request >"$FIXTURE/crash-side"
-  FIXTURE_UNIT=request setsid --wait bash "$FIXTURE/lib/operation-run.sh" request <<<"$body" >"$FIXTURE/reply" 2>"$FIXTURE/error" || true
+  FIXTURE_UNIT=request new-session bash "$FIXTURE/lib/operation-run.sh" request <<<"$body" >"$FIXTURE/reply" 2>"$FIXTURE/error" || true
   wait_unit
   rm "$FIXTURE/crash-side"
 }

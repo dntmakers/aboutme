@@ -12,6 +12,9 @@ Open items that outlived their shipped plans. One line each, with the evidence t
 
 - The lock wrapper's run-owned check gives `ps -axo …` 2 s; at load 14 on the Ubuntu host it stalled past that once and `make web-lint` exited 126 before lint ran. Raise the bound or retry once, and report the stall as a wrapper error rather than a check failure.
 - `scripts/test/totp-production-proof-test.sh` fails on the Mac at the `file-owner` tamper case ("runner accepted staged source tampering") on unchanged `main`; hosted Linux CI passes it. Make the owner stub portable or skip that case off Linux, so `make operational-test-fast` completes on the Mac.
+- No run has shown that a real Podman secret replacement reaches the recreated server container during a [key rotation](../runbooks/key-rotation-proofs.md#before-the-first-production-rotation); the static tests stub Podman. Blocked by a non-production host with the pinned Podman and systemd.
+- No run has rebooted a host in each key-rotation stage and checked the fence, the key-change marker and the served units afterwards; the static tests simulate the [reboot](../runbooks/key-rotation-proofs.md#before-the-first-production-rotation). Blocked by the same non-production host.
+- The provider sign-in steps of the view-pass [browser proof](../runbooks/key-rotation-proofs.md#before-the-first-production-rotation) have never run against the real Google or LinkedIn pages. Blocked by a named fictional account at one of those providers.
 
 ## Acceptance evidence gaps
 

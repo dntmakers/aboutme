@@ -1,4 +1,5 @@
 import { defineConfig } from '@playwright/test';
+import { TEST_TIMEOUT_MS } from './host-operations-guards';
 
 process.env.PLAYWRIGHT_NO_COPY_PROMPT = '1';
 
@@ -36,7 +37,7 @@ export default defineConfig({
   testMatch: [hostOperations
     ? 'host-operations-production.spec.ts'
     : 'totp-production.spec.ts'],
-  timeout: hostOperations ? 3_480_000 : 900_000,
+  timeout: hostOperations ? TEST_TIMEOUT_MS : 900_000,
   updateSnapshots: 'none',
   use: {
     acceptDownloads: false,

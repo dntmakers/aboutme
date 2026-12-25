@@ -27,12 +27,16 @@ All of these are open:
   lose every factor and recovery code, and no operator reset exists. For TOTP it
   has a password and no second factor. For view-pass it is a Google or LinkedIn
   account.
+- For TOTP the account owns the published resume below. The browser checks this
+  before it enrolls a factor.
 - A published resume. For view-pass it has sign-in-to-view, a photo and PDF
   download enabled.
 - `.dev/host-operations/production-input/`, mode 0700, holding only
   `account.env`, mode 0600. For TOTP it sets `ABOUTME_TEST_EMAIL` and
   `ABOUTME_TEST_PASSWORD`. For view-pass it sets `PROVIDER` (`google` or
-  `linkedin`), `PROVIDER_USERNAME` and `PROVIDER_PASSWORD`.
+  `linkedin`), `PROVIDER_USERNAME` and `PROVIDER_PASSWORD`. Both also set
+  `ABOUTME_TEST_IDENTITY=disposable-proof-account`, which states that losing the
+  account is acceptable. The script refuses to start without that exact line.
 - A clean, current `main`, `DEPLOY_HOST`, `ABOUTME_INFRA_DIR`, no local
   development stack, and Cloudflare WARP off.
 
@@ -44,8 +48,8 @@ first run. Users see 503 in each maintenance window.
 1. `operations.sh plan totp-rotate` or `plan view-pass-rotate`.
 2. `operations.sh apply <id> --confirm <text from the plan>`.
 3. In a second terminal, run `bash scripts/host-operations-proof.sh <id> <slug>`
-   and leave it running. The browser lasts 45 minutes, including the ten-minute
-   wait.
+   and leave it running. Finish the steps within 45 minutes, including the
+   ten-minute wait. Cleanup has a further 30 minutes.
 4. `resume`. The script reports `prepared pass`. TOTP enrolls a temporary factor
    and signs in with it. View-pass keeps one pass in memory.
 5. `resume` until `status` shows `maintenance`, then `resume` once more for the
@@ -64,9 +68,27 @@ first run. Users see 503 in each maintenance window.
 - A `fail` or an expired challenge changes nothing. Read the cause before you
   run `resume` for a new challenge.
 - Do not interrupt the script during maintenance. Cleanup needs the site.
-- `cleanup fail` leaves the temporary factor on the fictional account. Remove it
-  with a passkey or recovery code if one exists; an operator cannot.
+- `cleanup fail`, or a message that the temporary factor remains, means the
+  browser could not remove it. Follow
+  [Recover a proof account](#recover-a-proof-account).
 - If the browser is gone, start the script again. TOTP after the switch needs
   `--replacement-witness` and another factorless fictional account or a removed
   factor; that proves sign-in under the new ring, not an old factor. View-pass
   cannot recover its old pass: `abort` closes the request `unverified`.
+
+## Recover a proof account
+
+The browser keeps the authenticator seed only in memory and discards the
+recovery codes. While it still runs, bring the site back to serving with
+`resume`: cleanup retries for 30 minutes.
+
+After the browser is gone, nobody can remove the factor or sign in to the
+account.
+
+1. Do not use the account again. Finish or abort the open rotation.
+2. Delete it with [host account deletion](account-delete.md#when-to-use-it),
+   which allows this use, with `account-delete show <slug>`. Check that the
+   shown account is the proof account and that the slug list holds only its
+   resumes. The deleted slugs stay reserved for 180 days.
+3. Create a new fictional account with a new published resume for the next
+   proof.
