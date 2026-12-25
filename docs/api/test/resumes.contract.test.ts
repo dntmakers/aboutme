@@ -501,12 +501,16 @@ describe("resume surface", () => {
     }
   });
 
-  it("declares sessionCookie everywhere and csrfToken on every mutation", () => {
+  it("accepts the cookie everywhere, CSRF on every cookie mutation, and the app bearer on all but customization", () => {
     for (const [path, method, id, operation] of operations()) {
-      const expected = MUTATIONS.has(method)
-        ? [{ sessionCookie: [], csrfToken: [] }]
-        : [{ sessionCookie: [] }];
-      expect(operation.security, `${id} (${method} ${path})`).toEqual(expected);
+      const cookie = MUTATIONS.has(method)
+        ? { sessionCookie: [], csrfToken: [] }
+        : { sessionCookie: [] };
+      expect(operation.security, `${id} (${method} ${path})`).toEqual(
+        id === "updateResumeCustomization"
+          ? [cookie]
+          : [cookie, { nativeBearer: [] }],
+      );
     }
   });
 

@@ -133,6 +133,10 @@ func Load(getenv func(string) string) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	nativeApp, err := loadNativeAppConfig(getenv, publicOrigin)
+	if err != nil {
+		return Config{}, err
+	}
 
 	cfg := Config{
 		PrintListenAddr:              printListenAddr,
@@ -178,6 +182,7 @@ func Load(getenv func(string) string) (Config, error) {
 		SignInToViewEnabled:          signInToViewEnabled,
 		ViewPassKey:                  viewPassKey,
 		GitHubEvidence:               githubEvidence,
+		NativeApp:                    nativeApp,
 	}
 	if err := cfg.ValidateAgentAccess(); err != nil {
 		return Config{}, err

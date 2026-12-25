@@ -30,14 +30,14 @@ There is exactly one native client, defined by configuration and code. It is not
 a row in `oauth_clients`, dynamic registration cannot create it, and
 `/oauth/authorize` does not know it.
 
-| Setting                          | Value                                                                                               |
-| -------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `NATIVE_APP_ENABLED`             | Default `false`. Off: native routes, both association files and bearer access answer `404` or `401` |
-| `NATIVE_APP_IOS_APP_ID`          | `<team ID>.vn.aboutme.app`; blank refuses `platform=ios`                                            |
-| `NATIVE_APP_ANDROID_CERT_SHA256` | One or more comma-separated signing certificate digests; blank refuses `platform=android`           |
-| `NATIVE_APP_MIN_BUILD_IOS`       | Default `1`; the smallest supported build number                                                    |
-| `NATIVE_APP_MIN_BUILD_ANDROID`   | Default `1`                                                                                         |
-| `NATIVE_APP_DEV_REDIRECT`        | Default `false`; allowed only when the `PUBLIC_ORIGIN` host is `localhost` or a loopback address    |
+| Setting                          | Value                                                                                                                        |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `NATIVE_APP_ENABLED`             | Default `false`. Off: native routes, both association files and bearer access answer `404` or `401`                          |
+| `NATIVE_APP_IOS_APP_ID`          | `<team ID>.vn.aboutme.app`; blank refuses `platform=ios`                                                                     |
+| `NATIVE_APP_ANDROID_CERT_SHA256` | One to 8 comma-separated signing certificate digests, as colon-separated hexadecimal bytes; blank refuses `platform=android` |
+| `NATIVE_APP_MIN_BUILD_IOS`       | Default `1`; the smallest supported build number                                                                             |
+| `NATIVE_APP_MIN_BUILD_ANDROID`   | Default `1`                                                                                                                  |
+| `NATIVE_APP_DEV_REDIRECT`        | Default `false`; allowed only when the `PUBLIC_ORIGIN` host is `localhost` or a loopback address                             |
 
 All are public values. Startup fails when the feature is on with neither
 platform set, when a value is malformed, or when the development redirect is on
@@ -85,7 +85,8 @@ This design has both.
 
 Local development cannot claim a public domain. The development redirect
 `vn.aboutme.app.dev:/oauth/native/callback` exists for the separately named
-development build and is refused at startup for any origin but loopback.
+development build and is refused at startup for any origin but loopback. The
+claimed link stays valid beside it.
 
 ## Sign-in flow
 
@@ -115,32 +116,44 @@ view, so it never sees a password, a factor or a cookie
 The browser keeps its session, so a person already signed in there only presses
 Continue.
 
-| Query parameter  | Rule                                                              |
-| ---------------- | ----------------------------------------------------------------- |
-| `client_id`      | Exactly `vn.aboutme.app`                                          |
-| `redirect_uri`   | Exactly the redirect above                                        |
-| `response_type`  | `code`                                                            |
-| `code_challenge` | 43 base64url characters; `code_challenge_method` is `S256`        |
-| `state`          | 43 base64url characters from 32 random bytes                      |
-| `platform`       | `ios` or `android`, and configured                                |
-| `purpose`        | `sign_in` or `reauth`                                             |
-| `lang`           | `vi` or `en`; sets the page language when no locale cookie exists |
+| Query parameter  | Rule                                                                                     |
+| ---------------- | ---------------------------------------------------------------------------------------- |
+| `client_id`      | Exactly `vn.aboutme.app`                                                                 |
+| `redirect_uri`   | Exactly the redirect above                                                               |
+| `response_type`  | `code`                                                                                   |
+| `code_challenge` | 43 base64url characters; `code_challenge_method` is `S256`                               |
+| `state`          | 43 base64url characters from 32 random bytes                                             |
+| `platform`       | `ios` or `android`, and configured                                                       |
+| `purpose`        | `sign_in` or `reauth`                                                                    |
+| `lang`           | `vi` or `en`; sets the page language when no locale cookie exists; never sent to the API |
 
-A missing, repeated, unknown or invalid parameter shows an error page and never
-redirects. The Nuxt page declares its path itself, because `authorize.vue` is
-the assistant consent page and must not become its parent. The page:
+All nine are required. A missing, repeated, unknown or invalid parameter shows
+an error page and never redirects. The page checks them first but cannot know
+whether the development redirect is on, so the server's check decides. The Nuxt
+page declares its path itself, because `authorize.vue` is the assistant consent
+page and must not become its parent, and it stays outside the signed-in route
+guard, which would send a bad link to sign-in. The page:
 
-1. Reads `GET /auth/native/authorization`. Without a session, or without a
-   recent sign-in and factor proof, it goes to `/login` with itself as `next`.
+1. Reads `GET /auth/native/authorization`, which checks the parameters before
+   the session, so a bad link never leads to sign-in. Without a session, or
+   without a recent sign-in and factor proof, it goes to `/login` with itself as
+   `next`.
 2. Shows the account's name and email, the text "Continue to the aboutme app",
    Continue, Use another account, and Cancel. Continue is always pressed by the
-   person; the page never approves by itself.
+   person; the page never approves by itself. Use another account signs the
+   browser session out and opens `/login` with this page as `next`.
 3. Sends `POST /auth/native/authorization` and follows the returned address.
-   Cancel returns `error=access_denied` with `state` and `iss`.
+   Cancel returns `error=access_denied` with `state` and `iss`; it grants
+   nothing, so it needs no recent proof. An approval is only for the account on
+   screen: the page reads `GET /me` before showing it and again before sending,
+   and starts over when the account changed or the server answers
+   `csrf_rejected`. It never repeats an approval by itself.
 
-`/login` with `app=ios` in its query shows email and password only, and says
-that an account made with Google or LinkedIn first adds a password on the web.
-This keeps the app within Apple's
+`/login` shows email and password only, and says that an account made with
+Google or LinkedIn first adds a password on the web, when its query has
+`app=ios` or a `next` that is this page with `platform=ios`. `/register` hides
+provider buttons in the same case. This changes only what is shown, and keeps
+the app within Apple's
 [guideline 4.8](https://developer.apple.com/app-store/review/guidelines/#login-services),
 which asks for an equivalent private login service when an app offers a
 third-party one, and exempts an app that uses only its own accounts. Android
@@ -161,8 +174,8 @@ The exchange locks the user, the approving session, then the code. It succeeds
 when the code is unconsumed and unexpired, the client, redirect, purpose and
 verifier match, the epoch is current, and the approving session has not been
 revoked. The last rule makes every existing revocation cover pending codes too.
-Any attempt that names a known code consumes it. Presenting a consumed code
-again revokes the session it issued.
+Any attempt that names a known code consumes it, whatever else is wrong.
+Presenting a consumed code again revokes the session it issued.
 
 ## Tokens
 
@@ -199,7 +212,8 @@ by what happened to its successor, as
 A successor counts as used when either of its tokens is presented. The refresh
 locks the user, then the session, so two refreshes serialize. It updates
 `last_seen_at` and deletes superseded pairs older than 7 days, at most 200 at a
-time. The superseded pair's access token keeps its own short life.
+time and never the presented one, whose new pair may still be lost. The
+superseded pair's access token keeps its own short life.
 
 The app follows three rules so that an honest client never looks like a thief:
 one refresh runs at a time; a new pair is written to the keystore before either
@@ -238,17 +252,18 @@ and the app ignores it.
 A native session has no scopes. The person using it is the owner, and a scope
 list on a first-party client would grant everything or break the app. The limit
 is a closed operation list instead. An operation accepts bearer mode only when
-OpenAPI lists `nativeBearer` for it; the contract test compares that set with
-this one.
+OpenAPI lists `nativeBearer` for it. The server keeps the list by `operationId`
+in one table, and tests compare it with OpenAPI: a name either side lacks fails.
 
 | Area     | Allowed operations                                                                                                                                                                                                                                                                                                                                                                                        |
 | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Account  | `getMe`, `deleteAccount`, `postAuthLogout`, `getSessions`, `deleteSessions`, `deleteSession`, `listAgentGrants`, `revokeAgentGrant`                                                                                                                                                                                                                                                                       |
+| Account  | `getMe`, `deleteAccount`, `postAuthLogout`, `getSessions`, `deleteSessions`, `deleteSession`, `listAgentGrants`, `revokeAgentGrant`, `reauthNativeSession`                                                                                                                                                                                                                                                |
 | Resumes  | `listResumes`, `createResume`, `getResume`, `updateResumeMetadata`, `deleteResume`, `publishResume`, `upsertResumeEntry`, `deleteResumeEntry`, `updateResumeSection`, `updateResumeStructure`, `updateResumePersonalDetails`, `downloadResumePDF`, `headResumePDF`, `uploadResumePhoto`, `getResumePhoto`, `updateResumePhotoCrop`, `deleteResumePhoto`, `linkResumeProject`, `refreshResumeProjectEntry` |
 | History  | `listResumeCheckpoints`, `getResumeCheckpoint`, `restoreResumeCheckpoint`, `deleteResumeCheckpoint`, `clearResumeCheckpoints`                                                                                                                                                                                                                                                                             |
 | Projects | `listProjects`, `createProject`, `getProject`, `replaceProject`, `deleteProject`                                                                                                                                                                                                                                                                                                                          |
+| Tracks   | `listTrackEntries`, `createTrackEntry`, `getTrackEntry`, `replaceTrackEntry`, `deleteTrackEntry`                                                                                                                                                                                                                                                                                                          |
+| Changes  | `listResumeProposals`, `acceptResumeProposal`, `rejectResumeProposal`, `listProjectProposals`, `acceptProjectProposal`, `rejectProjectProposal`                                                                                                                                                                                                                                                           |
 | Reading  | `getOwnerEvents`, `listResumeViewCounts`, `getResumeViewCounts`                                                                                                                                                                                                                                                                                                                                           |
-| Later    | `listResumeProposals`, `acceptResumeProposal`, `rejectResumeProposal`, the same three for a library project, and the track operations, when each ships                                                                                                                                                                                                                                                    |
 
 Everything else stays cookie-only: password add and change, provider linking and
 unlinking, every second-factor route, account export, GitHub evidence, assistant
@@ -258,10 +273,10 @@ reached, mint another credential, or approve an assistant.
 
 ## Recent sign-in and second factor
 
-Deleting the account and releasing a public address need a sign-in within 15
-minutes and, for an enrolled account, a factor proof in the same window. The
-server applies the same check to the native session row and answers
-`403 reauth_required`.
+Deleting the account and releasing a public address, which includes accepting a
+proposed project rename or deletion, need a sign-in within 15 minutes and, for
+an enrolled account, a factor proof in the same window. The server applies the
+same check to the native session row and answers `403 reauth_required`.
 
 The app then opens `/authorize/app` with `purpose=reauth`. The browser signs in
 again if its own proof is older than the window, second factor included. The app
@@ -313,9 +328,7 @@ no cookie and set none. `redirectTo` carries `code`, `state` and `iss`; the app
 rejects an answer whose `state` or `iss` differs.
 
 OpenAPI adds the security scheme `nativeBearer`, type `http`, scheme `bearer`.
-Each allowed operation lists it as an alternative to its cookie requirement. The
-additions land in `openapi.yaml` with the server code, since that file describes
-the implemented contract.
+Each allowed operation lists it as an alternative to its cookie requirement.
 
 | Status             | Code                     | When                                                                       |
 | ------------------ | ------------------------ | -------------------------------------------------------------------------- |
@@ -356,8 +369,8 @@ Migration 00026 only adds, so it raises no schema floor
 
 Every foreign key has an index, and the application role gets row access only.
 An approval deletes at most 200 codes that expired over a day ago, and the daily
-session sweep deletes the rest with their sessions. The export lists a session's
-`client` beside its other fields and never a digest.
+session sweep deletes the rest with their sessions. The account export lists no
+sessions, so it holds nothing of a native one.
 
 A server release from before this migration runs against it: it lists and
 revokes native rows, never authenticates one, and rolling back signs no browser

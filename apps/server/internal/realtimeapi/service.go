@@ -89,7 +89,7 @@ func New(dependencies Dependencies) (*Service, error) {
 }
 
 func (s *Service) RegisterRoutes(mux *http.ServeMux) {
-	owner := auth.RequireSession(s.dependencies.Sessions)(http.HandlerFunc(s.owner))
+	owner := auth.RequireOperationSession(s.dependencies.Sessions, "getOwnerEvents")(http.HandlerFunc(s.owner))
 	mux.Handle("/api/v1/events", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.EscapedPath() != "/api/v1/events" {
 			streamError(w, http.StatusNotFound)
@@ -127,7 +127,13 @@ func (s *Service) owner(w http.ResponseWriter, r *http.Request) {
 		current, err := s.dependencies.Store.GetSessionByID(checkCtx, session.ID)
 		return err == nil && current.UserID == session.UserID && auth.RequireLiveSession(current, s.dependencies.Clock()) == nil
 	}
-	s.stream(r.Context(), w, r, subscription, validSession, true)
+	ctx := r.Context()
+	if expiresAt, native := auth.NativeAccessExpiry(ctx); native {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, expiresAt.Sub(s.dependencies.Clock()))
+		defer cancel()
+	}
+	s.stream(ctx, w, r, subscription, validSession, true)
 }
 
 func (s *Service) servePublic(w http.ResponseWriter, r *http.Request) {

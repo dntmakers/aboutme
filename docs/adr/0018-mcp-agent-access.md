@@ -125,3 +125,6 @@ Former ADR 0026, unchanged in substance.
   refuses `upload_photo` and `delete_resume` there, and adds `list_proposals`,
   the `outcome` result field and two closed errors. The tool surface here
   changes when that ships.
+- 2026-12-25: [ADR 0034](0034-native-app-sessions.md) adds native app sessions.
+  "A human decision in the web UI" here means the owner's own session, on the
+  web or in the app. An assistant still cannot publish.

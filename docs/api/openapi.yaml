@@ -66,6 +66,13 @@ tags:
       `csrfToken` unless an operation states otherwise.
 
 
+      The `/auth/native` operations sign the aboutme mobile app in through
+      the system browser. They are registered only when `NATIVE_APP_ENABLED`
+      is on; otherwise each answers `404 not_found`. An operation accepts the
+      app's bearer token only when it lists `nativeBearer`. See
+      `docs/design/mobile-auth.md`.
+
+
       `GET /auth/{provider}/start` and `GET .../callback` are top-level
       browser redirects, not JSON calls a client parses, and both are
       unauthenticated: the start is a plain sign-in link that must work
@@ -126,8 +133,9 @@ tags:
       idempotent replay and are not repeated on each operation below.
   - name: projects
     description: >-
-      The owner's private project library, using cookie sessions only. A
-      library project has no public URL and is never listed across accounts.
+      The owner's private project library, for the owner's own browser or
+      app session only; no assistant grant reaches these routes. A library
+      project has no public URL and is never listed across accounts.
       Mutations follow the resume write-safety rules: `If-Match` on the
       project revision for an existing project, and `Idempotency-Key` on
       every write. A resume links a project through `projectId` on a project
@@ -157,6 +165,7 @@ paths:
       tags: [resumes]
       security:
         - sessionCookie: []
+        - nativeBearer: []
       summary: Observe revision changes for the signed-in account
       description: >-
         Use EventSource. Each revision event contains version 1, resume_id,
@@ -168,7 +177,8 @@ paths:
         flag always triggers a refetch even at an equal revision.
         Sessions are rechecked before every
         revision and heartbeat; expiry, revocation, dependency failure, listener
-        loss, or slow consumption closes the stream. Limits are 20 connections
+        loss, or slow consumption closes the stream. A stream opened with a
+        native access token also closes when that token expires. Limits are 20 connections
         per account, 100 per canonical IP, and 2,000 per server task, with at
         least 25% file descriptor headroom. Unsupported methods return 405.
       responses:
@@ -1063,6 +1073,7 @@ paths:
       tags: [auth]
       security:
         - sessionCookie: []
+        - nativeBearer: []
       summary: The caller's own account, a fresh CSRF token, and linked
         providers
       description: >-
@@ -1078,6 +1089,11 @@ paths:
         back on the `X-CSRF-Token`
         header for every mutating cookie-authenticated request (see the
         `csrfToken` security scheme).
+
+
+        A native session also receives `csrfToken`, because the field is
+        required. It opens nothing: no cookie can reach that session, and
+        bearer requests need no CSRF token.
       responses:
         "200":
           description: The caller's own account.
@@ -1139,8 +1155,10 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
-      description: Requires a live cookie session, exact Origin/CSRF and
-        reauthentication within 15 minutes, rechecked under the account lock.
+        - nativeBearer: []
+      description: Requires a live session, exact Origin/CSRF for a cookie
+        request, and reauthentication within 15 minutes, rechecked under the
+        account lock.
         Takes the global discovery fence then every owned resume fence in UUID
         order, drains active public delivery within one five-second deadline, and
         atomically deletes account state, retains slug tombstones, queues exact
@@ -1149,7 +1167,8 @@ paths:
         account_changed. Media removal targets 24 hours; backups expire on the
         30-day schedule. No body, query, schema, conditional or idempotency input
         is accepted. Separate 5/minute account-and-client-IP limit. A successful
-        response clears the session and OAuth transaction cookies. An ambiguous
+        response clears the session and OAuth transaction cookies; a response to a
+        native bearer request sets no cookie and no Clear-Site-Data. An ambiguous
         database commit is independently resolved before success; unresolved
         public admission stays closed.
       responses:
@@ -1452,10 +1471,11 @@ paths:
         `passwordRegistration` (`PASSWORD_REGISTRATION_ENABLED`),
         `passkeyEnrollment` (`PASSKEY_ENROLLMENT_ENABLED`),
         `totpEnrollment` (`TOTP_ENROLLMENT_ENABLED`), `signInToView`
-        (`SIGN_IN_TO_VIEW_ENABLED`), and `githubEvidence`
+        (`SIGN_IN_TO_VIEW_ENABLED`), `githubEvidence`
         (`GITHUB_EVIDENCE_CLIENT_ID` and `GITHUB_EVIDENCE_CLIENT_SECRET`
-        both set). The response
-        is `Cache-Control: no-store` so a configuration change is visible on the
+        both set), and `nativeApp` (`NATIVE_APP_ENABLED`, with
+        `NATIVE_APP_MIN_BUILD_IOS` and `NATIVE_APP_MIN_BUILD_ANDROID`). The
+        response is `Cache-Control: no-store` so a configuration change is visible on the
         next request. It reveals no other configuration.
       responses:
         "200":
@@ -1479,6 +1499,8 @@ paths:
                   totpEnrollment: false
                   signInToView: false
                   githubEvidence: false
+                  nativeApp:
+                    minimumBuild: { ios: 1, android: 1 }
   /auth/logout:
     post:
       operationId: postAuthLogout
@@ -1486,12 +1508,14 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       summary: Log out (revoke the current session)
       description: >-
         Revokes the caller's own current session, clears the
         `__Host-session` cookie, and sets `Clear-Site-Data: "cookies",
         "storage"` so the browser drops any cached credential-derived
-        state too.
+        state too. A native bearer request revokes its own session and gets
+        neither the cookie change nor `Clear-Site-Data`.
       responses:
         "204":
           description: Logged out. No response body — session endpoints
@@ -1525,6 +1549,7 @@ paths:
       tags: [auth]
       security:
         - sessionCookie: []
+        - nativeBearer: []
       summary: List the caller's own live sessions (device list)
       description: >-
         Every LIVE session belonging to the caller. A session is excluded
@@ -1533,7 +1558,8 @@ paths:
         (90 days since it was first issued, regardless of activity); or it
         is a grace-dead rotation predecessor (a superseded session row
         whose rotation grace window has already elapsed but isn't itself
-        marked revoked).
+        marked revoked). `client` tells a browser session from a session of
+        the mobile app.
       responses:
         "200":
           description: The caller's own live sessions.
@@ -1555,6 +1581,7 @@ paths:
                     lastSeenAt: "2026-08-02T09:30:00Z"
                     ua: Mozilla/5.0 (Macintosh; ...)
                     ip: 203.0.113.7
+                    client: browser
                     current: true
         "401":
           description: Missing or invalid `__Host-session` cookie.
@@ -1568,13 +1595,15 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       summary: Log out everywhere (revoke every live session)
       description: >-
         Revokes every one of the caller's own live sessions, clears the
         current `__Host-session` cookie, and sets `Clear-Site-Data:
         "cookies", "storage"`. Needs only a live current-epoch session
         and no recent reauthentication, because ending sessions only
-        reduces access.
+        reduces access. A response to a native bearer request sets no cookie
+        and no `Clear-Site-Data`.
       responses:
         "204":
           description: Logged out everywhere. No response body.
@@ -1608,6 +1637,7 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       summary: Revoke one of the caller's own sessions
       description: >-
         Revokes exactly one session, which must belong to the caller AND
@@ -1634,7 +1664,8 @@ paths:
         out to be THAT target's lineage partner (predecessor or
         successor). Revoking a session unrelated to the caller's own
         current one leaves both response artifacts, and the current
-        session itself, untouched.
+        session itself, untouched. A response to a native bearer request
+        never carries either artifact.
 
 
         An `id` that doesn't exist, belongs to a DIFFERENT user, is
@@ -1682,6 +1713,277 @@ paths:
                 error:
                   code: not_found
                   message: no such session
+  # ---- Mobile app sign-in ------------------------------------------------
+  /auth/native/authorization:
+    get:
+      operationId: getNativeAuthorization
+      tags: [auth]
+      security:
+        - sessionCookie: []
+      summary: Check a mobile app authorization request
+      description: >-
+        Validates the query that the mobile app opened `/authorize/app` with
+        and tells the page whether the person must sign in again before
+        approving. The query is checked before the session, so an invalid
+        request is `400` with or without one. Every parameter is required
+        exactly once; an unknown parameter, the page's own `lang` included, is
+        `400`. Creates nothing. No answer is ever a redirect.
+      parameters:
+        - name: client_id
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/NativeClientID"
+        - name: redirect_uri
+          in: query
+          required: true
+          description: Exactly the deployment's app callback address.
+          schema:
+            $ref: "#/components/schemas/NativeRedirectURI"
+        - name: response_type
+          in: query
+          required: true
+          schema:
+            type: string
+            const: code
+        - name: code_challenge
+          in: query
+          required: true
+          description: RFC 7636 S256 challenge.
+          schema:
+            $ref: "#/components/schemas/NativeSecretText"
+        - name: code_challenge_method
+          in: query
+          required: true
+          schema:
+            type: string
+            const: S256
+        - name: state
+          in: query
+          required: true
+          description: 32 random bytes in base64url, created by the app.
+          schema:
+            $ref: "#/components/schemas/NativeSecretText"
+        - name: platform
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/NativePlatform"
+        - name: purpose
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/NativePurpose"
+      responses:
+        "200":
+          description: The request is valid.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NativeAuthorizationResponse"
+              example:
+                data:
+                  platform: ios
+                  purpose: sign_in
+                  reauthRequired: false
+        "400":
+          $ref: "#/components/responses/NativeRequestInvalid"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "404":
+          $ref: "#/components/responses/NativeNotFound"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+        "503":
+          $ref: "#/components/responses/PasswordUnavailable"
+    post:
+      operationId: decideNativeAuthorization
+      tags: [auth]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      summary: Approve or cancel a mobile app authorization request
+      description: >-
+        Records the person's choice. `approve` needs a sign-in within 15
+        minutes and, for an enrolled account, a factor proof in the same
+        window; it issues a single-use code that lives 60 seconds. `deny`
+        issues none. Both answer with the address the page must open next.
+        Limited to 30 per minute per account and client IP together, in one
+        budget with the provider link and reauthentication starts.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NativeAuthorizationDecisionRequest"
+            example:
+              clientId: vn.aboutme.app
+              redirectUri: https://aboutme.vn/oauth/native/callback
+              responseType: code
+              codeChallenge: E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM
+              codeChallengeMethod: S256
+              state: AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+              platform: ios
+              purpose: sign_in
+              decision: approve
+      responses:
+        "200":
+          description: The next address.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NativeAuthorizationDecisionResponse"
+              example:
+                data:
+                  redirectTo: https://aboutme.vn/oauth/native/callback?error=access_denied&iss=https%3A%2F%2Faboutme.vn&state=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+        "400":
+          $ref: "#/components/responses/NativeRequestInvalid"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "403":
+          description: >-
+            `csrf_rejected` for a missing or wrong CSRF token or Origin, or
+            `reauth_required` when an approval lacks a recent sign-in or
+            factor proof.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: reauth_required
+                  message: recent reauthentication required
+        "404":
+          $ref: "#/components/responses/NativeNotFound"
+        "413":
+          $ref: "#/components/responses/PasswordBodyTooLarge"
+        "415":
+          $ref: "#/components/responses/PasswordMediaTypeUnsupported"
+        "429":
+          $ref: "#/components/responses/PasswordRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+        "503":
+          $ref: "#/components/responses/PasswordUnavailable"
+  /auth/native/token:
+    post:
+      operationId: exchangeNativeCode
+      tags: [auth]
+      security: []
+      summary: Exchange a mobile app code for a native session
+      description: >-
+        Creates a native session from a `sign_in` code and returns its first
+        token pair. Any attempt that names a known code uses it up, and
+        presenting a used code again ends the session it created. Every failed
+        code gives the same `400 native_code_invalid`. An account has at most
+        10 live native sessions; one more ends the one seen least recently.
+        Reads no cookie and sets none. Limited to 120 per minute per client IP
+        together with refresh and reauth.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NativeCodeRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/NativeTokensIssued"
+        "400":
+          $ref: "#/components/responses/NativeCodeInvalid"
+        "404":
+          $ref: "#/components/responses/NativeNotFound"
+        "413":
+          $ref: "#/components/responses/PasswordBodyTooLarge"
+        "415":
+          $ref: "#/components/responses/PasswordMediaTypeUnsupported"
+        "429":
+          $ref: "#/components/responses/PasswordRateLimited"
+        "503":
+          $ref: "#/components/responses/PasswordUnavailable"
+  /auth/native/refresh:
+    post:
+      operationId: refreshNativeSession
+      tags: [auth]
+      security: []
+      summary: Replace a native session's token pair
+      description: >-
+        Returns a new pair and supersedes the presented one. A refresh token
+        works once, except that the same token may be sent again while the
+        pair it produced was never used, because its answer was lost. Any
+        other reuse ends the session. Reads no cookie and sets none. Limited
+        to 120 per minute per client IP together with exchange and reauth, and
+        to 10 per minute per session.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NativeRefreshRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/NativeTokensIssued"
+        "400":
+          $ref: "#/components/responses/NativeRequestInvalid"
+        "401":
+          description: >-
+            `native_session_ended`: the session cannot continue. The app
+            returns to sign-in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: native_session_ended
+                  message: this session has ended; sign in again
+        "404":
+          $ref: "#/components/responses/NativeNotFound"
+        "413":
+          $ref: "#/components/responses/PasswordBodyTooLarge"
+        "415":
+          $ref: "#/components/responses/PasswordMediaTypeUnsupported"
+        "429":
+          $ref: "#/components/responses/PasswordRateLimited"
+        "503":
+          $ref: "#/components/responses/PasswordUnavailable"
+  /auth/native/reauth:
+    post:
+      operationId: reauthNativeSession
+      tags: [auth]
+      security:
+        - nativeBearer: []
+      summary: Renew a native session's recent sign-in
+      description: >-
+        Copies the sign-in and factor times of the browser session that
+        approved a `reauth` code to the calling native session. The code must
+        belong to the same account. Every failed code gives the same
+        `400 native_code_invalid` and changes nothing on the session. Limited
+        to 120 per minute per client IP together with exchange and refresh.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NativeCodeRequest"
+      responses:
+        "204":
+          description: Renewed. No response body.
+        "400":
+          $ref: "#/components/responses/NativeCodeInvalid"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "404":
+          $ref: "#/components/responses/NativeNotFound"
+        "413":
+          $ref: "#/components/responses/PasswordBodyTooLarge"
+        "415":
+          $ref: "#/components/responses/PasswordMediaTypeUnsupported"
+        "429":
+          $ref: "#/components/responses/PasswordRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+        "503":
+          $ref: "#/components/responses/PasswordUnavailable"
   # ---- Session-authenticated OAuth consent and grant management ----------
   /github-evidence:
     get:
@@ -2276,6 +2578,7 @@ paths:
       tags: [OAuthAgentAccess]
       security:
         - sessionCookie: []
+        - nativeBearer: []
       summary: List connected agent grants
       description: >-
         Lists every live agent grant for the authenticated account. The
@@ -2317,6 +2620,7 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       summary: Revoke a connected agent grant
       description: >-
         Revokes the live grant and its token family. Unknown, already revoked,
@@ -2367,6 +2671,7 @@ paths:
         Cache-Control no-store, no-transform.
       security:
         - sessionCookie: []
+        - nativeBearer: []
       responses:
         "200":
           description: >-
@@ -2401,6 +2706,7 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
@@ -2455,6 +2761,7 @@ paths:
         uses Cache-Control no-store, no-transform.
       security:
         - sessionCookie: []
+        - nativeBearer: []
       responses:
         "200":
           description: The private project with its revision validator.
@@ -2500,6 +2807,7 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       parameters:
         - $ref: "#/components/parameters/IfMatch"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -2565,6 +2873,7 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       parameters:
         - $ref: "#/components/parameters/IfMatch"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -2951,6 +3260,7 @@ paths:
       tags: [resumes]
       security:
         - sessionCookie: []
+        - nativeBearer: []
       summary: List the caller's own resumes
       description: >-
         Returns the caller's own resumes as summaries: identity, title,
@@ -3015,6 +3325,7 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       summary: Create a resume
       description: >-
         Creates one resume owned by the caller and returns it with its
@@ -3137,6 +3448,7 @@ paths:
       tags: [resumes]
       security:
         - sessionCookie: []
+        - nativeBearer: []
       summary: Read one of the caller's own resumes
       description: >-
         Returns one owned resume and its whole document, projected to the
@@ -3172,6 +3484,7 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       summary: Change a resume's title or language
       description: >-
         Updates owner-visible resume metadata. Both fields are optional and
@@ -3237,6 +3550,7 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       summary: Delete a resume
       description: >-
         Deletes one owned resume and enqueues exact-key deletion of its photo
@@ -3284,6 +3598,7 @@ paths:
       tags: [resumes]
       security:
         - sessionCookie: []
+        - nativeBearer: []
       summary: List resume checkpoints
       description: >-
         Lists up to 50 checkpoints of this resume, newest first, from the last
@@ -3324,6 +3639,7 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       summary: Clear resume history
       description: >-
         Deletes all checkpoints of this owned resume without changing its revision.
@@ -3357,6 +3673,7 @@ paths:
       tags: [resumes]
       security:
         - sessionCookie: []
+        - nativeBearer: []
       summary: Read a resume checkpoint
       description: >-
         Reads a checkpoint from the last 30 days at an accepted version and projects
@@ -3394,6 +3711,7 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       summary: Delete a resume checkpoint
       description: >-
         Deletes the visible checkpoint without changing the resume revision. There
@@ -3429,6 +3747,7 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       summary: Restore a resume checkpoint
       description: >-
         Restores the visible checkpoint and first checkpoints the state it replaces.
@@ -3474,6 +3793,7 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       summary: Change a resume's publish state and public slug
       description: >-
         Atomically applies the requested publish flags and optional slug to
@@ -3539,6 +3859,7 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       summary: Create or replace one entry in a section
       description: >-
         Upserts exactly one entry. Identity is `entry.id` in the body, not the
@@ -3599,6 +3920,7 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       summary: Delete one entry from a section
       description: >-
         Removes one entry and its `entryOrder` position. The response is
@@ -3653,6 +3975,7 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       summary: Link one library project as a prefilled or existing project entry
       description: >-
         Without `entryId`, appends one project entry that names the project
@@ -3717,6 +4040,7 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       summary: Repeat the library prefill for one linked project entry
       description: >-
         Overwrites only the five prefilled fields of the linked entry from
@@ -3765,6 +4089,7 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       summary: Change one section's own metadata
       description: >-
         Updates a section's display name, icon, or entry order. This route
@@ -3824,6 +4149,7 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       summary: Create, delete, move, or reorder sections
       description: >-
         The only endpoint that writes `layout.sections`. It applies an
@@ -3901,6 +4227,7 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       summary: Replace the personal-details object
       description: >-
         Replaces the whole client-owned personal-details object at the
@@ -4033,6 +4360,7 @@ paths:
       tags: [resumes]
       security:
         - sessionCookie: []
+        - nativeBearer: []
       summary: Download the owner's saved resume as PDF
       description: >-
         Exports the current saved owner document, including private drafts,
@@ -4080,6 +4408,7 @@ paths:
       tags: [resumes]
       security:
         - sessionCookie: []
+        - nativeBearer: []
       summary: Read headers for the owner's saved resume PDF
       description: >-
         Performs the same owner authorization, admission, snapshot selection,
@@ -4095,6 +4424,7 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       summary: Upload or replace the resume photo
       description: >-
         Accepts `multipart/form-data` with exactly one raw part named `file`.
@@ -4173,6 +4503,7 @@ paths:
       tags: [resumes, media]
       security:
         - sessionCookie: []
+        - nativeBearer: []
       summary: Read the resume photo's normalized bytes
       description: >-
         Streams the stored normalized JPEG or PNG to the owner. Objects are
@@ -4227,6 +4558,7 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       summary: Change or clear the photo crop
       description: >-
         Changes only the normalized crop rectangle. The body is exactly
@@ -4288,6 +4620,7 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       summary: Delete the resume photo
       description: >-
         Removes the photo reference and its crop, and enqueues exact-key
@@ -4342,6 +4675,7 @@ paths:
       tags: [views]
       security:
         - sessionCookie: []
+        - nativeBearer: []
       summary: List view counts for the owner's resumes
       description: >-
         Returns, for every owned resume that is live or has any stored count,
@@ -4379,6 +4713,7 @@ paths:
       tags: [views]
       security:
         - sessionCookie: []
+        - nativeBearer: []
       summary: Read one resume's daily view counts
       description: >-
         Returns 90 daily rows (oldest first, ending today), 12 monthly totals
@@ -6632,8 +6967,10 @@ components:
               code: request_invalid
               message: If-None-Match must be one well-formed strong tag
     ResumeUnauthorized:
-      description: Missing or invalid `__Host-session` cookie
-        (`session_required`).
+      description: >-
+        No live session in the request's authentication mode
+        (`session_required`). A bearer request also gets
+        `WWW-Authenticate: Bearer`.
       content:
         application/json:
           schema:
@@ -7641,6 +7978,57 @@ components:
             error:
               code: method_not_allowed
               message: method not allowed
+    NativeRequestInvalid:
+      description: >-
+        `native_request_invalid`: a parameter or body field is missing,
+        repeated, unknown or malformed.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: native_request_invalid
+              message: the app request is invalid
+    NativeCodeInvalid:
+      description: >-
+        `native_request_invalid` for a body that is not the documented shape,
+        or `native_code_invalid` for any code that does not work, without
+        saying why.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: native_code_invalid
+              message: the sign-in code is invalid or expired
+    NativeNotFound:
+      description: >-
+        `not_found`: mobile app sign-in, or the requested platform, is off on
+        this deployment.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: not_found
+              message: resource not found
+    NativeTokensIssued:
+      description: The session's new token pair.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/NativeTokensResponse"
+          example:
+            data:
+              accessToken: amna_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+              accessExpiresAt: "2026-12-25T12:15:00Z"
+              refreshToken: amnr_HxwdHhsaGRgXFhUUExIREA8ODQwLCgkIBwYFBAMCAQA
+              sessionId: 018f5b6a-9a3e-7c21-8b1e-000000000002
+              userId: 018f5b6a-9a3e-7c21-8b1e-000000000001
+              sessionExpiresAt: "2027-03-25T12:00:00Z"
     PasswordAccepted:
       description: >-
         The generic `202` acceptance used by registration and
@@ -8213,6 +8601,186 @@ components:
         - format: uuid
         - format: uri
           pattern: '^https://(?=[!-~]+$)(?!.*[?#\\])(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?/.+$'
+    NativeClientID:
+      type: string
+      const: vn.aboutme.app
+      description: Names the app. It is public and authenticates nothing.
+    NativePlatform:
+      type: string
+      enum: [ios, android]
+    NativePurpose:
+      type: string
+      enum: [sign_in, reauth]
+      description: >-
+        `sign_in` creates a native session; `reauth` renews the recent sign-in
+        of an existing one.
+    NativeRedirectURI:
+      type: string
+      format: uri
+      maxLength: 2048
+      description: >-
+        Exactly `<PUBLIC_ORIGIN>/oauth/native/callback`. A loopback deployment
+        with `NATIVE_APP_DEV_REDIRECT` on also accepts
+        `vn.aboutme.app.dev:/oauth/native/callback`.
+      example: https://aboutme.vn/oauth/native/callback
+    NativeSecretText:
+      type: string
+      minLength: 43
+      maxLength: 43
+      pattern: "^[A-Za-z0-9_-]{43}$"
+      description: 32 bytes in base64url without padding.
+    NativeAuthorizationResponse:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [platform, purpose, reauthRequired]
+          properties:
+            platform:
+              $ref: "#/components/schemas/NativePlatform"
+            purpose:
+              $ref: "#/components/schemas/NativePurpose"
+            reauthRequired:
+              type: boolean
+              description: >-
+                The browser session lacks a sign-in, or an enrolled account's
+                factor proof, within the last 15 minutes.
+    NativeAuthorizationDecisionRequest:
+      type: object
+      description: >-
+        Strict JSON copy of the validated query and the person's decision.
+        Unknown and duplicate fields are rejected.
+      additionalProperties: false
+      required:
+        - clientId
+        - redirectUri
+        - responseType
+        - codeChallenge
+        - codeChallengeMethod
+        - state
+        - platform
+        - purpose
+        - decision
+      properties:
+        clientId:
+          $ref: "#/components/schemas/NativeClientID"
+        redirectUri:
+          $ref: "#/components/schemas/NativeRedirectURI"
+        responseType:
+          type: string
+          const: code
+        codeChallenge:
+          $ref: "#/components/schemas/NativeSecretText"
+        codeChallengeMethod:
+          type: string
+          const: S256
+        state:
+          $ref: "#/components/schemas/NativeSecretText"
+        platform:
+          $ref: "#/components/schemas/NativePlatform"
+        purpose:
+          $ref: "#/components/schemas/NativePurpose"
+        decision:
+          type: string
+          enum: [approve, deny]
+    NativeAuthorizationDecisionResponse:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [redirectTo]
+          properties:
+            redirectTo:
+              type: string
+              format: uri
+              description: >-
+                The app callback address with `state` and `iss`, and either
+                `code` or `error=access_denied`. The app rejects an answer
+                whose `state` or `iss` differs from its own.
+    NativeCodeRequest:
+      type: object
+      description: Strict JSON. Unknown and duplicate fields are rejected.
+      additionalProperties: false
+      required: [clientId, code, codeVerifier, redirectUri]
+      properties:
+        clientId:
+          $ref: "#/components/schemas/NativeClientID"
+        code:
+          type: string
+          maxLength: 128
+          description: "`amnc_` and 43 base64url characters. Any other text is `native_code_invalid`."
+          example: amnc_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+        codeVerifier:
+          type: string
+          minLength: 43
+          maxLength: 128
+          pattern: "^[A-Za-z0-9._~-]{43,128}$"
+          description: RFC 7636 verifier.
+          example: dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk
+        redirectUri:
+          $ref: "#/components/schemas/NativeRedirectURI"
+    NativeRefreshRequest:
+      type: object
+      description: Strict JSON. Unknown and duplicate fields are rejected.
+      additionalProperties: false
+      required: [clientId, refreshToken]
+      properties:
+        clientId:
+          $ref: "#/components/schemas/NativeClientID"
+        refreshToken:
+          type: string
+          maxLength: 128
+          description: "`amnr_` and 43 base64url characters. Any other text is `native_session_ended`."
+          example: amnr_HxwdHhsaGRgXFhUUExIREA8ODQwLCgkIBwYFBAMCAQA
+    NativeTokensResponse:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          $ref: "#/components/schemas/NativeTokens"
+    NativeTokens:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          accessToken,
+          accessExpiresAt,
+          refreshToken,
+          sessionId,
+          userId,
+          sessionExpiresAt,
+        ]
+      properties:
+        accessToken:
+          type: string
+          pattern: "^amna_[A-Za-z0-9_-]{43}$"
+        accessExpiresAt:
+          type: string
+          format: date-time
+          description: 15 minutes after issue, and never past `sessionExpiresAt`.
+        refreshToken:
+          type: string
+          pattern: "^amnr_[A-Za-z0-9_-]{43}$"
+          description: Works once.
+        sessionId:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        sessionExpiresAt:
+          type: string
+          format: date-time
+          description: >-
+            The session's absolute end. 30 days without a request end it
+            sooner.
     OAuthConsentDecisionRequest:
       type: object
       description: >-
@@ -8366,7 +8934,17 @@ components:
         parameters:
           type: object
           additionalProperties: false
-          required: [algorithm, nonce, salt, cost, keyLength, keyPrefix, keySignature, data]
+          required:
+            [
+              algorithm,
+              nonce,
+              salt,
+              cost,
+              keyLength,
+              keyPrefix,
+              keySignature,
+              data,
+            ]
           properties:
             algorithm:
               type: string
@@ -8553,7 +9131,18 @@ components:
       type: string
       description: The app whose link-preview fetcher requested the page.
       enum:
-        [facebook, linkedin, x, telegram, whatsapp, slack, discord, skype, viber, zalo]
+        [
+          facebook,
+          linkedin,
+          x,
+          telegram,
+          whatsapp,
+          slack,
+          discord,
+          skype,
+          viber,
+          zalo,
+        ]
     ViewPreviews:
       type: object
       additionalProperties: false
@@ -8848,6 +9437,7 @@ components:
           totpEnrollment,
           signInToView,
           githubEvidence,
+          nativeApp,
         ]
       properties:
         providerLogin:
@@ -8903,6 +9493,32 @@ components:
             The `/github-evidence` routes are registered: both
             `GITHUB_EVIDENCE_CLIENT_ID` and `GITHUB_EVIDENCE_CLIENT_SECRET`
             are set. Independent of `providers` and `PROVIDER_LOGIN_ENABLED`.
+        nativeApp:
+          description: >-
+            Mobile app sign-in (`NATIVE_APP_ENABLED`): `null` when off, else
+            the smallest app build this deployment supports on each platform.
+            An older build asks the person to update.
+          oneOf:
+            - $ref: "#/components/schemas/NativeAppCapability"
+            - type: "null"
+    NativeAppCapability:
+      type: object
+      additionalProperties: false
+      required: [minimumBuild]
+      properties:
+        minimumBuild:
+          type: object
+          additionalProperties: false
+          required: [ios, android]
+          properties:
+            ios:
+              type: integer
+              minimum: 1
+              maximum: 2147483647
+            android:
+              type: integer
+              minimum: 1
+              maximum: 2147483647
     Identity:
       type: object
       description: One linked OAuth provider identity. `GET /me` exposes the
@@ -8943,6 +9559,7 @@ components:
         - lastSeenAt
         - ua
         - ip
+        - client
         - current
       properties:
         id:
@@ -8964,6 +9581,10 @@ components:
           type: [string, "null"]
           description: The client IP recorded when this session was issued,
             or `null` if none could be determined.
+        client:
+          type: string
+          enum: [browser, native]
+          description: "`native` for a session of the aboutme mobile app."
         current:
           type: boolean
           description: "`true` for exactly the one session the request
@@ -8974,6 +9595,7 @@ components:
         lastSeenAt: "2026-08-02T09:30:00Z"
         ua: Mozilla/5.0 (Macintosh; ...)
         ip: 203.0.113.7
+        client: browser
         current: true
     OAuthCallbackErrorCode:
       type: string
@@ -11882,7 +12504,7 @@ components:
         type: string
         minLength: 4
         maxLength: 30
-        pattern: '^[a-z0-9]+(-[a-z0-9]+)*$'
+        pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
       example: ada-lovelace
     AuthViewPage:
       name: page
@@ -11902,7 +12524,7 @@ components:
       schema:
         type: string
         maxLength: 49
-        pattern: '^projects(/(?=[a-z0-9-]{2,40}$)[a-z0-9]+(-[a-z0-9]+)*)?$'
+        pattern: "^projects(/(?=[a-z0-9-]{2,40}$)[a-z0-9]+(-[a-z0-9]+)*)?$"
       example: projects/analytical-engine
     AuthReturnPath:
       name: next
@@ -12181,6 +12803,19 @@ components:
         (together with `SameSite=Lax` and an exact `Origin`/`Referer`
         check). Declared together with `sessionCookie` (AND, not OR) on
         every mutating operation in the `auth` tag.
+    nativeBearer:
+      type: http
+      scheme: bearer
+      description: >-
+        The mobile app's access token, `amna_` and 43 base64url characters. An
+        operation accepts it only when it lists this scheme. On such an
+        operation any `Authorization` header selects bearer mode: the session
+        cookie is never a fallback, a session cookie sent beside the header is
+        `401 session_required`, no CSRF token or `Origin` is needed, and the
+        response sets no cookie. On every other operation the header is
+        ignored. A failure answers `401 session_required` with
+        `WWW-Authenticate: Bearer`. It is not an assistant token and `/mcp`
+        refuses it.
     pendingCookie:
       type: apiKey
       in: cookie

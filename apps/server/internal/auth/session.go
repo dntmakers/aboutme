@@ -34,7 +34,8 @@ type SessionManager struct {
 	pool *store.Pool
 	now  func() time.Time
 
-	endListener SessionEndListener
+	endListener  SessionEndListener
+	nativeAccess bool
 
 	lockProbe     func()
 	rotationProbe func()

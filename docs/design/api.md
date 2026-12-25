@@ -69,6 +69,8 @@ behavior that contract changes must keep.
 | `POST/PUT /me/second-factor/totp/enrollment`                                                               | Start and prove TOTP enrollment or replacement                    |
 | `DELETE /me/second-factor/totp`                                                                            | Remove the active TOTP credential                                 |
 | `POST /me/second-factor/recovery-codes`                                                                    | Replace all recovery codes and return them once                   |
+| `GET /auth/native/authorization`, `POST /auth/native/authorization`                                        | Mobile app authorization read and the approve/deny decision       |
+| `POST /auth/native/token`, `POST /auth/native/refresh`, `POST /auth/native/reauth`                         | Mobile app code exchange, token rotation, and recent sign-in      |
 | `GET /sessions`, `DELETE /sessions/{id}`, `DELETE /sessions`                                               | Device list, per-session revoke, and logout-everywhere            |
 | `GET/POST /resumes`, `GET/PATCH/DELETE /resumes/{id}`                                                      | Resume list, create, read, metadata update, and delete            |
 | `PATCH /resumes/{id}/entries/{sectionKey}`, `DELETE .../{entryId}`                                         | Entry upsert and delete                                           |
@@ -95,9 +97,11 @@ Provider start and callback operations are registered only when
 `PROVIDER_LOGIN_ENABLED` enables that provider; the OpenAPI description on each
 says so. The capabilities read is `security: []`, returns the required
 `providerLogin`, `providers`, `agentAccess`, `passwordRegistration`,
-`passkeyEnrollment`, and `totpEnrollment` fields, and uses
-`Cache-Control: no-store, no-transform`. `POST /auth/password/register` is
-registered only when `PASSWORD_REGISTRATION_ENABLED` is not `false`.
+`passkeyEnrollment`, `totpEnrollment`, `signInToView`, `githubEvidence`, and
+`nativeApp` fields, and uses `Cache-Control: no-store, no-transform`.
+`nativeApp` is `null` when mobile app sign-in is off, otherwise
+`{minimumBuild: {ios, android}}`. `POST /auth/password/register` is registered
+only when `PASSWORD_REGISTRATION_ENABLED` is not `false`.
 
 Password routes use strict JSON with a 4,096-byte body cap and the exact
 `application/json` media type. Registration and forgot-password return an
@@ -116,6 +120,18 @@ second-factor errors. The
 [authenticator-app contract](totp-second-factor-contract.md) owns the TOTP
 routes. Every second-factor route sends exact
 `Cache-Control: no-store, no-transform` on success and error.
+
+### Mobile app sessions
+
+The five `/auth/native` operations are registered only when `NATIVE_APP_ENABLED`
+is on; [mobile sign-in](mobile-auth.md#http-contract) owns their bodies, errors,
+and limits. An operation accepts the app's bearer token only when OpenAPI lists
+`nativeBearer` for it, as an alternative to its cookie requirement. A contract
+test holds that set to the
+[allowed list](mobile-auth.md#what-a-native-session-may-do).
+`/.well-known/apple-app-site-association`, `/.well-known/assetlinks.json`, and
+the fallback at `/oauth/native/callback` are fixed root routes outside the
+OpenAPI contract, as the [redirect](mobile-auth.md#redirect) section defines.
 
 ### Community showcase
 

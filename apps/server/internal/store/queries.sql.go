@@ -1375,7 +1375,7 @@ INSERT INTO sessions (
     absolute_expires_at, ua, ip, rotated_from, auth_epoch, second_factor_verified_at
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12
-) RETURNING id, user_id, token_hash, csrf_secret, created_at, last_seen_at, reauthenticated_at, absolute_expires_at, rotation_grace_until, revoked_at, ua, ip, rotated_from, auth_epoch, second_factor_verified_at
+) RETURNING id, user_id, token_hash, csrf_secret, created_at, last_seen_at, reauthenticated_at, absolute_expires_at, rotation_grace_until, revoked_at, ua, ip, rotated_from, auth_epoch, second_factor_verified_at, client
 `
 
 type CreateSessionParams struct {
@@ -1425,6 +1425,7 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (S
 		&i.RotatedFrom,
 		&i.AuthEpoch,
 		&i.SecondFactorVerifiedAt,
+		&i.Client,
 	)
 	return i, err
 }
@@ -2120,7 +2121,7 @@ func (q *Queries) FailPrivacyNoticeRecipient(ctx context.Context, arg FailPrivac
 }
 
 const findLiveSuccessorSession = `-- name: FindLiveSuccessorSession :one
-SELECT id, user_id, token_hash, csrf_secret, created_at, last_seen_at, reauthenticated_at, absolute_expires_at, rotation_grace_until, revoked_at, ua, ip, rotated_from, auth_epoch, second_factor_verified_at FROM sessions WHERE rotated_from = $1 AND revoked_at IS NULL
+SELECT id, user_id, token_hash, csrf_secret, created_at, last_seen_at, reauthenticated_at, absolute_expires_at, rotation_grace_until, revoked_at, ua, ip, rotated_from, auth_epoch, second_factor_verified_at, client FROM sessions WHERE rotated_from = $1 AND revoked_at IS NULL
 `
 
 // Finds the exact unrevoked successor through rotated_from. The partial unique
@@ -2146,6 +2147,7 @@ func (q *Queries) FindLiveSuccessorSession(ctx context.Context, rotatedFrom *uui
 		&i.RotatedFrom,
 		&i.AuthEpoch,
 		&i.SecondFactorVerifiedAt,
+		&i.Client,
 	)
 	return i, err
 }
@@ -3337,7 +3339,7 @@ func (q *Queries) GetSecondFactorPolicyForUpdate(ctx context.Context, userID uui
 }
 
 const getSessionByID = `-- name: GetSessionByID :one
-SELECT id, user_id, token_hash, csrf_secret, created_at, last_seen_at, reauthenticated_at, absolute_expires_at, rotation_grace_until, revoked_at, ua, ip, rotated_from, auth_epoch, second_factor_verified_at FROM sessions WHERE id = $1
+SELECT id, user_id, token_hash, csrf_secret, created_at, last_seen_at, reauthenticated_at, absolute_expires_at, rotation_grace_until, revoked_at, ua, ip, rotated_from, auth_epoch, second_factor_verified_at, client FROM sessions WHERE id = $1
 `
 
 func (q *Queries) GetSessionByID(ctx context.Context, id uuid.UUID) (Session, error) {
@@ -3359,12 +3361,13 @@ func (q *Queries) GetSessionByID(ctx context.Context, id uuid.UUID) (Session, er
 		&i.RotatedFrom,
 		&i.AuthEpoch,
 		&i.SecondFactorVerifiedAt,
+		&i.Client,
 	)
 	return i, err
 }
 
 const getSessionByIDForUpdate = `-- name: GetSessionByIDForUpdate :one
-SELECT id, user_id, token_hash, csrf_secret, created_at, last_seen_at, reauthenticated_at, absolute_expires_at, rotation_grace_until, revoked_at, ua, ip, rotated_from, auth_epoch, second_factor_verified_at FROM sessions WHERE id = $1 FOR UPDATE
+SELECT id, user_id, token_hash, csrf_secret, created_at, last_seen_at, reauthenticated_at, absolute_expires_at, rotation_grace_until, revoked_at, ua, ip, rotated_from, auth_epoch, second_factor_verified_at, client FROM sessions WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) GetSessionByIDForUpdate(ctx context.Context, id uuid.UUID) (Session, error) {
@@ -3386,12 +3389,13 @@ func (q *Queries) GetSessionByIDForUpdate(ctx context.Context, id uuid.UUID) (Se
 		&i.RotatedFrom,
 		&i.AuthEpoch,
 		&i.SecondFactorVerifiedAt,
+		&i.Client,
 	)
 	return i, err
 }
 
 const getSessionByTokenHash = `-- name: GetSessionByTokenHash :one
-SELECT id, user_id, token_hash, csrf_secret, created_at, last_seen_at, reauthenticated_at, absolute_expires_at, rotation_grace_until, revoked_at, ua, ip, rotated_from, auth_epoch, second_factor_verified_at FROM sessions
+SELECT id, user_id, token_hash, csrf_secret, created_at, last_seen_at, reauthenticated_at, absolute_expires_at, rotation_grace_until, revoked_at, ua, ip, rotated_from, auth_epoch, second_factor_verified_at, client FROM sessions
 WHERE token_hash = $1
   AND EXISTS (
       SELECT 1 FROM users AS account
@@ -3419,12 +3423,13 @@ func (q *Queries) GetSessionByTokenHash(ctx context.Context, tokenHash []byte) (
 		&i.RotatedFrom,
 		&i.AuthEpoch,
 		&i.SecondFactorVerifiedAt,
+		&i.Client,
 	)
 	return i, err
 }
 
 const getSessionForUserForUpdate = `-- name: GetSessionForUserForUpdate :one
-SELECT id, user_id, token_hash, csrf_secret, created_at, last_seen_at, reauthenticated_at, absolute_expires_at, rotation_grace_until, revoked_at, ua, ip, rotated_from, auth_epoch, second_factor_verified_at FROM sessions WHERE id = $1::uuid AND user_id = $2::uuid FOR UPDATE
+SELECT id, user_id, token_hash, csrf_secret, created_at, last_seen_at, reauthenticated_at, absolute_expires_at, rotation_grace_until, revoked_at, ua, ip, rotated_from, auth_epoch, second_factor_verified_at, client FROM sessions WHERE id = $1::uuid AND user_id = $2::uuid FOR UPDATE
 `
 
 type GetSessionForUserForUpdateParams struct {
@@ -3451,6 +3456,7 @@ func (q *Queries) GetSessionForUserForUpdate(ctx context.Context, arg GetSession
 		&i.RotatedFrom,
 		&i.AuthEpoch,
 		&i.SecondFactorVerifiedAt,
+		&i.Client,
 	)
 	return i, err
 }
@@ -4006,7 +4012,7 @@ func (q *Queries) ListLiveOAuthGrantsForUser(ctx context.Context, arg ListLiveOA
 }
 
 const listLiveSessionsForUser = `-- name: ListLiveSessionsForUser :many
-SELECT id, user_id, token_hash, csrf_secret, created_at, last_seen_at, reauthenticated_at, absolute_expires_at, rotation_grace_until, revoked_at, ua, ip, rotated_from, auth_epoch, second_factor_verified_at FROM sessions
+SELECT id, user_id, token_hash, csrf_secret, created_at, last_seen_at, reauthenticated_at, absolute_expires_at, rotation_grace_until, revoked_at, ua, ip, rotated_from, auth_epoch, second_factor_verified_at, client FROM sessions
 WHERE user_id = $1
   AND revoked_at IS NULL
   AND last_seen_at >= $2::timestamptz
@@ -4064,6 +4070,7 @@ func (q *Queries) ListLiveSessionsForUser(ctx context.Context, arg ListLiveSessi
 			&i.RotatedFrom,
 			&i.AuthEpoch,
 			&i.SecondFactorVerifiedAt,
+			&i.Client,
 		); err != nil {
 			return nil, err
 		}
@@ -5289,7 +5296,7 @@ WHERE id = $2::uuid
   AND last_seen_at >= $5::timestamptz
   AND absolute_expires_at >= $6::timestamptz
   AND (rotation_grace_until IS NULL OR rotation_grace_until >= $6::timestamptz)
-RETURNING id, user_id, token_hash, csrf_secret, created_at, last_seen_at, reauthenticated_at, absolute_expires_at, rotation_grace_until, revoked_at, ua, ip, rotated_from, auth_epoch, second_factor_verified_at
+RETURNING id, user_id, token_hash, csrf_secret, created_at, last_seen_at, reauthenticated_at, absolute_expires_at, rotation_grace_until, revoked_at, ua, ip, rotated_from, auth_epoch, second_factor_verified_at, client
 `
 
 type UpdateCurrentSessionProofsParams struct {
@@ -5327,6 +5334,7 @@ func (q *Queries) UpdateCurrentSessionProofs(ctx context.Context, arg UpdateCurr
 		&i.RotatedFrom,
 		&i.AuthEpoch,
 		&i.SecondFactorVerifiedAt,
+		&i.Client,
 	)
 	return i, err
 }

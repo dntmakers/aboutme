@@ -22,6 +22,7 @@ var businessTables = []string{
 	"totp_credentials", "totp_enrollments",
 	"privacy_notice_campaigns", "privacy_notice_recipients",
 	"projects", "project_slug_holds", "github_connections", "project_evidence", "resume_checkpoints",
+	"native_session_tokens", "native_authorization_codes",
 }
 
 func TestBusinessTableSetMatchesPublicSchema(t *testing.T) {

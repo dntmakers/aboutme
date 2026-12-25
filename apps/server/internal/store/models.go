@@ -101,6 +101,35 @@ type MediaDeletionJob struct {
 	Outcome        *string
 }
 
+type NativeAuthorizationCode struct {
+	CodeDigest             []byte
+	UserID                 uuid.UUID
+	ApprovedBy             uuid.UUID
+	Purpose                string
+	Platform               string
+	CodeChallenge          string
+	RedirectURI            string
+	AuthEpoch              int64
+	ReauthenticatedAt      time.Time
+	SecondFactorVerifiedAt *time.Time
+	CreatedAt              time.Time
+	ExpiresAt              time.Time
+	ConsumedAt             *time.Time
+	IssuedSessionID        *uuid.UUID
+}
+
+type NativeSessionToken struct {
+	ID              uuid.UUID
+	SessionID       uuid.UUID
+	AccessDigest    []byte
+	RefreshDigest   []byte
+	CreatedAt       time.Time
+	AccessExpiresAt time.Time
+	UsedAt          *time.Time
+	SupersededAt    *time.Time
+	Replaces        *uuid.UUID
+}
+
 type OAuthAuthorizationCode struct {
 	ID             uuid.UUID
 	CodeDigest     []byte
@@ -404,6 +433,7 @@ type Session struct {
 	RotatedFrom            *uuid.UUID
 	AuthEpoch              int64
 	SecondFactorVerifiedAt *time.Time
+	Client                 string
 }
 
 type SlugTombstone struct {

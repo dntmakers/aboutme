@@ -46,6 +46,7 @@ type Config struct {
 	SignInToViewEnabled          bool
 	ViewPassKey                  string
 	GitHubEvidence               GitHubEvidenceConfig
+	NativeApp                    NativeAppConfig
 }
 
 const (

@@ -50,8 +50,18 @@ func capabilitiesRegistrar(cfg config.Config) func(*http.ServeMux) {
 		TotpEnrollment:       cfg.TOTPEnrollment,
 		SignInToView:         cfg.SignInToViewEnabled,
 		GitHubEvidence:       cfg.GitHubEvidence.Enabled(),
+		NativeApp:            nativeAppCapability(cfg.NativeApp),
 	})
 	return func(mux *http.ServeMux) {
 		mux.Handle("/api/v1/capabilities", handler)
 	}
+}
+
+func nativeAppCapability(cfg config.NativeAppConfig) *api.NativeAppCapability {
+	if !cfg.Enabled {
+		return nil
+	}
+	return &api.NativeAppCapability{MinimumBuild: api.NativeAppMinimumBuild{
+		IOS: cfg.MinimumBuildIOS, Android: cfg.MinimumBuildAndroid,
+	}}
 }
