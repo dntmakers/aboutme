@@ -18,6 +18,9 @@ COPY packages/schema/gen/ts/ ./packages/schema/gen/ts/
 COPY packages/schema/samples/ ./packages/schema/samples/
 COPY packages/schema/fixtures/full.json packages/schema/fixtures/vn-full.json ./packages/schema/fixtures/
 COPY packages/schema/validation/store.ts ./packages/schema/validation/
+COPY LICENSE THIRD_PARTY_NOTICES.md ./
+COPY scripts/licences/ ./scripts/licences/
+COPY third_party/licences/ ./third_party/licences/
 
 RUN pnpm install --frozen-lockfile --offline --filter "@aboutme/web..."
 
@@ -34,6 +37,11 @@ RUN set -e; out=apps/web/.output; test -f "$out/server/index.mjs"; \
     rc=0; hits=$(grep -rliE 'node-forge|listhen|micromatch|fast-glob|globby|node-pre-gyp|TAR_ENTRY_INVALID' "$out") || rc=$?; [ "$rc" -le 1 ]; \
     hits=$(printf '%s\n' "$hits" | grep -v '/package\.json$' || true); \
     if [ -n "$hits" ]; then printf '%s\n' "$hits"; exit 1; fi
+
+ARG VERSION=""
+RUN node scripts/licences/generate.mjs web-image --app apps/web --version "$VERSION" --out /out/licenses
+
+FROM docker.io/library/node:24.22.2-alpine3.24@sha256:8a32c8cf649a49915a66e81e7a609223c708d0adabf288ee3f4077d765542f85 AS node-base
 
 # Nitro's node-server preset bundles its dependencies into .output (Nitro node-server preset docs).
 FROM docker.io/library/node:24.22.2-alpine3.24@sha256:8a32c8cf649a49915a66e81e7a609223c708d0adabf288ee3f4077d765542f85 AS runtime
@@ -60,3 +68,22 @@ HEALTHCHECK --interval=5s --timeout=3s --start-period=10s --retries=10 \
     CMD wget -q -O /dev/null http://127.0.0.1:3000/ || exit 1
 
 CMD ["node", ".output/server/index.mjs"]
+
+FROM runtime AS apk-policy
+
+USER root
+RUN apk policy --no-cache $(apk info -q) > /tmp/apk-policy
+
+FROM build AS account
+
+RUN --mount=type=bind,from=runtime,source=/,target=/rootfs \
+    --mount=type=bind,from=node-base,source=/,target=/base-rootfs \
+    --mount=type=bind,from=apk-policy,source=/tmp/apk-policy,target=/run/apk-policy \
+    --mount=type=bind,source=deploy/web.Dockerfile,target=/run/Dockerfile \
+    node scripts/licences/generate.mjs account --image web --rootfs /rootfs \
+        --base-rootfs /base-rootfs --dockerfile /run/Dockerfile --apk-policy /run/apk-policy \
+        --version "$VERSION" --out /out/licenses
+
+FROM runtime
+
+COPY --from=account /out/licenses /licenses

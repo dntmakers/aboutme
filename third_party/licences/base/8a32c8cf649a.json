@@ -1,0 +1,64 @@
+{
+  "image": "docker.io/library/node:24.22.2-alpine3.24@sha256:8a32c8cf649a49915a66e81e7a609223c708d0adabf288ee3f4077d765542f85",
+  "packages": {
+    "alpine-baselayout": "3.7.2-r1",
+    "alpine-baselayout-data": "3.7.2-r1",
+    "alpine-keys": "2.6-r0",
+    "alpine-release": "3.24.3-r0",
+    "apk-tools": "3.0.8-r0",
+    "busybox": "1.37.0-r31",
+    "busybox-binsh": "1.37.0-r31",
+    "ca-certificates-bundle": "20261020-r0",
+    "libapk": "3.0.8-r0",
+    "libatomic": "15.2.0-r5",
+    "libcrypto3": "3.5.9-r0",
+    "libgcc": "15.2.0-r5",
+    "libssl3": "3.5.9-r0",
+    "libstdc++": "15.2.0-r5",
+    "musl": "1.2.6-r3",
+    "musl-utils": "1.2.6-r3",
+    "scanelf": "1.3.9-r1",
+    "ssl_client": "1.37.0-r31",
+    "zlib": "1.3.2-r1"
+  },
+  "notices": {
+    "alpine-baselayout": ["texts/GPL-2.0.txt"],
+    "alpine-baselayout-data": ["texts/GPL-2.0.txt"],
+    "alpine-keys": ["texts/alpine-MIT.txt"],
+    "alpine-release": ["texts/alpine-MIT.txt"],
+    "apk-tools": ["texts/GPL-2.0.txt"],
+    "busybox": ["texts/GPL-2.0.txt"],
+    "busybox-binsh": ["texts/GPL-2.0.txt"],
+    "ca-certificates-bundle": [
+      "texts/MPL-2.0.txt",
+      "texts/ca-certificates-MIT.txt"
+    ],
+    "libapk": ["texts/GPL-2.0.txt"],
+    "libatomic": [
+      "texts/GPL-3.0.txt",
+      "texts/GCC-exception-3.1.txt",
+      "texts/LGPL-2.1.txt"
+    ],
+    "libcrypto3": ["texts/openssl-LICENSE.txt"],
+    "libgcc": [
+      "texts/GPL-3.0.txt",
+      "texts/GCC-exception-3.1.txt",
+      "texts/LGPL-2.1.txt"
+    ],
+    "libssl3": ["texts/openssl-LICENSE.txt"],
+    "libstdc++": [
+      "texts/GPL-3.0.txt",
+      "texts/GCC-exception-3.1.txt",
+      "texts/LGPL-2.1.txt"
+    ],
+    "musl": ["texts/musl-COPYRIGHT"],
+    "musl-utils": [
+      "texts/musl-COPYRIGHT",
+      "texts/musl-utils-NetBSD.txt",
+      "texts/GPL-2.0.txt"
+    ],
+    "scanelf": ["texts/GPL-2.0.txt"],
+    "ssl_client": ["texts/GPL-2.0.txt"],
+    "zlib": ["texts/zlib-LICENSE"]
+  }
+}

@@ -33,7 +33,7 @@ mode, request_id, root = sys.argv[1:]
 ID = r'[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]'
 UUID = r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}'
 SLUG = r'[a-z0-9]+(?:-[a-z0-9]+)*'
-reserved_slugs = {'.well-known','admin','api','app','authorize','forgot-password','guide','healthz','_nuxt','internal-render','llms.txt','login','mcp','oauth','people','print','privacy','readyz','register','reset-password','robots.txt','showcase','sitemap.xml','templates','terms','u','verify','verify-email'}
+reserved_slugs = {'.well-known','admin','api','app','authorize','font-licenses','forgot-password','guide','healthz','_nuxt','internal-render','landing','licenses','llms.txt','login','mcp','oauth','people','print','privacy','readyz','register','reset-password','robots.txt','showcase','sitemap.xml','templates','terms','u','verify','verify-email'}
 def slug(x):
     return isinstance(x, str) and 4 <= len(x) <= 30 and re.fullmatch(SLUG, x) and x not in reserved_slugs
 def identifier(x):

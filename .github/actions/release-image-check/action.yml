@@ -22,7 +22,8 @@ runs:
               -f "$DOCKERFILE" -t "$IMAGE" .
             ;;
           *)
-            docker build --platform "linux/$ARCH" -f "$DOCKERFILE" -t "$IMAGE" .
+            docker build --platform "linux/$ARCH" --build-arg VERSION="$VERSION" \
+              -f "$DOCKERFILE" -t "$IMAGE" .
             ;;
         esac
     - name: Smoke-test release image
@@ -131,6 +132,18 @@ runs:
               exit 1
             fi
           done'
+    - name: Verify image licence files
+      id: verify-image-licences
+      shell: bash
+      env:
+        REPORT_NAME: ${{ inputs.report-name }}
+      run: |
+        root=$(mktemp -d "$RUNNER_TEMP/image-root.XXXXXX")
+        container=$(docker create "$IMAGE")
+        trap 'docker rm -f "$container" >/dev/null 2>&1 || true; rm -rf "$root"' EXIT
+        docker export "$container" | tar -x -C "$root" --exclude='dev/*'
+        node scripts/licences/verify-image.mjs "$root" "$NAME"
+        cp "$root/licenses/BASE-IMAGES.txt" "base-images-$REPORT_NAME.txt"
     - name: Install Trivy
       id: install-trivy
       shell: bash

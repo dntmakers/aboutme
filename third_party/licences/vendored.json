@@ -1,0 +1,41 @@
+{
+  "assets": [
+    {
+      "name": "simple-icons",
+      "version": "16.31.0",
+      "spdx": "CC0-1.0",
+      "section": "Simple Icons brand marks",
+      "images": ["web"]
+    },
+    {
+      "name": "font-awesome-free-linkedin",
+      "version": "7.3.1",
+      "spdx": "CC-BY-4.0",
+      "section": "Font Awesome Free LinkedIn mark",
+      "images": ["web"]
+    },
+    {
+      "name": "lucide-link-icons",
+      "version": "1.72.0",
+      "spdx": "ISC AND MIT",
+      "section": "Lucide link icons",
+      "images": ["web"]
+    },
+    {
+      "name": "unicode-emoji-data",
+      "version": "17.0.0",
+      "spdx": "Unicode-3.0",
+      "section": "Unicode emoji data",
+      "files": ["third_party/licences/texts/Unicode-3.0.txt"],
+      "images": ["server"]
+    },
+    {
+      "name": "ncsc-password-blocklist",
+      "version": "eedc5117",
+      "spdx": "MIT",
+      "section": "Common-password blocklist",
+      "files": ["apps/server/internal/password/blocklist/source/LICENSE"],
+      "images": ["server"]
+    }
+  ]
+}

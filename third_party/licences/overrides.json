@@ -1,0 +1,20 @@
+{
+  "overrides": [
+    {
+      "ecosystem": "go",
+      "name": "github.com/altcha-org/altcha-lib-go/v2",
+      "version": "v2.5.0",
+      "spdx": "MIT",
+      "url": "https://github.com/altcha-org/altcha-lib-go/blob/v2.5.0/LICENSE.txt",
+      "file": "go/altcha-lib-go-v2-LICENSE"
+    },
+    {
+      "ecosystem": "go",
+      "name": "github.com/hslatman/ipstore",
+      "version": "v0.5.0",
+      "spdx": "Apache-2.0",
+      "url": "https://github.com/hslatman/ipstore/blob/99bf9cdde9c336c90478b5d03d29dc5b25227fb4/LICENSE",
+      "file": "go/ipstore-LICENSE"
+    }
+  ]
+}

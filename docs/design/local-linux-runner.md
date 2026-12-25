@@ -91,7 +91,7 @@ Initial closure: `scripts/dev-https.sh`, `scripts/dev-https-test.sh`,
 `scripts/lib/dev-https-*.sh`, `scripts/generate-public-roots.mjs`,
 `scripts/chromium-path.mjs`, `deploy/caddy/Caddyfile`,
 `deploy/caddy/public-roots.generated.caddy`,
-`packages/publicroots/public-roots.v11.json`, and
+`packages/publicroots/public-roots.v12.json`, and
 `deploy/dev-https-browser/spec-sources.txt`. Expand the library pattern to exact
 inventory paths and test completeness when libraries change.
 

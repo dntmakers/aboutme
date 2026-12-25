@@ -81,7 +81,7 @@ any route may claim it, and drift between the registry, OpenAPI root paths, the
 Nuxt page manifest, or generated dispatch fails the build.
 
 The registry keys one row per literal top-level segment; finer paths dispatch
-inside the owning router. `packages/publicroots/public-roots.v11.json` holds the
+inside the owning router. `packages/publicroots/public-roots.v12.json` holds the
 exact roots. `admin`, `people`, and `u` are reserved for future use with no
 handler ([ADR 0003](../adr/0003-public-namespace-and-no-operator-surface.md)).
 `guide` is reserved for the [MCP guide](mcp-guide.md) at `/guide/mcp` and any

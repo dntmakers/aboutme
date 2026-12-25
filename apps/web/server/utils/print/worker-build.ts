@@ -7,6 +7,7 @@ import {
   WORKER_ALLOWED_PACKAGES,
   workerDependencyGuardPlugin,
 } from '../workerDependencyGuard';
+import { licenceReportPlugin } from '../licenceReport';
 
 const editorSanitizer = resolve('app/utils/sanitizeRichText.ts');
 const printSanitizer = resolve('server/workers/print/print-sanitize.ts');
@@ -38,6 +39,7 @@ export async function buildPrintWorker(
         'print worker',
         WORKER_ALLOWED_PACKAGES,
       ),
+      licenceReportPlugin('print-worker'),
     ],
     resolve: {
       alias: {
