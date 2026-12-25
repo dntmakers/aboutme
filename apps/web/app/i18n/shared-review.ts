@@ -5,7 +5,9 @@ export type SharedReviewCopy = {
   readonly title: (name: string) => string;
   readonly lead: string;
   readonly viewPublic: string;
+  readonly tabsLabel: string;
   readonly tabResume: string;
+  readonly resumeUnavailable: string;
   readonly loading: string;
   readonly name: string;
   readonly nameHint: string;
@@ -19,6 +21,7 @@ export type SharedReviewCopy = {
   readonly addComment: string;
   readonly removeComment: (n: number) => string;
   readonly commentRemoved: string;
+  readonly undo: string;
   readonly commentsFull: string;
   readonly partGone: (type: string) => string;
   readonly oneEntry: string;
@@ -36,6 +39,7 @@ export type SharedReviewCopy = {
   readonly unavailableBody: string;
   readonly ownTitle: string;
   readonly ownBody: string;
+  readonly ownOpen: string;
   readonly loadFailed: string;
   readonly fixErrors: string;
   readonly required: string;
@@ -63,6 +67,7 @@ export type SharedReviewCopy = {
   readonly deleted: string;
   readonly written: string;
   readonly writtenLead: string;
+  readonly edit: string;
   readonly rowDetail: (n: number, d: number, time: string) => string;
   readonly closed: string;
   readonly writtenEmptyTitle: string;
@@ -77,12 +82,15 @@ export type SharedReviewCopy = {
   readonly badgeEdited: string;
   readonly overallLabel: string;
   readonly openPart: (part: string) => string;
+  readonly actionOn: (action: string, subject: string) => string;
   readonly markDone: string;
   readonly reopen: string;
   readonly menuLabel: (name: string) => string;
   readonly report: string;
   readonly reportTitle: string;
   readonly reportBody: string;
+  readonly reportTo: string;
+  readonly copyAddress: string;
   readonly reportId: string;
   readonly copyId: string;
   readonly openEmail: string;
@@ -93,6 +101,7 @@ export type SharedReviewCopy = {
   readonly blocked: (name: string) => string;
   readonly blockedTitle: (n: number) => string;
   readonly unblock: string;
+  readonly unblocked: (name: string) => string;
   readonly blockLimit: string;
   readonly actionFailed: string;
   readonly reviewChanged: string;
@@ -114,27 +123,31 @@ export const sharedReviewCopy: WorkspaceCopy<SharedReviewCopy> = {
     title: (name) => `Góp ý cho CV của ${name}`,
     lead: 'Chỉ bạn và chủ CV đọc được góp ý này.',
     viewPublic: 'Xem CV công khai',
+    tabsLabel: 'CV và góp ý',
     tabResume: 'CV',
+    resumeUnavailable: 'Không hiển thị được CV ở đây. Hãy mở CV công khai '
+      + 'trong thẻ mới. Góp ý bạn đang viết vẫn còn ở trang này.',
     loading: 'Đang tải góp ý…',
     name: 'Tên của bạn',
     nameHint: 'Chủ CV sẽ thấy tên này. Họ không thấy email của bạn.',
     overall: 'Nhận xét chung',
     overallHint:
       'Không bắt buộc. Điều gì đang tốt, điều gì nên sửa trước?',
-    commentsTitle: 'Góp ý từng phần',
+    commentsTitle: 'Nhận xét từng phần',
     part: 'Phần của CV',
     partChoose: 'Chọn một phần',
-    comment: 'Góp ý',
-    commentLabel: (n) => `Góp ý ${n}`,
-    addComment: 'Thêm góp ý',
-    removeComment: (n) => `Bỏ góp ý ${n}`,
-    commentRemoved: 'Đã bỏ một góp ý.',
-    commentsFull: 'Mỗi lần góp ý có tối đa 20 mục.',
+    comment: 'Nhận xét',
+    commentLabel: (n) => `Nhận xét ${n}`,
+    addComment: 'Thêm nhận xét',
+    removeComment: (n) => `Bỏ nhận xét ${n}`,
+    commentRemoved: 'Đã bỏ một nhận xét.',
+    undo: 'Hoàn tác',
+    commentsFull: 'Mỗi góp ý có tối đa 20 nhận xét.',
     partGone: (type) => `${type} (không còn hiển thị trên CV)`,
     oneEntry: '(một mục)',
     resolved: 'Đã xử lý',
     resolvedHint:
-      'Nếu bạn lưu thay đổi này, góp ý sẽ trở lại trạng thái chưa xử lý.',
+      'Nếu bạn lưu thay đổi này, nhận xét sẽ trở lại trạng thái chưa xử lý.',
     privacyNote: 'Viết văn bản thường, không kèm đường dẫn. Góp ý được giữ '
       + 'tối đa 180 ngày kể từ lần lưu cuối.',
     send: 'Gửi góp ý',
@@ -150,23 +163,25 @@ export const sharedReviewCopy: WorkspaceCopy<SharedReviewCopy> = {
     ownTitle: 'Đây là CV của bạn',
     ownBody: 'Người khác dùng trang này để góp ý cho bạn. Bạn đọc góp ý trong '
       + 'trình chỉnh sửa.',
+    ownOpen: 'Mở danh sách CV',
     loadFailed: 'Không tải được góp ý.',
     fixErrors: 'Hãy sửa các mục được đánh dấu rồi gửi lại.',
     required: 'Hãy viết nội dung cho mục này.',
     emptyReview: 'Hãy viết ít nhất một nhận xét.',
-    choosePart: 'Hãy chọn phần CV mà góp ý này nói đến.',
+    choosePart: 'Hãy chọn phần CV mà nhận xét này nói đến.',
     partMissing: 'Phần này không còn trên CV. Hãy chọn phần khác.',
     tooLong: (max) => `Tối đa ${max} ký tự.`,
-    tooLarge: 'Góp ý quá dài. Hãy rút gọn một vài mục.',
+    tooLarge: 'Góp ý quá dài. Hãy rút gọn một vài nhận xét.',
     noLinks: 'Góp ý không được chứa đường dẫn. Hãy bỏ phần có “://” hoặc '
       + '“www.”.',
-    badCharacters: 'Có ký tự không dùng được. Hãy gõ lại phần này.',
+    badCharacters: 'Đoạn này còn ký tự ẩn, thường do dán từ nơi khác. Hãy '
+      + 'xóa đoạn vừa dán và gõ lại.',
     changed: 'Góp ý này vừa được lưu ở nơi khác.',
     loadSaved: 'Tải bản đã lưu',
     keepMine: 'Giữ bản này',
     loadSavedConfirm: 'Nội dung bạn đang viết ở đây sẽ mất.',
     closedWhileWriting: 'CV này vừa ngừng nhận góp ý, nên góp ý chưa được '
-      + 'gửi. Bạn vẫn có thể sao chép nội dung bên dưới.',
+      + 'gửi. Bạn vẫn có thể sao chép nội dung đã viết.',
     accountFull: 'Bạn đang có 50 góp ý, mức tối đa. Hãy xóa bớt góp ý cũ.',
     dailyLimit:
       'Bạn đã góp ý cho 10 CV trong 24 giờ qua. Hãy quay lại sau.',
@@ -177,14 +192,16 @@ export const sharedReviewCopy: WorkspaceCopy<SharedReviewCopy> = {
     sessionEnded:
       'Phiên của bạn đã kết thúc. Đăng nhập trong thẻ mới, rồi quay lại đây '
       + 'và gửi.',
-    delete: 'Xóa góp ý',
-    deleteTitle: 'Xóa góp ý này?',
+    delete: 'Xóa toàn bộ góp ý',
+    deleteTitle: 'Xóa toàn bộ góp ý này?',
     deleteOwnBody:
       'Góp ý sẽ biến mất với cả bạn và chủ CV, và không thể khôi phục.',
     deleted: 'Đã xóa góp ý.',
     written: 'Góp ý đã gửi',
     writtenLead: 'Góp ý bạn đã viết cho CV của người khác.',
-    rowDetail: (n, d, time) => `${n} mục, ${d} đã xử lý · lưu ${time}`,
+    edit: 'Sửa góp ý',
+    rowDetail: (n, d, time) =>
+      `${n} nhận xét, ${d} đã xử lý · lưu ${time}`,
     closed: 'Ngừng nhận góp ý',
     writtenEmptyTitle: 'Bạn chưa gửi góp ý nào',
     writtenEmptyBody: 'Khi xem một CV công khai có nút Góp ý, bạn có thể viết '
@@ -200,16 +217,19 @@ export const sharedReviewCopy: WorkspaceCopy<SharedReviewCopy> = {
     badgeEdited: 'Đã sửa',
     overallLabel: 'Nhận xét chung',
     openPart: (part) => `Mở ${part}`,
+    actionOn: (action, subject) => `${action}: ${subject}`,
     markDone: 'Đánh dấu đã xử lý',
     reopen: 'Mở lại',
     menuLabel: (name) => `Thao tác với góp ý của ${name}`,
     report: 'Báo cáo',
-    reportTitle: 'Báo cáo góp ý này?',
+    reportTitle: 'Báo cáo góp ý',
     reportBody: 'Hãy gửi email cho chúng tôi, cho biết có vấn đề gì và kèm '
       + 'ảnh chụp màn hình góp ý, vì người viết có thể sửa hoặc xóa góp ý. '
       + 'Đừng xóa góp ý trước khi chúng tôi trả lời, vì chúng tôi cần kiểm '
       + 'tra bản gốc. Với góp ý khiếm nhã hoặc spam, bạn có thể tự xóa và '
       + 'chặn ngay.',
+    reportTo: 'Gửi tới',
+    copyAddress: 'Sao chép địa chỉ',
     reportId: 'Mã góp ý',
     copyId: 'Sao chép mã',
     openEmail: 'Mở email',
@@ -223,6 +243,7 @@ export const sharedReviewCopy: WorkspaceCopy<SharedReviewCopy> = {
     blocked: (name) => `Đã chặn ${name}.`,
     blockedTitle: (n) => `Người đã chặn (${n})`,
     unblock: 'Bỏ chặn',
+    unblocked: (name) => `Đã bỏ chặn ${name}.`,
     blockLimit: 'Bạn đã chặn 200 người, mức tối đa. Hãy bỏ chặn bớt, hoặc tắt '
       + 'nhận góp ý.',
     actionFailed: 'Chưa thực hiện được. Hãy thử lại.',
@@ -246,7 +267,10 @@ export const sharedReviewCopy: WorkspaceCopy<SharedReviewCopy> = {
     title: (name) => `Feedback on ${name}'s resume`,
     lead: 'Only you and the resume\'s owner can read this feedback.',
     viewPublic: 'View the public resume',
+    tabsLabel: 'Resume and feedback',
     tabResume: 'Resume',
+    resumeUnavailable: 'The resume can\'t be shown here. Open the public '
+      + 'resume in a new tab. The feedback you are writing stays on this page.',
     loading: 'Loading feedback…',
     name: 'Your name',
     nameHint: 'The owner sees this name. They don\'t see your email.',
@@ -260,6 +284,7 @@ export const sharedReviewCopy: WorkspaceCopy<SharedReviewCopy> = {
     addComment: 'Add comment',
     removeComment: (n) => `Remove comment ${n}`,
     commentRemoved: 'Comment removed.',
+    undo: 'Undo',
     commentsFull: 'You can add up to 20 comments.',
     partGone: (type) => `${type} (no longer shown on the resume)`,
     oneEntry: '(one entry)',
@@ -280,6 +305,7 @@ export const sharedReviewCopy: WorkspaceCopy<SharedReviewCopy> = {
     ownTitle: 'This is your resume',
     ownBody: 'Other people use this page to send you feedback. You read it in '
       + 'the editor.',
+    ownOpen: 'Open your resumes',
     loadFailed: 'Couldn\'t load feedback.',
     fixErrors: 'Fix the marked fields and send again.',
     required: 'Write something here.',
@@ -290,13 +316,14 @@ export const sharedReviewCopy: WorkspaceCopy<SharedReviewCopy> = {
     tooLarge: 'This feedback is too long. Shorten some comments.',
     noLinks: 'Feedback can\'t hold links. Remove the part with “://” or '
       + '“www.”.',
-    badCharacters: 'Some characters can\'t be used. Retype this part.',
+    badCharacters: 'This text still holds a hidden character, usually from '
+      + 'pasting. Delete the pasted part and type it again.',
     changed: 'This feedback was just saved somewhere else.',
     loadSaved: 'Load the saved version',
     keepMine: 'Keep mine',
     loadSavedConfirm: 'What you wrote here will be lost.',
     closedWhileWriting: 'This resume just stopped taking feedback, so yours '
-      + 'wasn\'t sent. You can still copy the text below.',
+      + 'wasn\'t sent. You can still copy what you wrote.',
     accountFull: 'You have 50 pieces of feedback, the most allowed. Delete an '
       + 'old one first.',
     dailyLimit: 'You\'ve sent feedback on 10 resumes in the last 24 hours. Try '
@@ -307,15 +334,17 @@ export const sharedReviewCopy: WorkspaceCopy<SharedReviewCopy> = {
     failed: 'Couldn\'t send your feedback. Try again.',
     sessionEnded: 'Your session ended. Sign in in a new tab, then '
       + 'come back and send.',
-    delete: 'Delete feedback',
-    deleteTitle: 'Delete this feedback?',
+    delete: 'Delete all feedback',
+    deleteTitle: 'Delete all of this feedback?',
     deleteOwnBody:
       'It disappears for both you and the resume\'s owner, and can\'t be '
       + 'restored.',
     deleted: 'Feedback deleted.',
     written: 'Feedback you sent',
     writtenLead: 'Feedback you wrote on other people\'s resumes.',
-    rowDetail: (n, d, time) => `${n} comments, ${d} done · saved ${time}`,
+    edit: 'Edit feedback',
+    rowDetail: (n, d, time) =>
+      `${n} ${n === 1 ? 'comment' : 'comments'}, ${d} done · saved ${time}`,
     closed: 'Closed',
     writtenEmptyTitle: 'You haven\'t sent any feedback',
     writtenEmptyBody: 'When a public resume has a Feedback button, you can '
@@ -331,15 +360,18 @@ export const sharedReviewCopy: WorkspaceCopy<SharedReviewCopy> = {
     badgeEdited: 'Edited',
     overallLabel: 'Overall note',
     openPart: (part) => `Open ${part}`,
+    actionOn: (action, subject) => `${action}: ${subject}`,
     markDone: 'Mark as done',
     reopen: 'Reopen',
     menuLabel: (name) => `Actions for feedback from ${name}`,
     report: 'Report',
-    reportTitle: 'Report this feedback?',
+    reportTitle: 'Report feedback',
     reportBody: 'Email us, say what is wrong and attach a screenshot of the '
       + 'feedback, because the writer can edit or delete it. Keep the '
       + 'feedback until we answer, because we check the original. For rude or '
       + 'spam feedback, you can delete it and block the writer right away.',
+    reportTo: 'Send to',
+    copyAddress: 'Copy address',
     reportId: 'Feedback ID',
     copyId: 'Copy ID',
     openEmail: 'Open email',
@@ -353,6 +385,7 @@ export const sharedReviewCopy: WorkspaceCopy<SharedReviewCopy> = {
     blocked: (name) => `${name} is blocked.`,
     blockedTitle: (n) => `Blocked people (${n})`,
     unblock: 'Unblock',
+    unblocked: (name) => `${name} is unblocked.`,
     blockLimit: 'You\'ve blocked 200 people, the most allowed. '
       + 'Unblock someone, or turn feedback off.',
     actionFailed: 'That didn\'t work. Try again.',

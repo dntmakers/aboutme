@@ -1,8 +1,8 @@
 # MCP guide copy
 
-The Claude Code sign-in and removal steps and the Other apps requirement are
-proposed updates to the shipped copy. Their scope and release gate live in
-[MCP guide](mcp-guide.md#cimd-copy-update).
+The Claude Code sign-in and removal steps and the Other AI assistants
+requirement are proposed updates to the shipped copy. Their scope and release
+gate live in [MCP guide](mcp-guide.md#cimd-copy-update).
 
 The Vietnamese and English text of the [MCP guide](mcp-guide.md), in page order.
 Vietnamese is the default. **Bold** marks a UI name set in weight 600; backticks
@@ -172,7 +172,7 @@ strings.
   5. - vi: Trang aboutme.vn mở ra. Đăng nhập nếu được hỏi, kiểm tra yêu cầu ghi
        tên Claude và quay lại claude.ai, rồi chọn **Cho phép**.
      - en: An aboutme.vn page opens. Sign in if asked, check that the request
-       names Claude and returns to claude.ai, then choose **Approve**.
+       names Claude and returns to claude.ai, then choose **Allow**.
   6. - vi: Trong một cuộc trò chuyện, chọn **+**, rồi **Connectors**, và bật
        aboutme.vn.
      - en: In a chat, choose **+**, then **Connectors**, and turn on aboutme.vn.
@@ -191,11 +191,11 @@ strings.
      - Command block:
        `claude mcp add --transport http --scope user aboutme {url}`
   2. - vi: Đăng nhập. Trên trang aboutme.vn, kiểm tra bên yêu cầu truy cập là
-       claude.ai và nơi quay lại là ứng dụng trên máy tính này (localhost), rồi
+       claude.ai và nơi quay lại là trợ lý trên máy tính này (localhost), rồi
        chọn **Cho phép**. Bạn cần cho phép mỗi lần đăng nhập lại.
      - en: Sign in. On the aboutme.vn page, check that claude.ai is requesting
-       access and approval returns to an app on this computer (localhost), then
-       choose **Approve**. You need to approve each time you sign in again.
+       access and you return to an assistant on this computer (localhost), then
+       choose **Allow**. You need to allow it each time you sign in again.
      - Command block: `claude mcp login aboutme`
   3. - vi: Để gỡ, chạy `claude mcp remove aboutme`, rồi vào **Cài đặt** > **Tác
        nhân đã kết nối** trên aboutme.vn để thu hồi quyền của Claude Code.
@@ -259,15 +259,15 @@ strings.
   - vi: Quyền riêng tư và quyền kiểm soát
   - en: Privacy and control
 - Points
-  1. - vi: Bạn duyệt từng kết nối trên aboutme.vn. Trang cấp quyền ghi tên ứng
-       dụng, nơi bạn sẽ quay lại, và hai quyền: Đọc CV và Chỉnh sửa CV.
+  1. - vi: Bạn duyệt từng kết nối trên aboutme.vn. Trang cấp quyền ghi tên trợ
+       lý, nơi bạn sẽ quay lại, và hai quyền: Đọc CV và Chỉnh sửa CV.
      - en: You approve each connection on aboutme.vn. The approval page names
-       the app, where you return, and two permissions: Read resumes and Write
-       resumes.
+       the assistant, where you return, and two permissions: Read resumes and
+       Write resumes.
   2. - vi: Chỉ cho phép yêu cầu do chính bạn vừa bắt đầu. Nếu trang cấp quyền mở
        ra khi bạn không kết nối gì, hãy chọn **Từ chối**.
-     - en: Approve only a request you just started. If an approval page opens
-       when you did not connect anything, choose **Deny**.
+     - en: Allow only a request you just started. If an approval page opens when
+       you did not connect anything, choose **Deny**.
   3. - vi: Trợ lý không bao giờ nhận mật khẩu hay phiên đăng nhập của bạn, chỉ
        nhận một mã truy cập riêng mà bạn thu hồi được.
      - en: The assistant never gets your password or sign-in session, only its
@@ -281,24 +281,24 @@ strings.
      - en: Revoke any time in [Settings] > Connected agents. The assistant's
        next request is refused; changes it already saved stay.
 
-## Other apps
+## Other AI assistants
 
 - `h2`
-  - vi: Ứng dụng khác
-  - en: Other apps
+  - vi: Trợ lý AI khác
+  - en: Other AI assistants
 - Requirements
-  - vi: Để dùng `{url}`, ứng dụng cần hỗ trợ MCP từ xa (Streamable HTTP) và đăng
-    nhập OAuth. Ứng dụng phải tự đăng ký hoặc dùng tài liệu mô tả ứng dụng
+  - vi: Để dùng `{url}`, trợ lý AI cần hỗ trợ MCP từ xa (Streamable HTTP) và
+    đăng nhập OAuth. Trợ lý phải tự đăng ký hoặc dùng tài liệu mô tả ứng dụng
     (client ID metadata document) qua HTTPS.
-  - en: To use `{url}`, an app needs remote MCP support (Streamable HTTP) and
-    OAuth sign-in. It must support automatic client registration or use a client
-    ID metadata document served over HTTPS.
+  - en: To use `{url}`, an AI assistant needs remote MCP support (Streamable
+    HTTP) and OAuth sign-in. It must support automatic client registration or
+    use a client ID metadata document served over HTTPS.
 - Limits
-  - vi: Ứng dụng chỉ chạy máy chủ MCP cục bộ, chỉ nhận khóa API, hoặc quay về
-    một địa chỉ riêng của ứng dụng thay vì https hay localhost thì chưa kết nối
-    được.
-  - en: Apps that only run local MCP servers, only accept API keys, or return to
-    an app-specific address instead of https or localhost cannot connect yet.
+  - vi: Trợ lý chỉ chạy máy chủ MCP cục bộ, chỉ nhận khóa API, hoặc quay về một
+    địa chỉ riêng của mình thay vì https hay localhost thì chưa kết nối được.
+  - en: Assistants that only run local MCP servers, only accept API keys, or
+    return to an address of their own instead of https or localhost cannot
+    connect yet.
 - Visual Studio Code, shown only after its proof passes
   - vi: Visual Studio Code: chạy lệnh **MCP: Add Server**, chọn **HTTP**, dán
     địa chỉ, rồi đăng nhập khi được hỏi.
@@ -324,10 +324,10 @@ strings.
        trong [Cài đặt], rồi kết nối lại.
      - en: The page says you already have 10 connected agents. / Revoke an old
        one in [Settings], then connect again.
-  4. - vi: Báo quá nhiều lần thử. / aboutme.vn giới hạn số lần ứng dụng đăng ký
-       và đăng nhập. Đợi đến một giờ rồi thử lại.
+  4. - vi: Báo quá nhiều lần thử. / aboutme.vn giới hạn số lần trợ lý đăng ký và
+       đăng nhập. Đợi đến một giờ rồi thử lại.
      - en: It says there were too many attempts. / aboutme.vn limits how often
-       apps register and sign in. Wait up to an hour and try again.
+       assistants register and sign in. Wait up to an hour and try again.
   5. - vi: Trợ lý không tạo được CV mới. / Mỗi tài khoản có tối đa ba CV. Xóa
        một CV hoặc để trợ lý sửa CV có sẵn.
      - en: The assistant cannot create a resume. / Each account holds at most

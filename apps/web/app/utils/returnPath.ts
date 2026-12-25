@@ -120,3 +120,7 @@ export function signedOutRedirect(fullPath: string): string {
     : '/login';
   return next === null ? base : `${base}?next=${encodeURIComponent(next)}`;
 }
+
+export function isReviewPath(path: string | null): boolean {
+  return path !== null && /^\/app\/review\/[^/]+$/u.test(pathOnly(path));
+}

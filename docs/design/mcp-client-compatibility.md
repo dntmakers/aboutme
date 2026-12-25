@@ -115,9 +115,9 @@ The consent page adds one line under the client name, from the validated
 redirect URI of the request:
 
 - `https` redirect: “Sau khi cho phép, bạn sẽ quay lại {host}.” / “After you
-  approve, you return to {host}.”
-- Loopback redirect: “Sau khi cho phép, bạn quay lại một ứng dụng trên máy tính
-  này ({redirect_host}).” / “After you approve, you return to an app on this
+  allow, you return to {host}.”
+- Loopback redirect: “Sau khi cho phép, bạn quay lại một trợ lý trên máy tính
+  này ({redirect_host}).” / “After you allow, you return to an assistant on this
   computer ({redirect_host}).”
 
 The host is rendered as text. Loopback omits the port and displays `localhost`,
@@ -130,9 +130,9 @@ already holds the validated `redirect_uri`.
 ### 7. Grant limit message
 
 Consent refused by the ten-grant limit gets its own closed code,
-`agent_limit_reached`, and the page says: “Bạn đã có 10 trợ lý được kết nối. Thu
-hồi một trợ lý trong Cài đặt rồi thử lại.” / “You already have 10 connected
-agents. Revoke one in Settings, then try again.” with a link to
+`agent_limit_reached`, and the page says: “Bạn đã có 10 trợ lý AI được kết nối.
+Thu hồi một trợ lý trong Cài đặt rồi thử lại.” / “You already have 10 connected
+AI assistants. Revoke one in Settings, then try again.” with a link to
 `/app/settings/sessions`. OpenAPI gains the code on the consent operation.
 
 ### 8. Unknown client at the token endpoint

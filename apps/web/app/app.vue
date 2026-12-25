@@ -2,25 +2,17 @@
   <div :class="{ 'aboutme-app': isAppSurface }">
     <AppShell v-if="showAppChrome" />
     <StatusBanner
-      v-if="isAppSurface && accountNotice"
+      v-if="isAppSurface && accountNotice !== null"
+      :key="accountNotice"
       class="mx-auto mt-4 w-[calc(100%-2rem)] max-w-[40rem]"
-      :focus-on-mount="true"
+      :focus-on-mount="accountNotice === 'reloaded'"
       kind="info"
       testid="account-changed-notice"
     >
-      {{ accountHeld && accountChanged
-        ? shellCopy[locale].accountChangedHeld
-        : shellCopy[locale].accountChanged }}
-      <Button
-        v-if="accountChanged"
-        class="mt-3"
-        data-testid="account-changed-reload"
-        type="button"
-        variant="outline"
-        @click="reloadForAccount"
-      >
-        {{ shellCopy[locale].reload }}
-      </Button>
+      <HeldWorkChoice v-if="accountNotice === 'held'" />
+      <template v-else>
+        {{ shellCopy[locale].accountChanged(accountNames.current) }}
+      </template>
     </StatusBanner>
     <NuxtRouteAnnouncer v-if="isAppSurface" />
     <NuxtPage />
@@ -30,16 +22,17 @@
 
 <script setup lang="ts">
 import AppShell from './components/app/AppShell.vue';
+import HeldWorkChoice from './components/app/HeldWorkChoice.vue';
 import SiteFooter from './components/app/SiteFooter.vue';
 import StatusBanner from './components/app/StatusBanner.vue';
-import { Button } from './components/ui/button';
 import { hasSiteFooter } from './components/app/footerRoutes';
 import {
-  reloadForAccount,
   takeAccountChangedNotice,
   useAccountChanged,
   useAccountHeldWork,
+  useAccountNames,
 } from './composables/useAuth';
+import { useAccountNoticeCovered } from './composables/useAccountNotice';
 import { themeColorMeta, useStoredTheme } from './composables/useTheme';
 import { isIndexablePath } from './i18n/meta';
 import { shellCopy } from './i18n/shell';
@@ -61,9 +54,14 @@ const locale = useRouteLocale();
 const accountChanged = useAccountChanged();
 const accountHeld = useAccountHeldWork();
 const reloadedForAccount = ref(false);
-const accountNotice = computed(
-  () => reloadedForAccount.value || accountChanged.value,
-);
+const accountNames = useAccountNames();
+const accountCovered = useAccountNoticeCovered();
+const accountNotice = computed(() => {
+  if (accountChanged.value) {
+    return accountHeld.value && !accountCovered.value ? 'held' : null;
+  }
+  return reloadedForAccount.value ? 'reloaded' : null;
+});
 onMounted(() => {
   reloadedForAccount.value = takeAccountChangedNotice();
 });

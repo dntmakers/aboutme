@@ -312,12 +312,12 @@ async function assertGuide(
   const headings = locale === 'vi'
     ? [
         'Trợ lý AI làm được gì', 'Kết nối Claude', 'Thử một yêu cầu',
-        'Quyền riêng tư và quyền kiểm soát', 'Ứng dụng khác',
+        'Quyền riêng tư và quyền kiểm soát', 'Trợ lý AI khác',
         'Khắc phục sự cố',
       ]
     : [
         'What your assistant can do', 'Connect Claude', 'Try a request',
-        'Privacy and control', 'Other apps', 'Troubleshooting',
+        'Privacy and control', 'Other AI assistants', 'Troubleshooting',
       ];
   await expect(guide.getByRole('heading', { level: 1 }))
     .toHaveText(title);

@@ -368,7 +368,7 @@ export async function createAgentGrant(
   await gotoHydrated(page, `/oauth/authorize?${query.toString()}`);
   await Promise.all([
     page.waitForURL(`${REDIRECT_URI}**`, { timeout: WAIT_NAVIGATION_MS }),
-    page.getByRole('button', { name: 'Approve' }).click(),
+    page.getByRole('button', { name: 'Allow' }).click(),
   ]);
   expect(callback?.searchParams.get('state')).toBe(state);
   const code = callback?.searchParams.get('code');

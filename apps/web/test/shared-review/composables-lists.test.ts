@@ -127,7 +127,42 @@ describe('useReceivedReviews', () => {
   });
 });
 
+describe('a panel that is not on screen', () => {
+  it('marks nothing as seen until it shows the reviews', async () => {
+    vi.useFakeTimers();
+    const api = fakeApi({
+      received: async () => inbox([received('a', 'new')]),
+    });
+    const { controller } = panel(api);
+    const loading = controller.open();
+    controller.close();
+    await loading;
+    await vi.advanceTimersByTimeAsync(SEEN_DELAY_MS);
+    expect(api.seen).not.toHaveBeenCalled();
+    await controller.open();
+    await vi.advanceTimersByTimeAsync(SEEN_DELAY_MS);
+    expect(api.seen).toHaveBeenCalledOnce();
+    controller.dispose();
+  });
+});
+
 describe('useWrittenReviews', () => {
+  it('says where a review that is gone was', async () => {
+    const list = useWrittenReviews({
+      auth: fakeAuth(),
+      api: fakeApi({
+        written: async () => ok([summary('review-1'), summary('review-2')]),
+        writtenOne: async () => failed(404),
+      }),
+    });
+    await list.load();
+    await list.open('review-1');
+    expect(list.items.value.map((item) => item.id)).toEqual(['review-2']);
+    expect(list.gone.value).toEqual({ before: 'review-2' });
+    await list.open('review-2');
+    expect(list.gone.value).toEqual({ before: null });
+  });
+
   it('lists, opens and deletes', async () => {
     const api = fakeApi({
       written: async () => ok([summary('review-1'), summary('review-2')]),
@@ -212,5 +247,22 @@ describe('useReviewCounts', () => {
     expect(state.value.loadedAt).toBe(5);
     await hook.refresh();
     expect(state.value.counts).toEqual({});
+  });
+
+  it('drops an answer that a later request overtook', async () => {
+    const state = ref<ReviewCountState>({ counts: {}, loadedAt: 0 });
+    const answers: ((unseen: number) => void)[] = [];
+    const counts = vi.fn(() => new Promise((done) => {
+      answers.push((unseen) => done(
+        ok([{ resumeId: 'resume-1', total: 2, unseen }])));
+    }));
+    const api = fakeApi({ counts } as never);
+    const early = useReviewCounts({ state, api }).refresh();
+    const late = useReviewCounts({ state, api }).refresh();
+    answers[1]!(0);
+    await late;
+    answers[0]!(1);
+    await early;
+    expect(state.value.counts['resume-1']?.unseen).toBe(0);
   });
 });

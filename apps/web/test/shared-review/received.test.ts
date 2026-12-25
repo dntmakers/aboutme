@@ -3,8 +3,8 @@ import {
   mountSuspended,
 } from '@nuxt/test-utils/runtime';
 import { flushPromises, type VueWrapper } from '@vue/test-utils';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { nextTick, ref } from 'vue';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { defineComponent, h, nextTick, ref } from 'vue';
 
 import FeedbackBlocked
   from '../../app/components/editor/feedback/FeedbackBlocked.vue';
@@ -12,14 +12,19 @@ import FeedbackCard
   from '../../app/components/editor/feedback/FeedbackCard.vue';
 import FeedbackPanel
   from '../../app/components/editor/feedback/FeedbackPanel.vue';
+import FeedbackReportDialog
+  from '../../app/components/editor/feedback/FeedbackReportDialog.vue';
 import WrittenReviewRow
   from '../../app/components/shared-review/WrittenReviewRow.vue';
+import { useFeedbackSession } from '../../app/composables/useFeedbackSession';
 import { sharedReviewCopy } from '../../app/i18n/shared-review';
 import { setSiteLocale } from '../support/locale';
 import {
   comment,
+  failed,
   fakeApi,
   inbox,
+  ok,
   published,
   received,
   removedReview,
@@ -55,29 +60,43 @@ function element(wrapper: VueWrapper): Element {
   return wrapper.element as Element;
 }
 
+const record = {
+  accepted: {
+    metadata: {
+      id: 'resume-1',
+      live: true,
+      slug: 'sample-person',
+      signInToView: false,
+      feedbackEnabled: true,
+    },
+  },
+  current: {
+    document: {
+      ...published.document,
+      content: {
+        work: { sectionType: 'work', displayName: 'Work', entries: [] },
+      },
+    },
+  },
+  sessionLost: false,
+} as never;
+
+const shown = ref(true);
+
 function panel(
   reviews: ReturnType<typeof received>[],
   removed: ReturnType<typeof removedReview>[] = [],
   api = fakeApi({ received: async () => inbox(reviews, removed) }),
 ) {
-  return mountSuspended(FeedbackPanel, {
-    props: {
-      record: {
-        accepted: {
-          metadata: {
-            id: 'resume-1',
-            live: true,
-            slug: 'sample-person',
-            signInToView: false,
-            feedbackEnabled: true,
-          },
-        },
-        current: { document: published.document },
-        sessionLost: false,
-      } as never,
-      api,
+  shown.value = true;
+  return mountSuspended(defineComponent({
+    setup() {
+      const session = useFeedbackSession('resume-1', api);
+      return () => h('aside', { 'data-region': 'inspector' }, [
+        shown.value ? h(FeedbackPanel, { record, session }) : null,
+      ]);
     },
-  });
+  }), { attachTo: document.body });
 }
 
 function dialog(): Element | null {
@@ -176,6 +195,8 @@ describe.each(HOSTILE)('a writer who types %s', (text) => {
           createdAt: '2026-12-01T00:00:00Z',
         }],
         busy: false,
+        failed: null,
+        unblocked: null,
         locale: 'en',
       },
     });
@@ -246,5 +267,168 @@ describe.each(['en', 'vi'] as const)('a received review (%s)', (locale) => {
     expect(button.text()).toBe(copy.markDone);
     await button.trigger('click');
     expect(wrapper.emitted('resolve')).toEqual([[note]]);
+  });
+});
+
+describe.each(['en', 'vi'] as const)('the feedback panel (%s)', (locale) => {
+  const copy = sharedReviewCopy[locale];
+  const work = (id: string) => received(id, 'new', [
+    comment(`${id}-1`, 'Text', 'work'),
+    comment(`${id}-2`, 'More', 'work'),
+  ]);
+  beforeEach(() => setSiteLocale(locale));
+
+  it('keeps badges, place and the card while a part is open', async () => {
+    const received = vi.fn()
+      .mockResolvedValueOnce(inbox([work('a'), work('b')]))
+      .mockResolvedValue(inbox([work('a'), work('b')].map(
+        (item) => ({ ...item, state: 'seen' as const }))));
+    const wrapper = await panel([], [], fakeApi({ received }));
+    await flushPromises();
+    const inspector = wrapper.get('[data-region="inspector"]').element;
+    inspector.scrollTop = 120;
+    const part = '[data-feedback-comment="b-2"] '
+      + '[data-action="feedback-open-part"]';
+    await wrapper.get(part).trigger('click');
+    expect(wrapper.findComponent(FeedbackPanel).emitted('openPart'))
+      .toEqual([['work', null]]);
+    shown.value = false;
+    await flushPromises();
+    inspector.scrollTop = 0;
+
+    shown.value = true;
+    await nextTick();
+
+    expect(wrapper.findAll('[data-feedback-card]')).toHaveLength(2);
+    expect(wrapper.find('[data-feedback-skeleton]').exists()).toBe(false);
+    expect(inspector.scrollTop).toBe(120);
+    expect(document.activeElement).toBe(wrapper.get(part).element);
+    await flushPromises();
+    expect(received).toHaveBeenCalledTimes(2);
+    expect(wrapper.findAll('[data-badge]').map((badge) => badge.text()))
+      .toEqual([copy.badgeNew, copy.badgeNew]);
+    wrapper.unmount();
+  });
+
+  it('says in view that a review is gone, where its card was', async () => {
+    const list = [work('a'), work('b')];
+    const wrapper = await panel([], [], fakeApi({
+      received: vi.fn()
+        .mockResolvedValueOnce(inbox(list))
+        .mockResolvedValue(inbox([list[1]!])),
+      resolve: async () => failed(404),
+    }));
+    await flushPromises();
+    await wrapper.get('[data-action="feedback-resolve"]').trigger('click');
+    await flushPromises();
+    const note = wrapper.get('[data-review-gone]');
+    expect(note.text()).toBe(copy.reviewGone);
+    expect(note.classes()).not.toContain('sr-only');
+    expect(note.element.nextElementSibling?.getAttribute('data-feedback-card'))
+      .toBe('b');
+    expect(document.activeElement).toBe(note.element);
+    wrapper.unmount();
+  });
+
+  it('shows a failed and a finished unblock', async () => {
+    const block = (id: string) => (
+      { id, name: `Reader ${id}`, createdAt: '2026-12-01T00:00:00Z' });
+    const unblock = vi.fn()
+      .mockResolvedValueOnce(failed(500))
+      .mockResolvedValue(ok(undefined));
+    const wrapper = await panel([], [], fakeApi({
+      received: async () => inbox(),
+      blocks: vi.fn()
+        .mockResolvedValueOnce(ok([block('x'), block('y')]))
+        .mockResolvedValueOnce(ok([block('y')]))
+        .mockResolvedValue(ok([])),
+      unblock,
+    }));
+    await flushPromises();
+    await wrapper.get('[data-action="feedback-blocked"]').trigger('click');
+    const row = wrapper.get('[data-block="x"]');
+    const button = row.get('[data-action="feedback-unblock"]');
+    expect(button.attributes('aria-label')).toContain('Reader x');
+    await button.trigger('click');
+    await flushPromises();
+    expect(row.get('[data-unblock-failed]').text()).toBe(copy.actionFailed);
+
+    await button.trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-unblock-failed]').exists()).toBe(false);
+    expect(wrapper.get('[data-unblocked]').text())
+      .toBe(copy.unblocked('Reader x'));
+    expect(document.activeElement)
+      .toBe(wrapper.get('[data-action="feedback-blocked"]').element);
+
+    await wrapper.get('[data-action="feedback-unblock"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-action="feedback-blocked"]').exists())
+      .toBe(false);
+    expect(document.activeElement)
+      .toBe(wrapper.get('[data-unblocked]').element);
+    wrapper.unmount();
+  });
+
+  it('disables every resolve button while one is in flight', async () => {
+    let finish = (_value: ReturnType<typeof ok>): void => {};
+    const wrapper = await panel([], [], fakeApi({
+      received: async () => inbox([work('a')]),
+      resolve: vi.fn(() => new Promise((done) => {
+        finish = done as typeof finish;
+      })),
+    } as never));
+    await flushPromises();
+    const buttons = () =>
+      wrapper.findAll<HTMLElement>('[data-action="feedback-resolve"]');
+    const blocked = () =>
+      buttons().map((button) => button.attributes('aria-disabled'));
+    buttons()[0]!.element.focus();
+    await buttons()[0]!.trigger('click');
+    expect(blocked()).toEqual(['true', 'true']);
+    expect(document.activeElement).toBe(buttons()[0]!.element);
+    finish(ok(work('a')));
+    await flushPromises();
+    expect(blocked()).toEqual([undefined, undefined]);
+    wrapper.unmount();
+  });
+
+  it('names the part in every resolve button', async () => {
+    const wrapper = await panel([received('a', 'new', [
+      comment('o', 'Fine'), comment('c', 'Text', 'work'),
+    ])]);
+    await flushPromises();
+    expect(wrapper.findAll('[data-action="feedback-resolve"]')
+      .map((button) => button.attributes('aria-label'))).toEqual([
+      `${copy.markDone}: ${copy.overallLabel}`,
+      `${copy.markDone}: Work`,
+    ]);
+    wrapper.unmount();
+  });
+});
+
+describe('the report dialog', () => {
+  it('shows the address and copies it', async () => {
+    setSiteLocale('vi');
+    const copy = sharedReviewCopy.vi;
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    const wrapper = await mountSuspended(FeedbackReportDialog, {
+      props: { reviewId: 'review-1', locale: 'vi' },
+      attachTo: document.body,
+    });
+    await flushPromises();
+    const text = dialog()?.textContent;
+    expect(text).toContain(copy.reportTitle);
+    expect(copy.reportTitle).not.toContain('?');
+    expect(text).toContain(copy.reportTo);
+    expect(dialog()?.querySelector('[data-report-address]')?.textContent)
+      .toBe('danny@aboutme.vn');
+    document.querySelector<HTMLElement>(
+      '[data-action="feedback-copy-address"]')!.click();
+    await flushPromises();
+    expect(writeText).toHaveBeenCalledWith('danny@aboutme.vn');
+    vi.unstubAllGlobals();
+    wrapper.unmount();
   });
 });

@@ -25,20 +25,30 @@ const props = defineProps<{
 const emit = defineEmits<{ close: [] }>();
 
 const copy = computed(() => sharedReviewCopy[props.locale]);
-const copied = ref(false);
+const copied = ref<'id' | 'address' | null>(null);
+const copyLabels = computed(() => ({
+  id: copied.value === 'id'
+    ? publishCopy[props.locale].copied
+    : copy.value.copyId,
+  address: copied.value === 'address'
+    ? publishCopy[props.locale].copied
+    : copy.value.copyAddress,
+}));
 const mail = computed(() => `mailto:${REPORT_ADDRESS}?subject=${
   encodeURIComponent(`Report feedback: ${props.reviewId ?? ''}`)}`);
 
 watch(() => props.reviewId, () => {
-  copied.value = false;
+  copied.value = null;
 });
 
-async function copyId(): Promise<void> {
+async function copyText(kind: 'id' | 'address'): Promise<void> {
   try {
-    await navigator.clipboard.writeText(props.reviewId ?? '');
-    copied.value = true;
+    await navigator.clipboard.writeText(
+      kind === 'id' ? props.reviewId ?? '' : REPORT_ADDRESS,
+    );
+    copied.value = kind;
   } catch {
-    copied.value = false;
+    copied.value = null;
   }
 }
 </script>
@@ -56,31 +66,59 @@ async function copyId(): Promise<void> {
         <DialogDescription>{{ copy.reportBody }}</DialogDescription>
         <HeldWorkNotice />
       </DialogHeader>
-      <div class="grid gap-1">
-        <span class="text-sm font-medium">{{ copy.reportId }}</span>
-        <code
-          class="select-all break-all rounded-md bg-surface-mist px-3 py-2
-            text-sm"
-          data-report-id
-        >{{ reviewId }}</code>
-      </div>
+      <dl class="grid gap-3">
+        <div class="grid gap-1">
+          <dt class="text-sm font-medium">
+            {{ copy.reportTo }}
+          </dt>
+          <dd class="flex flex-wrap items-center gap-2">
+            <span
+              class="min-w-0 flex-1 basis-48 select-all break-all rounded-md
+                bg-surface-mist px-3 py-2 text-sm"
+              data-report-address
+            >{{ REPORT_ADDRESS }}</span>
+            <Button
+              class="pointer-coarse:min-h-11"
+              data-action="feedback-copy-address"
+              type="button"
+              variant="outline"
+              @click="copyText('address')"
+            >
+              {{ copyLabels.address }}
+            </Button>
+          </dd>
+        </div>
+        <div class="grid gap-1">
+          <dt class="text-sm font-medium">
+            {{ copy.reportId }}
+          </dt>
+          <dd class="flex flex-wrap items-center gap-2">
+            <code
+              class="min-w-0 flex-1 basis-48 select-all break-all rounded-md
+                bg-surface-mist px-3 py-2 text-sm"
+              data-report-id
+            >{{ reviewId }}</code>
+            <Button
+              class="pointer-coarse:min-h-11"
+              data-action="feedback-copy-id"
+              type="button"
+              variant="outline"
+              @click="copyText('id')"
+            >
+              {{ copyLabels.id }}
+            </Button>
+          </dd>
+        </div>
+      </dl>
       <p
         class="sr-only"
         role="status"
       >
-        {{ copied ? publishCopy[locale].copied : '' }}
+        {{ copied === null ? '' : publishCopy[locale].copied }}
       </p>
       <DialogFooter>
-        <Button
-          data-action="feedback-copy-id"
-          type="button"
-          variant="outline"
-          @click="copyId"
-        >
-          {{ copied ? publishCopy[locale].copied : copy.copyId }}
-        </Button>
         <a
-          :class="buttonVariants()"
+          :class="[buttonVariants(), 'pointer-coarse:min-h-11']"
           data-action="feedback-email"
           :href="mail"
         >{{ copy.openEmail }}</a>

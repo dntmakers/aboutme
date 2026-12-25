@@ -14,6 +14,7 @@ const props = defineProps<{
     | 'draft'
     | 'public';
   link?: string;
+  newTab?: boolean;
 }>();
 
 const publicLink = computed(() => {
@@ -80,6 +81,8 @@ const copy = computed(() => workspaceCopy[locale.value]);
         class="-mt-[0.3em] min-w-0 truncate pt-[0.3em]"
         data-public-link
         :href="publicLink"
+        :rel="newTab ? 'noopener noreferrer' : undefined"
+        :target="newTab ? '_blank' : undefined"
         :title="`aboutme.vn${publicLink}`"
       >aboutme.vn{{ publicLink }}</a>
     </template>

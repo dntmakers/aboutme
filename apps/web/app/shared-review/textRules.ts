@@ -9,15 +9,23 @@ export type TextIssue
   = 'required' | 'too_long' | 'invalid_characters' | 'link_not_allowed';
 
 const JOINERS = /\u200D|\uFE0E|\uFE0F/gu;
-const HIDDEN = new RegExp(
-  '(?!\\n|\\u200D|\\uFE0E|\\uFE0F)[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}\\p{DI}]',
-  'u',
-);
+const HIDDEN_CLASS
+  = '(?!\\n|\\u200D|\\uFE0E|\\uFE0F)[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}\\p{DI}]';
+const HIDDEN = new RegExp(HIDDEN_CLASS, 'u');
+const ALL_HIDDEN = new RegExp(HIDDEN_CLASS, 'gu');
+const LINE_ENDS = /\r\n|[\r\v\f\u0085\u2028\u2029]/gu;
+const BLANKS = /[\t\u3164\uFFA0]/gu;
 const BLANK = /^(?:\s|\u0085|\u2800|\u200D|\uFE0E|\uFE0F)*$/u;
 const EDGES = /^[\s\u0085]+|[\s\u0085]+$/gu;
 
 export function normalizeText(raw: string): string {
   return raw.replace(/\r\n/gu, '\n').replace(EDGES, '').normalize('NFC');
+}
+
+export function cleanText(raw: string, singleLine = false): string {
+  const text = raw.replace(LINE_ENDS, '\n').replace(BLANKS, ' ')
+    .replace(ALL_HIDDEN, '');
+  return singleLine ? text.replace(/\n+/gu, ' ') : text;
 }
 
 export function characterCount(value: string): number {

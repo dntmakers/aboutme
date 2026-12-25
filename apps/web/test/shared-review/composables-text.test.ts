@@ -5,7 +5,9 @@ import {
   cutLabel,
   goneLabel,
   parsePart,
+  partOptions,
   partValue,
+  shownPart,
 } from '../../app/shared-review/anchors';
 import { textIssue } from '../../app/shared-review/textRules';
 
@@ -105,6 +107,37 @@ describe('review anchors', () => {
 
   it('cuts a long entry label', () => {
     expect([...cutLabel('a'.repeat(80))]).toHaveLength(60);
+  });
+
+  it.each([
+    ['work', { jobTitle: 'Engineer', employer: 'Example Co' },
+      'Part: Engineer · Example Co'],
+    ['education', { school: 'Example University' },
+      'Part: Example University'],
+    ['project', { title: 'Queue runner', subtitle: 'Author' },
+      'Part: Queue runner · Author'],
+    ['certificate', { title: 'Admin', issuer: 'Example Center' },
+      'Part: Admin · Example Center'],
+    ['skill', { name: 'Go' }, 'Part: Go'],
+    ['profile', { text: '<p>Six years of</p><p>payments &amp; Go</p>' },
+      'Part: Six years of payments & Go'],
+    ['work', { description: '<ul><li>Built it</li></ul>' }, 'Part: Built it'],
+    ['work', { city: 'Hue' }, 'Part: Entry 1'],
+  ])('names a %s entry by what the resume shows', (
+    sectionType, entry, label,
+  ) => {
+    const document = {
+      content: {
+        part: {
+          sectionType, displayName: 'Part', entries: [{ id: 'e1', ...entry }],
+        },
+      },
+      customization: { layout: { sections: { main: ['part'], sidebar: [] } } },
+    };
+    expect(partOptions(document, 'en')[1]!.label).toBe(label);
+    expect(shownPart(document, {
+      sectionKey: 'part', sectionType, entryId: 'e1',
+    } as never, 'en')).toEqual({ label, present: true });
   });
 
   it('names a removed part in both languages', () => {

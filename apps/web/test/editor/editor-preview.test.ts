@@ -185,6 +185,52 @@ describe('EditorPreview', () => {
       wrapper.unmount();
     });
 
+  it.each([true, false])(
+    'renders again once a hidden preview gets room (active: %s)',
+    async (active) => {
+      vi.stubGlobal('ResizeObserver', ResizeObserverMock);
+      const region = document.createElement('div');
+      region.style.display = 'none';
+      document.body.append(region);
+      const accepted = acceptedFixture();
+      let tries = 0;
+      const wrapper = mount(EditorPreview, {
+        attachTo: region,
+        props: {
+          document: accepted.document, lng: accepted.metadata.lng, active,
+        },
+        global: {
+          stubs: {
+            ResumeDocument: defineComponent({
+              emits: ['failed', 'settled'],
+              mounted() {
+                tries += 1;
+                if (region.style.display === 'none') {
+                  this.$emit('failed', new Error('Block 0 height'));
+                } else this.$emit('settled', 1);
+              },
+              template: '<div class="paged-resume" />',
+            }),
+          },
+        },
+      });
+      await nextTick();
+      await nextTick();
+      expect(wrapper.text()).not.toContain(unavailable);
+
+      region.style.display = '';
+      resize.callback?.([
+        { contentRect: { width: 358 } } as ResizeObserverEntry,
+      ], {} as ResizeObserver);
+      await nextTick();
+
+      expect(tries).toBe(2);
+      expect(wrapper.find('.paged-resume').exists()).toBe(true);
+      expect(wrapper.text()).not.toContain(unavailable);
+      wrapper.unmount();
+      region.remove();
+    });
+
   it('keeps the last pages when pagination fails after it settled',
     async () => {
       const accepted = acceptedFixture();

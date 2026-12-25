@@ -8,6 +8,7 @@ import {
   canonicalScopeSet,
   useOAuthConsent,
 } from '../composables/useOAuthConsent';
+import { SessionChangedError } from '../composables/useAuth';
 import StatusBanner from '@/components/app/StatusBanner.vue';
 import { Button } from '@/components/ui/button';
 import { useCapabilities } from '@/composables/useCapabilities';
@@ -32,6 +33,7 @@ const state = ref<PageState>('loading');
 const view = ref<OAuthConsentView | null>(null);
 const errorSummary = ref<HTMLElement | null>(null);
 const pending = ref(false);
+const signOutFailed = ref(false);
 const auth = useAuth();
 const shown = ref<{
   readonly userId: string;
@@ -45,9 +47,7 @@ function queryString(value: unknown): string | null {
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
-const requestsProjects = computed(() => view.value?.scopes.some(
-  (scope) => scope === 'projects:read' || scope === 'projects:write',
-) ?? false);
+const access = computed(() => copy.value.access(view.value?.scopes ?? []));
 const requestsResumeWrites = computed(
   () => view.value?.scopes.includes('resumes:write') ?? false,
 );
@@ -124,13 +124,19 @@ function parseQuery(): OAuthConsentRequest | null {
 const authorizeQuery = parseQuery();
 const loginReturnPath = validateReturnPath(route.fullPath);
 
+function loginPath(): string {
+  return loginReturnPath === null
+    ? '/login'
+    : `/login?next=${encodeURIComponent(loginReturnPath)}`;
+}
+
 function loginForSession(): void {
   if (loginReturnPath === null) {
     state.value = 'restart';
     void focusError();
     return;
   }
-  void navigateTo(`/login?next=${encodeURIComponent(loginReturnPath)}`);
+  void navigateTo(loginPath());
 }
 
 async function focusError(): Promise<void> {
@@ -187,6 +193,7 @@ async function submit(decision: OAuthConsentDecision): Promise<void> {
   const account = shown.value;
   if (pending.value || authorizeQuery === null || account === null) return;
   pending.value = true;
+  signOutFailed.value = false;
   state.value = 'ready';
   try {
     await auth.refresh();
@@ -231,6 +238,25 @@ async function submit(decision: OAuthConsentDecision): Promise<void> {
   }
 }
 
+async function useAnotherAccount(): Promise<void> {
+  if (pending.value) return;
+  pending.value = true;
+  signOutFailed.value = false;
+  try {
+    await auth.mutate('/api/v1/auth/logout', { method: 'POST' });
+  } catch (error) {
+    const ended = error instanceof SessionChangedError
+      ? error.kind === 'session_ended'
+      : (error as { statusCode?: number }).statusCode === 401;
+    if (!ended) {
+      signOutFailed.value = !accountChanged.value;
+      pending.value = false;
+      return;
+    }
+  }
+  await navigateTo(loginPath(), { external: true });
+}
+
 onMounted(() => {
   void load();
 });
@@ -253,17 +279,11 @@ onMounted(() => {
           dir="ltr"
           data-testid="consent-client-host"
         >{{ view.clientHost }}</bdi>{{
-          requestsProjects
-            ? copy.hostRequestAfterProjects
-            : copy.hostRequestAfter
+          copy.hostRequestAfter(access)
         }}
       </template>
       <template v-else-if="view">
-        {{
-          requestsProjects
-            ? copy.allowClientProjects(view.clientName)
-            : copy.allowClient(view.clientName)
-        }}
+        {{ copy.allowClient(view.clientName, access) }}
       </template>
       <template v-else>
         {{ copy.title }}
@@ -283,11 +303,7 @@ onMounted(() => {
         <strong data-testid="consent-client-name">{{
           view.clientName
         }}</strong>
-        {{
-          requestsProjects
-            ? copy.clientRequestProjects
-            : copy.clientRequest
-        }}
+        {{ copy.clientRequest(access) }}
       </template>
     </p>
     <p
@@ -307,6 +323,7 @@ onMounted(() => {
     <p
       v-if="state === 'loading' || waitingForReview"
       class="mt-8 text-base text-muted-foreground"
+      role="status"
     >
       {{ copy.loading }}
     </p>
@@ -355,19 +372,18 @@ onMounted(() => {
         class="divide-y divide-hairline border-y border-hairline"
         data-testid="consent-scopes"
       >
-        <template
+        <div
           v-for="scope in view.scopes"
           :key="scope"
+          class="py-3"
         >
-          <dt class="pt-3 font-medium first:pt-4">
+          <dt class="font-medium">
             {{ copy.scopes[scope].name }}
           </dt>
-          <dd class="pb-3 text-sm text-muted-foreground last:pb-4">
-            {{
-              copy.scopes[scope].description
-            }}
+          <dd class="text-sm text-muted-foreground">
+            {{ copy.scopes[scope].description }}
           </dd>
-        </template>
+        </div>
       </dl>
       <p
         v-if="changeReview && requestsResumeWrites"
@@ -391,14 +407,30 @@ onMounted(() => {
         {{ copy.tracksToProvider }}
       </p>
       <p
-        v-if="shown"
         class="text-sm text-muted-foreground"
+        data-testid="consent-revoke-note"
+      >
+        {{ copy.revokeNote }}
+      </p>
+      <p
+        v-if="shown"
+        class="text-sm text-muted-foreground [overflow-wrap:anywhere]"
         data-testid="consent-account"
       >
-        {{ copy.signedInAs(shown.email) }}
+        {{ copy.signedInAs }}
+        <bdi class="font-medium text-foreground">{{ shown.email }}</bdi>
       </p>
-      <div class="flex flex-wrap gap-2">
+      <StatusBanner
+        v-if="signOutFailed"
+        focus-on-mount
+        kind="error"
+        testid="consent-sign-out-error"
+      >
+        {{ copy.signOutFailed }}
+      </StatusBanner>
+      <div class="flex flex-wrap gap-3">
         <Button
+          class="pointer-coarse:min-h-11"
           data-decision="approve"
           :disabled="pending || accountChanged"
           type="submit"
@@ -406,6 +438,7 @@ onMounted(() => {
           {{ pending ? copy.working : copy.approve }}
         </Button>
         <Button
+          class="pointer-coarse:min-h-11"
           data-decision="deny"
           :disabled="pending || accountChanged"
           type="button"
@@ -414,11 +447,30 @@ onMounted(() => {
         >
           {{ copy.deny }}
         </Button>
+        <Button
+          class="pointer-coarse:min-h-11"
+          data-testid="consent-other-account"
+          :disabled="pending || accountChanged"
+          type="button"
+          variant="ghost"
+          @click="useAnotherAccount"
+        >
+          {{ copy.otherAccount }}
+        </Button>
       </div>
     </form>
     <Button
+      v-if="state === 'unavailable'"
+      class="mt-6 pointer-coarse:min-h-11"
+      data-testid="consent-retry"
+      type="button"
+      @click="load"
+    >
+      {{ copy.retry }}
+    </Button>
+    <Button
       v-if="state === 'reauth' || state === 'restart'"
-      class="mt-6"
+      class="mt-6 pointer-coarse:min-h-11"
       data-testid="consent-sign-in-again"
       type="button"
       @click="state === 'restart' ? navigateTo('/login') : loginForSession()"

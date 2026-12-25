@@ -75,8 +75,8 @@ or out. Sections, in order:
 5. **Privacy and control.** Five points: approval, approving only your own
    request, no password or session for the assistant, where read content goes,
    and revoking.
-6. **Other apps.** What a client needs, what cannot connect, and one line per
-   client proven to connect.
+6. **Other AI assistants.** What a client needs, what cannot connect, and one
+   line per client proven to connect.
 7. **Troubleshooting.** Six question and answer pairs.
 
 ### What the page may claim
@@ -126,7 +126,7 @@ copy, and client eligibility stay unchanged.
   identify the client, but `claude.ai` alone cannot distinguish Claude Code from
   another Claude client. Keep local removal and server-side revocation as
   separate actions.
-- **Other apps.** State both supported client identification methods as
+- **Other AI assistants.** State both supported client identification methods as
   requirements, not a guarantee that an untested app works. Use “tài liệu mô tả
   ứng dụng” as a plain Vietnamese description, followed by the exact English
   protocol term. “Tài liệu định danh” could imply proof of the app's identity,
@@ -170,8 +170,8 @@ revoke.
   documentation which plans add a remote MCP server with OAuth.
 - **Cursor and other apps with custom-scheme redirects** cannot connect: aboutme
   accepts only `https` redirects and `http` loopback redirects, for registered
-  clients and client ID URLs alike. The Other apps section says so without
-  naming apps.
+  clients and client ID URLs alike. The Other AI assistants section says so
+  without naming apps.
 
 ## Layout
 
@@ -277,7 +277,7 @@ and the page must come down in the same release.
 7. **Ship the compatibility fix first, as its own release, and the guide after
    an owner-run Claude proof in production.** Approved (2026-09-27): the guide
    must not teach steps that fail. Alternative: ship the guide with only the
-   Other apps section, which helps almost nobody.
+   Other AI assistants section, which helps almost nobody.
 8. **Link Anthropic's custom connector help page from the Claude section.**
    Approved (2026-09-27): it covers plan changes the guide cannot track.
 

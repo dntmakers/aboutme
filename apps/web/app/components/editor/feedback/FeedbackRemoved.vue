@@ -76,6 +76,7 @@ const rows = computed(() => {
             >{{ item.line }}</time>
           </span>
           <Button
+            :aria-label="copy.actionOn(copy.block, item.row.reviewerName)"
             class="min-h-10 rounded-full pointer-coarse:min-h-11"
             data-action="feedback-removed-block"
             :disabled="busy"

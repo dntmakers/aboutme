@@ -20,7 +20,8 @@ const text = {
       + 'thời điểm bạn bật và vị trí bạn chọn.',
     features:
       'Các tính năng tùy chọn (xuất bản CV công khai, cho phép lập chỉ mục, '
-      + 'hiện CV trong trang Cộng đồng, kết nối trợ lý AI, đăng nhập bằng '
+      + 'hiện CV trong trang Cộng đồng, gửi góp ý cho CV của người khác '
+      + 'hoặc nhận góp ý cho CV của bạn, kết nối trợ lý AI, đăng nhập bằng '
       + 'Google hoặc LinkedIn) chỉ chạy khi bạn tự bật',
     public:
       'Trang Cộng đồng (aboutme.vn/showcase) chỉ hiện những CV mà chủ CV '
@@ -43,8 +44,9 @@ const text = {
       + 'turned it on and the role you picked.',
     features:
       'Optional features (publishing, search and AI indexing, the community '
-      + 'showcase, connected AI agents, Google or LinkedIn sign-in) run only '
-      + 'when you turn them on',
+      + 'showcase, sending feedback on a resume or accepting it on yours, '
+      + 'connected AI assistants, Google or LinkedIn sign-in) run only when '
+      + 'you turn them on',
     public:
       'The community showcase (aboutme.vn/showcase) lists only resumes whose '
       + 'owners turn on Show in the community showcase. It shows the '
@@ -88,7 +90,8 @@ describe.each(['vi', 'en'] as const)('showcase legal text (%s)', (lng) => {
     const at = items.indexOf(text[lng].collect);
     expect(at).toBeGreaterThan(0);
     expect(items[at - 1]).toMatch(/^(Nội dung|Content):/u);
-    expect(items[at + 1]).toMatch(/^(Phiên đăng nhập|Sessions):/u);
+    expect(items[at + 1]).toMatch(/^(Góp ý cho CV|Feedback on resumes):/u);
+    expect(items[at + 2]).toMatch(/^(Phiên đăng nhập|Sessions):/u);
   });
 
   it('names the showcase in the optional features list', () => {
@@ -106,9 +109,9 @@ describe.each(['vi', 'en'] as const)('showcase legal text (%s)', (lng) => {
   it('adds the Terms paragraph after the first of Your content', () => {
     const paragraphs = section('terms', lng, headings[lng].content)
       .paragraphs!;
-    expect(paragraphs).toHaveLength(3);
+    expect(paragraphs).toHaveLength(4);
     expect(paragraphs[1]).toBe(text[lng].content);
-    expect(paragraphs[2]).toContain(headings[lng].contentNext);
+    expect(paragraphs[3]).toContain(headings[lng].contentNext);
   });
 
   it('adds no showcase line under Acceptable use', () => {

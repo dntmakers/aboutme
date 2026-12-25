@@ -3,12 +3,10 @@ import type { WorkspaceCopy } from './workspace';
 
 type ConsentCopy = {
   readonly title: string;
-  readonly allowClient: (clientName: string) => string;
-  readonly allowClientProjects: (clientName: string) => string;
-  readonly clientRequest: string;
-  readonly clientRequestProjects: string;
-  readonly hostRequestAfter: string;
-  readonly hostRequestAfterProjects: string;
+  readonly allowClient: (clientName: string, access: string) => string;
+  readonly clientRequest: (access: string) => string;
+  readonly hostRequestAfter: (access: string) => string;
+  readonly access: (scopes: readonly OAuthConsentScope[]) => string;
   readonly projectsPublicAtOnce: string;
   readonly reviewNote: string;
   readonly projectsReview: string;
@@ -36,21 +34,72 @@ type ConsentCopy = {
   >;
   readonly approve: string;
   readonly working: string;
-  readonly signedInAs: (email: string) => string;
+  readonly signedInAs: string;
+  readonly otherAccount: string;
+  readonly signOutFailed: string;
+  readonly revokeNote: string;
+  readonly retry: string;
   readonly deny: string;
 };
 
+type Family = 'resumes' | 'projects' | 'tracks';
+
+const FAMILIES: readonly Family[] = ['resumes', 'projects', 'tracks'];
+
+function requested(scopes: readonly OAuthConsentScope[]): {
+  readonly read: readonly Family[];
+  readonly edit: readonly Family[];
+} {
+  const edit = FAMILIES.filter((family) => scopes.includes(`${family}:write`));
+  return {
+    edit,
+    read: FAMILIES.filter((family) => !edit.includes(family)
+      && scopes.includes(`${family}:read`)),
+  };
+}
+
+const vietnameseNames: Record<Family, string> = {
+  resumes: 'CV',
+  projects: 'dự án',
+  tracks: 'nhật ký',
+};
+
+function vietnameseAccess(scopes: readonly OAuthConsentScope[]): string {
+  const list = (families: readonly Family[]): string => {
+    const names = families.map((family) => vietnameseNames[family]);
+    const last = names.pop() ?? '';
+    return names.length === 0 ? last : `${names.join(', ')} và ${last}`;
+  };
+  const { edit, read } = requested(scopes);
+  const parts = [
+    ...(read.length > 0 ? [`đọc ${list(read)}`] : []),
+    ...(edit.length > 0 ? [`chỉnh sửa ${list(edit)}`] : []),
+  ];
+  const joint = read.length + edit.length > 2 ? ', ' : ' và ';
+  return `${parts.join(joint)} của bạn`;
+}
+
+function englishAccess(scopes: readonly OAuthConsentScope[]): string {
+  const list = (families: readonly Family[]): string => {
+    if (families.length < 3) return families.join(' and ');
+    return `${families.slice(0, -1).join(', ')}, and ${families.at(-1)}`;
+  };
+  const { edit, read } = requested(scopes);
+  const parts = [
+    ...(read.length > 0 ? [`read your ${list(read)}`] : []),
+    ...(edit.length > 0 ? [`edit your ${list(edit)}`] : []),
+  ];
+  return parts.join(read.length + edit.length > 2 ? ', and ' : ' and ');
+}
+
 export const consentCopy: WorkspaceCopy<ConsentCopy> = {
   vi: {
-    title: 'Cấp quyền truy cập',
-    allowClient: (clientName) => `Cho phép ${clientName} chỉnh sửa CV của bạn?`,
-    allowClientProjects: (clientName) =>
-      `Cho phép ${clientName} chỉnh sửa CV và dự án của bạn?`,
-    clientRequest: 'đang yêu cầu quyền truy cập CV của bạn.',
-    clientRequestProjects: 'đang yêu cầu quyền truy cập CV và dự án của bạn.',
-    hostRequestAfter: ' muốn truy cập CV của bạn.',
-    hostRequestAfterProjects: ' muốn truy cập CV và dự án của bạn.',
-    reviewNote: 'Với CV đang công khai, thay đổi của ứng dụng này chờ bạn '
+    title: 'Cấp quyền cho trợ lý AI',
+    allowClient: (clientName, access) => `Cho phép ${clientName} ${access}?`,
+    clientRequest: (access) => `đang yêu cầu quyền ${access}.`,
+    hostRequestAfter: (access) => ` muốn ${access}.`,
+    access: vietnameseAccess,
+    reviewNote: 'Với CV đang công khai, thay đổi của trợ lý này chờ bạn '
       + 'chấp nhận trong trình chỉnh sửa rồi mới được lưu. Với CV chưa công '
       + 'khai, hoặc CV công khai mà bạn đã tắt xem lại, thay đổi được lưu '
       + 'ngay.',
@@ -62,27 +111,27 @@ export const consentCopy: WorkspaceCopy<ConsentCopy> = {
       + 'sẽ công khai ngay.',
     tracksToProvider:
       'Nội dung trợ lý đọc sẽ được gửi tới nhà cung cấp của trợ lý.',
-    selfNamedBefore: 'Ứng dụng tự gọi là “',
+    selfNamedBefore: 'Trợ lý AI tự gọi là “',
     selfNamedAfter: '”.',
     loopbackWarning:
       'Chỉ cho phép nếu bạn vừa bắt đầu đăng nhập '
-      + 'từ một ứng dụng trên máy tính này.',
+      + 'từ một trợ lý trên máy tính này.',
     loading: 'Đang tải yêu cầu cấp quyền…',
     invalid: 'Yêu cầu cấp quyền này đã hết hạn hoặc không hợp lệ. '
-      + 'Hãy bắt đầu lại từ ứng dụng của bạn.',
+      + 'Hãy bắt đầu lại từ trợ lý AI của bạn.',
     unavailable: 'Không thể tải yêu cầu cấp quyền. Hãy thử lại.',
     reauthRequired: 'Để cấp quyền truy cập, bạn cần đăng nhập lại. '
       + 'Sau đó, bạn sẽ quay lại yêu cầu này.',
     restartRequired:
       'Hãy đăng nhập lại, sau đó bắt đầu lại yêu cầu cấp quyền '
-      + 'từ ứng dụng của bạn.',
+      + 'từ trợ lý AI của bạn.',
     signInAgain: 'Đăng nhập lại',
     returnToHost: (host) => `Sau khi cho phép, bạn sẽ quay lại ${host}.`,
     returnToLoopback: (host) =>
-      'Sau khi cho phép, bạn quay lại một ứng dụng trên máy tính này '
+      'Sau khi cho phép, bạn quay lại một trợ lý trên máy tính này '
       + `(${host}).`,
     agentLimit: {
-      before: 'Bạn đã có 10 trợ lý được kết nối. Thu hồi một trợ lý trong ',
+      before: 'Bạn đã có 10 trợ lý AI được kết nối. Thu hồi một trợ lý trong ',
       settingsLabel: 'Cài đặt',
       after: ' rồi thử lại.',
     },
@@ -94,7 +143,7 @@ export const consentCopy: WorkspaceCopy<ConsentCopy> = {
       },
       'resumes:write': {
         name: 'Chỉnh sửa CV',
-        description: 'Tạo và chỉnh sửa CV của bạn.',
+        description: 'Tạo, sửa và xóa CV của bạn.',
       },
       'projects:read': {
         name: 'Đọc dự án',
@@ -115,46 +164,49 @@ export const consentCopy: WorkspaceCopy<ConsentCopy> = {
     },
     approve: 'Cho phép',
     working: 'Đang xử lý…',
-    signedInAs: (email) => `Đang đăng nhập bằng ${email}`,
+    signedInAs: 'Đang đăng nhập bằng',
+    otherAccount: 'Dùng tài khoản khác',
+    signOutFailed: 'Không thể đăng xuất tài khoản này. Hãy thử lại.',
+    revokeNote:
+      'Bạn có thể thu hồi quyền này bất cứ lúc nào trong Cài đặt.',
+    retry: 'Thử lại',
     deny: 'Từ chối',
   },
   en: {
-    title: 'Allow access',
-    allowClient: (clientName) => `Allow ${clientName} to edit your resumes?`,
-    allowClientProjects: (clientName) =>
-      `Allow ${clientName} to edit your resumes and projects?`,
-    clientRequest: 'is requesting access to your resumes.',
-    clientRequestProjects: 'is requesting access to your resumes and projects.',
-    hostRequestAfter: ' wants access to your resumes.',
-    hostRequestAfterProjects: ' wants access to your resumes and projects.',
-    reviewNote: 'On a published resume, this app\'s changes wait until you '
-      + 'accept them in the editor. On an unpublished resume, or one where you '
-      + 'turned review off, changes are saved at once.',
+    title: 'Authorize an AI assistant',
+    allowClient: (clientName, access) => `Allow ${clientName} to ${access}?`,
+    clientRequest: (access) => `is asking to ${access}.`,
+    hostRequestAfter: (access) => ` wants to ${access}.`,
+    access: englishAccess,
+    reviewNote: 'On a published resume, this assistant\'s changes wait until '
+      + 'you accept them in the editor. On an unpublished resume, or one '
+      + 'where you turned review off, changes are saved at once.',
     projectsReview: 'A change to a project shown on a resume with review on '
       + 'also waits until you accept it. If only published resumes with review '
       + 'off show the project, the change is public at once.',
     projectsPublicAtOnce:
       'A change to a project shown on a published resume is public at once.',
     tracksToProvider: 'What the assistant reads goes to its provider.',
-    selfNamedBefore: 'The app calls itself “',
+    selfNamedBefore: 'The AI assistant calls itself “',
     selfNamedAfter: '”.',
     loopbackWarning:
-      'Approve only if you just started this sign-in '
-      + 'from an app on this computer.',
+      'Allow only if you just started this sign-in '
+      + 'from an assistant on this computer.',
     loading: 'Loading authorization…',
     invalid: 'This authorization request has expired or is invalid. '
-      + 'Start again from your app.',
+      + 'Start again from your AI assistant.',
     unavailable: 'Unable to load authorization. Please try again.',
     reauthRequired: 'Sign in again to allow access. '
       + 'You will return to this request afterward.',
     restartRequired:
-      'Sign in again, then start authorization again from your app.',
+      'Sign in again, then start authorization again from your AI assistant.',
     signInAgain: 'Sign in again',
-    returnToHost: (host) => `After you approve, you return to ${host}.`,
+    returnToHost: (host) => `After you allow, you return to ${host}.`,
     returnToLoopback: (host) =>
-      `After you approve, you return to an app on this computer (${host}).`,
+      'After you allow, you return to an assistant on this computer '
+      + `(${host}).`,
     agentLimit: {
-      before: 'You already have 10 connected agents. Revoke one in ',
+      before: 'You already have 10 connected AI assistants. Revoke one in ',
       settingsLabel: 'Settings',
       after: ', then try again.',
     },
@@ -166,7 +218,7 @@ export const consentCopy: WorkspaceCopy<ConsentCopy> = {
       },
       'resumes:write': {
         name: 'Write resumes',
-        description: 'Create and edit your resumes.',
+        description: 'Create, edit, and delete your resumes.',
       },
       'projects:read': {
         name: 'Read projects',
@@ -185,9 +237,13 @@ export const consentCopy: WorkspaceCopy<ConsentCopy> = {
         description: 'Add, edit, and delete your track entries.',
       },
     },
-    approve: 'Approve',
+    approve: 'Allow',
     working: 'Working…',
-    signedInAs: (email) => `Signed in as ${email}`,
+    signedInAs: 'Signed in as',
+    otherAccount: 'Use another account',
+    signOutFailed: 'Could not sign this account out. Try again.',
+    revokeNote: 'You can revoke this access at any time in Settings.',
+    retry: 'Try again',
     deny: 'Deny',
   },
 };

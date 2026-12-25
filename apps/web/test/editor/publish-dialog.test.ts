@@ -110,7 +110,7 @@ describe('PublishDialog', () => {
     const harness = await mountDialog(record, actionsFor(record).actions);
 
     expect(harness.get('[data-testid="held-work-notice"]').text())
-      .toContain('discards your unsaved changes');
+      .toContain('Reloading discards unsaved work');
     clearNuxtState(['aboutme-account-pin', 'aboutme-account-seen']);
   });
 
@@ -1162,6 +1162,8 @@ describe('PublishDialog', () => {
       expect(stamp.element.compareDocumentPosition(pill.element)
         & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       const link = pill.get('[data-action="view-public-resume"]');
+      expect(link.attributes('target')).toBe('_blank');
+      expect(link.attributes('rel')).toBe('noopener noreferrer');
       expect(link.classes()).toEqual(expect.arrayContaining([
         'min-w-0',
         'truncate',

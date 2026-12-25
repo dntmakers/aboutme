@@ -34,13 +34,14 @@ vi.mock(
 );
 
 let userId = 'user-1';
+let userName: string | null = 'Demo User';
 
 registerEndpoint('/api/v1/me', () => ({
   data: {
     user: {
       id: userId,
       email: 'demo@example.com',
-      name: 'Demo User',
+      name: userName,
       avatarKey: null,
       hasPassword: true,
     },
@@ -70,6 +71,7 @@ function route(overrides: Partial<typeof query> = {}): string {
 beforeEach(() => {
   setSiteLocale('en');
   userId = 'user-1';
+  userName = 'Demo User';
   loadNewPage();
   reload.mockClear();
   vi.mocked(navigateTo).mockClear();
@@ -316,5 +318,22 @@ describe('/authorize/app on Android', () => {
     expect(ask).not.toHaveBeenCalled();
     expect(wrapper.find('[data-testid="authorize-app-form"]').exists())
       .toBe(true);
+  });
+});
+
+describe('an account without a name', () => {
+  it('shows its email alone', async () => {
+    userName = null;
+    const wrapper = await mount();
+    const rows = wrapper.findAll('[data-testid="authorize-app-account"] dd');
+    expect(rows.map((row) => row.text())).toEqual(['demo@example.com']);
+    expect(rows[0]!.classes()).toContain('font-medium');
+  });
+
+  it('has 44 px actions on a coarse pointer', async () => {
+    const wrapper = await mount();
+    for (const action of wrapper.findAll('form button')) {
+      expect(action.classes()).toContain('pointer-coarse:min-h-11');
+    }
   });
 });

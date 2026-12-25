@@ -4,10 +4,12 @@ import type {
   ReviewAnchor,
   ReviewSectionType,
 } from '../composables/sharedReviewApi';
-import { entryLabel, sectionTypeLabelsForLocale }
+import { sectionTypeLabelsForLocale }
   from '../components/editor/sectionTypes';
+import { editorSectionsCopy } from '../i18n/editor-sections';
 import type { Locale } from '../i18n/locale';
 import { sharedReviewCopy } from '../i18n/shared-review';
+import { plainText } from '../utils/plainText';
 
 export const PART_LABEL_LIMIT = 60;
 
@@ -26,6 +28,7 @@ export interface AnchorDocument {
 export interface PartOption {
   readonly value: string;
   readonly label: string;
+  readonly sectionType: ReviewSectionType;
 }
 
 export function partValue(
@@ -64,13 +67,39 @@ function sectionAt(
     : undefined;
 }
 
+const HEADING_FIELDS = [
+  ['jobTitle', 'employer'],
+  ['degree', 'school'],
+  ['name'],
+  ['title', 'subtitle', 'issuer'],
+] as const;
+const TEXT_FIELDS = ['text', 'description', 'infoHtml'] as const;
+
+function shownText(entry: object): string {
+  const fields = entry as Readonly<Record<string, unknown>>;
+  const text = (field: string): string => {
+    const value = fields[field];
+    return typeof value === 'string' ? value.trim() : '';
+  };
+  for (const group of HEADING_FIELDS) {
+    const heading = group.map(text).filter((value) => value !== '');
+    if (heading.length > 0) return heading.join(' · ');
+  }
+  for (const field of TEXT_FIELDS) {
+    const body = plainText(text(field));
+    if (body !== '') return body;
+  }
+  return '';
+}
+
 function entryName(
   section: Section,
   index: number,
   locale: Locale,
 ): string {
-  return `${sectionName(section, locale)}: ${
-    entryLabel(section.entries[index]!, index, locale)}`;
+  const shown = shownText(section.entries[index]!)
+    || editorSectionsCopy[locale].entry(index);
+  return `${sectionName(section, locale)}: ${shown}`;
 }
 
 export function partOptions(
@@ -81,11 +110,17 @@ export function partOptions(
   return [...main, ...sidebar].flatMap((key) => {
     const section = sectionAt(document, key);
     if (section === undefined) return [];
+    const { sectionType } = section;
     return [
-      { value: key, label: cutLabel(sectionName(section, locale)) },
+      {
+        value: key,
+        label: cutLabel(sectionName(section, locale)),
+        sectionType,
+      },
       ...section.entries.map((entry, index) => ({
         value: partValue({ sectionKey: key, entryId: entry.id }),
         label: cutLabel(entryName(section, index, locale)),
+        sectionType,
       })),
     ];
   });
@@ -107,7 +142,7 @@ export function typeLabel(anchor: ReviewAnchor, locale: Locale): string {
     : `${name} ${sharedReviewCopy[locale].oneEntry}`;
 }
 
-export function ownerPart(
+export function shownPart(
   document: AnchorDocument,
   anchor: ReviewAnchor,
   locale: Locale,

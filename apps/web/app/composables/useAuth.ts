@@ -101,10 +101,17 @@ function useAccountState() {
     () => Boolean(pinned.value) && seen.value !== pinned.value,
   );
   const held = useState('aboutme-account-held', () => false);
+  const pinnedEmail = useState<string | null>(
+    'aboutme-account-pin-email', () => null);
+  const seenEmail = useState<string | null>(
+    'aboutme-account-seen-email', () => null);
 
-  function observe(userId: string | undefined): void {
-    if (userId === undefined) return;
+  function observe(user: Pick<AuthUser, 'id' | 'email'> | null): void {
+    seenEmail.value = user?.email ?? null;
+    if (user === null) return;
+    const { id: userId } = user;
     pinned.value ||= userId;
+    if (userId === pinned.value) pinnedEmail.value = seenEmail.value;
     if (seen.value === userId) return;
     const first = !seen.value;
     seen.value = userId;
@@ -123,10 +130,14 @@ function useAccountState() {
   function forget(): void {
     pinned.value = null;
     seen.value = null;
+    pinnedEmail.value = null;
+    seenEmail.value = null;
     markAccountChanged(false);
   }
 
-  return { pinned, changed, held, observe, forget };
+  return {
+    pinned, changed, held, pinnedEmail, seenEmail, observe, forget,
+  };
 }
 
 export function useAccountChanged(): ComputedRef<boolean> {
@@ -135,6 +146,25 @@ export function useAccountChanged(): ComputedRef<boolean> {
 
 export function useAccountHeldWork(): Ref<boolean> {
   return useAccountState().held;
+}
+
+export interface AccountNames {
+  readonly own: string | null;
+  readonly other: string | null;
+  readonly current: string | null;
+}
+
+export function useAccountNames(): ComputedRef<AccountNames> {
+  const { changed, pinnedEmail, seenEmail } = useAccountState();
+  return computed(() => ({
+    own: pinnedEmail.value,
+    other: changed.value ? seenEmail.value : null,
+    current: seenEmail.value,
+  }));
+}
+
+export function useAccountRefusals(): Ref<number> {
+  return useState('aboutme-account-refusals', () => 0);
 }
 
 export function adoptOnAppEntry(): Promise<void> | null {
@@ -222,6 +252,7 @@ export async function leaveEndedSession(router: Router): Promise<void> {
 export function useAuth(): UseAuthReturn {
   const router = useRouter();
   const account = useAccountState();
+  const refusals = useAccountRefusals();
   const {
     data,
     error,
@@ -237,10 +268,7 @@ export function useAuth(): UseAuthReturn {
 
   const user = computed(() => data.value?.data?.user ?? null);
   const readToken = computed(() => data.value?.data?.csrfToken ?? null);
-  watch(() => user.value?.id, account.observe, {
-    immediate: true,
-    flush: 'sync',
-  });
+  watch(user, account.observe, { immediate: true, flush: 'sync' });
   const csrfToken = computed(() => (
     account.pinned.value
     && !account.changed.value
@@ -266,7 +294,7 @@ export function useAuth(): UseAuthReturn {
     if (refreshing === null) {
       refreshing = refreshMe().then(async () => {
         await nextTick();
-        account.observe(user.value?.id);
+        account.observe(user.value);
         const currentUserId = user.value?.id;
         if (
           authState.value !== 'authenticated'
@@ -289,7 +317,7 @@ export function useAuth(): UseAuthReturn {
   }
 
   function recheckAccount(): Promise<boolean> | null {
-    account.observe(user.value?.id);
+    account.observe(user.value);
     const owner = account.pinned.value;
     const missingToken = Boolean(owner) && readToken.value === null;
     if (!account.changed.value && !missingToken) return null;
@@ -298,9 +326,10 @@ export function useAuth(): UseAuthReturn {
       .finally(() => {
         accountRead = null;
       });
-    return accountRead.then(
-      () => account.pinned.value === owner && !account.changed.value,
-    );
+    return accountRead.then(() => {
+      if (account.changed.value) refusals.value += 1;
+      return account.pinned.value === owner && !account.changed.value;
+    });
   }
 
   async function mutate<T = void>(

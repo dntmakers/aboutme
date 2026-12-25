@@ -236,7 +236,8 @@ describe('publish showcase status line', () => {
       expect(status.text()).toBe(`${copy.listed} ${copy.listedLink}`);
       const link = status.get('a');
       expect(link.attributes('href')).toBe('/showcase');
-      expect(link.attributes('target')).toBeUndefined();
+      expect(link.attributes('target')).toBe('_blank');
+      expect(link.attributes('rel')).toBe('noopener noreferrer');
       expect(link.classes()).toContain('text-link');
     });
 

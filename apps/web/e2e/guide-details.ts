@@ -19,7 +19,7 @@ export const GUIDE_DETAILS = {
     code: [
       'Thêm máy chủ cho mọi dự án của bạn:',
       'Đăng nhập. Trên trang aboutme.vn, kiểm tra bên yêu cầu truy cập là '
-      + 'claude.ai và nơi quay lại là ứng dụng trên máy tính này '
+      + 'claude.ai và nơi quay lại là trợ lý trên máy tính này '
       + '(localhost), rồi chọn Cho phép. Bạn cần cho phép mỗi lần '
       + 'đăng nhập lại.',
       'Để gỡ, chạy claude mcp remove aboutme, rồi vào Cài đặt > Tác nhân '
@@ -34,7 +34,7 @@ export const GUIDE_DETAILS = {
       'Trang báo bạn đã có 10 trợ lý được kết nối.',
       'Thu hồi một trợ lý cũ trong Cài đặt, rồi kết nối lại.',
       'Báo quá nhiều lần thử.',
-      'aboutme.vn giới hạn số lần ứng dụng đăng ký và đăng nhập. '
+      'aboutme.vn giới hạn số lần trợ lý đăng ký và đăng nhập. '
       + 'Đợi đến một giờ rồi thử lại.',
       'Trợ lý không tạo được CV mới.',
       'Mỗi tài khoản có tối đa ba CV. Xóa một CV hoặc để trợ lý sửa CV có sẵn.',
@@ -60,7 +60,7 @@ export const GUIDE_DETAILS = {
     ],
     privacy: [
       'Bạn duyệt từng kết nối trên aboutme.vn. Trang cấp quyền ghi tên '
-      + 'ứng dụng, nơi bạn sẽ quay lại, và hai quyền: Đọc CV và '
+      + 'trợ lý, nơi bạn sẽ quay lại, và hai quyền: Đọc CV và '
       + 'Chỉnh sửa CV.',
       'Chỉ cho phép yêu cầu do chính bạn vừa bắt đầu. Nếu trang cấp quyền '
       + 'mở ra khi bạn không kết nối gì, hãy chọn Từ chối.',
@@ -81,14 +81,14 @@ export const GUIDE_DETAILS = {
       + 'Leave Advanced settings empty.',
       'Choose Add. If Claude shows Connect, choose it.',
       'An aboutme.vn page opens. Sign in if asked, check that the request '
-      + 'names Claude and returns to claude.ai, then choose Approve.',
+      + 'names Claude and returns to claude.ai, then choose Allow.',
       'In a chat, choose +, then Connectors, and turn on aboutme.vn.',
     ],
     code: [
       'Add the server for all your projects:',
       'Sign in. On the aboutme.vn page, check that claude.ai is requesting '
-      + 'access and approval returns to an app on this computer '
-      + '(localhost), then choose Approve. You need to approve each time '
+      + 'access and you return to an assistant on this computer '
+      + '(localhost), then choose Allow. You need to allow it each time '
       + 'you sign in again.',
       'To remove it, run claude mcp remove aboutme, then revoke Claude '
       + 'Code\'s access in aboutme.vn Settings > Connected agents.',
@@ -103,7 +103,7 @@ export const GUIDE_DETAILS = {
       'The page says you already have 10 connected agents.',
       'Revoke an old one in Settings, then connect again.',
       'It says there were too many attempts.',
-      'aboutme.vn limits how often apps register and sign in. '
+      'aboutme.vn limits how often assistants register and sign in. '
       + 'Wait up to an hour and try again.',
       'The assistant cannot create a resume.',
       'Each account holds at most three resumes. Delete one, or have '
@@ -129,9 +129,9 @@ export const GUIDE_DETAILS = {
     ],
     privacy: [
       'You approve each connection on aboutme.vn. The approval page names '
-      + 'the app, where you return, and two permissions: Read resumes '
+      + 'the assistant, where you return, and two permissions: Read resumes '
       + 'and Write resumes.',
-      'Approve only a request you just started. If an approval page opens '
+      'Allow only a request you just started. If an approval page opens '
       + 'when you did not connect anything, choose Deny.',
       'The assistant never gets your password or sign-in session, only '
       + 'its own access token, which you can revoke.',

@@ -22,7 +22,7 @@ import type {
 } from '../../../composables/useReceivedReviews';
 import type { Locale } from '../../../i18n/locale';
 import { sharedReviewCopy } from '../../../i18n/shared-review';
-import { type AnchorDocument, ownerPart } from '../../../shared-review/anchors';
+import { type AnchorDocument, shownPart } from '../../../shared-review/anchors';
 import { formatRelativeTime } from '../../../utils/relativeTime';
 import { formatAbsolute } from '../history/historyFormat';
 
@@ -35,7 +35,7 @@ const props = defineProps<{
   readonly locale: Locale;
 }>();
 const emit = defineEmits<{
-  open: [sectionKey: string, entryId: string | null];
+  open: [comment: ReviewComment];
   resolve: [comment: ReviewComment];
   report: [];
   delete: [];
@@ -54,7 +54,7 @@ const comments = computed(() => props.review.comments.map((comment) => ({
   comment,
   part: comment.anchor === null
     ? null
-    : ownerPart(props.document, comment.anchor, props.locale),
+    : shownPart(props.document, comment.anchor, props.locale),
 })));
 </script>
 
@@ -144,13 +144,12 @@ const comments = computed(() => props.review.comments.map((comment) => ({
       <button
         v-else-if="part.present && comment.anchor !== null"
         :aria-label="copy.openPart(part.label)"
-        class="min-h-10 justify-self-start text-left text-sm font-semibold
-          underline-offset-4 hover:underline pointer-coarse:min-h-11"
+        class="min-h-10 justify-self-start p-0 text-left text-sm font-semibold
+          break-words text-link underline underline-offset-4
+          pointer-coarse:min-h-11"
         data-action="feedback-open-part"
         type="button"
-        @click="emit(
-          'open', comment.anchor.sectionKey, comment.anchor.entryId,
-        )"
+        @click="emit('open', comment)"
       >
         {{ part.label }}
       </button>
@@ -169,9 +168,14 @@ const comments = computed(() => props.review.comments.map((comment) => ({
           {{ copy.resolved }}
         </Badge>
         <Button
-          class="min-h-9 rounded-full pointer-coarse:min-h-11"
+          :aria-disabled="resolving !== null || undefined"
+          :aria-label="copy.actionOn(
+            comment.resolved ? copy.reopen : copy.markDone,
+            part?.label ?? copy.overallLabel,
+          )"
+          class="min-h-9 rounded-full aria-disabled:cursor-not-allowed
+            aria-disabled:opacity-50 pointer-coarse:min-h-11"
           data-action="feedback-resolve"
-          :disabled="resolving === comment.id"
           type="button"
           :variant="comment.resolved ? 'ghost' : 'outline'"
           @click="emit('resolve', comment)"
