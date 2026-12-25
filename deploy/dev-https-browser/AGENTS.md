@@ -12,6 +12,7 @@ QA owns proof specs and evidence. Devops owns `Dockerfile` and `run.sh`, the bro
 |`editor.spec.ts`, `entry.spec.ts`, `publish.spec.ts`, `exports.spec.ts`|Editor, entry, publication, and export proofs|
 |`public.spec.ts`, `transport.spec.ts`, `privacy.spec.ts`|Public and transport boundaries|
 |`mcp.spec.ts`, `mcp-sdk.spec.ts`, `mcp-ts-sdk.spec.ts`|Agent transport and SDK proofs|
+|`host-operations-production.spec.ts`, `host-operations-channel.ts`|Production key rotation proofs and their phase channel|
 |`spec-sources.txt`, `proof-shards.mjs`|Closed staged source set and shard membership|
 |`verify-evidence.mjs`, `check-shard-coverage.mjs`|Evidence schema and complete shard coverage|
 |`static-test.sh`|Runner, mount, evidence, and shard regression tests|
