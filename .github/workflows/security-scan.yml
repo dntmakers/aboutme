@@ -81,6 +81,10 @@ jobs:
         run: govulncheck ./...
         working-directory: deploy/observer
       - if: ${{ !cancelled() }}
+        name: deploy/vn/pull
+        run: govulncheck ./...
+        working-directory: deploy/vn/pull
+      - if: ${{ !cancelled() }}
         name: deploy/caddy/production/build
         run: govulncheck -tags=coraza.disabled_operators.validateSchema ./...
         working-directory: deploy/caddy/production/build
