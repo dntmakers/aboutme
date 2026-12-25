@@ -91,7 +91,7 @@ Diagnostics collection preserves the original browser exit status. Test titles,
 errors, raw responses, console output, traces, HTML and PDFs stay unuploaded.
 The preview-gap report and HTTPS proof-evidence redaction remain unchanged.
 
-After smoke integration, full CI also requires `server-runtime-smoke`, with `needs: [preflight, server, web]`, same-run build artifacts, bounded sanitized evidence, and cleanup. Add its key to `ci.needs`, expected results, and the ninth permitted prose omission together; until then the existing eight-job omission set remains. [Runtime coverage](../docs/design/local-tooling-simplification.md#production-runtime-coverage) owns the exact limits and failure contract. Native HTTPS partial evidence never satisfies the full Linux aggregate.
+Full CI also requires `server-runtime-smoke`, with `needs: [preflight, server, web]`, same-run build artifacts, bounded sanitized evidence, and cleanup. A valid `prose` pull request omits it. [Runtime coverage](../docs/design/local-tooling-simplification.md#production-runtime-coverage) owns the exact limits and failure contract. Native HTTPS partial evidence never satisfies the full Linux aggregate.
 
 After merging to `main`, the `main` push run is the gate: wait for it before tagging.
 

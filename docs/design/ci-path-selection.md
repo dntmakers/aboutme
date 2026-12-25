@@ -69,24 +69,21 @@ still fail preflight. Publish only selection and mutations, never raw paths.
 
 ## Jobs and aggregate
 
-Until runtime-smoke integration, `prose` runs `preflight`, all three contracts
-jobs (`contracts`, `operational`, and every `dev-https-static` shard), and `ci`.
-It omits exactly `macos-tooling`, `vn-infra`, `server`, `server-integration`,
-`server-resumeapi`, `web`, `web-e2e`, and `dev-https-proofs`. Each retains
-`needs: [preflight]` and runs unless event is `pull_request` and selection is
-`prose`; `web-e2e` also skips for `no-web`. The other jobs run for `no-web`.
-Ordinary success dependency handling stays. No web/server job is needed: the
-contracts jobs already run docs lint, link tests/checks using `base_sha`,
-lengths, full-history gitleaks, schema/API checks, operational tests, the
-dev-https static suite, and npm audits. Keep all those steps.
+`prose` runs `preflight`, all three contracts jobs (`contracts`, `operational`,
+and every `dev-https-static` shard), and `ci`. It omits exactly `macos-tooling`,
+`vn-infra`, `server`, `server-integration`, `server-resumeapi`, `web`,
+`web-e2e`, `dev-https-proofs`, and `server-runtime-smoke`. Each retains
+`needs: [preflight]`, except `server-runtime-smoke`, which needs
+`[preflight, server, web]`. Each runs unless event is `pull_request` and
+selection is `prose`; `web-e2e` also skips for `no-web`. The other jobs run for
+`no-web`. Ordinary success dependency handling stays. No web/server job is
+needed for `prose`: the contracts jobs already run docs lint, link tests/checks
+using `base_sha`, lengths, full-history gitleaks, schema/API checks, operational
+tests, the dev-https static suite, and npm audits. Keep all those steps.
 
-The accepted
-[runtime-smoke addition](local-tooling-simplification.md#production-runtime-coverage)
-adds `server-runtime-smoke` after `web`, with `needs: [preflight, server, web]`
-and the same full/prose condition. At that integration, add it to `ci.needs`,
-the expected job-key set, and the permitted prose skip set together, making nine
-omissions. Until then, preserve the eight existing omissions. A smoke failure,
-missing evidence, cancellation, or unexplained skip fails full CI.
+The [runtime smoke](local-tooling-simplification.md#production-runtime-coverage)
+uses the `server` and `web` build artifacts of its own run and commit. A smoke
+failure, missing evidence, cancellation, or unexplained skip fails full CI.
 
 Keep `ci` as the sole check with that name, `if: always()`, and `needs` equal to
 every other job. Validate the complete expected job-key set and every result,

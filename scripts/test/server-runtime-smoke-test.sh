@@ -436,4 +436,13 @@ import json, pathlib, sys
 assert not json.loads(pathlib.Path(sys.argv[1]).read_text())['calls']
 PY
 done
+late="$tmp/late-entry"
+mkdir "$late"
+printf '{"containers":{},"calls":[],"ready":0}\n' > "$late/state.json"
+if (cd "$late" && PATH="$tmp/bin:$PATH" SMOKE_CASE=success SMOKE_STATE="$late/state.json" \
+  SMOKE_ENTRY_EPOCH=$(($(date +%s) - 400)) bash "$smoke" run --artifacts "$tmp/artifacts" \
+  --manifest "$tmp/manifest" --server-base "$server_pin" --web-base "$web_pin") > "$late/console" 2>&1; then
+  printf '%s\n' 'runtime ignored the job entry time' >&2; exit 1
+fi
+grep -q '"reason":"deadline_exceeded"' "$late/server-runtime-smoke/evidence.json"
 printf '%s\n' 'server runtime smoke fixture passed'
