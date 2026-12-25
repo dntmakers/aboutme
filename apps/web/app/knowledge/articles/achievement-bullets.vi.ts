@@ -367,7 +367,7 @@ const article: KnowledgeArticle = {
     },
   ],
   actions: [
-    { label: 'Tạo CV', to: '/app/new' },
+    { label: 'Tạo CV', to: '/templates' },
     { label: 'Viết dự án một lần', to: '/app/projects' },
   ],
   sources: [],

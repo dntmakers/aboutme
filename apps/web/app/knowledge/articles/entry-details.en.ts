@@ -388,7 +388,7 @@ const article: KnowledgeArticle = {
       ],
     },
   ],
-  actions: [{ label: 'Create a resume', to: '/app/new' }],
+  actions: [{ label: 'Create a resume', to: '/templates' }],
   sources: [
     {
       label: 'ETS: TOEIC Listening and Reading Test',
