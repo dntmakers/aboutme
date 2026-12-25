@@ -70,6 +70,25 @@ describe('sessions.vue', () => {
       .mockImplementation(() => {});
   });
 
+  it('names a native session as the app and lets it be revoked', async () => {
+    registerEndpoint('/api/v1/sessions', () => ({
+      data: [{
+        ...sessionsData[1],
+        id: 'sess-app',
+        client: 'native',
+        ua: 'aboutme-app/1.0.0 (7; ios; 17.5)',
+      }],
+    }));
+    const wrapper = await mountSuspended(SessionsPage);
+    await flushPromises();
+
+    const row = wrapper.get('[data-testid="session-row-sess-app"]');
+    expect(row.get('[data-testid="session-description"]').text())
+      .toBe('aboutme app on iOS');
+    expect(row.find('[data-testid="revoke-button"]').exists()).toBe(true);
+    registerEndpoint('/api/v1/sessions', () => ({ data: sessionsData }));
+  });
+
   it('lists sessions and treats the current one distinctly', async () => {
     const wrapper = await mountSuspended(SessionsPage);
     await flushPromises();

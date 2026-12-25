@@ -45,7 +45,10 @@ import {
   validateAuthorizeUrl,
 } from '../../../composables/providerAuthorization';
 import { formatRelativeTime } from '../../../utils/relativeTime';
-import { describeUserAgent } from '../../../utils/userAgent';
+import {
+  describeUserAgent,
+  nativeAppPlatform,
+} from '../../../utils/userAgent';
 import { workspaceTitles } from '@/i18n/meta';
 import { settingsCopy } from '@/i18n/settings';
 
@@ -61,6 +64,7 @@ interface SessionInfo {
   ua: string | null;
   ip: string | null;
   current: boolean;
+  client?: 'browser' | 'native';
 }
 
 interface SessionsEnvelope {
@@ -96,6 +100,13 @@ const { data: sessionsResponse } = await useFetch<SessionsEnvelope>(
   '/api/v1/sessions',
   { credentials: 'include', server: false },
 );
+
+function describeSession(session: SessionInfo): string {
+  const ua = session.ua ?? '';
+  return session.client === 'native'
+    ? copy.value.nativeApp(nativeAppPlatform(ua))
+    : describeUserAgent(ua, copy.value.userAgent);
+}
 
 const sessionsOverride = ref<SessionInfo[] | null>(null);
 const sessions = computed(
@@ -418,7 +429,7 @@ const linkErrorMessage = computed(() => {
             <span
               data-testid="session-description"
               :title="session.ua ?? copy.unknownDevice"
-            >{{ describeUserAgent(session.ua ?? '', copy.userAgent) }}</span>
+            >{{ describeSession(session) }}</span>
             <span
               v-if="session.current"
               class="ml-2 text-xs text-muted-foreground"

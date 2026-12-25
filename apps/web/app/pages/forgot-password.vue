@@ -7,7 +7,13 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { type AuthMessage, authCopy } from '@/i18n/auth';
 import { pageTitle } from '@/i18n/meta';
+import { authPath, isIosAppFlow } from '@/utils/nativeApp';
+import { validateReturnPath } from '@/utils/returnPath';
 
+const route = useRoute();
+const signInLink = computed(() => (isIosAppFlow(route.query)
+  ? authPath('/login', validateReturnPath(route.query.next), true)
+  : '/login'));
 const { locale } = useLocale();
 const copy = computed(() => authCopy[locale.value]);
 useHead(computed(() => ({ title: pageTitle(copy.value.forgot.title) })));
@@ -94,7 +100,7 @@ async function onSubmit() {
     <nav class="mt-6 flex justify-between gap-3 text-sm">
       <NuxtLink
         class="text-link underline-offset-4 hover:underline"
-        to="/login"
+        :to="signInLink"
       >
         {{ copy.forgot.backToSignIn }}
       </NuxtLink>

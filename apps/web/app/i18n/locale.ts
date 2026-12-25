@@ -44,6 +44,7 @@ const localizedPaths: ReadonlySet<string> = new Set([
   '/guide/mcp',
   '/app/settings/sessions',
   '/authorize',
+  '/authorize/app',
   '/app/import/linkedin',
 ]);
 

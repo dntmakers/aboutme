@@ -48,6 +48,7 @@ export type AuthCopy = {
     readonly lead: string;
     readonly pending: string;
     readonly forgotPassword: string;
+    readonly appProvidersNote: string;
   };
   readonly register: {
     readonly lead: string;
@@ -58,6 +59,7 @@ export type AuthCopy = {
     readonly noEmail: string;
     readonly noEmailProviders: string;
     readonly closed: string;
+    readonly closedInApp: string;
   };
   readonly forgot: {
     readonly title: string;
@@ -146,6 +148,9 @@ export const authCopy: Record<Locale, AuthCopy> = {
       lead: 'Dùng email và mật khẩu của tài khoản.',
       pending: 'Đang đăng nhập…',
       forgotPassword: 'Quên mật khẩu?',
+      appProvidersNote:
+        'Nếu bạn tạo tài khoản bằng Google hoặc LinkedIn, hãy đăng nhập trên '
+        + 'web và thêm mật khẩu trong Cài đặt trước.',
     },
     register: {
       lead: 'Tạo tài khoản để viết và xuất bản CV của bạn.',
@@ -159,6 +164,7 @@ export const authCopy: Record<Locale, AuthCopy> = {
       closed:
         'Đăng ký bằng email đang tạm đóng. Hãy tiếp tục bằng một trong các '
         + 'tài khoản sau.',
+      closedInApp: 'Đăng ký bằng email đang tạm đóng.',
     },
     forgot: {
       title: 'Quên mật khẩu',
@@ -243,6 +249,9 @@ export const authCopy: Record<Locale, AuthCopy> = {
       lead: 'Use the email and password for your account.',
       pending: 'Signing in…',
       forgotPassword: 'Forgot password?',
+      appProvidersNote:
+        'If you made your account with Google or LinkedIn, first sign in on '
+        + 'the web and add a password in Settings.',
     },
     register: {
       lead: 'Create an account to build and publish your resumes.',
@@ -257,6 +266,7 @@ export const authCopy: Record<Locale, AuthCopy> = {
       closed:
         'Email sign-up is temporarily closed. Continue with one of these '
         + 'accounts instead.',
+      closedInApp: 'Email sign-up is temporarily closed.',
     },
     forgot: {
       title: 'Forgot password',
