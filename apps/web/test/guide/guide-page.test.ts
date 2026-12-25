@@ -74,6 +74,47 @@ describe('guide mcp page structure', () => {
     expect(english.text()).toContain('Add custom connector');
   });
 
+  it.each([
+    {
+      locale: 'vi',
+      can: 'Đánh giá một CV hoặc so sánh CV với tin tuyển dụng theo hướng '
+        + 'dẫn của aboutme.vn. Tin tuyển dụng ở lại trong cuộc trò chuyện '
+        + 'với trợ lý; aboutme.vn không nhận nội dung đó.',
+      examples: [
+        'Đánh giá CV “Backend 2026” của tôi theo hướng dẫn của aboutme.',
+        'So sánh CV “Backend 2026” của tôi với tin tuyển dụng này theo '
+        + 'hướng dẫn của aboutme: (dán tin vào đây)',
+      ],
+      note: 'Kết quả là gợi ý, không phải điểm số. Hãy kiểm tra từng ý '
+        + 'trước khi dùng.',
+    },
+    {
+      locale: 'en',
+      can: 'Review a resume, or compare it with a job post, using '
+        + 'aboutme.vn\'s guide. The job post stays in your chat with the '
+        + 'assistant; aboutme.vn does not receive it.',
+      examples: [
+        'Review my resume “Backend 2026” with the aboutme guide.',
+        'Compare my resume “Backend 2026” with this job post using the '
+        + 'aboutme guide: (paste the post here)',
+      ],
+      note: 'The result is advice, not a score. Check each point before '
+        + 'you use it.',
+    },
+  ] as const)('offers resume review and job comparison in $locale',
+    async (copy) => {
+      setSiteLocale(copy.locale);
+      const wrapper = await mountGuide();
+      const can = wrapper.findAll('[data-testid="guide-can"] li');
+      expect(can.at(-1)!.text()).toBe(copy.can);
+      const examples = wrapper
+        .findAll('[data-testid="guide-try-request"] li')
+        .map((example) => example.text());
+      expect(examples.slice(-2)).toEqual(copy.examples);
+      expect(wrapper.get('[data-testid="guide-try-note"]').text())
+        .toBe(copy.note);
+    });
+
   it('numbers each Claude step list from 1', async () => {
     const wrapper = await mountGuide();
     const lists = wrapper.get('[data-testid="guide-claude"]').findAll('ol');
