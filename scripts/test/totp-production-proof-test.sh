@@ -190,7 +190,7 @@ esac
 exec "$STUB_REAL_STAT" "$@"
 STUB
 export STUB_REAL_PYTHON
-STUB_REAL_PYTHON=$(command -v python3)
+STUB_REAL_PYTHON=$(python3 -c 'import sys; print(sys.executable)')
 cat >"$WORK/bin/python3" <<'STUB'
 #!/usr/bin/env bash
 set -Eeuo pipefail
