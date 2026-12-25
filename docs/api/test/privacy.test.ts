@@ -35,7 +35,7 @@ describe("account privacy contract", () => {
       "resumes",
       "projects",
     ]);
-    expect(bundle?.properties.exportVersion.const).toBe(3);
+    expect(bundle?.properties.exportVersion.const).toBe(4);
     expect(bundle?.properties.resumes.maxItems).toBe(3);
     const exportedResume = schemas.AccountExportResume?.allOf[1];
     expect(exportedResume.required).toContain("checkpoints");
@@ -43,6 +43,10 @@ describe("account privacy contract", () => {
       type: "array",
       maxItems: 50,
       items: { $ref: "#/components/schemas/ResumeCheckpoint" },
+    });
+    expect(exportedResume.required).toContain("proposals");
+    expect(exportedResume.properties.proposals.items).toEqual({
+      $ref: "#/components/schemas/AccountExportProposal",
     });
     expect(doc.paths["/me/export"].get.description).toContain("25,165,824 bytes");
     expect(bundle?.properties.projects.maxItems).toBe(30);
@@ -53,7 +57,10 @@ describe("account privacy contract", () => {
     expect(exportProject?.allOf[0].$ref).toBe(
       "#/components/schemas/ProjectRecord",
     );
-    expect(exportProject?.allOf[1].required).toEqual(["evidence"]);
+    expect(exportProject?.allOf[1].required).toEqual([
+      "evidence",
+      "proposals",
+    ]);
     expect(exportProject?.unevaluatedProperties).toBe(false);
     expect(schemas.AccountExportProfile?.required).toEqual([
       "id",

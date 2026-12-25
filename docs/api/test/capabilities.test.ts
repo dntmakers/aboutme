@@ -19,6 +19,7 @@ describe("GET /capabilities", () => {
     expect(schema.additionalProperties).toBe(false);
     expect(schema.required.sort()).toEqual([
       "agentAccess",
+      "changeReview",
       "githubEvidence",
       "passkeyEnrollment",
       "passwordRegistration",
@@ -33,6 +34,7 @@ describe("GET /capabilities", () => {
     expect(schema.properties.passkeyEnrollment.type).toBe("boolean");
     expect(schema.properties.totpEnrollment.type).toBe("boolean");
     expect(schema.properties.signInToView.type).toBe("boolean");
+    expect(schema.properties.changeReview.type).toBe("boolean");
     expect(schema.properties.providers.type).toBe("array");
     expect(schema.properties.providers.uniqueItems).toBe(true);
     expect(schema.properties.providers.items.enum).toEqual([

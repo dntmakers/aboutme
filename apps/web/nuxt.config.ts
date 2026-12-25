@@ -261,6 +261,7 @@ export default defineNuxtConfig({
 
   runtimeConfig: {
     printOrigin: 'http://127.0.0.1:20082',
+    apiOrigin: '',
     public: {
       apiBase: '/api/v1',
     },

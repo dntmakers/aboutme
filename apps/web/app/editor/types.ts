@@ -109,6 +109,7 @@ export interface ResumeMetadata {
   readonly downloadEnabled: boolean;
   readonly seoGeoEnabled: boolean;
   readonly signInToView: boolean;
+  readonly reviewEnabled?: boolean;
   readonly slug: string | null;
   readonly publicTitle: string | null;
   readonly faviconEmoji: string | null;

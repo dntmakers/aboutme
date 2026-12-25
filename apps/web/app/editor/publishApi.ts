@@ -12,6 +12,7 @@ export interface PublishCommand extends PublishShowcaseFields {
   readonly live: boolean;
   readonly downloadEnabled: boolean;
   readonly seoGeoEnabled: boolean;
+  readonly reviewEnabled?: boolean;
   readonly publicTitle?: string;
   readonly faviconEmoji?: string;
 }
@@ -249,6 +250,7 @@ const ISSUE_CODES = new Set([
   'too_long',
   'invalid_characters',
   'invalid_emoji',
+  'disabled',
 ]);
 
 interface ParsedError {

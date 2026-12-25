@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * Observe revision changes for the signed-in account
-         * @description Use EventSource. Each revision event contains version 1, resume_id, decimal-string revision, and deleted. No document content is sent. A heartbeat with version 1 is flushed immediately and every 25 seconds. Initial connection and every reconnect require an unconditional resume refetch. Last-Event-ID is not a replay cursor. A deleted event uses the last stored revision plus one, clamped at the int64 ceiling; the deleted flag always triggers a refetch even at an equal revision. Sessions are rechecked before every revision and heartbeat; expiry, revocation, dependency failure, listener loss, or slow consumption closes the stream. Limits are 20 connections per account, 100 per canonical IP, and 2,000 per server task, with at least 25% file descriptor headroom. Unsupported methods return 405.
+         * @description Use EventSource. Each revision event contains version 1, resume_id, decimal-string revision, and deleted. No document content is sent. A heartbeat with version 1 is flushed immediately and every 25 seconds. Initial connection and every reconnect require an unconditional resume refetch. Last-Event-ID is not a replay cursor. A deleted event uses the last stored revision plus one, clamped at the int64 ceiling; the deleted flag always triggers a refetch even at an equal revision. While change review is on, a proposals event contains version 1 and exactly one of resume_id and project_id. It has no event id. The client then refetches that resume's or library project's proposals. Sessions are rechecked before every revision and heartbeat; expiry, revocation, dependency failure, listener loss, or slow consumption closes the stream. Limits are 20 connections per account, 100 per canonical IP, and 2,000 per server task, with at least 25% file descriptor headroom. Unsupported methods return 405.
          */
         get: operations["getOwnerEvents"];
         put?: never;
@@ -392,7 +392,7 @@ export interface paths {
         };
         /**
          * Download the caller’s portable account data
-         * @description Downloads one complete version-3 JSON bundle of the account profile, up to three current-version resume documents with checkpoint history from the last 30 days at accepted versions (unconvertible history is skipped), and the private project library, including hidden/private content and incomplete drafts. Strings are not HTML-escaped. Each normalized photo is separate standard-base64 data with its crop; document.personalDetails.photo is removed. No backend object keys, provider subjects, password/session/CSRF/OAuth credentials or cleanup data appear. Reads account and documents in one database snapshot and buffers the complete attachment before success. A referenced photo that is missing, invalid or over 2 MiB fails the export. Complete response cap: 25,165,824 bytes. No body, query, schema, conditional or idempotency input is accepted. Separate 5/minute account-and-client-IP limit.
+         * @description Downloads one complete version-4 JSON bundle of the account profile, up to three current-version resume documents with checkpoint history from the last 30 days at accepted versions (unconvertible history is skipped) and assistant changes waiting for review, and the private project library, including hidden/private content and incomplete drafts. Strings are not HTML-escaped. Each normalized photo is separate standard-base64 data with its crop; document.personalDetails.photo is removed. No backend object keys, provider subjects, password/session/CSRF/OAuth credentials or cleanup data appear. Reads account and documents in one database snapshot and buffers the complete attachment before success. A referenced photo that is missing, invalid or over 2 MiB fails the export. Complete response cap: 25,165,824 bytes. No body, query, schema, conditional or idempotency input is accepted. Separate 5/minute account-and-client-IP limit.
          */
         get: operations["getAccountExport"];
         put?: never;
@@ -412,7 +412,7 @@ export interface paths {
         };
         /**
          * Which optional sign-in and agent surfaces this deployment enables
-         * @description Unauthenticated read of the configuration the web needs before it renders a sign-in or settings page: `providerLogin` and `providers` (`PROVIDER_LOGIN_ENABLED`), `agentAccess` (`MCP_ENABLED`), `passwordRegistration` (`PASSWORD_REGISTRATION_ENABLED`), `passkeyEnrollment` (`PASSKEY_ENROLLMENT_ENABLED`), `totpEnrollment` (`TOTP_ENROLLMENT_ENABLED`), `signInToView` (`SIGN_IN_TO_VIEW_ENABLED`), and `githubEvidence` (`GITHUB_EVIDENCE_CLIENT_ID` and `GITHUB_EVIDENCE_CLIENT_SECRET` both set). The response is `Cache-Control: no-store` so a configuration change is visible on the next request. It reveals no other configuration.
+         * @description Unauthenticated read of the configuration the web needs before it renders a sign-in or settings page: `providerLogin` and `providers` (`PROVIDER_LOGIN_ENABLED`), `agentAccess` (`MCP_ENABLED`), `passwordRegistration` (`PASSWORD_REGISTRATION_ENABLED`), `passkeyEnrollment` (`PASSKEY_ENROLLMENT_ENABLED`), `totpEnrollment` (`TOTP_ENROLLMENT_ENABLED`), `signInToView` (`SIGN_IN_TO_VIEW_ENABLED`), `githubEvidence` (`GITHUB_EVIDENCE_CLIENT_ID` and `GITHUB_EVIDENCE_CLIENT_SECRET` both set), and `changeReview` (`CHANGE_REVIEW_ENABLED`). The response is `Cache-Control: no-store` so a configuration change is visible on the next request. It reveals no other configuration.
          */
         get: operations["getCapabilities"];
         put?: never;
@@ -662,7 +662,7 @@ export interface paths {
         };
         /**
          * List the caller's private project library
-         * @description Lists only the caller's projects in creation order. No project in the list carries `evidence`. Reads share the resume read limiter. Query parameters and bodies are rejected. Every response uses Cache-Control no-store, no-transform.
+         * @description Lists only the caller's projects in creation order. No project in the list carries `evidence`, and each carries `pendingProposalCount`. Reads share the resume read limiter. Query parameters and bodies are rejected. Every response uses Cache-Control no-store, no-transform.
          */
         get: operations["listProjects"];
         put?: never;
@@ -827,6 +827,85 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{id}/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The owned library project's server-generated UUIDv7. */
+                id: components["parameters"]["ProjectID"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List assistant edits to a project waiting for review
+         * @description Lists every pending, unexpired proposal of connected assistants for this library project, oldest first, beside its current slug and content. While `CHANGE_REVIEW_ENABLED` is off the answer is `404 project_not_found`. See `docs/design/project-proposal-contract.md`.
+         */
+        get: operations["listProjectProposals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{id}/proposals/{proposalId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The owned library project's server-generated UUIDv7. */
+                id: components["parameters"]["ProjectID"];
+                /**
+                 * @description A proposal's id. One that belongs to another resume, project or account answers exactly like a missing one.
+                 * @example 018f5b6a-9a3e-7c21-8b1e-0000000000d1
+                 */
+                proposalId: components["parameters"]["ProposalID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept a proposed project edit or deletion
+         * @description Applies the proposal as `replaceProject` or `deleteProject` would, with the same revision advances, slug hold and limits. `If-Match` names the project revision. A slug change and a deletion require recent primary proof and, for an enrolled account, recent second-factor proof.
+         */
+        post: operations["acceptProjectProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{id}/proposals/{proposalId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The owned library project's server-generated UUIDv7. */
+                id: components["parameters"]["ProjectID"];
+                /**
+                 * @description A proposal's id. One that belongs to another resume, project or account answers exactly like a missing one.
+                 * @example 018f5b6a-9a3e-7c21-8b1e-0000000000d1
+                 */
+                proposalId: components["parameters"]["ProposalID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject or dismiss a proposed project edit or deletion
+         * @description Closes the proposal and deletes its text. The project and its revision do not change, so `If-Match` is rejected.
+         */
+        post: operations["rejectProjectProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/resumes": {
         parameters: {
             query?: never;
@@ -836,7 +915,7 @@ export interface paths {
         };
         /**
          * List the caller's own resumes
-         * @description Returns the caller's own resumes as summaries: identity, title, language, revision, publish state, and timestamps. The resume document is deliberately absent — a list view never pays for up to three 512 KB documents. Fetch one document with `GET /resumes/{id}`.
+         * @description Returns the caller's own resumes as summaries: identity, title, language, revision, publish state, timestamps, and the number of assistant changes waiting for review. The resume document is deliberately absent — a list view never pays for up to three 512 KB documents. Fetch one document with `GET /resumes/{id}`.
          *
          *     Ordering is `(created_at, id)`, oldest first, so a client has a stable list across equal timestamps. A caller with no resumes gets an empty array, never `404`.
          */
@@ -951,6 +1030,66 @@ export interface paths {
          * @description Restores the visible checkpoint and first checkpoints the state it replaces. Keeps the current photo and publishing settings. Does not restore missing library projects. There is no request body.
          */
         post: operations["restoreResumeCheckpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/resumes/{id}/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List assistant changes waiting for review
+         * @description Lists every pending, unexpired proposal of connected assistants for this resume, oldest first, without paging. Values are the stored values at `revision` beside the proposed ones, at the current document version. An assistant never reaches this route; it reads its own proposals over MCP. While `CHANGE_REVIEW_ENABLED` is off the answer is `404 resume_not_found`. See `docs/design/proposal-contract.md`.
+         */
+        get: operations["listResumeProposals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/resumes/{id}/proposals/{proposalId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept proposed changes
+         * @description Writes the proposed values of the selected changes in one save, after a checkpoint of the state it replaces. All of them are saved or none. Each selected change must still be pending with the sequence number the owner saw. On a published resume the result is public at once. Accepting a photo deletion deletes the photo.
+         */
+        post: operations["acceptResumeProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/resumes/{id}/proposals/{proposalId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject or dismiss proposed changes
+         * @description Closes the selected changes and deletes their text. A pending change becomes rejected and a stale one dismissed. The resume and its revision do not change, so `If-Match` is rejected. The X-Resume-Schema-Version header is ignored.
+         */
+        post: operations["rejectResumeProposal"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2149,6 +2288,8 @@ export interface components {
             signInToView: boolean;
             /** @description The `/github-evidence` routes are registered: both `GITHUB_EVIDENCE_CLIENT_ID` and `GITHUB_EVIDENCE_CLIENT_SECRET` are set. Independent of `providers` and `PROVIDER_LOGIN_ENABLED`. */
             githubEvidence: boolean;
+            /** @description Assistant writes to a published resume wait for the owner when its `reviewEnabled` is on (`CHANGE_REVIEW_ENABLED`). While false the web shows no review setting, proposals or review copy. See `docs/design/proposal-contract.md`. */
+            changeReview: boolean;
         };
         /**
          * @description One linked OAuth provider identity. `GET /me` exposes the link's own id, its provider, and when it was linked — never the provider's own subject/user id, an internal correlation key with no reason to ever reach a client. `id` is the value `DELETE /me/identities/{identityId}` takes.
@@ -2264,6 +2405,8 @@ export interface components {
             showcaseEnabled?: boolean;
             /** @description The role shown with the listing: one of the `ShowcaseRole` values, or empty to clear it. Omitted keeps the stored value. Any other value is `invalid_format`, and a role is allowed only while the switch is on (`invalid_format`). */
             showcaseRole?: string;
+            /** @description Hold assistant changes for review while this resume is live. Omitted keeps the stored value, which starts as true. Any value is a `disabled` publish issue while `CHANGE_REVIEW_ENABLED` is false. Turning it off leaves pending proposals for the owner to decide. Only the web app sets it: no MCP tool reads or changes it. See `docs/design/proposal-contract.md`. */
+            reviewEnabled?: boolean;
         };
         /** @description One deterministic semantic publish-policy issue. */
         PublishValidationIssue: {
@@ -2592,6 +2735,8 @@ export interface components {
             linkedResumeIds: string[];
             /** @description Read-only. Present on every single-project response (create, read, replace and the `412 revision_mismatch` details) while GitHub evidence is on; absent while it is off and always absent from the list. A request never carries it. */
             evidence?: components["schemas"]["ProjectEvidenceList"];
+            /** @description Assistant proposals for this project that the owner has not decided. Present only in the project list; zero while change review is off. */
+            pendingProposalCount?: number;
         };
         ProjectResponse: {
             data: components["schemas"]["Project"];
@@ -2754,10 +2899,270 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        ProposalAssistant: {
+            /** @description The client's display name, copied when it first proposed. */
+            name: string;
+            /** @description Whether the grant it proposed with is still live. False after the client revoked its own token; the proposal stays for the owner. */
+            connected: boolean;
+        };
+        ResumeProposalList: {
+            /** @description The resume revision that `current` and every status were computed against; use it for `If-Match`. */
+            revision: components["schemas"]["Revision"];
+            proposals: components["schemas"]["ResumeProposal"][];
+        };
+        /** @description One assistant's pending changes to one resume. */
+        ResumeProposal: {
+            /** Format: uuid */
+            id: string;
+            assistant: components["schemas"]["ProposalAssistant"];
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Fourteen days after `createdAt`; later changes do not move it.
+             */
+            expiresAt: string;
+            /** @description In the order they were first proposed. A later update of a change does not move it. */
+            changes: components["schemas"]["ResumeProposalChange"][];
+        };
+        /**
+         * @description `stale` when the stored value, a linked project or the document version moved after the proposal. A stale change can only be dismissed.
+         * @enum {string}
+         */
+        ProposalStatus: "pending" | "stale";
+        /**
+         * Format: int64
+         * @description Grows each time the assistant changes the item. A decision names the number the owner saw.
+         */
+        ProposalSequence: number;
+        /** @description Parts the assistant changed together. The owner decides them as one. */
+        ResumeProposalChange: {
+            /** Format: uuid */
+            id: string;
+            sequence: components["schemas"]["ProposalSequence"];
+            status: components["schemas"]["ProposalStatus"];
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description When the assistant last changed it.
+             */
+            updatedAt: string;
+            items: components["schemas"]["ResumeProposalItem"][];
+            /** @description Each library project the change links or refreshes, as it was when the assistant proposed it. Accepting shows this content on the resume's project page. */
+            projects: components["schemas"]["ProposalProject"][];
+        };
+        ProposalProject: components["schemas"]["ProjectContent"] & {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The entry that names this project after the change.
+             */
+            entryId: string;
+            slug: components["schemas"]["ProjectSlug"];
+            revision: components["schemas"]["Revision"];
+            /**
+             * Format: date-time
+             * @description When the library saved this revision.
+             */
+            updatedAt: string;
+            /**
+             * @description Whether the library still holds this revision. Anything but `current` makes the change stale.
+             * @enum {string}
+             */
+            status: "current" | "changed" | "missing";
+        };
+        ProposalSectionRef: {
+            key: string;
+            /** @enum {string} */
+            sectionType: "profile" | "work" | "education" | "skill" | "language" | "certificate" | "project" | "custom";
+            /** @description Empty when the section uses its default name. */
+            displayName: string;
+        };
+        ProposalEntryRef: {
+            /** Format: uuid */
+            id: string;
+            /** @description Plain text that names the entry, such as its job title; empty when it has none. */
+            label: string;
+        };
+        /** @description Where the item is, in terms the owner can find in the editor. */
+        ProposalTarget: {
+            section: null | components["schemas"]["ProposalSectionRef"];
+            entry: null | components["schemas"]["ProposalEntryRef"];
+            /** @description The entry field name for `entryField`, the dotted path for `customization`, else null. */
+            field: string | null;
+        };
+        ProposalStructure: {
+            main: components["schemas"]["ProposalSectionRef"][];
+            sidebar: components["schemas"]["ProposalSectionRef"][];
+        };
+        /** @description One part of a change. `current` is the stored value now and `proposed` the value accepting writes; null means the resume has no such value. Rich text is stored HTML and must pass the editor's sanitizer before it is shown. */
+        ResumeProposalItem: {
+            /** @description The closed part key, unique in the change. See `docs/design/proposal-contract.md`. */
+            key: string;
+            /**
+             * @description `applied` when the stored value already equals the proposed one; `stale` when it equals neither side of the proposal.
+             * @enum {string}
+             */
+            status: "pending" | "applied" | "stale";
+            target: components["schemas"]["ProposalTarget"];
+        } & ({
+            /** @enum {unknown} */
+            kind: "title" | "language" | "fullName" | "headline" | "sectionName" | "sectionIcon";
+            current: string | null;
+            proposed: string | null;
+        } | {
+            /** @constant */
+            kind: "details";
+            current: Record<string, never>[] | null;
+            proposed: Record<string, never>[] | null;
+        } | {
+            /** @constant */
+            kind: "photo";
+            current: boolean;
+            proposed: boolean;
+        } | {
+            /** @constant */
+            kind: "photoCrop";
+            current: null | components["schemas"]["PublicPhotoCrop"];
+            proposed: null | components["schemas"]["PublicPhotoCrop"];
+        } | {
+            /** @constant */
+            kind: "structure";
+            current: components["schemas"]["ProposalStructure"];
+            proposed: components["schemas"]["ProposalStructure"];
+        } | {
+            /** @constant */
+            kind: "entryOrder";
+            current: components["schemas"]["ProposalEntryRef"][] | null;
+            proposed: components["schemas"]["ProposalEntryRef"][] | null;
+        } | {
+            /** @enum {unknown} */
+            kind: "section" | "entry";
+            current: Record<string, never> | null;
+            proposed: Record<string, never> | null;
+        } | {
+            /** @enum {unknown} */
+            kind: "entryField" | "customization";
+            current: unknown;
+            proposed: unknown;
+        });
+        /**
+         * @example {
+         *       "changes": [
+         *         {
+         *           "id": "018f5b6a-9a3e-7c21-8b1e-0000000000e1",
+         *           "sequence": 3
+         *         }
+         *       ]
+         *     }
+         */
+        ResumeProposalDecision: {
+            /** @description Changes of this proposal, each named once. */
+            changes: {
+                /** Format: uuid */
+                id: string;
+                sequence: components["schemas"]["ProposalSequence"];
+            }[];
+        };
+        ProjectProposal: {
+            /** Format: uuid */
+            id: string;
+            assistant: components["schemas"]["ProposalAssistant"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            sequence: components["schemas"]["ProposalSequence"];
+            /** @enum {string} */
+            kind: "update" | "delete";
+            status: components["schemas"]["ProposalStatus"];
+            /** @description The whole proposed project; null for a deletion. */
+            proposed: null | components["schemas"]["ReplaceProjectRequest"];
+        };
+        ProjectProposalListResponse: {
+            data: {
+                revision: components["schemas"]["Revision"];
+                current: components["schemas"]["ReplaceProjectRequest"];
+                /** @description The caller's live resumes that link the project. Accepting changes them at once. */
+                publishedResumeIds: string[];
+                proposals: components["schemas"]["ProjectProposal"][];
+            };
+        };
+        /**
+         * @example {
+         *       "sequence": 1
+         *     }
+         */
+        ProjectProposalDecision: {
+            sequence: components["schemas"]["ProposalSequence"];
+        };
+        ProjectProposalAcceptResponse: {
+            data: {
+                /** @description The stored project; null after a deletion. */
+                project: null | components["schemas"]["Project"];
+                changedResumes: components["schemas"]["ProjectChangedResumes"];
+            };
+        };
+        AccountExportProposal: {
+            /** Format: uuid */
+            id: string;
+            assistantName: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            changes: {
+                /** Format: uuid */
+                id: string;
+                sequence: components["schemas"]["ProposalSequence"];
+                /** @description The document version the values were proposed at. */
+                schemaVersion: number;
+                /** Format: date-time */
+                updatedAt: string;
+                parts: {
+                    key: string;
+                    base?: unknown;
+                    result?: unknown;
+                }[];
+                projects: {
+                    /** Format: uuid */
+                    id: string;
+                    revision: components["schemas"]["Revision"];
+                    slug: components["schemas"]["ProjectSlug"];
+                    /** Format: date-time */
+                    updatedAt: string;
+                    document: components["schemas"]["ProjectContent"];
+                }[];
+            }[];
+        };
+        AccountExportProjectProposal: {
+            /** Format: uuid */
+            id: string;
+            assistantName: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** @enum {string} */
+            kind: "update" | "delete";
+            sequence: components["schemas"]["ProposalSequence"];
+            baseRevision: components["schemas"]["Revision"];
+            /** @description The proposed project; null for a deletion. */
+            result: null | {
+                slug: components["schemas"]["ProjectSlug"];
+                document: components["schemas"]["ProjectContent"];
+            };
+        };
         AccountExport: {
             data: {
                 /** @constant */
-                exportVersion: 3;
+                exportVersion: 4;
                 /** Format: date-time */
                 exportedAt: string;
                 account: components["schemas"]["AccountExportProfile"];
@@ -2768,6 +3173,8 @@ export interface components {
             };
         };
         AccountExportProject: components["schemas"]["ProjectRecord"] & {
+            /** @description Pending, unexpired assistant proposals for this project, oldest first. */
+            proposals: components["schemas"]["AccountExportProjectProposal"][];
             /** @description The project's stored evidence, present whether or not GitHub evidence is on. Carries no generation, binding or GitHub account id. */
             evidence: components["schemas"]["ProjectEvidenceList"];
         };
@@ -2788,6 +3195,8 @@ export interface components {
             document: components["schemas"]["AccountExportDocument"];
             photo: components["schemas"]["AccountExportPhoto"];
             checkpoints: components["schemas"]["ResumeCheckpoint"][];
+            /** @description Pending, unexpired assistant proposals, oldest first, present whether or not change review is on. */
+            proposals: components["schemas"]["AccountExportProposal"][];
         };
         /** @description Full current-version owner document with personalDetails.photo removed; the portable photo is beside the document. All other fields, including hidden/private content, remain. */
         AccountExportDocument: components["schemas"]["ResumeDocument"] & {
@@ -2816,6 +3225,7 @@ export interface components {
          *       "publicTitle": "Danny from aboutme.vn",
          *       "faviconEmoji": "🚀",
          *       "signInToView": false,
+         *       "reviewEnabled": true,
          *       "showcase": {
          *         "state": "listed",
          *         "role": "backend"
@@ -2850,6 +3260,8 @@ export interface components {
             faviconEmoji: string | null;
             /** @description Whether viewers must sign in with Google or LinkedIn before this resume shows. Never part of the document and never changes the rendered resume. See `docs/design/viewer-analytics/sign-in-to-view.md`. */
             signInToView: boolean;
+            /** @description Whether assistant changes wait for the owner while this resume is live and `CHANGE_REVIEW_ENABLED` is on. Owner-only: never part of the document, the public resume JSON, or any MCP tool. */
+            reviewEnabled: boolean;
             /** @description The community showcase state of this resume: `null` while the resume is not opted in. Owner-only. It is never part of the document, the public resume JSON, or any MCP tool. See `docs/design/showcase.md`. */
             showcase: null | components["schemas"]["ResumeShowcase"];
             /** @description Document version this response was emitted at. Equal to the `X-Resume-Schema-Version` response header. */
@@ -2858,6 +3270,11 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        /** @description A resume summary as the owner's list shows it. */
+        ResumeListItem: components["schemas"]["ResumeSummary"] & {
+            /** @description Changes that connected assistants proposed and the owner has not decided, stale ones included. Zero while change review is off. */
+            pendingChangeCount: number;
         };
         /**
          * @description The closed role list of the community showcase: the nine Library roles plus Other.
@@ -4051,6 +4468,7 @@ export interface components {
                  *         "publicTitle": "Danny from aboutme.vn",
                  *         "faviconEmoji": "🚀",
                  *         "signInToView": false,
+                 *         "reviewEnabled": true,
                  *         "showcase": null,
                  *         "schemaVersion": 6,
                  *         "createdAt": "2026-08-01T09:00:00Z",
@@ -4088,6 +4506,7 @@ export interface components {
                  *         "publicTitle": "Danny from aboutme.vn",
                  *         "faviconEmoji": "🚀",
                  *         "signInToView": false,
+                 *         "reviewEnabled": true,
                  *         "showcase": null,
                  *         "schemaVersion": 6,
                  *         "createdAt": "2026-08-01T09:00:00Z",
@@ -4164,6 +4583,96 @@ export interface components {
                  *       "error": {
                  *         "code": "method_not_allowed",
                  *         "message": "method not allowed"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `method_not_allowed` on the proposal list of a resume. */
+        MethodNotAllowedProposals: {
+            headers: {
+                /**
+                 * @description Methods this path serves.
+                 * @example GET
+                 */
+                Allow?: "GET";
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "method_not_allowed",
+                 *         "message": "method not allowed"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `resume_not_found` for a missing or foreign resume, for a proposal that is not on this resume, and on every proposal route while change review is off. */
+        ResumeProposalNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "resume_not_found",
+                 *         "message": "resume not found"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `proposal_changed` when a selected change has another sequence number, was already decided, or its proposal expired or was withdrawn; `proposal_stale` when the resume, a linked project or the document version moved under a selected change, which can then only be dismissed; `project_already_linked` when two entries would name the same project; or `idempotency_key_reuse`. Nothing is saved. */
+        ResumeProposalAcceptConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "proposal_stale",
+                 *         "message": "the resume changed after this proposal"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `proposal_changed` when a selected change has another sequence number, was already decided, or its proposal expired or was withdrawn; or `idempotency_key_reuse`. Nothing is closed. */
+        ProposalRejectConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "proposal_changed",
+                 *         "message": "the proposal changed since you last loaded it"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `proposal_changed` when the proposal has another sequence number, was already decided, expired or was withdrawn; `proposal_stale` when the project moved after the proposal, which can then only be dismissed; `project_slug_taken`, `project_slug_held`, or `idempotency_key_reuse`. Nothing is saved. */
+        ProjectProposalAcceptConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "proposal_changed",
+                 *         "message": "the proposal changed since you last loaded it"
                  *       }
                  *     }
                  */
@@ -6036,6 +6545,11 @@ export interface components {
          */
         CheckpointID: string;
         /**
+         * @description A proposal's id. One that belongs to another resume, project or account answers exactly like a missing one.
+         * @example 018f5b6a-9a3e-7c21-8b1e-0000000000d1
+         */
+        ProposalID: string;
+        /**
          * @description A resume's id (`resumes.id`, `uuidv7`). A resume owned by another account answers exactly like a missing one.
          * @example 018f5b6a-9a3e-7c21-8b1e-000000000010
          */
@@ -6162,6 +6676,9 @@ export interface operations {
                      *     event: revision
                      *     id: 22222222-2222-4222-8222-222222222222:2
                      *     data: {"version":1,"resume_id":"22222222-2222-4222-8222-222222222222","revision":"2","deleted":false}
+                     *
+                     *     event: proposals
+                     *     data: {"version":1,"resume_id":"22222222-2222-4222-8222-222222222222"}
                      */
                     "text/event-stream": string;
                 };
@@ -7313,7 +7830,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "data": {
-                     *         "exportVersion": 3,
+                     *         "exportVersion": 4,
                      *         "exportedAt": "2026-09-06T00:00:00Z",
                      *         "account": {
                      *           "id": "018f5b6a-9a3e-7c21-8b1e-000000000001",
@@ -7415,7 +7932,8 @@ export interface operations {
                      *         "passkeyEnrollment": false,
                      *         "totpEnrollment": false,
                      *         "signInToView": false,
-                     *         "githubEvidence": false
+                     *         "githubEvidence": false,
+                     *         "changeReview": false
                      *       }
                      *     }
                      */
@@ -8752,6 +9270,144 @@ export interface operations {
             503: components["responses"]["ProjectPublicStateBusy"];
         };
     };
+    listProjectProposals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The owned library project's server-generated UUIDv7. */
+                id: components["parameters"]["ProjectID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pending proposals, or an empty list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectProposalListResponse"];
+                };
+            };
+            400: components["responses"]["ProjectBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            404: components["responses"]["ProjectNotFound"];
+            405: components["responses"]["ProjectMethodNotAllowed"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+        };
+    };
+    acceptProjectProposal: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Optimistic-concurrency precondition, ETag form: `"r<revision>"` (quotes included, per RFC 9110). Required on every mutation of an existing resume or library project. Resume and project creation have no prior revision and reject an `If-Match` header. A mismatch returns `412 Precondition Failed` with the current revision/document — never `409` (see the write-safety section above).
+                 *
+                 *     Singleton header: exactly one field line with one value. A repeated field line or a comma-folded value is `400 precondition_malformed`, never silently first-wins.
+                 * @example "r42"
+                 */
+                "If-Match": components["parameters"]["IfMatch"];
+                /**
+                 * @description Client-generated UUID scoping this mutation to `(user, canonical operation identity, key)`. The operation identity contains the method, registered operation, and canonical concrete target values. Replaying the same scoped key with a matching semantic request fingerprint returns the original stored response; a different fingerprint is rejected as a domain conflict.
+                 *
+                 *     Singleton header: exactly one field line with one value. A repeated field line or a comma-folded value is `400 idempotency_key_invalid`, never silently first-wins.
+                 * @example 018f0f3e-9e3a-7000-8000-000000000001
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description The owned library project's server-generated UUIDv7. */
+                id: components["parameters"]["ProjectID"];
+                /**
+                 * @description A proposal's id. One that belongs to another resume, project or account answers exactly like a missing one.
+                 * @example 018f5b6a-9a3e-7c21-8b1e-0000000000d1
+                 */
+                proposalId: components["parameters"]["ProposalID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectProposalDecision"];
+            };
+        };
+        responses: {
+            /** @description The stored project, or null after a deletion, and each advanced resume. */
+            200: {
+                headers: {
+                    /** @description The new project revision; absent after a deletion. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectProposalAcceptResponse"];
+                };
+            };
+            400: components["responses"]["ProjectBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            403: components["responses"]["ProjectForbidden"];
+            404: components["responses"]["ProjectNotFound"];
+            405: components["responses"]["ProjectMethodNotAllowed"];
+            409: components["responses"]["ProjectProposalAcceptConflict"];
+            412: components["responses"]["ProjectRevisionMismatch"];
+            413: components["responses"]["ResumeBodyTooLarge"];
+            422: components["responses"]["ProjectDocumentInvalid"];
+            428: components["responses"]["ResumePreconditionRequired"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+            503: components["responses"]["ProjectPublicStateBusy"];
+        };
+    };
+    rejectProjectProposal: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Client-generated UUID scoping this mutation to `(user, canonical operation identity, key)`. The operation identity contains the method, registered operation, and canonical concrete target values. Replaying the same scoped key with a matching semantic request fingerprint returns the original stored response; a different fingerprint is rejected as a domain conflict.
+                 *
+                 *     Singleton header: exactly one field line with one value. A repeated field line or a comma-folded value is `400 idempotency_key_invalid`, never silently first-wins.
+                 * @example 018f0f3e-9e3a-7000-8000-000000000001
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description The owned library project's server-generated UUIDv7. */
+                id: components["parameters"]["ProjectID"];
+                /**
+                 * @description A proposal's id. One that belongs to another resume, project or account answers exactly like a missing one.
+                 * @example 018f5b6a-9a3e-7c21-8b1e-0000000000d1
+                 */
+                proposalId: components["parameters"]["ProposalID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectProposalDecision"];
+            };
+        };
+        responses: {
+            /** @description Closed. Zero bytes and no change to the project revision. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ProjectBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            403: components["responses"]["ResumeCsrfRejected"];
+            404: components["responses"]["ProjectNotFound"];
+            405: components["responses"]["ProjectMethodNotAllowed"];
+            409: components["responses"]["ProposalRejectConflict"];
+            413: components["responses"]["ResumeBodyTooLarge"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+        };
+    };
     listResumes: {
         parameters: {
             query?: never;
@@ -8793,16 +9449,18 @@ export interface operations {
                      *           "publicTitle": "Danny from aboutme.vn",
                      *           "faviconEmoji": "🚀",
                      *           "signInToView": false,
+                     *           "reviewEnabled": true,
                      *           "showcase": null,
                      *           "schemaVersion": 6,
                      *           "createdAt": "2026-08-01T09:00:00Z",
-                     *           "updatedAt": "2026-08-11T18:20:00Z"
+                     *           "updatedAt": "2026-08-11T18:20:00Z",
+                     *           "pendingChangeCount": 2
                      *         }
                      *       ]
                      *     }
                      */
                     "application/json": components["schemas"]["Envelope"] & {
-                        data?: components["schemas"]["ResumeSummary"][];
+                        data?: components["schemas"]["ResumeListItem"][];
                     };
                 };
             };
@@ -8887,6 +9545,7 @@ export interface operations {
                      *         "publicTitle": null,
                      *         "faviconEmoji": null,
                      *         "signInToView": false,
+                     *         "reviewEnabled": true,
                      *         "showcase": null,
                      *         "schemaVersion": 6,
                      *         "createdAt": "2026-08-12T09:00:00Z",
@@ -9288,6 +9947,203 @@ export interface operations {
             429: components["responses"]["ResumeRateLimited"];
             500: components["responses"]["ResumeInternalError"];
             503: components["responses"]["PublicStateBusy"];
+        };
+    };
+    listResumeProposals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description A resume's id (`resumes.id`, `uuidv7`). A resume owned by another account answers exactly like a missing one.
+                 * @example 018f5b6a-9a3e-7c21-8b1e-000000000010
+                 */
+                id: components["parameters"]["ResumeID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pending proposals, or an empty list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": {
+                     *         "revision": "42",
+                     *         "proposals": [
+                     *           {
+                     *             "id": "018f5b6a-9a3e-7c21-8b1e-0000000000d1",
+                     *             "assistant": {
+                     *               "name": "Example assistant",
+                     *               "connected": true
+                     *             },
+                     *             "createdAt": "2026-12-25T09:00:00Z",
+                     *             "expiresAt": "2027-01-08T09:00:00Z",
+                     *             "changes": [
+                     *               {
+                     *                 "id": "018f5b6a-9a3e-7c21-8b1e-0000000000e1",
+                     *                 "sequence": 3,
+                     *                 "status": "pending",
+                     *                 "createdAt": "2026-12-25T09:00:00Z",
+                     *                 "updatedAt": "2026-12-25T09:05:00Z",
+                     *                 "projects": [],
+                     *                 "items": [
+                     *                   {
+                     *                     "key": "entry:work:018f5b6a-9a3e-7c21-8b1e-0000000000a1:jobTitle",
+                     *                     "kind": "entryField",
+                     *                     "status": "pending",
+                     *                     "target": {
+                     *                       "section": {
+                     *                         "key": "work",
+                     *                         "sectionType": "work",
+                     *                         "displayName": "Experience"
+                     *                       },
+                     *                       "entry": {
+                     *                         "id": "018f5b6a-9a3e-7c21-8b1e-0000000000a1",
+                     *                         "label": "Senior engineer"
+                     *                       },
+                     *                       "field": "jobTitle"
+                     *                     },
+                     *                     "current": "Engineer",
+                     *                     "proposed": "Senior engineer"
+                     *                   }
+                     *                 ]
+                     *               }
+                     *             ]
+                     *           }
+                     *         ]
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["ResumeProposalList"];
+                    };
+                };
+            };
+            400: components["responses"]["CheckpointReadBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            404: components["responses"]["ResumeNotFound"];
+            405: components["responses"]["MethodNotAllowedProposals"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+        };
+    };
+    acceptResumeProposal: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Optimistic-concurrency precondition, ETag form: `"r<revision>"` (quotes included, per RFC 9110). Required on every mutation of an existing resume or library project. Resume and project creation have no prior revision and reject an `If-Match` header. A mismatch returns `412 Precondition Failed` with the current revision/document — never `409` (see the write-safety section above).
+                 *
+                 *     Singleton header: exactly one field line with one value. A repeated field line or a comma-folded value is `400 precondition_malformed`, never silently first-wins.
+                 * @example "r42"
+                 */
+                "If-Match": components["parameters"]["IfMatch"];
+                /**
+                 * @description Client-generated UUID scoping this mutation to `(user, canonical operation identity, key)`. The operation identity contains the method, registered operation, and canonical concrete target values. Replaying the same scoped key with a matching semantic request fingerprint returns the original stored response; a different fingerprint is rejected as a domain conflict.
+                 *
+                 *     Singleton header: exactly one field line with one value. A repeated field line or a comma-folded value is `400 idempotency_key_invalid`, never silently first-wins.
+                 * @example 018f0f3e-9e3a-7000-8000-000000000001
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /**
+                 * @description The resume document version this request speaks. Absent means the server's current version. It appears on every JSON resume read and every mutation, including bodyless deletes, because a mutation resolves it into its idempotency fingerprint. The binary photo and PDF reads are outside this contract.
+                 *
+                 *     A value outside the accepted set is `400 unsupported_schema_version` with `details.acceptedVersions`.
+                 *
+                 *     Singleton header: exactly one field line with one value. A repeated field line or a comma-folded value is `400 unsupported_schema_version`, never silently first-wins.
+                 * @example 2
+                 */
+                "X-Resume-Schema-Version"?: components["parameters"]["SchemaVersionHeader"];
+            };
+            path: {
+                /**
+                 * @description A resume's id (`resumes.id`, `uuidv7`). A resume owned by another account answers exactly like a missing one.
+                 * @example 018f5b6a-9a3e-7c21-8b1e-000000000010
+                 */
+                id: components["parameters"]["ResumeID"];
+                /**
+                 * @description A proposal's id. One that belongs to another resume, project or account answers exactly like a missing one.
+                 * @example 018f5b6a-9a3e-7c21-8b1e-0000000000d1
+                 */
+                proposalId: components["parameters"]["ProposalID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResumeProposalDecision"];
+            };
+        };
+        responses: {
+            200: components["responses"]["ResumeWritten"];
+            400: components["responses"]["ResumeWriteBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            403: components["responses"]["ResumeCsrfRejected"];
+            404: components["responses"]["ResumeProposalNotFound"];
+            405: components["responses"]["MethodNotAllowedPostOnly"];
+            409: components["responses"]["ResumeProposalAcceptConflict"];
+            412: components["responses"]["ResumeRevisionMismatch"];
+            413: components["responses"]["ResumeBodyTooLarge"];
+            422: components["responses"]["ResumeDocumentInvalid"];
+            428: components["responses"]["ResumePreconditionRequired"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+            503: components["responses"]["PublicStateBusy"];
+        };
+    };
+    rejectResumeProposal: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Client-generated UUID scoping this mutation to `(user, canonical operation identity, key)`. The operation identity contains the method, registered operation, and canonical concrete target values. Replaying the same scoped key with a matching semantic request fingerprint returns the original stored response; a different fingerprint is rejected as a domain conflict.
+                 *
+                 *     Singleton header: exactly one field line with one value. A repeated field line or a comma-folded value is `400 idempotency_key_invalid`, never silently first-wins.
+                 * @example 018f0f3e-9e3a-7000-8000-000000000001
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /**
+                 * @description A resume's id (`resumes.id`, `uuidv7`). A resume owned by another account answers exactly like a missing one.
+                 * @example 018f5b6a-9a3e-7c21-8b1e-000000000010
+                 */
+                id: components["parameters"]["ResumeID"];
+                /**
+                 * @description A proposal's id. One that belongs to another resume, project or account answers exactly like a missing one.
+                 * @example 018f5b6a-9a3e-7c21-8b1e-0000000000d1
+                 */
+                proposalId: components["parameters"]["ProposalID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResumeProposalDecision"];
+            };
+        };
+        responses: {
+            /** @description Closed. Zero bytes and no change to the resume revision. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["CheckpointDeleteBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            403: components["responses"]["ResumeCsrfRejected"];
+            404: components["responses"]["ResumeProposalNotFound"];
+            405: components["responses"]["MethodNotAllowedPostOnly"];
+            409: components["responses"]["ProposalRejectConflict"];
+            413: components["responses"]["ResumeBodyTooLarge"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
         };
     };
     publishResume: {
