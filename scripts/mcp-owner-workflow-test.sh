@@ -90,6 +90,10 @@ case "$*" in
 *) exit 99 ;;
 esac
 EOF
+  write_fake "$FAKE/uname" <<'EOF'
+#!/usr/bin/env bash
+if [ "$#" = 1 ] && [ "$1" = -s ]; then cat __CTL__/uname; else command -p uname "$@"; fi
+EOF
   write_fake "$FAKE/podman" <<'EOF'
 #!/usr/bin/env bash
 printf 'podman %s\n' "$*" >>__CTL__/calls
@@ -417,6 +421,28 @@ exit 0
 EOF
 }
 
+write_native() {
+  write_fake "$BROWSER/run-native.sh" <<'EOF'
+#!/usr/bin/env bash
+set -u
+ctl=__CTL__
+printf '%s\n' "$@" >"$ctl/native.args"
+echo native >>"$ctl/calls"
+case $(cat "$ctl/native.behavior") in
+refused)
+  echo 'dev-https-browser: native proofs require a clean commit' >&2
+  exit 1
+  ;;
+esac
+printf 'dev-https-browser: attended: %s\n' 'choose Import for each file below' \
+  /private/tmp/aboutme-proof.AbC123/input/caddy-root.crt
+echo 'dev-https-browser: https://localhost:20443/login?next=leak-marker'
+sleep 1
+[ ! -e "$ctl/runner.args" ] || echo runner-before-ready >>"$ctl/calls"
+exec "$(dirname "$0")/run.sh" native-helper "$1" "$2" "$3" "$4" "$5" "$6" "$7"
+EOF
+}
+
 refresh_image_manifest() {
   local id=${1:-$IMAGE} path hash
   hash=$({
@@ -488,6 +514,11 @@ setup_tree() {
     printf '// %s fixture\n' "$name" >"$BROWSER/$name"
   done
   write_container
+  write_native
+  cp -- "$ROOT/deploy/dev-https-browser/mcp-native-handoff.sh" "$BROWSER/"
+  cp -- "$ROOT/scripts/run-owned.sh" "$REPO/scripts/"
+  cp -- "$ROOT/scripts/lib/run-owned.py" "$REPO/scripts/lib/"
+  echo Linux >"$CTL/uname"
   printf 'png' >"$REPO/apps/server/cmd/native-http-fixture/testdata/photo.png"
   printf 'dev-native server binary\n' >"$REPO/.dev/bin/server"
   mkdir -p "$STATE/bin"
@@ -515,10 +546,11 @@ run_workflow() {
   local mode=$1
   shift
   rm -rf -- "$REPO/.dev/proof-evidence"
-  rm -f -- "$CTL"/runner.* "$CTL"/container.args "$CTL"/container.pid "$CTL/synthetic.copy"
+  rm -f -- "$CTL"/runner.* "$CTL/native.args" "$CTL"/container.args "$CTL"/container.pid "$CTL/synthetic.copy"
   rm -f -- "$CTL/trace"
   echo "${RUNNER_BEHAVIOR:-ok}" >"$CTL/runner.behavior"
   echo "${CONTAINER_BEHAVIOR:-ok}" >"$CTL/container.behavior"
+  echo "${NATIVE_BEHAVIOR:-ok}" >"$CTL/native.behavior"
   echo "${CURL_BEHAVIOR:-ok}" >"$CTL/curl.behavior"
   echo "${FIXTURE_BEHAVIOR:-ok}" >"$CTL/fixture.behavior"
   : >"$CTL/calls"
@@ -1269,6 +1301,45 @@ run_workflow local bash -c '
 check_workflow 'a shell holding the shared lock runs the proof' [ "$STATUS" -eq 0 ]
 check_workflow 'the shell lock descriptor reaches the lock helper' \
   has 'matched=1' "$CTL/trace"
+
+setup_tree
+run_workflow local
+check 'Linux local uses the container browser' called '^container$'
+check 'Linux local never starts the native runner' not_called '^native$'
+
+setup_tree
+set_release
+echo Darwin >"$CTL/uname"
+rm -f -- "$STATE/browser-image.manifest"
+run_workflow local
+RUN=$(local_run_root)
+check_workflow 'macOS local succeeds without a browser image' [ "$STATUS" -eq 0 ]
+check 'macOS local passes the native runner arguments' [ "$(sed -e "s|^$STATE/spec-input\..*|STAGING|" \
+  -e "s|^$STATE/mcp-sdk-browser\..*|EVIDENCE|" "$CTL/native.args")" = "$(printf '%s\n' \
+  "$STATE/input" STAGING EVIDENCE mcp-sdk local "$RUN/browser" "$RUN/synthetic-login.env")" ]
+check 'macOS local starts the runner only after the helper is ready' not_called '^runner-before-ready$'
+check 'macOS local relays the attended steps' grep -Fxq \
+  'mcp-owner-workflow: attended: /private/tmp/aboutme-proof.AbC123/input/caddy-root.crt' "$CTL/out"
+check 'macOS local relays no other helper output' lacks leak-marker "$CTL/out"
+check 'macOS local reports a partial result' has 'PARTIAL: native macOS browser proof' "$CTL/out"
+check 'macOS local writes no attestation on a release tag' [ ! -e "$ATTESTATION" ]
+check 'macOS local never calls podman' not_called '^podman '
+
+setup_tree
+echo Darwin >"$CTL/uname"
+NATIVE_BEHAVIOR=refused run_workflow local
+check 'a refused native runner fails the workflow' [ "$STATUS" -eq 1 ]
+check 'the refusal is named' has 'browser native proofs require a clean commit' "$CTL/out"
+check 'a refused native runner starts no workflow runner' not_called '^runner '
+check 'a refused native runner still cleans the fixture' [ "$(grep -c '^fixture cleanup$' "$CTL/calls")" -eq 2 ]
+
+setup_tree
+set_release
+echo Darwin >"$CTL/uname"
+rm -f -- "$STATE/browser-image.manifest"
+run_workflow production
+check 'macOS production stays on the container path' [ "$STATUS" -eq 1 ]
+check 'macOS production requires the browser image' has 'invalid browser image manifest' "$CTL/out"
 
 digest_dir=$T/digest
 mkdir -p "$digest_dir"

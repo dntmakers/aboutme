@@ -1,12 +1,12 @@
 import {
   expect,
-  test,
   type BrowserContext,
   type ConsoleMessage,
   type Download,
   type Page,
   type Route,
 } from "@playwright/test";
+import { test } from "./proof-runtime";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 
@@ -22,12 +22,13 @@ import {
   warmPage,
 } from "./harness-lib";
 import { ALLOWED_ORIGIN, httpFailureStatus } from "./network-policy";
+import { evidencePath, inputPath } from "./proof-paths";
 
 const ORIGIN = ALLOWED_ORIGIN;
-const EVIDENCE_PATH = "/evidence/privacy-proof.json";
+const EVIDENCE_PATH = evidencePath("privacy-proof.json");
 const SCHEMA_VERSION = "6";
 const ACCOUNT_LABEL = "Alice Local — alice@example.invalid";
-const CLIENT_NAME_PATH = "/uat-input/mcp-client-name";
+const CLIENT_NAME_PATH = inputPath("mcp-client-name");
 const REDIRECT_URI = "http://127.0.0.1:20090/callback";
 const VALID_PNG_BASE64 =
   "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAANElEQVR4nOzNsQkA" +

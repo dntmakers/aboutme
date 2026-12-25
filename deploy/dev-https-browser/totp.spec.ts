@@ -1,6 +1,5 @@
 import {
   expect,
-  test,
   type Browser,
   type BrowserContext,
   type ConsoleMessage,
@@ -8,6 +7,7 @@ import {
   type Request,
   type Route,
 } from '@playwright/test';
+import { test } from './proof-runtime';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { freshCSRF } from './editor-fixtures';
 import {
@@ -103,10 +103,11 @@ import {
   toFullwidthDigits,
   TOTP_PERIOD_SECONDS,
 } from './totp-fixture';
+import { EVIDENCE_DIR, evidencePath } from './proof-paths';
 
 const MODE = process.env.ABOUTME_BROWSER_MODE ?? 'totp';
 const ENABLED_EVIDENCE_NAME = 'totp-second-factor-proof.json';
-const DISABLED_EVIDENCE_PATH = '/evidence/totp-enrollment-disabled-proof.json';
+const DISABLED_EVIDENCE_PATH = evidencePath('totp-enrollment-disabled-proof.json');
 const ENABLED_TIMING_NAME = 'totp-timing.json';
 const TOTP_LOGIN_INPUT = '#second-factor-totp-code';
 const TOTP_SETUP_INPUT = '#totp-code';
@@ -517,7 +518,7 @@ async function provesEnabledJourney(
     ? null
     : new Set(SHARD_ROLES[shard]);
   activateRoles(activeRoles);
-  const evidenceDir = shard === null ? '/evidence' : `/evidence/${shard}`;
+  const evidenceDir = shard === null ? EVIDENCE_DIR : evidencePath(shard);
   if (shard !== null) await mkdir(evidenceDir, { mode: 0o700 });
 
   const steps = {

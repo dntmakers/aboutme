@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from './proof-runtime';
 import { randomBytes } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import {
@@ -18,12 +19,13 @@ import {
   waitForHydration,
 } from './harness-lib';
 import { ALLOWED_ORIGIN } from './network-policy';
+import { evidencePath, inputPath } from './proof-paths';
 
 const ORIGIN = ALLOWED_ORIGIN;
 const CAPTURE_URL = 'http://127.0.0.1:20444/api/messages';
-const CAPTURE_TOKEN_PATH = '/uat-input/mail-capture-token';
-const EVIDENCE_PATH = '/evidence/linkedin-proof.json';
-const DIAGNOSTIC_PATH = '/evidence/linkedin-diagnostic.json';
+const CAPTURE_TOKEN_PATH = inputPath('mail-capture-token');
+const EVIDENCE_PATH = evidencePath('linkedin-proof.json');
+const DIAGNOSTIC_PATH = evidencePath('linkedin-diagnostic.json');
 const COLLISION_EMAIL = 'li-collision@example.invalid';
 const VERIFIED_EMAIL = 'li-verified@example.invalid';
 

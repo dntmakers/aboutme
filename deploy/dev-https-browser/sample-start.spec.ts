@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from './proof-runtime';
 import { randomBytes } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { createBlankResume, uniqueTitle } from './editor-fixtures';
@@ -12,11 +13,12 @@ import {
   waitForHydration,
 } from './harness-lib';
 import { ALLOWED_ORIGIN, httpFailureStatus } from './network-policy';
+import { evidencePath, inputPath } from './proof-paths';
 
 const ORIGIN = ALLOWED_ORIGIN;
 const CAPTURE_URL = 'http://127.0.0.1:20444/api/messages';
-const CAPTURE_TOKEN_PATH = '/uat-input/mail-capture-token';
-const EVIDENCE_PATH = '/evidence/sample-start-proof.json';
+const CAPTURE_TOKEN_PATH = inputPath('mail-capture-token');
+const EVIDENCE_PATH = evidencePath('sample-start-proof.json');
 const SAMPLE_PATH = '/templates/engineer-compact';
 const NEXT_PATH = '/app/new?sample=engineer-compact&lng=en';
 const NEXT_LOGIN_PATH = `/login?next=${encodeURIComponent(NEXT_PATH)}`;

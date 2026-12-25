@@ -1,14 +1,20 @@
-import { expect, test, type Page, type Request } from '@playwright/test';
+import { expect, type Page, type Request } from '@playwright/test';
+import { test } from './proof-runtime';
 import { randomBytes } from 'node:crypto';
 import { constants } from 'node:fs';
 import { lstat, open, readdir, rename, unlink } from 'node:fs/promises';
+import {
+  MCP_BROWSER_DIR,
+  MCP_CREDENTIAL_FILE,
+  REQUEST_CREDENTIAL_FILE,
+  REQUEST_RESULT_FILE,
+} from './proof-paths';
 
-const BROWSER_DIR = '/mcp-browser';
-const CREDENTIAL_FILE = '/mcp-credentials/login.env';
+const BROWSER_DIR = MCP_BROWSER_DIR;
+const CREDENTIAL_FILE = MCP_CREDENTIAL_FILE;
 const READY_NAME = 'browser-ready';
 const REQUEST_NAME = 'browser-request.json';
 const RESULT_NAME = 'browser-result.json';
-const RESULT_FILE = `${BROWSER_DIR}/${RESULT_NAME}`;
 const HANDOFF_NAMES = new Set([READY_NAME, REQUEST_NAME, RESULT_NAME]);
 const ORIGINS = {
   local: 'https://localhost:20443',
@@ -218,8 +224,8 @@ function parseRequest(data: Buffer, mode: WorkflowMode): Handoff {
     || request.mode !== mode
     || request.expected_origin !== origin
     || request.expected_login_path !== '/login'
-    || request.credential_file !== CREDENTIAL_FILE
-    || request.result_file !== RESULT_FILE
+    || request.credential_file !== REQUEST_CREDENTIAL_FILE
+    || request.result_file !== REQUEST_RESULT_FILE
     || typeof request.authorization_url !== 'string'
   ) {
     throw new HelperFailure('origin_rejected');

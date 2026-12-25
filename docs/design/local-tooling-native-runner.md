@@ -6,11 +6,18 @@ which owns authority, the session contract, owner choices, and combined jobs.
 
 ## Native macOS browser runner
 
-The owner accepted the contract below on 2026-11-01; implementation and runtime
-acceptance remain pending. Keep `make dev-https` and `dev-https-*-check`; after
-integration, Darwin selects native execution and Linux keeps containers. Never
-fall back after failure. Before startup, add `make dev-https-browser-install`
-under the managed lock: run
+The owner accepted the contract below on 2026-11-01. `run-native.sh`, its
+install target and static tests are built, and
+`scripts/mcp-owner-workflow.sh local` uses the runner on Darwin. An attended
+acceptance run on a Mac is still owed.
+
+The MCP workflow starts its runner only after the browser helper is ready, so
+the attended import does not spend the runner's browser wait. A native run
+prints `PARTIAL` and writes no attestation; a production proof needs the
+attestation of a container run on Linux. Keep `make dev-https` and
+`dev-https-*-check`; Darwin selects native execution and Linux keeps containers.
+Never fall back after failure. Before startup, add
+`make dev-https-browser-install` under the managed lock: run
 `pnpm --dir deploy/dev-https-browser install --frozen-lockfile --ignore-scripts`,
 then its local `node_modules/.bin/playwright install chromium webkit`. Use a
 private checkout-local `PLAYWRIGHT_BROWSERS_PATH`. Match pnpm-lock's Playwright
@@ -33,17 +40,20 @@ inherited profiles or blanket bypass. Node uses explicit `ca` or child-only
 | Playwright context bypass          | [`ignoreHTTPSErrors`](https://playwright.dev/docs/api/class-browser#browser-new-context-option-ignore-https-errors) defaults false. One context limits lifetime/state, not trusted hosts or keys: all its HTTPS errors are ignored. An origin filter does not authenticate the peer. Weaker than a leaf pin; not selected.                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | Native WebKit                      | [Cocoa networking](https://raw.githubusercontent.com/WebKit/WebKit/main/Source/WebKit/NetworkProcess/cocoa/NetworkSessionCocoa.mm) uses Apple server-trust challenges; Playwright exposes [context-wide ignore](https://raw.githubusercontent.com/microsoft/playwright/v1.64.0/packages/playwright-core/src/server/webkit/wkBrowser.ts), not a custom CA API. [Apple custom anchors](https://developer.apple.com/library/archive/documentation/NetworkingInternet/Conceptual/NetworkingTopics/Articles/OverridingSSLChainValidationCorrectly.html) apply to a caller's trust object, not another browser process. No supported per-run CA injection was found for the pinned build. Use the accepted explicit native WebKit skip and retain Linux WebKit CI; no TLS bypass. |
 
-**Attended bootstrap per run:** import only the exported root through custom
-trusted certificates in `chrome://certificate-manager` in a fresh private
-profile. Close and relaunch it with `launchPersistentContext`, headless full
-Chromium; test contexts must inherit that profile's trust. Keep Playwright's
-mock-keychain/password-store arguments. Mac bootstrap/inheritance and unattended
-import are untested. Admission requires valid localhost success, wrong-root/
-wrong-host/expired leaf rejection in actual test contexts, and local-root
-rejection in a second empty profile. Failure prints
-`Native browser CA trust unavailable`; never retry with bypass. Delete profiles
-after child exit; CA rotation invalidates profiles/metadata. On CA loss or
-compromise, stop the stack, rotate local keys and recreate profiles.
+**Attended bootstrap per run:** in a fresh private profile, import the exported
+root and one disposable probe root through custom trusted certificates in
+`chrome://certificate-manager`. The probe root signs the wrong-host and expired
+leaves, because only a trusted anchor proves that name and date checks still
+apply and Caddy's key never leaves Caddy. The runner deletes the probe root's
+key before the browser starts. Close and relaunch it with
+`launchPersistentContext`, headless full Chromium; test contexts must inherit
+that profile's trust. Keep Playwright's mock-keychain/password-store arguments.
+Mac bootstrap/inheritance and unattended import are untested. Admission requires
+valid localhost success, wrong-root, wrong-host and expired leaf rejection in
+actual test contexts, and local-root rejection in a second empty profile.
+Failure prints `Native browser CA trust unavailable`; never retry with bypass.
+Delete profiles after child exit; CA rotation invalidates profiles/metadata. On
+CA loss or compromise, stop the stack, rotate local keys and recreate profiles.
 
 ### Native admission and account
 
@@ -87,6 +97,7 @@ reviewed source.
 | Mac disposition | Exact test and lost local coverage                                                                                                                                                                                                                                                               |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Skip            | `exports.spec.ts` "proves owner and public export gates through native HTTPS": all owner/public export gates.                                                                                                                                                                                    |
+| Skip            | `publish.spec.ts` "proves the project entry points on the resume page and in its PDF": public and owner PDF links. The journey postdates the 2026-11-01 table and skips by the same rule.                                                                                                        |
 | Skip            | `privacy.spec.ts` "proves account export, reauthentication, and deletion": account export, cancellation, reauthentication, deletion, session/MCP revocation, public revocation and tombstone. Its PDF/PNG success checks precede its JSON export. None of this journey counts as locally proved. |
 | Skip            | `public.spec.ts` "proves sign in to view gates a resume, admits a pass holder, and …": sign-in-to-view gate, pass holders and switch-off; its PDF success checks require Linux.                                                                                                                  |
 | Skip            | `public.spec.ts` "proves a published resume hydrates in a real browser": publication, SSR/hydration, styling, metadata, artifacts and skip link; its PNG/PDF checks require Linux.                                                                                                               |
@@ -102,12 +113,13 @@ aggregate. CI retains every engine, assertion and completeness check.
 
 Native evidence uses a separate closed version-1 envelope: `mode: native-macos`,
 `coverage: partial`, and fixed test IDs mapped to `passed` or `skipped`, with
-only `linux-server-rendering` and `native-webkit-ca` skip reasons. Public guide
-results have three separate IDs; no hydration evidence is fabricated. Export and
-privacy contain skip records only. Require every selected runnable test, shard
-and phase to pass, every expected exclusion to appear, zero unexpected skips and
-successful health/cleanup checks. Missing/extra IDs fail. Print `PARTIAL` on
-successful native completion; never feed it to the Linux aggregate.
+only `linux-server-rendering` and `native-webkit-ca` skip reasons.
+`native-catalogue.mjs` owns the IDs. Public guide results have three separate
+IDs; no hydration evidence is fabricated. Export and privacy contain skip
+records only. Require every selected runnable test, shard and phase to pass,
+every expected exclusion to appear, zero unexpected skips and successful
+health/cleanup checks. Missing/extra IDs fail. Print `PARTIAL` on successful
+native completion; never feed it to the Linux aggregate.
 
 | Rendering alternative        | Why deferred                                                                                                                                                                                                                                                                                                                                                  |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -117,14 +129,16 @@ successful native completion; never feed it to the Linux aggregate.
 ### Sources and evidence
 
 `run-native.sh` uses the existing specs, manifest, shard map and evidence
-validator through a shared path adapter for `/uat-input`, `/evidence` and
-temporary output; preserve container defaults and production custody. Both
-runners consume one SHA-256 archive with sorted closed entries and fixed
-metadata. Verify before extraction; reject links, traversal and extra files.
-Hash staged sources before/after execution; changed live source/config fails
-admission or completion. Match archive/manifest/dependency hashes across OSes.
-Refuse dirty native candidates; no inherited CI evidence, Mac spec copies or
-goldens. Linux working-copy diagnostics remain marked dirty.
+validator through a shared path adapter, `proof-paths.ts`, for `/uat-input`,
+`/evidence` and temporary output; `proof-runtime.ts` gives specs the browser
+from the bootstrapped profile, one copy per worker; preserve container defaults
+and production custody. Both runners consume one SHA-256 archive with sorted
+closed entries and fixed metadata. Verify before extraction; reject links,
+traversal and extra files. Hash staged sources before/after execution; changed
+live source/config fails admission or completion. Match
+archive/manifest/dependency hashes across OSes. Refuse dirty native candidates;
+no inherited CI evidence, Mac spec copies or goldens. Linux working-copy
+diagnostics remain marked dirty.
 
 Retain schema/byte limits, fixed diagnostics and newest 10 runs per prefix in
 `.dev/native-https/evidence/`. Add at most 4 KiB metadata: source/archive/
@@ -143,7 +157,7 @@ exact skips.
 
 | Proofs                                                                                                                               | macOS native                                                                                             | Linux and hosted amd64                                                      |
 | ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `auth`, `password-auth`, `transport`, `entry`, `editor`, `public`, `publish`, `exports`, `privacy`, `sample-start`, `linkedin` specs | Strict Chromium; render-dependent public/privacy cases and exports skip.                                 | Same specs in pinned container.                                             |
+| `auth`, `password-auth`, `transport`, `entry`, `editor`, `public`, `publish`, `exports`, `privacy`, `sample-start`, `linkedin` specs | Strict Chromium; render-dependent public, publish and privacy cases and exports skip.                    | Same specs in pinned container.                                             |
 | `second-factor` and `totp` specs                                                                                                     | Chromium, all shards and enabled/disabled phases; passkeys use CDP virtual authenticators, not Touch ID. | Same shards and coverage validators.                                        |
 | `mcp`, `mcp-ts-sdk` specs                                                                                                            | Chromium plus native Node SDK requests.                                                                  | Same specs.                                                                 |
 | `linkedin-import.spec.ts`                                                                                                            | Strict Chromium including hostile PDF parsing; WebKit skips.                                             | Container Chromium and WebKit.                                              |

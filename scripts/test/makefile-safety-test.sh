@@ -565,6 +565,13 @@ esac
 EOF
 chmod 0700 "$HTTPS_BIN/podman"
 
+# These cases exercise the container runner on every host.
+cat >"$HTTPS_BIN/uname" <<'EOF'
+#!/usr/bin/env bash
+if [ "$#" = 1 ] && [ "$1" = -s ]; then printf 'Linux\n'; else command -p uname "$@"; fi
+EOF
+chmod 0700 "$HTTPS_BIN/uname"
+
 cat >"$HTTPS_BIN/go" <<'EOF'
 #!/usr/bin/env bash
 set -Eeuo pipefail

@@ -23,7 +23,7 @@ The table names required verification, not commands every worker must run locall
 |Public surface|`make native-http-check` and `make dev-https-public-check`|
 |Security-sensitive or release|CI's gitleaks and dependency checks; review CodeQL alerts in GitHub's Security tab|
 
-Native macOS functional proofs remain pending runner integration and acceptance under [resources](resources.md). Native HTTPS skips only the exact journeys and WebKit exclusion in the tooling design; display harness PDFs still run. Local partial evidence never substitutes for full Linux CI.
+The native macOS functional proof runner is built and still owes an attended acceptance run on a Mac; [resources](resources.md) governs the run. Native HTTPS skips only the exact journeys and WebKit exclusion in the tooling design; display harness PDFs still run. Local partial evidence never substitutes for full Linux CI.
 
 Reusable browser automation is scripted headless Playwright. To author it, use the Playwright MCP server to inspect real selectors, requests, and state, then write what you observed as `@playwright/test` specs. MCP never runs the recorded automation. Report missing configuration or access to the primary.
 

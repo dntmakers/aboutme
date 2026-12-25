@@ -143,13 +143,13 @@ This check supports authenticated feature development. Complete product and
 operational acceptance happen in production; see the
 [handoff below](#handoff-to-production).
 
-## Accepted native macOS path, pending
+## Native macOS path
 
-After session ownership, native runner, and integration changes land and pass
-acceptance, `make dev-https` and `dev-https-*-check` select native execution on
-Darwin. The pending `make dev-https-browser-install` prepares the locked
-Chromium/WebKit builds in a private checkout-local path before startup. Do not
-substitute a system browser or fall back after failure.
+`make dev-https` and `dev-https-*-check` select native execution on Darwin.
+`make dev-https-browser-install` prepares the locked Chromium/WebKit builds in a
+private checkout-local path before startup. These are built; an attended
+acceptance run on a Mac is still owed. Do not substitute a system browser or
+fall back after failure.
 
 Follow the
 [native admission and account contract](../design/local-tooling-simplification.md#native-admission-and-account):
@@ -164,14 +164,14 @@ skip the whole exports and privacy journeys and two coupled public journeys.
 Native HTTPS WebKit also skips. Native results report `PARTIAL` and never
 satisfy Linux aggregate completeness; portable steps inside excluded journeys
 are not locally proved. Production proof commands remain on their existing
-container path.
+container path, including `mcp-owner-workflow.sh production`.
 
 The accepted [display contract](../design/display-assertions.md) keeps `web-e2e`
-and `web-e2e-fast`, with native Chromium harness PDFs on Mac after runner
-acceptance. Keep display assertions and mutation tests; hosted Linux CI gates
-display changes. Stop old stacks with old helpers before session migration;
-preserve shared DB, keys, and media. Ambiguous ownership needs manual recovery,
-never name-based kills. This runbook update authorizes no local run.
+and `web-e2e-fast`, with native Chromium harness PDFs on Mac. Keep display
+assertions and mutation tests; hosted Linux CI gates display changes. Stop old
+stacks with old helpers before session migration; preserve shared DB, keys, and
+media. Ambiguous ownership needs manual recovery, never name-based kills. This
+runbook update authorizes no local run.
 
 ## Current Compose smoke check
 

@@ -2707,6 +2707,11 @@ if [ "${FAKE_UUID_FAIL:-0}" = malformed ] && [ "${3-}" = 'import uuid; print(uui
 fi
 exec "$REAL_PYTHON" "$@"
 FAKE_HOST_PYTHON
+# The host cases exercise the container runner on every host.
+cat >"$HOST_BIN/uname" <<'FAKE_HOST_UNAME'
+#!/usr/bin/env bash
+if [ "$#" = 1 ] && [ "$1" = -s ]; then printf 'Linux\n'; else command -p uname "$@"; fi
+FAKE_HOST_UNAME
 cat >"$HOST_BIN/id" <<'FAKE_HOST_ID'
 #!/usr/bin/env bash
 if [ "${FAKE_OWNER_MISMATCH:-0}" = 1 ] && [ "${1-}" = -u ]; then
@@ -2760,7 +2765,7 @@ printf '%s\n' "$name" >>"$FAKE_HOST_CONTROL/names"
 printf '%s\n' browser >>"$FAKE_HOST_CONTROL/calls"
 [ "${FAKE_HOST_BROWSER_FAIL:-0}" -eq 0 ]
 FAKE_HOST_BROWSER
-chmod 0700 "$HOST_BIN/go" "$HOST_BIN/curl" "$HOST_BIN/python3" "$HOST_BIN/id" "$HOST_CONTROL/fixture" \
+chmod 0700 "$HOST_BIN/go" "$HOST_BIN/curl" "$HOST_BIN/python3" "$HOST_BIN/id" "$HOST_BIN/uname" "$HOST_CONTROL/fixture" \
   "$HOST_REPO/deploy/dev-https-browser/run.sh"
 
 host_fixture_fail() {

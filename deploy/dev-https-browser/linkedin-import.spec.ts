@@ -1,11 +1,11 @@
 import {
   expect,
-  test,
   webkit,
   type Browser,
   type Page,
   type Request,
 } from '@playwright/test';
+import { NATIVE, test } from './proof-runtime';
 import { writeFile } from 'node:fs/promises';
 
 import {
@@ -29,10 +29,11 @@ import {
   slowContentPdf,
 } from './linkedin-import-fixtures';
 import { ALLOWED_ORIGIN, isExpectedAnonymousMeConsole } from './network-policy';
+import { evidencePath } from './proof-paths';
 
 const ORIGIN = ALLOWED_ORIGIN;
-const EVIDENCE_PATH = '/evidence/linkedin-import-proof.json';
-const FAILURE_EVIDENCE_PATH = '/evidence/linkedin-import-failure.json';
+const EVIDENCE_PATH = evidencePath('linkedin-import-proof.json');
+const FAILURE_EVIDENCE_PATH = evidencePath('linkedin-import-failure.json');
 const RESUME_CAP = 3;
 const TIME_LIMIT_MS = 15_000;
 
@@ -498,7 +499,7 @@ test('entry link, review, and create land the imported content in the editor', a
 let webkitBrowser: Browser | undefined;
 
 test.beforeAll(async () => {
-  webkitBrowser = await webkit.launch();
+  if (!NATIVE) webkitBrowser = await webkit.launch();
 });
 
 test.afterAll(async () => {
@@ -635,7 +636,7 @@ for (const engine of ['chromium', 'webkit'] as const) {
       }
       try {
         await writeFile(
-          `/evidence/linkedin-import-diagnostic-${engine}.json`,
+          evidencePath(`linkedin-import-diagnostic-${engine}.json`),
           `${JSON.stringify({ schemaVersion: 1, console: diagnosticConsole, requests: diagnosticRequests })}\n`,
           { flag: 'wx', mode: 0o600 },
         );
@@ -644,7 +645,7 @@ for (const engine of ['chromium', 'webkit'] as const) {
       }
       try {
         await writeFailureEvidence(
-          `/evidence/linkedin-import-failure-${engine}.json`, stageAtFailure,
+          evidencePath(`linkedin-import-failure-${engine}.json`), stageAtFailure,
           {
             engine,
             thrownError: redactEvidenceText(

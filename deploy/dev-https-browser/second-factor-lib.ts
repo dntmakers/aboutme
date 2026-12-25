@@ -2,11 +2,12 @@ import { expect, type BrowserContext, type Page } from '@playwright/test';
 import { randomBytes } from 'node:crypto';
 import { request as httpsRequest } from 'node:https';
 import { ALLOWED_ORIGIN } from './network-policy';
+import { inputPath } from './proof-paths';
 
 export const ORIGIN = ALLOWED_ORIGIN;
-export const CA_PATH = '/uat-input/caddy-root.crt';
-export const CAPTURE_TOKEN_PATH = '/uat-input/mail-capture-token';
-export const CLIENT_NAME_PATH = '/uat-input/mcp-client-name';
+export const CA_PATH = inputPath('caddy-root.crt');
+export const CAPTURE_TOKEN_PATH = inputPath('mail-capture-token');
+export const CLIENT_NAME_PATH = inputPath('mcp-client-name');
 export const CAPTURE_URL = 'http://127.0.0.1:20444/api/messages';
 export const REDIRECT_URI = 'http://127.0.0.1:20090/callback';
 export const LINK_ACCOUNT_LABEL = 'Bob Local — bob@example.invalid';

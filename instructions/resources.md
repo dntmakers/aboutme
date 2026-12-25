@@ -2,7 +2,7 @@
 
 Rules for anything that runs on the owner's laptop. Read this file before any local command beyond reading files and small formatting checks.
 
-The owner accepted [local tooling simplification](../docs/design/local-tooling-simplification.md) on 2026-11-01 under [ADR 0024](../docs/adr/0024-delivery-gates.md#amendment-tooling-and-display-checks-2026-11-01). Laptop checks keep memory hints, timeouts, managed locks, and owned-child cleanup, without RSS or nice enforcement or numeric job ceilings. The portable session and native browser changes remain pending. This is not permission to run extra checks.
+The owner accepted [local tooling simplification](../docs/design/local-tooling-simplification.md) on 2026-11-01 under [ADR 0024](../docs/adr/0024-delivery-gates.md#amendment-tooling-and-display-checks-2026-11-01). Laptop checks keep memory hints, timeouts, managed locks, and owned-child cleanup, without RSS or nice enforcement or numeric job ceilings. The portable session and the native macOS browser runner are built; an attended acceptance run on a Mac is still owed. This is not permission to run extra checks.
 
 ## Execution and transition
 

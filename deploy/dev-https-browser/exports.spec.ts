@@ -1,10 +1,10 @@
 import {
   expect,
-  test,
   type Download,
   type Page,
   type Request,
 } from "@playwright/test";
+import { test } from "./proof-runtime";
 import { writeFile } from "node:fs/promises";
 
 import {
@@ -21,10 +21,11 @@ import {
   pinEnglish,
 } from "./harness-lib";
 import { ALLOWED_ORIGIN, httpFailureStatus } from "./network-policy";
+import { evidencePath } from "./proof-paths";
 
 const ORIGIN = ALLOWED_ORIGIN;
-const EVIDENCE_PATH = "/evidence/exports-proof.json";
-const FAILURE_EVIDENCE_PATH = "/evidence/exports-failure.json";
+const EVIDENCE_PATH = evidencePath("exports-proof.json");
+const FAILURE_EVIDENCE_PATH = evidencePath("exports-failure.json");
 const FULL_NAME = "Export proof resume";
 const PDF_NAME = "Export-proof-resume-Resume.pdf";
 const PDF_MAX_BYTES = 16_777_216;

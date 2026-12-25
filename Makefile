@@ -98,6 +98,7 @@ operational-test-dev-https: ## operational-test's dev-https static safety-test s
 operational-test-browser: ## operational-test's browser-image and MCP owner-workflow static safety tests
 	bash deploy/dev-https-browser/static-test.sh
 	bash scripts/mcp-owner-workflow-test.sh
+	bash deploy/dev-https-browser/native-static-test.sh
 
 hooks-install: ## Point git at .githooks so pre-commit runs gitleaks on staged content
 	git config core.hooksPath .githooks
@@ -362,6 +363,10 @@ dev-https-logs: ## Show redacted native HTTPS logs (make dev-https-logs ARGS="-f
 mail-capture-static-check: ## Run the local authentication-mail-capture lifecycle static checks
 	bash scripts/dev-https-test.sh --static
 	bash deploy/dev-https-browser/static-test.sh
+
+.PHONY: dev-https-browser-install
+dev-https-browser-install: ## Install the pinned native macOS browsers for HTTPS proofs, under the local check lock
+	bash deploy/dev-https-browser/install-native.sh
 
 dev-https-browser-image: dev-https-status ## Build and record the pinned trusted-browser image by immutable ID
 	@set -Eeuo pipefail; \

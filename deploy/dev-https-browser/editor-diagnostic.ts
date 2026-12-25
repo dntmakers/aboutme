@@ -1,7 +1,8 @@
 import type { Page, Request, Response } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
+import { evidencePath } from './proof-paths.ts';
 
-export const EDITOR_DIAGNOSTIC_PATH = '/evidence/editor-diagnostic.json';
+export const EDITOR_DIAGNOSTIC_PATH = evidencePath('editor-diagnostic.json');
 const COLLECTION_BUDGET_MS = 2_000;
 const MAX_BYTES = 2_048;
 const MAX_STAGE_LENGTH = 256;
