@@ -63,11 +63,19 @@ wait_http() {
     if validate_service_listeners "$name" 1; then
       local probe_status=0
       curl -fsS -o /dev/null --max-time 5 "$url" 2>/dev/null || probe_status=$?
-      session_startup_health && validate_service_listeners "$name" || { latch_session_failure "$SESSION_TOKEN"; return 1; }
+      local health=0
+      session_startup_health && validate_service_listeners "$name" || health=$?
+      if [ "$health" -ne 0 ]; then
+        [ "$health" = 3 ] || latch_session_failure "$SESSION_TOKEN"
+        return 1
+      fi
       [ "$probe_status" -ne 0 ] || return 0
     else
       local status=$?
-      [ "$status" = 1 ] || { latch_session_failure "$SESSION_TOKEN"; return 1; }
+      [ "$status" = 1 ] || {
+        [ "$status" = 3 ] || latch_session_failure "$SESSION_TOKEN"
+        return 1
+      }
     fi
     sleep 0.3
   done
@@ -87,7 +95,10 @@ wait_https() {
       [ "$probe_status" -ne 0 ] || return 0
     else
       local status=$?
-      [ "$status" = 1 ] || { latch_session_failure "$SESSION_TOKEN"; return 1; }
+      [ "$status" = 1 ] || {
+        [ "$status" = 3 ] || latch_session_failure "$SESSION_TOKEN"
+        return 1
+      }
     fi
     sleep 0.3
   done

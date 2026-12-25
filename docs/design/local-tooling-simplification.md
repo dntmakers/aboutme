@@ -55,7 +55,8 @@ live children in its group/session, matching source/config hashes and no latched
 exit. Before/after readiness probes, verify every listener belongs to its
 service's live child tree and recorded group/session. Inspect liveness and
 listeners every second thereafter; latch any loss or inspection failure and
-abort active proofs. Unknown/foreign ownership fails even with HTTP 200.
+abort active proofs. A probe that stalls is a tooling error: it fails the check
+and latches nothing. Unknown/foreign ownership fails even with HTTP 200.
 Readiness cannot clear a latch; completion rechecks health. Sampling may miss
 shorter listener substitutions. Partial startup uses the same cleanup.
 

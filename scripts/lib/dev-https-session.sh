@@ -87,8 +87,6 @@ supervise_session() {
       (set -o noclobber; printf "%s\n" "$token" >"$RUN_DIR/session.stopping") || exit 1
     fi
   fi' TERM INT
-  # Publish exclusively before the first service. An existing record is never
-  # replaced, and a failed publication starts no children.
   python3 -I - "$RUN_DIR/session" "$ROOT" "$$" "$token" <<'PY' || exit 1
 import os, sys
 path, root, pid, token = sys.argv[1:]
@@ -136,7 +134,7 @@ PY
         validate_service_listeners "$name" 1 || status=$?
         [ "$SESSION_STOPPING" = 0 ] || break
         case $status in
-        0 | 1) ;;
+        0 | 1 | 3) ;;
         *) failed_service=$name; break ;;
         esac
       done
@@ -223,8 +221,6 @@ cmd_guard() {
   python3 -I - "$ROOT/scripts/dev-https.sh" "$marker" "$allow_stop" "$@" <<'PY' &
 import os, select, signal, subprocess, sys, time
 script, marker, allow_stop = sys.argv[1:4]
-# Keep a live anchor while its command exits or drains, so group cleanup never
-# infers signal authority from a stale process number.
 anchor_code = '''import os, signal, subprocess, sys, time
 signal.signal(signal.SIGTERM, lambda *_: None)
 fd = int(sys.argv[1])
@@ -262,7 +258,6 @@ try:
     os.close(writer)
     while anchor.poll() is None:
         ready, _, _ = select.select([reader], [], [], 1)
-        # Once unhealthy, a probe may use only the time left before the 20 s cap.
         limit = 15 if first_failure is None else max(1, min(15, first_failure + 20 - time.monotonic()))
         status = health_status(limit)
         if status == 0:
@@ -273,8 +268,6 @@ try:
             failures += 1
             if first_failure is None:
                 first_failure = now
-            # Tolerate a short transition, but stop a broken harness within
-            # about 10 s, or 20 s when probes are slow.
             if status == 3 or (failures >= 5 and now - first_failure >= 10) or (failures >= 2 and now - first_failure >= 20):
                 print(f"proof guard: reason={reasons.get(status, 'probe-error')} samples={failures}",
                     file=sys.stderr, flush=True)
@@ -301,8 +294,6 @@ finally:
                 clean = True
         except (OSError, subprocess.SubprocessError):
             pass
-    # TERM can finish the command and make the anchor publish its status.
-    # Keep its reader alive until group cleanup has killed and joined it.
     os.close(reader)
 sys.exit(result if clean else 1)
 PY

@@ -94,7 +94,8 @@ stub_ps stalled '[ "$n" -ne 2 ] || exec sleep 60'
 PATH="$WORK/stalled:$PATH" check 126 "${bounded[@]}" -- \
   bash -c 'echo "$$" >"$1"; exec sleep 60' owned "$WORK/owned.pid"
 wrapper_error
-if [[ -s $WORK/owned.pid ]] && kill -0 "$(<"$WORK/owned.pid")" 2>/dev/null; then
+[[ -s $WORK/owned.pid ]] || fail 'the command never ran'
+if kill -0 "$(<"$WORK/owned.pid")" 2>/dev/null; then
   fail 'command survived a stalled inspection'
 fi
 cat >"$WORK/drain.py" <<'DRAIN'
@@ -126,5 +127,67 @@ DRAIN
 check 126 python3 -B "$WORK/drain.py" "$ROOT/scripts/lib/run-owned.py" -- bash -c 'trap "" TERM; sleep 60 & exit 0'
 grep -Fq 'cleanup observation failed: ps did not answer within 30 seconds' "$WORK/out" ||
   fail 'silent cleanup stall'
+cat >"$WORK/exited.py" <<'EXITED'
+import importlib.util
+import os
+import subprocess
+import sys
+spec = importlib.util.spec_from_file_location("watchdog", sys.argv.pop(1))
+watchdog = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(watchdog)
+case = sys.argv.pop(1)
+snapshot, launch = watchdog.snapshot, subprocess.Popen
+child = None
+calls = 0
+reaped = 0
+stalled = False
+
+
+def popen(args, **kwargs):
+    global child
+    if not kwargs.get("start_new_session"):
+        return launch(args, **kwargs)
+    child = launch(args, **kwargs)
+    return child
+
+
+def observe():
+    global calls, reaped, stalled
+    calls += 1
+    if child is not None and child.returncode is not None:
+        reaped += 1
+    due = False
+    if case == "loop" and calls == 2:
+        os.waitid(os.P_PID, child.pid, os.WEXITED | os.WNOWAIT)
+        due = True
+    if case == "final" and child is not None and child.returncode is not None:
+        due = not stalled
+    if due:
+        stalled = True
+        raise subprocess.TimeoutExpired("ps", watchdog.SNAPSHOT_SECONDS)
+    return snapshot()
+
+
+watchdog.subprocess.Popen = popen
+status = watchdog.main(observe=observe)
+if case == "count":
+    print(f"samples after exit: {reaped}")
+sys.exit(status)
+EXITED
+exited=(python3 -B "$WORK/exited.py" "$ROOT/scripts/lib/run-owned.py")
+exited_case() {
+  case $1 in
+  loop | final)
+    check 1 "${exited[@]}" "$1" -- bash -c 'exit 1'
+    grep -Fq 'run-owned: wrapper error: ' "$WORK/out" || fail "$1: no wrapper error"
+    if grep -Fq 'not a check failure' "$WORK/out"; then fail "$1: hid the command failure"; fi
+    ;;
+  count)
+    check 0 "${exited[@]}" count -- bash -c 'sleep 1'
+    grep -Fxq 'samples after exit: 1' "$WORK/out" || fail 'extra sample after the group closed'
+    ;;
+  esac
+}
+for case in ${EXITED_CASES:-loop final count}; do exited_case "$case"; done
 (cd "$WORK" && python3 -B "$ROOT/scripts/test/test_run_owned_lifecycle.py")
 printf 'run-owned tests passed\n'

@@ -90,87 +90,7 @@ port_of() {
 }
 
 native_identity() {
-  "$(command -v python3)" -I -B - "$ROOT" "$DEV_DIR" "$@" <<'IDENTITY'
-import hashlib
-import json
-import os
-from pathlib import Path
-import re
-import stat
-import subprocess
-import sys
-import time
-
-PS_SECONDS = 30
-root, directory, action, name, *arguments = sys.argv[1:]
-base = Path(directory)
-pidfile = base / f"{name}.pid"
-identity = base / f"{name}.identity"
-
-def read_private(path, bound):
-    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-    with os.fdopen(fd) as source:
-        meta = os.fstat(source.fileno())
-        if (not stat.S_ISREG(meta.st_mode) or meta.st_uid != os.getuid()
-                or stat.S_IMODE(meta.st_mode) != 0o600 or meta.st_nlink != 1
-                or meta.st_size > bound):
-            raise ValueError("unsafe process record")
-        return source.read(bound + 1)
-
-try:
-    if name not in ("caddy", "web", "server", "mail-capture"):
-        raise ValueError("unknown service")
-    if str(base.resolve()) != str(base):
-        raise ValueError("linked state path")
-    value = read_private(pidfile, 32).strip()
-    if not value.isdecimal() or int(value) <= 1:
-        raise ValueError("invalid PID")
-    pid = int(value)
-    if action == "pid":
-        print(pid)
-        sys.exit(0)
-    if not arguments or pid != int(arguments[0]):
-        raise ValueError("PID changed")
-    token = arguments[1] if action == "write" else None
-    record = None if action == "write" else json.loads(read_private(identity, 4096))
-    if record is not None:
-        token = record["token"]
-    if not isinstance(token, str) or not re.fullmatch(r"[0-9a-f]{32}", token):
-        raise ValueError("invalid launch token")
-    output = subprocess.check_output(
-        ["ps", "-ww", "-p", str(pid), "-o", "pgid=,uid=,lstart=,args="],
-        text=True, timeout=PS_SECONDS, env={**os.environ, "LC_ALL": "C"})
-    fields = output.strip().split(None, 7)
-    if len(fields) != 8 or int(fields[0]) != pid or int(fields[1]) != os.getuid():
-        raise ValueError("foreign process group or user")
-    if pid == os.getpgrp() or os.getsid(pid) != pid:
-        raise ValueError("foreign session")
-    started = " ".join(fields[2:7])
-    time.strptime(started, "%a %b %d %H:%M:%S %Y")
-    # Framework launchers can replace argv[0]; compare the live interpreter.
-    interpreter = subprocess.check_output(
-        ["ps", "-ww", "-p", str(os.getpid()), "-o", "args="], text=True, timeout=PS_SECONDS).strip()
-    suffix = " -I -B - " + " ".join(sys.argv[1:])
-    if not interpreter.endswith(suffix):
-        raise ValueError("cannot inspect identity interpreter")
-    prefix = f"{interpreter[:-len(suffix)]} -B {root}/scripts/lib/run-owned.py --owner {token} -- "
-    if not fields[7].startswith(prefix):
-        raise ValueError("foreign process command")
-    current = dict(version=1, root=root, name=name, pid=pid, token=token,
-                   started=started, command_sha256=hashlib.sha256(fields[7].encode()).hexdigest())
-    if action == "write":
-        fd = os.open(identity, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
-        with os.fdopen(fd, "w") as target:
-            json.dump(current, target)
-    elif action != "check" or record != current:
-        raise ValueError("process identity changed")
-except subprocess.TimeoutExpired as error:
-    print(f"dev-native: tooling error, not an identity result: ps did not answer within {error.timeout:g} seconds",
-          file=sys.stderr)
-    sys.exit(2)
-except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
-    sys.exit(1)
-IDENTITY
+  "$(command -v python3)" -I -B "$ROOT/scripts/lib/native-identity.py" "$ROOT" "$DEV_DIR" "$@"
 }
 
 read_pid() { native_identity pid "$1"; }
@@ -200,8 +120,6 @@ db_container_running() {
   grep -qx "$DB_CONTAINER" <<<"$names"
 }
 
-# base64url_of encodes a raw 32-byte secret file as unpadded base64url, the
-# exact form internal/config decodes. The value is returned, never logged.
 base64url_of() {
   base64 -w0 -- "$1" | tr '+/' '-_' | tr -d '='
 }
@@ -218,9 +136,6 @@ validate_secret_file() {
   [ "$size" = 32 ] || die "state secret must be 32 bytes: $file"
 }
 
-# ensure_secrets creates the mode-0600 random rate/mail/capture secrets once,
-# then reuses them across down/up. It never rotates implicitly and never prints
-# a value.
 ensure_secrets() {
   local name file
   mkdir -p "$SECRETS_DIR"
@@ -259,7 +174,6 @@ start_service() {
     cd "$2" || exit 127
     owner=$3 token=$4
     shift 4
-    # Keep service credentials in the environment, outside owner argv/state.
     if [ "$1" = env ]; then
       shift
       while [[ ${1:-} == *=* ]]; do export "$1"; shift; done
@@ -325,9 +239,6 @@ wait_http() {
   die "$name did not answer $url within ${timeout}s; full log: $(logfile "$name")"
 }
 
-# wait_capture treats a bound loopback listener as readiness: the capture
-# server authenticates every route, so an HTTP probe cannot be used without
-# putting the bearer secret on a command line.
 wait_capture() {
   local name=$1 port=$2 timeout=$3 pid deadline status=0 probe
   pid=$(service_pid "$name") || status=$?
@@ -454,7 +365,7 @@ seed_dev_account() {
 }
 
 require_port_answer() {
-  [ "$1" != 2 ] || die "$2: port $3 could not be probed"
+  [ "$1" -le 1 ] || die "$2: port $3 could not be probed"
 }
 
 port_blocked_by_stranger() {
@@ -602,7 +513,6 @@ cmd_seed() {
 
 cmd_down() {
   local name failed=0
-  # Caddy first: stop accepting traffic before the upstreams disappear.
   for name in caddy web server mail-capture; do
     stop_service "$name" || failed=1
   done
@@ -620,7 +530,7 @@ cmd_status() {
     if [ "$status" = 0 ]; then
       state=running
     elif [ "$status" = 2 ]; then
-      pid=$(read_pid "$name")
+      pid=$(read_pid "$name" 2>/dev/null) || pid=-
       state=UNVERIFIED
       failed=1
     elif pid=$(read_pid "$name" 2>/dev/null); then

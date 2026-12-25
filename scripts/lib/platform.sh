@@ -58,10 +58,12 @@ local_check_lock_path() {
   printf '%s/.dev/locks/local-check.lock\n' "${common%/.git}"
 }
 
+PLATFORM_PROBE_SECONDS=30
+
 port_listening() {
-  python3 -I - "$1" <<'PY'
+  python3 -I - "$1" "$PLATFORM_PROBE_SECONDS" <<'PY'
 import shutil, subprocess, sys
-port = sys.argv[1]
+port, seconds = sys.argv[1:]
 if shutil.which("ss"):
     args, statuses = ["ss", "-H", "-tln", "sport = :" + port], (0,)
 elif shutil.which("lsof"):
@@ -70,11 +72,15 @@ else:
     print("ss or lsof is required for port probes", file=sys.stderr)
     sys.exit(2)
 try:
-    result = subprocess.run(args, capture_output=True)
-    if result.returncode not in statuses or (args[0] == "lsof" and result.stderr):
+    result = subprocess.run(args, capture_output=True, timeout=float(seconds))
+    if result.returncode not in statuses or result.stderr:
         print(f"platform: tooling error, not a port result: {args[0]} failed with exit {result.returncode}",
               file=sys.stderr)
         sys.exit(2)
+except subprocess.TimeoutExpired as error:
+    print(f"platform: tooling error, not a port result: {args[0]} did not answer within {error.timeout:g} seconds",
+          file=sys.stderr)
+    sys.exit(2)
 except OSError as error:
     print(f"platform: tooling error, not a port result: {args[0]} failed: {error}", file=sys.stderr)
     sys.exit(2)
@@ -128,8 +134,6 @@ with os.scandir(root) as entries:
 for _, _, path in sorted(dirs, reverse=True)[keep:]:
     shutil.rmtree(path)' "$1" "$2" "$3"
 }
-
-PLATFORM_PROBE_SECONDS=30
 
 platform_process_snapshot() {
   PLATFORM_PROBE_SECONDS=$PLATFORM_PROBE_SECONDS python3 -I - "$@" <<'PY'
@@ -196,7 +200,7 @@ try:
     if result.stderr:
         sys.exit(2)
     if not result.stdout.strip():
-        # BSD ps returns 1 when its explicit selection matches no processes.
+        # BSD ps returns 1 when its explicit selection matches no processes (ps(1)).
         sys.exit(0 if host == "Darwin" and result.returncode == 1 else 2)
     if result.returncode:
         sys.exit(2)

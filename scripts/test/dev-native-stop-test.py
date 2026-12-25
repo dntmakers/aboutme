@@ -45,7 +45,8 @@ def prepare(root, repository):
     (scripts / "lib").mkdir(parents=True)
     source = (root / "scripts/dev-native.sh").read_text()
     (scripts / "dev-native.sh").write_text(source.rsplit('main "$@"', 1)[0])
-    shutil.copyfile(root / "scripts/lib/platform.sh", scripts / "lib/platform.sh")
+    for name in ("platform.sh", "native-identity.py"):
+        shutil.copyfile(root / "scripts/lib" / name, scripts / "lib" / name)
     (scripts / "lib/run-owned.py").write_text(
         "import runpy, sys\n"
         f"module = runpy.run_path({str(Path(__file__).resolve())!r})\n"
@@ -219,7 +220,7 @@ def stall_cases(root):
     with tempfile.TemporaryDirectory(prefix="dev-native-stall-") as temporary:
         repository = Path(temporary).resolve()
         scripts = prepare(root, repository)
-        script = scripts / "dev-native.sh"
+        script = scripts / "lib/native-identity.py"
         original = script.read_text()
         state = repository / ".dev"
         state.mkdir()
@@ -289,6 +290,7 @@ def stall_cases(root):
                 f'[ "$n" -ne 2 ] || exec sleep 60\nexec {real} "$@"', 10)
             result = run(write)
             unverified(result, "interpreter sample")
+            assert (binary / "ps.calls").read_text().strip() == "2", "the stall never reached the second ps call"
             assert result.returncode == 2 and not identity.exists()
         finally:
             (directory / "release").touch()
@@ -319,6 +321,10 @@ def port_probe_cases(root):
 
         run("service_running() { return 1; }; ! port_blocked_by_stranger caddy || die 'already in use'; echo proceeded")
         run("wait_capture mail-capture 20091 2; echo proceeded")
+        unknown = invoke(repository, "eval", owned + "port_listening() { return 3; }; "
+                         "port_blocked_by_stranger caddy; echo proceeded", env=environment)
+        assert unknown.returncode != 0 and "could not be probed" in unknown.stderr, (unknown.stdout, unknown.stderr)
+        assert "proceeded" not in unknown.stdout, unknown.stdout
         rows = [line.split() for line in run("cmd_status").stdout.splitlines()[1:6]]
         assert [row[-1] for row in rows] == ["ERROR"] * 5, rows
 

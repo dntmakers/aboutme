@@ -11,10 +11,11 @@ def say(message):
     print(f"run-owned: {message}", file=sys.stderr, flush=True)
 
 
-def unverified(action, error):
+def unverified(action, error, command_failed=False):
     if isinstance(error, subprocess.TimeoutExpired):
         error = f"ps did not answer within {error.timeout:g} seconds"
-    say(f"wrapper error, not a check failure: {action}: {error}")
+    kind = "wrapper error" if command_failed else "wrapper error, not a check failure"
+    say(f"{kind}: {action}: {error}")
 
 
 def snapshot():
@@ -118,6 +119,15 @@ def main(observe=None):
     group_open = True
     start = time.monotonic()
     reason = None
+    signaled = False
+    own = None
+    cleared = False
+
+    def report(action, error):
+        nonlocal cleared
+        failed = bool(own if signaled else child.poll())
+        cleared = cleared or not failed
+        unverified(action, error, failed)
 
     def sample():
         nonlocal known, root, group_open
@@ -138,12 +148,14 @@ def main(observe=None):
         try:
             sample()
         except (OSError, ValueError, subprocess.SubprocessError) as error:
-            unverified("cleanup observation failed", error)
+            report("cleanup observation failed", error)
             reason = reason or 126
 
     def send(sig):
-        nonlocal reason, group_open
+        nonlocal reason, group_open, signaled, own
         check()
+        if not signaled:
+            own, signaled = child.poll(), True
         if group_open:
             try:
                 os.killpg(child.pid, sig)
@@ -152,7 +164,7 @@ def main(observe=None):
         try:
             signal_members(known, sig, observe)
         except (OSError, ValueError, subprocess.SubprocessError) as error:
-            unverified("cleanup observation failed", error)
+            report("cleanup observation failed", error)
             reason = reason or 126
         if child.poll() is None:
             child.send_signal(sig)
@@ -171,7 +183,7 @@ def main(observe=None):
                 break
             time.sleep(0.5)
     except (OSError, ValueError, subprocess.SubprocessError) as error:
-        unverified("ownership inspection failed", error)
+        report("ownership inspection failed", error)
         reason = 126
     finally:
         send(pending[0] if pending and reason == 128 + pending[0] else signal.SIGTERM)
@@ -184,7 +196,7 @@ def main(observe=None):
             time.sleep(0.1)
         if group_open or known or child.poll() is None:
             say("KILL escalation")
-        send(signal.SIGKILL)
+            send(signal.SIGKILL)
         while group_open or known:
             check()
             send(signal.SIGKILL)
@@ -194,6 +206,10 @@ def main(observe=None):
         status = child.wait()
     if pending:
         return 128 + pending[0]
+    if own and reason != 124:
+        if cleared:
+            say("the command failed on its own before any signal; its status stands")
+        reason = None
     return reason if reason is not None else (128 - status if status < 0 else status)
 
 

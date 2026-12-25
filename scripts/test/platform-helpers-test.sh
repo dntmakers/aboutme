@@ -100,7 +100,7 @@ stall_service_listeners() (
   stub uname 'echo Darwin'
   stub lsof 'exec sleep 60'
   service_pid() { printf '%s' "$$"; }
-  expect_status 2 validate_service_listeners web 1
+  expect_status 3 validate_service_listeners web 1
   expect_error "$stall_message"
 )
 stall_snapshot() (
@@ -187,23 +187,117 @@ port_probe() (
   stall_setup
   mkdir "$work/stall/bin"
   ln -s "$(python3 -c 'import sys; print(sys.executable)')" "$work/stall/bin/python3"
-  for command in bash cat grep; do ln -s "$(command -v "$command")" "$work/stall/bin/$command"; done
+  for command in bash cat grep sleep; do ln -s "$(command -v "$command")" "$work/stall/bin/$command"; done
   stub "$tool" "$body"
   source scripts/lib/platform.sh
+  PLATFORM_PROBE_SECONDS=${bound:-30}
   PATH=$work/stall:$work/stall/bin
   expect_status "$want" port_listening 20443
-  [ "$want" != 2 ] || expect_error "tooling error, not a port result: $tool failed"
+  [ "$want" != 2 ] || expect_error "tooling error, not a port result: $tool ${reason:-failed}"
   [ "$want" = 2 ] || [ ! -s "$work/stall/err" ]
 )
 stall_port_ss_failed() { port_probe 2 ss 'echo denied >&2; exit 1'; }
 stall_port_lsof_stderr() { port_probe 2 lsof 'echo denied >&2; exit 1'; }
 stall_port_lsof_code() { port_probe 2 lsof 'exit 9'; }
+stall_port_ss_stderr() { port_probe 2 ss 'echo denied >&2; echo "LISTEN 0 4096 127.0.0.1:20443 0.0.0.0:*"'; }
+stall_port_ss_stall() { bound=1 reason='did not answer within 1 seconds' port_probe 2 ss 'exec sleep 10'; }
+stall_port_lsof_stall() { bound=1 reason='did not answer within 1 seconds' port_probe 2 lsof 'exec sleep 10'; }
 stall_port_ss_listening() { port_probe 0 ss 'echo "LISTEN 0 4096 127.0.0.1:20443 0.0.0.0:*"'; }
 stall_port_lsof_listening() { port_probe 0 lsof 'echo "node 123 user TCP 127.0.0.1:20443 (LISTEN)"'; }
 stall_port_ss_free() { port_probe 1 ss 'exit 0'; }
 stall_port_lsof_free() { port_probe 1 lsof 'exit 1'; }
 
-stall_cases=(port_ss_failed port_lsof_stderr port_lsof_code port_ss_listening port_lsof_listening
+status_setup() {
+  stall_setup
+  PLATFORM_PROBE_SECONDS=5
+  source <(sed -n '/^cmd_status() {$/,/^}$/p' scripts/dev-https.sh)
+  BASH_BIN=$BASH EXPORTED_ROOT=$work/stall/root CADDYFILE_GEN=$work/stall/caddy
+  load_source_digests() { :; }
+  validate_state_path_integrity() { :; }
+  generate_caddyfile() { return 1; }
+  validate_effective_config() { return 1; }
+}
+expect_row() {
+  grep -Eq "$1" "$work/stall/out" || { cat "$work/stall/out" "$work/stall/err" >&2; exit 1; }
+}
+expect_unlatched() {
+  [ ! -e "$RUN_DIR/session.failed" ] || {
+    printf 'a stall latched the session\n' >&2
+    exit 1
+  }
+}
+stall_status_ps() (
+  status_setup
+  platform_validate_anchor() { :; }
+  stub ps 'exec sleep 60'
+  expect_status 1 cmd_status
+  expect_unlatched
+  expect_row "^web +$$ +UNVERIFIED +20443 +ERROR"
+  expect_error "$stall_message: ps did not answer"
+)
+stall_status_listener() (
+  status_setup
+  leader=$(python3 -c 'import os, sys; print(os.getsid(int(sys.argv[1])))' "$$")
+  validate_session_record() { SESSION_TOKEN=token SESSION_PID=$leader; }
+  platform_validate_anchor() { :; }
+  stub uname 'echo Darwin'
+  stub ps "echo '$$ $leader $leader $EUID S web'"
+  stub lsof 'exec sleep 60'
+  expect_status 1 cmd_status
+  expect_unlatched
+  expect_row "^web +$$ +running +20443 +ERROR"
+  expect_error "$stall_message: lsof did not answer"
+)
+stall_startup() (
+  stall_setup
+  platform_validate_anchor() { :; }
+  validate_service_listeners() { return 3; }
+  expect_status 3 session_startup_health
+  expect_unlatched
+  expect_status 3 session_health
+  expect_unlatched
+  validate_service_listeners() { return 2; }
+  expect_status 1 session_health
+  [ -e "$RUN_DIR/session.failed" ]
+)
+stall_supervisor() (
+  stall_setup
+  root=$(cd "$work/stall" && pwd -P)
+  run=$root/.dev/native-https/run
+  mkdir -p "$run"
+  cat >"$work/stall/supervisor.sh" <<EOF
+source "$PWD/scripts/lib/platform.sh"
+source "$PWD/scripts/lib/dev-https-identity.sh"
+source "$PWD/scripts/lib/dev-https-session.sh"
+pidfile() { printf '%s/%s.pid' "\$RUN_DIR" "\$1"; }
+launch_service() { sleep 300 & LAUNCHED_PID=\$!; }
+validate_service_listeners() {
+  echo sample >>"$root/samples"
+  [ -e "$root/lost" ] && return 2
+  return 3
+}
+echo "\$\$" >"$root/anchor"
+supervise_session "$root" 00000000000000000000000000000000
+EOF
+  detach "$BASH" "$work/stall/supervisor.sh" >"$work/stall/supervisor.log" 2>&1 </dev/null
+  wait_for_file() {
+    local attempt
+    for attempt in $(seq 1 600); do
+      if eval "$1"; then return 0; fi
+      sleep 0.1
+    done
+    cat "$work/stall/supervisor.log" >&2
+    return 1
+  }
+  trap '[ ! -s "$root/anchor" ] || kill -KILL -- "-$(<"$root/anchor")" 2>/dev/null || true' EXIT
+  wait_for_file '[ -e "$run/session.failed" ] || { [ -f "$root/samples" ] && [ "$(wc -l <"$root/samples")" -ge 11 ]; }'
+  [ ! -e "$run/session.failed" ] || { printf 'the supervisor latched a stall\n' >&2; exit 1; }
+  : >"$root/lost"
+  wait_for_file '[ -e "$run/session.failed" ]'
+)
+
+stall_cases=(port_ss_stderr port_ss_stall port_lsof_stall status_ps status_listener startup supervisor
+  port_ss_failed port_lsof_stderr port_lsof_code port_ss_listening port_lsof_listening
   port_ss_free port_lsof_free ss lsof slow_ss slow_lsof port_absent port_present service_listeners snapshot group
   slow_snapshot anchor child exited_child status preflight stop missing_anchor)
 if [ "$#" -gt 0 ]; then

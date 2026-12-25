@@ -77,7 +77,6 @@ latch_session_failure() {
   local token=$1 name=${2:-inspection}
   session_matches "$token" || return 1
   case $name in mock-oauth | mail-capture | server | web | caddy | inspection) ;; *) return 1 ;; esac
-  # Persist the latch before optional diagnostics or proof notifications.
   (set -o noclobber; printf '%s\n' "$token" >"$RUN_DIR/session.failed") 2>/dev/null ||
     [ "$(cat "$RUN_DIR/session.failed" 2>/dev/null)" = "$token" ] || return 1
   (set -o noclobber; printf '%s\n' "$name" >"$RUN_DIR/session.failed-service") 2>/dev/null || true
@@ -101,16 +100,22 @@ service_pid() {
 
 validate_service_identity() { service_pid "$1" >/dev/null; }
 
+unproved() {
+  [ "$1" != 3 ] || return 3
+  return 2
+}
+
 validate_service_listeners() {
   local name=$1 allow_absent=${2:-0} child owners status owner row pid ppid pgid uid sid state command seen port absent=0
   local -a ports=("$(port_of "$1")")
   [ "$name" != server ] || ports+=(20445)
-  child=$(service_pid "$name") || return 2
+  child=$(service_pid "$name") || unproved $? || return
   for port in "${ports[@]}"; do
     if owners=$(platform_listener_pids "$port"); then
       SESSION_LISTENERS_SEEN[$port]=1
     else
       status=$?
+      [ "$status" != 3 ] || return 3
       if [ "$status" -eq 1 ] && [ "$allow_absent" = 1 ] &&
         [ -z "${SESSION_LISTENERS_SEEN[$port]+set}" ] && [ ! -e "$RUN_DIR/session.ready" ]; then
         absent=1
@@ -123,7 +128,7 @@ validate_service_listeners() {
       while :; do
         [[ $owner =~ ^[1-9][0-9]*$ && $seen != *" $owner "* ]] || return 2
         seen+="$owner "
-        row=$(platform_process_snapshot "$owner") || return 2
+        row=$(platform_process_snapshot "$owner") || unproved $? || return
         read -r pid ppid pgid uid sid state command <<<"$row"
         [ "$pgid" = "$SESSION_PID" ] && [ "$sid" = "$SESSION_PID" ] &&
           [ "$uid" = "$EUID" ] && [[ $state != [ZX]* ]] || return 2
@@ -132,17 +137,20 @@ validate_service_listeners() {
       done
     done <<<"$owners"
   done
-  service_pid "$name" >/dev/null || return 2
+  service_pid "$name" >/dev/null || unproved $? || return
   [ "$absent" = 0 ] || return 1
 }
 
 session_health() {
-  local name token proof=${1:-} stopped=${2:-}
-  validate_session_anchor || return 1
+  local name token status proof=${1:-} stopped=${2:-}
+  validate_session_anchor || return
   token=$SESSION_TOKEN
   [ ! -e "$RUN_DIR/session.failed" ] && [ ! -e "$RUN_DIR/session.stopping" ] || return 1
   for name in "${SERVICES[@]}"; do
-    if ! validate_service_listeners "$name"; then
+    status=0
+    validate_service_listeners "$name" || status=$?
+    if [ "$status" != 0 ]; then
+      [ "$status" != 3 ] || return 3
       if [ -z "$proof" ] || ! proof_stop_observed "$proof" "$stopped" "$token"; then
         latch_session_failure "$token" "$name" || true
       fi
@@ -154,11 +162,12 @@ session_health() {
 
 session_startup_health() {
   local name status token
-  validate_session_anchor || return 1
+  validate_session_anchor || return
   token=$SESSION_TOKEN
   for name in "${SERVICES[@]}"; do
     status=0
     validate_service_listeners "$name" 1 || status=$?
+    [ "$status" != 3 ] || return 3
     if [ "$status" -gt 1 ]; then
       latch_session_failure "$token" "$name" || true
       return 1
