@@ -131,21 +131,24 @@ func FinishConfig(s protocol.DeliveryState, epoch protocol.UUID, revision uint64
 	return s, nil
 }
 
-func Commit(s protocol.DeliveryState, c protocol.Completion) (protocol.DeliveryState, error) {
+func Commit(s protocol.DeliveryState, j protocol.Journal, c protocol.Completion) (protocol.DeliveryState, error) {
 	installed := s.Expectation.Installed
 	switch {
 	case Contradictory(s):
 		return refuseState(protocol.CodeUnsafeState)
 	case !same(s.Owner, &c.Binding):
 		return refuseState(protocol.CodeNotOwned)
+	case !Coherent(s, &j):
+		return refuseState(protocol.CodeUnsafeState)
 	case s.ConfigChange != nil:
 		return refuseState(protocol.CodeConfigOpen)
-	case completed(s, c.Binding):
+	case completed(s, c.Binding), !live(j), j.Phase != protocol.PhaseReadyToCommit, j.PendingStep != nil,
+		protocol.Outcome(c.Outcome) != terminal(j), !hasRoom(s.Expectation.Revision, 1):
 		return refuseState(protocol.CodePrecondition)
-	case c.Installed.MinimumTag != installed.MinimumTag, c.Installed.ConfigRevision != installed.ConfigRevision:
+	case c.Installed.MinimumTag != installed.MinimumTag, c.Installed.ConfigRevision != installed.ConfigRevision,
+		!delivers(installed, j, c.Installed):
 		return refuseState(protocol.CodeDrift)
-	case c.Installed.Release.Tag.Compare(installed.MinimumTag) < 0, !settles(installed, c),
-		!hasRoom(s.Expectation.Revision, 1):
+	case c.Installed.Release.Tag.Compare(installed.MinimumTag) < 0:
 		return refuseState(protocol.CodePrecondition)
 	}
 	c.Installed.Observer = copied(c.Installed.Observer)
@@ -155,20 +158,32 @@ func Commit(s protocol.DeliveryState, c protocol.Completion) (protocol.DeliveryS
 	return s, nil
 }
 
-func settles(installed protocol.Installed, c protocol.Completion) bool {
-	applied := c.Installed.AppliedConfigRevision
-	latest := applied == c.Installed.ConfigRevision
-	kept := applied == installed.AppliedConfigRevision
-	switch c.Outcome {
-	case protocol.TerminalSucceeded, protocol.TerminalRepaired:
-		return latest
-	case protocol.TerminalAborted:
-		return kept && sameSnapshot(installed, c.Installed)
-	case protocol.TerminalRestored:
-		return (kept || latest) && sameSnapshot(installed, c.Installed)
-	default:
-		return false
+func delivers(before protocol.Installed, j protocol.Journal, measured protocol.Installed) bool {
+	latest := measured.AppliedConfigRevision == measured.ConfigRevision
+	kept := measured.AppliedConfigRevision == before.AppliedConfigRevision
+	if j.Recovery == nil {
+		return latest && requested(before, j.Request, measured)
 	}
+	switch j.Recovery.Action {
+	case protocol.ActionAbortUnchanged:
+		return kept && sameSnapshot(before, measured)
+	case protocol.ActionRestorePrevious:
+		return (kept || latest) && sameSnapshot(before, measured)
+	default:
+		proposed := j.Recovery.ProposedInstalled
+		return latest && proposed != nil && proposed.ConfigRevision == measured.ConfigRevision &&
+			sameSnapshot(*proposed, measured)
+	}
+}
+
+func requested(before protocol.Installed, r protocol.Request, measured protocol.Installed) bool {
+	observer := r.Observer.Image
+	if r.Observer.Action == protocol.ObserverKeep {
+		observer = before.Observer
+	}
+	return measured.Release == r.Release && same(measured.Observer, observer) &&
+		measured.Server == r.Images.Server.AMD64Digest && measured.Web == r.Images.Web.AMD64Digest &&
+		measured.Caddy == r.Images.Caddy.AMD64Digest && measured.BundleHash == r.Coordinator.BundleHash
 }
 
 func Release(s protocol.DeliveryState, b protocol.Binding) (protocol.DeliveryState, error) {

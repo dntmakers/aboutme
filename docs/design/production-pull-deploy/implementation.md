@@ -127,8 +127,10 @@ itself.
    refuses if the variable is unset, the file is inside the checkout, or the
    embedded `control/allowed_signers` differs from it by one byte;
 2. requires a clean, current `main` through `release-eligibility.sh`;
-3. builds with the pinned Go, `CGO_ENABLED=0`, `-trimpath` and
-   `-buildvcs=false`, and downloads the hashed Ansible wheels;
+3. builds with the pinned Go, `CGO_ENABLED=0`, `GOWORK=off`, `GOAMD64=v1`,
+   `-mod=readonly`, `-trimpath` and `-buildvcs=false`, without build tags or
+   other linker flags, so that the bytes come only from what the source hash
+   covers, and downloads the hashed Ansible wheels;
 4. sends one archive over pinned SSH and prints its hashes; and
 5. runs `install-control.sh`. It checks `SHA256SUMS`, writes the version
    directory under a temporary sibling name, syncs it and renames it, so a
@@ -159,6 +161,8 @@ changes do not force a new installation:
   of this module, and path, version and `Sum` of each other module that provides
   a package; and
 - path and SHA-256 of `ansible.cfg`, `install-control.sh` and `units/`.
+  `install-control.sh` stays at `deploy/vn/pull/` and sources no other file,
+  because the hash would not cover it.
 
 A command or shipped file that does not exist yet is left out, so adding it
 changes the hash. The list may stay empty until `install-control.sh` exists;

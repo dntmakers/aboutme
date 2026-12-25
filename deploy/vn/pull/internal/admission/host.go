@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"time"
 
 	"danny.vn/aboutme/deploy/vn/pull/internal/delivery"
 	"danny.vn/aboutme/deploy/vn/pull/internal/protocol"
@@ -67,24 +66,28 @@ func (d Deps) idle(ctx context.Context, f state.Fence) error {
 }
 
 func (d Deps) unitsStopped(ctx context.Context) error {
-	for _, unit := range []string{deployUnit, convergeUnit, reconcileUnit} {
-		active, err := d.active(ctx, unit)
+	for _, name := range []string{deployUnit, convergeUnit, reconcileUnit} {
+		unit, err := d.unit(ctx, name)
 		if err != nil {
 			return err
 		}
-		if active {
+		if !Stopped(unit) {
 			return refuse(protocol.CodeBusy)
 		}
 	}
 	return nil
 }
 
-func (d Deps) active(ctx context.Context, unit string) (bool, error) {
-	active, err := d.Host.Active(ctx, unit)
+func (d Deps) unit(ctx context.Context, name string) (protocol.QuiescenceUnit, error) {
+	unit, err := d.Host.Unit(ctx, name)
 	if err != nil {
-		return false, fmt.Errorf("admission: read %s: %w", unit, err)
+		return protocol.QuiescenceUnit{}, fmt.Errorf("admission: read %s: %w", name, err)
 	}
-	return active, nil
+	return unit, nil
+}
+
+func Stopped(u protocol.QuiescenceUnit) bool {
+	return u.Job == "" && (u.ActiveState == "inactive" || u.ActiveState == "failed")
 }
 
 func (d Deps) enable(ctx context.Context, unit string, enabled bool) error {
@@ -152,16 +155,4 @@ func (d Deps) newUUID() (protocol.UUID, error) {
 	b[6] = b[6]&0x0f | 0x40
 	b[8] = b[8]&0x3f | 0x80
 	return protocol.UUID(fmt.Sprintf("%x-%x-%x-%x-%x", b[:4], b[4:6], b[6:8], b[8:10], b[10:])), nil
-}
-
-func since(now time.Time, then time.Time, limit time.Duration) bool {
-	age := now.Sub(then)
-	return age >= 0 && age <= limit
-}
-
-func sameBinding(a, b *protocol.Binding) bool {
-	if a == nil || b == nil {
-		return a == b
-	}
-	return *a == *b
 }

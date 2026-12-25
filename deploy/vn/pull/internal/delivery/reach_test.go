@@ -11,39 +11,70 @@ import (
 	"danny.vn/aboutme/deploy/vn/pull/internal/protocol"
 )
 
-type shape [10]byte
+type shape [16]byte
+
+func classOf(j journal, release *protocol.Release) byte {
+	if release == nil {
+		return 0
+	}
+	previous, target := j.Previous.Release.Tag, j.Request.Release.Tag
+	return byte(1 + 3*(1+release.Tag.Compare(previous)) + 1 + release.Tag.Compare(target))
+}
+
+func among(tag, wanted, previous protocol.Tag) int {
+	switch tag {
+	case "":
+		return 0
+	case wanted:
+		return 1
+	case previous:
+		return 2
+	default:
+		return 3
+	}
+}
 
 func shapeOf(w world) shape {
 	j := *w.j
 	installed := w.s.Expectation.Installed
-	owned := w.s.Owner != nil
-	values := []int{
-		slices.Index(protocol.Phases(), j.Phase),
-		slices.Index(protocol.Cleanups(), j.Cleanup),
-		flags(j.Executor != nil, j.MaintenanceFailed, owned, w.s.Completion != nil),
-		flags(
-			w.s.ConfigChange != nil, installed.ConfigRevision != j.Previous.ConfigRevision,
-			installed.MinimumTag != j.Previous.MinimumTag, w.truth.schemaMoved, w.truth.newerRan, j.Migration != nil,
-		),
-		0,
+	failed := j.Phase == protocol.PhaseFailed || j.Phase == protocol.PhaseComplete
+	out := shape{
+		byte(slices.Index(protocol.Phases(), j.Phase)),
+		byte(slices.Index(protocol.Cleanups(), j.Cleanup)),
+		byte(flags(j.Executor != nil, j.MaintenanceFailed, w.s.Owner != nil, w.s.Completion != nil,
+			w.s.ConfigChange != nil, installed.ConfigRevision != j.Previous.ConfigRevision)),
+		byte(flags(installed.MinimumTag != j.Previous.MinimumTag, w.truth.moved != "", w.truth.ran != "", w.truth.edge)),
+		classOf(j, j.HighWater),
 	}
 	for i, intent := range intents() {
-		values[4] |= flags(intent.of(j)) << i
+		out[5] |= byte(flags(intent.of(j)) << i)
 	}
-	if j.Phase != protocol.PhaseFailed {
-		values = append(values, len(j.Proofs), 0, 0, 0)
-		if j.PendingStep != nil {
-			values[6] = 1 + slices.Index(protocol.Steps(), *j.PendingStep)
+	if last := j.ProposedInstalled; last != nil {
+		out[6] = classOf(j, &last.Release)
+		if j.HighWater != nil {
+			out[6] += 10 * byte(2+last.Release.Tag.Compare(j.HighWater.Tag))
 		}
-		if j.Recovery != nil {
-			values[7] = 1 + slices.Index(protocol.RecoveryActions(), j.Recovery.Action)
-			values[7] += flags(false, false, j.Recovery.Migrate, returning(j))
-		}
-		values[8] = flags(j.Migration != nil && j.Migration.RecoveryAttempt == attemptOf(j))
 	}
-	var out shape
-	for i, value := range values {
-		out[i] = byte(value)
+	previous := j.Previous.Release.Tag
+	if failed {
+		out[7] = byte(among(w.truth.units, "", previous) + 4*among(w.truth.serving, "", previous))
+		return out
+	}
+	target := host{}.wantedTag(j)
+	out[7] = byte(among(w.truth.units, target, previous) + 4*among(w.truth.serving, target, previous))
+	out[8] = byte(len(j.Proofs))
+	if j.PendingStep != nil {
+		out[9] = byte(1 + slices.Index(protocol.Steps(), *j.PendingStep))
+	}
+	if r := j.Recovery; r != nil {
+		planned := r.ProposedInstalled != nil && r.ProposedInstalled.ConfigRevision != installed.ConfigRevision
+		out[10] = byte(1 + slices.Index(protocol.RecoveryActions(), r.Action) + flags(false, false, r.Migrate, target == previous, planned))
+	}
+	out[11] = byte(flags(w.truth.dispatched[attemptOf(j)]))
+	for i, step := range []protocol.Step{
+		protocol.StepQuiesce, protocol.StepRender, protocol.StepMigrate, protocol.StepStart, protocol.StepStartTimers,
+	} {
+		out[12] |= byte(flags(slices.Contains(j.FinishedSteps, step)) << i)
 	}
 	return out
 }
@@ -61,21 +92,20 @@ func flags(set ...bool) int {
 func TestEveryReachableState_LeadsToAReleasedOwner(t *testing.T) {
 	f := load(t)
 	for _, tc := range []struct {
-		name                  string
-		mode                  protocol.Mode
-		sameDocuments, raises bool
+		name          string
+		mode          protocol.Mode
+		sameDocuments bool
 	}{
-		{"deploy", protocol.ModeDeploy, false, false},
-		{"deploy that raises the floor", protocol.ModeDeploy, false, true},
-		{"deploy with the same documents", protocol.ModeDeploy, true, false},
-		{"rollback", protocol.ModeRollback, false, false},
-		{"activate", protocol.ModeActivate, false, false},
+		{"deploy", protocol.ModeDeploy, false},
+		{"deploy with the same documents", protocol.ModeDeploy, true},
+		{"rollback", protocol.ModeRollback, false},
+		{"activate", protocol.ModeActivate, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			h := host{tb: t, f: f, sameDocuments: tc.sameDocuments, raises: tc.raises}
+			h := host{tb: t, f: f, sameDocuments: tc.sameDocuments}
 			s, j := f.owned(t, tc.mode)
-			explore(t, h, world{s: s, j: &j})
+			explore(t, h, world{s: s, j: &j, truth: untouched(j)})
 		})
 	}
 }
@@ -91,9 +121,10 @@ func explore(t *testing.T, h host, first world) {
 		w := queue[0]
 		queue[0] = world{}
 		queue = queue[1:]
-		if from%256 == 0 {
+		if from%1024 == 0 {
 			clone(t, w.s)
 			clone(t, *w.j)
+			h.twoVerbs(w)
 		}
 		edges := h.edges(w)
 		if len(edges) == 0 {
@@ -162,7 +193,7 @@ func TestRandomWalks_KeepTheInvariants(t *testing.T) {
 	var admissions, releases int
 	for seed := range uint64(walks) {
 		random := rand.New(rand.NewPCG(seed, 20261225))
-		h := host{tb: t, f: f, sameDocuments: seed%2 == 0, raises: seed%4 < 2}
+		h := host{tb: t, f: f, sameDocuments: seed%2 == 0}
 		w := world{s: f.idle()}
 		was := hash(t, w.s.Expectation)
 		used := map[protocol.Hash]bool{was: true}
@@ -175,8 +206,9 @@ func TestRandomWalks_KeepTheInvariants(t *testing.T) {
 			if fault := broken(w, e.next); fault != "" {
 				t.Fatalf("seed %d step %d: %s during %q", seed, n, fault, e.name)
 			}
-			if n%32 == 0 && e.next.j != nil {
+			if n%128 == 0 && e.next.j != nil {
 				clone(t, *e.next.j)
+				h.twoVerbs(e.next)
 			}
 			if w.s.Expectation != e.next.s.Expectation {
 				is := hash(t, e.next.s.Expectation)
@@ -273,7 +305,7 @@ func (h host) admissionEdges(w world) []edge {
 				continue
 			}
 			j := delivery.NewJournal(r, b, w.s.Expectation.Installed, now)
-			out = append(out, edge{"admit " + string(mode), world{s: admitted, j: &j}})
+			out = append(out, edge{"admit " + string(mode), world{s: admitted, j: &j, truth: untouched(j)}})
 		}
 	}
 	return out

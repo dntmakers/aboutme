@@ -51,7 +51,7 @@ and `aboutme-pull.timer` enabled.
 | `refresh-status`                                               | `fence.lock`                                                               | None                                                                               |
 | `status`, `version`, `permit`                                  | none                                                                       | None                                                                               |
 | `pause`                                                        | `fence.lock`                                                               | Matching epoch and revision                                                        |
-| `resume_polling`                                               | delivery, `fence.lock`                                                     | Idle; paused; [the switch](implementation.md#disabled-state) conditions            |
+| `resume_polling`                                               | bundle, delivery, `fence.lock`                                             | Idle; paused; [the switch](implementation.md#disabled-state) conditions            |
 | `config_begin`                                                 | bundle, delivery, `fence.lock`                                             | Paused; idle, or a live `settle_repaired` invocation of the delivery owner         |
 | `config_finish`                                                | bundle, delivery, `fence.lock`                                             | The exact open change. The bundle lock proves that the installer has ended         |
 | `attend`                                                       | delivery                                                                   | Enrolled; no other session for the request                                         |
@@ -95,6 +95,11 @@ cleanup stops it and proves it inactive. `TimeoutStopSec=` also bounds
 that time, the reconciliation unit runs it again without a limit. A failure also
 starts the existing alert unit.
 
+No unit uses `ReadWritePaths=` or `BindPaths=` on `/srv/data/deployments`,
+`/srv/data/deployment-config` or `/var/lib/aboutme`. Each makes its path a mount
+point inside the unit. The program refuses a mount at the first two, and at the
+third it would take the place of the real data mount that the program requires.
+
 ## Transitions
 
 `J` is a journal write and `F` a fence write. Each is durable before the next
@@ -116,7 +121,7 @@ after it, but before the last write.
 | Start, switch edge      | J `startup_intent`, step; permit                                                                       | Steps                              | J `started`                                                                       | Target possibly serving                                                        | Cleanup returns to maintenance; `settle_repaired`                                   |
 | Smoke                   | J step for timers, ban add, ban remove                                                                 | Step, receipt                      | J proof hash; then `ready_to_commit`                                              | Test ban possibly left; it expires in three minutes                            | Cleanup removes it by ID or waits for expiry; `settle_repaired`                     |
 | Activate                | J `activation_intent`, step; only here                                                                 | `fence.sh raise`                   | F raised floor; then commit                                                       | Floor possibly raised; serving untouched                                       | `restore_previous`, which keeps the floor                                           |
-| Commit                  | J `ready_to_commit`                                                                                    | None                               | F completion, installed snapshot and revision in one rename; then J `committed`   | Before F: not deployed. After F: deployed                                      | Before F: as for the last intent. After F: J is repaired                            |
+| Commit                  | J `ready_to_commit`                                                                                    | None                               | F completion, installed snapshot and revision in one rename; then J `committed`   | Before F: not deployed. After F: deployed, whatever cleanup does next          | Before F: as for the last intent. After F: J is repaired                            |
 | Clean up                | J cleanup `running`; without completion also phase `failed`                                            | Per the [table][cleanup]           | J `done`, or `unknown`; `maintenance_failed`                                      | Cleanup partly done                                                            | Reconciliation runs the same cleanup again                                          |
 | Release ownership       | None                                                                                                   | Prove executor gone; prune         | F clears owner and operation fields; then J `complete`                            | Before F: still owned. After F: journal says `committed`                       | Reconcile again; J is repaired from the completion                                  |
 | Recover                 | `recovery-<attempt>.json`; J `recovering`, `recovery`; then F `operation_tag`                          | Start the unit                     | Claim executor with attempt plus one                                              | Recovery recorded, nothing running                                             | Repeat `recover`                                                                    |

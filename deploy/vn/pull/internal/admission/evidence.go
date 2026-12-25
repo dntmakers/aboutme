@@ -22,12 +22,14 @@ type Evidence struct {
 	MigrationManifest protocol.Hash
 	MigrationHead     int64
 	DocumentVersions  []uint64
+	Publication       *protocol.Publication
+	RollbackEvidence  *protocol.Hash
 	OldestRead        time.Time
 }
 
 type EvidenceSource interface {
 	ForRequest(context.Context, protocol.Request) (Evidence, error)
-	ForRelease(context.Context, protocol.Tag, protocol.Mode) (Evidence, error)
+	ForRelease(ctx context.Context, tag protocol.Tag, mode protocol.Mode, failed protocol.Release) (Evidence, error)
 	SameDocumentVersions(ctx context.Context, a, b protocol.SHA) (bool, error)
 }
 
@@ -37,7 +39,7 @@ func (RefusingSource) ForRequest(context.Context, protocol.Request) (Evidence, e
 	return Evidence{}, ErrRefused
 }
 
-func (RefusingSource) ForRelease(context.Context, protocol.Tag, protocol.Mode) (Evidence, error) {
+func (RefusingSource) ForRelease(context.Context, protocol.Tag, protocol.Mode, protocol.Release) (Evidence, error) {
 	return Evidence{}, ErrRefused
 }
 

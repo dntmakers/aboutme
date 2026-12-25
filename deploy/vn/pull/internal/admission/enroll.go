@@ -152,7 +152,7 @@ func sameClaim(seen, now state.Fence) error {
 		return nil
 	}
 	before, after := seen.Delivery, now.Delivery
-	same := before.Expectation.Epoch == after.Expectation.Epoch && sameBinding(before.Owner, after.Owner) &&
+	same := before.Expectation.Epoch == after.Expectation.Epoch && samePointee(before.Owner, after.Owner) &&
 		(before.ConfigChange == nil) == (after.ConfigChange == nil)
 	return refuseUnless(same, protocol.CodeStale)
 }
@@ -201,7 +201,7 @@ func (d Deps) unenroll(ctx context.Context, epoch protocol.UUID) error {
 		return fmt.Errorf("admission: read fence: %w", err)
 	}
 	if f.Delivery == nil && f.DeliveryErr == nil {
-		return nil
+		return d.confirm(ctx, func(now state.Fence) bool { return now.Delivery == nil && now.DeliveryErr == nil })
 	}
 	if err := removable(f, epoch); err != nil {
 		return err

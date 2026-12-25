@@ -13,7 +13,7 @@ func TestNewJournal_WaitsForItsFirstExecutor(t *testing.T) {
 	s, j := f.owned(t, protocol.ModeDeploy)
 	want := journal{
 		Schema: protocol.SchemaVersion, Binding: *s.Owner, Request: j.Request, Previous: s.Expectation.Installed,
-		Phase: protocol.PhaseAdmitted, Outcome: protocol.OutcomeInProgress, Proofs: []protocol.Hash{},
+		Phase: protocol.PhaseAdmitted, Outcome: protocol.OutcomeInProgress, Proofs: []protocol.Hash{}, FinishedSteps: []protocol.Step{},
 		Cleanup: protocol.CleanupPending, CreatedAt: now, UpdatedAt: now,
 	}
 	if got := clone(t, j); !reflect.DeepEqual(got, want) {
@@ -23,17 +23,17 @@ func TestNewJournal_WaitsForItsFirstExecutor(t *testing.T) {
 
 func TestClaim(t *testing.T) {
 	f := load(t)
-	_, admitted := f.owned(t, protocol.ModeDeploy)
+	s, admitted := f.owned(t, protocol.ModeDeploy)
 	claim := func(attempt uint64) func(journal) (journal, error) {
 		return func(j journal) (journal, error) { return delivery.Claim(j, executor(attempt)) }
 	}
 	claimed := func(attempt uint64) func(*journal) {
 		return func(j *journal) {
 			j.Executor, j.PendingStep = ptr(executor(attempt)), nil
-			j.Proofs, j.Cleanup = []protocol.Hash{}, protocol.CleanupPending
+			j.Proofs, j.Cleanup, j.FinishedSteps = []protocol.Hash{}, protocol.CleanupPending, []protocol.Step{}
 		}
 	}
-	recorded := with(admitted, recovering(f.repair("v0.10.1"), proved(3), pending(protocol.StepStart), cleaned(protocol.CleanupDone)))
+	recorded := with(admitted, recovering(f.repair("v0.10.1"), proved(3), did(protocol.StepQuiesce), pending(protocol.StepStart), cleaned(protocol.CleanupDone)))
 	const last = protocol.MaxInteger
 	requireJournals(t, []journalCase{
 		{"first start", admitted, claim(0), "", claimed(0)},
@@ -60,7 +60,7 @@ func TestClaim(t *testing.T) {
 	if _, err := delivery.Claim(exhausted, executor(last+1)); refusal(t, err) != protocol.CodePrecondition {
 		t.Errorf("Claim after the last attempt = %v", err)
 	}
-	if _, err := delivery.Recover(exhausted, f.repair("v0.10.1"), proven); refusal(t, err) != protocol.CodePrecondition {
+	if _, err := delivery.Recover(s, exhausted, 9, f.repair("v0.10.1"), proven); refusal(t, err) != protocol.CodePrecondition {
 		t.Errorf("Recover after the last attempt = %v", err)
 	}
 	first, err := delivery.Claim(admitted, executor(0))
@@ -93,15 +93,30 @@ func TestBegin(t *testing.T) {
 	}
 	nothing := func(*journal) {}
 	schema := func(j *journal) { j.SchemaBefore = ptr("27:28") }
-	started := func(j *journal) { j.StartupIntent = true }
+	raised := func(release protocol.Release) func(*journal) {
+		return func(j *journal) { j.HighWater = &release }
+	}
+	started := func(release protocol.Release) func(*journal) {
+		return func(j *journal) { j.StartupIntent, j.HighWater = true, &release }
+	}
 	dispatched := func(run *protocol.MigrationRun) func(*journal) {
 		return func(j *journal) { j.MigrationIntent, j.Migration = true, run }
 	}
+	migrates := func(run *protocol.MigrationRun, release protocol.Release) func(*journal) {
+		return func(j *journal) { j.MigrationIntent, j.Migration, j.HighWater = true, run, &release }
+	}
+	target := deploy.Request.Release
 	rendered := with(deploy, running(protocol.PhaseRendered, proved(1), quiesced))
 	migrating := f.repair("v0.10.1")
 	migrating.Migrate = true
-	repairing := with(deploy, recovering(migrating, quiesced, proved(1), schema))
-	restoring := with(deploy, recovering(plain(protocol.ActionRestorePrevious), quiesced, proved(1)))
+	newer := migrating.ProposedInstalled.Release
+	repairing := with(deploy, recovering(migrating, quiesced, proved(1), schema, did(protocol.StepQuiesce)))
+	repaired := with(repairing, did(protocol.StepQuiesce, protocol.StepRender))
+	moved := with(repairing, did(protocol.StepQuiesce, protocol.StepRender, protocol.StepMigrate))
+	served := with(repairing, did(protocol.StepQuiesce, protocol.StepRender, protocol.StepMigrate, protocol.StepStart))
+	restoring := with(deploy, recovering(plain(protocol.ActionRestorePrevious), quiesced, proved(1), did(protocol.StepQuiesce)))
+	returning := with(deploy, recovering(f.returning(), quiesced, proved(1), did(protocol.StepQuiesce)))
+	replaced := func(j *journal) { j.RenderIntent = true }
 	requireJournals(t, []journalCase{
 		{"prepare", with(deploy, running(protocol.PhaseAdmitted)), begin(protocol.StepPrepare, nil), "", starts(protocol.StepPrepare, nothing)},
 		{"backup", with(deploy, running(protocol.PhasePrepared)), begin(protocol.StepBackup, nil), "", starts(protocol.StepBackup, nothing)},
@@ -121,12 +136,12 @@ func TestBegin(t *testing.T) {
 		},
 		{
 			"migrate", with(rendered, schema), begin(protocol.StepMigrate, dispatch(0, source)), "",
-			starts(protocol.StepMigrate, dispatched(dispatch(0, source))),
+			starts(protocol.StepMigrate, migrates(dispatch(0, source), target)),
 		},
-		{"start", with(deploy, running(protocol.PhaseMigrated, proved(1))), begin(protocol.StepStart, nil), "", starts(protocol.StepStart, started)},
-		{"start a rollback", with(rollback, running(protocol.PhaseRendered, proved(1))), begin(protocol.StepStart, nil), "", starts(protocol.StepStart, started)},
+		{"start", with(deploy, running(protocol.PhaseMigrated, proved(1))), begin(protocol.StepStart, nil), "", starts(protocol.StepStart, started(target))},
+		{"start a rollback", with(rollback, running(protocol.PhaseRendered, proved(1))), begin(protocol.StepStart, nil), "", starts(protocol.StepStart, started(rollback.Request.Release))},
 		{
-			"switch edge", with(deploy, running(protocol.PhaseMigrated, proved(1), started)),
+			"switch edge", with(deploy, running(protocol.PhaseMigrated, proved(1), did(protocol.StepStart))),
 			begin(protocol.StepSwitchEdge, nil), "", starts(protocol.StepSwitchEdge, nothing),
 		},
 		{"start timers", with(deploy, running(protocol.PhaseStarted, proved(1))), begin(protocol.StepStartTimers, nil), "", starts(protocol.StepStartTimers, nothing)},
@@ -137,15 +152,41 @@ func TestBegin(t *testing.T) {
 			begin(protocol.StepActivate, nil), "", starts(protocol.StepActivate, func(j *journal) { j.ActivationIntent = true }),
 		},
 		{
-			"migrate in recovery", repairing, begin(protocol.StepMigrate, dispatch(1, newCommit)), "",
-			starts(protocol.StepMigrate, dispatched(dispatch(1, newCommit))),
+			"migrate in recovery", repaired, begin(protocol.StepMigrate, dispatch(1, newCommit)), "",
+			starts(protocol.StepMigrate, migrates(dispatch(1, newCommit), newer)),
 		},
 		{
-			"migrate in a later recovery", with(repairing, dispatched(dispatch(0, source))),
-			begin(protocol.StepMigrate, dispatch(1, newCommit)), "", starts(protocol.StepMigrate, dispatched(dispatch(1, newCommit))),
+			"migrate in a later recovery", with(repaired, dispatched(dispatch(0, source))),
+			begin(protocol.StepMigrate, dispatch(1, newCommit)), "", starts(protocol.StepMigrate, migrates(dispatch(1, newCommit), newer)),
 		},
-		{"restart the previous release", restoring, begin(protocol.StepStart, nil), "", starts(protocol.StepStart, nothing)},
-		{"start a repair", repairing, begin(protocol.StepStart, nil), "", starts(protocol.StepStart, started)},
+		{"restart the previous release", restoring, begin(protocol.StepStart, nil), "", starts(protocol.StepStart, raised(deploy.Previous.Release))},
+		{"return to the previous release", returning, begin(protocol.StepStart, nil), "", starts(protocol.StepStart, raised(deploy.Previous.Release))},
+		{"a return keeps the newest release", with(returning, raised(target)), begin(protocol.StepStart, nil), "", starts(protocol.StepStart, nothing)},
+		{
+			"a return renders again after a render", with(returning, replaced, did(protocol.StepQuiesce, protocol.StepRender)),
+			begin(protocol.StepStart, nil), "", starts(protocol.StepStart, raised(deploy.Previous.Release)),
+		},
+		{"start a repair", moved, begin(protocol.StepStart, nil), "", starts(protocol.StepStart, started(newer))},
+		{"switch the edge of a repair", served, begin(protocol.StepSwitchEdge, nil), "", starts(protocol.StepSwitchEdge, nothing)},
+		{
+			"converge again after a host write", with(repairing, func(j *journal) { j.HostWriteIntent = true }),
+			begin(protocol.StepHostApply, nil), "", starts(protocol.StepHostApply, nothing),
+		},
+		{"retry the maintenance page", with(repairing, proved(0), func(j *journal) { j.MaintenanceFailed = true }), begin(protocol.StepQuiesce, nil), "", starts(protocol.StepQuiesce, nothing)},
+
+		{"render before this attempt stopped the consumers", with(repairing, did()), begin(protocol.StepRender, nil), protocol.CodePrecondition, nil},
+		{"start before this attempt stopped the consumers", with(restoring, did()), begin(protocol.StepStart, nil), protocol.CodePrecondition, nil},
+		{"migrate before the render", repairing, begin(protocol.StepMigrate, dispatch(1, newCommit)), protocol.CodePrecondition, nil},
+		{"start before the render", repairing, begin(protocol.StepStart, nil), protocol.CodePrecondition, nil},
+		{"start before the migration", repaired, begin(protocol.StepStart, nil), protocol.CodePrecondition, nil},
+		{"switch the edge before the start", moved, begin(protocol.StepSwitchEdge, nil), protocol.CodePrecondition, nil},
+		{"return without rendering again", with(returning, replaced), begin(protocol.StepStart, nil), protocol.CodePrecondition, nil},
+		{"converge after the render", repaired, begin(protocol.StepHostApply, nil), protocol.CodePrecondition, nil},
+		{"render twice", repaired, begin(protocol.StepRender, nil), protocol.CodePrecondition, nil},
+		{"prepare after the render", repaired, begin(protocol.StepPrepare, nil), protocol.CodePrecondition, nil},
+		{"stop after the start", with(served, proved(0), func(j *journal) { j.MaintenanceFailed = true }), begin(protocol.StepQuiesce, nil), protocol.CodePrecondition, nil},
+		{"prepare after the start of a return", with(returning, did(protocol.StepQuiesce, protocol.StepStart)), begin(protocol.StepPrepare, nil), protocol.CodePrecondition, nil},
+		{"render after the start of a return", with(returning, did(protocol.StepQuiesce, protocol.StepStart)), begin(protocol.StepRender, nil), protocol.CodePrecondition, nil},
 
 		{"no executor", deploy, begin(protocol.StepPrepare, nil), protocol.CodePrecondition, nil},
 		{"after cleanup", with(deploy, running(protocol.PhaseAdmitted, cleaned(protocol.CleanupDone))), begin(protocol.StepPrepare, nil), protocol.CodePrecondition, nil},
@@ -169,14 +210,14 @@ func TestBegin(t *testing.T) {
 		{"migrate for another attempt", with(rendered, schema), begin(protocol.StepMigrate, dispatch(1, source)), protocol.CodeStale, nil},
 		{"migrate another release", with(rendered, schema), begin(protocol.StepMigrate, dispatch(0, newCommit)), protocol.CodeStale, nil},
 		{
-			"migrate twice in one attempt", with(repairing, dispatched(dispatch(1, newCommit))),
+			"migrate twice in one attempt", with(repaired, dispatched(dispatch(1, newCommit))),
 			begin(protocol.StepMigrate, dispatch(1, newCommit)), protocol.CodePrecondition, nil,
 		},
 		{
 			"migrate in recovery without the choice", with(deploy, recovering(f.repair("v0.10.1"), quiesced, proved(1), schema)),
 			begin(protocol.StepMigrate, dispatch(1, newCommit)), protocol.CodePrecondition, nil,
 		},
-		{"start twice", with(deploy, running(protocol.PhaseMigrated, proved(1), started)), begin(protocol.StepStart, nil), protocol.CodePrecondition, nil},
+		{"start twice", with(deploy, running(protocol.PhaseMigrated, proved(1), did(protocol.StepStart))), begin(protocol.StepStart, nil), protocol.CodePrecondition, nil},
 		{"switch edge before the start", with(deploy, running(protocol.PhaseMigrated, proved(1))), begin(protocol.StepSwitchEdge, nil), protocol.CodePrecondition, nil},
 		{"test ban before the other proofs", with(deploy, running(protocol.PhaseStarted, proved(3))), begin(protocol.StepBanAdd, nil), protocol.CodePrecondition, nil},
 		{"activate before the proofs", with(activate, running(protocol.PhaseAdmitted, proved(2))), begin(protocol.StepActivate, nil), protocol.CodePrecondition, nil},
@@ -201,7 +242,12 @@ func TestFinish(t *testing.T) {
 		return func(j journal) (journal, error) { return delivery.Finish(j, phase, proof) }
 	}
 	reaches := func(phase protocol.Phase, count int) func(*journal) {
-		return func(j *journal) { j.Phase, j.PendingStep, j.Proofs = phase, nil, proofs(count) }
+		return func(j *journal) {
+			if j.PendingStep != nil {
+				j.FinishedSteps = []protocol.Step{*j.PendingStep}
+			}
+			j.Phase, j.PendingStep, j.Proofs = phase, nil, proofs(count)
+		}
 	}
 	labeled := func(j *journal) { j.BackupLabel = ptr("20261220-010000F") }
 	at := func(phase protocol.Phase, step protocol.Step, count int, edits ...func(*journal)) journal {
@@ -212,6 +258,7 @@ func TestFinish(t *testing.T) {
 		return with(j, edits...)
 	}
 	restoring := with(deploy, recovering(plain(protocol.ActionRestorePrevious), quiesced, func(j *journal) { j.MaintenanceFailed = true }))
+	repairing := with(deploy, recovering(f.repair("v0.10.1"), quiesced))
 	committed := with(deploy, running(protocol.PhaseCommitted, cleaned(protocol.CleanupDone)))
 	next := func(n byte) *protocol.Hash { return ptr(proofHash(n)) }
 	requireJournals(t, []journalCase{
@@ -236,8 +283,10 @@ func TestFinish(t *testing.T) {
 		{"activation proof", with(activate, running(protocol.PhaseAdmitted, proved(2))), finish(protocol.PhaseAdmitted, next(2)), "", reaches(protocol.PhaseAdmitted, 3)},
 		{"complete", committed, finish(protocol.PhaseComplete, nil), "", func(j *journal) { j.Phase = protocol.PhaseComplete }},
 		{"maintenance returns", with(restoring, pending(protocol.StepQuiesce)), finish(protocol.PhaseRecovering, nil), "", func(j *journal) {
-			j.PendingStep, j.MaintenanceFailed = nil, false
+			j.PendingStep, j.MaintenanceFailed, j.FinishedSteps = nil, false, []protocol.Step{protocol.StepQuiesce}
 		}},
+		{"proof of the maintenance page", with(repairing, did(protocol.StepQuiesce)), finish(protocol.PhaseRecovering, next(0)), "", reaches(protocol.PhaseRecovering, 1)},
+		{"proof before this attempt stopped the consumers", repairing, finish(protocol.PhaseRecovering, next(0)), protocol.CodePrecondition, nil},
 		{"abort", with(deploy, recovering(plain(protocol.ActionAbortUnchanged))), finish(protocol.PhaseReadyToCommit, nil), "", reaches(protocol.PhaseReadyToCommit, 0)},
 
 		{"no executor", with(deploy, pending(protocol.StepPrepare)), finish(protocol.PhasePrepared, nil), protocol.CodePrecondition, nil},
@@ -275,10 +324,16 @@ func TestFinish_KeepsTheProofsOfItsInput(t *testing.T) {
 
 func TestCleanup(t *testing.T) {
 	f := load(t)
-	_, admitted := f.owned(t, protocol.ModeDeploy)
+	owned, admitted := f.owned(t, protocol.ModeDeploy)
 	cleanup := func(next protocol.Cleanup, maintenanceFailed bool) func(journal) (journal, error) {
-		return func(j journal) (journal, error) { return delivery.Cleanup(j, next, maintenanceFailed) }
+		return func(j journal) (journal, error) { return delivery.Cleanup(j, next, nil, maintenanceFailed) }
 	}
+	completion := f.completion(owned, protocol.TerminalSucceeded)
+	settled := func(next protocol.Cleanup) func(journal) (journal, error) {
+		return func(j journal) (journal, error) { return delivery.Cleanup(j, next, completion, false) }
+	}
+	unrelated := with(*completion, func(c *protocol.Completion) { c.Binding.Generation-- })
+	unsettled := with(admitted, running(protocol.PhaseReadyToCommit, proved(6)))
 	ends := func(outcome protocol.Outcome) func(*journal) {
 		return func(j *journal) {
 			j.Phase, j.Outcome, j.Cleanup = protocol.PhaseFailed, outcome, protocol.CleanupRunning
@@ -297,7 +352,15 @@ func TestCleanup(t *testing.T) {
 		})), cleanup(protocol.CleanupRunning, false), "", ends(protocol.OutcomeManualRequired)},
 		{"interrupted cleanup", during, cleanup(protocol.CleanupRunning, false), "", nil},
 		{"uncertain cleanup", with(during, cleaned(protocol.CleanupUnknown), broken), cleanup(protocol.CleanupRunning, false), "", cleaned(protocol.CleanupRunning)},
-		{"committed", committed, cleanup(protocol.CleanupRunning, false), "", cleaned(protocol.CleanupRunning)},
+		{"committed", committed, settled(protocol.CleanupRunning), "", cleaned(protocol.CleanupRunning)},
+		{"completion before the journal write", unsettled, settled(protocol.CleanupRunning), "", cleaned(protocol.CleanupRunning)},
+		{"completion before the journal write, done", with(unsettled, cleaned(protocol.CleanupRunning)), settled(protocol.CleanupDone), "", cleaned(protocol.CleanupDone)},
+		{"ready without a completion", unsettled, cleanup(protocol.CleanupRunning, false), "", ends(protocol.OutcomeFailed)},
+		{"completion of an earlier operation", unsettled, func(j journal) (journal, error) {
+			return delivery.Cleanup(j, protocol.CleanupRunning, &unrelated, false)
+		}, "", ends(protocol.OutcomeFailed)},
+		{"committed without its completion", committed, cleanup(protocol.CleanupRunning, false), protocol.CodeUnsafeState, nil},
+		{"completion beside a running journal", with(admitted, running(protocol.PhaseSmoke)), settled(protocol.CleanupRunning), protocol.CodeUnsafeState, nil},
 		{"done", with(during, broken), cleanup(protocol.CleanupDone, false), "", func(j *journal) {
 			j.Cleanup, j.MaintenanceFailed = protocol.CleanupDone, false
 		}},
@@ -305,12 +368,12 @@ func TestCleanup(t *testing.T) {
 			j.Cleanup, j.MaintenanceFailed = protocol.CleanupUnknown, true
 		}},
 		{"maintenance fails in recovery", with(repairing, pending(protocol.StepQuiesce)), cleanup(protocol.CleanupPending, true), "", func(j *journal) {
-			j.PendingStep, j.MaintenanceFailed = nil, true
+			j.PendingStep, j.MaintenanceFailed, j.FinishedSteps = nil, true, []protocol.Step{protocol.StepQuiesce}
 		}},
 		{"maintenance returns in recovery", with(repairing, broken), cleanup(protocol.CleanupPending, false), "", func(j *journal) { j.MaintenanceFailed = false }},
 
 		{"repeat a finished cleanup", with(during, cleaned(protocol.CleanupDone)), cleanup(protocol.CleanupRunning, false), protocol.CodePrecondition, nil},
-		{"complete", with(committed, func(j *journal) { j.Phase = protocol.PhaseComplete }), cleanup(protocol.CleanupRunning, false), protocol.CodePrecondition, nil},
+		{"complete", with(committed, func(j *journal) { j.Phase = protocol.PhaseComplete }), settled(protocol.CleanupRunning), protocol.CodePrecondition, nil},
 		{"done before running", admitted, cleanup(protocol.CleanupDone, false), protocol.CodePrecondition, nil},
 		{"unknown before running", admitted, cleanup(protocol.CleanupUnknown, false), protocol.CodePrecondition, nil},
 		{"done without maintenance", during, cleanup(protocol.CleanupDone, true), protocol.CodePrecondition, nil},
@@ -326,9 +389,9 @@ func TestCleanup(t *testing.T) {
 
 func TestRecover(t *testing.T) {
 	f := load(t)
-	_, admitted := f.owned(t, protocol.ModeDeploy)
+	s, admitted := f.owned(t, protocol.ModeDeploy)
 	recoverWith := func(r protocol.Recovery) func(journal) (journal, error) {
-		return func(j journal) (journal, error) { return delivery.Recover(j, r, proven) }
+		return func(j journal) (journal, error) { return delivery.Recover(s, j, 9, r, proven) }
 	}
 	ended := with(admitted, running(protocol.PhaseFailed, proved(2), pending(protocol.StepPrepare), cleaned(protocol.CleanupDone), func(j *journal) {
 		j.Outcome = protocol.OutcomeUnknown
@@ -377,14 +440,14 @@ func TestRecover(t *testing.T) {
 		{"restore after an uncertain cleanup", unknown, recoverWith(restore), protocol.CodePrecondition, nil},
 		{"cleanup pending", with(ended, cleaned(protocol.CleanupPending)), recoverWith(repair), protocol.CodePrecondition, nil},
 		{"cleanup running", with(ended, cleaned(protocol.CleanupRunning)), recoverWith(repair), protocol.CodePrecondition, nil},
-		{"committed", with(ended, func(j *journal) { j.Phase = protocol.PhaseCommitted }), recoverWith(repair), protocol.CodePrecondition, nil},
-		{"complete", with(ended, func(j *journal) { j.Phase = protocol.PhaseComplete }), recoverWith(repair), protocol.CodePrecondition, nil},
+		{"committed", with(ended, func(j *journal) { j.Phase = protocol.PhaseCommitted }), recoverWith(repair), protocol.CodeUnsafeState, nil},
+		{"complete", with(ended, func(j *journal) { j.Phase = protocol.PhaseComplete }), recoverWith(repair), protocol.CodeUnsafeState, nil},
 		{"abort with a migration", ended, recoverWith(migrating(abort)), protocol.CodePrecondition, nil},
 		{"restore with a migration", ended, recoverWith(migrating(restore)), protocol.CodePrecondition, nil},
 		{"return with a migration", ended, recoverWith(migrating(back)), protocol.CodePrecondition, nil},
 		{"proposal below the floor", ended, recoverWith(f.repair("v0.9.7")), protocol.CodePrecondition, nil},
 		{
-			"proposal below its own floor", ended,
+			"proposal with another floor", ended,
 			recoverWith(edited(back, func(i *protocol.Installed) { i.MinimumTag = "v0.10.0" })), protocol.CodePrecondition, nil,
 		},
 		{
@@ -413,12 +476,19 @@ func TestRecover(t *testing.T) {
 
 func TestRecover_NeedsProofBeforeAnOlderReleaseReturns(t *testing.T) {
 	f := load(t)
-	_, admitted := f.owned(t, protocol.ModeDeploy)
+	s, admitted := f.owned(t, protocol.ModeDeploy)
 	ended := with(admitted, running(protocol.PhaseFailed, cleaned(protocol.CleanupDone), quiesced))
 	dispatched := func(j *journal) {
 		j.MigrationIntent, j.SchemaBefore, j.Migration = true, ptr("27:28"), dispatch(0, j.Request.Release.SourceCommit)
+		j.HighWater = &j.Request.Release
 	}
-	started := func(j *journal) { j.StartupIntent = true }
+	started := func(j *journal) { j.StartupIntent, j.HighWater = true, &j.Request.Release }
+	returned := func(j *journal) {
+		j.Recovery, j.ProposedInstalled = ptr(f.returning()), f.returning().ProposedInstalled
+	}
+	repaired := func(j *journal) { j.HighWater = &f.repair("v0.10.5").ProposedInstalled.Release }
+	previousRan := func(j *journal) { j.HighWater = &j.Previous.Release }
+	between, target := f.repair("v0.9.10"), f.repair("v0.10.0")
 	back := f.returning()
 	newBundle := back
 	newBundle.ProposedInstalled = ptr(with(*back.ProposedInstalled, func(i *protocol.Installed) { i.BundleHash = proofHash(77) }))
@@ -446,10 +516,21 @@ func TestRecover_NeedsProofBeforeAnOlderReleaseReturns(t *testing.T) {
 		{"previous release with new host files, nothing proved", with(ended, dispatched, started), newBundle, none, false},
 		{"previous release with new host files, both proved", with(ended, dispatched, started), newBundle, proven, true},
 		{"release below the previous one after a migration", with(ended, dispatched), older, none, false},
+		{"release between the previous one and the target, nothing proved", with(ended, started), between, none, false},
+		{"between, only schema proved", with(ended, started), between, schema, false},
+		{"between, documents proved", with(ended, started), between, documents, true},
+		{"between after a migration, nothing proved", with(ended, dispatched), between, none, false},
+		{"between after a migration, both proved", with(ended, dispatched, started), between, proven, true},
+		{"between when nothing newer ran", ended, between, none, true},
+		{"between after a return to the previous release", with(ended, started, returned), between, none, false},
+		{"previous release again after its own start", with(ended, previousRan), back, none, true},
+		{"the target again", with(ended, dispatched, started), target, none, true},
+		{"the target after a newer repair ran", with(ended, dispatched, started, repaired), target, none, false},
+		{"the target after a newer repair ran, both proved", with(ended, dispatched, started, repaired), target, proven, true},
 		{"newer release needs neither", with(ended, dispatched, started), f.repair("v0.10.1"), none, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := delivery.Recover(tc.from, tc.r, tc.checks)
+			_, err := delivery.Recover(s, tc.from, 9, tc.r, tc.checks)
 			want := protocol.CodePrecondition
 			if tc.accepts {
 				want = ""
@@ -458,6 +539,68 @@ func TestRecover_NeedsProofBeforeAnOlderReleaseReturns(t *testing.T) {
 				t.Errorf("refusal = %q, want %q", got, want)
 			}
 		})
+	}
+}
+
+func TestRecover_ChecksTheDeliveryState(t *testing.T) {
+	f := load(t)
+	s, admitted := f.owned(t, protocol.ModeDeploy)
+	ended := with(admitted, running(protocol.PhaseFailed, cleaned(protocol.CleanupDone)))
+	repair := f.repair("v0.10.1")
+	at := func(revision, applied uint64) protocol.Recovery {
+		r := repair
+		r.ProposedInstalled = ptr(with(*repair.ProposedInstalled, func(i *protocol.Installed) {
+			i.ConfigRevision, i.AppliedConfigRevision = revision, applied
+		}))
+		return r
+	}
+	open := with(s, func(s *state) { s.ConfigChange = change(3, &admitted.Binding) })
+	raised := with(s, func(s *state) { s.Expectation.Installed.MinimumTag = "v0.9.10" })
+	onRaised := repair
+	onRaised.ProposedInstalled = ptr(with(*repair.ProposedInstalled, func(i *protocol.Installed) { i.MinimumTag = "v0.9.10" }))
+	for _, tc := range []struct {
+		name     string
+		s        state
+		revision uint64
+		r        protocol.Recovery
+		code     protocol.ErrorCode
+	}{
+		{"current state", s, 9, repair, ""},
+		{"configuration that this repair will change", s, 9, at(4, 4), ""},
+		{"open change", open, 9, at(4, 4), ""},
+		{"raised floor", raised, 9, onRaised, ""},
+		{"no owner", f.idle(), 9, repair, protocol.CodeNotOwned},
+		{"another owner", with(s, func(s *state) { s.Owner = ptr(with(*s.Owner, func(b *protocol.Binding) { b.Generation++ })) }), 9, repair, protocol.CodeNotOwned},
+		{"completed", with(s, func(s *state) { s.Completion = f.completion(*s, protocol.TerminalSucceeded) }), 9, repair, protocol.CodeUnsafeState},
+		{"another revision", s, 8, repair, protocol.CodeStale},
+		{"polling", with(s, func(s *state) { s.Expectation.Paused = false }), 9, repair, protocol.CodeNotPaused},
+		{"abort beside an open change", open, 9, plain(protocol.ActionAbortUnchanged), protocol.CodePrecondition},
+		{"open change that the proposal ignores", open, 9, repair, protocol.CodePrecondition},
+		{"skipped configuration", s, 9, at(5, 5), protocol.CodePrecondition},
+		{"older configuration", s, 9, at(2, 2), protocol.CodePrecondition},
+		{"unapplied configuration", s, 9, at(4, 3), protocol.CodePrecondition},
+		{"floor before the raise", raised, 9, repair, protocol.CodePrecondition},
+		{"below the raised floor", raised, 9, with(onRaised, func(r *protocol.Recovery) {
+			r.ProposedInstalled = ptr(with(*r.ProposedInstalled, func(i *protocol.Installed) { i.Release.Tag = "v0.9.9" }))
+		}), protocol.CodePrecondition},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := delivery.Recover(tc.s, ended, tc.revision, tc.r, proven)
+			if got := refusal(t, err); got != tc.code {
+				t.Errorf("refusal = %q, want %q", got, tc.code)
+			}
+		})
+	}
+}
+
+func TestEvidenceMode(t *testing.T) {
+	_, j := load(t).owned(t, protocol.ModeDeploy)
+	for tag, want := range map[protocol.Tag]protocol.Mode{
+		"v0.9.8": protocol.ModeRollback, "v0.9.9": protocol.ModeDeploy, "v0.9.10": protocol.ModeDeploy, "v0.11.0": protocol.ModeDeploy,
+	} {
+		if got := delivery.EvidenceMode(j, protocol.Release{Tag: tag}); got != want {
+			t.Errorf("EvidenceMode(%s) = %s, want %s", tag, got, want)
+		}
 	}
 }
 
@@ -494,16 +637,16 @@ func TestReturnsToPrevious(t *testing.T) {
 
 func TestRecover_ReturnsWithTheHostFilesOfTheRepair(t *testing.T) {
 	f := load(t)
-	_, admitted := f.owned(t, protocol.ModeDeploy)
+	s, admitted := f.owned(t, protocol.ModeDeploy)
 	ended := with(admitted, running(protocol.PhaseFailed, cleaned(protocol.CleanupDone), quiesced))
 	ended.ProposedInstalled = f.repair("v0.10.1").ProposedInstalled
 	back := f.returning()
 	back.ProposedInstalled = ptr(with(*back.ProposedInstalled, func(i *protocol.Installed) { i.BundleHash = proofHash(77) }))
-	if _, err := delivery.Recover(ended, back, proven); err != nil {
+	if _, err := delivery.Recover(s, ended, 9, back, proven); err != nil {
 		t.Errorf("Recover = %v, want the previous release accepted after a newer proposal", err)
 	}
 	back.Migrate = true
-	if _, err := delivery.Recover(ended, back, proven); refusal(t, err) != protocol.CodePrecondition {
+	if _, err := delivery.Recover(s, ended, 9, back, proven); refusal(t, err) != protocol.CodePrecondition {
 		t.Errorf("Recover with a migration = %v", err)
 	}
 }

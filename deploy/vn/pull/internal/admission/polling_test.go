@@ -163,8 +163,8 @@ func TestResume_EnablesTheTimerThenClearsPause(t *testing.T) {
 	if e.Paused || e.Revision != x.state.Expectation.Revision+1 || e.Installed.PolicyHash != digest("a") {
 		t.Errorf("expectation = %+v", e)
 	}
-	x.wantLocks("delivery", "fence")
-	x.wantOrder("lock delivery", "enable aboutme-pull.timer true", "lock fence", "write fence.json")
+	x.wantLocks("bundle", "delivery", "fence")
+	x.wantOrder("lock bundle", "lock delivery", "enable aboutme-pull.timer true", "lock fence", "write fence.json")
 }
 
 func TestResume_ChecksTheSwitch(t *testing.T) {
@@ -203,6 +203,13 @@ func TestResume_ChecksTheSwitch(t *testing.T) {
 		x := newFixture(t).atFloor().seed(operationFields)
 		reply, exit := x.admin(x.command(protocol.VerbResumePolling))
 		x.wantRefusal(reply, exit, protocol.CodeOwned)
+		x.wantUntouched()
+	})
+	t.Run("installer holds the bundle", func(t *testing.T) {
+		x := newFixture(t).atFloor().seed()
+		x.disk.Hold(bundleLock())
+		reply, exit := x.admin(x.command(protocol.VerbResumePolling))
+		x.wantRefusal(reply, exit, protocol.CodeBusy)
 		x.wantUntouched()
 	})
 	t.Run("another revision", func(t *testing.T) {

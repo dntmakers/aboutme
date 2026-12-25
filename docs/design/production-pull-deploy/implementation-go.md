@@ -40,16 +40,18 @@ func Hold(s protocol.DeliveryState) protocol.DeliveryState
 func Resume(s protocol.DeliveryState, epoch protocol.UUID, revision uint64, policy protocol.Hash) (protocol.DeliveryState, error)
 func BeginConfig(s protocol.DeliveryState, epoch protocol.UUID, revision uint64, c protocol.ConfigChange) (protocol.DeliveryState, error)
 func FinishConfig(s protocol.DeliveryState, epoch protocol.UUID, revision uint64, f FinishedConfig) (protocol.DeliveryState, error)
-func Commit(s protocol.DeliveryState, c protocol.Completion) (protocol.DeliveryState, error)
+func Commit(s protocol.DeliveryState, j protocol.Journal, c protocol.Completion) (protocol.DeliveryState, error)
 func Release(s protocol.DeliveryState, b protocol.Binding) (protocol.DeliveryState, error)
 func NewJournal(r protocol.Request, b protocol.Binding, previous protocol.Installed, now protocol.Time) protocol.Journal
 func Claim(j protocol.Journal, e protocol.Executor) (protocol.Journal, error)
 func Begin(j protocol.Journal, step protocol.Step, run *protocol.MigrationRun) (protocol.Journal, error)
 func Finish(j protocol.Journal, phase protocol.Phase, proof *protocol.Hash) (protocol.Journal, error)
-func Cleanup(j protocol.Journal, next protocol.Cleanup, maintenanceFailed bool) (protocol.Journal, error)
-func Recover(j protocol.Journal, r protocol.Recovery, checks PreviousChecks) (protocol.Journal, error)
+func Cleanup(j protocol.Journal, next protocol.Cleanup, completion *protocol.Completion, maintenanceFailed bool) (protocol.Journal, error)
+func Recover(s protocol.DeliveryState, j protocol.Journal, revision uint64, r protocol.Recovery, checks PreviousChecks) (protocol.Journal, error)
 func Settle(j protocol.Journal, outcome protocol.Outcome) (protocol.Journal, error)
 func ReturnsToPrevious(s protocol.DeliveryState, j protocol.Journal, proposed protocol.Installed) bool
+func EvidenceMode(j protocol.Journal, proposed protocol.Release) protocol.Mode
+func OperationTag(j protocol.Journal) protocol.Tag
 func Contradictory(s protocol.DeliveryState) bool
 func Coherent(s protocol.DeliveryState, j *protocol.Journal) bool
 func AllowedActions(s protocol.DeliveryState, j protocol.Journal) []protocol.RecoveryAction
@@ -112,11 +114,13 @@ type Evidence struct {
   MigrationManifest protocol.Hash
   MigrationHead     int64
   DocumentVersions  []uint64
+  Publication       *protocol.Publication
+  RollbackEvidence  *protocol.Hash
   OldestRead        time.Time
 }
 type EvidenceSource interface {
   ForRequest(context.Context, protocol.Request) (Evidence, error)
-  ForRelease(context.Context, protocol.Tag, protocol.Mode) (Evidence, error)
+  ForRelease(ctx context.Context, tag protocol.Tag, mode protocol.Mode, failed protocol.Release) (Evidence, error)
   SameDocumentVersions(ctx context.Context, a, b protocol.SHA) (bool, error)
 }
 type SessionSource interface {
@@ -136,7 +140,7 @@ type Host interface {
   Inputs(context.Context) (protocol.Baseline, error)
   Marker(context.Context) (bool, error)
   SetEnabled(ctx context.Context, unit string, enabled bool) error
-  Active(ctx context.Context, unit string) (bool, error)
+  Unit(ctx context.Context, name string) (protocol.QuiescenceUnit, error)
 }
 type Deps struct {
   Store    *state.Store
@@ -154,6 +158,10 @@ func Unenroll(context.Context, Deps, protocol.UUID) error
 func Hold(context.Context, Deps) (bool, error)
 func RefreshStatus(context.Context, Deps) (bool, error)
 func Code(err error) protocol.ErrorCode
+func Stopped(u protocol.QuiescenceUnit) bool
+func CheckOwner(f state.Fence, j protocol.Journal) error
+func ReleaseOwner(f *state.Fence, j protocol.Journal) error
+func (d Deps) CheckProposal(s protocol.DeliveryState, j protocol.Journal, r protocol.Recovery, tracked protocol.Tag, e *Evidence) error
 func Handle(context.Context, Deps, []byte) (reply []byte, exit int)
 ```
 
@@ -184,12 +192,23 @@ func Handle(context.Context, Deps, []byte) (reply []byte, exit int)
 
 ### Transition rules
 
-- `Recover` accepts a release that is not newer than `previous` only with the
-  [schema fact](recovery.md#activation-rollback-and-recovery) when a migration
-  was dispatched, and `previous` itself only with the document fact when the
-  target may have started. A fact the caller did not prove is false. A release
-  older than `previous` proves its documents through rollback evidence.
-- The caller asks for release evidence unless `ReturnsToPrevious` is true.
+- `Recover` accepts a release older than the journal's `high_water` only with
+  the [schema fact](recovery.md#activation-rollback-and-recovery) when a
+  migration was dispatched, and with the document fact when a release other than
+  `previous` may have started. A fact the caller did not prove is false.
+- `Recover` also checks the owner, coherence, revision, pause, allowed actions,
+  current floor, and that the proposal names the enrolled configuration revision
+  or the next one. With an open change it must be the next one.
+- In a recovery, `Begin` accepts only this order within one attempt: `quiesce`;
+  optional `prepare`, `backup` and `host_apply`; `render`; `migrate` when asked;
+  `start`; `switch_edge`. A return to `previous` skips `render` only if no
+  attempt set the render intent. The journal's `finished_steps` proves the
+  order.
+- `Commit` needs a ready journal with a live executor and refuses with `drift`
+  unless the measured snapshot is what the request or the proposal names.
+- `Cleanup` takes the fence's completion. With the owner's completion it never
+  marks the journal failed, so a cut between the two commit writes stays a
+  success. A journal and a completion that contradict each other refuse.
 - `Contradictory` looks at `delivery` alone and `Coherent` also at the owner's
   journal. [Contradictory states](implementation-state.md#contradictory-states)
   lists them. Every transition except `Pause` and `Hold` refuses the first kind
@@ -209,8 +228,9 @@ func Handle(context.Context, Deps, []byte) (reply []byte, exit int)
   maps to `unsafe_state`, unless `/srv/data` and the fence's directory are mount
   points. A mount at or below `deployments` or `deployment-config` is refused.
 - `ErrStatus` means that the fence or journal write is durable and only public
-  status is old. The command answers `internal`, and `pause` and `unenroll`
-  still change their units.
+  status is old. `Admit` then succeeds, because the host is owned. Other
+  commands answer `internal`, and `pause` and `unenroll` still change their
+  units.
 - An `UpdateFence` that changes nothing writes only status. Without a readable
   enrollment the store removes the status file.
 - `PutBaseline` replaces an unselected baseline and refuses to change the
@@ -220,6 +240,55 @@ func Handle(context.Context, Deps, []byte) (reply []byte, exit int)
   `journal.json` first, so a cut leaves a directory without authority, which the
   next admission removes. That includes the step logs of an operation whose lost
   journal was settled by `enroll --replace`.
+
+### Rules for callers
+
+These rules bind the execution release and the host scripts. The right column
+names the function that enforces a rule; where it is empty, only review and the
+tests of the later release do.
+
+| Rule                                                                                                                                                                                      | Enforced by                        |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| A unit is stopped only when it is `inactive` or `failed` with no queued job. Oneshot units are `activating` while they run                                                                | `Host.Unit` type, `Stopped`        |
+| Reconciliation settles the journal from the completion before it releases, and before cleanup where it can                                                                                | `Cleanup`, `ReleaseOwner`          |
+| `recover` calls `CheckProposal`, then `Recover`. The first applies deny lists, publication, floors and evidence; the second everything in the [transition rules](#transition-rules)       | Both; the call itself is the rule  |
+| The mode for `ForRelease` comes from `EvidenceMode`. `failed` is `high_water`, or the requested release when that is null; rollback evidence is judged against it                         | Signature                          |
+| `ForRequest` verifies the publication with its `digests_asset_hash` and the record behind `rollback_evidence_hash`, and returns both; admission compares them with the request            | `Evidence` fields                  |
+| `OldestRead` keeps Go's monotonic clock reading, so a clock that steps back cannot make evidence look fresh. Never pass it through `Round`, `UTC` parsing or JSON                         | Freshness check                    |
+| `SameDocumentVersions` compares the proposed release with `high_water`. A newer release reads every version that an older one wrote, so the newest release that ran is enough             |                                    |
+| `run` calls `CheckOwner` on a fresh fence read before each step. It compares owner, token, kind, `operation_tag` and coherence, and refuses while a configuration change is open          | `CheckOwner`; the call is the rule |
+| Release clears `delivery.owner` and the five operation fields in one `UpdateFence`                                                                                                        | `ReleaseOwner`                     |
+| When a recovery finds the host-write intent already set, `converge` applies directly, because `Begin` accepts `host_apply` only once then                                                 | `Begin`                            |
+| A process that acts on state which it only read first writes it unchanged with `UpdateFence`, which syncs the directory. Admission and `unenroll` do so before they answer "already done" | Those two                          |
+| After a store error other than `ErrStatus`, the file may be old or new: read again                                                                                                        |                                    |
+| Nothing slow runs inside an `UpdateFence` function: `crowdsec-db.sh` and `watch.sh` give up on `fence.lock` after two seconds                                                             |                                    |
+| Never call `fence.sh lock` inside `WithBundle`; it waits for the same lock                                                                                                                |                                    |
+| `PutPrivate` overwrites. A reader of a recovery record compares its hash with `evidence_hash`                                                                                             |                                    |
+
+`enroll` and `resume_polling` change a unit before their own fence write. Each
+of those changes is also safe with the older fence: a reconciliation unit
+without an enrollment does nothing, and neither does a timer while paused.
+
+### What the model assumes
+
+The transition model explores every state that these functions can reach, with
+crashes, old and new schemas and documents, and two administrative commands at
+once. It takes these facts from the caller:
+
+| Fact that the model takes as true                                                         | Where the caller establishes it                                              |
+| ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| A step is finished only after its effect was measured                                     | `run`, per the [shell contract](implementation-interfaces.md#shell-contract) |
+| A failed `quiesce` recorded as failed maintenance still stopped every consumer            | `run`, from `quiescence`, before `Cleanup` with `pending`                    |
+| Cleanup `done` after a quiesce intent means that nothing serves                           | `cleanup`, from `quiescence`                                                 |
+| `SchemaUnchanged` and `SameDocuments` are true only when proved                           | `recover`, from the migration state and `SameDocumentVersions`               |
+| The prior executor is gone before `Recover`, `Claim` and release                          | `recover`, `run` and `reconcile`, from `Host.Unit` and `Quiescence`          |
+| `schema_before` is written before the first dispatch                                      | `run`; `Begin` refuses a migration without it                                |
+| No step begins while a configuration change is open                                       | `run`, through `CheckOwner`                                                  |
+| A repair change opens only after this attempt stopped the consumers and before it renders | `config_begin` in `internal/admission`                                       |
+| The raised floor is copied into `delivery` in the same rename                             | `fence.sh raise`                                                             |
+| The measured snapshot describes the host                                                  | `run`, from `Host.Measure`                                                   |
+| `Settle` with a terminal outcome follows the completion                                   | `run` and `reconcile`                                                        |
+| Every command reads and writes under its locks, and repeats its checks in the write       | `internal/admission` and `internal/run`                                      |
 
 ### Attendance session
 

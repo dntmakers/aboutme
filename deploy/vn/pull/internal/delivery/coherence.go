@@ -22,9 +22,13 @@ func Coherent(s protocol.DeliveryState, j *protocol.Journal) bool {
 	if j == nil || j.Binding != *s.Owner {
 		return false
 	}
-	settled := j.Phase == protocol.PhaseCommitted || j.Phase == protocol.PhaseComplete
-	if completed(s, j.Binding) {
-		return settled || j.Phase == protocol.PhaseReadyToCommit
+	return agrees(j.Phase, completed(s, j.Binding))
+}
+
+func agrees(phase protocol.Phase, completed bool) bool {
+	settled := phase == protocol.PhaseCommitted || phase == protocol.PhaseComplete
+	if completed {
+		return settled || phase == protocol.PhaseReadyToCommit
 	}
 	return !settled
 }

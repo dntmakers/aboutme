@@ -24,7 +24,7 @@ type Host interface {
 	Inputs(context.Context) (protocol.Baseline, error)
 	Marker(context.Context) (bool, error)
 	SetEnabled(ctx context.Context, unit string, enabled bool) error
-	Active(ctx context.Context, unit string) (bool, error)
+	Unit(ctx context.Context, name string) (protocol.QuiescenceUnit, error)
 }
 
 type Deps struct {

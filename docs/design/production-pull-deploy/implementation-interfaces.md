@@ -35,7 +35,7 @@ Candidate = {
 `aboutme-deploy-check candidate` reads the host's release records over SSH, adds
 the public release facts, verifies provenance, and prints the JSON and its hash.
 The operator compares them and runs `enroll --confirm <hash>` with the same
-bytes on stdin.
+bytes on stdin, without a trailing newline.
 
 | Field                                                         | Source of truth                                                                                |
 | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
@@ -254,8 +254,8 @@ that needs it and removes it in cleanup. `unit` is the exact name passed to
 
 ## Administrative replies
 
-`admin` reads one canonical `AdminCommand` from stdin and prints one canonical
-line of at most 16 KiB. Stderr stays empty.
+`admin` reads one canonical `AdminCommand` from stdin, without a trailing
+newline, and prints one canonical line of at most 16 KiB. Stderr stays empty.
 
 ```text
 Reply = { schema:1, ok:true, result:Result } | { schema:1, ok:false, error:ErrorCode }

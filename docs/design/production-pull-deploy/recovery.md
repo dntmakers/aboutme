@@ -134,10 +134,10 @@ configuration transaction remains. Other recovery actions require null
 whose cleanup is `unknown`; it proves the stopped state itself. Its proposal is
 one of these:
 
-| Proposal                                        | Accepted when                                                                                            | Evidence                                                           |
-| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| Equals `previous`, with the enrolled host files | Its images are on the host, the floor permits it, the schema check passes, and the document check passes | Host measurement only; no network                                  |
-| Any other release                               | It is at or above the security floor, and never older than the last proposal                             | As an SSH `deploy`, or `rollback` when it is older than `previous` |
+| Proposal                                        | Accepted when                                                                                             | Evidence                                                           |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Equals `previous`, with the enrolled host files | Its images are on the host, the floor permits it, and the two checks below pass                           | Host measurement only; no network                                  |
+| Any other release                               | It is at or above the security floor, never older than the last proposal, and passes the two checks below | As an SSH `deploy`, or `rollback` when it is older than `previous` |
 
 **Host files.** A repair can replace host scripts through its own configuration
 change. `config_finish` then enrolls the measured `bundle_hash` with the commit
@@ -147,6 +147,12 @@ The journal keeps the original snapshot; it needs no second one, because the
 fence already holds the enrolled host files and terminal completion measures
 them again. Host files that no change enrolled make it another release.
 
+**Older releases.** The journal's `high_water` names the highest release that
+dispatched a migration or may have started: the target, or an earlier proposal.
+Returning to `previous` does not lower it. A proposal at or above it needs
+neither check. Every older proposal needs both, because a release between
+`previous` and the target can lack what the target wrote.
+
 **Schema check.** No migration was dispatched, or the migration state equals
 `schema_before`. The state is the highest ID and the row count of
 `goose_db_version`. It proves that nothing changed only because goose applies
@@ -154,32 +160,38 @@ each migration and its version row in one transaction. No migration uses
 `NO TRANSACTION` today. A test refuses that annotation and Go migrations; a
 change that needs one must first replace this check.
 
-**Document check.** A newer server can store a document version that `previous`
-cannot read, without any SQL. So either no newer release ever started (no
-startup intent), or `packages/schema/released-versions.json` is the same blob in
-`source.git` at the commit of `previous`, of the target, and of the last
-proposal. A missing file counts as a difference, as in `deploy.sh`.
+**Document check.** A newer server can store a document version that an older
+one cannot read, without any SQL. So either no release other than `previous`
+ever started (no startup intent), or `packages/schema/released-versions.json` is
+the same blob in `source.git` at the commit of the proposal and of `high_water`.
+A missing file counts as a difference, as in `deploy.sh`.
 
-The `recover` transition itself refuses `previous` unless the host proved the
-check that applies; a check without a result counts as failed. The schema check
-also applies to every release older than `previous`. If a check fails, propose a
-newer release that reads the stored documents.
+The `recover` transition itself refuses an older release unless the host proved
+both; a check without a result counts as failed. If a check fails, propose
+`high_water` or a newer release.
 
 A new attempt may propose a newer release than the last one, with a new record
 and evidence hash, because the first fix can be defective too. Returning to
 `previous` under its own row stays possible.
 
 A cleanup that ended as `unknown` accepts only `settle_repaired`; the other two
-actions need `done`. A proposal names equal configuration revisions, and
-completion as `repaired` records the current revision as applied. `aborted`
-keeps the applied revision, and `restored` keeps it or advances it to the
-current one, as measured.
+actions need `done`. A proposal names equal configuration revisions: the
+enrolled one, or the next one when this repair will change the configuration.
+Completion refuses a snapshot that differs from the proposal, and a completion
+as `repaired` records the current revision as applied. `aborted` keeps the
+applied revision, and `restored` keeps it or advances it to the current one, as
+measured.
 
 `migrate` is true only when the operator asks for the proposed release's
 migration. The host then proves that no earlier migrator remains and writes the
 dispatch before it starts the unit. If that attempt ends without a recorded
-result, only a new `recover` can dispatch again. Starting the previous release
-during `restore_previous` does not set the target-startup intent.
+result, only a new `recover` can dispatch again. Starting the previous release,
+by either action, does not set the target-startup intent.
+
+Each attempt proves again that the consumers stopped, by running `quiesce`,
+before it changes host files, renders, migrates or starts. A repair that
+replaces the release, or follows any render, must then render, run the migration
+if asked, and start, in this order, before it opens the edge.
 
 `recover` carries the `RecoveryRecord`. The laptop fills it from the
 [operation view](implementation-interfaces.md#administrative-replies), and a

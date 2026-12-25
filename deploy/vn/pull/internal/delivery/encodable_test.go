@@ -36,6 +36,9 @@ func (b builder) build(c encodable) (state, journal) {
 	j.QuiesceIntent, j.HostWriteIntent = c.intents&1 != 0, c.intents&2 != 0
 	j.RenderIntent, j.MigrationIntent = c.intents&4 != 0, c.intents&8 != 0
 	j.StartupIntent, j.ActivationIntent = c.intents&16 != 0, c.intents&32 != 0
+	if j.MigrationIntent || j.StartupIntent {
+		j.HighWater = &j.Request.Release
+	}
 	if j.MigrationIntent {
 		j.SchemaBefore, j.Migration = ptr("27:28"), dispatch(1, newCommit)
 	}
@@ -127,6 +130,11 @@ func TestEveryEncodableState_HasItsDesignedExit(t *testing.T) {
 				protocol.OutcomeSucceeded, protocol.OutcomeAborted, protocol.OutcomeRestored,
 				protocol.OutcomeRepaired, protocol.OutcomeRepaired,
 			}[c.recovery]
+			for _, next := range []protocol.Cleanup{protocol.CleanupRunning, protocol.CleanupUnknown, protocol.CleanupDone} {
+				if cleaned, err := delivery.Cleanup(j, next, s.Completion, false); err == nil && !delivery.Coherent(s, &cleaned) {
+					t.Fatalf("%+v: Cleanup(%s) broke a completed operation", c, next)
+				}
+			}
 			if settled, err := delivery.Settle(j, outcome); err != nil || settled.Phase != protocol.PhaseCommitted {
 				t.Fatalf("%+v: Settle = %v", c, err)
 			}
@@ -155,10 +163,10 @@ func requireRecovery(t *testing.T, b builder, c encodable, s state, j journal) {
 			t.Fatalf("%+v: AllowedActions before cleanup ended = %v", c, actions)
 		}
 		var err error
-		if j, err = delivery.Cleanup(j, protocol.CleanupRunning, false); err != nil {
+		if j, err = delivery.Cleanup(j, protocol.CleanupRunning, s.Completion, false); err != nil {
 			t.Fatalf("%+v: Cleanup = %v", c, err)
 		}
-		if j, err = delivery.Cleanup(j, protocol.CleanupDone, false); err != nil {
+		if j, err = delivery.Cleanup(j, protocol.CleanupDone, s.Completion, false); err != nil {
 			t.Fatalf("%+v: Cleanup = %v", c, err)
 		}
 	}
@@ -173,8 +181,13 @@ func requireRecovery(t *testing.T, b builder, c encodable, s state, j journal) {
 		t.Fatalf("%+v: AllowedActions = %v, want %v", c, got, want)
 	}
 	for _, r := range b.recoveries {
-		next, err := delivery.Recover(j, r, proven)
-		allowed := slices.Contains(want, r.Action) || c.change == 2 && slices.Contains(ordinary(j), r.Action)
+		if c.change == 2 && r.ProposedInstalled != nil {
+			r.ProposedInstalled = ptr(with(*r.ProposedInstalled, func(i *protocol.Installed) {
+				i.ConfigRevision, i.AppliedConfigRevision = 4, 4
+			}))
+		}
+		next, err := delivery.Recover(s, j, s.Expectation.Revision, r, proven)
+		allowed := slices.Contains(want, r.Action)
 		if (err == nil) != allowed {
 			t.Fatalf("%+v: Recover(%s) = %v", c, r.Action, err)
 		}
@@ -193,21 +206,11 @@ func requireRecovery(t *testing.T, b builder, c encodable, s state, j journal) {
 	}
 }
 
-func ordinary(j journal) []protocol.RecoveryAction {
-	if j.Cleanup != protocol.CleanupDone || j.HostWriteIntent || j.RenderIntent || j.MigrationIntent || j.StartupIntent {
-		return nil
-	}
-	if j.QuiesceIntent || j.ActivationIntent {
-		return []protocol.RecoveryAction{protocol.ActionRestorePrevious}
-	}
-	return []protocol.RecoveryAction{protocol.ActionAbortUnchanged, protocol.ActionRestorePrevious}
-}
-
 func requireRelease(t *testing.T, c encodable, s state, j journal) {
 	t.Helper()
 	if j.Phase == protocol.PhaseCommitted && j.Cleanup != protocol.CleanupDone {
 		for _, next := range []protocol.Cleanup{protocol.CleanupRunning, protocol.CleanupDone} {
-			cleaned, err := delivery.Cleanup(j, next, false)
+			cleaned, err := delivery.Cleanup(j, next, s.Completion, false)
 			if err != nil || cleaned.Phase != protocol.PhaseCommitted {
 				t.Fatalf("%+v: Cleanup(%s) = %v", c, next, err)
 			}

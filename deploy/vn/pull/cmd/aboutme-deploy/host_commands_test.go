@@ -28,10 +28,12 @@ type stillHost struct {
 func (h stillHost) Measure(context.Context) (admission.Measured, error) {
 	return admission.Measured{Candidate: h.candidate, Applied: true, ClockSynced: true, Quiet: true, Consistent: true}, nil
 }
-func (h stillHost) Inputs(context.Context) (protocol.Baseline, error)     { return h.inputs, nil }
-func (h stillHost) Marker(context.Context) (bool, error)                  { return false, nil }
-func (h stillHost) SetEnabled(context.Context, string, bool) error        { return nil }
-func (h stillHost) Active(context.Context, string) (active bool, _ error) { return false, nil }
+func (h stillHost) Inputs(context.Context) (protocol.Baseline, error) { return h.inputs, nil }
+func (h stillHost) Marker(context.Context) (bool, error)              { return false, nil }
+func (h stillHost) SetEnabled(context.Context, string, bool) error    { return nil }
+func (h stillHost) Unit(_ context.Context, name string) (protocol.QuiescenceUnit, error) {
+	return protocol.QuiescenceUnit{Unit: name, ActiveState: "inactive"}, nil
+}
 
 func example[T any](t *testing.T, name string) T {
 	t.Helper()

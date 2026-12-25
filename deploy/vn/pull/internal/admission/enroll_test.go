@@ -295,6 +295,49 @@ func TestEnroll_RefusesAFenceThatChangedMeanwhile(t *testing.T) {
 	}
 }
 
+func TestEnroll_RefusesAnotherClaim(t *testing.T) {
+	for name, change := range map[string]func(*fixture){
+		"raised floor": func(x *fixture) {
+			x.disk.Put(paths().Fence, bytes.Replace(bytes.Replace(x.seeded,
+				[]byte(`"minimum_release": 9008`), []byte(`"minimum_release": 9009`), 1),
+				[]byte(`"minimum_tag": "v0.9.8"`), []byte(`"minimum_tag": "v0.9.9"`), 1), 0o644)
+		},
+		"another epoch": func(x *fixture) {
+			x.state.Expectation.Epoch = "00000009-0000-4000-8000-000000000009"
+			x.seed(x.ownerOperation("deploy"))
+		},
+		"another owner": func(x *fixture) {
+			x.state.Owner = put(*x.state.Owner)
+			x.state.Owner.DeploymentID = "0000000a-0000-4000-8000-00000000000a"
+			x.seed(operationOf(x))
+		},
+		"no owner": func(x *fixture) {
+			operation := operationOf(x)
+			x.state.Owner = nil
+			x.seed(operation)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			x := newFixture(t)
+			x.own()
+			x.seed(x.ownerOperation("deploy"))
+			epoch := x.state.Expectation.Epoch
+			x.first = x.ownerOperation("deploy")
+			var changed []byte
+			x.host.onMeasure = func() { change(x); changed = x.fenceBytes() }
+			_, err := x.enroll(candidate(x), string(epoch))
+			if code := admission.Code(err); err == nil || code != protocol.CodeStale && code != protocol.CodeUnsafeState {
+				t.Fatalf("error = %v", err)
+			}
+			if !bytes.Equal(x.fenceBytes(), changed) {
+				t.Error("the fence changed")
+			}
+		})
+	}
+}
+
+func operationOf(x *fixture) string { return x.first }
+
 func TestEnroll_KeepsTheOldStateWhenAUnitCannotChange(t *testing.T) {
 	x := newFixture(t).seed()
 	x.host.failEnable[timer] = true

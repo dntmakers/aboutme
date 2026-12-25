@@ -29,7 +29,7 @@ func countCalls(t *testing.T, prepare func(*fixture), run func(*fixture) error) 
 	return x.disk.Calls()
 }
 
-func eachInterruption(t *testing.T, prepare func(*fixture), run func(*fixture) error, check func(*testing.T, *fixture)) {
+func eachInterruption(t *testing.T, prepare func(*fixture), run func(*fixture) error, done func(*fixture) bool, check func(*testing.T, *fixture)) {
 	t.Helper()
 	calls := countCalls(t, prepare, run)
 	t.Run("interrupted", func(t *testing.T) {
@@ -39,11 +39,13 @@ func eachInterruption(t *testing.T, prepare func(*fixture), run func(*fixture) e
 				x := newFixture(t)
 				prepare(x)
 				x.disk.CutAt(n)
-				if err := run(x); err == nil {
-					t.Fatal("succeeded without power")
-				}
+				succeeded := run(x) == nil
 				for _, disk := range sample(x.disk.Crashes(), uint64(n)) {
-					check(t, x.reboot(disk))
+					after := x.reboot(disk)
+					if succeeded && !done(after) {
+						t.Fatal("a power cut lost a reported result")
+					}
+					check(t, after)
 				}
 			})
 			t.Run(fmt.Sprintf("failure at call %d", n), func(t *testing.T) {
@@ -72,6 +74,8 @@ func sample(disks []*statetest.Disk, seed uint64) []*statetest.Disk {
 	return picked
 }
 
+func admitted(x *fixture) bool { return x.fence().Delivery.Owner != nil }
+
 func admitOnce(x *fixture) error {
 	_, err := admission.Admit(x.t.Context(), x.deps(), x.request)
 	return err
@@ -79,7 +83,7 @@ func admitOnce(x *fixture) error {
 
 func TestAdmit_SurvivesAPowerCutAtEveryWrite(t *testing.T) {
 	var unowned, owned atomic.Int64
-	eachInterruption(t, func(x *fixture) { x.seed() }, admitOnce, func(t *testing.T, x *fixture) {
+	eachInterruption(t, func(x *fixture) { x.seed() }, admitOnce, admitted, func(t *testing.T, x *fixture) {
 		t.Helper()
 		f := x.fence()
 		if f.Delivery.Owner == nil {
@@ -117,6 +121,38 @@ func TestAdmit_SurvivesAPowerCutAtEveryWrite(t *testing.T) {
 	}
 }
 
+func TestAnswers_SurviveAPowerCut(t *testing.T) {
+	for name, tc := range map[string]struct {
+		run  func(*fixture) error
+		done func(*fixture) bool
+	}{
+		"admit": {admitOnce, admitted},
+		"unenroll": {
+			func(x *fixture) error {
+				return admission.Unenroll(x.t.Context(), x.deps(), x.state.Expectation.Epoch)
+			},
+			func(x *fixture) bool { return x.fence().Delivery == nil },
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			prepare := func(x *fixture) { x.seed() }
+			for n := 1; n <= countCalls(t, prepare, tc.run); n++ {
+				x := newFixture(t).seed()
+				x.disk.FailAt(n)
+				if tc.run(x) != nil {
+					x.disk.FailAt(0)
+					must(t, tc.run(x))
+				}
+				for _, disk := range sample(x.disk.Crashes(), uint64(n)) {
+					if !tc.done(x.reboot(disk)) {
+						t.Fatalf("call %d: a power cut lost a reported result", n)
+					}
+				}
+			}
+		})
+	}
+}
+
 func TestAdmit_StagedJournalHasNoAuthorityAfterAReload(t *testing.T) {
 	x := newFixture(t).seed()
 	x.files.written = func(path string) {
@@ -149,7 +185,7 @@ func TestEnroll_SurvivesAPowerCutAtEveryWrite(t *testing.T) {
 		c := candidate(x)
 		_, err := admission.Enroll(x.t.Context(), x.deps(), c, hashOf(x.t, c), "")
 		return err
-	}, func(t *testing.T, x *fixture) {
+	}, func(x *fixture) bool { return x.fence().Delivery != nil }, func(t *testing.T, x *fixture) {
 		t.Helper()
 		if x.fence().Delivery == nil {
 			c := candidate(x)
@@ -182,7 +218,7 @@ func TestConfigFinish_SurvivesAPowerCutAtEveryWrite(t *testing.T) {
 		x.state.ConfigChange = openChange()
 		x.host.inputs.Files[0].Fingerprint = digest("7")
 		x.seed()
-	}, finish, func(t *testing.T, x *fixture) {
+	}, finish, func(x *fixture) bool { return x.fence().Delivery.ConfigChange == nil }, func(t *testing.T, x *fixture) {
 		t.Helper()
 		x.host.inputs.Files[0].Fingerprint = digest("7")
 		if x.fence().Delivery.ConfigChange != nil {

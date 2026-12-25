@@ -215,6 +215,10 @@ func cleaned(c protocol.Cleanup) func(*protocol.Journal) {
 	return func(j *protocol.Journal) { j.Cleanup = c }
 }
 
+func did(steps ...protocol.Step) func(*protocol.Journal) {
+	return func(j *protocol.Journal) { j.FinishedSteps = append([]protocol.Step{}, steps...) }
+}
+
 func quiesced(j *protocol.Journal) { j.QuiesceIntent = true }
 
 type stateCase struct {

@@ -109,7 +109,7 @@ func recoveryMoves(j protocol.Journal) []move {
 		)
 	}
 	if !j.QuiesceIntent {
-		if repair && !sameSnapshot(*j.Recovery.ProposedInstalled, j.Previous) {
+		if replaces(j) {
 			return out
 		}
 		out = append(out, once(recovering, protocol.StepStartTimers, protocol.PhaseStarted, 0))
@@ -118,7 +118,7 @@ func recoveryMoves(j protocol.Journal) []move {
 	base := 1
 	if j.MaintenanceFailed {
 		base = 0
-	} else {
+	} else if finished(j, protocol.StepQuiesce) {
 		out = append(out, move{from: recovering, to: recovering, proof: true})
 	}
 	if repair {
@@ -135,4 +135,38 @@ func recoveryMoves(j protocol.Journal) []move {
 		once(recovering, protocol.StepSwitchEdge, protocol.PhaseStarted, base),
 	)
 	return append(out, servingMoves(base)...)
+}
+
+func replaces(j protocol.Journal) bool {
+	proposed := j.Recovery.ProposedInstalled
+	return proposed != nil && (j.RenderIntent || !sameSnapshot(*proposed, j.Previous))
+}
+
+func inOrder(j protocol.Journal, step protocol.Step) bool {
+	if step == protocol.StepSwitchEdge {
+		return finished(j, protocol.StepStart)
+	}
+	retried := step == protocol.StepQuiesce && j.MaintenanceFailed && !finished(j, protocol.StepStart)
+	if finished(j, step) && !retried {
+		return false
+	}
+	if j.Recovery == nil {
+		return true
+	}
+	stopped, rendered := finished(j, protocol.StepQuiesce), finished(j, protocol.StepRender)
+	started := finished(j, protocol.StepStart)
+	switch step {
+	case protocol.StepQuiesce, protocol.StepPrepare, protocol.StepBackup:
+		return !rendered && !started
+	case protocol.StepHostApply:
+		return stopped && !rendered && !started
+	case protocol.StepRender:
+		return stopped && !started
+	case protocol.StepMigrate:
+		return rendered && !started
+	case protocol.StepStart:
+		return stopped && (rendered || !replaces(j)) && (finished(j, protocol.StepMigrate) || !j.Recovery.Migrate)
+	default:
+		return true
+	}
 }

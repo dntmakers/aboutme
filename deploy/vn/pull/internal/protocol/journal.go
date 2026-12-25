@@ -84,6 +84,8 @@ type Journal struct {
 	Proofs            []Hash        `json:"proofs"`
 	Recovery          *Recovery     `json:"recovery"`
 	ProposedInstalled *Installed    `json:"proposed_installed"`
+	HighWater         *Release      `json:"high_water"`
+	FinishedSteps     []Step        `json:"finished_steps"`
 	Cleanup           Cleanup       `json:"cleanup"`
 	MaintenanceFailed bool          `json:"maintenance_failed"`
 	CreatedAt         Time          `json:"created_at"`
@@ -97,6 +99,7 @@ func (j Journal) Validate() error {
 		optional(j.Executor), optionalText(j.SchemaBefore), optional(j.Migration),
 		optionalText(j.BackupLabel), require(len(j.Proofs) <= maxProofs, "proof count"),
 		each(j.Proofs), unique(j.Proofs, same), optional(j.Recovery), optional(j.ProposedInstalled),
+		optional(j.HighWater), each(j.FinishedSteps), unique(j.FinishedSteps, same),
 		j.Cleanup.Validate(), j.CreatedAt.Validate(), j.UpdatedAt.Validate(),
 	)
 }

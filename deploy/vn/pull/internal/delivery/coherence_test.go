@@ -76,7 +76,7 @@ func TestTransitions_RefuseAContradictoryState(t *testing.T) {
 			"finish": func() (state, error) {
 				return delivery.FinishConfig(bad, epoch, revision, delivery.FinishedConfig{ChangeID: changeID})
 			},
-			"commit":  func() (state, error) { return delivery.Commit(bad, *f.completion(s, protocol.TerminalSucceeded)) },
+			"commit":  func() (state, error) { return delivery.Commit(bad, j, *f.completion(s, protocol.TerminalSucceeded)) },
 			"release": func() (state, error) { return delivery.Release(bad, j.Binding) },
 		} {
 			if _, err := call(); refusal(t, err) != protocol.CodeUnsafeState {

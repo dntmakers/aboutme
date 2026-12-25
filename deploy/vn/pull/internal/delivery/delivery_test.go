@@ -278,6 +278,21 @@ func (f fixture) completion(s state, outcome protocol.TerminalOutcome, edits ...
 	return &protocol.Completion{Binding: *s.Owner, Installed: with(installed, edits...), Outcome: outcome, CommittedAt: now}
 }
 
+func (f fixture) ready(j journal, outcome protocol.TerminalOutcome) journal {
+	j = with(j, running(protocol.PhaseReadyToCommit))
+	switch outcome {
+	case protocol.TerminalAborted:
+		j.Recovery = ptr(plain(protocol.ActionAbortUnchanged))
+	case protocol.TerminalRestored:
+		j.Recovery = ptr(plain(protocol.ActionRestorePrevious))
+	case protocol.TerminalRepaired:
+		j.Recovery = &protocol.Recovery{
+			Action: protocol.ActionSettleRepaired, EvidenceHash: proofHash(90), ProposedInstalled: ptr(f.target(f.request)),
+		}
+	}
+	return j
+}
+
 func TestCommitAndRelease(t *testing.T) {
 	f := load(t)
 	owned, j := f.owned(t, protocol.ModeDeploy)
@@ -286,7 +301,12 @@ func TestCommitAndRelease(t *testing.T) {
 	commit := func(outcome protocol.TerminalOutcome, edits ...func(*protocol.Installed)) func(state) (state, error) {
 		return func(s state) (state, error) {
 			c := f.completion(with(s, func(s *state) { s.Owner = &j.Binding }), outcome, edits...)
-			return delivery.Commit(s, *c)
+			return delivery.Commit(s, f.ready(j, outcome), *c)
+		}
+	}
+	commitFrom := func(edits ...func(*journal)) func(state) (state, error) {
+		return func(s state) (state, error) {
+			return delivery.Commit(s, with(f.ready(j, protocol.TerminalSucceeded), edits...), *f.completion(s, protocol.TerminalSucceeded))
 		}
 	}
 	otherRelease := func(i *protocol.Installed) { i.Release = f.request.Release }
@@ -309,14 +329,29 @@ func TestCommitAndRelease(t *testing.T) {
 		{"commit twice", settled, commit(protocol.TerminalSucceeded), protocol.CodePrecondition},
 		{"commit another floor", owned, commit(protocol.TerminalSucceeded, func(i *protocol.Installed) { i.MinimumTag = "v0.10.0" }), protocol.CodeDrift},
 		{"commit another configuration", owned, commit(protocol.TerminalSucceeded, func(i *protocol.Installed) { i.ConfigRevision = 4 }), protocol.CodeDrift},
-		{"commit below the floor", owned, commit(protocol.TerminalRepaired, func(i *protocol.Installed) { i.Release.Tag = "v0.9.7" }), protocol.CodePrecondition},
-		{"succeeded with an unapplied configuration", behind, commit(protocol.TerminalSucceeded, unapplied), protocol.CodePrecondition},
-		{"repaired with an unapplied configuration", behind, commit(protocol.TerminalRepaired, unapplied), protocol.CodePrecondition},
-		{"aborted with another release", owned, commit(protocol.TerminalAborted, otherRelease), protocol.CodePrecondition},
-		{"aborted with another observer", owned, commit(protocol.TerminalAborted, func(i *protocol.Installed) { i.Observer = nil }), protocol.CodePrecondition},
-		{"aborted applies a configuration", behind, commit(protocol.TerminalAborted, func(i *protocol.Installed) { i.AppliedConfigRevision = 3 }), protocol.CodePrecondition},
-		{"restored with another release", owned, commit(protocol.TerminalRestored, otherRelease), protocol.CodePrecondition},
+		{"commit below the floor", owned, func(s state) (state, error) {
+			ready := f.ready(j, protocol.TerminalRepaired)
+			ready.Recovery.ProposedInstalled.Release.Tag = "v0.9.7"
+			return delivery.Commit(s, ready, protocol.Completion{
+				Binding: j.Binding, Installed: *ready.Recovery.ProposedInstalled, Outcome: protocol.TerminalRepaired, CommittedAt: now,
+			})
+		}, protocol.CodePrecondition},
+		{"succeeded with an unapplied configuration", behind, commit(protocol.TerminalSucceeded, unapplied), protocol.CodeDrift},
+		{"repaired with an unapplied configuration", behind, commit(protocol.TerminalRepaired, unapplied), protocol.CodeDrift},
+		{"aborted with another release", owned, commit(protocol.TerminalAborted, otherRelease), protocol.CodeDrift},
+		{"aborted with another observer", owned, commit(protocol.TerminalAborted, func(i *protocol.Installed) { i.Observer = nil }), protocol.CodeDrift},
+		{"aborted applies a configuration", behind, commit(protocol.TerminalAborted, func(i *protocol.Installed) { i.AppliedConfigRevision = 3 }), protocol.CodeDrift},
+		{"restored with another release", owned, commit(protocol.TerminalRestored, otherRelease), protocol.CodeDrift},
 		{"unknown outcome", owned, commit("failed"), protocol.CodePrecondition},
+		{"succeeded with another image", owned, commit(protocol.TerminalSucceeded, func(i *protocol.Installed) { i.Web = proofHash(63) }), protocol.CodeDrift},
+		{"succeeded with other host files", owned, commit(protocol.TerminalSucceeded, func(i *protocol.Installed) { i.BundleHash = proofHash(63) }), protocol.CodeDrift},
+		{"succeeded without the observer", owned, commit(protocol.TerminalSucceeded, func(i *protocol.Installed) { i.Observer = nil }), protocol.CodeDrift},
+		{"repaired with another image than proposed", owned, commit(protocol.TerminalRepaired, func(i *protocol.Installed) { i.Web = proofHash(63) }), protocol.CodeDrift},
+		{"journal that is not ready", owned, commitFrom(func(j *journal) { j.Phase = protocol.PhaseSmoke }), protocol.CodePrecondition},
+		{"journal with a pending step", owned, commitFrom(pending(protocol.StepBanRemove)), protocol.CodePrecondition},
+		{"journal without a live executor", owned, commitFrom(cleaned(protocol.CleanupRunning)), protocol.CodePrecondition},
+		{"journal of a recovery", owned, commitFrom(func(j *journal) { j.Recovery = ptr(plain(protocol.ActionRestorePrevious)) }), protocol.CodePrecondition},
+		{"committed journal without a completion", owned, commitFrom(func(j *journal) { j.Phase = protocol.PhaseCommitted }), protocol.CodeUnsafeState},
 		{"release", settled, release, ""},
 		{"release without an owner", f.idle(), release, protocol.CodeNotOwned},
 		{"release without a completion", owned, release, protocol.CodePrecondition},
@@ -347,7 +382,7 @@ func TestStateTransitions_RefuseIntegerExhaustion(t *testing.T) {
 	const last = protocol.MaxInteger
 	f := load(t)
 	idle := f.idle()
-	owned, _ := f.owned(t, protocol.ModeDeploy)
+	owned, ownedJournal := f.owned(t, protocol.ModeDeploy)
 	at := func(s state, revision uint64) state {
 		return with(s, func(s *state) { s.Expectation.Revision = revision })
 	}
@@ -375,7 +410,7 @@ func TestStateTransitions_RefuseIntegerExhaustion(t *testing.T) {
 			return delivery.FinishConfig(s, epoch, last, delivery.FinishedConfig{ChangeID: changeID, BundleHash: f.installed.BundleHash})
 		}, protocol.CodePrecondition},
 		{"commit", at(owned, last), func(s state) (state, error) {
-			return delivery.Commit(s, *f.completion(s, protocol.TerminalAborted))
+			return delivery.Commit(s, f.ready(ownedJournal, protocol.TerminalAborted), *f.completion(s, protocol.TerminalAborted))
 		}, protocol.CodePrecondition},
 		{"admit without room to recover", at(idle, last-1), admit, protocol.CodePrecondition},
 	})

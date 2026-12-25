@@ -10,7 +10,7 @@ func NewJournal(r protocol.Request, b protocol.Binding, previous protocol.Instal
 	return protocol.Journal{
 		Schema: protocol.SchemaVersion, Binding: b, Request: r, Previous: previous,
 		Phase: protocol.PhaseAdmitted, Outcome: protocol.OutcomeInProgress, Cleanup: protocol.CleanupPending,
-		Proofs: []protocol.Hash{}, CreatedAt: now, UpdatedAt: now,
+		Proofs: []protocol.Hash{}, FinishedSteps: []protocol.Step{}, CreatedAt: now, UpdatedAt: now,
 	}
 }
 
@@ -32,6 +32,7 @@ func Claim(j protocol.Journal, e protocol.Executor) (protocol.Journal, error) {
 	j.Executor = &e
 	j.PendingStep = nil
 	j.Proofs = []protocol.Hash{}
+	j.FinishedSteps = []protocol.Step{}
 	j.Cleanup = protocol.CleanupPending
 	return j, nil
 }
@@ -47,10 +48,9 @@ func Begin(j protocol.Journal, step protocol.Step, run *protocol.MigrationRun) (
 		j.HostWriteIntent = true
 		return j, nil
 	}
-	if _, ok := findMove(j, func(m move) bool { return step != noStep && m.step == step }); !ok {
+	if _, ok := findMove(j, func(m move) bool { return step != noStep && m.step == step }); !ok || !inOrder(j, step) {
 		return refuseJournal(protocol.CodePrecondition)
 	}
-	deploying := j.Recovery == nil
 	switch step {
 	case protocol.StepQuiesce:
 		j.QuiesceIntent = true
@@ -62,17 +62,12 @@ func Begin(j protocol.Journal, step protocol.Step, run *protocol.MigrationRun) (
 		}
 		j.MigrationIntent = true
 		j.Migration = copied(run)
+		j.HighWater = higher(j)
 	case protocol.StepStart:
-		if deploying && j.StartupIntent {
-			return refuseJournal(protocol.CodePrecondition)
-		}
-		if deploying || j.Recovery.Action != protocol.ActionRestorePrevious {
+		if j.Recovery == nil || wanted(j) != j.Previous.Release {
 			j.StartupIntent = true
 		}
-	case protocol.StepSwitchEdge:
-		if deploying && !j.StartupIntent {
-			return refuseJournal(protocol.CodePrecondition)
-		}
+		j.HighWater = higher(j)
 	case protocol.StepActivate:
 		j.ActivationIntent = true
 	}
@@ -81,12 +76,8 @@ func Begin(j protocol.Journal, step protocol.Step, run *protocol.MigrationRun) (
 }
 
 func refuseDispatch(j protocol.Journal, run protocol.MigrationRun) protocol.ErrorCode {
-	source := j.Request.Release.SourceCommit
-	if j.Recovery != nil && j.Recovery.ProposedInstalled != nil {
-		source = j.Recovery.ProposedInstalled.Release.SourceCommit
-	}
 	switch {
-	case run.RecoveryAttempt != j.Executor.RecoveryAttempt, run.SourceCommit != source:
+	case run.RecoveryAttempt != j.Executor.RecoveryAttempt, run.SourceCommit != wanted(j).SourceCommit:
 		return protocol.CodeStale
 	case j.SchemaBefore == nil, j.Migration != nil && j.Migration.RecoveryAttempt >= run.RecoveryAttempt:
 		return protocol.CodePrecondition
@@ -125,12 +116,17 @@ func Finish(j protocol.Journal, phase protocol.Phase, proof *protocol.Hash) (pro
 	if pending == protocol.StepQuiesce {
 		j.MaintenanceFailed = false
 	}
+	j = finishStep(j, pending)
 	j.Phase = phase
 	j.PendingStep = nil
 	return j, nil
 }
 
-func Cleanup(j protocol.Journal, next protocol.Cleanup, maintenanceFailed bool) (protocol.Journal, error) {
+func Cleanup(j protocol.Journal, next protocol.Cleanup, completion *protocol.Completion, maintenanceFailed bool) (protocol.Journal, error) {
+	completed := completion != nil && completion.Binding == j.Binding
+	if !agrees(j.Phase, completed) {
+		return refuseJournal(protocol.CodeUnsafeState)
+	}
 	switch next {
 	case protocol.CleanupPending:
 		return recordMaintenance(j, maintenanceFailed)
@@ -139,7 +135,7 @@ func Cleanup(j protocol.Journal, next protocol.Cleanup, maintenanceFailed bool) 
 			return refuseJournal(protocol.CodePrecondition)
 		}
 		j.MaintenanceFailed = j.MaintenanceFailed || maintenanceFailed
-		if j.Phase != protocol.PhaseCommitted {
+		if !completed {
 			j = failed(j)
 		}
 	case protocol.CleanupDone, protocol.CleanupUnknown:
@@ -160,9 +156,42 @@ func recordMaintenance(j protocol.Journal, maintenanceFailed bool) (protocol.Jou
 		j.PendingStep != nil && (!stopping || !maintenanceFailed) {
 		return refuseJournal(protocol.CodePrecondition)
 	}
+	if stopping {
+		j = finishStep(j, protocol.StepQuiesce)
+	}
 	j.MaintenanceFailed = maintenanceFailed
 	j.PendingStep = nil
 	return j, nil
+}
+
+func finishStep(j protocol.Journal, step protocol.Step) protocol.Journal {
+	if step != noStep && !finished(j, step) {
+		j.FinishedSteps = append(slices.Clone(j.FinishedSteps), step)
+	}
+	return j
+}
+
+func finished(j protocol.Journal, step protocol.Step) bool {
+	return slices.Contains(j.FinishedSteps, step)
+}
+
+func wanted(j protocol.Journal) protocol.Release {
+	switch {
+	case j.Recovery == nil:
+		return j.Request.Release
+	case j.Recovery.ProposedInstalled != nil:
+		return j.Recovery.ProposedInstalled.Release
+	default:
+		return j.Previous.Release
+	}
+}
+
+func higher(j protocol.Journal) *protocol.Release {
+	release := wanted(j)
+	if j.HighWater != nil && j.HighWater.Tag.Compare(release.Tag) >= 0 {
+		return j.HighWater
+	}
+	return &release
 }
 
 func failed(j protocol.Journal) protocol.Journal {
@@ -186,11 +215,19 @@ func ReturnsToPrevious(s protocol.DeliveryState, j protocol.Journal, proposed pr
 	return sameSnapshot(proposed, enrolled)
 }
 
-func Recover(j protocol.Journal, r protocol.Recovery, checks PreviousChecks) (protocol.Journal, error) {
-	if r.Validate() != nil {
+func Recover(s protocol.DeliveryState, j protocol.Journal, revision uint64, r protocol.Recovery, checks PreviousChecks) (protocol.Journal, error) {
+	switch {
+	case r.Validate() != nil:
 		return refuseJournal(protocol.CodeInvalidRequest)
-	}
-	if !recoverable(j, r.Action) || !acceptable(j, r, checks) || nextAttempt(j) > protocol.MaxInteger {
+	case !same(s.Owner, &j.Binding):
+		return refuseJournal(protocol.CodeNotOwned)
+	case !Coherent(s, &j):
+		return refuseJournal(protocol.CodeUnsafeState)
+	case s.Expectation.Revision != revision:
+		return refuseJournal(protocol.CodeStale)
+	case !s.Expectation.Paused:
+		return refuseJournal(protocol.CodeNotPaused)
+	case !slices.Contains(AllowedActions(s, j), r.Action), !acceptable(s, j, r, checks), nextAttempt(j) > protocol.MaxInteger:
 		return refuseJournal(protocol.CodePrecondition)
 	}
 	if r.ProposedInstalled != nil {
@@ -220,14 +257,14 @@ func recoverable(j protocol.Journal, action protocol.RecoveryAction) bool {
 	}
 }
 
-func acceptable(j protocol.Journal, r protocol.Recovery, checks PreviousChecks) bool {
+func acceptable(s protocol.DeliveryState, j protocol.Journal, r protocol.Recovery, checks PreviousChecks) bool {
 	proposed := r.ProposedInstalled
 	if proposed == nil {
 		return !r.Migrate
 	}
-	tag := proposed.Release.Tag
-	if tag.Compare(j.Previous.MinimumTag) < 0 || tag.Compare(proposed.MinimumTag) < 0 ||
-		proposed.ConfigRevision != proposed.AppliedConfigRevision || !readable(j, tag, checks) {
+	installed, tag := s.Expectation.Installed, proposed.Release.Tag
+	if proposed.MinimumTag != installed.MinimumTag || tag.Compare(installed.MinimumTag) < 0 ||
+		!reachable(s, *proposed) || !readable(j, tag, checks) {
 		return false
 	}
 	if sameServing(*proposed, j.Previous) {
@@ -236,15 +273,25 @@ func acceptable(j protocol.Journal, r protocol.Recovery, checks PreviousChecks) 
 	return j.ProposedInstalled == nil || tag.Compare(j.ProposedInstalled.Release.Tag) >= 0
 }
 
+func reachable(s protocol.DeliveryState, proposed protocol.Installed) bool {
+	next := s.Expectation.Installed.ConfigRevision + 1
+	revision := proposed.ConfigRevision
+	return revision == proposed.AppliedConfigRevision &&
+		(revision == next || s.ConfigChange == nil && revision == next-1)
+}
+
 func readable(j protocol.Journal, tag protocol.Tag, checks PreviousChecks) bool {
-	order := tag.Compare(j.Previous.Release.Tag)
-	if order > 0 {
+	if j.HighWater != nil && tag.Compare(j.HighWater.Tag) >= 0 {
 		return true
 	}
-	if (j.MigrationIntent || j.Migration != nil) && !checks.SchemaUnchanged {
-		return false
+	return (!j.MigrationIntent || checks.SchemaUnchanged) && (!j.StartupIntent || checks.SameDocuments)
+}
+
+func EvidenceMode(j protocol.Journal, proposed protocol.Release) protocol.Mode {
+	if proposed.Tag.Compare(j.Previous.Release.Tag) < 0 {
+		return protocol.ModeRollback
 	}
-	return order < 0 || !j.StartupIntent || checks.SameDocuments
+	return protocol.ModeDeploy
 }
 
 func Settle(j protocol.Journal, outcome protocol.Outcome) (protocol.Journal, error) {

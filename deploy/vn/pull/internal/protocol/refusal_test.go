@@ -54,7 +54,7 @@ func TestDecode_AllowsNullOnlyWhereListed(t *testing.T) {
 		"Candidate":                  {"observer"},
 		"ConfigChange":               {"recovery_binding"},
 		"DeliveryState":              {"completion", "config_change", "owner"},
-		"Journal":                    {"backup_label", "executor", "migration", "pending_step", "proposed_installed", "recovery", "schema_before"},
+		"Journal":                    {"backup_label", "executor", "high_water", "migration", "pending_step", "proposed_installed", "recovery", "schema_before"},
 		"ChallengeReply/pending":     {"binding", "challenge"},
 		"Receipt/maintenance":        {"hsts", "nosniff"},
 		"Receipt/headers":            {"maintenance_marker"},

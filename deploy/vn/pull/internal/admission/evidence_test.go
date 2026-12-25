@@ -12,7 +12,7 @@ func TestRefusingSource_RefusesEveryRead(t *testing.T) {
 	if _, err := source.ForRequest(t.Context(), protocol.Request{}); !errors.Is(err, ErrRefused) {
 		t.Errorf("ForRequest: %v", err)
 	}
-	if _, err := source.ForRelease(t.Context(), "v0.9.8", protocol.ModeDeploy); !errors.Is(err, ErrRefused) {
+	if _, err := source.ForRelease(t.Context(), "v0.9.8", protocol.ModeDeploy, protocol.Release{}); !errors.Is(err, ErrRefused) {
 		t.Errorf("ForRelease: %v", err)
 	}
 	if same, err := source.SameDocumentVersions(t.Context(), "", ""); same || !errors.Is(err, ErrRefused) {

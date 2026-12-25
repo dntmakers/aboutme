@@ -103,6 +103,8 @@ func TestDeliveryAndJournal_Rules(t *testing.T) {
 		})},
 		{"seven proofs", change(journal, func(j *J) { j.Proofs = proofs })},
 		{"repeated proof", change(journal, func(j *J) { j.Proofs = []protocol.Hash{proofs[0], proofs[0]} })},
+		{"repeated step", change(journal, func(j *J) { j.FinishedSteps = []protocol.Step{protocol.StepRender, protocol.StepRender} })},
+		{"unknown step", change(journal, func(j *J) { j.FinishedSteps = []protocol.Step{"reboot"} })},
 		{"other request", change(journal, func(j *J) { j.Request.Nonce = proofs[0] })},
 		{"other generation", change(journal, func(j *J) { j.Binding.Generation++ })},
 		{"repair without a snapshot", change(recovery, func(r *protocol.Recovery) { r.ProposedInstalled = nil })},

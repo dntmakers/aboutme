@@ -82,7 +82,7 @@ func (d Deps) resume(ctx context.Context, epoch protocol.UUID, revision uint64) 
 	if err := d.needHost(); err != nil {
 		return out, err
 	}
-	err := d.Store.WithDelivery(ctx, func(ctx context.Context) error {
+	err := d.underLocks(ctx, func(ctx context.Context) error {
 		f, err := d.Store.Fence(ctx)
 		if err != nil {
 			return fmt.Errorf("admission: read fence: %w", err)

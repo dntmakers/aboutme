@@ -5,6 +5,7 @@ import (
 	"net/netip"
 	"path"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -24,40 +25,63 @@ type (
 const timeLayout = "2006-01-02T15:04:05Z"
 
 var (
-	hashPattern = regexp.MustCompile(`\Asha256:[0-9a-f]{64}\z`)
-	shaPattern  = regexp.MustCompile(`\A[0-9a-f]{40}\z`)
 	uuidPattern = regexp.MustCompile(`\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z`)
-	tagPattern  = regexp.MustCompile(`\Av(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})\z`)
 	modePattern = regexp.MustCompile(`\A[0-7]{4}\z`)
 )
 
-func (h Hash) Validate() error     { return require(hashPattern.MatchString(string(h)), "hash") }
-func (s SHA) Validate() error      { return require(shaPattern.MatchString(string(s)), "commit") }
-func (u UUID) Validate() error     { return require(uuidPattern.MatchString(string(u)), "uuid") }
-func (t Tag) Validate() error      { return require(tagPattern.MatchString(string(t)), "tag") }
+func (h Hash) Validate() error {
+	digits, ok := strings.CutPrefix(string(h), "sha256:")
+	return require(ok && lowerHex(digits, 64), "hash")
+}
+func (s SHA) Validate() error  { return require(lowerHex(string(s), 40), "commit") }
+func (u UUID) Validate() error { return require(uuidPattern.MatchString(string(u)), "uuid") }
+func (t Tag) Validate() error {
+	_, ok := t.components()
+	return require(ok, "tag")
+}
 func (m FileMode) Validate() error { return require(modePattern.MatchString(string(m)), "mode") }
 func (i ID) Validate() error       { return require(i > 0 && i <= MaxInteger, "id") }
 
-func (t Tag) Compare(other Tag) int {
-	a, b := t.components(), other.components()
-	return cmp.Or(cmp.Compare(a[0], b[0]), cmp.Compare(a[1], b[1]), cmp.Compare(a[2], b[2]))
+func lowerHex(s string, length int) bool {
+	other := func(r rune) bool { return (r < '0' || r > '9') && (r < 'a' || r > 'f') }
+	return len(s) == length && !strings.ContainsFunc(s, other)
 }
 
-func (t Tag) components() [3]int {
-	invalidTag := [3]int{-1, -1, -1}
-	match := tagPattern.FindStringSubmatch(string(t))
-	if match == nil {
-		return invalidTag
+func (t Tag) Compare(other Tag) int {
+	a, aOK := t.components()
+	b, bOK := other.components()
+	if !aOK || !bOK {
+		return boolRank(aOK) - boolRank(bOK)
 	}
-	var out [3]int
+	return slices.Compare(a[:], b[:])
+}
+
+func boolRank(ok bool) int {
+	if ok {
+		return 1
+	}
+	return 0
+}
+
+func (t Tag) components() (out [3]int, ok bool) {
+	rest, ok := strings.CutPrefix(string(t), "v")
+	if !ok {
+		return out, false
+	}
 	for i := range out {
-		n, err := strconv.Atoi(match[i+1])
-		if err != nil {
-			return invalidTag
+		part := rest
+		if i < len(out)-1 {
+			if part, rest, ok = strings.Cut(rest, "."); !ok {
+				return out, false
+			}
+		}
+		n, err := strconv.Atoi(part)
+		if err != nil || n < 0 || n > 999 || strconv.Itoa(n) != part {
+			return out, false
 		}
 		out[i] = n
 	}
-	return out
+	return out, true
 }
 
 func NewTime(t time.Time) Time { return Time(t.UTC().Format(timeLayout)) }

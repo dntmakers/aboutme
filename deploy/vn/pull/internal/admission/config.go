@@ -3,6 +3,7 @@ package admission
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"danny.vn/aboutme/deploy/vn/pull/internal/delivery"
 	"danny.vn/aboutme/deploy/vn/pull/internal/protocol"
@@ -67,14 +68,16 @@ func (d Deps) repairing(ctx context.Context, s protocol.DeliveryState) error {
 	}
 	claimed := j.Phase == protocol.PhaseRecovering && j.Executor != nil && j.Cleanup == protocol.CleanupPending
 	repairs := j.Recovery != nil && j.Recovery.Action == protocol.ActionSettleRepaired
-	if !claimed || !repairs || !j.QuiesceIntent {
+	stopped := slices.Contains(j.FinishedSteps, protocol.StepQuiesce) && j.PendingStep == nil &&
+		!slices.Contains(j.FinishedSteps, protocol.StepRender) && !slices.Contains(j.FinishedSteps, protocol.StepStart)
+	if !claimed || !repairs || !stopped {
 		return refuse(protocol.CodePrecondition)
 	}
-	live, err := d.active(ctx, deployUnit)
+	unit, err := d.unit(ctx, deployUnit)
 	if err != nil {
 		return err
 	}
-	return refuseUnless(live, protocol.CodePrecondition)
+	return refuseUnless(unit.ActiveState == "active", protocol.CodePrecondition)
 }
 
 func (d Deps) finishConfig(ctx context.Context, c protocol.AdminCommand) (protocol.DeliveryState, error) {

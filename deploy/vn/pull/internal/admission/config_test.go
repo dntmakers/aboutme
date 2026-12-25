@@ -51,6 +51,8 @@ func (x *fixture) recoveringOwner() protocol.Journal {
 	j.QuiesceIntent, j.RenderIntent = true, true
 	j.Executor = &protocol.Executor{BootID: "0000000e-0000-4000-8000-00000000000e", InvocationID: "2", RecoveryAttempt: 1}
 	j.Cleanup = protocol.CleanupPending
+	j.FinishedSteps = []protocol.Step{protocol.StepQuiesce}
+	j.HighWater = &j.Request.Release
 	j.Recovery = &protocol.Recovery{Action: protocol.ActionSettleRepaired, EvidenceHash: digest("6"), ProposedInstalled: &proposed}
 	j.ProposedInstalled = &proposed
 	x.host.active[deploy] = true
@@ -87,7 +89,16 @@ func TestConfigBegin_RefusesARepairThatIsNotLive(t *testing.T) {
 			j.Recovery = &protocol.Recovery{Action: protocol.ActionRestorePrevious, EvidenceHash: digest("6")}
 		}},
 		{"unclaimed recovery", protocol.CodePrecondition, func(_ *fixture, j *protocol.Journal, _ *protocol.AdminCommand) { j.Cleanup = protocol.CleanupDone }},
-		{"consumers not stopped", protocol.CodePrecondition, func(_ *fixture, j *protocol.Journal, _ *protocol.AdminCommand) { j.QuiesceIntent = false }},
+		{"consumers not stopped", protocol.CodePrecondition, func(_ *fixture, j *protocol.Journal, _ *protocol.AdminCommand) { j.FinishedSteps = nil }},
+		{"step under way", protocol.CodePrecondition, func(_ *fixture, j *protocol.Journal, _ *protocol.AdminCommand) {
+			j.PendingStep = put(protocol.StepPrepare)
+		}},
+		{"units already rendered", protocol.CodePrecondition, func(_ *fixture, j *protocol.Journal, _ *protocol.AdminCommand) {
+			j.FinishedSteps = append(j.FinishedSteps, protocol.StepRender)
+		}},
+		{"unit in cleanup", protocol.CodePrecondition, func(x *fixture, _ *protocol.Journal, _ *protocol.AdminCommand) {
+			x.host.units[deploy] = protocol.QuiescenceUnit{ActiveState: "deactivating"}
+		}},
 		{"first execution", protocol.CodePrecondition, func(_ *fixture, j *protocol.Journal, _ *protocol.AdminCommand) {
 			j.Phase, j.Recovery = protocol.PhaseRendered, nil
 		}},

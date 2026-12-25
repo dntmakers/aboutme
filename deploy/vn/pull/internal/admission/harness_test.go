@@ -74,6 +74,7 @@ type fakeHost struct {
 	inputs     protocol.Baseline
 	marker     bool
 	active     map[string]bool
+	units      map[string]protocol.QuiescenceUnit
 	enabled    map[string]bool
 	failEnable map[string]bool
 	onMeasure  func()
@@ -92,8 +93,14 @@ func (h *fakeHost) Inputs(context.Context) (protocol.Baseline, error) { return h
 
 func (h *fakeHost) Marker(context.Context) (bool, error) { return h.marker, h.err }
 
-func (h *fakeHost) Active(_ context.Context, unit string) (bool, error) {
-	return h.active[unit], h.err
+func (h *fakeHost) Unit(_ context.Context, name string) (protocol.QuiescenceUnit, error) {
+	if unit, ok := h.units[name]; ok {
+		return unit, h.err
+	}
+	if h.active[name] {
+		return protocol.QuiescenceUnit{Unit: name, ActiveState: "active"}, h.err
+	}
+	return protocol.QuiescenceUnit{Unit: name, ActiveState: "inactive"}, h.err
 }
 
 func (h *fakeHost) SetEnabled(_ context.Context, unit string, enabled bool) error {
@@ -151,6 +158,7 @@ type fixture struct {
 	request  protocol.Request
 	random   io.Reader
 	seeded   []byte
+	first    string
 }
 
 func paths() state.Paths   { return state.DefaultPaths() }
@@ -206,7 +214,7 @@ func newFixture(t *testing.T) *fixture {
 				TrackedFloor: "v0.10.0", ClockSynced: true, Quiet: true, Consistent: true,
 			},
 			inputs: example[protocol.Baseline](t, "Baseline"),
-			active: map[string]bool{}, enabled: map[string]bool{}, failEnable: map[string]bool{}, trace: trace,
+			active: map[string]bool{}, units: map[string]protocol.QuiescenceUnit{}, enabled: map[string]bool{}, failEnable: map[string]bool{}, trace: trace,
 		},
 	}
 	x.request = x.sshRequest()
@@ -273,6 +281,7 @@ func (x *fixture) evidenceFor(r protocol.Request) admission.Evidence {
 		Release: r.Release, Images: r.Images, Observer: r.Observer, BundleHash: r.Coordinator.BundleHash,
 		SchemaFloor: &floor, MigrationManifest: r.Compatibility.MigrationManifest, MigrationHead: 28,
 		DocumentVersions: slices.Clone(r.Compatibility.SupportedDocumentVersions), OldestRead: x.now.Add(-30 * time.Second),
+		Publication: r.Publication, RollbackEvidence: r.Compatibility.RollbackEvidenceHash,
 	}
 }
 

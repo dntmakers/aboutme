@@ -76,6 +76,7 @@ Journal = {
   migration_intent:boolean, startup_intent:boolean, activation_intent:boolean,
   schema_before:string?, migration:MigrationRun?,
   backup_label:string?, proofs:H[], recovery:Recovery?, proposed_installed:Installed?,
+  high_water:Release?, finished_steps:Step[],
   cleanup:"pending"|"running"|"done"|"unknown", maintenance_failed:boolean,
   created_at:T, updated_at:T
 }
@@ -115,7 +116,10 @@ different value, the [fence token](implementation-interfaces.md#names).
 attempts never change it. `migration` names the latest dispatch; it is written
 before the unit starts, with `recovery_attempt` 0 for the deployment itself. One
 attempt dispatches at most once. `Recovery.migrate` records that the operator
-asked for a migration. `RecoveryRecord` is the private record behind
+asked for a migration. `high_water` is the highest release that dispatched a
+migration or may have started in this operation; it never decreases.
+`finished_steps` lists the steps that the current executor finished, and a new
+executor starts with none. `RecoveryRecord` is the private record behind
 `evidence_hash`, which hashes its canonical bytes; `recovery_action` equals
 `Recovery.action`, and shared fields must agree.
 

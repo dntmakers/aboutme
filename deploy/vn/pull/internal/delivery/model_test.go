@@ -2,6 +2,9 @@ package delivery_test
 
 import (
 	"fmt"
+	"slices"
+	"strconv"
+	"strings"
 	"testing"
 
 	"danny.vn/aboutme/deploy/vn/pull/internal/delivery"
@@ -9,9 +12,10 @@ import (
 )
 
 type truth struct {
-	schemaMoved bool
-	newerRan    bool
-	dispatched  map[uint64]bool
+	moved, ran     protocol.Tag
+	units, serving protocol.Tag
+	edge           bool
+	dispatched     map[uint64]bool
 }
 
 type world struct {
@@ -29,7 +33,29 @@ type host struct {
 	tb            testing.TB
 	f             fixture
 	sameDocuments bool
-	raises        bool
+}
+
+func untouched(j journal) truth {
+	tag := j.Previous.Release.Tag
+	return truth{units: tag, serving: tag, edge: true}
+}
+
+func wanted(j journal) protocol.Installed {
+	if j.Recovery != nil && j.Recovery.ProposedInstalled != nil {
+		return *j.Recovery.ProposedInstalled
+	}
+	return j.Previous
+}
+
+func (h host) wantedTag(j journal) protocol.Tag {
+	if j.Recovery == nil {
+		return j.Request.Release.Tag
+	}
+	return wanted(j).Release.Tag
+}
+
+func highest(tags ...protocol.Tag) protocol.Tag {
+	return slices.MaxFunc(tags, protocol.Tag.Compare)
 }
 
 func (h host) edges(w world) []edge {
@@ -55,8 +81,10 @@ func (h host) edges(w world) []edge {
 		return out
 	case completed && j.Phase != protocol.PhaseCommitted:
 		repaired, err := delivery.Settle(j, protocol.Outcome(w.s.Completion.Outcome))
-		journalled("settle", repaired, err)
-		return out
+		if err != nil {
+			h.tb.Fatalf("exit: a completed operation could not settle: %v", err)
+		}
+		journalled("settle", repaired, nil)
 	case completed:
 		if released, err := delivery.Release(w.s, j.Binding); err == nil && j.Cleanup == protocol.CleanupDone {
 			next := w
@@ -66,18 +94,30 @@ func (h host) edges(w world) []edge {
 	default:
 		h.claimEdges(w, journalled)
 		h.operatorEdges(w, journalled)
-		h.executorEdges(w, add, journalled)
+		h.executorEdges(w, add)
 	}
+	h.cleanupEdges(w, completed, add)
+	return out
+}
+
+func (h host) cleanupEdges(w world, completed bool, add func(string, world)) {
 	for _, next := range protocol.Cleanups()[1:] {
 		for _, broken := range []bool{false, true} {
 			if completed && broken {
 				continue
 			}
-			cleaned, err := delivery.Cleanup(j, next, broken)
-			journalled(fmt.Sprintf("cleanup %s %t", next, broken), cleaned, err)
+			cleaned, err := delivery.Cleanup(*w.j, next, w.s.Completion, broken)
+			if err != nil {
+				continue
+			}
+			after := w
+			after.j = &cleaned
+			if next == protocol.CleanupDone && !completed && cleaned.QuiesceIntent {
+				after.truth.serving, after.truth.edge = "", false
+			}
+			add(fmt.Sprintf("cleanup %s %t", next, broken), after)
 		}
 	}
-	return out
 }
 
 func (h host) claimEdges(w world, journalled func(string, journal, error)) {
@@ -103,35 +143,69 @@ func attemptOf(j journal) uint64 {
 	return j.Executor.RecoveryAttempt
 }
 
+func (h host) checks(w world) delivery.PreviousChecks {
+	return delivery.PreviousChecks{SchemaUnchanged: w.truth.moved == "", SameDocuments: h.sameDocuments}
+}
+
+type repair struct {
+	name   string
+	must   bool
+	record protocol.Recovery
+}
+
+func (h host) repairs(w world) []repair {
+	j := *w.j
+	planned := h.newer(w, false)
+	planned.ProposedInstalled = ptr(with(*planned.ProposedInstalled, func(i *protocol.Installed) {
+		i.ConfigRevision = w.s.Expectation.Installed.ConfigRevision + 1
+		i.AppliedConfigRevision = i.ConfigRevision
+	}))
+	out := []repair{
+		{"newer", true, h.newer(w, false)},
+		{"newer with a migration", true, h.newer(w, true)},
+		{"newer with a new configuration", true, planned},
+		{"previous", h.returnable(w), h.proposal(w, j.Previous)},
+	}
+	last := j.Request.Release.Tag
+	if j.ProposedInstalled != nil {
+		last = highest(last, j.ProposedInstalled.Release.Tag)
+	}
+	if between := nextTag(h.tb, j.Previous.Release.Tag); between.Compare(last) < 0 {
+		i := h.f.target(j.Request)
+		i.Release.Tag, i.Release.SourceCommit = between, newCommit
+		out = append(out, repair{"between", false, h.proposal(w, i)})
+	}
+	if j.Request.Mode == protocol.ModeDeploy {
+		again := h.proposal(w, h.f.target(j.Request))
+		again.Migrate = true
+		out = append(out, repair{"target", false, again})
+	}
+	return out
+}
+
 func (h host) operatorEdges(w world, journalled func(string, journal, error)) {
+	revision := w.s.Expectation.Revision
 	for _, action := range delivery.AllowedActions(w.s, *w.j) {
 		if action != protocol.ActionSettleRepaired {
-			next, err := delivery.Recover(*w.j, plain(action), delivery.PreviousChecks{})
+			next, err := delivery.Recover(w.s, *w.j, revision, plain(action), delivery.PreviousChecks{})
 			if err != nil {
 				h.tb.Fatalf("allowed_actions: %s was offered and refused", action)
 			}
 			journalled("recover "+string(action), next, nil)
 			continue
 		}
-		for _, migrate := range []bool{false, true} {
-			next, err := delivery.Recover(*w.j, h.newer(w, migrate), delivery.PreviousChecks{})
-			if err != nil {
-				h.tb.Fatal("allowed_actions: a repair with a newer release was refused")
+		for _, r := range h.repairs(w) {
+			next, err := delivery.Recover(w.s, *w.j, revision, r.record, h.checks(w))
+			if err != nil && r.must {
+				h.tb.Fatalf("exit: a repair with the %s release was refused from %s", r.name, describe(w))
 			}
-			journalled(fmt.Sprintf("recover newer %t", migrate), next, nil)
+			journalled("recover "+r.name, next, err)
 		}
-		next, err := delivery.Recover(*w.j, h.previous(w), delivery.PreviousChecks{
-			SchemaUnchanged: !w.truth.schemaMoved, SameDocuments: h.sameDocuments,
-		})
-		if err != nil && h.returnable(w) {
-			h.tb.Fatal("offline_exit: the previous release was refused although its checks pass")
-		}
-		journalled("recover previous", next, err)
 	}
 }
 
 func (h host) returnable(w world) bool {
-	schema := w.j.Migration == nil || !w.truth.schemaMoved
+	schema := w.j.Migration == nil || w.truth.moved == ""
 	documents := !w.j.StartupIntent || h.sameDocuments
 	floor := w.j.Previous.Release.Tag.Compare(w.s.Expectation.Installed.MinimumTag) >= 0
 	return schema && documents && floor
@@ -148,20 +222,16 @@ func (h host) proposal(w world, i protocol.Installed) protocol.Recovery {
 	return protocol.Recovery{Action: protocol.ActionSettleRepaired, EvidenceHash: proofHash(90), ProposedInstalled: &i}
 }
 
-func (h host) previous(w world) protocol.Recovery { return h.proposal(w, w.j.Previous) }
-
 func (h host) newer(w world, migrate bool) protocol.Recovery {
 	i := h.f.target(w.j.Request)
-	for _, known := range []protocol.Tag{w.j.Previous.Release.Tag, w.s.Expectation.Installed.MinimumTag} {
-		if known.Compare(i.Release.Tag) > 0 {
-			i.Release.Tag = known
-		}
+	known := []protocol.Tag{i.Release.Tag, w.j.Previous.Release.Tag, w.s.Expectation.Installed.MinimumTag}
+	if w.j.ProposedInstalled != nil {
+		known = append(known, w.j.ProposedInstalled.Release.Tag)
 	}
-	if last := w.j.ProposedInstalled; last != nil && last.Release.Tag.Compare(i.Release.Tag) > 0 {
-		i.Release.Tag = last.Release.Tag
+	if w.j.HighWater != nil {
+		known = append(known, w.j.HighWater.Tag)
 	}
-	i.Release.Tag = nextTag(h.tb, i.Release.Tag)
-	i.Release.SourceCommit = newCommit
+	i.Release.Tag, i.Release.SourceCommit = nextTag(h.tb, highest(known...)), newCommit
 	r := h.proposal(w, i)
 	r.Migrate = migrate
 	return r
@@ -169,26 +239,55 @@ func (h host) newer(w world, migrate bool) protocol.Recovery {
 
 func nextTag(tb testing.TB, tag protocol.Tag) protocol.Tag {
 	tb.Helper()
-	var major, minor, patch int
-	if _, err := fmt.Sscanf(string(tag), "v%d.%d.%d", &major, &minor, &patch); err != nil {
+	dot := strings.LastIndexByte(string(tag), '.')
+	patch, err := strconv.Atoi(string(tag[dot+1:]))
+	if err != nil {
 		tb.Fatal(err)
 	}
-	if patch++; patch > 999 {
-		minor, patch = minor+1, 0
+	if patch < 999 {
+		return tag[:dot+1] + protocol.Tag(strconv.Itoa(patch+1))
 	}
-	return protocol.Tag(fmt.Sprintf("v%d.%d.%d", major, minor, patch))
+	middle := strings.IndexByte(string(tag), '.')
+	minor, err := strconv.Atoi(string(tag[middle+1 : dot]))
+	if err != nil {
+		tb.Fatal(err)
+	}
+	return tag[:middle+1] + protocol.Tag(strconv.Itoa(minor+1)) + ".0"
 }
 
-func returning(j journal) bool {
-	return j.Recovery != nil && (j.Recovery.ProposedInstalled == nil ||
-		j.Recovery.ProposedInstalled.Release == j.Previous.Release)
-}
-
-func (h host) executorEdges(w world, add func(string, world), journalled func(string, journal, error)) {
+func (h host) executorEdges(w world, add func(string, world)) {
 	j := *w.j
-	for _, step := range protocol.Steps() {
-		h.beginEdges(w, step, add)
+	if w.s.ConfigChange == nil {
+		for _, step := range protocol.Steps() {
+			h.beginEdges(w, step, add)
+		}
+		h.finishEdges(w, add)
 	}
+	for _, outcome := range protocol.Outcomes() {
+		next, err := delivery.Settle(j, outcome)
+		if err == nil && next.Phase != protocol.PhaseCommitted {
+			after := w
+			after.j = &next
+			add("record "+string(outcome), after)
+		}
+	}
+	for _, broken := range []bool{false, true} {
+		next, err := delivery.Cleanup(j, protocol.CleanupPending, w.s.Completion, broken)
+		if err != nil {
+			continue
+		}
+		after := w
+		after.j = &next
+		if j.PendingStep != nil {
+			after.truth.serving, after.truth.edge = "", false
+		}
+		add(fmt.Sprintf("maintenance failed %t", broken), after)
+	}
+	h.stateEdges(w, add)
+}
+
+func (h host) finishEdges(w world, add func(string, world)) {
+	j := *w.j
 	if j.PendingStep != nil && *j.PendingStep == protocol.StepBackup {
 		j.BackupLabel = ptr("20261220-010000F")
 	}
@@ -196,30 +295,49 @@ func (h host) executorEdges(w world, add func(string, world), journalled func(st
 	for _, phase := range protocol.Phases() {
 		for _, proof := range []*protocol.Hash{nil, &fresh} {
 			next, err := delivery.Finish(j, phase, proof)
-			journalled("finish "+string(phase), next, err)
+			if err != nil {
+				continue
+			}
+			after := w
+			after.j = &next
+			if j.PendingStep != nil {
+				after.truth = h.finishEffect(w, *j.PendingStep)
+			}
+			add("finish "+string(phase), after)
 		}
 	}
-	for _, outcome := range protocol.Outcomes() {
-		next, err := delivery.Settle(*w.j, outcome)
-		if err == nil && next.Phase == protocol.PhaseCommitted {
-			continue
+}
+
+func (h host) finishEffect(w world, step protocol.Step) truth {
+	t := w.truth
+	target := h.wantedTag(*w.j)
+	switch step {
+	case protocol.StepQuiesce:
+		t.serving, t.edge = "", false
+	case protocol.StepRender:
+		t.units = target
+	case protocol.StepStart:
+		if t.units != target {
+			h.tb.Fatalf("installed: started %s while the units name %q, from %s", target, t.units, describe(w))
 		}
-		journalled("record "+string(outcome), next, err)
+		t.serving = target
+	case protocol.StepSwitchEdge:
+		if t.serving != target {
+			h.tb.Fatalf("installed: the edge opened before %s ran, from %s", target, describe(w))
+		}
+		t.edge = true
 	}
-	for _, broken := range []bool{false, true} {
-		next, err := delivery.Cleanup(*w.j, protocol.CleanupPending, broken)
-		journalled(fmt.Sprintf("maintenance failed %t", broken), next, err)
-	}
-	h.stateEdges(w, add)
+	return t
 }
 
 func (h host) beginEdges(w world, step protocol.Step, add func(string, world)) {
 	j := *w.j
 	var run *protocol.MigrationRun
+	target := h.wantedTag(j)
 	if step == protocol.StepMigrate && j.Executor != nil {
 		source := j.Request.Release.SourceCommit
-		if j.Recovery != nil && j.Recovery.ProposedInstalled != nil {
-			source = j.Recovery.ProposedInstalled.Release.SourceCommit
+		if j.Recovery != nil {
+			source = wanted(j).Release.SourceCommit
 		}
 		run = dispatch(j.Executor.RecoveryAttempt, source)
 		if j.SchemaBefore == nil {
@@ -233,7 +351,13 @@ func (h host) beginEdges(w world, step protocol.Step, add func(string, world)) {
 	next := w
 	next.j = &begun
 	name := "begin " + string(step)
+	if slices.Contains([]protocol.Step{protocol.StepHostApply, protocol.StepRender, protocol.StepMigrate, protocol.StepStart}, step) && w.truth.serving != "" {
+		h.tb.Fatalf("stopped_first: %s began while %s could serve, from %s", step, w.truth.serving, describe(w))
+	}
 	switch step {
+	case protocol.StepRender:
+		next.truth.units = ""
+		add(name, next)
 	case protocol.StepMigrate:
 		h.checkDispatch(w, begun)
 		next.truth.dispatched = map[uint64]bool{run.RecoveryAttempt: true}
@@ -241,21 +365,27 @@ func (h host) beginEdges(w world, step protocol.Step, add func(string, world)) {
 			next.truth.dispatched[attempt] = true
 		}
 		add(name+" before its effect", next)
-		if h.raises {
-			next.s = h.raise(next.s, w.s.Expectation.Installed.MinimumTag, begun.Request.Release.Tag)
-			add(name+" after the floor", next)
+		raised := next
+		raised.s = h.raise(next.s, target)
+		add(name+" after the floor", raised)
+		moved := target
+		if w.truth.moved != "" {
+			moved = highest(w.truth.moved, target)
 		}
-		next.truth.schemaMoved = true
+		next.truth.moved, raised.truth.moved = moved, moved
 		add(name+" with its effect", next)
+		add(name+" after the floor with its effect", raised)
 	case protocol.StepActivate:
 		add(name+" before its effect", next)
-		next.s = h.raise(next.s, w.s.Expectation.Installed.MinimumTag, begun.Request.Release.Tag)
+		next.s = h.raise(next.s, target)
 		add(name+" with its effect", next)
 	case protocol.StepStart:
-		if returning(begun) {
-			h.checkReturn(w, "start")
-		} else {
-			next.truth.newerRan = true
+		h.checkRun(w, target, "start")
+		if target != j.Previous.Release.Tag {
+			next.truth.ran = target
+			if w.truth.ran != "" {
+				next.truth.ran = highest(w.truth.ran, target)
+			}
 			if !begun.StartupIntent {
 				h.tb.Fatal("intent_before_effect: another release starts without its intent")
 			}
@@ -272,41 +402,49 @@ func (h host) checkDispatch(w world, begun journal) {
 		h.tb.Fatal("one_dispatch: an attempt dispatched its migration twice")
 	case !begun.MigrationIntent || begun.Migration == nil || begun.SchemaBefore == nil:
 		h.tb.Fatal("intent_before_effect: a migration was dispatched without its record")
-	case !begun.QuiesceIntent || w.s.Completion != nil && w.s.Completion.Binding == begun.Binding:
-		h.tb.Fatal("intent_before_effect: a migration was dispatched beside a serving release")
+	case w.truth.units != h.wantedTag(begun):
+		h.tb.Fatal("installed: a migration ran before its release was rendered")
 	case begun.Recovery != nil && !begun.Recovery.Migrate:
 		h.tb.Fatal("one_dispatch: a recovery migrated without the operator's choice")
 	}
 }
 
-func (h host) checkReturn(w world, during string) {
-	if w.truth.schemaMoved || w.truth.newerRan && !h.sameDocuments {
-		h.tb.Fatalf("safe_return: %s of the previous release after its schema or documents changed", during)
+func (h host) checkRun(w world, tag protocol.Tag, during string) {
+	if w.truth.moved != "" && tag.Compare(w.truth.moved) < 0 {
+		h.tb.Fatalf("safe_release: %s of %s after %s moved the schema, from %s", during, tag, w.truth.moved, describe(w))
+	}
+	if w.truth.ran != "" && tag.Compare(w.truth.ran) < 0 && !h.sameDocuments {
+		h.tb.Fatalf("safe_release: %s of %s after %s wrote documents, from %s", during, tag, w.truth.ran, describe(w))
 	}
 }
 
-func (h host) raise(s state, from, to protocol.Tag) state {
-	if to.Compare(from) > 0 {
+func (h host) raise(s state, to protocol.Tag) state {
+	if to.Compare(s.Expectation.Installed.MinimumTag) > 0 {
 		s.Expectation.Installed.MinimumTag = to
 		s.Expectation.Revision++
 	}
 	return s
 }
 
+func repairable(j journal) bool {
+	return j.Phase == protocol.PhaseRecovering && j.Recovery.Action == protocol.ActionSettleRepaired &&
+		j.Executor != nil && j.Cleanup == protocol.CleanupPending && j.PendingStep == nil &&
+		slices.Contains(j.FinishedSteps, protocol.StepQuiesce) &&
+		!slices.Contains(j.FinishedSteps, protocol.StepRender) && !slices.Contains(j.FinishedSteps, protocol.StepStart)
+}
+
 func (h host) stateEdges(w world, add func(string, world)) {
 	j := *w.j
 	revision := w.s.Expectation.Revision
 	next := w
-	repairing := j.Phase == protocol.PhaseRecovering && j.Recovery.Action == protocol.ActionSettleRepaired &&
-		j.Executor != nil && j.Cleanup == protocol.CleanupPending
-	if repairing && j.QuiesceIntent && j.PendingStep == nil {
+	if repairable(j) {
 		config := change(w.s.Expectation.Installed.ConfigRevision, w.s.Owner)
 		if begun, err := delivery.BeginConfig(w.s, epoch, revision, *config); err == nil {
 			next.s = begun
 			add("begin config", next)
 		}
 	}
-	if repairing && w.s.ConfigChange != nil {
+	if w.s.ConfigChange != nil {
 		finished, err := delivery.FinishConfig(w.s, epoch, revision, delivery.FinishedConfig{
 			ChangeID: w.s.ConfigChange.ChangeID, Recovery: &j.Binding, BundleHash: w.s.Expectation.Installed.BundleHash,
 		})
@@ -316,19 +454,20 @@ func (h host) stateEdges(w world, add func(string, world)) {
 		next.s = finished
 		add("finish config", next)
 	}
-	if j.Phase != protocol.PhaseReadyToCommit {
-		return
-	}
-	committed, err := delivery.Commit(w.s, h.measured(w))
-	if err != nil {
-		if w.s.ConfigChange == nil {
-			h.tb.Fatalf("exit: a ready journal could not commit: %v", err)
-		}
+	if j.Phase != protocol.PhaseReadyToCommit || j.Cleanup != protocol.CleanupPending {
 		return
 	}
 	h.checkCommit(w)
-	next.s = committed
-	add("commit", next)
+	planned := j.Recovery != nil && j.Recovery.ProposedInstalled != nil &&
+		j.Recovery.ProposedInstalled.ConfigRevision != w.s.Expectation.Installed.ConfigRevision
+	committed, err := delivery.Commit(w.s, j, h.measured(w))
+	if (err == nil) == (planned || w.s.ConfigChange != nil) {
+		h.tb.Fatalf("proved_commit: Commit = %v from %s", err, describe(w))
+	}
+	if err == nil {
+		next.s = committed
+		add("commit", next)
+	}
 }
 
 func (h host) measured(w world) protocol.Completion {
@@ -354,6 +493,7 @@ func (h host) measured(w world) protocol.Completion {
 func (h host) checkCommit(w world) {
 	j := *w.j
 	aborted := j.Recovery != nil && j.Recovery.Action == protocol.ActionAbortUnchanged
+	target := h.wantedTag(j)
 	want := 6
 	switch {
 	case j.Recovery == nil && j.Request.Mode == protocol.ModeActivate:
@@ -364,78 +504,12 @@ func (h host) checkCommit(w world) {
 	switch {
 	case !aborted && len(j.Proofs) != want:
 		h.tb.Fatalf("proved_commit: %d proofs before the commit, want %d", len(j.Proofs), want)
-	case aborted && (j.QuiesceIntent || j.ActivationIntent):
-		h.tb.Fatal("proved_commit: a changed host was settled as unchanged")
-	case j.PendingStep != nil || j.Executor == nil || j.Cleanup != protocol.CleanupPending:
-		h.tb.Fatal("proved_commit: a commit without a live executor or with a pending step")
-	case w.s.ConfigChange != nil:
-		h.tb.Fatal("barrier: a commit passed an open configuration change")
+	case w.truth.units != target || w.truth.serving != target || !w.truth.edge:
+		h.tb.Fatalf("installed: a commit of %s while %+v, from %s", target, w.truth, describe(w))
+	case j.Recovery != nil && j.Recovery.Migrate && !w.truth.dispatched[attemptOf(j)]:
+		h.tb.Fatal("installed: a repair committed without the migration that was asked for")
 	}
-	if returning(j) {
-		h.checkReturn(w, "commit")
+	if !aborted {
+		h.checkRun(w, target, "commit")
 	}
-}
-
-type intent struct {
-	name string
-	of   func(journal) bool
-}
-
-func intents() []intent {
-	return []intent{
-		{"quiesce", func(j journal) bool { return j.QuiesceIntent }},
-		{"host write", func(j journal) bool { return j.HostWriteIntent }},
-		{"render", func(j journal) bool { return j.RenderIntent }},
-		{"migration", func(j journal) bool { return j.MigrationIntent }},
-		{"startup", func(j journal) bool { return j.StartupIntent }},
-		{"activation", func(j journal) bool { return j.ActivationIntent }},
-	}
-}
-
-func broken(before, after world) string {
-	was, is := before.s.Expectation, after.s.Expectation
-	switch {
-	case is.Revision < was.Revision, is.Generation < was.Generation, is.Generation > was.Generation+1:
-		return "monotonic: a revision or generation went back or skipped"
-	case is.Installed.ConfigRevision < was.Installed.ConfigRevision, is.Installed.ConfigRevision > was.Installed.ConfigRevision+1:
-		return "monotonic: a configuration revision went back or skipped"
-	case is.Installed.AppliedConfigRevision > is.Installed.ConfigRevision:
-		return "configuration: an unknown configuration is marked applied"
-	case is.Installed != was.Installed && is.Revision == was.Revision:
-		return "monotonic: the installed snapshot changed without a revision"
-	case before.s.Owner != nil && after.s.Owner == nil && (before.s.Completion == nil || before.s.Completion.Binding != *before.s.Owner):
-		return "retained_owner: ownership ended without a completion"
-	case before.s.Owner != nil && after.s.Owner != nil && *before.s.Owner != *after.s.Owner:
-		return "retained_owner: one owner replaced another"
-	case before.s.ConfigChange != nil && after.s.Owner != nil && before.s.Owner == nil:
-		return "barrier: an admission passed an open configuration change"
-	case after.s.ConfigChange != nil && !is.Paused:
-		return "barrier: polling resumed beside an open configuration change"
-	case before.j == nil || after.j == nil || before.j.Binding != after.j.Binding:
-		return ""
-	}
-	return brokenJournal(*before.j, *after.j)
-}
-
-func brokenJournal(was, is journal) string {
-	for _, i := range intents() {
-		if i.of(was) && !i.of(is) {
-			return "sticky_intents: " + i.name + " was cleared"
-		}
-	}
-	switch {
-	case was.Previous.Release != is.Previous.Release || was.Request.Nonce != is.Request.Nonce || was.CreatedAt != is.CreatedAt:
-		return "identity: the operation changed"
-	case was.SchemaBefore != nil && *was.SchemaBefore != *is.SchemaBefore:
-		return "identity: the prior schema changed"
-	case attemptOf(is) < attemptOf(was) || attemptOf(is) > attemptOf(was)+1:
-		return "single_start: an attempt went back or skipped"
-	case was.Phase == protocol.PhaseCommitted && is.Phase != protocol.PhaseCommitted && is.Phase != protocol.PhaseComplete:
-		return "committed: a committed operation changed its result"
-	case is.Phase == protocol.PhaseFailed && is.Outcome == protocol.OutcomeInProgress:
-		return "outcome: a failure has no outcome"
-	case is.PendingStep != nil && len(is.Proofs) > 6:
-		return "proved_commit: too many proofs"
-	}
-	return ""
 }

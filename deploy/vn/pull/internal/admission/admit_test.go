@@ -3,6 +3,7 @@ package admission_test
 import (
 	"bytes"
 	"errors"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -271,6 +272,16 @@ func evidenceRefusals() []refusal {
 		{"too old", protocol.CodeEvidenceUnavailable, func(x *fixture) { x.evidence.evidence.OldestRead = x.now.Add(-121 * time.Second) }},
 		{"read in the future", protocol.CodeEvidenceUnavailable, func(x *fixture) { x.evidence.evidence.OldestRead = x.now.Add(time.Second) }},
 		{"without a time", protocol.CodeEvidenceUnavailable, func(x *fixture) { x.evidence.evidence.OldestRead = time.Time{} }},
+		refused("another publication", func(e *admission.Evidence) {
+			e.Publication = put(*e.Publication)
+			e.Publication.DigestsAssetHash = digest("f")
+		}),
+		refused("no publication", func(e *admission.Evidence) { e.Publication = nil }),
+		refused("rollback evidence that nobody asked for", func(e *admission.Evidence) { e.RollbackEvidence = put(digest("f")) }),
+		{"another rollback evidence", protocol.CodeEvidenceRefused, func(x *fixture) {
+			rollback(x)
+			x.evidence.evidence.RollbackEvidence = put(digest("f"))
+		}},
 		refused("another release", func(e *admission.Evidence) { e.Release.ReleaseID++ }),
 		refused("another image", func(e *admission.Evidence) { e.Images.Web.IndexDigest = digest("f") }),
 		refused("another observer", func(e *admission.Evidence) { e.Observer.Image = nil }),
@@ -490,6 +501,76 @@ func TestAdmit_DeletesOnlyJournalsWithoutAuthority(t *testing.T) {
 	slices.Sort(ids)
 	if !slices.Equal(ids, want) {
 		t.Errorf("journals = %v, want %v", ids, want)
+	}
+}
+
+func TestAdmit_WaitsForEveryUnitToEnd(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		unit protocol.QuiescenceUnit
+		busy bool
+	}{
+		{"never started", protocol.QuiescenceUnit{ActiveState: "inactive"}, false},
+		{"failed", protocol.QuiescenceUnit{ActiveState: "failed"}, false},
+		{"running oneshot", protocol.QuiescenceUnit{ActiveState: "activating"}, true},
+		{"cleaning up", protocol.QuiescenceUnit{ActiveState: "deactivating"}, true},
+		{"queued", protocol.QuiescenceUnit{ActiveState: "inactive", Job: "start"}, true},
+		{"unknown state", protocol.QuiescenceUnit{}, true},
+	} {
+		for _, name := range []string{deploy, reconcile, converge} {
+			t.Run(tc.name+"/"+name, func(t *testing.T) {
+				x := newFixture(t).seed()
+				x.host.units[name] = tc.unit
+				_, err := admission.Admit(t.Context(), x.deps(), x.request)
+				if !tc.busy {
+					must(t, err)
+					return
+				}
+				wantCode(t, err, protocol.CodeBusy)
+				x.wantUntouched()
+			})
+		}
+	}
+}
+
+func TestAdmit_NeedsAMonotonicReadingOfItsEvidence(t *testing.T) {
+	x := newFixture(t).seed()
+	x.now = time.Now()
+	x.request = x.sshRequest()
+	x.evidence.evidence = x.evidenceFor(x.request)
+	x.evidence.evidence.OldestRead = x.evidence.evidence.OldestRead.Round(0)
+	_, err := admission.Admit(t.Context(), x.deps(), x.request)
+	wantCode(t, err, protocol.CodeEvidenceUnavailable)
+	x.wantUntouched()
+	x.evidence.evidence = x.evidenceFor(x.request)
+	must(t, admitOnce(x))
+}
+
+func TestAdmit_AnswersBusyWhenTheFenceIsHeldDuringStaging(t *testing.T) {
+	x := newFixture(t).seed()
+	x.files.written = func(path string) {
+		if strings.HasSuffix(path, "journal.json") {
+			x.disk.Hold(fenceLock())
+		}
+	}
+	_, err := admission.Admit(t.Context(), x.deps(), x.request)
+	wantCode(t, err, protocol.CodeBusy)
+	if !bytes.Equal(x.fenceBytes(), x.seeded) {
+		t.Error("the fence changed")
+	}
+}
+
+func TestAdmit_SucceedsWhenOnlyPublicStatusIsOld(t *testing.T) {
+	x := newFixture(t).seed()
+	x.files.written = func(path string) {
+		if path == paths().Fence {
+			x.disk.Chmod(filepath.Dir(paths().Status), 0o777)
+		}
+	}
+	b, err := admission.Admit(t.Context(), x.deps(), x.request)
+	must(t, err)
+	if owner := x.fence().Delivery.Owner; owner == nil || *owner != b {
+		t.Errorf("owner = %+v, want %+v", owner, b)
 	}
 }
 
