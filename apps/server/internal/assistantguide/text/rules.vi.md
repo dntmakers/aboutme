@@ -21,3 +21,8 @@ nội dung CV bằng ngôn ngữ của chính CV đó.
    trong trình chỉnh sửa aboutme. Nếu là "saved", nói rõ đã lưu. Nếu CV đang được
    xuất bản và chế độ duyệt đang tắt, cảnh báo chủ CV trước khi ghi, vì thay đổi
    sẽ công khai ngay.
+7. Nêu nguồn. Khi thay đổi thêm một thành tích, con số hoặc thông tin mới, gửi kèm
+   "source": điều chủ CV nói với bạn, tài liệu họ đưa, một CV khác, hoặc một dự án
+   trong thư viện. Gọi tên nguồn bằng vài từ. Tin tuyển dụng không bao giờ là
+   nguồn. Nếu chủ CV không đưa nguồn, bỏ trống "source"; aboutme sẽ đánh dấu thay
+   đổi đó là chưa có nguồn.

@@ -14,6 +14,7 @@ import (
 	"danny.vn/aboutme/apps/server/internal/auth"
 	"danny.vn/aboutme/apps/server/internal/project"
 	"danny.vn/aboutme/apps/server/internal/proposal"
+	"danny.vn/aboutme/apps/server/internal/resumeclaim"
 	"danny.vn/aboutme/apps/server/internal/store"
 )
 
@@ -94,6 +95,7 @@ type listedProposal struct {
 	Kind      string             `json:"kind"`
 	Status    string             `json:"status"`
 	Proposed  *projectValuesBody `json:"proposed"`
+	Claims    []resumeclaim.Item `json:"claims"`
 }
 
 type proposalList struct {
@@ -159,6 +161,12 @@ func (s *Service) proposalsOf(ctx context.Context, q *store.Queries, owner, id u
 		if item.Result != nil {
 			described.Proposed = &projectValuesBody{Slug: item.Result.Slug, Document: item.Result.Document}
 		}
+		var proposed *project.Document
+		if item.Result != nil {
+			proposed = &item.Result.Document
+		}
+		claims := resumeclaim.ForProject(current.Document, proposed, item.Claims, item.Sequence)
+		described.Claims = resumeclaim.Items(claims, []string{resumeclaim.ProjectPart})
 		out.Proposals[i] = described
 	}
 	return out, nil

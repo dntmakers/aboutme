@@ -13,6 +13,7 @@ import (
 	"danny.vn/aboutme/apps/server/internal/proposal"
 	"danny.vn/aboutme/apps/server/internal/resume"
 	"danny.vn/aboutme/apps/server/internal/resume/docmigrate"
+	"danny.vn/aboutme/apps/server/internal/resumeclaim"
 	"danny.vn/aboutme/apps/server/internal/store"
 )
 
@@ -28,6 +29,8 @@ type proposedResumeJSON struct {
 	Outcome string         `json:"outcome"`
 	Resume  resumeJSON     `json:"resume"`
 	View    resumeViewJSON `json:"view"`
+
+	UnsourcedClaims []resumeclaim.Item `json:"unsourced_claims,omitempty"`
 }
 
 func (p proposingMutation) run(q *store.Queries) (resume.StoredResponse, error) {
@@ -70,13 +73,18 @@ func (p proposingMutation) run(q *store.Queries) (resume.StoredResponse, error) 
 	if err != nil {
 		return resume.StoredResponse{}, err
 	}
+	claims, encoded, err := p.claims(q, mutation, current, pending, stored, next, merged)
+	if err != nil {
+		return resume.StoredResponse{}, err
+	}
 	saved, err := proposal.SaveTx(p.ctx, q, proposal.SaveInput{
 		UserID: mutation.UserID, GrantID: grantID, ResumeID: current.ID, Current: pending, Merged: merged, Now: now,
+		Claims: encoded, ExtraBytes: len(encoded),
 	})
 	if err != nil {
 		return resume.StoredResponse{}, err
 	}
-	return s.proposedResponse(current, stored, changesOf(saved), mutation.WireVersion)
+	return s.proposedResponse(current, stored, changesOf(saved), resumeclaim.Unsourced(merged.Changes, claims), mutation.WireVersion)
 }
 
 func (p proposingMutation) resultOn(q *store.Queries, mutation mutationContext, current resume.Resume,
@@ -113,7 +121,9 @@ func refreshedEntries(prepared preparedInput) []string {
 	return nil
 }
 
-func (s *Service) proposedResponse(current resume.Resume, stored proposal.Snapshot, changes []proposal.Change, version int32) (resume.StoredResponse, error) {
+func (s *Service) proposedResponse(current resume.Resume, stored proposal.Snapshot, changes []proposal.Change,
+	unsourced []resumeclaim.Item, version int32,
+) (resume.StoredResponse, error) {
 	data, err := s.makeResumeData(current, current.Doc, version)
 	if err != nil {
 		return resume.StoredResponse{}, err
@@ -124,7 +134,7 @@ func (s *Service) proposedResponse(current resume.Resume, stored proposal.Snapsh
 	}
 	body, err := json.Marshal(struct {
 		Data proposedResumeJSON `json:"data"`
-	}{Data: proposedResumeJSON{Outcome: "proposed", Resume: data, View: view}})
+	}{Data: proposedResumeJSON{Outcome: "proposed", Resume: data, View: view, UnsourcedClaims: unsourced}})
 	if err != nil {
 		return resume.StoredResponse{}, err
 	}

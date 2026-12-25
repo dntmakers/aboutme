@@ -243,7 +243,7 @@ func (s *Service) exportAttachment(ctx context.Context, userID uuid.UUID) ([]byt
 	if err != nil {
 		return nil, err
 	}
-	proposalRows, err := s.exportProposals(ctx, q, userID, now)
+	pendingRows, err := s.pendingProposals(ctx, q, userID, now)
 	if err != nil {
 		return nil, err
 	}
@@ -261,9 +261,9 @@ func (s *Service) exportAttachment(ctx context.Context, userID uuid.UUID) ([]byt
 		if checkpoints == nil {
 			checkpoints = []resume.CheckpointDetail{}
 		}
-		proposals := proposalRows[row.ID]
-		if proposals == nil {
-			proposals = []exportProposal{}
+		proposals, err := exportedProposals(pendingRows[row.ID], document)
+		if err != nil {
+			return nil, err
 		}
 		resumes[i] = exportResume{
 			Checkpoints:     checkpoints,
@@ -301,7 +301,7 @@ func (s *Service) exportAttachment(ctx context.Context, userID uuid.UUID) ([]byt
 	}
 
 	return marshalExportPayload(exportData{
-		ExportVersion: 4,
+		ExportVersion: 5,
 		ExportedAt:    now,
 		Account: exportProfile{
 			ID: profile.ID, Email: profile.Email, Name: profile.Name,

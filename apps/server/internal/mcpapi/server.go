@@ -56,7 +56,7 @@ func NewServer(dependencies ServerDependencies) (http.Handler, error) {
 	if runtime.changeReview {
 		registerProposalTools(server, runtime)
 	}
-	registerPrompts(server)
+	registerPrompts(server, runtime.changeReview)
 	server.AddReceivingMiddleware(closeToolErrors, closePromptErrors)
 
 	streamable := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, &mcp.StreamableHTTPOptions{

@@ -9,7 +9,10 @@ import (
 
 	"github.com/google/uuid"
 
+	schema "danny.vn/aboutme/packages/schema/gen/go"
+
 	"danny.vn/aboutme/apps/server/internal/proposal"
+	"danny.vn/aboutme/apps/server/internal/resumeclaim"
 	"danny.vn/aboutme/apps/server/internal/store"
 )
 
@@ -28,9 +31,16 @@ type exportProposed struct {
 	UpdatedAt     time.Time       `json:"updatedAt"`
 	Parts         []proposal.Part `json:"parts"`
 	Projects      []proposal.Pin  `json:"projects"`
+
+	Claims []resumeclaim.Portable `json:"claims"`
 }
 
-func (s *Service) exportProposals(ctx context.Context, q *store.Queries, userID uuid.UUID, now time.Time) (map[uuid.UUID][]exportProposal, error) {
+type pendingExport struct {
+	row     store.ResumeProposal
+	changes []proposal.Change
+}
+
+func (s *Service) pendingProposals(ctx context.Context, q *store.Queries, userID uuid.UUID, now time.Time) (map[uuid.UUID][]pendingExport, error) {
 	rows, err := q.ListAccountPendingResumeProposals(ctx, store.ListAccountPendingResumeProposalsParams{UserID: userID, Now: now})
 	if err != nil {
 		return nil, fmt.Errorf("read export proposals: %w", err)
@@ -43,22 +53,41 @@ func (s *Service) exportProposals(ctx context.Context, q *store.Queries, userID 
 	if err != nil {
 		return nil, fmt.Errorf("read export proposal changes: %w", err)
 	}
-	out := make(map[uuid.UUID][]exportProposal)
+	out := make(map[uuid.UUID][]pendingExport)
 	for _, row := range rows {
-		if len(changes[row.ID]) == 0 {
-			continue
+		if len(changes[row.ID]) > 0 {
+			out[row.ResumeID] = append(out[row.ResumeID], pendingExport{row: row, changes: changes[row.ID]})
+		}
+	}
+	return out, nil
+}
+
+func exportedProposals(pending []pendingExport, document json.RawMessage) ([]exportProposal, error) {
+	out := make([]exportProposal, len(pending))
+	var stored schema.Resume
+	if len(pending) > 0 {
+		if err := json.Unmarshal(document, &stored); err != nil {
+			return nil, fmt.Errorf("read export proposal document: %w", err)
+		}
+	}
+	for n, held := range pending {
+		row := held.row
+		claims, err := resumeclaim.ForResume(stored, held.changes, row.Claims, row.NextSequence-1)
+		if err != nil {
+			return nil, fmt.Errorf("read export proposal claims: %w", err)
 		}
 		item := exportProposal{
 			ID: row.ID, AssistantName: row.ClientName, CreatedAt: row.CreatedAt, ExpiresAt: row.ExpiresAt,
-			Changes: make([]exportProposed, len(changes[row.ID])),
+			Changes: make([]exportProposed, len(held.changes)),
 		}
-		for i, change := range changes[row.ID] {
+		for i, change := range held.changes {
 			item.Changes[i] = exportProposed{
 				ID: change.ID, Sequence: change.Sequence, SchemaVersion: change.SchemaVersion, UpdatedAt: change.UpdatedAt,
 				Parts: portableParts(change.Parts), Projects: append([]proposal.Pin{}, change.Projects...),
+				Claims: resumeclaim.Portables(claims, change.Keys()),
 			}
 		}
-		out[row.ResumeID] = append(out[row.ResumeID], item)
+		out[n] = item
 	}
 	return out, nil
 }

@@ -57,7 +57,8 @@ func TestExportCarriesPendingProposals(t *testing.T) {
 							Base   json.RawMessage `json:"base"`
 							Result json.RawMessage `json:"result"`
 						} `json:"parts"`
-						Projects []json.RawMessage `json:"projects"`
+						Projects []json.RawMessage            `json:"projects"`
+						Claims   []map[string]json.RawMessage `json:"claims"`
 					} `json:"changes"`
 				} `json:"proposals"`
 			} `json:"resumes"`
@@ -67,7 +68,7 @@ func TestExportCarriesPendingProposals(t *testing.T) {
 	if err := json.Unmarshal([]byte(body), &got); err != nil {
 		t.Fatal(err)
 	}
-	if got.Data.ExportVersion != 4 || len(got.Data.Resumes) != 2 {
+	if got.Data.ExportVersion != 5 || len(got.Data.Resumes) != 2 {
 		t.Fatalf("version=%d, resumes=%d", got.Data.ExportVersion, len(got.Data.Resumes))
 	}
 	reviewed, untouched := got.Data.Resumes[0], got.Data.Resumes[1]
@@ -82,6 +83,10 @@ func TestExportCarriesPendingProposals(t *testing.T) {
 	if change.Sequence != 1 || change.Projects == nil || len(change.Parts) != 2 || change.Parts[0].Base != nil ||
 		string(change.Parts[0].Result) != `"Proposed headline"` || string(change.Parts[1].Base) != "true" || change.Parts[1].Result != nil {
 		t.Fatalf("change = %+v", change)
+	}
+	if len(change.Claims) != 1 || string(change.Claims[0]["part"]) != `"personal:headline"` ||
+		string(change.Claims[0]["source"]) != "null" || change.Claims[0]["key"] != nil {
+		t.Fatalf("claims = %v", change.Claims)
 	}
 	if strings.Contains(body, "object-sentinel") {
 		t.Fatal("export holds the stored photo digest")
@@ -165,7 +170,7 @@ func TestExportCarriesPendingProjectProposals(t *testing.T) {
 				t.Errorf("proposal %d %s = %s, want %s", i, field, item[field], value)
 			}
 		}
-		if len(item) != 9 || item["id"] == nil || item["createdAt"] == nil || item["updatedAt"] == nil || item["expiresAt"] == nil {
+		if len(item) != 10 || item["claims"] == nil || item["id"] == nil || item["createdAt"] == nil || item["updatedAt"] == nil || item["expiresAt"] == nil {
 			t.Errorf("proposal %d fields = %v", i, item)
 		}
 	}

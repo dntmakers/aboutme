@@ -38,7 +38,7 @@ func TestProposalDescriptionNamesPartsWithoutTheObjectKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := describeProposal(proposal.OwnerProposal{Proposal: proposal.Proposal{ID: uuid.New(), Changes: []proposal.Change{change}}}, evaluation)
+	got, err := describeProposal(proposal.OwnerProposal{Proposal: proposal.Proposal{ID: uuid.New(), Changes: []proposal.Change{change}}}, evaluation, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

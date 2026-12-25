@@ -245,9 +245,11 @@ every resume write. [Data](data.md#relational-model) owns the lock order.
   row.
 - `GET /me/agents` also lists a revoked grant while it has a pending, unexpired
   resume or project proposal, after the live grants, so an assistant that
-  disconnects itself cannot leave changes the owner has no control for. Revoking
-  such a grant withdraws them and answers 204; with nothing to withdraw it is
-  `404`, as before. A second-factor change withdraws them too.
+  disconnects itself cannot leave changes the owner has no control for. Each
+  grant carries `connected`, false for such a grant, and the list holds at most
+  ten live and ten disconnected grants. Revoking such a grant withdraws them and
+  answers 204; with nothing to withdraw it is `404`, as before. A second-factor
+  change withdraws them too.
 - Every read treats a pending proposal past `expires_at` as gone. A tool call
   that finds one closes it as `expired` first and starts a new proposal.
 - The daily privacy retention sweep gains the category `resume_proposals`: close

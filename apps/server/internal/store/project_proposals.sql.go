@@ -16,7 +16,7 @@ import (
 const closeProjectProposal = `-- name: CloseProjectProposal :execrows
 UPDATE project_proposals
 SET state = $1, closed_at = $2::timestamptz, updated_at = $2::timestamptz,
-    result = NULL, byte_size = 0
+    result = NULL, claims = NULL, byte_size = 0
 WHERE id = $3 AND user_id = $4 AND state = 'pending'
 `
 
@@ -124,7 +124,7 @@ func (q *Queries) DeletePendingProjectProposal(ctx context.Context, arg DeletePe
 const dismissProjectProposals = `-- name: DismissProjectProposals :execrows
 UPDATE project_proposals
 SET state = 'dismissed', closed_at = $1::timestamptz, updated_at = $1::timestamptz,
-    result = NULL, byte_size = 0
+    result = NULL, claims = NULL, byte_size = 0
 WHERE project_id = $2 AND user_id = $3 AND state = 'pending'
 `
 
@@ -152,7 +152,7 @@ WITH due AS (
 )
 UPDATE project_proposals AS p
 SET state = 'expired', closed_at = $1::timestamptz, updated_at = $1::timestamptz,
-    result = NULL, byte_size = 0
+    result = NULL, claims = NULL, byte_size = 0
 FROM due
 WHERE p.id = due.id
 `
@@ -171,7 +171,7 @@ func (q *Queries) ExpireProjectProposalsPage(ctx context.Context, arg ExpireProj
 }
 
 const getGrantProjectProposal = `-- name: GetGrantProjectProposal :one
-SELECT id, user_id, project_id, grant_id, client_name, kind, state, sequence, base_revision, result, byte_size, created_at, updated_at, expires_at, closed_at FROM project_proposals
+SELECT id, user_id, project_id, grant_id, client_name, kind, state, sequence, base_revision, result, byte_size, created_at, updated_at, expires_at, closed_at, claims FROM project_proposals
 WHERE user_id = $1 AND grant_id = $2::uuid AND project_id = $3
     AND state = 'pending' AND expires_at > $4
 `
@@ -207,12 +207,13 @@ func (q *Queries) GetGrantProjectProposal(ctx context.Context, arg GetGrantProje
 		&i.UpdatedAt,
 		&i.ExpiresAt,
 		&i.ClosedAt,
+		&i.Claims,
 	)
 	return i, err
 }
 
 const getGrantProjectProposalForUpdate = `-- name: GetGrantProjectProposalForUpdate :one
-SELECT id, user_id, project_id, grant_id, client_name, kind, state, sequence, base_revision, result, byte_size, created_at, updated_at, expires_at, closed_at FROM project_proposals
+SELECT id, user_id, project_id, grant_id, client_name, kind, state, sequence, base_revision, result, byte_size, created_at, updated_at, expires_at, closed_at, claims FROM project_proposals
 WHERE user_id = $1 AND grant_id = $2::uuid AND project_id = $3
     AND state = 'pending'
 FOR UPDATE
@@ -243,12 +244,13 @@ func (q *Queries) GetGrantProjectProposalForUpdate(ctx context.Context, arg GetG
 		&i.UpdatedAt,
 		&i.ExpiresAt,
 		&i.ClosedAt,
+		&i.Claims,
 	)
 	return i, err
 }
 
 const getProjectProposal = `-- name: GetProjectProposal :one
-SELECT id, user_id, project_id, grant_id, client_name, kind, state, sequence, base_revision, result, byte_size, created_at, updated_at, expires_at, closed_at FROM project_proposals
+SELECT id, user_id, project_id, grant_id, client_name, kind, state, sequence, base_revision, result, byte_size, created_at, updated_at, expires_at, closed_at, claims FROM project_proposals
 WHERE id = $1 AND project_id = $2 AND user_id = $3
 `
 
@@ -277,12 +279,13 @@ func (q *Queries) GetProjectProposal(ctx context.Context, arg GetProjectProposal
 		&i.UpdatedAt,
 		&i.ExpiresAt,
 		&i.ClosedAt,
+		&i.Claims,
 	)
 	return i, err
 }
 
 const getProjectProposalForUpdate = `-- name: GetProjectProposalForUpdate :one
-SELECT id, user_id, project_id, grant_id, client_name, kind, state, sequence, base_revision, result, byte_size, created_at, updated_at, expires_at, closed_at FROM project_proposals
+SELECT id, user_id, project_id, grant_id, client_name, kind, state, sequence, base_revision, result, byte_size, created_at, updated_at, expires_at, closed_at, claims FROM project_proposals
 WHERE id = $1 AND project_id = $2 AND user_id = $3
 FOR UPDATE
 `
@@ -312,6 +315,7 @@ func (q *Queries) GetProjectProposalForUpdate(ctx context.Context, arg GetProjec
 		&i.UpdatedAt,
 		&i.ExpiresAt,
 		&i.ClosedAt,
+		&i.Claims,
 	)
 	return i, err
 }
@@ -348,22 +352,23 @@ func (q *Queries) GetProjectProposalsBacklog(ctx context.Context, arg GetProject
 }
 
 const insertProjectProposal = `-- name: InsertProjectProposal :one
-INSERT INTO project_proposals (user_id, project_id, grant_id, client_name, kind, base_revision, result, byte_size,
+INSERT INTO project_proposals (user_id, project_id, grant_id, client_name, kind, base_revision, result, claims, byte_size,
     created_at, updated_at, expires_at)
 SELECT p.user_id, p.id, g.id, c.client_name, $1::text, $2::bigint,
-    $3::jsonb, $4::integer,
-    $5::timestamptz, $5::timestamptz, $6::timestamptz
+    $3::jsonb, $4::jsonb, $5::integer,
+    $6::timestamptz, $6::timestamptz, $7::timestamptz
 FROM projects AS p
-JOIN oauth_grants AS g ON g.id = $7::uuid AND g.user_id = p.user_id
+JOIN oauth_grants AS g ON g.id = $8::uuid AND g.user_id = p.user_id
 JOIN oauth_clients AS c ON c.id = g.client_id
-WHERE p.id = $8 AND p.user_id = $9
-RETURNING id, user_id, project_id, grant_id, client_name, kind, state, sequence, base_revision, result, byte_size, created_at, updated_at, expires_at, closed_at
+WHERE p.id = $9 AND p.user_id = $10
+RETURNING id, user_id, project_id, grant_id, client_name, kind, state, sequence, base_revision, result, byte_size, created_at, updated_at, expires_at, closed_at, claims
 `
 
 type InsertProjectProposalParams struct {
 	Kind         string
 	BaseRevision int64
 	Result       json.RawMessage
+	Claims       json.RawMessage
 	ByteSize     int32
 	CreatedAt    time.Time
 	ExpiresAt    time.Time
@@ -377,6 +382,7 @@ func (q *Queries) InsertProjectProposal(ctx context.Context, arg InsertProjectPr
 		arg.Kind,
 		arg.BaseRevision,
 		arg.Result,
+		arg.Claims,
 		arg.ByteSize,
 		arg.CreatedAt,
 		arg.ExpiresAt,
@@ -401,12 +407,13 @@ func (q *Queries) InsertProjectProposal(ctx context.Context, arg InsertProjectPr
 		&i.UpdatedAt,
 		&i.ExpiresAt,
 		&i.ClosedAt,
+		&i.Claims,
 	)
 	return i, err
 }
 
 const listAccountPendingProjectProposals = `-- name: ListAccountPendingProjectProposals :many
-SELECT id, user_id, project_id, grant_id, client_name, kind, state, sequence, base_revision, result, byte_size, created_at, updated_at, expires_at, closed_at FROM project_proposals
+SELECT id, user_id, project_id, grant_id, client_name, kind, state, sequence, base_revision, result, byte_size, created_at, updated_at, expires_at, closed_at, claims FROM project_proposals
 WHERE user_id = $1 AND state = 'pending' AND expires_at > $2
 ORDER BY project_id, created_at, id
 `
@@ -441,6 +448,7 @@ func (q *Queries) ListAccountPendingProjectProposals(ctx context.Context, arg Li
 			&i.UpdatedAt,
 			&i.ExpiresAt,
 			&i.ClosedAt,
+			&i.Claims,
 		); err != nil {
 			return nil, err
 		}
@@ -453,7 +461,7 @@ func (q *Queries) ListAccountPendingProjectProposals(ctx context.Context, arg Li
 }
 
 const listGrantProjectProposals = `-- name: ListGrantProjectProposals :many
-SELECT id, user_id, project_id, grant_id, client_name, kind, state, sequence, base_revision, result, byte_size, created_at, updated_at, expires_at, closed_at FROM project_proposals
+SELECT id, user_id, project_id, grant_id, client_name, kind, state, sequence, base_revision, result, byte_size, created_at, updated_at, expires_at, closed_at, claims FROM project_proposals
 WHERE user_id = $1 AND grant_id = $2::uuid
     AND (state = 'pending' OR closed_at > $3::timestamptz)
 ORDER BY created_at DESC, id DESC
@@ -490,6 +498,7 @@ func (q *Queries) ListGrantProjectProposals(ctx context.Context, arg ListGrantPr
 			&i.UpdatedAt,
 			&i.ExpiresAt,
 			&i.ClosedAt,
+			&i.Claims,
 		); err != nil {
 			return nil, err
 		}
@@ -502,7 +511,7 @@ func (q *Queries) ListGrantProjectProposals(ctx context.Context, arg ListGrantPr
 }
 
 const listPendingProjectProposals = `-- name: ListPendingProjectProposals :many
-SELECT p.id, p.user_id, p.project_id, p.grant_id, p.client_name, p.kind, p.state, p.sequence, p.base_revision, p.result, p.byte_size, p.created_at, p.updated_at, p.expires_at, p.closed_at, (g.id IS NOT NULL AND g.revoked_at IS NULL)::boolean AS connected
+SELECT p.id, p.user_id, p.project_id, p.grant_id, p.client_name, p.kind, p.state, p.sequence, p.base_revision, p.result, p.byte_size, p.created_at, p.updated_at, p.expires_at, p.closed_at, p.claims, (g.id IS NOT NULL AND g.revoked_at IS NULL)::boolean AS connected
 FROM project_proposals AS p
 LEFT JOIN oauth_grants AS g ON g.id = p.grant_id
 WHERE p.user_id = $1 AND p.project_id = $2
@@ -546,6 +555,7 @@ func (q *Queries) ListPendingProjectProposals(ctx context.Context, arg ListPendi
 			&i.ProjectProposal.UpdatedAt,
 			&i.ProjectProposal.ExpiresAt,
 			&i.ProjectProposal.ClosedAt,
+			&i.ProjectProposal.Claims,
 			&i.Connected,
 		); err != nil {
 			return nil, err
@@ -561,15 +571,16 @@ func (q *Queries) ListPendingProjectProposals(ctx context.Context, arg ListPendi
 const updateProjectProposal = `-- name: UpdateProjectProposal :one
 UPDATE project_proposals
 SET kind = $1, base_revision = $2, result = $3::jsonb,
-    byte_size = $4, sequence = sequence + 1, updated_at = $5
-WHERE id = $6 AND user_id = $7 AND state = 'pending'
-RETURNING id, user_id, project_id, grant_id, client_name, kind, state, sequence, base_revision, result, byte_size, created_at, updated_at, expires_at, closed_at
+    claims = $4::jsonb, byte_size = $5, sequence = sequence + 1, updated_at = $6
+WHERE id = $7 AND user_id = $8 AND state = 'pending'
+RETURNING id, user_id, project_id, grant_id, client_name, kind, state, sequence, base_revision, result, byte_size, created_at, updated_at, expires_at, closed_at, claims
 `
 
 type UpdateProjectProposalParams struct {
 	Kind         string
 	BaseRevision int64
 	Result       json.RawMessage
+	Claims       json.RawMessage
 	ByteSize     int32
 	UpdatedAt    time.Time
 	ProposalID   uuid.UUID
@@ -581,6 +592,7 @@ func (q *Queries) UpdateProjectProposal(ctx context.Context, arg UpdateProjectPr
 		arg.Kind,
 		arg.BaseRevision,
 		arg.Result,
+		arg.Claims,
 		arg.ByteSize,
 		arg.UpdatedAt,
 		arg.ProposalID,
@@ -603,6 +615,7 @@ func (q *Queries) UpdateProjectProposal(ctx context.Context, arg UpdateProjectPr
 		&i.UpdatedAt,
 		&i.ExpiresAt,
 		&i.ClosedAt,
+		&i.Claims,
 	)
 	return i, err
 }
@@ -610,7 +623,7 @@ func (q *Queries) UpdateProjectProposal(ctx context.Context, arg UpdateProjectPr
 const withdrawProjectProposalsForGrant = `-- name: WithdrawProjectProposalsForGrant :execrows
 UPDATE project_proposals
 SET state = 'withdrawn', closed_at = $1::timestamptz, updated_at = $1::timestamptz,
-    result = NULL, byte_size = 0
+    result = NULL, claims = NULL, byte_size = 0
 WHERE grant_id = $2::uuid AND user_id = $3 AND state = 'pending'
 `
 

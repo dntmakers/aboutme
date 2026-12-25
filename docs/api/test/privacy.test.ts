@@ -35,7 +35,7 @@ describe("account privacy contract", () => {
       "resumes",
       "projects",
     ]);
-    expect(bundle?.properties.exportVersion.const).toBe(3);
+    expect(bundle?.properties.exportVersion.const).toBe(5);
     expect(bundle?.properties.resumes.maxItems).toBe(3);
     const exportedResume = schemas.AccountExportResume?.allOf[1];
     expect(exportedResume.required).toContain("checkpoints");
@@ -44,7 +44,27 @@ describe("account privacy contract", () => {
       maxItems: 50,
       items: { $ref: "#/components/schemas/ResumeCheckpoint" },
     });
-    expect(doc.paths["/me/export"].get.description).toContain("25,165,824 bytes");
+    expect(doc.paths["/me/export"].get.description).toContain(
+      "25,165,824 bytes",
+    );
+    const exported = schemas.AccountExportProposal?.properties.changes.items;
+    for (const held of [exported, schemas.AccountExportProjectProposal]) {
+      expect(held.required).toContain("claims");
+      expect(held.properties.claims.items.$ref).toBe(
+        "#/components/schemas/AccountExportProposalClaim",
+      );
+    }
+    for (const name of ["ResumeProposalChange", "ProjectProposal"] as const) {
+      expect(schemas[name]?.required).toContain("claims");
+    }
+    expect(schemas.ProposalClaim?.required).toEqual([
+      "field",
+      "line",
+      "reasons",
+      "numbers",
+      "source",
+    ]);
+    expect(schemas.ProposalSource?.properties.note.maxLength).toBe(80);
     expect(bundle?.properties.projects.maxItems).toBe(30);
     expect(bundle?.properties.projects.items.$ref).toBe(
       "#/components/schemas/AccountExportProject",
@@ -53,7 +73,7 @@ describe("account privacy contract", () => {
     expect(exportProject?.allOf[0].$ref).toBe(
       "#/components/schemas/ProjectRecord",
     );
-    expect(exportProject?.allOf[1].required).toEqual(["evidence"]);
+    expect(exportProject?.allOf[1].required).toEqual(["evidence", "proposals"]);
     expect(exportProject?.unevaluatedProperties).toBe(false);
     expect(schemas.AccountExportProfile?.required).toEqual([
       "id",

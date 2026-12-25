@@ -2,6 +2,7 @@ package proposal
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -40,16 +41,20 @@ func DecideTx(ctx context.Context, q *store.Queries, userID uuid.UUID, current P
 			return ErrChanged
 		}
 	}
-	return settleTx(ctx, q, userID, current.ID, current.NextSequence, kept, now)
+	claims, err := keptClaims(current.Claims, kept)
+	if err != nil {
+		return err
+	}
+	return settleTx(ctx, q, userID, current.ID, current.NextSequence, kept, claims, now)
 }
 
-func settleTx(ctx context.Context, q *store.Queries, userID, proposalID uuid.UUID, nextSequence int64, kept []Change, now time.Time) error {
+func settleTx(ctx context.Context, q *store.Queries, userID, proposalID uuid.UUID, nextSequence int64, kept []Change, claims json.RawMessage, now time.Time) error {
 	if len(kept) > 0 {
 		size, err := Size(kept)
 		if err != nil {
 			return err
 		}
-		return updateTx(ctx, q, userID, proposalID, nextSequence, size, now)
+		return updateTx(ctx, q, userID, proposalID, nextSequence, size+len(claims), claims, now)
 	}
 	finished, err := q.FinishResumeProposal(ctx, store.FinishResumeProposalParams{UserID: userID, ProposalID: proposalID, ClosedAt: now})
 	if err != nil {
@@ -68,12 +73,14 @@ func settleTx(ctx context.Context, q *store.Queries, userID, proposalID uuid.UUI
 	return nil
 }
 
-func updateTx(ctx context.Context, q *store.Queries, userID, proposalID uuid.UUID, nextSequence int64, size int, now time.Time) error {
+func updateTx(ctx context.Context, q *store.Queries, userID, proposalID uuid.UUID, nextSequence int64, size int,
+	claims json.RawMessage, now time.Time,
+) error {
 	if size > MaxProposalBytes {
 		return ErrLimit
 	}
 	updated, err := q.UpdateResumeProposal(ctx, store.UpdateResumeProposalParams{
-		UserID: userID, ProposalID: proposalID, NextSequence: nextSequence, ByteSize: int32(size), UpdatedAt: now,
+		UserID: userID, ProposalID: proposalID, NextSequence: nextSequence, ByteSize: int32(size), Claims: claims, UpdatedAt: now,
 	})
 	if err != nil {
 		return fmt.Errorf("proposal: update: %w", err)

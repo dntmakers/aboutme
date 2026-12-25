@@ -81,8 +81,8 @@ SELECT ((
 ))::bigint AS bytes;
 
 -- name: InsertResumeProposal :one
-INSERT INTO resume_proposals (resume_id, grant_id, client_name, next_sequence, byte_size, created_at, updated_at, expires_at)
-SELECT r.id, g.id, c.client_name, sqlc.arg(next_sequence)::bigint, sqlc.arg(byte_size)::integer,
+INSERT INTO resume_proposals (resume_id, grant_id, client_name, next_sequence, byte_size, claims, created_at, updated_at, expires_at)
+SELECT r.id, g.id, c.client_name, sqlc.arg(next_sequence)::bigint, sqlc.arg(byte_size)::integer, sqlc.narg(claims)::jsonb,
     sqlc.arg(created_at)::timestamptz, sqlc.arg(created_at)::timestamptz, sqlc.arg(expires_at)::timestamptz
 FROM resumes AS r
 JOIN oauth_grants AS g ON g.id = sqlc.arg(grant_id)::uuid AND g.user_id = r.user_id
@@ -92,7 +92,8 @@ RETURNING *;
 
 -- name: UpdateResumeProposal :execrows
 UPDATE resume_proposals AS p
-SET next_sequence = sqlc.arg(next_sequence), byte_size = sqlc.arg(byte_size), updated_at = sqlc.arg(updated_at)
+SET next_sequence = sqlc.arg(next_sequence), byte_size = sqlc.arg(byte_size), claims = sqlc.narg(claims)::jsonb,
+    updated_at = sqlc.arg(updated_at)
 FROM resumes AS r
 WHERE r.id = p.resume_id AND r.user_id = sqlc.arg(user_id) AND p.id = sqlc.arg(proposal_id) AND p.state = 'pending';
 
@@ -130,7 +131,7 @@ WHERE p.id = c.proposal_id AND p.id = sqlc.arg(proposal_id) AND c.id = ANY(sqlc.
 -- name: FinishResumeProposal :execrows
 UPDATE resume_proposals AS p
 SET state = 'decided', closed_at = sqlc.arg(closed_at)::timestamptz, updated_at = sqlc.arg(closed_at)::timestamptz,
-    byte_size = 0
+    byte_size = 0, claims = NULL
 FROM resumes AS r
 WHERE r.id = p.resume_id AND r.user_id = sqlc.arg(user_id) AND p.id = sqlc.arg(proposal_id) AND p.state = 'pending'
     AND EXISTS (SELECT 1 FROM resume_proposal_changes AS c WHERE c.proposal_id = p.id)
@@ -145,7 +146,7 @@ WHERE r.id = p.resume_id AND r.user_id = sqlc.arg(user_id) AND p.id = sqlc.arg(p
 -- name: ExpireResumeProposal :execrows
 WITH closed AS (
     UPDATE resume_proposals AS p
-    SET state = 'expired', closed_at = sqlc.arg(now)::timestamptz, updated_at = sqlc.arg(now)::timestamptz, byte_size = 0
+    SET state = 'expired', closed_at = sqlc.arg(now)::timestamptz, updated_at = sqlc.arg(now)::timestamptz, byte_size = 0, claims = NULL
     FROM resumes AS r
     WHERE r.id = p.resume_id AND r.user_id = sqlc.arg(user_id) AND p.id = sqlc.arg(proposal_id)
         AND p.state = 'pending' AND p.expires_at <= sqlc.arg(now)::timestamptz
@@ -165,7 +166,7 @@ WITH due AS (
     FOR UPDATE SKIP LOCKED
 ), closed AS (
     UPDATE resume_proposals AS p
-    SET state = 'expired', closed_at = sqlc.arg(now)::timestamptz, updated_at = sqlc.arg(now)::timestamptz, byte_size = 0
+    SET state = 'expired', closed_at = sqlc.arg(now)::timestamptz, updated_at = sqlc.arg(now)::timestamptz, byte_size = 0, claims = NULL
     FROM due
     WHERE p.id = due.id
     RETURNING p.id
@@ -181,7 +182,7 @@ SELECT (SELECT count(*) FROM closed)::bigint AS proposals, (SELECT count(*) FROM
 -- name: WithdrawResumeProposalsForGrant :execrows
 WITH closed AS (
     UPDATE resume_proposals AS p
-    SET state = 'withdrawn', closed_at = sqlc.arg(now)::timestamptz, updated_at = sqlc.arg(now)::timestamptz, byte_size = 0
+    SET state = 'withdrawn', closed_at = sqlc.arg(now)::timestamptz, updated_at = sqlc.arg(now)::timestamptz, byte_size = 0, claims = NULL
     FROM resumes AS r
     WHERE r.id = p.resume_id AND r.user_id = sqlc.arg(user_id) AND p.grant_id = sqlc.arg(grant_id)::uuid
         AND p.state = 'pending'

@@ -33,7 +33,7 @@ func TestText_IsTheBlocksInOrderJoinedByOneEmptyLine(t *testing.T) {
 					}
 					parts = append(parts, string(content))
 				}
-				got, err := Text(guide.Name, language)
+				got, err := Text(guide.Name, language, true)
 				if err != nil {
 					t.Fatalf("Text: %v", err)
 				}
@@ -56,7 +56,7 @@ func TestText_RefusesAnUnknownNameOrLanguage(t *testing.T) {
 		"path":             {"../guide", English},
 	} {
 		t.Run(name, func(t *testing.T) {
-			if _, err := Text(input[0], input[1]); !errors.Is(err, ErrUnknown) {
+			if _, err := Text(input[0], input[1], true); !errors.Is(err, ErrUnknown) {
 				t.Fatalf("Text error = %v, want ErrUnknown", err)
 			}
 		})
@@ -71,6 +71,28 @@ func TestRegistry_NamesFollowTheNamingRules(t *testing.T) {
 		}
 		if !strings.Contains(guide.Title, " / ") || !strings.Contains(guide.Description, " / ") {
 			t.Errorf("guide %q title or description lacks a language", guide.Name)
+		}
+	}
+}
+
+func TestSourceRuleFollowsSources(t *testing.T) {
+	t.Parallel()
+	for _, language := range []string{English, Vietnamese} {
+		for _, guide := range All() {
+			with, err := Text(guide.Name, language, true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			without, err := Text(guide.Name, language, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(without, `"source"`) || strings.Contains(with, `"source"`) != (with != without) {
+				t.Errorf("%s %s: the source rule does not follow sources", guide.Name, language)
+			}
+			if guide.Name == ReviewResume && (with == without || !strings.Contains(with, "\n7. ")) {
+				t.Errorf("%s %s holds no source rule", guide.Name, language)
+			}
 		}
 	}
 }

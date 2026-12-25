@@ -171,7 +171,7 @@ func (h *reviewHarness) wantState(t *testing.T, id uuid.UUID, want string) {
 	t.Helper()
 	var state string
 	var cleared bool
-	if err := h.pool.QueryRow(t.Context(), `SELECT state, result IS NULL AND byte_size = 0 FROM project_proposals WHERE id = $1`, id).Scan(&state, &cleared); err != nil {
+	if err := h.pool.QueryRow(t.Context(), `SELECT state, result IS NULL AND claims IS NULL AND byte_size = 0 FROM project_proposals WHERE id = $1`, id).Scan(&state, &cleared); err != nil {
 		t.Fatal(err)
 	}
 	if state != want || !cleared && want != "pending" {

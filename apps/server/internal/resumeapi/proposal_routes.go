@@ -12,6 +12,7 @@ import (
 
 	"danny.vn/aboutme/apps/server/internal/proposal"
 	"danny.vn/aboutme/apps/server/internal/resume"
+	"danny.vn/aboutme/apps/server/internal/resumeclaim"
 	"danny.vn/aboutme/apps/server/internal/store"
 )
 
@@ -168,7 +169,11 @@ func (s *Service) listProposals(ctx context.Context, userID, resumeID uuid.UUID)
 		if evaluateErr != nil {
 			return proposalListJSON{}, evaluateErr
 		}
-		described, describeErr := describeProposal(item, evaluation)
+		claims, claimsErr := resumeclaim.ForResume(stored.Doc, item.Changes, item.Claims, item.NextSequence-1)
+		if claimsErr != nil {
+			return proposalListJSON{}, claimsErr
+		}
+		described, describeErr := describeProposal(item, evaluation, claims)
 		if describeErr != nil {
 			return proposalListJSON{}, describeErr
 		}

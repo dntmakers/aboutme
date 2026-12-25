@@ -133,9 +133,14 @@ func TestChangeReviewOn_InputsStayAsTheyWere(t *testing.T) {
 	if _, ok := before["list_proposals"]; ok || len(before) != 24 {
 		t.Fatalf("registry with the flag off has %d tools", len(before))
 	}
+	sourced := []string{"update_personal_details", "update_project", "upsert_entry"}
 	for name, tool := range before {
-		if !reflect.DeepEqual(tool.InputSchema, after[name].InputSchema) {
-			t.Errorf("%s changed its input schema", name)
+		input := after[name].InputSchema
+		if slices.Contains(sourced, name) {
+			input = withoutSource(t, name, input)
+		}
+		if !reflect.DeepEqual(tool.InputSchema, input) {
+			t.Errorf("%s changed its input schema: %v, was %v", name, input, tool.InputSchema)
 		}
 		for field := range tool.OutputSchema.Properties {
 			if _, ok := after[name].OutputSchema.Properties[field]; !ok {
@@ -357,4 +362,20 @@ func TestChangeReviewOn_NoToolHoldsAnOwnerDecision(t *testing.T) {
 			}
 		}
 	}
+}
+
+func withoutSource(t *testing.T, name string, schema any) any {
+	t.Helper()
+	object, ok := schema.(map[string]any)
+	if !ok {
+		t.Fatalf("%s input schema = %v", name, schema)
+	}
+	properties, ok := object["properties"].(map[string]any)
+	if !ok || properties["source"] == nil {
+		t.Fatalf("%s takes no source: %v", name, object)
+	}
+	trimmed, out := maps.Clone(properties), maps.Clone(object)
+	delete(trimmed, "source")
+	out["properties"] = trimmed
+	return out
 }

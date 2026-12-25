@@ -305,6 +305,7 @@ type ProjectProposal struct {
 	UpdatedAt    time.Time
 	ExpiresAt    time.Time
 	ClosedAt     *time.Time
+	Claims       json.RawMessage
 }
 
 type ProjectSlugHold struct {
@@ -379,6 +380,7 @@ type ResumeProposal struct {
 	UpdatedAt    time.Time
 	ExpiresAt    time.Time
 	ClosedAt     *time.Time
+	Claims       json.RawMessage
 }
 
 type ResumeProposalChange struct {

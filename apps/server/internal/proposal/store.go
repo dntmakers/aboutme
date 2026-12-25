@@ -31,6 +31,7 @@ type SaveInput struct {
 	ResumeID   uuid.UUID
 	Current    *Proposal
 	Merged     Merged
+	Claims     json.RawMessage
 	ExtraBytes int
 	Now        time.Time
 }
@@ -120,7 +121,7 @@ func loadOne(ctx context.Context, q *store.Queries, userID uuid.UUID, row store.
 func fromRow(row store.ResumeProposal) Proposal {
 	return Proposal{
 		ID: row.ID, ResumeID: row.ResumeID, GrantID: row.GrantID, ClientName: row.ClientName,
-		NextSequence: row.NextSequence, ByteSize: row.ByteSize,
+		NextSequence: row.NextSequence, ByteSize: row.ByteSize, Claims: row.Claims,
 		CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, ExpiresAt: row.ExpiresAt,
 	}
 }
@@ -217,6 +218,9 @@ func SaveTx(ctx context.Context, q *store.Queries, input SaveInput) (*Proposal, 
 		return nil, err
 	}
 	size += input.ExtraBytes
+	if storedTextSize(input.Claims) > MaxProposalBytes {
+		return nil, ErrLimit
+	}
 	total, err := AccountBytesTx(ctx, q, input.UserID, input.Now)
 	if err != nil {
 		return nil, err
@@ -238,7 +242,7 @@ func SaveTx(ctx context.Context, q *store.Queries, input SaveInput) (*Proposal, 
 	}
 	saved.Changes = changes
 	if len(changes) == 0 {
-		return nil, settleTx(ctx, q, input.UserID, saved.ID, next, nil, input.Now)
+		return nil, settleTx(ctx, q, input.UserID, saved.ID, next, nil, nil, input.Now)
 	}
 	return saved, nil
 }
@@ -250,7 +254,7 @@ func openTx(ctx context.Context, q *store.Queries, input SaveInput, next int64, 
 		}
 		row, err := q.InsertResumeProposal(ctx, store.InsertResumeProposalParams{
 			UserID: input.UserID, GrantID: input.GrantID, ResumeID: input.ResumeID,
-			NextSequence: next, ByteSize: int32(size),
+			NextSequence: next, ByteSize: int32(size), Claims: input.Claims,
 			CreatedAt: input.Now, ExpiresAt: input.Now.Add(PendingLifetime),
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -275,10 +279,11 @@ func openTx(ctx context.Context, q *store.Queries, input SaveInput, next int64, 
 		}
 	}
 	saved.NextSequence, saved.ByteSize, saved.UpdatedAt = next, int32(size), input.Now
+	saved.Claims = input.Claims
 	if changes == 0 {
 		return &saved, nil
 	}
-	return &saved, updateTx(ctx, q, input.UserID, saved.ID, next, size, input.Now)
+	return &saved, updateTx(ctx, q, input.UserID, saved.ID, next, size, input.Claims, input.Now)
 }
 
 func number(merged []MergedChange, next int64, now time.Time) ([]Change, int64, error) {

@@ -8,15 +8,16 @@ source, under the assembly rules of the
 changes. The section order in S3, and items L1 and L3, are judgments of this
 design, because those guides fix no order, and a length only for samples.
 
-In the shared rules, item 7 ships with the [evidence rule](proposal-sources.md);
-until then the files end at item 6. Markdownlint's list spacing rule is off in
-that folder, because a blank line would change the guide text.
+In the shared rules, item 7 belongs to the [evidence rule](proposal-sources.md).
+A server with change review off has no `source` input and leaves item 7 out.
+Markdownlint's list spacing rule is off in that folder, because a blank line
+would change the guide text.
 
 ## `rules.en.md`
 
 Text: [`rules.en.md`](../../apps/server/internal/assistantguide/text/rules.en.md).
 
-Item 7 joins the end of that file with the evidence rule:
+Item 7 ends that file:
 
 ```text
 7. Name the source. When a change adds an achievement, a number or a fact, send
@@ -30,7 +31,7 @@ Item 7 joins the end of that file with the evidence rule:
 
 Text: [`rules.vi.md`](../../apps/server/internal/assistantguide/text/rules.vi.md).
 
-Item 7 joins the end of that file with the evidence rule:
+Item 7 ends that file:
 
 ```text
 7. Nêu nguồn. Khi thay đổi thêm một thành tích, con số hoặc thông tin mới, gửi kèm

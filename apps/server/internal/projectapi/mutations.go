@@ -16,6 +16,7 @@ import (
 	"danny.vn/aboutme/apps/server/internal/project"
 	"danny.vn/aboutme/apps/server/internal/resume"
 	"danny.vn/aboutme/apps/server/internal/resumeapi"
+	"danny.vn/aboutme/apps/server/internal/resumeclaim"
 	"danny.vn/aboutme/apps/server/internal/store"
 )
 
@@ -49,6 +50,7 @@ type mutationActor struct {
 	owner     uuid.UUID
 	caller    string
 	grantID   *uuid.UUID
+	source    *resumeclaim.Source
 	authorize func(context.Context, *store.Queries) error
 	recent    func(context.Context, *store.Queries) error
 }
@@ -101,7 +103,7 @@ func (s *Service) mutateAs(w http.ResponseWriter, r *http.Request, actorOf func(
 		writeError(w, sessionError())
 		return
 	}
-	operation, fingerprint := identity(r.Method, id, headers.revision, actor.caller, body)
+	operation, fingerprint := identity(r.Method, id, headers.revision, actor.caller, actor.source, body)
 	cached, replayed, err := s.idempotency.Inspect(r.Context(), actor.owner, operation, headers.key, fingerprint)
 	if err != nil {
 		writeError(w, mapError(err))

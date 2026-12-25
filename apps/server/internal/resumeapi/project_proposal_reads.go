@@ -2,9 +2,14 @@ package resumeapi
 
 import (
 	"context"
+	"errors"
 	"time"
 
+	"github.com/google/uuid"
+
+	"danny.vn/aboutme/apps/server/internal/project"
 	"danny.vn/aboutme/apps/server/internal/proposal"
+	"danny.vn/aboutme/apps/server/internal/resumeclaim"
 	"danny.vn/aboutme/apps/server/internal/store"
 )
 
@@ -24,8 +29,32 @@ func agentProjectProposals(ctx context.Context, q *store.Queries, agent AgentPri
 		if out[i], err = agentProjectProposal(record, library[record.ProjectID]); err != nil {
 			return nil, err
 		}
+		if record.State != proposal.StatePending {
+			continue
+		}
+		claims, readErr := projectClaims(ctx, q, agent.userID, record)
+		if readErr != nil {
+			return nil, readErr
+		}
+		out[i].Changes[0].Claims = new(claims)
 	}
 	return out, nil
+}
+
+func projectClaims(ctx context.Context, q *store.Queries, owner uuid.UUID, record proposal.ProjectProposal) ([]resumeclaim.Item, error) {
+	stored, err := project.NewStore().GetTx(ctx, q, owner, record.ProjectID)
+	if errors.Is(err, project.ErrNotFound) {
+		return []resumeclaim.Item{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var proposed *project.Document
+	if record.Result != nil {
+		proposed = &record.Result.Document
+	}
+	claims := resumeclaim.ForProject(stored.Document, proposed, record.Claims, record.Sequence)
+	return resumeclaim.Items(claims, []string{resumeclaim.ProjectPart}), nil
 }
 
 func agentProjectProposal(record proposal.ProjectProposal, revision int64) (AgentProposal, error) {

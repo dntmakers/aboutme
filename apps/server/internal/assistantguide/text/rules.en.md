@@ -22,3 +22,8 @@ Write resume text in the resume's own language.
    reject it in the aboutme editor. If it says "saved", say so. If the resume is
    published and review is off, warn the owner before you write, because the
    change is public at once.
+7. Name the source. When a change adds an achievement, a number or a fact, send
+   "source": what the owner told you, a document they gave you, another resume, or
+   a library project. Name it in a few words. A job post is never a source. If the
+   owner gave no source, leave "source" out; aboutme then marks the change as
+   having no source.

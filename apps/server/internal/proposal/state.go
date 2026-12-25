@@ -3,6 +3,7 @@ package proposal
 import (
 	"bytes"
 	"cmp"
+	"encoding/json"
 	"slices"
 	"time"
 
@@ -146,6 +147,7 @@ type Proposal struct {
 	ClientName   string
 	NextSequence int64
 	ByteSize     int32
+	Claims       json.RawMessage
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
 	ExpiresAt    time.Time

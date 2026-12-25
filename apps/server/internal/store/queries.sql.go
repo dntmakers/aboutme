@@ -4174,7 +4174,8 @@ SELECT grant_row.id, grant_row.client_id, client_row.client_name, client_row.met
              AND token_row.last_used_at IS NOT NULL
            ORDER BY token_row.last_used_at DESC
            LIMIT 1
-       ) AS last_used_at
+       ) AS last_used_at,
+       (grant_row.revoked_at IS NULL)::boolean AS connected
 FROM oauth_grants AS grant_row
 JOIN oauth_clients AS client_row ON client_row.id = grant_row.client_id
 WHERE grant_row.user_id = $1
@@ -4205,6 +4206,7 @@ type ListRevocableOAuthGrantsForUserRow struct {
 	Scopes      string
 	CreatedAt   time.Time
 	LastUsedAt  *time.Time
+	Connected   bool
 }
 
 // sqlc types an aggregate such as max() as interface{}, so ORDER BY ... LIMIT 1 keeps *time.Time (sqlc type inference).
@@ -4225,6 +4227,7 @@ func (q *Queries) ListRevocableOAuthGrantsForUser(ctx context.Context, arg ListR
 			&i.Scopes,
 			&i.CreatedAt,
 			&i.LastUsedAt,
+			&i.Connected,
 		); err != nil {
 			return nil, err
 		}

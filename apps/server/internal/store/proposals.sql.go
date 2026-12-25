@@ -181,7 +181,7 @@ func (q *Queries) DeleteResumeProposalChanges(ctx context.Context, arg DeleteRes
 const expireResumeProposal = `-- name: ExpireResumeProposal :execrows
 WITH closed AS (
     UPDATE resume_proposals AS p
-    SET state = 'expired', closed_at = $1::timestamptz, updated_at = $1::timestamptz, byte_size = 0
+    SET state = 'expired', closed_at = $1::timestamptz, updated_at = $1::timestamptz, byte_size = 0, claims = NULL
     FROM resumes AS r
     WHERE r.id = p.resume_id AND r.user_id = $2 AND p.id = $3
         AND p.state = 'pending' AND p.expires_at <= $1::timestamptz
@@ -216,7 +216,7 @@ WITH due AS (
     FOR UPDATE SKIP LOCKED
 ), closed AS (
     UPDATE resume_proposals AS p
-    SET state = 'expired', closed_at = $1::timestamptz, updated_at = $1::timestamptz, byte_size = 0
+    SET state = 'expired', closed_at = $1::timestamptz, updated_at = $1::timestamptz, byte_size = 0, claims = NULL
     FROM due
     WHERE p.id = due.id
     RETURNING p.id
@@ -250,7 +250,7 @@ func (q *Queries) ExpireResumeProposalsPage(ctx context.Context, arg ExpireResum
 const finishResumeProposal = `-- name: FinishResumeProposal :execrows
 UPDATE resume_proposals AS p
 SET state = 'decided', closed_at = $1::timestamptz, updated_at = $1::timestamptz,
-    byte_size = 0
+    byte_size = 0, claims = NULL
 FROM resumes AS r
 WHERE r.id = p.resume_id AND r.user_id = $2 AND p.id = $3 AND p.state = 'pending'
     AND EXISTS (SELECT 1 FROM resume_proposal_changes AS c WHERE c.proposal_id = p.id)
@@ -272,7 +272,7 @@ func (q *Queries) FinishResumeProposal(ctx context.Context, arg FinishResumeProp
 }
 
 const getGrantResumeProposal = `-- name: GetGrantResumeProposal :one
-SELECT p.id, p.resume_id, p.grant_id, p.client_name, p.state, p.next_sequence, p.byte_size, p.created_at, p.updated_at, p.expires_at, p.closed_at
+SELECT p.id, p.resume_id, p.grant_id, p.client_name, p.state, p.next_sequence, p.byte_size, p.created_at, p.updated_at, p.expires_at, p.closed_at, p.claims
 FROM resume_proposals AS p
 JOIN resumes AS r ON r.id = p.resume_id AND r.user_id = $1
 WHERE p.grant_id = $2::uuid AND r.id = $3 AND p.state = 'pending'
@@ -306,12 +306,13 @@ func (q *Queries) GetGrantResumeProposal(ctx context.Context, arg GetGrantResume
 		&i.UpdatedAt,
 		&i.ExpiresAt,
 		&i.ClosedAt,
+		&i.Claims,
 	)
 	return i, err
 }
 
 const getGrantResumeProposalForUpdate = `-- name: GetGrantResumeProposalForUpdate :one
-SELECT p.id, p.resume_id, p.grant_id, p.client_name, p.state, p.next_sequence, p.byte_size, p.created_at, p.updated_at, p.expires_at, p.closed_at
+SELECT p.id, p.resume_id, p.grant_id, p.client_name, p.state, p.next_sequence, p.byte_size, p.created_at, p.updated_at, p.expires_at, p.closed_at, p.claims
 FROM resume_proposals AS p
 JOIN resumes AS r ON r.id = p.resume_id AND r.user_id = $1
 WHERE p.grant_id = $2::uuid AND r.id = $3 AND p.state = 'pending'
@@ -339,12 +340,13 @@ func (q *Queries) GetGrantResumeProposalForUpdate(ctx context.Context, arg GetGr
 		&i.UpdatedAt,
 		&i.ExpiresAt,
 		&i.ClosedAt,
+		&i.Claims,
 	)
 	return i, err
 }
 
 const getResumeProposalForUpdate = `-- name: GetResumeProposalForUpdate :one
-SELECT p.id, p.resume_id, p.grant_id, p.client_name, p.state, p.next_sequence, p.byte_size, p.created_at, p.updated_at, p.expires_at, p.closed_at
+SELECT p.id, p.resume_id, p.grant_id, p.client_name, p.state, p.next_sequence, p.byte_size, p.created_at, p.updated_at, p.expires_at, p.closed_at, p.claims
 FROM resume_proposals AS p
 JOIN resumes AS r ON r.id = p.resume_id AND r.user_id = $1
 WHERE p.id = $2 AND r.id = $3
@@ -372,6 +374,7 @@ func (q *Queries) GetResumeProposalForUpdate(ctx context.Context, arg GetResumeP
 		&i.UpdatedAt,
 		&i.ExpiresAt,
 		&i.ClosedAt,
+		&i.Claims,
 	)
 	return i, err
 }
@@ -411,19 +414,20 @@ func (q *Queries) GetResumeProposalsBacklog(ctx context.Context, arg GetResumePr
 }
 
 const insertResumeProposal = `-- name: InsertResumeProposal :one
-INSERT INTO resume_proposals (resume_id, grant_id, client_name, next_sequence, byte_size, created_at, updated_at, expires_at)
-SELECT r.id, g.id, c.client_name, $1::bigint, $2::integer,
-    $3::timestamptz, $3::timestamptz, $4::timestamptz
+INSERT INTO resume_proposals (resume_id, grant_id, client_name, next_sequence, byte_size, claims, created_at, updated_at, expires_at)
+SELECT r.id, g.id, c.client_name, $1::bigint, $2::integer, $3::jsonb,
+    $4::timestamptz, $4::timestamptz, $5::timestamptz
 FROM resumes AS r
-JOIN oauth_grants AS g ON g.id = $5::uuid AND g.user_id = r.user_id
+JOIN oauth_grants AS g ON g.id = $6::uuid AND g.user_id = r.user_id
 JOIN oauth_clients AS c ON c.id = g.client_id
-WHERE r.id = $6 AND r.user_id = $7
-RETURNING id, resume_id, grant_id, client_name, state, next_sequence, byte_size, created_at, updated_at, expires_at, closed_at
+WHERE r.id = $7 AND r.user_id = $8
+RETURNING id, resume_id, grant_id, client_name, state, next_sequence, byte_size, created_at, updated_at, expires_at, closed_at, claims
 `
 
 type InsertResumeProposalParams struct {
 	NextSequence int64
 	ByteSize     int32
+	Claims       json.RawMessage
 	CreatedAt    time.Time
 	ExpiresAt    time.Time
 	GrantID      uuid.UUID
@@ -435,6 +439,7 @@ func (q *Queries) InsertResumeProposal(ctx context.Context, arg InsertResumeProp
 	row := q.db.QueryRow(ctx, insertResumeProposal,
 		arg.NextSequence,
 		arg.ByteSize,
+		arg.Claims,
 		arg.CreatedAt,
 		arg.ExpiresAt,
 		arg.GrantID,
@@ -454,6 +459,7 @@ func (q *Queries) InsertResumeProposal(ctx context.Context, arg InsertResumeProp
 		&i.UpdatedAt,
 		&i.ExpiresAt,
 		&i.ClosedAt,
+		&i.Claims,
 	)
 	return i, err
 }
@@ -498,7 +504,7 @@ func (q *Queries) InsertResumeProposalChange(ctx context.Context, arg InsertResu
 }
 
 const listAccountPendingResumeProposals = `-- name: ListAccountPendingResumeProposals :many
-SELECT p.id, p.resume_id, p.grant_id, p.client_name, p.state, p.next_sequence, p.byte_size, p.created_at, p.updated_at, p.expires_at, p.closed_at
+SELECT p.id, p.resume_id, p.grant_id, p.client_name, p.state, p.next_sequence, p.byte_size, p.created_at, p.updated_at, p.expires_at, p.closed_at, p.claims
 FROM resume_proposals AS p
 JOIN resumes AS r ON r.id = p.resume_id AND r.user_id = $1
 WHERE p.state = 'pending' AND p.expires_at > $2
@@ -531,6 +537,7 @@ func (q *Queries) ListAccountPendingResumeProposals(ctx context.Context, arg Lis
 			&i.UpdatedAt,
 			&i.ExpiresAt,
 			&i.ClosedAt,
+			&i.Claims,
 		); err != nil {
 			return nil, err
 		}
@@ -543,7 +550,7 @@ func (q *Queries) ListAccountPendingResumeProposals(ctx context.Context, arg Lis
 }
 
 const listGrantResumeProposals = `-- name: ListGrantResumeProposals :many
-SELECT p.id, p.resume_id, p.grant_id, p.client_name, p.state, p.next_sequence, p.byte_size, p.created_at, p.updated_at, p.expires_at, p.closed_at
+SELECT p.id, p.resume_id, p.grant_id, p.client_name, p.state, p.next_sequence, p.byte_size, p.created_at, p.updated_at, p.expires_at, p.closed_at, p.claims
 FROM resume_proposals AS p
 JOIN resumes AS r ON r.id = p.resume_id AND r.user_id = $1
 WHERE p.grant_id = $2::uuid
@@ -578,6 +585,7 @@ func (q *Queries) ListGrantResumeProposals(ctx context.Context, arg ListGrantRes
 			&i.UpdatedAt,
 			&i.ExpiresAt,
 			&i.ClosedAt,
+			&i.Claims,
 		); err != nil {
 			return nil, err
 		}
@@ -636,7 +644,7 @@ func (q *Queries) ListPendingResumeProposalChanges(ctx context.Context, arg List
 }
 
 const listPendingResumeProposals = `-- name: ListPendingResumeProposals :many
-SELECT p.id, p.resume_id, p.grant_id, p.client_name, p.state, p.next_sequence, p.byte_size, p.created_at, p.updated_at, p.expires_at, p.closed_at, (g.id IS NOT NULL AND g.revoked_at IS NULL)::boolean AS connected
+SELECT p.id, p.resume_id, p.grant_id, p.client_name, p.state, p.next_sequence, p.byte_size, p.created_at, p.updated_at, p.expires_at, p.closed_at, p.claims, (g.id IS NOT NULL AND g.revoked_at IS NULL)::boolean AS connected
 FROM resume_proposals AS p
 JOIN resumes AS r ON r.id = p.resume_id AND r.user_id = $1
 LEFT JOIN oauth_grants AS g ON g.id = p.grant_id
@@ -676,6 +684,7 @@ func (q *Queries) ListPendingResumeProposals(ctx context.Context, arg ListPendin
 			&i.ResumeProposal.UpdatedAt,
 			&i.ResumeProposal.ExpiresAt,
 			&i.ResumeProposal.ClosedAt,
+			&i.ResumeProposal.Claims,
 			&i.Connected,
 		); err != nil {
 			return nil, err
@@ -798,14 +807,16 @@ func (q *Queries) SumPendingProposalBytes(ctx context.Context, arg SumPendingPro
 
 const updateResumeProposal = `-- name: UpdateResumeProposal :execrows
 UPDATE resume_proposals AS p
-SET next_sequence = $1, byte_size = $2, updated_at = $3
+SET next_sequence = $1, byte_size = $2, claims = $3::jsonb,
+    updated_at = $4
 FROM resumes AS r
-WHERE r.id = p.resume_id AND r.user_id = $4 AND p.id = $5 AND p.state = 'pending'
+WHERE r.id = p.resume_id AND r.user_id = $5 AND p.id = $6 AND p.state = 'pending'
 `
 
 type UpdateResumeProposalParams struct {
 	NextSequence int64
 	ByteSize     int32
+	Claims       json.RawMessage
 	UpdatedAt    time.Time
 	UserID       uuid.UUID
 	ProposalID   uuid.UUID
@@ -815,6 +826,7 @@ func (q *Queries) UpdateResumeProposal(ctx context.Context, arg UpdateResumeProp
 	result, err := q.db.Exec(ctx, updateResumeProposal,
 		arg.NextSequence,
 		arg.ByteSize,
+		arg.Claims,
 		arg.UpdatedAt,
 		arg.UserID,
 		arg.ProposalID,
@@ -865,7 +877,7 @@ func (q *Queries) UpdateResumeProposalChange(ctx context.Context, arg UpdateResu
 const withdrawResumeProposalsForGrant = `-- name: WithdrawResumeProposalsForGrant :execrows
 WITH closed AS (
     UPDATE resume_proposals AS p
-    SET state = 'withdrawn', closed_at = $1::timestamptz, updated_at = $1::timestamptz, byte_size = 0
+    SET state = 'withdrawn', closed_at = $1::timestamptz, updated_at = $1::timestamptz, byte_size = 0, claims = NULL
     FROM resumes AS r
     WHERE r.id = p.resume_id AND r.user_id = $2 AND p.grant_id = $3::uuid
         AND p.state = 'pending'

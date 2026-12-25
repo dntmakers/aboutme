@@ -13,6 +13,7 @@ import (
 
 	"danny.vn/aboutme/apps/server/internal/project"
 	"danny.vn/aboutme/apps/server/internal/proposal"
+	"danny.vn/aboutme/apps/server/internal/resumeclaim"
 )
 
 type proposalListJSON struct {
@@ -41,6 +42,7 @@ type proposalChangeJSON struct {
 	UpdatedAt time.Time             `json:"updatedAt"`
 	Items     []proposalItemJSON    `json:"items"`
 	Projects  []proposalProjectJSON `json:"projects"`
+	Claims    []resumeclaim.Item    `json:"claims"`
 }
 
 type proposalItemJSON struct {
@@ -68,7 +70,7 @@ const (
 	proposalStatusStale   = "stale"
 )
 
-func describeProposal(item proposal.OwnerProposal, evaluation proposal.Evaluation) (proposalJSON, error) {
+func describeProposal(item proposal.OwnerProposal, evaluation proposal.Evaluation, claims []resumeclaim.Claim) (proposalJSON, error) {
 	index, err := newProposalIndex(item, evaluation)
 	if err != nil {
 		return proposalJSON{}, err
@@ -82,6 +84,7 @@ func describeProposal(item proposal.OwnerProposal, evaluation proposal.Evaluatio
 			ID: change.ID, Sequence: change.Sequence, Status: proposalStatusPending,
 			CreatedAt: change.CreatedAt, UpdatedAt: change.UpdatedAt,
 			Items: make([]proposalItemJSON, len(change.Parts)), Projects: make([]proposalProjectJSON, len(change.Projects)),
+			Claims: resumeclaim.Items(claims, change.Keys()),
 		}
 		if change.State.Stale {
 			described.Status = proposalStatusStale

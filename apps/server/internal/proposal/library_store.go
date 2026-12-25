@@ -26,59 +26,76 @@ type ProjectInput struct {
 	Kind         string
 	BaseRevision int64
 	Result       *ProjectValues
+	Claim        func(current *ProjectProposal, sequence int64) (claims json.RawMessage, changed bool, err error)
 	Now          time.Time
 }
 
-func SaveProjectTx(ctx context.Context, q *store.Queries, input ProjectInput) error {
+func SaveProjectTx(ctx context.Context, q *store.Queries, input ProjectInput) (bool, error) {
 	current, err := lockGrantProjectTx(ctx, q, input.UserID, input.GrantID, input.ProjectID, input.Now)
 	if err != nil {
-		return err
+		return false, err
 	}
 	var held int64
+	sequence := int64(1)
+	same := false
 	if current != nil {
 		held = int64(current.ByteSize)
 		if !current.Unreadable && current.Kind == input.Kind && current.BaseRevision == input.BaseRevision {
-			same, compareErr := sameValues(current.Result, input.Result)
-			if compareErr != nil || same {
-				return compareErr
+			if same, err = sameValues(current.Result, input.Result); err != nil {
+				return false, err
 			}
 		}
 		if current.Sequence == math.MaxInt64 {
-			return ErrLimit
+			return false, ErrLimit
 		}
+		sequence = current.Sequence + 1
+	}
+	var claims json.RawMessage
+	reclaimed := false
+	if input.Claim != nil {
+		if claims, reclaimed, err = input.Claim(current, sequence); err != nil {
+			return false, err
+		}
+	}
+	if same && !reclaimed {
+		return false, nil
 	}
 	var result json.RawMessage
 	if input.Result != nil {
 		if result, err = encode(input.Result); err != nil {
-			return err
+			return false, err
 		}
 	}
 	total, err := AccountBytesTx(ctx, q, input.UserID, input.Now)
 	if err != nil {
-		return err
+		return false, err
 	}
-	if err = CheckLimits(1, len(result), total-held); err != nil {
-		return err
+	if storedTextSize(claims) > MaxProposalBytes {
+		return false, ErrLimit
+	}
+	size := len(result) + len(claims)
+	if err = CheckLimits(1, size, total-held); err != nil {
+		return false, err
 	}
 	if current == nil {
 		_, err = q.InsertProjectProposal(ctx, store.InsertProjectProposalParams{
 			UserID: input.UserID, GrantID: input.GrantID, ProjectID: input.ProjectID, Kind: input.Kind,
-			BaseRevision: input.BaseRevision, Result: result, ByteSize: int32(len(result)),
+			BaseRevision: input.BaseRevision, Result: result, Claims: claims, ByteSize: int32(size),
 			CreatedAt: input.Now, ExpiresAt: input.Now.Add(PendingLifetime),
 		})
 	} else {
 		_, err = q.UpdateProjectProposal(ctx, store.UpdateProjectProposalParams{
 			UserID: input.UserID, ProposalID: current.ID, Kind: input.Kind, BaseRevision: input.BaseRevision,
-			Result: result, ByteSize: int32(len(result)), UpdatedAt: input.Now,
+			Result: result, Claims: claims, ByteSize: int32(size), UpdatedAt: input.Now,
 		})
 	}
 	if errors.Is(err, pgx.ErrNoRows) {
-		return ErrNotFound
+		return false, ErrNotFound
 	}
 	if err != nil {
-		return fmt.Errorf("proposal: save project proposal: %w", err)
+		return false, fmt.Errorf("proposal: save project proposal: %w", err)
 	}
-	return nil
+	return true, nil
 }
 
 func DropProjectTx(ctx context.Context, q *store.Queries, userID, grantID, projectID uuid.UUID, now time.Time) error {

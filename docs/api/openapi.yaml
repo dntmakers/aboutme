@@ -1391,7 +1391,7 @@ paths:
                 $ref: "#/components/schemas/AccountExport"
               example:
                 data:
-                  exportVersion: 4
+                  exportVersion: 5
                   exportedAt: 2026-09-06T00:00:00Z
                   account:
                     id: 018f5b6a-9a3e-7c21-8b1e-000000000001
@@ -2286,12 +2286,14 @@ paths:
         - sessionCookie: []
       summary: List connected agent grants
       description: >-
-        Lists every live agent grant for the authenticated account. The
-        response contains display metadata and timestamps only; it never
-        contains token, authorization-code, or other credential material.
+        Lists at most ten live agent grants for the authenticated account and
+        at most ten revoked grants that still have pending proposals, live ones
+        first. The response contains display metadata and timestamps only; it
+        never contains token, authorization-code, or other credential material.
       responses:
         "200":
-          description: The caller's live connected-agent grants.
+          description: >-
+            The caller's live grants, then revoked grants with pending proposals.
           content:
             application/json:
               schema:
@@ -2306,6 +2308,7 @@ paths:
                       scopes: [resumes:read, resumes:write]
                       createdAt: "2026-09-01T09:00:00Z"
                       lastUsedAt: null
+                      connected: true
         "401":
           description: Missing or invalid session cookie.
           content:
@@ -3668,6 +3671,13 @@ paths:
                           createdAt: 2026-12-25T09:00:00Z
                           updatedAt: 2026-12-25T09:05:00Z
                           projects: []
+                          claims:
+                            - field: jobTitle
+                              line: Senior engineer
+                              reasons: [fact]
+                              numbers: []
+                              source:
+                                kind: owner_statement
                           items:
                             - key: entry:work:018f5b6a-9a3e-7c21-8b1e-0000000000a1:jobTitle
                               kind: entryField
@@ -8711,7 +8721,14 @@ components:
       type: object
       additionalProperties: false
       required:
-        [id, clientName, clientKind, clientHost, scopes, createdAt, lastUsedAt]
+        - id
+        - clientName
+        - clientKind
+        - clientHost
+        - scopes
+        - createdAt
+        - lastUsedAt
+        - connected
       properties:
         id:
           type: string
@@ -8738,6 +8755,11 @@ components:
         lastUsedAt:
           type: [string, "null"]
           format: date-time
+        connected:
+          type: boolean
+          description: >-
+            False for a revoked grant that still has pending proposals; the
+            owner can revoke it to withdraw them.
     OAuthAgentGrantsResponse:
       type: object
       additionalProperties: false
@@ -8750,7 +8772,7 @@ components:
           properties:
             grants:
               type: array
-              maxItems: 10
+              maxItems: 20
               items:
                 $ref: "#/components/schemas/OAuthAgentGrant"
     ViewStartRequest:
@@ -10871,10 +10893,88 @@ components:
       description: >-
         Grows each time the assistant changes the item. A decision names the
         number the owner saw.
+    ProposalSource:
+      type: object
+      additionalProperties: false
+      required: [kind]
+      description: >-
+        What the assistant said a new line, number or fact came from. It is the
+        assistant's claim, not a verified fact.
+      properties:
+        kind:
+          type: string
+          enum:
+            [owner_statement, owner_document, resume, library_project]
+        note:
+          type: string
+          maxLength: 80
+          description: A short name; absent for `owner_statement`.
+    ProposalClaim:
+      type: object
+      additionalProperties: false
+      required: [field, line, reasons, numbers, source]
+      description: >-
+        A proposed line, number or fact that the resume or project did not hold.
+      properties:
+        field:
+          type: string
+          description: >-
+            The field that holds the line. `entry` names the facts of an added
+            entry, and a project text field reads `text.<language>.<field>`.
+        line:
+          type: string
+          maxLength: 200
+          description: The line as shown; a longer one is cut and ends in `…`.
+        reasons:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: string
+            enum: [achievement, number, fact]
+        numbers:
+          type: array
+          description: The numbers in the line that no known text holds.
+          items:
+            type: string
+        source:
+          description: Null when the assistant named none.
+          anyOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ProposalSource"
+    AccountExportProposalClaim:
+      type: object
+      additionalProperties: false
+      required: [part, field, line, reasons, numbers, source]
+      properties:
+        part:
+          type: string
+          description: The part key, or `project` in a project proposal.
+        field:
+          type: string
+        line:
+          type: string
+          maxLength: 200
+        reasons:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: string
+            enum: [achievement, number, fact]
+        numbers:
+          type: array
+          items:
+            type: string
+        source:
+          anyOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ProposalSource"
     ResumeProposalChange:
       type: object
       additionalProperties: false
-      required: [id, sequence, status, createdAt, updatedAt, items, projects]
+      required:
+        [id, sequence, status, createdAt, updatedAt, items, projects, claims]
       description: >-
         Parts the assistant changed together. The owner decides them as one.
       properties:
@@ -10905,6 +11005,11 @@ components:
             resume's project page.
           items:
             $ref: "#/components/schemas/ProposalProject"
+        claims:
+          type: array
+          description: In part order, then line order.
+          items:
+            $ref: "#/components/schemas/ProposalClaim"
     ProposalProject:
       allOf:
         - $ref: "#/components/schemas/ProjectContent"
@@ -11155,7 +11260,16 @@ components:
       type: object
       additionalProperties: false
       required:
-        [id, assistant, createdAt, updatedAt, expiresAt, sequence, kind, status, proposed]
+        - id
+        - assistant
+        - createdAt
+        - updatedAt
+        - expiresAt
+        - sequence
+        - kind
+        - status
+        - proposed
+        - claims
       properties:
         id:
           type: string
@@ -11183,6 +11297,10 @@ components:
           anyOf:
             - type: "null"
             - $ref: "#/components/schemas/ReplaceProjectRequest"
+        claims:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProposalClaim"
     ProjectProposalListResponse:
       type: object
       additionalProperties: false
@@ -11259,7 +11377,8 @@ components:
           items:
             type: object
             additionalProperties: false
-            required: [id, sequence, schemaVersion, updatedAt, parts, projects]
+            required:
+              [id, sequence, schemaVersion, updatedAt, parts, projects, claims]
             properties:
               id:
                 type: string
@@ -11307,11 +11426,24 @@ components:
                       format: date-time
                     document:
                       $ref: "#/components/schemas/ProjectContent"
+              claims:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AccountExportProposalClaim"
     AccountExportProjectProposal:
       type: object
       additionalProperties: false
       required:
-        [id, assistantName, createdAt, updatedAt, expiresAt, kind, sequence, baseRevision, result]
+        - id
+        - assistantName
+        - createdAt
+        - updatedAt
+        - expiresAt
+        - kind
+        - sequence
+        - baseRevision
+        - result
+        - claims
       properties:
         id:
           type: string
@@ -11347,6 +11479,10 @@ components:
                   $ref: "#/components/schemas/ProjectSlug"
                 document:
                   $ref: "#/components/schemas/ProjectContent"
+        claims:
+          type: array
+          items:
+            $ref: "#/components/schemas/AccountExportProposalClaim"
     AccountExport:
       type: object
       additionalProperties: false
@@ -11365,7 +11501,7 @@ components:
           properties:
             exportVersion:
               type: integer
-              const: 4
+              const: 5
             exportedAt:
               type: string
               format: date-time

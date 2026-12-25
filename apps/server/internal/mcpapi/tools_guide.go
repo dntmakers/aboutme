@@ -47,7 +47,7 @@ func registerGuideTool(server *mcp.Server, runtime *toolRuntime) {
 				return nil, getGuideOutput{}, err
 			}
 			language := guideLanguage(input.Language)
-			text, err := assistantguide.Text(input.Guide, language)
+			text, err := assistantguide.Text(input.Guide, language, runtime.changeReview)
 			if err != nil {
 				return nil, getGuideOutput{}, closedToolError("validation_failed")
 			}

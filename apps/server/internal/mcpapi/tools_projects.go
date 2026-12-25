@@ -199,17 +199,7 @@ func registerProjectTools(server *mcp.Server, runtime *toolRuntime) {
 			return reviewedProjectMutationOutput{Outcome: outcomeSaved, projectMutationOutput: output}, err
 		})
 
-	addReviewedTool(server, runtime, &mcp.Tool{Name: "update_project", Description: "Replace a library project's slug and complete document using revision compare-and-swap."},
-		func(ctx context.Context, _ *mcp.CallToolRequest, input updateProjectInput) (resumeapi.AgentResponse, error) {
-			payload, err := projectPayload(input.Document, &input.Slug)
-			if err != nil {
-				return resumeapi.AgentResponse{}, err
-			}
-			return runtime.executeProject(ctx, projectsChangeScopes, projectapi.AgentCall{
-				Operation: projectapi.AgentUpdateProject, IdempotencyKey: input.IdempotencyKey,
-				ProjectID: input.ProjectID, Revision: input.Revision, Payload: payload,
-			})
-		}, updatedProject, reviewedProjectUpdate)
+	registerUpdateProject(server, runtime)
 
 	addReviewedTool(server, runtime, &mcp.Tool{Name: "delete_project", Description: "Delete a library project and unlink it from every resume using its current revision."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, input deleteProjectInput) (resumeapi.AgentResponse, error) {

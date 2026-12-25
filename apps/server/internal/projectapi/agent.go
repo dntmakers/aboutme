@@ -9,6 +9,7 @@ import (
 
 	"danny.vn/aboutme/apps/server/internal/oauthsrv"
 	"danny.vn/aboutme/apps/server/internal/resumeapi"
+	"danny.vn/aboutme/apps/server/internal/resumeclaim"
 	"danny.vn/aboutme/apps/server/internal/store"
 )
 
@@ -28,6 +29,7 @@ type AgentCall struct {
 	ProjectID      string
 	Revision       string
 	Payload        []byte
+	Source         *resumeclaim.Source
 }
 
 type agentResponseWriter struct {
@@ -104,7 +106,7 @@ func (s *Service) ExecuteAgent(ctx context.Context, principal resumeapi.AgentPri
 		r.Header.Set("Content-Type", "application/json")
 	}
 	s.mutateAs(w, r, func(context.Context) (mutationActor, bool) {
-		return mutationActor{owner: owner, caller: principal.Caller(), grantID: new(principal.GrantID()), authorize: func(ctx context.Context, q *store.Queries) error {
+		return mutationActor{owner: owner, caller: principal.Caller(), grantID: new(principal.GrantID()), source: call.Source, authorize: func(ctx context.Context, q *store.Queries) error {
 			_, err := resumeapi.RequireAgentScopesTx(ctx, q, principal, s.now(), required...)
 			return err
 		}}, true

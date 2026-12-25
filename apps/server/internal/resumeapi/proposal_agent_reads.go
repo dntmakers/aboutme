@@ -14,6 +14,7 @@ import (
 	"danny.vn/aboutme/apps/server/internal/proposal"
 	"danny.vn/aboutme/apps/server/internal/resume"
 	"danny.vn/aboutme/apps/server/internal/resume/docmigrate"
+	"danny.vn/aboutme/apps/server/internal/resumeclaim"
 	"danny.vn/aboutme/apps/server/internal/store"
 )
 
@@ -65,6 +66,8 @@ type AgentProposalChange struct {
 	Action    string     `json:"action,omitempty"`
 	UpdatedAt time.Time  `json:"updated_at"`
 	DecidedAt *time.Time `json:"decided_at,omitempty"`
+
+	Claims *[]resumeclaim.Item `json:"claims,omitempty"`
 }
 
 func (s *Service) reviewedAgent(ctx context.Context) (AgentPrincipal, bool) {
@@ -177,11 +180,11 @@ func (s *Service) agentProposals(ctx context.Context, q *store.Queries, agent Ag
 	}
 	out := AgentProposals{Proposals: make([]AgentProposal, len(records))}
 	for i, record := range records {
-		stale, staleErr := s.staleOutcomes(ctx, q, agent.userID, record)
-		if staleErr != nil {
-			return AgentProposals{}, staleErr
+		pending, readErr := s.pendingOutcomes(ctx, q, agent.userID, record)
+		if readErr != nil {
+			return AgentProposals{}, readErr
 		}
-		out.Proposals[i] = agentProposal(record, stale)
+		out.Proposals[i] = agentProposal(record, pending)
 	}
 	if !scopes.Has(oauthsrv.ScopeProjectsRead) {
 		return out, nil
@@ -195,7 +198,12 @@ func (s *Service) agentProposals(ctx context.Context, q *store.Queries, agent Ag
 	return out, nil
 }
 
-func (s *Service) staleOutcomes(ctx context.Context, q *store.Queries, userID uuid.UUID, record proposal.GrantRecord) (map[uuid.UUID]bool, error) {
+type pendingOutcome struct {
+	stale  bool
+	claims []resumeclaim.Item
+}
+
+func (s *Service) pendingOutcomes(ctx context.Context, q *store.Queries, userID uuid.UUID, record proposal.GrantRecord) (map[uuid.UUID]pendingOutcome, error) {
 	if len(record.Changes) == 0 {
 		return nil, nil
 	}
@@ -203,18 +211,23 @@ func (s *Service) staleOutcomes(ctx context.Context, q *store.Queries, userID uu
 	if err != nil {
 		return nil, err
 	}
-	evaluation, err := s.evaluateProposal(ctx, q, userID, s.proposalSnapshot(current), record.Proposal)
+	stored := s.proposalSnapshot(current)
+	evaluation, err := s.evaluateProposal(ctx, q, userID, stored, record.Proposal)
 	if err != nil {
 		return nil, err
 	}
-	stale := make(map[uuid.UUID]bool, len(record.Changes))
-	for i, change := range record.Changes {
-		stale[change.ID] = evaluation.Changes[i].Stale
+	claims, err := resumeclaim.ForResume(stored.Doc, record.Changes, record.Claims, record.NextSequence-1)
+	if err != nil {
+		return nil, err
 	}
-	return stale, nil
+	out := make(map[uuid.UUID]pendingOutcome, len(record.Changes))
+	for i, change := range record.Changes {
+		out[change.ID] = pendingOutcome{stale: evaluation.Changes[i].Stale, claims: resumeclaim.Items(claims, change.Keys())}
+	}
+	return out, nil
 }
 
-func agentProposal(record proposal.GrantRecord, stale map[uuid.UUID]bool) AgentProposal {
+func agentProposal(record proposal.GrantRecord, pending map[uuid.UUID]pendingOutcome) AgentProposal {
 	out := AgentProposal{
 		ID: record.ID.String(), Kind: "resume", ResumeID: record.ResumeID.String(), State: record.State,
 		CreatedAt: record.CreatedAt.UTC(), ExpiresAt: record.ExpiresAt.UTC(),
@@ -222,8 +235,11 @@ func agentProposal(record proposal.GrantRecord, stale map[uuid.UUID]bool) AgentP
 	}
 	for i, outcome := range record.Outcomes {
 		change := AgentProposalChange{ID: outcome.ID.String(), State: outcome.State, Parts: outcome.Keys, UpdatedAt: outcome.UpdatedAt.UTC()}
-		if stale[outcome.ID] {
-			change.State = "stale"
+		if held, ok := pending[outcome.ID]; ok {
+			change.Claims = new(held.claims)
+			if held.stale {
+				change.State = "stale"
+			}
 		}
 		if outcome.DecidedAt != nil {
 			change.DecidedAt = new(outcome.DecidedAt.UTC())

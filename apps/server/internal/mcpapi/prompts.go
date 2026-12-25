@@ -16,7 +16,7 @@ const (
 	promptLanguageArgument = "language"
 )
 
-func registerPrompts(server *mcp.Server) {
+func registerPrompts(server *mcp.Server, changeReview bool) {
 	for _, guide := range assistantguide.All() {
 		server.AddPrompt(&mcp.Prompt{
 			Name:        guide.Name,
@@ -27,7 +27,7 @@ func registerPrompts(server *mcp.Server) {
 				Description: "vi hoặc en, để trống là tiếng Việt / vi or en, empty for Vietnamese",
 			}},
 		}, func(_ context.Context, request *mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
-			text, err := assistantguide.Text(guide.Name, guideLanguage(request.Params.Arguments[promptLanguageArgument]))
+			text, err := assistantguide.Text(guide.Name, guideLanguage(request.Params.Arguments[promptLanguageArgument]), changeReview)
 			if err != nil {
 				return nil, invalidPrompt("validation_failed")
 			}

@@ -32,6 +32,7 @@ type ProjectProposal struct {
 	BaseRevision int64
 	Result       *ProjectValues
 	ByteSize     int32
+	Claims       json.RawMessage
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
 	ExpiresAt    time.Time
@@ -72,7 +73,7 @@ func sameValues(a, b *ProjectValues) (bool, error) {
 func projectFromRow(row store.ProjectProposal) ProjectProposal {
 	out := ProjectProposal{
 		ID: row.ID, ProjectID: row.ProjectID, ClientName: row.ClientName, Kind: row.Kind, State: row.State,
-		Sequence: row.Sequence, BaseRevision: row.BaseRevision, ByteSize: row.ByteSize,
+		Sequence: row.Sequence, BaseRevision: row.BaseRevision, ByteSize: row.ByteSize, Claims: row.Claims,
 		CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, ExpiresAt: row.ExpiresAt, ClosedAt: row.ClosedAt,
 	}
 	if row.Result == nil {

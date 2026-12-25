@@ -44,10 +44,10 @@ WHERE user_id = sqlc.arg(user_id) AND state = 'pending' AND expires_at > sqlc.ar
 GROUP BY project_id;
 
 -- name: InsertProjectProposal :one
-INSERT INTO project_proposals (user_id, project_id, grant_id, client_name, kind, base_revision, result, byte_size,
+INSERT INTO project_proposals (user_id, project_id, grant_id, client_name, kind, base_revision, result, claims, byte_size,
     created_at, updated_at, expires_at)
 SELECT p.user_id, p.id, g.id, c.client_name, sqlc.arg(kind)::text, sqlc.arg(base_revision)::bigint,
-    sqlc.narg(result)::jsonb, sqlc.arg(byte_size)::integer,
+    sqlc.narg(result)::jsonb, sqlc.narg(claims)::jsonb, sqlc.arg(byte_size)::integer,
     sqlc.arg(created_at)::timestamptz, sqlc.arg(created_at)::timestamptz, sqlc.arg(expires_at)::timestamptz
 FROM projects AS p
 JOIN oauth_grants AS g ON g.id = sqlc.arg(grant_id)::uuid AND g.user_id = p.user_id
@@ -58,7 +58,7 @@ RETURNING *;
 -- name: UpdateProjectProposal :one
 UPDATE project_proposals
 SET kind = sqlc.arg(kind), base_revision = sqlc.arg(base_revision), result = sqlc.narg(result)::jsonb,
-    byte_size = sqlc.arg(byte_size), sequence = sequence + 1, updated_at = sqlc.arg(updated_at)
+    claims = sqlc.narg(claims)::jsonb, byte_size = sqlc.arg(byte_size), sequence = sequence + 1, updated_at = sqlc.arg(updated_at)
 WHERE id = sqlc.arg(proposal_id) AND user_id = sqlc.arg(user_id) AND state = 'pending'
 RETURNING *;
 
@@ -69,19 +69,19 @@ WHERE id = sqlc.arg(proposal_id) AND user_id = sqlc.arg(user_id) AND state = 'pe
 -- name: CloseProjectProposal :execrows
 UPDATE project_proposals
 SET state = sqlc.arg(state), closed_at = sqlc.arg(now)::timestamptz, updated_at = sqlc.arg(now)::timestamptz,
-    result = NULL, byte_size = 0
+    result = NULL, claims = NULL, byte_size = 0
 WHERE id = sqlc.arg(proposal_id) AND user_id = sqlc.arg(user_id) AND state = 'pending';
 
 -- name: DismissProjectProposals :execrows
 UPDATE project_proposals
 SET state = 'dismissed', closed_at = sqlc.arg(now)::timestamptz, updated_at = sqlc.arg(now)::timestamptz,
-    result = NULL, byte_size = 0
+    result = NULL, claims = NULL, byte_size = 0
 WHERE project_id = sqlc.arg(project_id) AND user_id = sqlc.arg(user_id) AND state = 'pending';
 
 -- name: WithdrawProjectProposalsForGrant :execrows
 UPDATE project_proposals
 SET state = 'withdrawn', closed_at = sqlc.arg(now)::timestamptz, updated_at = sqlc.arg(now)::timestamptz,
-    result = NULL, byte_size = 0
+    result = NULL, claims = NULL, byte_size = 0
 WHERE grant_id = sqlc.arg(grant_id)::uuid AND user_id = sqlc.arg(user_id) AND state = 'pending';
 
 -- name: ExpireProjectProposalsPage :execrows
@@ -94,7 +94,7 @@ WITH due AS (
 )
 UPDATE project_proposals AS p
 SET state = 'expired', closed_at = sqlc.arg(now)::timestamptz, updated_at = sqlc.arg(now)::timestamptz,
-    result = NULL, byte_size = 0
+    result = NULL, claims = NULL, byte_size = 0
 FROM due
 WHERE p.id = due.id;
 

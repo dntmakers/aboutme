@@ -12,6 +12,7 @@ import (
 	"danny.vn/aboutme/apps/server/internal/oauthsrv"
 	"danny.vn/aboutme/apps/server/internal/publicstate"
 	"danny.vn/aboutme/apps/server/internal/resume"
+	"danny.vn/aboutme/apps/server/internal/resumeclaim"
 	"danny.vn/aboutme/apps/server/internal/store"
 )
 
@@ -54,6 +55,7 @@ type mutationContext struct {
 	TargetResume                uuid.UUID
 	CurrentResume               *resume.Resume
 	Writer                      resumeWriter
+	Source                      *resumeclaim.Source
 }
 
 func (m mutationContext) checkpointWrite() resume.CheckpointWrite {
@@ -172,8 +174,10 @@ func (s *Service) executeMutation(w http.ResponseWriter, r *http.Request, spec m
 		return
 	}
 	userID, caller := sess.UserID, SessionCaller
+	source := agentSourceFromContext(r.Context())
 	if agentOK {
 		userID, caller = agent.userID, agent.Caller()
+		semanticInputs = append(semanticInputs, sourceInputs(source)...)
 	}
 	fingerprint := callerRequestHash(caller, headers.WireVersion, precondition, semanticInputs, input.Payload)
 	if s.idempotency == nil {
@@ -214,6 +218,7 @@ func (s *Service) executeMutation(w http.ResponseWriter, r *http.Request, spec m
 		mutation.Agent = &agent
 		mutation.AgentRequired = spec.AgentRequired
 		mutation.TargetResume, _ = targetedResume(targets)
+		mutation.Source = source
 	}
 	if spec.Transition != nil && !proposes {
 		transitionContext := context.WithValue(r.Context(), mutationRequestKeyContext{}, headers.Key)

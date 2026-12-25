@@ -33,6 +33,8 @@ type Merged struct {
 	Changes []MergedChange
 	Removed []uuid.UUID
 	Written []Key
+
+	ViewChanged bool
 }
 
 func (m Merged) Changed() bool {
@@ -247,7 +249,7 @@ func (d *draft) finish(named []Key) Merged {
 		}
 	}
 	slices.SortFunc(d.works, func(a, b *work) int { return compareChanges(a.Change, b.Change) })
-	out := Merged{Removed: d.removed, Written: d.written}
+	out := Merged{Removed: d.removed, Written: d.written, ViewChanged: len(d.written) > 0}
 	for _, item := range d.works {
 		change := item.Change
 		if item.touched {

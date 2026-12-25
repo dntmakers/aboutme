@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 
 	"danny.vn/aboutme/apps/server/internal/auth"
+	"danny.vn/aboutme/apps/server/internal/resumeclaim"
 )
 
 var ErrAgentAccessUnavailable = errors.New("resumeapi: agent access unavailable")
@@ -112,6 +113,7 @@ type AgentCall struct {
 	EntryID        string
 	Payload        json.RawMessage
 	File           []byte
+	Source         *resumeclaim.Source
 }
 
 type AgentResponse struct {
@@ -163,7 +165,8 @@ func (s *Service) ExecuteAgent(ctx context.Context, principal AgentPrincipal, ca
 			return AgentResponse{Status: w.status, Header: w.header.Clone(), Body: bytes.Clone(w.body.Bytes())}
 		}
 	}
-	request, err := http.NewRequestWithContext(contextWithAgentPrincipal(ctx, principal), method, "https://agent.invalid/", bytes.NewReader(body))
+	agentContext := contextWithAgentSource(contextWithAgentPrincipal(ctx, principal), call.Source)
+	request, err := http.NewRequestWithContext(agentContext, method, "https://agent.invalid/", bytes.NewReader(body))
 	if err != nil {
 		writeResumeError(w, internalClientError())
 		return AgentResponse{Status: w.status, Header: w.header.Clone(), Body: bytes.Clone(w.body.Bytes())}

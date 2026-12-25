@@ -8,6 +8,7 @@ import (
 
 	"danny.vn/aboutme/apps/server/internal/oauthsrv"
 	"danny.vn/aboutme/apps/server/internal/resumeapi"
+	"danny.vn/aboutme/apps/server/internal/resumeclaim"
 )
 
 type entryInput struct {
@@ -66,17 +67,28 @@ func marshalPayload(value any) ([]byte, error) {
 }
 
 func registerContentTools(server *mcp.Server, runtime *toolRuntime) {
-	addResumeWrite(server, runtime, &mcp.Tool{Name: "upsert_entry", Description: "Insert or replace one entry using revision compare-and-swap."},
+	upsertEntry := func(ctx context.Context, input entryInput, source *resumeclaim.Source) (resumeapi.AgentResponse, error) {
+		payload, err := marshalPayload(map[string]any{"entry": input.Entry})
+		if err != nil {
+			return resumeapi.AgentResponse{}, err
+		}
+		return runtime.execute(ctx, oauthsrv.ScopeResumesWrite, resumeapi.AgentCall{
+			Operation: resumeapi.AgentUpsertEntry, IdempotencyKey: input.IdempotencyKey,
+			ResumeID: input.ResumeID, Revision: input.Revision,
+			SectionKey: input.SectionKey, Payload: payload, Source: source,
+		})
+	}
+	addSourcedWrite(server, runtime, &mcp.Tool{Name: "upsert_entry", Description: "Insert or replace one entry using revision compare-and-swap."},
+		sourcedEntrySchema(),
 		func(ctx context.Context, _ *mcp.CallToolRequest, input entryInput) (resumeapi.AgentResponse, error) {
-			payload, err := marshalPayload(map[string]any{"entry": input.Entry})
+			return upsertEntry(ctx, input, nil)
+		},
+		func(ctx context.Context, _ *mcp.CallToolRequest, input sourcedEntryInput) (resumeapi.AgentResponse, error) {
+			source, err := parseSource(input.Source)
 			if err != nil {
 				return resumeapi.AgentResponse{}, err
 			}
-			return runtime.execute(ctx, oauthsrv.ScopeResumesWrite, resumeapi.AgentCall{
-				Operation: resumeapi.AgentUpsertEntry, IdempotencyKey: input.IdempotencyKey,
-				ResumeID: input.ResumeID, Revision: input.Revision,
-				SectionKey: input.SectionKey, Payload: payload,
-			})
+			return upsertEntry(ctx, input.entryInput, source)
 		})
 
 	addResumeWrite(server, runtime, &mcp.Tool{Name: "delete_entry", Description: "Delete one entry using revision compare-and-swap."},
@@ -127,16 +139,28 @@ func registerContentTools(server *mcp.Server, runtime *toolRuntime) {
 			})
 		})
 
-	addResumeWrite(server, runtime, &mcp.Tool{Name: "update_personal_details", Description: "Replace personal details while preserving server-owned photo data."},
+	updatePersonal := func(ctx context.Context, input updatePersonalDetailsInput, source *resumeclaim.Source) (resumeapi.AgentResponse, error) {
+		payload, err := marshalPayload(input.PersonalDetails)
+		if err != nil {
+			return resumeapi.AgentResponse{}, err
+		}
+		return runtime.execute(ctx, oauthsrv.ScopeResumesWrite, resumeapi.AgentCall{
+			Operation: resumeapi.AgentUpdatePersonalDetails, IdempotencyKey: input.IdempotencyKey, ResumeID: input.ResumeID,
+			Revision: input.Revision, Payload: payload, Source: source,
+		})
+	}
+	addSourcedWrite(server, runtime,
+		&mcp.Tool{Name: "update_personal_details", Description: "Replace personal details while preserving server-owned photo data."},
+		sourcedPersonalDetailsSchema(),
 		func(ctx context.Context, _ *mcp.CallToolRequest, input updatePersonalDetailsInput) (resumeapi.AgentResponse, error) {
-			payload, err := marshalPayload(input.PersonalDetails)
+			return updatePersonal(ctx, input, nil)
+		},
+		func(ctx context.Context, _ *mcp.CallToolRequest, input sourcedPersonalDetailsInput) (resumeapi.AgentResponse, error) {
+			source, err := parseSource(input.Source)
 			if err != nil {
 				return resumeapi.AgentResponse{}, err
 			}
-			return runtime.execute(ctx, oauthsrv.ScopeResumesWrite, resumeapi.AgentCall{
-				Operation: resumeapi.AgentUpdatePersonalDetails, IdempotencyKey: input.IdempotencyKey, ResumeID: input.ResumeID,
-				Revision: input.Revision, Payload: payload,
-			})
+			return updatePersonal(ctx, input.updatePersonalDetailsInput, source)
 		})
 
 	addResumeWrite(server, runtime, &mcp.Tool{Name: "update_customization", Description: "Apply bounded customization deltas using revision compare-and-swap."},

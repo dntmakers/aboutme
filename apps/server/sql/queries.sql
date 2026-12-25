@@ -1346,7 +1346,8 @@ SELECT grant_row.id, grant_row.client_id, client_row.client_name, client_row.met
              AND token_row.last_used_at IS NOT NULL
            ORDER BY token_row.last_used_at DESC
            LIMIT 1
-       ) AS last_used_at
+       ) AS last_used_at,
+       (grant_row.revoked_at IS NULL)::boolean AS connected
 FROM oauth_grants AS grant_row
 JOIN oauth_clients AS client_row ON client_row.id = grant_row.client_id
 WHERE grant_row.user_id = sqlc.arg(user_id)

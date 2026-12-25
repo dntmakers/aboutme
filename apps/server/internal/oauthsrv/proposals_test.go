@@ -155,7 +155,7 @@ func TestOwnerWithdrawsWhatADisconnectedAssistantLeft(t *testing.T) {
 	}
 	for _, seed := range []func(*testing.T, *store.Pool, uuid.UUID, uuid.UUID, time.Time) uuid.UUID{seedPendingProposal, seedPendingProjectProposal} {
 		seed(t, h.service.pool, h.user.ID, grant.ID, now)
-		if listed := listAgentGrants(t, h); len(listed) != 1 || listed[0].ID != grant.ID.String() {
+		if listed := listAgentGrants(t, h); len(listed) != 1 || listed[0].ID != grant.ID.String() || listed[0].Connected {
 			t.Fatalf("listed grants = %+v, want the revoked one", listed)
 		}
 		if code := revoke(); code != http.StatusNoContent {

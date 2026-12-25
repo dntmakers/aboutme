@@ -8,6 +8,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"danny.vn/aboutme/apps/server/internal/resumeapi"
+	"danny.vn/aboutme/apps/server/internal/resumeclaim"
 )
 
 const (
@@ -29,6 +30,8 @@ type reviewedMutationOutput struct {
 	Outcome string `json:"outcome"`
 	mutationOutput
 	View map[string]any `json:"view,omitempty"`
+
+	UnsourcedClaims []resumeclaim.Item `json:"unsourced_claims,omitempty"`
 }
 
 type reviewedDeleteResumeOutput struct {
@@ -81,6 +84,7 @@ func reviewedMutation(body []byte) (reviewedMutationOutput, error) {
 	}
 	if proposed != nil {
 		out.Outcome, out.View = outcomeProposed, proposed.View
+		out.UnsourcedClaims = proposed.UnsourcedClaims
 	}
 	return out, nil
 }
@@ -89,6 +93,8 @@ type proposedEnvelope struct {
 	Outcome string         `json:"outcome"`
 	Resume  map[string]any `json:"resume"`
 	View    map[string]any `json:"view"`
+
+	UnsourcedClaims []resumeclaim.Item `json:"unsourced_claims"`
 }
 
 func proposedData(body []byte) (*proposedEnvelope, error) {
