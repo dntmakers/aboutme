@@ -4,8 +4,9 @@ Status: Decided (2026-12-25) under the accepted [design](README.md). Nothing
 here is built. This page says how the host side is built; the other pages own
 the contract. [Host state](implementation-state.md) holds files, locks, units,
 crash results and recovery exits.
-[Host interfaces](implementation-interfaces.md) holds the shapes that separate
-workers share. Release names below are those of the
+[Host interfaces](implementation-interfaces.md) holds the shared JSON shapes and
+shell steps, and [Go interfaces](implementation-go.md) the signatures. Release
+names below are those of the
 [release order](README.md#release-order-and-owner-decisions).
 
 ## Decisions
@@ -39,6 +40,7 @@ and commands only parse and wire.
 | `internal/delivery/`         | Pure transitions over `DeliveryState` and `Journal`; no files, clock or processes                | Durable state  |
 | `internal/state/`            | File access behind one small interface, locks, fence and journal writes, configuration baselines | Durable state  |
 | `internal/host/`             | Step runner, systemd and Podman facts, installed snapshot, managed files, start permits          | Execution      |
+| `internal/admission/`        | Admission, enrollment, configuration and polling commands, and the interfaces they need          | Durable state  |
 | `internal/run/`              | Coordinator, cleanup, reconciliation, recovery                                                   | Execution      |
 | `internal/attend/`           | Sessions, challenges, receipts, and the laptop's proof client                                    | Execution      |
 | `internal/converge/`         | Checkout, `ansible-pull` arguments, unchanged-convergence proof                                  | Pinned Ansible |
@@ -55,28 +57,30 @@ parent, so `deploy/vn/pull` cannot import `deploy/observer/internal/verify`. Add
 `deploy/observer/evidence/`, a small public wrapper. It returns the certificate
 tag, commit and run for provenance and SBOM alike, reads GHCR first, and also
 accepts the observer image repository. The
-[evidence interface](implementation-interfaces.md#go-interfaces) hides it from
-the coordinator.
+[evidence interface](implementation-go.md) hides it from the coordinator.
 
 ### Commands
 
 `aboutme-deploy` requires root and prints one canonical JSON line.
 
-| Command                                       | Use                                                                                                   | Release        |
-| --------------------------------------------- | ----------------------------------------------------------------------------------------------------- | -------------- |
-| `version`                                     | Print control version and policy hash                                                                 | Durable state  |
-| `enroll --confirm <hash> [--replace <epoch>]` | Check a [candidate](implementation-interfaces.md#enrollment) from stdin and write a paused enrollment | Durable state  |
-| `unenroll <epoch>`                            | Remove an idle, paused enrollment and return to the old laptop flow                                   | Durable state  |
-| `hold`                                        | Set `paused` if enrolled; used by the control installer                                               | Durable state  |
-| `admin`                                       | Read one `AdminCommand` from stdin: status, pause, resume and configuration verbs                     | Durable state  |
-| `admin`                                       | Attendance, submit, proof and recovery verbs                                                          | Execution      |
-| `run`, `cleanup`, `reconcile`                 | `ExecStart=`, `ExecStopPost=` and the reconciliation unit; no arguments                               | Execution      |
-| `permit <release-number> <unit>`              | [Startup guard](implementation-state.md#startup-guard) called by `fence.sh check`; exit 0 permits     | Execution      |
-| `converge`                                    | Run the admitted `ansible-pull`; no arguments                                                         | Pinned Ansible |
-| `discover`                                    | One polling pass; no arguments                                                                        | Polling        |
+| Command                                       | Use                                                                                                           | Release        |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | -------------- |
+| `version`                                     | Print control version and policy hash                                                                         | Durable state  |
+| `enroll --confirm <hash> [--replace <epoch>]` | Check a [candidate](implementation-interfaces.md#enrollment) from stdin and write a paused enrollment         | Durable state  |
+| `unenroll <epoch>`                            | Remove an idle, paused enrollment and return to the old laptop flow                                           | Durable state  |
+| `hold`                                        | Set `paused` if enrolled; used by the control installer                                                       | Durable state  |
+| `refresh-status`                              | Rewrite public status; `fence.sh raise` calls it                                                              | Durable state  |
+| `admin`                                       | Read one `AdminCommand` from stdin: status, pause, resume and configuration verbs                             | Durable state  |
+| `admin`                                       | Attendance, submit, proof and recovery verbs                                                                  | Execution      |
+| `run`, `cleanup`, `reconcile`                 | `ExecStart=`, `ExecStopPost=` and the reconciliation unit; no arguments                                       | Execution      |
+| `permit <release-number> <unit>`              | [Startup guard](implementation-state.md#startup-guard) called by `fence.sh check`; exit 0 permits             | Execution      |
+| `converge`                                    | Run the admitted `ansible-pull`; no arguments. It adds `--check` unless the journal has the host-write intent | Pinned Ansible |
+| `discover`                                    | One polling pass; no arguments                                                                                | Polling        |
 
-`enroll`, `unenroll`, `hold` and `permit` are separate root commands, never
-`AdminCommand` verbs.
+`enroll`, `unenroll`, `hold`, `refresh-status` and `permit` are separate root
+commands, never `AdminCommand` verbs.
+[Commands and locks](implementation-state.md#commands-and-locks) lists their
+preconditions.
 [Administrative replies](implementation-interfaces.md#administrative-replies)
 defines output and exit codes. Until the host verifier exists, admission is
 wired to an evidence source that refuses every request. The durable state
@@ -95,10 +99,10 @@ measuring the real one arrives with the execution release.
 | `request --mode <mode> --tag <tag> --run <run-id>` | Build canonical bytes in `Prepare request`; the host trusts none of it                                 | Polling       |
 
 The [shell contract](implementation-interfaces.md#shell-contract) lists the
-`deploy-host.sh` steps. `render-check` depends on `flags_preflight`, and
-recovery depends on `restore-previous` skipping newer flags. Branch
-`feat/shared-review-host` adds both, so it lands before the execution release,
-together with `feat/key-rotation`.
+`deploy-host.sh` steps. Before the execution release, `main` must have:
+`flags_preflight`, called by `secrets-check` before downtime; a
+`restore-previous` that skips flag checks for settings newer than the restored
+release; and the host key rotation operations with `fence.sh rebind-for`.
 
 ## Control package
 
@@ -123,9 +127,12 @@ itself.
 3. builds with the pinned Go, `CGO_ENABLED=0`, `-trimpath` and
    `-buildvcs=false`, and downloads the hashed Ansible wheels;
 4. sends one archive over pinned SSH and prints its hashes; and
-5. runs `install-control.sh`, which checks `SHA256SUMS`, writes a new version
-   directory, builds the toolchain, syncs both, renders the unit files that name
-   the new path, and last replaces the link `/opt/aboutme/deploy/current`.
+5. runs `install-control.sh`. It checks `SHA256SUMS`, writes the version
+   directory under a temporary sibling name, syncs it and renames it, so a
+   version directory is always complete. It builds the toolchain in place,
+   because a virtual environment holds absolute paths, and marks it `.complete`
+   last. Then it renders the unit files that name the new path, and last
+   replaces the link `/opt/aboutme/deploy/current`.
 
 The host trusts these bytes because the operator's SSH key already has root. The
 program cannot verify itself; its later checks protect against GitHub, the
@@ -140,11 +147,21 @@ program's `hold`. If that fails, the timer stays disabled, so nothing polls.
 
 It also refuses a version directory that exists with different bytes. Changed
 source therefore needs a new version, and CI enforces it:
-`control/versions.json` lists `{version, source_hash}` entries. A Go test
-requires the last hash to equal the hash of the current non-test sources in
-`deploy/vn/pull/` without that list, `deploy/observer/evidence/` and
-`deploy/observer/internal/`, plus `go.mod` and `go.sum`. The contract job
-compares the list with the base commit and refuses a changed or removed entry.
+`control/versions.json` lists `{version, source_hash}` entries. The hash covers
+only what the two commands are built from, so unrelated dependency or observer
+changes do not force a new installation:
+
+- from `go list -deps -json` for both commands with `GOOS=linux`, `GOARCH=amd64`
+  and `CGO_ENABLED=0`: path and SHA-256 of each Go, assembly and embedded file
+  of this module, and path, version and `Sum` of each other module that provides
+  a package; and
+- path and SHA-256 of `ansible.cfg`, `install-control.sh` and `units/`.
+
+`versions.json` itself and the Go version are left out. After a Go upgrade a
+rebuild of the same version has different bytes, and the installer's refusal
+asks for a new version then. A Go test requires the last entry to match. The
+contract job compares the list with the base commit and refuses a changed or
+removed entry.
 
 A new version reads every unfinished journal of schema 1. Old versions stay
 until no journal is open. A new policy settles when `resume_polling` writes its
@@ -336,6 +353,8 @@ behavior in the guest tests.
   [service](https://github.com/systemd/systemd/blob/v255/man/systemd.service.xml),
   [exec](https://github.com/systemd/systemd/blob/v255/man/systemd.exec.xml),
   [unit](https://github.com/systemd/systemd/blob/v255/man/systemd.unit.xml),
+  [`NeedDaemonReload` and timestamps](https://github.com/systemd/systemd/blob/v255/man/org.freedesktop.systemd1.xml),
+  [its comparison](https://github.com/systemd/systemd/blob/v255/src/core/unit.c),
   [stop-post timeout](https://github.com/systemd/systemd/blob/v255/src/core/service.c)
 - GitHub:
   [anonymous limit](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api),
@@ -345,5 +364,7 @@ behavior in the guest tests.
 - [Git SSH signers](https://git-scm.com/docs/git-config#Documentation/git-config.txt-gpgsshallowedSignersFile),
   [HTTP age calculation](https://www.rfc-editor.org/rfc/rfc9111#section-4.2.3),
   [Podman inspection source](https://github.com/containers/podman/blob/v4.9.3/libpod/container_inspect.go),
+  [Quadlet `SourcePath`](https://github.com/containers/podman/blob/v4.9.3/pkg/systemd/quadlet/quadlet.go),
+  [goose transactions](https://github.com/pressly/goose/blob/v3.30.2/provider_run.go),
   [`cscli decisions list`](https://docs.crowdsec.net/docs/cscli/cscli_decisions_list),
   [`cscli decisions delete`](https://docs.crowdsec.net/docs/cscli/cscli_decisions_delete)

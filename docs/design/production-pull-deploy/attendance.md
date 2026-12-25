@@ -43,7 +43,8 @@ AdminCommand =
 `attend` creates and returns `Attendance`. The random `session_id` is the
 session's only binding. It separates two operators' sessions; it cannot stop a
 hostile administrator, who has root and could forge any stronger binding. The
-session arms admission for ten minutes. When polling is active, `attend` also
+session arms admission for ten minutes. When
+[polling is active](implementation-state.md#commands-and-locks), `attend` also
 starts one discovery pass, so the cache wait and the next timer pass fit in that
 time. Admission binds the session to the exact operation; challenge reads and
 proofs name the same session. Allow one session per request/operation. Egress

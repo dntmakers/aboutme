@@ -57,12 +57,14 @@ Step = "prepare"|"backup"|"quiesce"|"host_apply"|"render"|"migrate"|"start"
 Outcome = "in_progress"|"succeeded"|"failed"|"unknown"|"manual_required"|"aborted"|"restored"|"repaired"
 TerminalOutcome = "succeeded"|"aborted"|"restored"|"repaired"
 Executor = { boot_id:UUID, invocation_id:string, recovery_attempt:U }
+RecoveryAction = "abort_unchanged"|"restore_previous"|"settle_repaired"
 Recovery = {
-  action:"abort_unchanged"|"restore_previous"|"settle_repaired",
+  action:RecoveryAction,
   evidence_hash:H, proposed_installed:Installed?, migrate:boolean
 }
 RecoveryRecord = {
-  schema:1, binding:Binding, recovery_attempt:ID, recovery_action:string,
+  schema:1, binding:Binding, recovery_attempt:ID,
+  recovery_action:RecoveryAction,
   proposed_installed:Installed?, migrate:boolean, migration_state:string,
   reason:string, written_at:T
 }
@@ -126,10 +128,11 @@ reviewed compatibility record, never an unchecked assertion.
 Store `DeliveryState` in the existing fence’s `delivery` extension, preserving
 other fields and authorities. `minimum_tag` agrees with the existing monotonic
 security floor; only `fence.sh raise` changes either, in one rename. Compare a
-snapshot with `previous` without `minimum_tag`, which never decreases, and
-without the two configuration revisions. `expected_state` hashes canonical
-`Expectation`; request generation equals consumed generation plus one. Refuse
-integer exhaustion.
+snapshot with `previous` without `minimum_tag`, which never decreases, the two
+configuration revisions, `policy_hash` and `toolchain_hash`. The control program
+may be replaced during an operation, and `abort_unchanged` must still succeed.
+`expected_state` hashes canonical `Expectation`; request generation equals
+consumed generation plus one. Refuse integer exhaustion.
 
 Journals occupy root-only `/srv/data/deployments/<deployment-id>/`, with 0700
 directories, 0600 files, at most 64 KiB per journal, and at most six proof

@@ -33,14 +33,13 @@ revision, and recovery binding. Verify schemas, permissions, secret references,
 feature floors, release compatibility, and safe runtime state. Write and fsync
 an immutable private baseline indexed by the reserved next revision, then
 atomically select it by advancing `config_revision`, increment expectation
-revision, and clear the transaction. When every running unit was rendered and
-started after the last input change, the same write also sets
-`applied_config_revision`; the
-[applied check](implementation-interfaces.md#applied-configuration-check) owns
-that test. Otherwise leave it unchanged. Leave polling paused. If managed host
-files changed, the command names the new `bundle_commit`, and the same write
-records it with the measured `bundle_hash`. Reverting all edits still consumes
-the reserved next revision.
+revision, and clear the transaction. When the
+[applied check](implementation-interfaces.md#applied-configuration-check)
+passes, the same write also sets `applied_config_revision`. A stopped unit fails
+that check, and recovery never runs it. Otherwise leave the applied revision
+unchanged. Leave polling paused. If managed host files changed, the command
+names the new `bundle_commit`, and the same write records it with the measured
+`bundle_hash`. Reverting all edits still consumes the reserved next revision.
 
 Private baselines cover content, ownership, modes, and secret versions; secret
 fingerprints use a host-held keyed hash and never enter public status. Until the
@@ -132,10 +131,24 @@ configuration transaction remains. Other recovery actions require null
 whose cleanup is `unknown`; it proves the stopped state itself. Its proposal is
 one of these:
 
-| Proposal          | Accepted when                                                                                                                   | Evidence                                                           |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| Equals `previous` | Its images are on the host, the floor permits it, and the migration state equals `schema_before` or no migration was dispatched | Host measurement only; no network                                  |
-| Any other release | It is at or above the security floor, and never older than the last proposal                                                    | As an SSH `deploy`, or `rollback` when it is older than `previous` |
+| Proposal          | Accepted when                                                                                            | Evidence                                                           |
+| ----------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Equals `previous` | Its images are on the host, the floor permits it, the schema check passes, and the document check passes | Host measurement only; no network                                  |
+| Any other release | It is at or above the security floor, and never older than the last proposal                             | As an SSH `deploy`, or `rollback` when it is older than `previous` |
+
+**Schema check.** No migration was dispatched, or the migration state equals
+`schema_before`. The state is the highest ID and the row count of
+`goose_db_version`. It proves that nothing changed only because goose applies
+each migration and its version row in one transaction. No migration uses
+`NO TRANSACTION` today. A test refuses that annotation and Go migrations; a
+change that needs one must first replace this check.
+
+**Document check.** A newer server can store a document version that `previous`
+cannot read, without any SQL. So either no newer release ever started (no
+startup intent), or `packages/schema/released-versions.json` is the same blob in
+`source.git` at the commit of `previous`, of the target, and of the last
+proposal. A missing file counts as a difference, as in `deploy.sh`. If either
+check fails, propose a release that reads the stored documents.
 
 A new attempt may propose a newer release than the last one, with a new record
 and evidence hash, because the first fix can be defective too. Returning to
@@ -147,10 +160,12 @@ dispatch before it starts the unit. If that attempt ends without a recorded
 result, only a new `recover` can dispatch again. Starting the previous release
 during `restore_previous` does not set the target-startup intent.
 
-`recover` carries the `RecoveryRecord`; the host checks its hash and stores it
-privately beside the journal before the recovery intent. A hash alone is
-insufficient. Preserve original intents. `failed` means known failure, `unknown`
-means uncertain effects or termination, and `manual_required` means an
+`recover` carries the `RecoveryRecord`. The laptop fills it from the
+[operation view](implementation-interfaces.md#administrative-replies), and a
+wrong attempt number or migration state refuses. The host checks its hash and
+stores it privately beside the journal before the recovery intent. A hash alone
+is insufficient. Preserve original intents. `failed` means known failure,
+`unknown` means uncertain effects or termination, and `manual_required` means an
 unsupported transition. None releases ownership or triggers retry. Terminal
 recovery uses the same completion/cleanup protocol. Generic `fence.sh clear`
 refuses delivery and configuration transactions.

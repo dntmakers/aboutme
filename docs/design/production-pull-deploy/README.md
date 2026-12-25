@@ -39,7 +39,8 @@ decision.
 | [Status and threats](status-and-threats.md)     | Public status, custody, threats, and network boundaries           |
 | [Implementation](implementation.md)             | Program, installation, Ansible, tests, disabled state             |
 | [Host state](implementation-state.md)           | Files, locks, units, crash results, recovery exits                |
-| [Host interfaces](implementation-interfaces.md) | Enrollment, hashes, floors, shell steps, replies, Go interfaces   |
+| [Host interfaces](implementation-interfaces.md) | Enrollment, hashes, floors, shell steps, replies                  |
+| [Go interfaces](implementation-go.md)           | Signatures that parallel workers share                            |
 
 ## Anonymous verification prerequisite
 
@@ -158,10 +159,11 @@ this order, with independent review and exact-commit CI for each release:
    the [publication names](evidence.md); publish and prove a candidate for `F`.
 3. **Durable state and admission.** Own `deploy/vn/pull/`,
    `deploy/vn/scripts/fence.sh`, `deploy/vn/scripts/crowdsec-privacy-notice.sh`,
-   `deploy/vn/tests/`, and the Go and control-version check steps in
-   `.github/workflows/ci.yml`. Implement closed schemas, atomic state/journals,
-   public status, enrollment, generation and revision checks, configuration
-   barriers, and admission locks. Keep pull disabled.
+   `deploy/vn/tests/`, a test in `apps/server/migrations/`, and the Go and
+   control-version check steps in `.github/workflows/ci.yml`. Implement closed
+   schemas, atomic state/journals, public status, enrollment, generation and
+   revision checks, configuration barriers, and admission locks. Keep pull
+   disabled.
 4. **Execution and shared laptop protocol.** Own `deploy/vn/pull/`,
    `deploy/vn/host/`, `deploy/vn/scripts/`, `deploy/vn/tests/`,
    `deploy/vn/ansible/managed.json`, and `docs/runbooks/production.md`.

@@ -52,13 +52,14 @@ One disagreement on a measured field refuses the write. A wrong value in a bound
 field cannot change what runs: it makes a later request fail, and
 `enroll --replace` corrects it.
 
-`enroll --replace <epoch>` is accepted in two cases: there is no delivery owner
-and no configuration change; or there is an owner, and its journal is missing,
-unreadable or mismatched. `<epoch>` is the enrolled one. Pass the word
-`unreadable` instead when `delivery` does not decode, and only then. Every
-replacement requires a mounted `/srv/data`, no deploy or converge unit, no
-migrator session, and serving that is either consistent with `release.json` or
-stopped.
+A first `enroll` needs an [idle](implementation-state.md#commands-and-locks)
+host without `delivery`. `enroll --replace <epoch>` is accepted in two cases:
+the host is idle; or there is a delivery owner whose journal is missing,
+unreadable or mismatched, or `delivery` itself does not decode. `<epoch>` is the
+enrolled one. Pass the word `unreadable` instead when `delivery` does not
+decode, and only then. Every enrollment requires a mounted `/srv/data`, no
+deploy or converge unit, no migrator session, and serving that is either
+consistent with `release.json` or stopped.
 
 It writes a new epoch with `paused` true. It clears the five operation fields
 only if the fence token derives from the retained owner, or if `delivery` is
@@ -74,10 +75,17 @@ is a host operation and keeps its fields.
 | `toolchain_hash`  | `deploy/vn/ansible/requirements.lock`                      | The lock copied into the completed toolchain directory                             |
 | `control_version` | Last entry of `deploy/vn/pull/control/versions.json`       | Integer compiled into the running program                                          |
 
-Admission compares all four, and the configuration baseline, before it writes
-anything. A mismatch refuses with `drift` and spends no generation. A commit
-that changes only tests or documentation changes no value. `prepare` repeats the
-comparison, because files can change after admission.
+Admission compares all four, the configuration baseline, and every other
+[host-measured field](#enrollment) of `Installed` before it writes anything:
+release tag, image digests, maintenance and observer. A mismatch refuses with
+`drift` and spends no generation. So a host that a key rotation repair moved to
+a newer image cannot admit a deployment that would restore the wrong one. A
+commit that changes only tests or documentation changes no value. `prepare`
+repeats the comparison, because files can change after admission.
+
+Admission also copies `release.json` to `previous-release.json`. Its tags and
+digests must equal `journal.previous`. `restore-previous` receives those copied
+bytes, because `Installed` does not hold the image owner.
 
 A change to `install.sh` that alters no managed file is not detected, as today.
 The runbook reruns the installer whenever that script changes.
@@ -86,7 +94,7 @@ The runbook reruns the installer whenever that script changes.
 Managed = { schema:1, files:ManagedFile[] }
 ManagedFile = {
   source:string, path:string, owner:string, group:string, mode:string,
-  converge:boolean, handler:string?
+  converge:boolean
 }
 BundleEntry = { group:string, mode:string, owner:string, path:string, sha256:H }
 ```
@@ -95,24 +103,35 @@ BundleEntry = { group:string, mode:string, owner:string, path:string, sha256:H }
 relative to `deploy/vn/`; `path` is absolute; `mode` is four octal digits. It
 lists each file that `install.sh` copies unchanged, including itself, installed
 as `/usr/local/lib/aboutme/managed.json`. It omits files the installer only
-creates when absent. `converge` is true for the files Ansible checks. `handler`
-is null for every file in the first version. `bundle_hash` hashes the canonical
-array of `BundleEntry`, sorted by `path`.
+creates when absent. `converge` is true for the files Ansible checks.
+`bundle_hash` hashes the canonical array of `BundleEntry`, sorted by `path`.
 
 ## Applied configuration check
 
-A configuration is applied when no running unit predates it. For server, web and
-serving Caddy, the host requires this order of times:
+A configuration is applied when server, web and serving Caddy all run and none
+predates it. For each unit the host requires:
 
-1. the last change of each template, environment file and secret the unit names
-   (`ctime` for files, `UpdatedAt` for Podman secrets); then
-2. the `ctime` of the rendered unit; then
-3. the start of its container.
+1. it is active; a stopped unit fails the check;
+2. `NeedDaemonReload` is `no`. systemd compares the times of the unit it loaded
+   and of its `SourcePath`, and Podman's generator sets `SourcePath` to the
+   Quadlet file, so a rendered file that was not reloaded fails; and
+3. this order of times: the last change of each template, environment file and
+   secret the unit names (`ctime` for files, `UpdatedAt` for Podman secrets),
+   then the `ctime` of the rendered unit, then the start of the unit.
 
-`config_finish` runs this check. If it passes, it sets `applied_config_revision`
-to the new revision in the same write, and no deployment is needed. That is the
-normal result after a key rotation, which renders and restarts the units itself.
-If it fails, the applied revision stays behind until an SSH deployment.
+The start is the current time minus the age that `ActiveEnterTimestampMonotonic`
+gives, so a clock step after the start does not move it. The check also refuses
+when `NTPSynchronized` is `no` or when any stamp lies in the future. One gap
+remains: a file written while the clock was behind. CrowdSec's startup gate,
+which both edges need, already waits for time synchronization, so this needs a
+clock that went wrong while running.
+
+`config_finish` runs this check, except in recovery. If it passes, it sets
+`applied_config_revision` to the new revision in the same write, and no
+deployment is needed. That is the normal result after a key rotation, which
+renders and restarts the units itself. If it fails, the applied revision stays
+behind until an SSH deployment. Recovery sets it only at terminal completion,
+after it started the units itself. An enrollment of a stopped host never does.
 
 Podman lists only mounted secrets in a container's inspection, not environment
 secrets, so secret IDs alone cannot prove this.
@@ -122,7 +141,11 @@ secrets, so secret IDs alone cannot prove this.
 Every floor change keeps going through `fence.sh raise`, under the
 [release floor](../release-floors.md) rules. When `delivery` exists, `raise`
 updates `installed.minimum_tag` and increments the expectation revision in the
-same rename. This is the only change to `delivery` that Go does not write.
+same rename. This is the only change to `delivery` that Go does not write. When
+`delivery` is not an object, `raise` still raises the top-level floor and leaves
+`delivery` alone. After the lock is free it runs `aboutme-deploy refresh-status`
+if `delivery` exists, so notice runs also refresh public status. A failure there
+only leaves the old status, whose hash a later request cannot match.
 
 | Limit            | Read from                                                                                                        | Enforced                                                                |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
@@ -170,8 +193,8 @@ New or changed steps:
   `{schema:1,units:[{unit,active_state,job}],containers:[string],migrator_sessions:U}`.
 - `ban-test add` prints the decision ID that `cscli decisions list -o json`
   returns for the address and the reason `aboutme-deploy-smoke`. `del` takes the
-  ID. `clear <ip>` deletes by ID each decision with that address and reason, for
-  cleanup after a lost ID. It never deletes by address alone.
+  ID. It never deletes by address. If a crash loses the ID, cleanup waits until
+  the three-minute ban is gone.
 - `app-down` also stops web.
 - `checkpoint` names its precondition `deploy-host-step`.
 
@@ -185,6 +208,24 @@ installer already holds. It succeeds without `delivery`, with an open ordinary
 configuration change, or with a recovery change bound to the delivery owner. In
 that last case it also stands in for the installer's check that nothing owns the
 fence.
+
+## Policy and baseline
+
+```text
+Policy = {
+  schema:1, repository_id:ID, ci_workflow_id:ID?, release_workflow_id:ID?,
+  approval_workflow_id:ID?, environment_id:ID?, maintainer_ids:ID[], floor:Floor?,
+  denied_commits:SHA[], denied_runs:ID[], denied_digests:H[]
+}
+Floor = { tag:Tag, source_commit:SHA, server:H, web:H, caddy:H }
+Baseline = { schema:1, files:BaselineFile[], secrets:BaselineSecret[] }
+BaselineFile = { path:string, uid:U, gid:U, mode:string, fingerprint:H }
+BaselineSecret = { name:string, id:string }
+```
+
+`floor` is `F`; null blocks `resume_polling`, and so does any other null. Arrays
+are sorted by their first field. A fingerprint is an HMAC-SHA-256 under
+`baseline.key`. The key and the baselines never leave the host.
 
 ## Start permit
 
@@ -220,60 +261,32 @@ ErrorCode = "invalid_request"|"not_enrolled"|"stale"|"not_paused"|"owned"
 |    2 | Malformed input                                            | `invalid_request`              |
 |    3 | Nothing changed; the same command can be sent again        | `busy`, `evidence_unavailable` |
 
-| Verb                                                       | Result                                                   |
+| Verb or command                                            | Result                                                   |
 | ---------------------------------------------------------- | -------------------------------------------------------- |
-| `status`                                                   | `Status`, or `not_enrolled`                              |
+| `status`                                                   | `AdminStatus`, or `not_enrolled`                         |
 | `pause`, `resume_polling`, `config_begin`, `config_finish` | `{expectation:Expectation, config_change:ConfigChange?}` |
 | `attend`                                                   | `Attendance`                                             |
 | `submit`, `recover`                                        | `Binding`                                                |
 | `challenge`                                                | `ChallengeReply`                                         |
 | `proof`                                                    | `{accepted:boolean}`                                     |
+| `enroll`                                                   | `{expectation:Expectation, config_change:null}`          |
+| `unenroll`, `hold`, `refresh-status`                       | `{enrolled:boolean}`                                     |
 
-After a lost reply, read `status` before sending anything else.
-
-## Go interfaces
-
-`internal/run` declares what it needs; other packages implement it.
-
-```go
-type EvidenceSource interface {
-  ForRequest(context.Context, protocol.Request) (Evidence, error)
-  ForRelease(context.Context, protocol.Tag, protocol.Mode) (Evidence, error)
-}
-
-type Evidence struct {
-  Release           protocol.Release
-  Images            protocol.Images
-  Observer          protocol.Observer
-  BundleHash        protocol.Hash
-  SchemaFloor       *protocol.Tag
-  MigrationManifest protocol.Hash
-  MigrationHead     int64
-  DocumentVersions  []uint64
-  OldestRead        time.Time
-}
-
-type Host interface {
-  Step(ctx context.Context, token string, tag protocol.Tag, step string, args ...string) ([]byte, error)
-  Quiescence(context.Context) (Quiescence, error)
-  Installed(context.Context) (Measured, error)
-  Raise(ctx context.Context, token string, tag protocol.Tag) error
-  Permit(context.Context, *protocol.Permit) error
-  Converge(ctx context.Context, apply bool) (changed int, err error)
-  SeesClient(context.Context, netip.Addr) (bool, error)
-}
-
-type Prover interface {
-  Prove(context.Context, protocol.Binding, protocol.Check, time.Time) (protocol.Hash, error)
+```text
+AdminStatus = { status:Status, operation:OperationView? }
+OperationView = {
+  next_recovery_attempt:ID, pending_step:Step?, quiesce_intent:boolean,
+  host_write_intent:boolean, render_intent:boolean, migration_intent:boolean,
+  startup_intent:boolean, activation_intent:boolean, schema_before:string?,
+  migration_state:string?, migration:MigrationRun?, last_proposal:Tag?,
+  allowed_actions:RecoveryAction[]
 }
 ```
 
-- `ErrUnavailable` from an evidence source maps to `evidence_unavailable`, and
-  `ErrRefused` to `evidence_refused`. Any other error is `internal`.
-- `ForRelease` serves recovery proposals. The coordinator does not call it when
-  the proposal equals `journal.previous`.
-- `Measured` holds the host-measured fields of `Installed` plus the applied
-  check. `Permit(nil)` removes the permit.
-- `internal/state` offers `Load`, `Update(func(*DeliveryState) error)`,
-  `Journal`, `PutJournal` and `WriteStatus`. `Update` runs under the fence lock,
-  and each write of the fence or journal is followed by `WriteStatus`.
+`operation` is non-null while there is a delivery owner with a readable journal.
+The laptop builds the `RecoveryRecord` from it. `migration_state` is null when
+the database does not answer. `recover` reads the state again and refuses with
+`stale` unless the record's `recovery_attempt` is the next one and its
+`migration_state` equals the current value.
+
+After a lost reply, read `status` before sending anything else.

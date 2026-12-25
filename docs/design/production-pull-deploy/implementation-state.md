@@ -25,9 +25,48 @@ the five [operation fields](implementation-interfaces.md#names) in one rename.
 Go writes `delivery` under the existing `fence.lock` with file fsync, rename and
 directory fsync; `fence.sh raise` is the one exception. Go keeps every other
 field as its raw JSON value. `fence.sh` rewrites the file through jq, so Go
-canonicalizes the `delivery` value before its strict comparison.
+canonicalizes the `delivery` value before its strict comparison. Public status
+is written under the same lock, right after the write it describes.
+
+The delivery lock protects journals, baselines, recovery records and sessions.
+It keeps `run`, `cleanup`, `reconcile` and administrative commands from
+interleaving a read of the journal with another's write.
+
+## Commands and locks
 
 **Lock order:** bundle, request, delivery, workload, retention, `fence.lock`.
+
+**Idle** means: no delivery owner, no configuration change, none of the five
+operation fields, no key-change or cutover marker, and no active deploy,
+converge or reconcile unit. **Polling is active** means enrolled, not paused,
+and `aboutme-pull.timer` enabled.
+
+| Command                                                        | Locks, in order                                                            | Preconditions                                                                      |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `enroll`                                                       | bundle, delivery, `fence.lock`                                             | Idle; no `delivery`                                                                |
+| `enroll --replace`, idle                                       | bundle, delivery, `fence.lock`                                             | Idle; matching epoch                                                               |
+| `enroll --replace`, broken state                               | bundle, delivery, `fence.lock`                                             | Owner with an unusable journal, or undecodable `delivery`                          |
+| `unenroll`                                                     | bundle, delivery, `fence.lock`                                             | Idle; paused; matching epoch. Then it disables the reconcile unit and the timer    |
+| `hold`                                                         | `fence.lock`                                                               | None; does nothing without `delivery`. The installer already holds the bundle lock |
+| `refresh-status`                                               | `fence.lock`                                                               | None                                                                               |
+| `status`, `version`, `permit`                                  | none                                                                       | None                                                                               |
+| `pause`                                                        | `fence.lock`                                                               | Matching epoch and revision                                                        |
+| `resume_polling`                                               | delivery, `fence.lock`                                                     | Idle; paused; [the switch](implementation.md#disabled-state) conditions            |
+| `config_begin`                                                 | bundle, delivery, `fence.lock`                                             | Paused; idle, or a live `settle_repaired` invocation of the delivery owner         |
+| `config_finish`                                                | bundle, delivery, `fence.lock`                                             | The exact open change. The bundle lock proves that the installer has ended         |
+| `attend`                                                       | delivery                                                                   | Enrolled; no other session for the request                                         |
+| `submit`, admission by `discover`                              | bundle, delivery, `fence.lock`                                             | Idle; armed session; paused for `submit`, not paused for `discover`                |
+| `challenge`, `proof`                                           | delivery                                                                   | Matching session                                                                   |
+| `recover`                                                      | delivery, `fence.lock`                                                     | Paused; delivery owner; executor gone; no completion                               |
+| `run`, `cleanup`, `reconcile`                                  | delivery, then `fence.lock`, for each write only                           | The [transitions](#transitions) below                                              |
+| `converge`                                                     | none                                                                       | Live invocation with pending step `host_apply`                                     |
+| `fence.sh lock`                                                | bundle, `fence.lock`                                                       | As today, plus the refusals below                                                  |
+| `fence.sh raise`, `checkpoint`, `release`, `clear`, `lock-for` | `fence.lock`                                                               | As today, plus the refusals below                                                  |
+| `fence.sh check`, `read`, `input-check`                        | `fence.lock` shared                                                        | None                                                                               |
+| `fence.sh floor`                                               | none                                                                       | None                                                                               |
+| Host operation entry and unit                                  | bundle shared, request, `fence.lock`; the unit adds workload and retention | As today                                                                           |
+| `install.sh`                                                   | bundle, retention, `fence.lock`                                            | `input-check` succeeds                                                             |
+| `install-control.sh`                                           | bundle; its call to `hold` adds `fence.lock`                               | No deploy or converge unit                                                         |
 
 - Host operation entry points take the bundle lock shared, then their request
   lock. An operation unit keeps the shared bundle lock for its whole run, up to
@@ -38,9 +77,7 @@ canonicalizes the `delivery` value before its strict comparison.
   lock. So `job-run.sh`, which holds the workload lock and then runs
   `fence.sh check`, cannot deadlock.
 - Go never holds the delivery lock or `fence.lock` while a step runs, because
-  steps take `fence.lock` themselves. `permit` takes no lock.
-- The installer holds the bundle lock and uses `fence.sh input-check`, which
-  does not take it.
+  steps take `fence.lock` themselves.
 
 ## Units
 
@@ -77,7 +114,7 @@ after it, but before the last write.
 | Render                  | J `render_intent`, step                                                                                | Step                               | J `rendered`                                                                      | Units old, mixed or new                                                        | `settle_repaired`                                                                   |
 | Migrate                 | J `migration_intent`, `schema_before`, `migration`, step; then F `raise` to the schema floor if higher | Step                               | J `migrated`                                                                      | Before: floor possibly raised, migration unknown. After: applied, not recorded | `settle_repaired`; nothing repeats the migration by itself                          |
 | Start, switch edge      | J `startup_intent`, step; permit                                                                       | Steps                              | J `started`                                                                       | Target possibly serving                                                        | Cleanup returns to maintenance; `settle_repaired`                                   |
-| Smoke                   | J step for timers, ban add, ban remove                                                                 | Step, receipt                      | J proof hash; then `ready_to_commit`                                              | Test ban possibly left; it expires in three minutes                            | Cleanup removes it; `settle_repaired`                                               |
+| Smoke                   | J step for timers, ban add, ban remove                                                                 | Step, receipt                      | J proof hash; then `ready_to_commit`                                              | Test ban possibly left; it expires in three minutes                            | Cleanup removes it by ID or waits for expiry; `settle_repaired`                     |
 | Activate                | J `activation_intent`, step; only here                                                                 | `fence.sh raise`                   | F raised floor; then commit                                                       | Floor possibly raised; serving untouched                                       | `restore_previous`, which keeps the floor                                           |
 | Commit                  | J `ready_to_commit`                                                                                    | None                               | F completion, installed snapshot and revision in one rename; then J `committed`   | Before F: not deployed. After F: deployed                                      | Before F: as for the last intent. After F: J is repaired                            |
 | Clean up                | J cleanup `running`; without completion also phase `failed`                                            | Per the [table][cleanup]           | J `done`, or `unknown`; `maintenance_failed`                                      | Cleanup partly done                                                            | Reconciliation runs the same cleanup again                                          |
@@ -100,7 +137,8 @@ own fresh set of at most six.
 ## Startup guard
 
 `fence.sh check` keeps its current rules. When they accept and there is a
-delivery owner, or `delivery` is not an object, it continues **in shell**:
+delivery owner, or `delivery` is present and not an object, it continues **in
+shell**:
 
 | Name passed to `check`                                                                                                | Result                                                       |
 | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
@@ -148,9 +186,9 @@ Case 1 keeps the site up through a reboot during a backup.
 | A key rotation bound a newer image                      | The rotation finishes as today; admission then says `drift`; `enroll --replace` when idle    |
 
 `settle_repaired` with `journal.previous` is measurement only: the previous
-images are present, the migration state equals `schema_before` or no migration
-was dispatched, and the floor permits the release. It then uses
-`restore-previous`, which skips flag checks for settings newer than that
+images are present, the floor permits the release, and the schema and document
+checks in [recovery](recovery.md#activation-rollback-and-recovery) pass. It then
+uses `restore-previous`, which skips flag checks for settings newer than that
 release.
 
 ## Host operations beside a deployment
@@ -166,7 +204,8 @@ Both kinds of work need the same `operation_id` in the fence, so the second
 | Ordinary configuration change | Admission, resume, every host operation, `clear`                                                         | The installer and secret helper; `config_finish` |
 
 After enrollment `fence.sh lock` refuses only `deploy`, `rollback` and
-`activate`, the kinds of the old laptop coordinator. `cutover` stays admitted,
+`activate`, the kinds of the old laptop coordinator. It does so whenever
+`delivery` is present, even when Go cannot decode it. `cutover` stays admitted,
 because `crowdsec-privacy-notice.sh` uses it for the first reconciliation. That
 script's other runs take a new kind, `notice_run`, instead of `deploy`, before
 and after enrollment. Notice activation raises the floor as today, through
