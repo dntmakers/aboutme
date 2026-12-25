@@ -256,7 +256,7 @@ Copy link is `publishCopyLink` on the
 
 The two track permissions come from the [tracks page design](tracks.md#consent),
 and `agentsRevokeDescriptionReview` from
-[review on other screens](proposed-changes-surfaces.md#connected-agents).
+[review on other screens](proposed-changes-surfaces.md#connected-ai-assistants).
 
 | Key                             | Vietnamese                                                                                                                                                                           | English                                                                                                                                                                                                       |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
