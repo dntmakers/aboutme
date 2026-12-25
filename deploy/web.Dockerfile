@@ -4,7 +4,7 @@ WORKDIR /src
 
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
 COPY apps/web/patches/ ./apps/web/patches/
-RUN npm install --global --ignore-scripts pnpm@12.21.0 \
+RUN npm install --global --ignore-scripts pnpm@12.30.1 \
     && pnpm fetch
 
 COPY apps/web/package.json apps/web/nuxt.config.ts apps/web/tsconfig.json ./apps/web/
