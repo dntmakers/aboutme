@@ -78,3 +78,8 @@ text in place at the time.
 
 2026-11-01: Corrected the change process to use an approved same-topic amendment
 while keeping the security justification.
+
+2026-12-25: A request to drop `jsdom` from the web tests was declined.
+DOMPurify's documentation calls happy-dom unsafe to run it in, and the tests
+that prove hostile output inert need a browser-grade parser, so those tests keep
+`jsdom`.
