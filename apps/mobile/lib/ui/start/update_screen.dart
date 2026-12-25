@@ -68,8 +68,7 @@ class UpdateScreen extends StatelessWidget {
             AppButton(
               label: messages.updateCopyUnsent,
               kind: ButtonKind.outline,
-              onPressed: () =>
-                  unawaited(copyText(context, state.resumes.allUnsentText)),
+              onPressed: () => unawaited(copyText(context, state.unsentText)),
             ),
           ],
         ],

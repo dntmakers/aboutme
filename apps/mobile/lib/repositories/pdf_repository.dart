@@ -5,6 +5,7 @@ import '../api/operation.dart';
 import '../api/request.dart';
 import '../api/transport.dart';
 import '../storage/pdf_files.dart';
+import 'account_lease.dart';
 import 'api_caller.dart';
 import 'outcome.dart';
 
@@ -16,9 +17,10 @@ class ResumePdf {
 }
 
 class PdfRepository {
-  PdfRepository(ApiTransport transport, this._files)
-    : _caller = ApiCaller(transport);
+  PdfRepository(ApiTransport transport, this._files, this._scope)
+    : _caller = ApiCaller(transport, _scope);
 
+  final AccountScope _scope;
   final ApiCaller _caller;
   final PdfFiles _files;
   final Map<String, ResumePdf> _kept = {};
@@ -36,9 +38,15 @@ class PdfRepository {
     if (known != null && known.revision == revision) {
       return Future.value(Done(known));
     }
-    return _loading[resumeId] ??= _load(resumeId, revision).whenComplete(() {
-      unawaited(_loading.remove(resumeId));
+    final running = _loading[resumeId];
+    if (running != null) return running;
+    late final Future<Outcome<ResumePdf>> loading;
+    loading = _load(resumeId, revision).whenComplete(() {
+      if (identical(_loading[resumeId], loading)) {
+        unawaited(_loading.remove(resumeId));
+      }
     });
+    return _loading[resumeId] = loading;
   }
 
   Future<void> forget(String resumeId) async {
@@ -46,17 +54,21 @@ class PdfRepository {
     await _files.remove(resumeId);
   }
 
-  void clear() => _kept.clear();
+  void clear() {
+    _kept.clear();
+    _loading.clear();
+  }
 
   Future<Outcome<ResumePdf>> _load(String resumeId, String revision) async {
-    final outcome = await _caller.call(
+    final lease = _scope.current;
+    final outcome = (await _caller.call(
       ApiRequest(
         ApiOperation.downloadResumePDF,
         path: {'id': resumeId},
         timeout: documentTimeout,
       ),
       (response) => response,
-    );
+    )).within(lease);
     switch (outcome) {
       case Failed(:final failure):
         return Failed(failure);
@@ -68,6 +80,10 @@ class PdfRepository {
             pdfNameOf(value.headers['content-disposition']),
             value.bytes,
           );
+          if (!lease.holds) {
+            await _files.remove(resumeId);
+            return const Failed(Failure(FailureKind.sessionLost));
+          }
           final pdf = ResumePdf(file: file, revision: revision);
           _kept[resumeId] = pdf;
           return Done(pdf);

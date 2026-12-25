@@ -14,6 +14,7 @@ import '../core/failure_text.dart';
 import '../core/notices.dart';
 import '../core/page.dart';
 import '../core/sheets.dart';
+import '../core/unreadable_notice.dart';
 import '../resume/share_sheet.dart';
 import 'resume_actions.dart';
 import 'resumes_view_model.dart';
@@ -55,6 +56,12 @@ class _ResumesBody extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(bottom: 16),
             child: MutedText(messages.listResumeCap),
+          ),
+        for (final id in model.unreadable)
+          UnreadableNotice(
+            title: messages.resumeJournalUnreadable,
+            text: model.unreadableText(id),
+            onClose: () => model.dismissUnreadable(id),
           ),
         if (resumes == null)
           failure == null

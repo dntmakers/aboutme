@@ -8,6 +8,7 @@ import '../document/json.dart';
 import '../document/project.dart';
 import '../document/resume.dart';
 import '../document/revision.dart';
+import 'account_lease.dart';
 import 'api_caller.dart';
 import 'held_requests.dart';
 import 'outcome.dart';
@@ -66,9 +67,14 @@ const OperationTable proposalOperations = OperationTable({
 });
 
 class ProposalRepository {
-  ProposalRepository(ApiTransport transport, this._resumes, this._projects)
-    : _caller = ApiCaller(transport);
+  ProposalRepository(
+    ApiTransport transport,
+    this._resumes,
+    this._projects,
+    this._scope,
+  ) : _caller = ApiCaller(transport, _scope);
 
+  final AccountScope _scope;
   final ApiCaller _caller;
   final ResumeRepository _resumes;
   final ProjectRepository _projects;
@@ -145,7 +151,8 @@ class ProposalRepository {
     ProjectProposal proposal, {
     required String revision,
   }) async {
-    final outcome = await _requests.send(
+    final lease = _scope.current;
+    final outcome = (await _requests.send(
       'accept:${proposal.id}',
       intent: '${proposal.sequence}',
       build: (key) => ApiRequest.json(
@@ -164,7 +171,7 @@ class ProposalRepository {
           resumes: changedResumesOf(data),
         ),
       ),
-    );
+    )).within(lease);
     if (outcome case Done(:final value)) {
       final project = value.project;
       if (project == null) {

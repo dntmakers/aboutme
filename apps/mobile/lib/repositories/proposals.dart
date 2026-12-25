@@ -1,3 +1,4 @@
+import '../document/hidden_characters.dart';
 import '../document/json.dart';
 import '../document/revision.dart';
 
@@ -175,7 +176,7 @@ class ProposalSource {
   factory ProposalSource.fromJson(Json value) {
     final assistant = asJson(value['assistant'], 'assistant');
     return ProposalSource(
-      name: readString(assistant, 'name').trim(),
+      name: withoutHiddenCharacters(readString(assistant, 'name')).trim(),
       isConnected: readBool(assistant, 'connected'),
       expiresAt: readTime(value, 'expiresAt'),
     );

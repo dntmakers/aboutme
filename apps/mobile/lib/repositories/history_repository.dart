@@ -1,9 +1,11 @@
 import '../api/operation.dart';
 import '../api/request.dart';
 import '../api/transport.dart';
+import '../document/hidden_characters.dart';
 import '../document/json.dart';
 import '../document/resume.dart';
 import '../document/revision.dart';
+import 'account_lease.dart';
 import 'api_caller.dart';
 import 'held_requests.dart';
 import 'outcome.dart';
@@ -29,7 +31,7 @@ class Checkpoint {
           CheckpointCause.values.asNameMap()[value['cause']] ??
           CheckpointCause.edit,
       assistantName: actor['kind'] == 'assistant'
-          ? readOptionalString(actor, 'name')
+          ? withoutHiddenCharacters(readOptionalString(actor, 'name') ?? '')
           : null,
       title: readString(value, 'title'),
     );
@@ -64,8 +66,8 @@ class CheckpointContent {
 }
 
 class HistoryRepository {
-  HistoryRepository(ApiTransport transport, this._resumes)
-    : _caller = ApiCaller(transport);
+  HistoryRepository(ApiTransport transport, this._resumes, AccountScope scope)
+    : _caller = ApiCaller(transport, scope);
 
   final ApiCaller _caller;
   final ResumeRepository _resumes;

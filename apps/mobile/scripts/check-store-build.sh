@@ -2,7 +2,7 @@
 set -euo pipefail
 
 usage() {
-  echo "usage: check-store-build.sh mobile-vX.Y.Z" >&2
+  echo "usage: check-store-build.sh mobile-vX.Y.Z [flutter build arguments]" >&2
   exit 2
 }
 
@@ -11,13 +11,15 @@ fail() {
   failed=1
 }
 
-[ "$#" -eq 1 ] || usage
+[ "$#" -ge 1 ] || usage
 tag=$1
+shift
 [[ $tag =~ ^mobile-v[0-9]+\.[0-9]+\.[0-9]+$ ]] || usage
 
 app=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 root=$(git -C "$app" rev-parse --show-toplevel)
 identifier=vn.aboutme.app
+origin=https://aboutme.vn
 failed=0
 
 version=$(sed -n 's/^version:[[:space:]]*//p' "$app/pubspec.yaml")
@@ -37,6 +39,31 @@ android=$(sed -n 's/^[[:space:]]*applicationId = "\(.*\)"$/\1/p' \
 if ! grep -q "PRODUCT_BUNDLE_IDENTIFIER = $identifier;" \
   "$app/ios/Runner.xcodeproj/project.pbxproj"; then
   fail "the iOS bundle identifier $identifier is missing"
+fi
+
+check_origin() {
+  [ "$1" = "$origin" ] || fail "$2 sets ABOUTME_ORIGIN to '$1', not $origin"
+}
+
+check_origin "$(tr -d '\n' <"$app/lib/app/config.dart" |
+  sed -n "s/.*'ABOUTME_ORIGIN',[[:space:]]*defaultValue:[[:space:]]*'\([^']*\)'.*/\1/p")" \
+  "lib/app/config.dart"
+
+for argument in "$@"; do
+  case $argument in
+    *ABOUTME_ORIGIN=*) check_origin "${argument#*ABOUTME_ORIGIN=}" "a build argument" ;;
+    --dart-define-from-file*) fail "pass each value with --dart-define, not a file" ;;
+  esac
+done
+
+generated=$app/ios/Flutter/Generated.xcconfig
+if [ -f "$generated" ]; then
+  while IFS= read -r define; do
+    value=$(printf '%s' "$define" | base64 --decode)
+    case $value in
+      ABOUTME_ORIGIN=*) check_origin "${value#ABOUTME_ORIGIN=}" "ios/Flutter/Generated.xcconfig" ;;
+    esac
+  done < <(sed -n 's/^DART_DEFINES=//p' "$generated" | tr ',' '\n')
 fi
 
 [ -z "$(git -C "$root" status --porcelain)" ] ||

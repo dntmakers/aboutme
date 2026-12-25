@@ -128,7 +128,7 @@ class ProjectQueue {
       throw UnknownJournalVersion(value['version']);
     }
     if (readString(value, 'account') != accountId) {
-      throw const JsonShapeException('journal belongs to another account');
+      throw const OtherAccountJournal();
     }
     final attempt = value['attempt'];
     return ProjectQueue(
@@ -185,6 +185,8 @@ class ProjectQueue {
   String? get failure => _failure;
 
   bool get isGone => _gone;
+
+  List<ProjectEdit> get unsent => _edits;
 
   bool get hasWork => _edits.isNotEmpty || _attempt != null;
 
@@ -265,6 +267,7 @@ class ProjectQueue {
   }
 
   Future<void> resolve(String key, {required bool keepMine}) async {
+    if (_stopped) return;
     final conflict = _conflicts.where((item) => item.key == key).firstOrNull;
     if (conflict == null) return;
     _edits = [
@@ -284,6 +287,7 @@ class ProjectQueue {
   }
 
   Future<void> discard() async {
+    if (_stopped) return;
     _timer?.call();
     _edits = const [];
     _conflicts = const [];
@@ -302,7 +306,7 @@ class ProjectQueue {
   }
 
   Future<void> resumeSession() {
-    if (_gateway.accountId != accountId) return Future.value();
+    if (_stopped || _gateway.accountId != accountId) return Future.value();
     _sessionLost = false;
     _readRequired = true;
     _notify();
@@ -312,6 +316,7 @@ class ProjectQueue {
   Future<void> stop() async {
     _stopped = true;
     _timer?.call();
+    await _writes;
   }
 
   void _notify() {
@@ -331,6 +336,7 @@ class ProjectQueue {
   Future<void> _writes = Future.value();
 
   Future<bool> _store() {
+    if (_stopped) return Future.value(false);
     _recording = true;
     _notify();
     final write = _writes.then((_) async {
@@ -413,7 +419,9 @@ class ProjectQueue {
         continue;
       }
       if (_readRequired && held == null) {
-        _applyRead(await _gateway.read(_accepted.id));
+        final result = await _gateway.read(_accepted.id);
+        if (_stopped) return;
+        _applyRead(result);
         if (_readRequired) return;
         continue;
       }

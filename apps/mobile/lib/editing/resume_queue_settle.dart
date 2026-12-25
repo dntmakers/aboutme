@@ -114,7 +114,8 @@ extension on ResumeQueue {
         }
       case WriteKeyReused():
         _hold(HeldAttempt.failed(command, attempt, keyReusedFailure));
-        _applyRead(await _gateway.read(resumeId));
+        final result = await _gateway.read(resumeId);
+        if (_owns(attempt)) _applyRead(result);
       case WriteRejected(:final code):
         if (code == 'resume_not_found' || code == 'not_found') {
           _hold(HeldAttempt.failed(command, attempt, code));

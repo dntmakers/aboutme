@@ -27,7 +27,23 @@ abstract interface class DeviceServices {
 }
 
 class PlatformDeviceServices implements DeviceServices {
-  const PlatformDeviceServices();
+  const PlatformDeviceServices({
+    this._pickImage = _fromGallery,
+    this._forgetPicked = _keepAll,
+  });
+
+  final Future<XFile?> Function() _pickImage;
+  final Future<void> Function() _forgetPicked;
+
+  static Future<void> _keepAll() async {}
+
+  static Future<XFile?> _fromGallery() => ImagePicker().pickImage(
+    source: ImageSource.gallery,
+    requestFullMetadata: false,
+    maxWidth: 2048,
+    maxHeight: 2048,
+    imageQuality: 88,
+  );
 
   @override
   Future<bool> openInBrowser(Uri address) async {
@@ -62,14 +78,16 @@ class PlatformDeviceServices implements DeviceServices {
 
   @override
   Future<Uint8List?> pickPhoto() async {
-    final file = await ImagePicker().pickImage(
-      source: ImageSource.gallery,
-      requestFullMetadata: false,
-      maxWidth: 2048,
-      maxHeight: 2048,
-      imageQuality: 88,
-    );
-    return file?.readAsBytes();
+    XFile? file;
+    try {
+      file = await _pickImage();
+      return await file?.readAsBytes();
+    } finally {
+      if (file != null && File(file.path).existsSync()) {
+        await File(file.path).delete();
+      }
+      await _forgetPicked();
+    }
   }
 
   @override

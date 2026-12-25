@@ -26,7 +26,7 @@ class DeleteAccountScreen extends StatefulWidget {
 }
 
 class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
-  int _kept = 0;
+  KeptWork _kept = const KeptWork();
   String _typed = '';
   bool _isBusy = false;
   bool _isConfirmed = false;
@@ -39,7 +39,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
   }
 
   Future<void> _count() async {
-    final kept = await context.read<AppState>().keptCount();
+    final kept = await context.read<AppState>().keptWork();
     if (mounted) setState(() => _kept = kept);
   }
 
@@ -94,7 +94,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
         Text(messages.privacyDeleteDescription, style: context.text.bodyLarge),
         const SizedBox(height: 12),
         Text(messages.privacyDeletionDisclosure, style: context.text.bodyLarge),
-        if (_kept > 0) ...[
+        if (!_kept.isEmpty) ...[
           const SizedBox(height: 12),
           StatusBanner(title: messages.deleteAccountUnsent),
         ],

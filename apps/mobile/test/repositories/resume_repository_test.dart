@@ -39,10 +39,10 @@ void main() {
     await app.resumes.close();
     app.server.isOffline = false;
     final next = app.newResumes();
-    await next.restore(accountId);
+    await next.restore();
     await app.pass(const Duration(seconds: 5));
     expect(savedName(), 'Trần An');
-    expect(await next.storedJournalIds(), isEmpty);
+    expect(await next.keptIds(), isEmpty);
     await next.close();
   });
 
@@ -52,27 +52,47 @@ void main() {
     app.server.isOffline = false;
     app.server.calls.clear();
     final next = app.newResumes();
-    await next.restore(otherAccountId);
+    app.scope.open(otherAccountId);
+    await next.restore();
     await app.pass(const Duration(minutes: 1));
     expect(app.server.calls, isEmpty);
     expect(savedName(), isNot('Trần An'));
+    expect(await next.keptIds(), isEmpty);
     await next.close();
   });
 
-  test('sets an unreadable journal aside and says so once', () async {
+  test('keeps an unreadable journal only until it is dismissed', () async {
     await editOffline();
     await app.resumes.close();
     final folder = Directory('${app.root.path}/support/aboutme/journals');
     final file = folder.listSync().whereType<File>().single;
     final contents = await file.readAsString();
-    await file.writeAsString(contents.substring(0, contents.length ~/ 2));
+    final half = contents.substring(0, contents.length ~/ 2);
+    await file.writeAsString(half);
     final next = app.newResumes();
-    await next.restore(accountId);
+    await next.restore();
     expect(next.unsent, isEmpty);
-    expect(next.takeUnreadable(publicResumeId), isTrue);
-    expect(next.takeUnreadable(publicResumeId), isFalse);
-    expect(folder.listSync().single.path, endsWith('.unreadable'));
+    expect(next.unreadable.textOf(publicResumeId), half);
+    expect(await next.keptIds(), {publicResumeId});
     await next.close();
+
+    final later = app.newResumes();
+    await later.restore();
+    expect(later.unreadable.textOf(publicResumeId), half);
+    await later.dismissUnreadable(publicResumeId);
+    expect(later.unreadable.ids, isEmpty);
+    expect(folder.listSync(), isEmpty);
+    await later.close();
+  });
+
+  test('offers no text that cannot be read as text', () async {
+    final folder = Directory('${app.root.path}/support/aboutme/journals')
+      ..createSync(recursive: true);
+    File('${folder.path}/$publicResumeId.json').writeAsBytesSync([0xff, 0xfe]);
+    await app.resumes.restore();
+    expect(app.resumes.unreadable.holds(publicResumeId), isTrue);
+    expect(app.resumes.unreadable.textOf(publicResumeId), isNull);
+    await app.resumes.close();
   });
 
   test('shows a cached resume and list without a connection', () async {

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../l10n/generated/messages.dart';
+import '../repositories/account_lease.dart';
 import '../repositories/session_repository.dart';
 import '../repositories/settings_repository.dart';
 import '../ui/core/app_state.dart';
@@ -29,8 +30,9 @@ class AboutmeApp extends StatefulWidget {
 }
 
 class _AboutmeAppState extends State<AboutmeApp> {
-  final GlobalKey<NavigatorState> _rootKey = GlobalKey<NavigatorState>();
-  late final GoRouter _router = appRouter(_state, _rootKey);
+  GlobalKey<NavigatorState> _rootKey = GlobalKey<NavigatorState>();
+  late GoRouter _router = appRouter(_state, _rootKey);
+  AccountLease? _shown;
   late final AppLifecycleListener _lifecycle;
   _Cover? _cover;
   Route<void>? _coverRoute;
@@ -48,16 +50,38 @@ class _AboutmeAppState extends State<AboutmeApp> {
       onShow: () => unawaited(_dependencies.enterForeground()),
       onResume: () => unawaited(_dependencies.enterForeground()),
     );
-    _state.addListener(_placeCover);
+    _state.addListener(_stateChanged);
     unawaited(_dependencies.start());
   }
 
   @override
   void dispose() {
-    _state.removeListener(_placeCover);
+    _state.removeListener(_stateChanged);
     _lifecycle.dispose();
     _router.dispose();
     super.dispose();
+  }
+
+  void _stateChanged() {
+    final lease = _dependencies.lease;
+    if (lease != null &&
+        lease != _shown &&
+        _state.session.status == SessionStatus.signedIn) {
+      if (_shown != null) _startOver();
+      _shown = lease;
+    }
+    _placeCover();
+  }
+
+  void _startOver() {
+    final last = _router;
+    setState(() {
+      _rootKey = GlobalKey<NavigatorState>();
+      _router = appRouter(_state, _rootKey);
+      _cover = null;
+      _coverRoute = null;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => last.dispose());
   }
 
   void _placeCover() {

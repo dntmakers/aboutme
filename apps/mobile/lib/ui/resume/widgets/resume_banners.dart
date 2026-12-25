@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../../l10n/generated/messages.dart';
 import '../../core/app_state.dart';
 import '../../core/notices.dart';
+import '../../core/unreadable_notice.dart';
 import '../conflict_screen.dart';
 import '../resume_view_model.dart';
 
@@ -67,11 +68,10 @@ class ResumeBanners extends StatelessWidget {
               kind: BannerKind.error,
             ),
           if (model.wasUnreadable)
-            StatusBanner(
+            UnreadableNotice(
               title: messages.resumeJournalUnreadable,
-              kind: BannerKind.error,
-              action: messages.commonClose,
-              onAction: model.dismissUnreadable,
+              text: model.unreadableText,
+              onClose: model.dismissUnreadable,
             ),
           if (state.offers.changeReview && pending > 0)
             StatusBanner(

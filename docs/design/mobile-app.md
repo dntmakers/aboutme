@@ -252,8 +252,11 @@ Direct packages are pinned to exact versions in `pubspec.yaml`, and
 | `path_provider`                 | 2.1.7          | Private file locations                                                   |
 | `url_launcher`, `share_plus`    | 6.3.3, 13.3.1  | Browser links and the share sheet                                        |
 | `package_info_plus`             | 10.2.2         | Version and build number                                                 |
-| `flutter_localizations`, `intl` | From the SDK   | Interface messages and dates                                             |
+| `flutter_localizations`, `intl` | SDK, 0.20.3    | Interface messages and dates; the SDK decides the `intl` version         |
+| `material_ui`                   | 1.14.0         | Material components, which Flutter ships outside its SDK                 |
+| `characters`                    | 1.4.1          | Cutting text and counting its length by what a person sees as a letter   |
 | `flutter_lints` (development)   | 6.0.0          | Analyzer rules                                                           |
+| `test` (development)            | 1.32.0         | Keeps the test packages beside `flutter_test` at one version             |
 
 All are MIT, BSD or Apache licensed. A new direct package needs a reason in this
 table. The package tree must contain no analytics, advertising, crash or

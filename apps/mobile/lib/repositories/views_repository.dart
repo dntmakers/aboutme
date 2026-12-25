@@ -2,6 +2,7 @@ import '../api/operation.dart';
 import '../api/request.dart';
 import '../api/transport.dart';
 import '../document/json.dart';
+import 'account_lease.dart';
 import 'api_caller.dart';
 import 'outcome.dart';
 
@@ -103,7 +104,8 @@ List<T> _items<T>(Object? value, T Function(Json item) read) => [
 ];
 
 class ViewsRepository {
-  ViewsRepository(ApiTransport transport) : _caller = ApiCaller(transport);
+  ViewsRepository(ApiTransport transport, AccountScope scope)
+    : _caller = ApiCaller(transport, scope);
 
   final ApiCaller _caller;
 

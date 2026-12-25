@@ -18,6 +18,7 @@ class MemoryVault implements TokenVault {
   int writes = 0;
   Completer<void>? hold;
   int failures = 0;
+  bool isStuck = false;
 
   @override
   Future<SessionTokens?> read() async => tokens;
@@ -34,11 +35,24 @@ class MemoryVault implements TokenVault {
   }
 
   @override
-  Future<void> clear() async => tokens = null;
+  Future<void> clear() async {
+    if (isStuck) throw StateError('the keystore keeps its entry');
+    tokens = null;
+  }
 }
 
 class MemoryMarker implements AccountMarker {
   String? account;
+  bool signedOut = false;
+
+  @override
+  Future<bool> isSignedOut() async => signedOut;
+
+  @override
+  Future<void> writeSignedOut() async => signedOut = true;
+
+  @override
+  Future<void> clearSignedOut() async => signedOut = false;
 
   @override
   Future<String?> read() async => account;

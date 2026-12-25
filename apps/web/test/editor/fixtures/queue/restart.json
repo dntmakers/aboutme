@@ -1,0 +1,22 @@
+{ "start": { "revision": "4", "title": "Resume", "fullName": "An", "headline": "Engineer", "entries": { "entry-1": "Engineer", "entry-2": "Lead" } },
+  "cases": [
+    { "name": "a write whose answer was lost before a restart has one effect", "steps": [
+      { "answers": [{ "kind": "lost" }] },
+      { "edit": { "kind": "personalField", "path": "fullName", "value": { "present": true, "value": "Bình" } } },
+      { "pass": 1100 },
+      { "restart": true },
+      { "pass": 5000 },
+      { "check": { "state": "saved", "queued": 0, "keys": 1, "shown": { "fullName": "Bình" }, "server": { "fullName": "Bình", "revision": "5" } } },
+      { "check": { "sent": 2 }, "only": "app" },
+      { "check": { "sent": 1 }, "only": "web" }
+    ] },
+    { "name": "an unsent edit survives a restart only where a journal holds it", "steps": [
+      { "edit": { "kind": "personalField", "path": "fullName", "value": { "present": true, "value": "Bình" } } },
+      { "pass": 500 },
+      { "restart": true },
+      { "pass": 5000 },
+      { "check": { "state": "saved", "queued": 0 } },
+      { "check": { "sent": 1, "shown": { "fullName": "Bình" }, "server": { "fullName": "Bình", "revision": "5" } }, "only": "app" },
+      { "check": { "sent": 0, "shown": { "fullName": "An" }, "server": { "fullName": "An", "revision": "4" } }, "only": "web" }
+    ] }
+  ] }

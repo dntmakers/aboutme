@@ -1,0 +1,32 @@
+{ "start": { "revision": "4", "title": "Resume", "fullName": "An", "headline": "Engineer", "entries": { "entry-1": "Engineer", "entry-2": "Lead" } },
+  "cases": [
+    { "name": "a write replays with its key until 23 hours have passed", "steps": [
+      { "answers": [{ "kind": "unreachable" }, { "kind": "sessionLost" }] },
+      { "edit": { "kind": "personalField", "path": "fullName", "value": { "present": true, "value": "Bình" } } },
+      { "pass": 2000 },
+      { "check": { "state": "sessionLost", "queued": 1, "sent": 2, "keys": 1 } },
+      { "pass": 82740000 },
+      { "signIn": "same" },
+      { "pass": 1000 },
+      { "check": { "state": "saved", "sent": 3, "keys": 1, "log": ["write", "write", "read", "write"], "server": { "fullName": "Bình", "revision": "5" } } }
+    ] },
+    { "name": "a write older than 23 hours is read first and never replayed", "steps": [
+      { "answers": [{ "kind": "unreachable" }, { "kind": "sessionLost" }] },
+      { "edit": { "kind": "personalField", "path": "fullName", "value": { "present": true, "value": "Bình" } } },
+      { "pass": 2000 },
+      { "pass": 82800000 },
+      { "signIn": "same" },
+      { "pass": 1000 },
+      { "check": { "state": "saved", "queued": 0, "sent": 3, "keys": 2, "log": ["write", "write", "read", "read", "write"], "server": { "fullName": "Bình", "revision": "5" } }, "only": "app" },
+      { "check": { "state": "error", "queued": 1, "sent": 2, "keys": 1, "log": ["write", "write", "read", "read"], "server": { "fullName": "An", "revision": "4" } }, "only": "web" }
+    ] },
+    { "name": "a write older than 23 hours that was saved is settled by the read", "steps": [
+      { "answers": [{ "kind": "lost" }, { "kind": "sessionLost" }] },
+      { "edit": { "kind": "personalField", "path": "fullName", "value": { "present": true, "value": "Bình" } } },
+      { "pass": 2000 },
+      { "pass": 82800000 },
+      { "signIn": "same" },
+      { "pass": 1000 },
+      { "check": { "state": "saved", "queued": 0, "sent": 2, "keys": 1, "log": ["write", "write", "read"], "server": { "fullName": "Bình", "revision": "5" } } }
+    ] }
+  ] }

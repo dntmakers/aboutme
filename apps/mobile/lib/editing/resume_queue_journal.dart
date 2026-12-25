@@ -18,20 +18,29 @@ class _JournalWriter {
   int _wanted = 0;
   int _stored = 0;
   Future<void>? _writer;
+  bool _isClosing = false;
+  bool _isClosed = false;
 
   bool get isBehind => _stored < _wanted;
 
   void request() {
+    if (_isClosing) return;
     _wanted += 1;
     _writer ??= _write();
   }
 
   Future<bool> settled() async {
-    while (isBehind) {
+    while (isBehind && !_isClosed) {
       await (_writer ??= _write());
       if (failed) return false;
     }
-    return true;
+    return !isBehind;
+  }
+
+  Future<void> close() async {
+    _isClosing = true;
+    await settled();
+    _isClosed = true;
   }
 
   Future<void> _write() async {

@@ -2339,5 +2339,26 @@
         "type": "String"
       }
     }
-  }
+  },
+  "signOutUnsentProjects": "{n} dự án còn thay đổi chưa gửi. Nếu đăng xuất, các thay đổi đó sẽ mất.",
+  "@signOutUnsentProjects": {
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "sessionOtherProjects": "Thiết bị này còn thay đổi chưa gửi của tài khoản trước trong {n} dự án. Nếu tiếp tục, chúng sẽ bị xóa.",
+  "@sessionOtherProjects": {
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "signOutKeptOnDevice": "Thiết bị này chưa xóa được thông tin đăng nhập đã lưu. Ứng dụng sẽ không dùng lại và sẽ thử xóa khi mở lần sau.",
+  "projectJournalUnreadable": "Không đọc được các thay đổi chưa gửi trên thiết bị này. Dự án đã được tải lại từ máy chủ.",
+  "unreadableKept": "Bạn có thể sao chép phần còn lại dưới dạng văn bản. Khi đóng thông báo này, phần đó sẽ bị xóa."
 }

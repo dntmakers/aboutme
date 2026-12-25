@@ -1,0 +1,53 @@
+{ "start": { "revision": "4", "title": "Resume", "fullName": "An", "headline": "Engineer", "entries": { "entry-1": "Engineer", "entry-2": "Lead" } },
+  "cases": [
+    { "name": "a write with no answer is retried after longer and longer waits", "steps": [
+      { "answers": [{ "kind": "unreachable" }, { "kind": "serverError" }, { "kind": "unreachable" }, { "kind": "serverError" }] },
+      { "edit": { "kind": "personalField", "path": "fullName", "value": { "present": true, "value": "Bình" } } },
+      { "pass": 8350 },
+      { "check": { "state": "saved", "sent": 5, "keys": 1, "gaps": [250, 1000, 2000, 4000], "server": { "fullName": "Bình", "revision": "5" } } }
+    ] },
+    { "name": "a rate limited write waits for the person and for the server's time", "steps": [
+      { "answers": [{ "kind": "rateLimited", "retryAfterMs": 5000 }] },
+      { "edit": { "kind": "personalField", "path": "fullName", "value": { "present": true, "value": "Bình" } } },
+      { "pass": 1100 },
+      { "check": { "state": "error", "queued": 1, "sent": 1 } },
+      { "retry": true },
+      { "pass": 1000 },
+      { "check": { "sent": 1 } },
+      { "pass": 4000 },
+      { "check": { "state": "saved", "sent": 2, "keys": 1, "gaps": [5000], "server": { "fullName": "Bình", "revision": "5" } } }
+    ] },
+    { "name": "a rate limited replay is sent again by itself at the server's time", "steps": [
+      { "answers": [{ "kind": "unreachable" }, { "kind": "rateLimited", "retryAfterMs": 5000 }] },
+      { "edit": { "kind": "personalField", "path": "fullName", "value": { "present": true, "value": "Bình" } } },
+      { "pass": 6300 },
+      { "check": { "state": "saved", "sent": 3, "keys": 1, "gaps": [250, 5000], "server": { "fullName": "Bình", "revision": "5" } } }
+    ] },
+    { "name": "a refused value stops the queue until the person retries", "steps": [
+      { "answers": [{ "kind": "invalid" }] },
+      { "edit": { "kind": "personalField", "path": "fullName", "value": { "present": true, "value": "Bình" } } },
+      { "edit": { "kind": "personalField", "path": "headline", "value": { "present": true, "value": "Lead" } } },
+      { "pass": 60000 },
+      { "check": { "state": "error", "queued": 2, "sent": 1, "shown": { "fullName": "Bình", "headline": "Lead" } } },
+      { "retry": true },
+      { "pass": 1000 },
+      { "check": { "queued": 0, "sent": 3, "keys": 2, "server": { "fullName": "Bình", "headline": "Lead", "revision": "6" } } },
+      { "check": { "state": "saved" }, "only": "app" },
+      { "check": { "state": "error" }, "only": "web" }
+    ] },
+    { "name": "a reused key stops the write, reads, and waits for the person", "steps": [
+      { "answers": [{ "kind": "keyReused" }] },
+      { "edit": { "kind": "personalField", "path": "fullName", "value": { "present": true, "value": "Bình" } } },
+      { "pass": 2000 },
+      { "check": { "state": "error", "queued": 1, "sent": 1, "log": ["write", "read"] } },
+      { "retry": true },
+      { "pass": 1000 },
+      { "check": { "state": "saved", "sent": 2, "keys": 1, "server": { "fullName": "Bình", "revision": "5" } } }
+    ] },
+    { "name": "a reused key is settled by a read that shows the value", "steps": [
+      { "answers": [{ "kind": "lost" }, { "kind": "keyReused" }] },
+      { "edit": { "kind": "personalField", "path": "fullName", "value": { "present": true, "value": "Bình" } } },
+      { "pass": 5000 },
+      { "check": { "state": "saved", "queued": 0, "sent": 2, "log": ["write", "write", "read"], "server": { "fullName": "Bình", "revision": "5" } } }
+    ] }
+  ] }

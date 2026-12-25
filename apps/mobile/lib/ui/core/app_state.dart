@@ -27,6 +27,15 @@ class AppInfo {
   Uri publicAddress(String slug) => origin.resolve('/$slug');
 }
 
+class KeptWork {
+  const KeptWork({this.resumes = 0, this.projects = 0});
+
+  final int resumes;
+  final int projects;
+
+  bool get isEmpty => resumes == 0 && projects == 0;
+}
+
 class AppState extends ViewModel {
   AppState({
     required this.info,
@@ -67,10 +76,15 @@ class AppState extends ViewModel {
 
   int get unsentCount => resumes.unsent.length + projects.unsent.length;
 
-  Future<int> keptCount() async => {
-    for (final queue in resumes.unsent) queue.resumeId,
-    ...await resumes.storedJournalIds(),
-  }.length;
+  String get unsentText => [
+    resumes.allUnsentText,
+    projects.allUnsentText,
+  ].where((text) => text.isNotEmpty).join('\n\n');
+
+  Future<KeptWork> keptWork() async => KeptWork(
+    resumes: (await resumes.keptIds()).length,
+    projects: (await projects.keptIds()).length,
+  );
 
   Future<void> signOut() async {
     final reached = await session.signOut();

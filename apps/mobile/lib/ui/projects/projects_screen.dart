@@ -16,6 +16,7 @@ import '../core/formats.dart';
 import '../core/notices.dart';
 import '../core/page.dart';
 import '../core/status.dart';
+import '../core/unreadable_notice.dart';
 import 'new_project_sheet.dart';
 import 'project_linking.dart';
 import 'projects_view_model.dart';
@@ -62,6 +63,12 @@ class _Projects extends StatelessWidget {
         ),
         MutedText(messages.projectsLead),
         const SizedBox(height: 16),
+        for (final id in model.unreadable)
+          UnreadableNotice(
+            title: messages.projectJournalUnreadable,
+            text: model.unreadableText(id),
+            onClose: () => model.dismissUnreadable(id),
+          ),
         if (projects == null)
           failure == null
               ? SkeletonList(
