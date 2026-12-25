@@ -157,6 +157,11 @@ changes do not force a new installation:
   a package; and
 - path and SHA-256 of `ansible.cfg`, `install-control.sh` and `units/`.
 
+A command or shipped file that does not exist yet is left out, so adding it
+changes the hash. The list may stay empty until `install-control.sh` exists;
+from then on the first entry is required, because the installer is the first
+reader of a version.
+
 `versions.json` itself and the Go version are left out. After a Go upgrade a
 rebuild of the same version has different bytes, and the installer's refusal
 asks for a new version then. A Go test requires the last entry to match. The

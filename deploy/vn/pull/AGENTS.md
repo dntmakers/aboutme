@@ -7,6 +7,7 @@
 |`cmd/aboutme-deploy/`|Host program; `main.go` holds the command table, and each command has its own file|
 |`internal/protocol/`|Closed JSON types, strict decoding, canonical bytes, hashes, tags, and times|
 |`internal/delivery/`|Pure transitions over delivery state and journals; no files, clock, or processes|
+|`internal/sourcehash/`|Hash of what the two commands are built from, and the control version guard|
 |`internal/state/`|File access, locks, fence, journal, baseline, and status writes|
 |`internal/admission/`|Admission, enrollment, configuration and polling commands, and the interfaces they need|
 |`control/`|Embedded policy, allowed signers, and control versions|
