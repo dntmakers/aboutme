@@ -130,6 +130,17 @@ AND NOT EXISTS (SELECT FROM pg_settings WHERE name IN ('log_min_messages','log_m
 COMMIT;"; } | crowdsec_db_admin postgres) || return 1
   [[ $result == t ]]
 }
+crowdsec_db_unused() {
+  local count deadline=$((SECONDS + 5))
+  while :; do
+    count=$({ crowdsec_db_begin; printf '%s\n' "
+SELECT count(*) FROM pg_stat_activity WHERE datname = 'crowdsec' AND backend_type IS DISTINCT FROM 'autovacuum worker';
+COMMIT;"; } | crowdsec_db_admin postgres) || return 1
+    [[ $count != 0 ]] || return 0
+    ((SECONDS < deadline)) || return 1
+    sleep 0.1
+  done
+}
 crowdsec_db_catalog_sql() {
   cat <<'SQL'
 SELECT 'database' || E'\t' || datname || E'\t' || pg_get_userbyid(datdba) || E'\t' || coalesce(datacl::text, '')

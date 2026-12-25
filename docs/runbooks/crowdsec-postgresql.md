@@ -149,6 +149,12 @@ code identifies the failed step without exposing command output. A shutdown that
 cannot establish quiescence reports `crowdsec_migrate_stop_failed`; keep the
 host closed and resolve the remaining process or job before recovery.
 
+A `provision` failure also prints `crowdsec_provision_refused check=<check>`
+first. The check is a fixed code from `crowdsec-provision.sh`, such as `lock`,
+`auth`, `role`, `stopped`, or `database-drop`. `connections` means a connection
+to the CrowdSec database outlasted the five-second wait: find and close that
+client, then rerun.
+
 Correct the cause and rerun before schema initialization. `fresh` requires an
 absent database or a verified empty schema. An occupied catalog with incomplete
 activation refuses with consumers stopped, even when the catalog gate passes.

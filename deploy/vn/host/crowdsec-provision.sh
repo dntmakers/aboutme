@@ -4,27 +4,40 @@ set -euo pipefail
 umask 077
 
 provision() {
+  provision_check=arguments
   [[ $# == 1 && ( $1 == fresh || $1 == restore-reset ) ]] || return 1
+  provision_check=library
   [[ -f /usr/local/lib/aboutme/crowdsec-db.sh && ! -L /usr/local/lib/aboutme/crowdsec-db.sh && \
     $(stat -c '%u:%g:%a:%h' /usr/local/lib/aboutme/crowdsec-db.sh) == 0:0:755:1 ]] || return 1
   # shellcheck source=deploy/vn/host/crowdsec-db.sh
   source /usr/local/lib/aboutme/crowdsec-db.sh
-  crowdsec_db_owned_lock && crowdsec_db_config && crowdsec_db_auth || return 1
+  provision_check=lock
+  crowdsec_db_owned_lock || return 1
+  provision_check=config
+  crowdsec_db_config || return 1
+  provision_check=auth
+  crowdsec_db_auth || return 1
+  provision_check=inventory
   local inventory
   inventory=$({ crowdsec_db_begin; printf '%s\n' "
 SELECT EXISTS (SELECT FROM pg_roles WHERE rolname = 'crowdsec') || '|' || EXISTS (SELECT FROM pg_database WHERE datname = 'crowdsec');
 COMMIT;"; } | crowdsec_db_admin postgres) || return 1
   case $inventory in
     false\|false)
+      provision_check=role-create
       crowdsec_db_admin postgres >/dev/null <<'SQL' || return 1
 SET statement_timeout = '10s';
 SET lock_timeout = '2s';
 CREATE ROLE crowdsec LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS CONNECTION LIMIT 8;
 SQL
       ;;
-    true\|true | true\|false) crowdsec_db_role || return 1 ;;
+    true\|true | true\|false)
+      provision_check=role
+      crowdsec_db_role || return 1
+      ;;
     *) return 1 ;;
   esac
+  provision_check=role-settings
   crowdsec_db_admin postgres >/dev/null <<'SQL' || return 1
 SET statement_timeout = '10s';
 SET lock_timeout = '2s';
@@ -39,15 +52,23 @@ ALTER ROLE crowdsec SET log_transaction_sample_rate = 0;
 ALTER ROLE crowdsec SET log_parameter_max_length = 0;
 ALTER ROLE crowdsec SET log_parameter_max_length_on_error = 0;
 SQL
-  crowdsec_db_role && crowdsec_db_authority && crowdsec_db_stopped || return 1
+  provision_check=role
+  crowdsec_db_role || return 1
+  provision_check=authority
+  crowdsec_db_authority || return 1
+  provision_check=stopped
+  crowdsec_db_stopped || return 1
   if [[ $inventory == true\|true ]]; then
+    provision_check=database-owner
     local safe
     safe=$({ crowdsec_db_begin; printf '%s\n' "
-SELECT (SELECT datdba = 'crowdsec'::regrole AND datacl::text = '{crowdsec=CTc/crowdsec}' FROM pg_database WHERE datname = 'crowdsec')
-AND NOT EXISTS (SELECT FROM pg_stat_activity WHERE datname = 'crowdsec');
+SELECT (SELECT datdba = 'crowdsec'::regrole AND datacl::text = '{crowdsec=CTc/crowdsec}' FROM pg_database WHERE datname = 'crowdsec');
 COMMIT;"; } | crowdsec_db_admin postgres) || return 1
     [[ $safe == t ]] || return 1
+    provision_check=connections
+    crowdsec_db_unused || return 1
     if [[ $1 == restore-reset ]]; then
+      provision_check=database-drop
       crowdsec_db_admin postgres >/dev/null <<'SQL' || return 1
 SET statement_timeout = '10s';
 SET lock_timeout = '2s';
@@ -56,13 +77,18 @@ SQL
     fi
   fi
   if [[ $inventory != true\|true || $1 == restore-reset ]]; then
-    crowdsec_db_authority && crowdsec_db_stopped || return 1
+    provision_check=authority
+    crowdsec_db_authority || return 1
+    provision_check=stopped
+    crowdsec_db_stopped || return 1
+    provision_check=database-create
     crowdsec_db_admin postgres >/dev/null <<'SQL' || return 1
 SET statement_timeout = '10s';
 SET lock_timeout = '2s';
 CREATE DATABASE crowdsec OWNER crowdsec TEMPLATE template0;
 REVOKE ALL ON DATABASE crowdsec FROM PUBLIC;
 SQL
+    provision_check=schema-owner
     crowdsec_db_admin >/dev/null <<'SQL' || return 1
 BEGIN;
 SET LOCAL statement_timeout = '10s';
@@ -72,8 +98,9 @@ REVOKE ALL ON SCHEMA public FROM PUBLIC;
 COMMIT;
 SQL
   fi
+  provision_check=package
   [[ $(dpkg-query -W -f='${Version}' crowdsec 2>/dev/null) == 1.8.2 ]] || return 1
-  # Failure cleanup removes private logs before an explicit reset can run.
+  provision_check=runtime-dir
   [[ ! -L /run/aboutme/crowdsec ]] || return 1
   if [[ ! -e /run/aboutme/crowdsec ]]; then
     install -d -o root -g root -m 0700 /run/aboutme/crowdsec || return 1
@@ -82,18 +109,33 @@ SQL
     $(stat -c '%u:%g:%a' /run/aboutme/crowdsec) == 0:0:700 && \
     $(findmnt -n -o FSTYPE -T /run/aboutme/crowdsec) == tmpfs ]] || return 1
   local crowdsec_db_provisioning=yes
-  # The functions run in this process under the existing canonical flock.
-  # No lock-taking helper is launched from the protected section.
+  provision_check=empty
   crowdsec_db_empty || return 1
-  crowdsec_db_authority && crowdsec_db_stopped || return 1
+  provision_check=authority
+  crowdsec_db_authority || return 1
+  provision_check=stopped
+  crowdsec_db_stopped || return 1
+  provision_check=vendor-bouncers
   timeout 30 /usr/bin/cscli -c /etc/crowdsec/config.yaml.postgresql bouncers list -o json \
     >/dev/null 2>&1 || return 1
+  provision_check=policy
   crowdsec_db_main apply-policy </dev/null || return 1
+  provision_check=ready
   crowdsec_db_ready || return 1
-  crowdsec_db_authority && crowdsec_db_stopped || return 1
+  provision_check=authority
+  crowdsec_db_authority || return 1
+  provision_check=stopped
+  crowdsec_db_stopped || return 1
+  provision_check=vendor-config
   timeout 30 /usr/bin/crowdsec -c /etc/crowdsec/config.yaml.postgresql -no-cs -t \
     >/dev/null 2>&1 || return 1
-  crowdsec_db_ready && crowdsec_db_authority && crowdsec_db_stopped || return 1
+  provision_check=ready
+  crowdsec_db_ready || return 1
+  provision_check=authority
+  crowdsec_db_authority || return 1
+  provision_check=stopped
+  crowdsec_db_stopped || return 1
+  provision_check=final-empty
   local empty
   empty=$(crowdsec_db_psql <<'SQL'
 BEGIN READ ONLY;
@@ -109,7 +151,7 @@ SQL
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
   unset crowdsec_db_lock_fd
   if ! provision "$@" 2>/dev/null; then
-    printf 'crowdsec_provision_refused\n' >&2
+    printf 'crowdsec_provision_refused check=%s\n' "$provision_check" >&2
     exit 1
   fi
 fi
