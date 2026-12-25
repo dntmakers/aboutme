@@ -101,6 +101,7 @@ import subprocess
 import sys
 import time
 
+PS_SECONDS = 30
 root, directory, action, name, *arguments = sys.argv[1:]
 base = Path(directory)
 pidfile = base / f"{name}.pid"
@@ -138,7 +139,7 @@ try:
         raise ValueError("invalid launch token")
     output = subprocess.check_output(
         ["ps", "-ww", "-p", str(pid), "-o", "pgid=,uid=,lstart=,args="],
-        text=True, timeout=2, env={**os.environ, "LC_ALL": "C"})
+        text=True, timeout=PS_SECONDS, env={**os.environ, "LC_ALL": "C"})
     fields = output.strip().split(None, 7)
     if len(fields) != 8 or int(fields[0]) != pid or int(fields[1]) != os.getuid():
         raise ValueError("foreign process group or user")
@@ -148,7 +149,7 @@ try:
     time.strptime(started, "%a %b %d %H:%M:%S %Y")
     # Framework launchers can replace argv[0]; compare the live interpreter.
     interpreter = subprocess.check_output(
-        ["ps", "-ww", "-p", str(os.getpid()), "-o", "args="], text=True, timeout=2).strip()
+        ["ps", "-ww", "-p", str(os.getpid()), "-o", "args="], text=True, timeout=PS_SECONDS).strip()
     suffix = " -I -B - " + " ".join(sys.argv[1:])
     if not interpreter.endswith(suffix):
         raise ValueError("cannot inspect identity interpreter")
@@ -163,6 +164,10 @@ try:
             json.dump(current, target)
     elif action != "check" or record != current:
         raise ValueError("process identity changed")
+except subprocess.TimeoutExpired as error:
+    print(f"dev-native: tooling error, not an identity result: ps did not answer within {error.timeout:g} seconds",
+          file=sys.stderr)
+    sys.exit(2)
 except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
     sys.exit(1)
 IDENTITY
@@ -173,9 +178,20 @@ is_ours() { native_identity check "$1" "$2"; }
 
 service_pid() {
   local pid
-  pid=$(read_pid "$1") || return 1
-  is_ours "$1" "$pid" || return 1
+  pid=$(read_pid "$1") || return
+  is_ours "$1" "$pid" || return
   printf '%s' "$pid"
+}
+
+require_identity_answer() {
+  [ "$1" != 2 ] || die "$2: process ownership was not verified; state preserved"
+}
+
+service_running() {
+  local status=0
+  service_pid "$1" >/dev/null || status=$?
+  require_identity_answer "$status" "$1"
+  return "$status"
 }
 
 db_container_running() {
@@ -228,7 +244,7 @@ ensure_secrets() {
 start_service() {
   local name=$1 workdir=$2
   shift 2
-  local pf lf token pid i
+  local pf lf token pid i status
   pf=$(pidfile "$name")
   lf=$(logfile "$name")
   [ ! -e "$pf" ] && [ ! -L "$pf" ] &&
@@ -251,17 +267,26 @@ start_service() {
     exec bash "$owner" --owner "$token" -- "$@"
   ' dev-native "$pf" "$workdir" "$ROOT/scripts/run-owned.sh" "$token" "$@" >>"$lf" 2>&1 </dev/null
   for i in $(seq 1 50); do
-    if pid=$(read_pid "$name") && native_identity write "$name" "$pid" "$token"; then return 0; fi
+    if pid=$(read_pid "$name"); then
+      status=0
+      native_identity write "$name" "$pid" "$token" || status=$?
+      [ "$status" != 0 ] || return 0
+      require_identity_answer "$status" "$name"
+    fi
     sleep 0.1
   done
   die "$name: cannot establish process ownership; preserve state for manual recovery"
 }
 
 stop_service() {
-  local name=$1 pid
+  local name=$1 pid status=0
   if [ ! -e "$(pidfile "$name")" ] && [ ! -L "$(pidfile "$name")" ] &&
     [ ! -e "$DEV_DIR/$name.identity" ] && [ ! -L "$DEV_DIR/$name.identity" ]; then return 0; fi
-  if ! pid=$(read_pid "$name") || ! is_ours "$name" "$pid"; then
+  pid=$(read_pid "$name") && is_ours "$name" "$pid" || status=$?
+  if [ "$status" = 2 ]; then
+    warn "$name: process ownership was not verified; preserving state"
+    return 1
+  elif [ "$status" != 0 ]; then
     warn "$name: cannot validate process ownership; preserving state for manual recovery"
     return 1
   fi
@@ -279,11 +304,15 @@ stop_service() {
 }
 
 wait_http() {
-  local name=$1 url=$2 timeout=$3 pid deadline
-  pid=$(service_pid "$name") || die "$name exited before it began serving; see $(logfile "$name")"
+  local name=$1 url=$2 timeout=$3 pid deadline status=0
+  pid=$(service_pid "$name") || status=$?
+  require_identity_answer "$status" "$name"
+  [ "$status" = 0 ] || die "$name exited before it began serving; see $(logfile "$name")"
   deadline=$((SECONDS + timeout))
   while [ "$SECONDS" -lt "$deadline" ]; do
-    if ! is_ours "$name" "$pid"; then
+    is_ours "$name" "$pid" || status=$?
+    require_identity_answer "$status" "$name"
+    if [ "$status" != 0 ]; then
       tail -n 30 "$(logfile "$name")" >&2 || true
       die "$name (pid $pid) exited during startup; full log: $(logfile "$name")"
     fi
@@ -300,17 +329,22 @@ wait_http() {
 # server authenticates every route, so an HTTP probe cannot be used without
 # putting the bearer secret on a command line.
 wait_capture() {
-  local name=$1 port=$2 timeout=$3 pid deadline
-  pid=$(service_pid "$name") || die "$name exited before it began serving; see $(logfile "$name")"
+  local name=$1 port=$2 timeout=$3 pid deadline status=0 probe
+  pid=$(service_pid "$name") || status=$?
+  require_identity_answer "$status" "$name"
+  [ "$status" = 0 ] || die "$name exited before it began serving; see $(logfile "$name")"
   deadline=$((SECONDS + timeout))
   while [ "$SECONDS" -lt "$deadline" ]; do
-    if ! is_ours "$name" "$pid"; then
+    is_ours "$name" "$pid" || status=$?
+    require_identity_answer "$status" "$name"
+    if [ "$status" != 0 ]; then
       tail -n 30 "$(logfile "$name")" >&2 || true
       die "$name (pid $pid) exited during startup; full log: $(logfile "$name")"
     fi
-    if port_listening "$port"; then
-      return 0
-    fi
+    probe=0
+    port_listening "$port" || probe=$?
+    [ "$probe" != 0 ] || return 0
+    require_port_answer "$probe" "$name" "$port"
     sleep 0.3
   done
   tail -n 30 "$(logfile "$name")" >&2 || true
@@ -419,17 +453,23 @@ seed_dev_account() {
   info "dev account: dev@aboutme.invalid / aboutme-dev-password-1"
 }
 
+require_port_answer() {
+  [ "$1" != 2 ] || die "$2: port $3 could not be probed"
+}
+
 port_blocked_by_stranger() {
-  local name=$1 port
+  local name=$1 port probe=0
   port=$(port_of "$name")
-  port_listening "$port" || return 1
-  service_pid "$name" >/dev/null 2>&1 && return 1
+  port_listening "$port" || probe=$?
+  require_port_answer "$probe" "$name" "$port"
+  [ "$probe" = 0 ] || return 1
+  service_running "$name" && return 1
   return 0
 }
 
 start_mail_capture() {
-  if service_pid mail-capture >/dev/null 2>&1; then
-    info "mail-capture already running (pid $(service_pid mail-capture))"
+  if service_running mail-capture; then
+    info "mail-capture already running (pid $(read_pid mail-capture))"
     return 0
   fi
   ! port_blocked_by_stranger mail-capture || die "port $MAIL_CAPTURE_PORT is already in use by a process this script did not start"
@@ -447,8 +487,8 @@ start_mail_capture() {
 start_server() {
   local chromium_path
   chromium_path=$(node "$ROOT/scripts/chromium-path.mjs") || die "pinned Chromium is unavailable"
-  if service_pid server >/dev/null 2>&1; then
-    info "server already running (pid $(service_pid server))"
+  if service_running server; then
+    info "server already running (pid $(read_pid server))"
     return 0
   fi
   ! port_blocked_by_stranger server || die "port $SERVER_PORT is already in use by a process this script did not start"
@@ -490,8 +530,8 @@ start_server() {
 }
 
 start_web() {
-  if service_pid web >/dev/null 2>&1; then
-    info "web already running (pid $(service_pid web))"
+  if service_running web; then
+    info "web already running (pid $(read_pid web))"
     return 0
   fi
   ! port_blocked_by_stranger web || die "port $WEB_PORT is already in use by a process this script did not start"
@@ -508,11 +548,11 @@ start_web() {
 start_caddy() {
   local generated
   generated=$(generate_caddyfile)
-  if service_pid caddy >/dev/null 2>&1; then
+  if service_running caddy; then
     if [ "$generated" != "$(cat "$CADDYFILE_GEN" 2>/dev/null)" ]; then
       warn "deploy/caddy/Caddyfile changed since caddy started; run 'down' then 'up' to apply it (the admin API is off, so there is no live reload)"
     fi
-    info "caddy already running (pid $(service_pid caddy))"
+    info "caddy already running (pid $(read_pid caddy))"
     return 0
   fi
   ! port_blocked_by_stranger caddy || die "port $CADDY_PORT is already in use by a process this script did not start"
@@ -571,12 +611,18 @@ cmd_down() {
 }
 
 cmd_status() {
-  local name pid port state listening failed=0
+  local name pid port state listening status probe failed=0
   printf '%-8s %-8s %-10s %-6s %s\n' SERVICE PID STATE PORT LISTENING
   for name in "${SERVICES[@]}"; do
     port=$(port_of "$name")
-    if pid=$(service_pid "$name" 2>/dev/null); then
+    status=0
+    pid=$(service_pid "$name") || status=$?
+    if [ "$status" = 0 ]; then
       state=running
+    elif [ "$status" = 2 ]; then
+      pid=$(read_pid "$name")
+      state=UNVERIFIED
+      failed=1
     elif pid=$(read_pid "$name" 2>/dev/null); then
       state=CRASHED
       failed=1
@@ -585,10 +631,19 @@ cmd_status() {
       state=stopped
       failed=1
     fi
-    if port_listening "$port"; then listening=yes; else
+    probe=0
+    port_listening "$port" || probe=$?
+    case $probe in
+    0) listening=yes ;;
+    1)
       listening=no
-      [ "$state" = running ] && failed=1
-    fi
+      [ "$state" != running ] || failed=1
+      ;;
+    *)
+      listening=ERROR
+      failed=1
+      ;;
+    esac
     printf '%-8s %-8s %-10s %-6s %s\n' "$name" "$pid" "$state" "$port" "$listening"
   done
 
@@ -598,16 +653,21 @@ cmd_status() {
   else
     failed=1
   fi
-  if port_listening 20432; then
-    db_listening=yes
-  else
+  probe=0
+  port_listening 20432 || probe=$?
+  case $probe in
+  0) db_listening=yes ;;
+  1) failed=1 ;;
+  *)
+    db_listening=ERROR
     failed=1
-  fi
+    ;;
+  esac
   printf '%-8s %-8s %-10s %-6s %s\n' db container "$db" 20432 "$db_listening"
 
   if [ "$failed" -ne 0 ]; then
     info ""
-    info "not everything is up: 'scripts/dev-native.sh logs <service>' shows why; CRASHED means the process died after up started it"
+    info "not everything is up: 'scripts/dev-native.sh logs <service>' shows why; CRASHED means the process died after up started it, UNVERIFIED that its ownership could not be checked"
     return 1
   fi
   return 0

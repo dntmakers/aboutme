@@ -27,7 +27,7 @@ read_pid() {
 
 is_ours() {
   local row pid ppid pgid uid sid rest
-  row=$(platform_process_snapshot "$1") || return 1
+  row=$(platform_process_snapshot "$1") || return
   read -r pid ppid pgid uid sid rest <<<"$row"
   [ "$sid" = "$pid" ]
 }
@@ -86,13 +86,13 @@ latch_session_failure() {
 
 service_pid() {
   local name=$1 pid recorded row actual ppid pgid uid sid state command
-  validate_session_anchor || return 1
+  validate_session_anchor || return
   [ ! -e "$RUN_DIR/session.failed" ] && [ ! -e "$RUN_DIR/session.stopping" ] || return 1
   [ "$(identity_field "$RUN_DIR/session.children" launch_token)" = "$SESSION_TOKEN" ] || return 1
   recorded=$(identity_field "$RUN_DIR/session.children" "$name") || return 1
   pid=$(read_pid "$name") || return 1
   [ "$pid" = "$recorded" ] || return 1
-  row=$(platform_process_snapshot "$pid") || return 1
+  row=$(platform_process_snapshot "$pid") || return
   read -r actual ppid pgid uid sid state command <<<"$row"
   [ "$actual" = "$pid" ] && [ "$ppid" = "$SESSION_PID" ] && [ "$pgid" = "$SESSION_PID" ] &&
     [ "$sid" = "$SESSION_PID" ] && [ "$uid" = "$EUID" ] && [[ $state != [ZX]* ]] || return 1

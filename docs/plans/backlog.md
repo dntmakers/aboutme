@@ -8,11 +8,6 @@ Open items that outlived their shipped plans. One line each, with the evidence t
 
 - [Local tooling](../design/local-tooling-simplification.md#owner-choices-and-combined-jobs), accepted 2026-11-01, is partly built: display assertions have landed, while portable sessions, the wrapper and lock changes (`instructions/resources.md` still gives the interim command), strict native Mac HTTPS, and the `server-runtime-smoke` CI job (absent from `.github/workflows/ci.yml`) are pending. Preserve exact-commit release CI.
 
-## Vietnam production
-
-- The lock wrapper's run-owned check gives `ps -axo …` 2 s; at load 14 on the Ubuntu host it stalled past that once and `make web-lint` exited 126 before lint ran. Raise the bound or retry once, and report the stall as a wrapper error rather than a check failure.
-- `scripts/test/totp-production-proof-test.sh` fails on the Mac at the `file-owner` tamper case ("runner accepted staged source tampering") on unchanged `main`; hosted Linux CI passes it. Make the owner stub portable or skip that case off Linux, so `make operational-test-fast` completes on the Mac.
-
 ## Acceptance evidence gaps
 
 - qa: retained production proof of fence state and TOTP with `scripts/totp-production-proof.sh totp-prod-enabled` (AC-SEC-007, AC-SEC-009); retain a Vietnam direct-edge probe that reaches Caddy at the host IP with the apex hostname and confirms Caddy uses the socket client address and strips spoofed forwarding headers. Evidence: `deploy/caddy/production/edges/direct.sites`. The probe closes AC-INF-001.

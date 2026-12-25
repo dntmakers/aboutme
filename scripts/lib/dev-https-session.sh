@@ -19,12 +19,14 @@ start_session() {
 }
 
 stop_session() {
-  local token pid members attempt file deadline
+  local token pid members attempt file deadline status=0
   validate_session_record || return 1
   token=$SESSION_TOKEN pid=$SESSION_PID
   members=$(platform_group_members "$pid") || return 1
   if [ -n "$members" ]; then
-    validate_session_anchor || { warn 'missing or mismatched anchor; manual recovery required; state preserved'; return 1; }
+    validate_session_anchor || status=$?
+    [ "$status" != 3 ] || { warn 'anchor inspection failed, ownership was not verified; state preserved'; return 1; }
+    [ "$status" = 0 ] || { warn 'missing or mismatched anchor; manual recovery required; state preserved'; return 1; }
     [ "$SESSION_TOKEN" = "$token" ] || return 1
     if session_health && (load_source_digests && validate_effective_config) >/dev/null 2>&1; then
       notify_proofs stopped || return 1

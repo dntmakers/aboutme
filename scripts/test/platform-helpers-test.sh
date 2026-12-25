@@ -4,6 +4,213 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 source scripts/lib/platform.sh
 work=$(mktemp -d "${TMPDIR:-/tmp}/platform-helpers.XXXXXX")
 trap 'if [ -n "${anchor_pid:-}" ]; then kill -KILL -- "-$anchor_pid" 2>/dev/null || true; fi; rm -rf -- "$work"' EXIT
+real_ps=$(command -v ps)
+stall_message='tooling error, not an identity result'
+
+stub() {
+  printf '#!/usr/bin/env bash\n%s\n' "$2" >"$work/stall/$1"
+  chmod 0700 "$work/stall/$1"
+}
+stall_setup() {
+  rm -rf -- "$work/stall"
+  mkdir -p "$work/stall/run" "$work/stall/.dev"
+  export PATH="$work/stall:$PATH" REAL_PS=$real_ps
+  PLATFORM_PROBE_SECONDS=1
+  source scripts/lib/dev-https-identity.sh
+  source scripts/lib/dev-https-session.sh
+  source scripts/lib/dev-https-caddy.sh
+  source scripts/lib/dev-https-preflight.sh
+  warn() { printf '%s\n' "$*" >&2; }
+  info() { printf '%s\n' "$*"; }
+  die() { printf '%s\n' "$*" >&2; exit 1; }
+  RUN_DIR=$work/stall/run ROOT=$work/stall SESSION_PID=$$ SESSION_TOKEN=token
+  SERVICES=(web)
+  declare -gA SESSION_LISTENERS_SEEN=()
+  pidfile() { printf '%s/%s.pid' "$RUN_DIR" "$1"; }
+  port_of() { printf 20443; }
+  validate_session_record() { SESSION_TOKEN=token SESSION_PID=$$; }
+  session_command() { printf expected; }
+  printf '%s\n' "$$" >"$RUN_DIR/web.pid"
+  printf 'launch_token=token\nweb=%s\n' "$$" >"$RUN_DIR/session.children"
+}
+expect_status() {
+  local want=$1 status=0
+  shift
+  ("$@") >"$work/stall/out" 2>"$work/stall/err" || status=$?
+  [ "$status" = "$want" ] || {
+    printf '%s returned %s, want %s\n' "$*" "$status" "$want" >&2
+    cat "$work/stall/out" "$work/stall/err" >&2
+    exit 1
+  }
+}
+expect_error() {
+  grep -Fq "$1" "$work/stall/err" || {
+    printf 'missing on stderr: %s\n' "$1" >&2
+    cat "$work/stall/err" >&2
+    exit 1
+  }
+}
+reject_error() {
+  if grep -Fq "$1" "$work/stall/err"; then
+    printf 'unwanted on stderr: %s\n' "$1" >&2
+    exit 1
+  fi
+}
+
+listener_stall() (
+  stall_setup
+  stub uname "echo $1"
+  stub "$2" 'exec sleep 60'
+  expect_status 3 platform_listener_pids 20443
+  [ ! -s "$work/stall/out" ]
+  expect_error "$stall_message: $2 did not answer within 1 seconds"
+)
+listener_slow() (
+  stall_setup
+  PLATFORM_PROBE_SECONDS=30
+  stub uname "echo $1"
+  stub "$2" "sleep 3; printf '%b' '$3'"
+  expect_status 0 platform_listener_pids 20443
+  [ "$(<"$work/stall/out")" = 123 ]
+)
+stall_ss() { listener_stall Linux ss; }
+stall_lsof() { listener_stall Darwin lsof; }
+stall_slow_ss() { listener_slow Linux ss 'LISTEN 0 4096 127.0.0.1:20443 0.0.0.0:* users:(("node",pid=123,fd=8))\n'; }
+stall_slow_lsof() { listener_slow Darwin lsof 'p123\nn127.0.0.1:20443\n'; }
+stall_port_absent() (
+  stall_setup
+  stub uname 'echo Darwin'
+  stub lsof 'exec sleep 60'
+  expect_status 1 require_port_absent 20443 'port is in use'
+  expect_error "$stall_message"
+  expect_error 'listener probe for port 20443 failed'
+  reject_error 'port is in use'
+)
+stall_port_present() (
+  stall_setup
+  stub uname 'echo Darwin'
+  stub lsof 'exec sleep 60'
+  expect_status 1 require_port_listening 20443 'port is free'
+  expect_error "$stall_message"
+  expect_error 'listener probe for port 20443 failed'
+  reject_error 'port is free'
+)
+stall_service_listeners() (
+  stall_setup
+  stub uname 'echo Darwin'
+  stub lsof 'exec sleep 60'
+  service_pid() { printf '%s' "$$"; }
+  expect_status 2 validate_service_listeners web 1
+  expect_error "$stall_message"
+)
+stall_snapshot() (
+  stall_setup
+  stub ps 'exec sleep 60'
+  expect_status 3 platform_process_snapshot "$$"
+  expect_error "$stall_message: ps did not answer within 1 seconds"
+)
+stall_group() (
+  stall_setup
+  stub ps 'exec sleep 60'
+  expect_status 3 platform_group_members "$$"
+  expect_error "$stall_message: ps did not answer within 1 seconds"
+)
+stall_slow_snapshot() (
+  stall_setup
+  PLATFORM_PROBE_SECONDS=30
+  stub ps 'sleep 3; exec "$REAL_PS" "$@"'
+  expect_status 0 platform_process_snapshot "$$"
+  expect_status 0 platform_group_members "$("$REAL_PS" -o pgid= -p "$$" | tr -d ' ')"
+)
+stall_anchor() (
+  stall_setup
+  stub ps 'exec sleep 60'
+  expect_status 3 service_pid web
+  expect_error "$stall_message"
+)
+stall_child() (
+  stall_setup
+  stub ps 'exec sleep 60'
+  validate_session_anchor() { :; }
+  expect_status 3 service_pid web
+  expect_error "$stall_message"
+)
+exited_child() (
+  stall_setup
+  stub ps 'exit 1'
+  validate_session_anchor() { :; }
+  expect_status 2 service_pid web
+  reject_error "$stall_message"
+)
+stall_exited_child() { exited_child; }
+stall_status() (
+  stall_setup
+  stub ps 'exec sleep 60'
+  source <(sed -n '/^cmd_status() {$/,/^}$/p' scripts/dev-https.sh)
+  BASH_BIN=$BASH EXPORTED_ROOT=$work/stall/root CADDYFILE_GEN=$work/stall/caddy
+  load_source_digests() { :; }
+  validate_state_path_integrity() { :; }
+  session_health() { return 1; }
+  validate_service_listeners() { return 1; }
+  generate_caddyfile() { return 1; }
+  validate_effective_config() { return 1; }
+  expect_status 1 cmd_status
+  grep -Eq "^web +$$ +UNVERIFIED " "$work/stall/out" || { cat "$work/stall/out" >&2; exit 1; }
+  expect_error "$stall_message"
+)
+stall_preflight() (
+  stall_setup
+  stub ps 'exec sleep 60'
+  printf '%s\n' "$$" >"$ROOT/.dev/server.pid"
+  expect_status 1 normal_native_active_or_report
+  expect_error "$stall_message"
+  expect_error 'ownership was not verified'
+)
+normal_native_active_or_report() (
+  if normal_native_active; then exit 0; fi
+  echo 'stall read as an inactive stack'
+  exit 4
+)
+stop_with_anchor_status() (
+  stall_setup
+  platform_group_members() { printf '%s\n' "$$"; }
+  eval "validate_session_anchor() { return $1; }"
+  expect_status 1 stop_session
+  expect_error "$2"
+  reject_error "$3"
+)
+stall_stop() { stop_with_anchor_status 3 'ownership was not verified' mismatched; }
+stall_missing_anchor() { stop_with_anchor_status 2 'missing or mismatched anchor' 'not verified'; }
+
+port_probe() (
+  local want=$1 tool=$2 body=$3 command
+  stall_setup
+  mkdir "$work/stall/bin"
+  ln -s "$(python3 -c 'import sys; print(sys.executable)')" "$work/stall/bin/python3"
+  for command in bash cat grep; do ln -s "$(command -v "$command")" "$work/stall/bin/$command"; done
+  stub "$tool" "$body"
+  source scripts/lib/platform.sh
+  PATH=$work/stall:$work/stall/bin
+  expect_status "$want" port_listening 20443
+  [ "$want" != 2 ] || expect_error "tooling error, not a port result: $tool failed"
+  [ "$want" = 2 ] || [ ! -s "$work/stall/err" ]
+)
+stall_port_ss_failed() { port_probe 2 ss 'echo denied >&2; exit 1'; }
+stall_port_lsof_stderr() { port_probe 2 lsof 'echo denied >&2; exit 1'; }
+stall_port_lsof_code() { port_probe 2 lsof 'exit 9'; }
+stall_port_ss_listening() { port_probe 0 ss 'echo "LISTEN 0 4096 127.0.0.1:20443 0.0.0.0:*"'; }
+stall_port_lsof_listening() { port_probe 0 lsof 'echo "node 123 user TCP 127.0.0.1:20443 (LISTEN)"'; }
+stall_port_ss_free() { port_probe 1 ss 'exit 0'; }
+stall_port_lsof_free() { port_probe 1 lsof 'exit 1'; }
+
+stall_cases=(port_ss_failed port_lsof_stderr port_lsof_code port_ss_listening port_lsof_listening
+  port_ss_free port_lsof_free ss lsof slow_ss slow_lsof port_absent port_present service_listeners snapshot group
+  slow_snapshot anchor child exited_child status preflight stop missing_anchor)
+if [ "$#" -gt 0 ]; then
+  "stall_$1"
+  printf 'platform helper case %s: PASS\n' "$1"
+  exit 0
+fi
 printf abc >"$work/file"
 chmod 0600 "$work/file"
 mkdir "$work/directory"
@@ -306,4 +513,7 @@ EOF
 chmod 0700 "$work/fallback/ss" "$work/fallback/uname"
 [ "$(PATH="$work/fallback" LISTENER_CASE=valid platform_listener_pids 20443)" = $'123\n456' ]
 if PATH="$work/fallback" LISTENER_CASE=hidden platform_listener_pids 20443; then exit 1; fi
+for name in "${stall_cases[@]}"; do
+  "stall_$name"
+done
 printf '%s\n' 'platform helper tests: PASS'

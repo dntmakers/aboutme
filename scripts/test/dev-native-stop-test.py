@@ -12,8 +12,8 @@ import threading
 import time
 
 
-def wait_for(predicate, description):
-    deadline = time.monotonic() + 30
+def wait_for(predicate, description, seconds=30):
+    deadline = time.monotonic() + seconds
     while not predicate():
         if time.monotonic() >= deadline:
             raise AssertionError(f"deadline waiting for {description}")
@@ -30,7 +30,7 @@ def watchdog(directory):
     try:
         (directory / "child.pid").write_text(str(child.pid))
         (directory / "ready").touch()
-        wait_for(lambda: (directory / "release").exists(), "cleanup release")
+        wait_for(lambda: (directory / "release").exists(), "cleanup release", 300)
         child.terminate()
         child.wait(timeout=10)
         (directory / "cleaned").touch()
@@ -215,12 +215,122 @@ def foreign_cases(root):
             foreign.wait(timeout=10)
 
 
+def stall_cases(root):
+    with tempfile.TemporaryDirectory(prefix="dev-native-stall-") as temporary:
+        repository = Path(temporary).resolve()
+        scripts = prepare(root, repository)
+        script = scripts / "dev-native.sh"
+        original = script.read_text()
+        state = repository / ".dev"
+        state.mkdir()
+        directory = state / "caddy"
+        directory.mkdir()
+        binary = repository / "bin"
+        binary.mkdir()
+        stub = binary / "ps"
+        real = shlex.quote(shutil.which("ps"))
+        environment = {**os.environ, "PATH": f"{binary}{os.pathsep}{os.environ['PATH']}"}
+
+        def use(body, seconds):
+            script.write_text(original.replace("PS_SECONDS = 30", f"PS_SECONDS = {seconds}"))
+            stub.write_text(f"#!/usr/bin/env bash\n{body}\n")
+            stub.chmod(0o700)
+            (binary / "ps.calls").unlink(missing_ok=True)
+
+        def run(code):
+            return invoke(repository, "eval", "port_listening() { return 0; }; "
+                          "db_container_running() { return 1; }; " + code, env=environment)
+
+        def unverified(result, label):
+            text = result.stdout + result.stderr
+            assert result.returncode != 0, (label, text)
+            assert "tooling error, not an identity result: ps did not answer" in text, (label, text)
+            for wrong in ("cannot validate process ownership", "exited", "CRASHED", "did not start"):
+                assert wrong not in text, (label, wrong, text)
+
+        token = secrets.token_hex(16)
+        process = subprocess.Popen([sys.executable, "-B", str(scripts / "lib/run-owned.py"),
+                                    "--owner", token, "--", str(directory)], start_new_session=True)
+        try:
+            wait_for(lambda: (directory / "ready").exists(), "caddy readiness")
+            pidfile = state / "caddy.pid"
+            pidfile.write_text(str(process.pid))
+            pidfile.chmod(0o600)
+            identity = state / "caddy.identity"
+            write = f"native_identity write caddy {process.pid} {token}"
+            check = f"is_ours caddy {process.pid}"
+
+            use(f'sleep 3; exec {real} "$@"', 30)
+            for code in (write, check):
+                result = run(code)
+                assert result.returncode == 0, ("slow", code, result.stderr)
+
+            record = identity.read_text()
+            use("exec sleep 60", 1)
+            for code in (check, "service_pid caddy", "stop_service caddy", "wait_http caddy unused 5",
+                         "wait_capture caddy 1 5", "port_blocked_by_stranger caddy"):
+                result = run(code)
+                unverified(result, code)
+                if code in (check, "service_pid caddy"):
+                    assert result.returncode == 2, (code, result.returncode)
+            status = run("cmd_status")
+            assert status.returncode != 0 and "tooling error, not an identity result" in status.stderr, status.stderr
+            row = next(line for line in status.stdout.splitlines() if line.startswith("caddy"))
+            assert row.split()[1:3] == [str(process.pid), "UNVERIFIED"], status.stdout
+            assert identity.read_text() == record and pidfile.exists()
+            assert not (directory / "term").exists(), "signalled without verified ownership"
+
+            identity.unlink()
+            result = run(write)
+            unverified(result, "write")
+            assert result.returncode == 2 and not identity.exists()
+
+            use(f'n=$(($(cat "$0.calls" 2>/dev/null || echo 0) + 1)); echo "$n" >"$0.calls"\n'
+                f'[ "$n" -ne 2 ] || exec sleep 60\nexec {real} "$@"', 10)
+            result = run(write)
+            unverified(result, "interpreter sample")
+            assert result.returncode == 2 and not identity.exists()
+        finally:
+            (directory / "release").touch()
+            process.wait(timeout=30)
+
+
+def port_probe_cases(root):
+    with tempfile.TemporaryDirectory(prefix="dev-native-port-") as temporary:
+        repository = Path(temporary).resolve()
+        prepare(root, repository)
+        binary = repository / "bin"
+        binary.mkdir()
+        for tool in ("ss", "lsof"):
+            stub = binary / tool
+            stub.write_text("#!/usr/bin/env bash\necho denied >&2\nexit 2\n")
+            stub.chmod(0o700)
+        environment = {**os.environ, "PATH": f"{binary}{os.pathsep}{os.environ['PATH']}"}
+        owned = "service_pid() { echo 123; }; is_ours() { :; }; db_container_running() { :; }; "
+
+        def run(code):
+            result = invoke(repository, "eval", owned + code, env=environment)
+            text = result.stdout + result.stderr
+            assert result.returncode != 0, (code, text)
+            assert "tooling error, not a port result" in result.stderr, (code, text)
+            for wrong in ("already in use", "did not start listening", "proceeded"):
+                assert wrong not in text, (code, wrong, text)
+            return result
+
+        run("service_running() { return 1; }; ! port_blocked_by_stranger caddy || die 'already in use'; echo proceeded")
+        run("wait_capture mail-capture 20091 2; echo proceeded")
+        rows = [line.split() for line in run("cmd_status").stdout.splitlines()[1:6]]
+        assert [row[-1] for row in rows] == ["ERROR"] * 5, rows
+
+
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "watchdog":
         watchdog(Path(sys.argv[2]))
     else:
         source = Path(__file__).resolve().parents[2]
         foreign_cases(source)
+        port_probe_cases(source)
+        stall_cases(source)
         run_case(source, blocked=True)
         run_case(source, blocked=False)
         run_case(source, blocked=False, wrapped=True)

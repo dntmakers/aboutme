@@ -4,14 +4,22 @@ import subprocess
 import sys
 import time
 
+SNAPSHOT_SECONDS = 30
+
 
 def say(message):
     print(f"run-owned: {message}", file=sys.stderr, flush=True)
 
 
+def unverified(action, error):
+    if isinstance(error, subprocess.TimeoutExpired):
+        error = f"ps did not answer within {error.timeout:g} seconds"
+    say(f"wrapper error, not a check failure: {action}: {error}")
+
+
 def snapshot():
     output = subprocess.check_output(
-        ["ps", "-axo", "pid=,ppid=,pgid=,lstart=,stat="], text=True, timeout=2,
+        ["ps", "-axo", "pid=,ppid=,pgid=,lstart=,stat="], text=True, timeout=SNAPSHOT_SECONDS,
         env={**os.environ, "LC_ALL": "C"},
     )
     rows = []
@@ -88,9 +96,13 @@ def main(observe=None):
             args = args[2:]
         if len(args) < 2 or args[0] != "--":
             raise ValueError("usage: scripts/run-owned.sh [--timeout seconds] -- command [args...]")
+    except (ValueError, IndexError) as error:
+        say(f"refused: {error}")
+        return 125
+    try:
         observe()
-    except (OSError, ValueError, IndexError, subprocess.SubprocessError) as error:
-        say(f"refused: cannot inspect process ownership: {error}")
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        unverified("refused: cannot inspect process ownership", error)
         return 125
 
     pending = []
@@ -121,13 +133,17 @@ def main(observe=None):
                    for _, _, group, _, state in rows):
             group_open = False
 
-    def send(sig):
-        nonlocal reason, group_open
+    def check():
+        nonlocal reason
         try:
             sample()
         except (OSError, ValueError, subprocess.SubprocessError) as error:
-            say(f"cleanup observation failed: {error}")
+            unverified("cleanup observation failed", error)
             reason = reason or 126
+
+    def send(sig):
+        nonlocal reason, group_open
+        check()
         if group_open:
             try:
                 os.killpg(child.pid, sig)
@@ -136,7 +152,7 @@ def main(observe=None):
         try:
             signal_members(known, sig, observe)
         except (OSError, ValueError, subprocess.SubprocessError) as error:
-            say(f"cleanup observation failed: {error}")
+            unverified("cleanup observation failed", error)
             reason = reason or 126
         if child.poll() is None:
             child.send_signal(sig)
@@ -155,16 +171,13 @@ def main(observe=None):
                 break
             time.sleep(0.5)
     except (OSError, ValueError, subprocess.SubprocessError) as error:
-        say(f"ownership inspection failed: {error}")
+        unverified("ownership inspection failed", error)
         reason = 126
     finally:
         send(pending[0] if pending and reason == 128 + pending[0] else signal.SIGTERM)
         deadline = time.monotonic() + 5
         while (group_open or known) and time.monotonic() < deadline:
-            try:
-                sample()
-            except (OSError, ValueError, subprocess.SubprocessError):
-                reason = reason or 126
+            check()
             child.poll()
             if not group_open and not known:
                 break
@@ -173,10 +186,7 @@ def main(observe=None):
             say("KILL escalation")
         send(signal.SIGKILL)
         while group_open or known:
-            try:
-                sample()
-            except (OSError, ValueError, subprocess.SubprocessError):
-                reason = reason or 126
+            check()
             send(signal.SIGKILL)
             child.poll()
             if group_open or known:

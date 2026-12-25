@@ -61,5 +61,70 @@ for timeout in 0 -1 nan inf bad; do
   [[ ! -e $WORK/started ]] || fail 'invalid timeout launched a command'
 done
 check 127 bash "$ROOT/scripts/run-owned.sh" -- "$WORK/missing"
+REAL_PS=$(command -v ps)
+export REAL_PS
+stub_ps() {
+  mkdir -p "$WORK/$1"
+  printf '#!/usr/bin/env bash\nn=$(($(cat "$0.calls" 2>/dev/null || echo 0) + 1))\necho "$n" >"$0.calls"\n%s\nexec "$REAL_PS" "$@"\n' "$2" >"$WORK/$1/ps"
+  chmod 0700 "$WORK/$1/ps"
+}
+wrapper_error() {
+  grep -Fq 'run-owned: wrapper error, not a check failure: ' "$WORK/out" || fail 'no wrapper error'
+}
+cat >"$WORK/bounded.py" <<'BOUNDED'
+import importlib.util
+import sys
+spec = importlib.util.spec_from_file_location("watchdog", sys.argv.pop(1))
+watchdog = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(watchdog)
+watchdog.SNAPSHOT_SECONDS = 10
+sys.exit(watchdog.main())
+BOUNDED
+bounded=(python3 -B "$WORK/bounded.py" "$ROOT/scripts/lib/run-owned.py")
+
+stub_ps slow '[ "$n" -gt 2 ] || sleep 3'
+PATH="$WORK/slow:$PATH" check 17 bash "$ROOT/scripts/run-owned.sh" -- bash -c 'exit 17'
+
+stub_ps hung 'exec sleep 60'
+PATH="$WORK/hung:$PATH" check 125 "${bounded[@]}" -- touch "$WORK/unverified"
+wrapper_error
+[[ ! -e $WORK/unverified ]] || fail 'command launched without verified ownership'
+
+stub_ps stalled '[ "$n" -ne 2 ] || exec sleep 60'
+PATH="$WORK/stalled:$PATH" check 126 "${bounded[@]}" -- \
+  bash -c 'echo "$$" >"$1"; exec sleep 60' owned "$WORK/owned.pid"
+wrapper_error
+if [[ -s $WORK/owned.pid ]] && kill -0 "$(<"$WORK/owned.pid")" 2>/dev/null; then
+  fail 'command survived a stalled inspection'
+fi
+cat >"$WORK/drain.py" <<'DRAIN'
+import importlib.util
+import subprocess
+import sys
+spec = importlib.util.spec_from_file_location("watchdog", sys.argv.pop(1))
+watchdog = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(watchdog)
+snapshot, signal_members = watchdog.snapshot, watchdog.signal_members
+state = {"signaled": False, "stalled": False}
+
+
+def observe():
+    if state["signaled"] and not state["stalled"]:
+        state["stalled"] = True
+        raise subprocess.TimeoutExpired("ps", watchdog.SNAPSHOT_SECONDS)
+    return snapshot()
+
+
+def signal_then_stall(*args):
+    signal_members(*args)
+    state["signaled"] = True
+
+
+watchdog.signal_members = signal_then_stall
+sys.exit(watchdog.main(observe=observe))
+DRAIN
+check 126 python3 -B "$WORK/drain.py" "$ROOT/scripts/lib/run-owned.py" -- bash -c 'trap "" TERM; sleep 60 & exit 0'
+grep -Fq 'cleanup observation failed: ps did not answer within 30 seconds' "$WORK/out" ||
+  fail 'silent cleanup stall'
 (cd "$WORK" && python3 -B "$ROOT/scripts/test/test_run_owned_lifecycle.py")
 printf 'run-owned tests passed\n'
