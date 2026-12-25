@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { NuxtLink } from '#components';
 import { Button } from '@/components/ui/button';
 import {
   localeNames,
+  type Locale,
   localeShortNames,
   locales,
 } from '@/i18n/locale';
@@ -11,7 +13,14 @@ withDefaults(defineProps<{
   readonly label: string;
   readonly testId?: 'landing-locale' | 'workspace-locale';
   readonly compact?: boolean;
-}>(), { testId: undefined, compact: false });
+  readonly current?: Locale;
+  readonly links?: Readonly<Record<Locale, string>>;
+}>(), {
+  testId: undefined,
+  compact: false,
+  current: undefined,
+  links: undefined,
+});
 
 const { locale, setLocale } = useLocale();
 
@@ -20,6 +29,7 @@ const localeClass = cn(
   'text-muted-foreground aria-[pressed=false]:hover:text-foreground',
   'hover:no-underline focus-visible:no-underline',
   'aria-pressed:bg-foreground aria-pressed:text-background',
+  'aria-[current=page]:bg-foreground aria-[current=page]:text-background',
 );
 </script>
 
@@ -35,24 +45,36 @@ const localeClass = cn(
       :key="option"
     >
       <Button
-        type="button"
-        :aria-label="localeNames[option]"
+        as-child
         :class="localeClass"
-        :lang="option"
-        :aria-pressed="locale === option"
-        :data-testid="testId === undefined ? undefined : `${testId}-${option}`"
         size="sm"
         variant="link"
-        @click="setLocale(option)"
       >
-        <span
-          aria-hidden="true"
-          :class="compact ? 'lg:hidden' : 'sm:hidden'"
-        >{{ localeShortNames[option] }}</span>
-        <span
-          aria-hidden="true"
-          :class="compact ? 'hidden lg:inline' : 'hidden sm:inline'"
-        >{{ localeNames[option] }}</span>
+        <component
+          :is="links === undefined ? 'button' : NuxtLink"
+          :aria-current="links !== undefined && current === option
+            ? 'page'
+            : undefined"
+          :aria-label="localeNames[option]"
+          :aria-pressed="links === undefined ? locale === option : undefined"
+          :data-testid="testId === undefined
+            ? undefined
+            : `${testId}-${option}`"
+          :hreflang="links === undefined ? undefined : option"
+          :lang="option"
+          :to="links?.[option]"
+          :type="links === undefined ? 'button' : undefined"
+          @click="setLocale(option)"
+        >
+          <span
+            aria-hidden="true"
+            :class="compact ? 'lg:hidden' : 'sm:hidden'"
+          >{{ localeShortNames[option] }}</span>
+          <span
+            aria-hidden="true"
+            :class="compact ? 'hidden lg:inline' : 'hidden sm:inline'"
+          >{{ localeNames[option] }}</span>
+        </component>
       </Button>
     </template>
   </div>

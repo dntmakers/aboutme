@@ -277,7 +277,8 @@ for (const locale of ['vi', 'en'] as const) {
             await expect(openSource).toBeHidden();
           }
 
-          const guideLink = shell.locator('nav a[href="/guide/mcp"]');
+          const guideLink = shell.locator(
+            `nav a[href="${locale === 'vi' ? '/guide' : '/guide/en'}"]`);
           await expect(guideLink).toHaveCount(1);
           if (GUIDE_LINK_VISIBLE_AT[session].includes(width)) {
             await expect(guideLink).toBeVisible();

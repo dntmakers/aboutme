@@ -537,6 +537,12 @@ describe('links to the legal pages', () => {
       expect(wrapper.get('[data-testid="landing-verify-link"]').text())
         .toBe('Kiểm chứng');
       expect(
+        wrapper.get('[data-testid="landing-knowledge-link"]')
+          .attributes('href'),
+      ).toBe('/guide');
+      expect(wrapper.get('[data-testid="landing-knowledge-link"]').text())
+        .toBe('Cẩm nang');
+      expect(
         wrapper.get('[data-testid="landing-guide-link"]').attributes('href'),
       ).toBe('/guide/mcp');
       expect(wrapper.get('[data-testid="landing-guide-link"]').text())
@@ -548,6 +554,7 @@ describe('links to the legal pages', () => {
         'landing-terms-link',
         'landing-privacy-link',
         'landing-verify-link',
+        'landing-knowledge-link',
         'landing-guide-link',
       ]);
 
@@ -555,6 +562,10 @@ describe('links to the legal pages', () => {
       const english = await mountSuspended(LandingPage);
       expect(english.get('[data-testid="landing-verify-link"]').text())
         .toBe('Verify');
+      expect(
+        english.get('[data-testid="landing-knowledge-link"]')
+          .attributes('href'),
+      ).toBe('/guide/en');
       expect(english.get('[data-testid="landing-guide-link"]').text())
         .toBe('Connect AI');
     },

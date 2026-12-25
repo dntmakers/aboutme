@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import AppLogo from '@/components/app/AppLogo.vue';
 import type { LegalCopy } from '@/i18n/legal';
+import { shellCopy } from '@/i18n/shell';
+import { knowledgeIndexPath } from '../../knowledge/paths';
 
 import type { LandingCopy } from '../copy';
 
@@ -8,6 +10,8 @@ defineProps<{
   readonly copy: LandingCopy;
   readonly legal: LegalCopy;
 }>();
+
+const locale = useChromeLocale();
 </script>
 
 <template>
@@ -30,6 +34,10 @@ defineProps<{
           data-testid="landing-verify-link"
           to="/verify"
         >{{ legal.verifyLink }}</NuxtLink>
+        <NuxtLink
+          data-testid="landing-knowledge-link"
+          :to="knowledgeIndexPath(locale)"
+        >{{ shellCopy[locale].guide }}</NuxtLink>
         <NuxtLink
           data-testid="landing-guide-link"
           to="/guide/mcp"

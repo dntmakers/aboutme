@@ -81,9 +81,10 @@ with no date line:
 **Closing band.** A `section` on `--surface-mist` with `--radius-card`, 24 px
 padding, 32 px from 42 rem: an `h2` at 20/1.4, weight 700, “Sẵn sàng viết CV?”
 or “Ready to write your resume?”, then two 40 px buttons 16 px under it, a
-`default` pill “Tạo CV của bạn” / “Create your resume” to `/app/new` and an
+`default` pill “Tạo CV của bạn” / “Create your resume” to `/app/resumes` and an
 `outline` pill “Xem mẫu CV” / “See templates” to `/templates`. Below 640 px they
-stack full width, primary first.
+stack full width, primary first. A bare `/app/new` needs a template or a sample,
+so the create button goes to the resume list.
 
 The index has no loading, empty or error state: it is static, and a group
 without a card is not rendered.

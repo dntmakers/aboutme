@@ -567,6 +567,7 @@ describe('AppShell', () => {
     ['/verify', 'Create your resume'],
     ['/showcase', 'Create your resume'],
     ['/guide/mcp', 'Create your resume'],
+    ['/guide/en', 'Create your resume'],
     ['/login', 'Create account'],
     ['/register', 'Create account'],
   ])('labels the header CTA %s as %s', async (route, label) => {
@@ -580,7 +581,7 @@ describe('AppShell', () => {
   });
 
   it(
-    'links the MCP guide directly after Community with aria-current on it',
+    'links the guides index directly after Community, current on guide pages',
     async () => {
       meStatus = 401;
       setSiteLocale('en');
@@ -589,18 +590,18 @@ describe('AppShell', () => {
       const anchors = wrapper.findAll('a');
       const labels = anchors.map((a) => a.text().trim());
       const libraryIndex = labels.indexOf('Library');
-      const guideIndex = labels.indexOf('Connect AI');
+      const guideIndex = labels.indexOf('Guides');
       expect(libraryIndex).toBeGreaterThanOrEqual(0);
       expect(labels[libraryIndex + 1]).toBe('Community');
       expect(guideIndex).toBe(libraryIndex + 2);
       const guideLink = anchors[guideIndex]!;
-      expect(guideLink.attributes('href')).toBe('/guide/mcp');
+      expect(guideLink.attributes('href')).toBe('/guide/en');
       expect(guideLink.attributes('aria-current')).toBe('page');
 
       const elsewhere = await mountShell('/templates');
       await flushPromises();
       const other = elsewhere.findAll('a')
-        .find((a) => a.attributes('href') === '/guide/mcp');
+        .find((a) => a.attributes('href') === '/guide/en');
       expect(other?.attributes('aria-current')).toBeUndefined();
     },
   );
@@ -733,23 +734,23 @@ describe('AppShell', () => {
     }
   });
 
-  it('speaks Vietnamese for the MCP guide header link', async () => {
+  it('speaks Vietnamese for the guides header link', async () => {
     meStatus = 401;
     setSiteLocale('vi');
     const wrapper = await mountShell('/');
     await flushPromises();
-    expect(links(wrapper)['Kết nối AI']).toBe('/guide/mcp');
+    expect(links(wrapper)['Cẩm nang']).toBe('/guide');
   });
 
   it(
-    'hides the MCP guide link below 44rem signed out, 64rem signed in',
+    'hides the guides link below 44rem signed out, 64rem signed in',
     async () => {
       meStatus = 401;
       setSiteLocale('en');
       const signedOut = await mountShell('/');
       await flushPromises();
       const signedOutGuide = signedOut.findAll('a')
-        .find((a) => a.attributes('href') === '/guide/mcp');
+        .find((a) => a.attributes('href') === '/guide/en');
       expect(signedOutGuide?.classes()).toContain('max-[44rem]:hidden');
       expect(signedOutGuide?.classes()).not.toContain('max-[64rem]:hidden');
       signedOut.unmount();
@@ -759,7 +760,7 @@ describe('AppShell', () => {
       const signedIn = await mountShell();
       await flushPromises();
       const signedInGuide = signedIn.findAll('a')
-        .find((a) => a.attributes('href') === '/guide/mcp');
+        .find((a) => a.attributes('href') === '/guide/en');
       expect(signedInGuide?.classes()).toContain('max-[64rem]:hidden');
       expect(signedInGuide?.classes()).not.toContain('max-[44rem]:hidden');
     },

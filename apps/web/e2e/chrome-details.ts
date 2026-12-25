@@ -73,8 +73,8 @@ export async function expectChromeNavigation(
 ): Promise<void> {
   const nav = page.getByTestId('app-shell').getByRole('navigation');
   const names = locale === 'vi'
-    ? ['Thư viện', 'Cộng đồng', 'Kết nối AI', 'Mã nguồn mở']
-    : ['Library', 'Community', 'Connect AI', 'Open source'];
+    ? ['Thư viện', 'Cộng đồng', 'Cẩm nang', 'Mã nguồn mở']
+    : ['Library', 'Community', 'Guides', 'Open source'];
   const message = 'Chrome navigation structure.';
   await expect(nav, message).toHaveCount(1);
   await expect(nav, message).toHaveAccessibleName(locale === 'vi'
@@ -85,7 +85,8 @@ export async function expectChromeNavigation(
   await expect(nav.getByRole('link'), message).toHaveCount(visible.length);
   await expect(nav, message).toMatchAriaSnapshot('- navigation:\n'
     + visible.map((name) => `  - link "${name}"`).join('\n'));
-  const links = ['/templates', '/showcase', '/guide/mcp',
+  const links = ['/templates', '/showcase',
+    locale === 'vi' ? '/guide' : '/guide/en',
     'https://github.com/dntmakers/aboutme'];
   for (let index = 0; index < links.length; index++) {
     await expect(nav.locator('a').nth(index), message)

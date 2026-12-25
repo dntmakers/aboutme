@@ -17,13 +17,13 @@ graph LR
     G --> M[Private filesystem or S3 media]
 ```
 
-| Component  | Implemented responsibility                                                                                                  |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Caddy      | One-origin routing, forwarding-header removal, and canonical client-IP delivery to Go                                       |
-| Go server  | Health, user and agent authentication, sessions, resume HTTP/MCP, private media, publish, public read, and request policy   |
-| Nuxt       | Landing page, login/session/agent-consent UI, typed API transport, fonts, presets, the authenticated editor, and public SSR |
-| PostgreSQL | Auth, OAuth client/grant/token, session, user, resume, public-state, idempotency, and media-cleanup records                 |
-| Media      | Private create-only filesystem or S3 objects behind validated server-owned keys                                             |
+| Component  | Implemented responsibility                                                                                                |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Caddy      | One-origin routing, forwarding-header removal, and canonical client-IP delivery to Go                                     |
+| Go server  | Health, user and agent authentication, sessions, resume HTTP/MCP, private media, publish, public read, and request policy |
+| Nuxt       | Landing and guide pages, login/session/agent-consent UI, typed API transport, fonts, presets, the editor, and public SSR  |
+| PostgreSQL | Auth, OAuth client/grant/token, session, user, resume, public-state, idempotency, and media-cleanup records               |
+| Media      | Private create-only filesystem or S3 objects behind validated server-owned keys                                           |
 
 Daily development runs Go, Nuxt, and Caddy as native processes at
 `http://localhost:20080`. They use the `aboutme_dev` database in the one shared

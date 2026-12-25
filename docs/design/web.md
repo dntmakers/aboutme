@@ -10,6 +10,7 @@ produces the same document everywhere.
 | ------------------ | ---------------------------------------------------------------------------------- | ------------------------------------------------------------ |
 | Landing and auth   | `/`, `/login`, `/register`, `/verify-email`, `/forgot-password`, `/reset-password` | Nuxt SSR                                                     |
 | Legal              | `/privacy`, `/terms`                                                               | Nuxt SSR; static, no data fetch                              |
+| Knowledge          | `/guide`, `/guide/en`, `/guide/{article}`, `/guide/en/{article}`                   | Nuxt SSR; static, no data fetch                              |
 | Agent consent      | `/authorize`                                                                       | Nuxt page; session required, decision posted client-side     |
 | Account and editor | `/app/**`                                                                          | Client application; authenticated requests never run in SSR  |
 | LinkedIn import    | `/app/import/linkedin`                                                             | Client only (`ssr: false`); the only route that loads pdf.js |
@@ -59,17 +60,20 @@ Nuxt reads `GET /api/v1/capabilities` only in the browser after hydration. A
 failed read is treated as every capability false.
 
 Every page title follows `<page> · aboutme.vn`; the homepage uses its own
-headline title, and the editor uses the resume title. Only `/`, `/privacy`, and
-`/terms` are indexable. Each carries a meta description, a canonical link to
-`https://aboutme.vn/<path>`, Open Graph and Twitter card tags, and a 1200 × 630
-Open Graph image in the page language, `/og-image-v8.jpg` in Vietnamese or
-`/og-image-v7-en.jpg` in English ([docs/brand](../brand/README.md)); the
-homepage also carries a JSON-LD graph of WebSite, Organization, and a free
-WebApplication, with no ratings, reviews, or counts. Every other Nuxt route
-sends `robots: noindex`, and `/app/**`, whose first HTML is a client-rendered
-shell, also sends the `X-Robots-Tag: noindex` header. The interface language is
-a cookie with no per-language URL, so there is no hreflang and crawlers read the
-Vietnamese default.
+headline title, and the editor uses the resume title. The indexable routes are
+`/`, `/privacy`, `/terms`, `/verify`, `/guide/mcp`, the Library and template
+pages, and the [Knowledge](knowledge.md) index and published articles. Each
+carries a meta description, a canonical link to `https://aboutme.vn/<path>`,
+Open Graph and Twitter card tags, and a 1200 × 630 Open Graph image in the page
+language, `/og-image-v8.jpg` in Vietnamese or `/og-image-v7-en.jpg` in English
+([docs/brand](../brand/README.md)); the homepage also carries a JSON-LD graph of
+WebSite, Organization, and a free WebApplication, with no ratings, reviews, or
+counts. Every other Nuxt route sends `robots: noindex`, and `/app/**`, whose
+first HTML is a client-rendered shell, also sends the `X-Robots-Tag: noindex`
+header. The interface language is a cookie with no per-language URL, so those
+pages have no hreflang and crawlers read the Vietnamese default. Knowledge pages
+take their language from the address and carry `hreflang` pairs
+([SEO](knowledge.md#seo-and-discovery)).
 
 ## Application UI
 

@@ -5,6 +5,10 @@ import {
   isLocalizedPath,
 } from '@/i18n/locale';
 import { shellCopy } from '@/i18n/shell';
+import {
+  knowledgeAddress,
+  knowledgeIndexPath,
+} from '../../knowledge/paths';
 import { cn } from '@/lib/utils';
 import { requiresSession, validateReturnPath } from '@/utils/returnPath';
 import AccountMenu from './AccountMenu.vue';
@@ -19,7 +23,10 @@ const authRequiredPath = computed(() => requiresSession(route.path));
 const showSignedOutLinks = computed(() => (
   authState.value !== 'authenticated' && !authRequiredPath.value
 ));
-const localized = computed(() => isLocalizedPath(route.path));
+const knowledge = computed(() => knowledgeAddress(route.path));
+const localized = computed(
+  () => isLocalizedPath(route.path) || knowledge.value !== null,
+);
 const hidePhoneAccountLinks = localized;
 const explicitNext = computed(() => (
   route.path === '/login' || route.path === '/register'
@@ -36,12 +43,15 @@ const shellLocale = useRouteLocale();
 const copy = computed(() => shellCopy[shellLocale.value]);
 const onTemplatesPath = computed(() =>
   route.path === '/templates' || route.path.startsWith('/templates/'));
-const onGuidePath = computed(() => route.path === '/guide/mcp');
+const onGuidePath = computed(
+  () => route.path === '/guide' || route.path.startsWith('/guide/'),
+);
 const onShowcasePath = computed(() => route.path === '/showcase');
 const onResumesPath = computed(() => route.path.startsWith('/app/resumes'));
 const onProjectsPath = computed(
   () => route.path.startsWith('/app/projects'),
 );
+const onTracksPath = computed(() => route.path.startsWith('/app/tracks'));
 const onViewsPath = computed(() => route.path.startsWith('/app/views'));
 const onSettingsPath = computed(
   () => route.path.startsWith('/app/settings/sessions'),
@@ -55,6 +65,7 @@ const onMarketingPath = computed(() => (
   || route.path === '/verify'
   || route.path === '/showcase'
   || route.path === '/guide/mcp'
+  || knowledge.value !== null
   || TEMPLATE_PAGE_PATH.test(route.path)
 ));
 const ctaLabel = computed(() => (onMarketingPath.value
@@ -86,6 +97,7 @@ const guideLinkClass = computed(() => cn(
 const settingsLinkClass = cn(linkClass, 'max-md:hidden');
 const viewsLinkClass = cn(linkClass, 'max-sm:hidden');
 const projectsLinkClass = cn(linkClass, 'max-md:hidden');
+const tracksLinkClass = cn(linkClass, 'max-[80rem]:hidden');
 </script>
 
 <template>
@@ -124,8 +136,8 @@ const projectsLinkClass = cn(linkClass, 'max-md:hidden');
       <NuxtLink
         :aria-current="onGuidePath ? 'page' : undefined"
         :class="guideLinkClass"
-        to="/guide/mcp"
-      >{{ copy.guideMcp }}</NuxtLink>
+        :to="knowledgeIndexPath(shellLocale)"
+      >{{ copy.guide }}</NuxtLink>
       <template v-if="signedIn">
         <NuxtLink
           :aria-current="onResumesPath ? 'page' : undefined"
@@ -137,6 +149,11 @@ const projectsLinkClass = cn(linkClass, 'max-md:hidden');
           :class="projectsLinkClass"
           to="/app/projects"
         >{{ copy.projects }}</NuxtLink>
+        <NuxtLink
+          :aria-current="onTracksPath ? 'page' : undefined"
+          :class="tracksLinkClass"
+          to="/app/tracks"
+        >{{ copy.tracks }}</NuxtLink>
         <NuxtLink
           :aria-current="onViewsPath ? 'page' : undefined"
           :class="viewsLinkClass"
@@ -161,6 +178,8 @@ const projectsLinkClass = cn(linkClass, 'max-md:hidden');
         v-if="localized"
         :compact="!signedIn"
         :label="copy.localeLabel"
+        :current="knowledge?.locale"
+        :links="knowledge?.alternates"
         test-id="landing-locale"
         @pointerdown.prevent
       />

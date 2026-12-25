@@ -122,6 +122,11 @@ exports one `KnowledgeArticle` (`apps/web/app/knowledge/types.ts`):
 | `table`     | `caption`, `head` (2 to 4 cells), `rows` (1 to 12)          | `table` with a caption, plain cells   |
 | `note`      | `runs`                                                      | An aside                              |
 
+`kind` names the block in code, as in `GuideInline`. `types.ts` exports the run
+builders `t` (text), `b` (strong), `c` (code) and `a` (link; an `https` address
+is external). The eight first-release articles carry 2026-12-25 as `published`
+and `updated`; the release sets the real date if it differs.
+
 Inline runs reuse `GuideInline` from `apps/web/app/i18n/guide.ts` (text, strong,
 code and link) and `GuideRichText.vue`. There is no HTML block, image, embed or
 script. A module holds data only: it imports its types and the run builders from
@@ -163,13 +168,12 @@ See [Article outlines](knowledge-articles.md#article-outlines).
 An article links into the product in two ways: inline links in its text, and the
 action block at its end. Both use only these targets, checked by a test:
 
-| Target                                                    | Signed out                           |
-| --------------------------------------------------------- | ------------------------------------ |
-| `/app/new`                                                | The route guard sends to `/register` |
-| `/app/projects`, `/app/tracks`                            | The route guard sends to `/login`    |
-| `/templates`, `/templates?role={role}`, `/templates/{id}` | Public                               |
-| `/showcase`, `/guide/mcp`, `/verify`                      | Public                               |
-| Another article                                           | Public, in the page's language       |
+| Target                                                    | Signed out                        |
+| --------------------------------------------------------- | --------------------------------- |
+| `/app/projects`, `/app/tracks`                            | The route guard sends to `/login` |
+| `/templates`, `/templates?role={role}`, `/templates/{id}` | Public                            |
+| `/showcase`, `/guide/mcp`, `/verify`                      | Public                            |
+| Another article                                           | Public, in the page's language    |
 
 Links carry no tracking parameter, and no click is counted.
 
@@ -178,7 +182,7 @@ interface language:
 
 | Place                                                 | Article             |
 | ----------------------------------------------------- | ------------------- |
-| New resume page, beside the language choice           | `resume-language`   |
+| Create resume dialog, beside the language choice      | `resume-language`   |
 | Template page, under the "What an ATS reads" tab text | `ats-basics`        |
 | Language twin checklist                               | `english-terms`     |
 | Projects list, after the lead                         | `projects-as-proof` |
