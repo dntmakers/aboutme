@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   contentFromDraft,
@@ -22,6 +22,19 @@ describe('entry validation', () => {
   it('names the later of today and tomorrow in local time', () => {
     expect(localTomorrow(new Date(2026, 11, 25, 0, 30))).toBe('2026-12-26');
     expect(localTomorrow(new Date(2026, 11, 31, 23, 59))).toBe('2027-01-01');
+  });
+
+  it.each([
+    ['UTC', '2026-12-26'],
+    ['Asia/Ho_Chi_Minh', '2026-12-27'],
+    ['America/Los_Angeles', '2026-12-26'],
+  ])('takes tomorrow from the person\'s own day in %s', (zone, latest) => {
+    vi.stubEnv('TZ', zone);
+    const now = new Date('2026-12-25T18:30:00Z');
+
+    expect(localTomorrow(now)).toBe(latest);
+    expect(validateTrack(draft({ date: latest }), latest)).toEqual([]);
+    vi.unstubAllEnvs();
   });
 
   it('caps the date at the given day', () => {
