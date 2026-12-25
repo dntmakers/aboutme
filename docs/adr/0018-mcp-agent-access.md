@@ -1,10 +1,11 @@
 # 0018: MCP agent access
 
 Status: Accepted (2026-09-01; extended 2026-10-13 and 2026-10-14; amended
-2026-11-11 for project scopes, not yet implemented). CIMD is implemented and
-enabled in production. The owner proof passed with Claude Code on 2026-10-14;
-hosted Claude's CIMD connection remains unverified. CI, independent review, and
-hosted HTTPS proof execution remain outstanding.
+2026-11-11 for project scopes, not yet implemented, and 2026-12-25 for guides
+and sources, not yet implemented). CIMD is implemented and enabled in
+production. The owner proof passed with Claude Code on 2026-10-14; hosted
+Claude's CIMD connection remains unverified. CI, independent review, and hosted
+HTTPS proof execution remain outstanding.
 
 ## Context
 
@@ -66,6 +67,20 @@ hold them; a client that requests them is shown the consent page. Seven project
 tools join the fifteen resume tools under the same single validation path
 ([projects contract](../design/projects-contract.md#agents)).
 
+**Guides and comparison.** The server offers fixed guide texts as MCP prompts
+and through one read-only tool, `get_guide`, because clients differ in prompt
+support. A guide takes only a closed language argument, contains no account data
+and needs no scope. `get_resume_for_comparison` takes only a resume id and
+returns plain text without contact details. No guide or comparison input can
+hold a job post. The server advertises no list-change capability for prompts, as
+for tools ([assistant review](../design/assistant-review.md)).
+
+**Named sources.** A write tool whose proposal carries the assistant's own text
+accepts an optional source: a closed kind and a short name. The server finds
+added achievements, numbers and facts by fixed rules and marks those without a
+source for the owner. A missing source never refuses a write
+([proposal sources](../design/proposal-sources.md)).
+
 ## Alternatives rejected
 
 - **Personal access tokens only.** Every agent would hold a full-authority
@@ -81,6 +96,12 @@ tools join the fifteen resume tools under the same single validation path
 - **Reusing the session cookie.** The agent would inherit the full account
   surface, including publish and account deletion, and a non-browser client
   would sit inside the CSRF boundary.
+- **Guides as MCP resources.** The host application decides whether to use a
+  resource, so they add a path without reaching more clients.
+- **Open prompt arguments**, such as a target role or a job post. They would
+  send the post to the server, which must never hold it.
+- **A free text source, or a refusal without one.** Free text is a place for job
+  post text; a refusal teaches an assistant to invent a source.
 
 ## Consequences
 
@@ -125,3 +146,8 @@ Former ADR 0026, unchanged in substance.
   refuses `upload_photo` and `delete_resume` there, and adds `list_proposals`,
   the `outcome` result field and two closed errors. The tool surface here
   changes when that ships.
+- 2026-12-25: Added guides, the comparison tool and named sources, decided in
+  the [assistant review](../design/assistant-review.md) design under the owner's
+  instruction to build the roadmap. The registry grows to 25 tools when they
+  ship. The [client proofs](../design/assistant-client-proofs.md) record that
+  aboutme is not submitted to the ChatGPT directory now.
