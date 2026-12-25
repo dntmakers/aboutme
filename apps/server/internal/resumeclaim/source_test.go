@@ -48,6 +48,13 @@ func TestParseSourceNoteRules(t *testing.T) {
 		"www":                 {KindResume, note("see WWW.example.com")},
 		"address":             {KindResume, note("from hr@example.com")},
 		"invalid utf8":        {KindResume, note("ab\xff")},
+		"override":            {KindResume, note("Old\u202eresume")},
+		"isolate":             {KindResume, note("Old\u2066resume\u2069")},
+		"zero width":          {KindResume, note("Old\u200bresume")},
+		"only zero width":     {KindResume, note("\u200b\u200f")},
+		"byte order mark":     {KindResume, note("Old\ufeffresume")},
+		"soft hyphen":         {KindResume, note("Old\u00adresume")},
+		"tag character":       {KindResume, note("Old\U000e0041resume")},
 	}
 	for name, c := range refused {
 		got, err := ParseSource(c.kind, c.note)
@@ -64,12 +71,21 @@ func TestLibrarySourceStaysWithinTheLimits(t *testing.T) {
 	t.Parallel()
 	for _, name := range []string{
 		"Atlas", "Atlas\nbeacon", "see https://example.com now", "a@b.example mail", strings.Repeat("word ", 40),
-		strings.Repeat("x", 500), "ab\xffcd",
+		strings.Repeat("x", 500), "ab\xffcd", "Old\u202eresume\u200b", "Old\U000e0041resume",
 	} {
 		got := LibrarySource(name)
 		if got.Kind != KindLibraryProject || utf8.RuneCountInString(got.Note) > maxNoteRunes || len(strings.Fields(got.Note)) > maxNoteWords ||
 			holdsAddress(got.Note) || strings.ContainsFunc(got.Note, breaksNote) || !utf8.ValidString(got.Note) {
 			t.Errorf("LibrarySource(%q) = %q", name, got.Note)
+		}
+	}
+}
+
+func TestLibraryNameOfInvisibleCharactersIsNoSource(t *testing.T) {
+	t.Parallel()
+	for _, name := range []string{"", "   ", "\u200b\u200b", "\u202e \ufeff"} {
+		if got := LibrarySource(name); got != nil {
+			t.Errorf("LibrarySource(%q) = %+v", name, got)
 		}
 	}
 }

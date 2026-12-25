@@ -9,6 +9,7 @@ import (
 type number struct {
 	value   string
 	written string
+	token   string
 }
 
 var suffixShifts = map[string]int{
@@ -18,6 +19,7 @@ var suffixShifts = map[string]int{
 }
 
 func numbersIn(line string) []number {
+	line = strings.Map(readable, line)
 	var out []number
 	for i := 0; i < len(line); {
 		if !isDigit(line[i]) {
@@ -26,7 +28,12 @@ func numbersIn(line string) []number {
 		}
 		end := digitRunEnd(line, i)
 		if before, _ := utf8.DecodeLastRuneInString(line[:i]); i > 0 && isWordLetter(before) {
-			i = end
+			start, stop := wordStart(line, i), wordEnd(line, i)
+			_, stop = suffixAt(line, stop)
+			_, stop = percentAt(line, stop)
+			written := line[start:stop]
+			out = append(out, number{written: written, token: strings.ToLower(strings.ReplaceAll(written, " ", ""))})
+			i = stop
 			continue
 		}
 		whole, fraction := splitSeparators(line[i:end])
@@ -40,6 +47,63 @@ func numbersIn(line string) []number {
 		i = stop
 	}
 	return out
+}
+
+func readable(r rune) rune {
+	switch {
+	case unicode.In(r, unicode.Mn, unicode.Cf):
+		return -1
+	case r == '\u066a':
+		return '%'
+	case r == '\u066b':
+		return '.'
+	case r == '\u066c':
+		return ','
+	case r >= utf8.RuneSelf && unicode.IsDigit(r):
+		return '0' + digitValue(r)
+	default:
+		return r
+	}
+}
+
+func digitValue(r rune) rune {
+	for _, block := range unicode.Nd.R16 {
+		if r >= rune(block.Lo) && r <= rune(block.Hi) {
+			return (r - rune(block.Lo)) % 10
+		}
+	}
+	for _, block := range unicode.Nd.R32 {
+		if r >= rune(block.Lo) && r <= rune(block.Hi) {
+			return (r - rune(block.Lo)) % 10
+		}
+	}
+	return 0
+}
+
+func joinsDigits(line string, i int) bool {
+	return i > 0 && i+1 < len(line) && (line[i] == '.' || line[i] == ',') && isDigit(line[i-1]) && isDigit(line[i+1])
+}
+
+func wordStart(line string, i int) int {
+	for i > 0 {
+		r, size := utf8.DecodeLastRuneInString(line[:i])
+		if !isWordRune(r) && !joinsDigits(line, i-size) {
+			break
+		}
+		i -= size
+	}
+	return i
+}
+
+func wordEnd(line string, i int) int {
+	for i < len(line) {
+		r, size := utf8.DecodeRuneInString(line[i:])
+		if !isWordRune(r) && !joinsDigits(line, i) {
+			break
+		}
+		i += size
+	}
+	return i
 }
 
 func isDigit(b byte) bool { return b >= '0' && b <= '9' }

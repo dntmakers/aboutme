@@ -93,8 +93,8 @@ func TestProposalDataStaysInPrivatePackages(t *testing.T) {
 			return err
 		}
 		for _, imported := range file.Imports {
-			if strings.HasSuffix(imported.Path.Value, `/internal/proposal"`) {
-				t.Errorf("%s imports the proposal package", path)
+			if name := imported.Path.Value; strings.HasSuffix(name, `/internal/proposal"`) || strings.HasSuffix(name, `/internal/resumeclaim"`) {
+				t.Errorf("%s imports %s", path, name)
 			}
 		}
 		readsProjects := strings.Contains(string(source), "ProjectProposal") && filepath.ToSlash(relative) != "project/store.go"

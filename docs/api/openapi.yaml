@@ -8523,8 +8523,8 @@ components:
     ResumeProposalAcceptConflict:
       description: >-
         `proposal_changed` when a selected change has another sequence number,
-        was already decided, or its proposal expired or was withdrawn;
-        `proposal_stale` when the resume, a linked project or the document
+        no longer holds the same changes, was already decided, or its proposal
+        expired or was withdrawn; `proposal_stale` when the resume, a linked project or the document
         version moved under a selected change, which can then only be
         dismissed; `project_already_linked` when two entries would name the
         same project; or `idempotency_key_reuse`. Nothing is saved.
@@ -8539,8 +8539,8 @@ components:
     ProposalRejectConflict:
       description: >-
         `proposal_changed` when a selected change has another sequence number,
-        was already decided, or its proposal expired or was withdrawn; or
-        `idempotency_key_reuse`. Nothing is closed.
+        no longer holds the same changes, was already decided, or its proposal
+        expired or was withdrawn; or `idempotency_key_reuse`. Nothing is closed.
       content:
         application/json:
           schema:

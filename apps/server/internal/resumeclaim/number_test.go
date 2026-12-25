@@ -1,6 +1,7 @@
 package resumeclaim
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 	"testing"
@@ -36,19 +37,30 @@ func TestNumbersIn(t *testing.T) {
 		"1.234":                        {"1234"},
 		"007":                          {"7"},
 		"300ms, 3x, 10GB":              {"300", "3", "10"},
-		"K8s, S3, HTML5, v2":           nil,
+		"K8s, S3, HTML5, v2":           {"k8s", "s3", "html5", "v2"},
+		"USD1M and USD2M":              {"usd1m", "usd2m"},
+		"VND5 triệu, VND5 tỷ":          {"vnd5triệu", "vnd5tỷ"},
+		"USD1,000, x5%":                {"usd1,000", "x5%"},
+		"USD 2M, 5tr, 3k VND":          {"2000000", "5000000", "3000"},
+		"1.000.000 đ":                  {"1000000"},
+		"12,5%":                        {"12.5%"},
+		"٥٠٪":                          {"50%"},
+		"١٠٬٠٠٠ and ۱۲٫۵":              {"10000", "12.5"},
+		"5\u034f0%":                    {"50%"},
+		"4\u200b0\u2060% and 1\u00ad0": {"40%", "10"},
+		"Q\u200b3":                     {"q3"},
 		"１０，０００ users":                 {"10000"},
 		"2019 – 2021":                  {"2019", "2021"},
 		"ten users":                    nil,
 		"Cắt độ trễ 40% cho 2tr người": {"40%", "2000000"},
-		"абв5 and 5абв":                {"5"},
+		"абв5 and 5абв":                {"абв5", "5"},
 		"1..2,,3":                      {"1", "2", "3"},
 		"9999999999999999999999 tỷ":    {"9999999999999999999999000000000"},
 	}
 	for line, want := range cases {
 		var got []string
 		for _, held := range numbersIn(collapse(line)) {
-			got = append(got, held.value)
+			got = append(got, cmp.Or(held.token, held.value))
 		}
 		if !slices.Equal(got, want) {
 			t.Errorf("numbersIn(%q) = %v, want %v", line, got, want)
@@ -61,7 +73,7 @@ func TestNumbersIn(t *testing.T) {
 
 func TestNumbersInLongHostileRuns(t *testing.T) {
 	t.Parallel()
-	for _, line := range []string{strings.Repeat("9", 100_000), strings.Repeat("1,", 50_000) + "1", "1" + strings.Repeat(" ", 1) + "%%%%", "\xff1\xff%"} {
+	for _, line := range []string{strings.Repeat("9", 100_000), strings.Repeat("1,", 50_000) + "1", strings.Repeat("1a", 100_000), "1 %%%%", "\xff1\xff%"} {
 		numbersIn(line)
 	}
 }

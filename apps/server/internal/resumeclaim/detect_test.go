@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	schema "danny.vn/aboutme/packages/schema/gen/go"
 
@@ -196,5 +197,66 @@ func TestDetectProject(t *testing.T) {
 	if len(got) != 4 || fields["text.en.name"].Line != "Atlas Pay" || fields["technologies"].Line != "Rust · Kafka" ||
 		!slices.Equal(fields["text.en.description"].Numbers, []string{"30%"}) || fields["text.en.outcome"].Field == "" {
 		t.Fatalf("claims = %+v", got)
+	}
+}
+
+func TestDetectNumbersThatHide(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		known, line string
+		numbers     []string
+	}{
+		{"Grew revenue by 5%", "Grew revenue by \u034f50%", []string{"50%"}},
+		{"Grew revenue by 5%", "Grew revenue by \u200b50%", []string{"50%"}},
+		{"Grew revenue by 5%", "Grew revenue by ٥٠٪", []string{"50%"}},
+		{"Cut costs by USD1M", "Cut costs by USD2M", []string{"USD2M"}},
+		{"Cut costs by USD1M", "Cut costs by USD1M", nil},
+		{"Saved VND5 triệu", "Saved VND5 tỷ", []string{"VND5 tỷ"}},
+		{"Saved 5 triệu đồng", "Saved 5tr đồng", nil},
+		{"Saved 5 triệu đồng", "Saved 9 triệu đồng", []string{"9 triệu"}},
+		{"Paid 1.000.000 đ each month", "Paid 2.000.000 đ each month", []string{"2.000.000"}},
+		{"Grew sales 12,5% a year", "Grew sales 12,5% a year", nil},
+		{"Grew sales 12,5% a year", "Grew sales 21,5% a year", []string{"21,5%"}},
+		{"Ran K8s, S3, HTML5 and v2", "Ran K8s, S3, HTML5 and v2", nil},
+		{"Ran the cluster and the site", "Ran the K8s cluster and the S3 site", []string{"K8s", "S3"}},
+		{"Led 8 people on the site", "Led 8 people on the K8s site", []string{"K8s"}},
+		{"Ran the K8s platform for us", "Ran the 8 platform for us", []string{"8"}},
+	} {
+		got := lineClaims("p", "description", []string{c.line}, newKnown([]string{c.known}))
+		var numbers []string
+		for _, claim := range got {
+			numbers = append(numbers, claim.Numbers...)
+		}
+		if !slices.Equal(numbers, c.numbers) {
+			t.Errorf("%q against %q = %v, want %v", c.line, c.known, numbers, c.numbers)
+		}
+	}
+}
+
+func TestKnownTextWalkIsBounded(t *testing.T) {
+	t.Parallel()
+	words := make([]string, 50)
+	for i := range words {
+		words[i] = "w" + string(rune('a'+i/26)) + string(rune('a'+i%26))
+	}
+	line := strings.Join(words, " ")
+	lines := make([]string, maxKnownLines)
+	for i := range lines {
+		lines[i] = line
+	}
+	full, short := newKnown(lines), newKnown(lines[:maxPostingsPerWord])
+	if !short.holdsHalf(wordsOf(line)) || full.holdsHalf(wordsOf(line)) {
+		t.Fatal("a line past the walk limit counts as known, or one at it as unknown")
+	}
+	proposed := make([]string, (1<<20)/len(line))
+	for i := range proposed {
+		proposed[i] = line
+	}
+	start := time.Now()
+	if got := lineClaims("p", "description", proposed, full); len(got) != len(proposed) {
+		t.Fatalf("claims = %d, want %d", len(got), len(proposed))
+	}
+	if held := time.Since(start); held > 20*time.Second {
+		t.Fatalf("one mebibyte of repeated words took %s", held)
 	}
 }

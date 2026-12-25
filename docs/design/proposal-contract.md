@@ -176,13 +176,11 @@ a stale change shows what the resume holds now.
 
 Related pending changes are listed and decided as one, under the
 [joining rule](proposal-merge-contract.md#what-the-owner-decides). A decision
-names the joined change by the id and sequence the list gave it and applies to
-its members when it runs. Only an owner save makes a stale change pending again,
-so `If-Match` keeps an accept from taking a member the owner did not see in the
-joined change. A reject has no `If-Match` and may also close a member such a
-save joined since; it saves nothing. A change the server cannot read or build is
-listed as stale, with `null` where a value does not fit its kind, and reject
-closes it without building anything.
+names each change by the id and sequence the list gave it, which together stand
+for one exact set of stored changes. If that set has gained, lost or changed a
+member since, the answer is `409 proposal_changed` and nothing is written. A
+change the server cannot read or build is listed as stale, with `null` where a
+value does not fit its kind, and reject closes it without building anything.
 
 Both decision bodies are `{"changes": [{"id", "sequence"}, ...]}` with 1 to 200
 items and no repeated id. All proposals of a resume are decided one proposal per
@@ -204,8 +202,8 @@ nothing:
 2. Lock the `resume_proposals` row `FOR UPDATE`. One that is not on this resume
    is `404 resume_not_found`. One that is closed or past `expires_at` is
    `409 proposal_changed`.
-3. Each selected change must be pending with the given sequence number, or the
-   answer is `409 proposal_changed`.
+3. Join the pending changes as the list does. Each selected id and sequence must
+   name one of the results, or the answer is `409 proposal_changed`.
 4. Each selected change must not be stale, or the answer is
    `409 proposal_stale`.
 5. Build the document: S with every open selected part set to its `result`, in

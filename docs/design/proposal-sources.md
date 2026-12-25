@@ -31,7 +31,7 @@ input, the only tools whose proposals carry text the assistant wrote:
 One source covers one call. Claims from two sources take two calls.
 `link_project` and `refresh_project_entry` take no input: their text comes from
 the library, so the server records `library_project` with the project's name,
-cut to the note limits.
+cut to the note limits, or no source when nothing is left of the name.
 
 ### Keeping job post text out
 
@@ -40,7 +40,9 @@ proves nothing about the owner. The note is a name, not a quotation. After NFC
 and trimming, the server refuses with `validation_failed` a note that:
 
 - is shorter than 2 or longer than 80 code points, or has more than 12 words;
-- has a line break, tab or other control character;
+- has a line break, tab, other control character, or a format character (Unicode
+  `Cf`: direction overrides and isolates, zero-width characters, soft hyphen,
+  byte order mark, tags), which would hide or reorder the shown name;
 - contains `://`, `www.` or `@`;
 - comes with an unknown kind or any other member.
 
@@ -113,8 +115,15 @@ Text is NFKC, lower case, with white space collapsed. Vietnamese marks stay, so
 `ban` and `bán` differ. A word is a run of letters, marks and digits holding at
 least one letter.
 
-A number starts with an ASCII digit that no letter comes right before, so `K8s`,
-`S3` and `HTML5` hold none, while `300ms`, `3x` and `10GB` hold 300, 3 and 10.
+Before numbers are read, nonspacing marks (`Mn`) and format characters (`Cf`)
+are removed, so an invisible character neither hides nor splits a number, and a
+decimal digit of any script (`Nd`) is read by its value. The Arabic percent,
+decimal and thousands signs read as `%`, `.` and `,`.
+
+A digit run that no letter comes right before is a number: `300ms`, `3x` and
+`10GB` hold 300, 3 and 10. A run that follows a letter, as in `K8s`, `HTML5` or
+`USD2M`, is a number unless its whole word, with any suffix or `%` after it,
+occurs in the known text. It is compared as that word and never by value.
 
 1. Read `.` and `,` between digits as separators. When every group after the
    first has exactly three digits, and the first has one to three and is not
@@ -130,7 +139,8 @@ A number starts with an ASCII digit that no letter comes right before, so `K8s`,
 
 Known gaps, accepted: a number written in words is not a number, though a new
 line is still a claim; `1.234` reads as 1,234; a year or version counts as a
-number; a small untrue change to a known line with no number is not marked.
+number; a small untrue change to a known line with no number is not marked; a
+product name new to the known text is marked as a number.
 
 ### Examples
 
@@ -314,9 +324,11 @@ review uses the same component.
   named it, and the owner still decides.
 - Source notes and claim lines are user content: shown as text, never logged,
   never in telemetry, and never on a public page, preview or cache.
-- Detection reads only text already bounded by the document limits. At most
-  2,000 known lines are compared per call; lines past that count as unknown,
-  which can only add marks.
+- Detection reads only text already bounded by the document limits. A known text
+  counts its first 2,000 lines. A new line walks at most 64 line matches for
+  each of its distinct words; past that it counts as unknown. Both limits only
+  add marks. A rich text field holds at most 16,384 code points and a proposal 1
+  MiB, so one call walks at most about 34 million matches.
 
 ## Files
 
@@ -373,7 +385,12 @@ review uses the same component.
 8. **A claim's source moves only with its part.** A part whose proposed value
    did not change keeps its stored claims, so a change that joins an older part
    never sources its text. A claim that moves to another part counts as new.
-9. **The line limit is per known text.** The first 2,000 lines of each known
-   text count.
+9. **Detection is linear in the new text.** 64 matches a word covers any entry
+   of 64 lines or fewer. It runs while the account is locked, so a repeated-word
+   text must not cost 2,000 steps a word.
 10. **Export format 5.** Sources ship after the release that wrote format 4; a
     skipped number would be harmless.
+11. **A trigger, not a check, clears claims on a closed row.** A check would
+    make the release before this one fail to close a proposal that holds claims,
+    and the migration would then raise the
+    [schema floor](release-floors.md#schema-floor).
