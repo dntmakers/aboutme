@@ -29,16 +29,17 @@ decision.
 
 ## Pages
 
-| Page                                        | Holds                                                             |
-| ------------------------------------------- | ----------------------------------------------------------------- |
-| [Protocol](protocol.md)                     | Closed schemas and durable state                                  |
-| [Evidence](evidence.md)                     | Trust, release modes, image verification, and historical evidence |
-| [Execution](execution.md)                   | Discovery, admission, transitions, cleanup, and Ansible           |
-| [Attendance](attendance.md)                 | Administrative commands and external proofs                       |
-| [Recovery](recovery.md)                     | Configuration revisions, activation, rollback, and recovery       |
-| [Status and threats](status-and-threats.md) | Public status, custody, threats, and network boundaries           |
-| [Implementation](implementation.md)         | Program, installation, Ansible, tests, disabled state             |
-| [Host state](implementation-state.md)       | Files, locks, units, crash results, recovery exits                |
+| Page                                            | Holds                                                             |
+| ----------------------------------------------- | ----------------------------------------------------------------- |
+| [Protocol](protocol.md)                         | Closed schemas and durable state                                  |
+| [Evidence](evidence.md)                         | Trust, release modes, image verification, and historical evidence |
+| [Execution](execution.md)                       | Discovery, admission, transitions, cleanup, and Ansible           |
+| [Attendance](attendance.md)                     | Administrative commands and external proofs                       |
+| [Recovery](recovery.md)                         | Configuration revisions, activation, rollback, and recovery       |
+| [Status and threats](status-and-threats.md)     | Public status, custody, threats, and network boundaries           |
+| [Implementation](implementation.md)             | Program, installation, Ansible, tests, disabled state             |
+| [Host state](implementation-state.md)           | Files, locks, units, crash results, recovery exits                |
+| [Host interfaces](implementation-interfaces.md) | Enrollment, hashes, floors, shell steps, replies, Go interfaces   |
 
 ## Anonymous verification prerequisite
 
@@ -156,10 +157,11 @@ this order, with independent review and exact-commit CI for each release:
    `scripts/test/workflow-contract.test.mjs`. Add serving/maintenance status and
    the [publication names](evidence.md); publish and prove a candidate for `F`.
 3. **Durable state and admission.** Own `deploy/vn/pull/`,
-   `deploy/vn/scripts/fence.sh`, `deploy/vn/tests/`, and the Go check steps in
+   `deploy/vn/scripts/fence.sh`, `deploy/vn/scripts/crowdsec-privacy-notice.sh`,
+   `deploy/vn/tests/`, and the Go and control-version check steps in
    `.github/workflows/ci.yml`. Implement closed schemas, atomic state/journals,
-   generation and revision checks, configuration barriers, and admission locks.
-   Keep pull disabled.
+   public status, enrollment, generation and revision checks, configuration
+   barriers, and admission locks. Keep pull disabled.
 4. **Execution and shared laptop protocol.** Own `deploy/vn/pull/`,
    `deploy/vn/host/`, `deploy/vn/scripts/`, `deploy/vn/tests/`,
    `deploy/vn/ansible/managed.json`, and `docs/runbooks/production.md`.
@@ -172,6 +174,8 @@ this order, with independent review and exact-commit CI for each release:
    changes/restarts on repeat convergence, and verify host memory fit.
 6. **Host verifier and independent checker.** Own `deploy/vn/pull/`,
    `deploy/vn/scripts/deploy.sh`, `deploy/vn/tests/`,
+   `deploy/observer/cmd/observer/`,
+   `docs/design/deployment-transparency/verification.md`,
    `deploy/observer/internal/verify/`, `deploy/observer/evidence/`, and
    `docs/runbooks/continuous-deployment/`. Implement approval/freshness, release
    and image checks, request inspection, denial lists, and budget accounting.
@@ -200,10 +204,10 @@ this order, with independent review and exact-commit CI for each release:
 
 Hosted CI must cover schema rejection, approval substitution,
 publication/evidence profiles, reruns, replay, downgrade refusal, challenge
-pending/delivery/expiry/reconnect, wrong-key receipts, egress/session erasure,
-configuration interruption/drift, bound recovery repair, baseline/revision crash
-boundaries, locks, activation, recovery, and faults at every
-intent/result/commit boundary. Run Ansible lint, syntax, and
+pending/delivery/expiry/reconnect, wrong-session receipts, egress/session
+erasure, configuration interruption/drift, bound recovery repair,
+baseline/revision crash boundaries, locks, activation, recovery, and faults at
+every intent/result/commit boundary. Run Ansible lint, syntax, and
 unchanged-convergence checks without production access. A disposable Ubuntu VM
 must prove systemd cleanup, successful exit preserving service, reboot guards,
 and blocked admission during cleanup; container tests alone are insufficient.

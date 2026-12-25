@@ -22,20 +22,25 @@ resumption.
 
 Stage and validate changes through reviewed administrative helpers. Keep secret
 values within existing custody, never commands or reports. Coordinated key
-rotations keep their own fence and safety protocol. This barrier cannot open
-while a rotation owns the fence, so the operator enrolls the new inputs with
-`config_begin` and `config_finish` afterwards; until then drift refuses
-admission and polling resumption. Ordinary changes must leave running service
-safe until reapplication; other changes use attended maintenance.
+rotations keep their own fence and safety protocol, and this barrier cannot open
+meanwhile. The operator enrolls the new inputs with `config_begin` and
+`config_finish` afterwards; until then drift refuses admission and polling
+resumption. Ordinary changes must leave running service safe until
+reapplication; other changes use attended maintenance.
 
 `config_finish` requires the exact transaction, epoch, current expectation
 revision, and recovery binding. Verify schemas, permissions, secret references,
 feature floors, release compatibility, and safe runtime state. Write and fsync
 an immutable private baseline indexed by the reserved next revision, then
 atomically select it by advancing `config_revision`, increment expectation
-revision, and clear the transaction. Leave `applied_config_revision` unchanged
-and polling paused. Reverting all edits still consumes the reserved next
-revision.
+revision, and clear the transaction. When every running unit was rendered and
+started after the last input change, the same write also sets
+`applied_config_revision`; the
+[applied check](implementation-interfaces.md#applied-configuration-check) owns
+that test. Otherwise leave it unchanged. Leave polling paused. If managed host
+files changed, the command names the new `bundle_commit`, and the same write
+records it with the measured `bundle_hash`. Reverting all edits still consumes
+the reserved next revision.
 
 Private baselines cover content, ownership, modes, and secret versions; secret
 fingerprints use a host-held keyed hash and never enter public status. Until the
@@ -51,14 +56,17 @@ revision. Require pause, matching owner/journal/executor, no completion for that
 binding, no configuration transaction, and the recovery termination proofs
 below. The recovery invocation must stop affected consumers, prove them stopped,
 and persist the applicable sticky intents before permitting input writes. It
-also establishes maintenance. If maintenance cannot start, it records that and
-still permits the writes, because the repair may be what maintenance needs.
+also establishes maintenance. If maintenance cannot start, it sets
+`maintenance_failed` in the journal, which public status and `status` show, and
+still permits the writes, because the repair may be what maintenance needs. A
+later successful start clears the field.
 
 Persist that binding in `ConfigChange`, reserve the next configuration revision,
-and increment expectation revision before repair helpers write. Keep operation
+and increment expectation revision before repair helpers write. Keep deployment
 ID, request hash, epoch, consumed generation, and ownership unchanged. Only
 reviewed helpers acting for this recovery invocation and transaction may write;
-ordinary installers and concurrent recovery remain refused.
+ordinary installers and concurrent recovery remain refused. Here `install.sh` is
+such a helper, because the change names the delivery owner.
 
 Recovery `config_finish` uses the same baseline and revision transition as
 ordinary completion. It enrolls repaired inputs without claiming they were
@@ -77,10 +85,10 @@ an unfinished transaction. If configuration finished before failure, recovery
 uses its enrolled baseline and outstanding applied/current mismatch without
 silently reserving another revision.
 
-After ordinary configuration completion, prepare a fresh SSH deployment,
-normally of the installed tag; its expected-state hash binds the new revision.
-Successful completion makes applied/current revisions equal. Activation requires
-equal revisions. Neither configuration path has a timeout, generic clear, or
+When the applied revision stays behind, prepare a fresh SSH deployment, normally
+of the installed tag; its expected-state hash binds the new revision. Successful
+completion makes applied/current revisions equal. Activation requires equal
+revisions. Neither configuration path has a timeout, generic clear, or
 stale-approval bypass.
 
 ## Activation, rollback, and recovery
@@ -88,8 +96,9 @@ stale-approval bypass.
 Activation requires healthy settled state and exact requested
 release/application digests already running. Its path is
 `admitted → ready_to_commit → committed → complete`. It raises the floor without
-backup, convergence, rendering, migration, restart, or flag changes. The floor
-never decreases.
+backup, convergence, rendering, migration, restart, or flag changes. The journal
+sets `activation_intent` only with the write directly before that raise. The
+floor never decreases.
 
 Attended rollback uses current controls and maintenance image, skips backup and
 migration, and requires verified evidence that the failed release applied no
@@ -120,18 +129,28 @@ configuration transaction remains. Other recovery actions require null
 `proposed_installed`.
 
 `settle_repaired` accepts any operation with a readable journal, including one
-whose cleanup is `unknown`; it proves the stopped state itself. The proposed
-release may be the previous one, the target, or a newer one, at or above the
-security floor. The host verifies it with the evidence rules for an SSH
-`deploy`, or `rollback` when it is older than the previous one. The operator's
-command may dispatch the migration of the proposed release once, after recording
-the current migration state and proving that no earlier migrator remains.
-Starting the previous release during `restore_previous` does not set the
-target-startup intent.
+whose cleanup is `unknown`; it proves the stopped state itself. Its proposal is
+one of these:
 
-The evidence hash binds a private recovery record; a hash alone is insufficient.
-Preserve original intents. `failed` means known failure, `unknown` means
-uncertain effects or termination, and `manual_required` means an unsupported
-transition. None releases ownership or triggers retry. Terminal recovery uses
-the same completion/cleanup protocol. Generic `fence.sh clear` refuses delivery
-and configuration transactions.
+| Proposal          | Accepted when                                                                                                                   | Evidence                                                           |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Equals `previous` | Its images are on the host, the floor permits it, and the migration state equals `schema_before` or no migration was dispatched | Host measurement only; no network                                  |
+| Any other release | It is at or above the security floor, and never older than the last proposal                                                    | As an SSH `deploy`, or `rollback` when it is older than `previous` |
+
+A new attempt may propose a newer release than the last one, with a new record
+and evidence hash, because the first fix can be defective too. Returning to
+`previous` under its own row stays possible.
+
+`migrate` is true only when the operator asks for the proposed release's
+migration. The host then proves that no earlier migrator remains and writes the
+dispatch before it starts the unit. If that attempt ends without a recorded
+result, only a new `recover` can dispatch again. Starting the previous release
+during `restore_previous` does not set the target-startup intent.
+
+`recover` carries the `RecoveryRecord`; the host checks its hash and stores it
+privately beside the journal before the recovery intent. A hash alone is
+insufficient. Preserve original intents. `failed` means known failure, `unknown`
+means uncertain effects or termination, and `manual_required` means an
+unsupported transition. None releases ownership or triggers retry. Terminal
+recovery uses the same completion/cleanup protocol. Generic `fence.sh clear`
+refuses delivery and configuration transactions.

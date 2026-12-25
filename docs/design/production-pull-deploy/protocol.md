@@ -6,8 +6,8 @@ See the [design overview](README.md) for scope and approval.
 
 Every listed property is required. `?` permits JSON `null`, never omission.
 Reject additional properties, duplicate keys, invalid enums, noninteger numbers
-where integers are required, and noncanonical JSON. Arrays contain unique
-entries.
+where integers are required, integers outside their type's range, and
+noncanonical JSON. Arrays contain unique entries.
 
 `U` is an integer from 0 through `2^53−1`; `ID` is a positive `U`; `H` is
 `sha256:` plus 64 lowercase hex digits; `SHA` is 40 lowercase hex digits; `UUID`
@@ -43,7 +43,7 @@ Installed = {
   toolchain_hash:H, minimum_tag:Tag, config_revision:U, applied_config_revision:U
 }
 Expectation = { epoch:UUID, generation:U, revision:U, paused:boolean, installed:Installed }
-Binding = { operation_id:UUID, request_hash:H, generation:ID }
+Binding = { deployment_id:UUID, request_hash:H, generation:ID }
 Completion = { binding:Binding, installed:Installed, outcome:TerminalOutcome, committed_at:T }
 ConfigChange = {
   change_id:UUID, previous_revision:U, next_revision:U, started_at:T, recovery_binding:Binding?
@@ -59,15 +59,23 @@ TerminalOutcome = "succeeded"|"aborted"|"restored"|"repaired"
 Executor = { boot_id:UUID, invocation_id:string, recovery_attempt:U }
 Recovery = {
   action:"abort_unchanged"|"restore_previous"|"settle_repaired",
-  evidence_hash:H, proposed_installed:Installed?
+  evidence_hash:H, proposed_installed:Installed?, migrate:boolean
 }
+RecoveryRecord = {
+  schema:1, binding:Binding, recovery_attempt:ID, recovery_action:string,
+  proposed_installed:Installed?, migrate:boolean, migration_state:string,
+  reason:string, written_at:T
+}
+MigrationRun = { recovery_attempt:U, source_commit:SHA, dispatched_at:T }
 Journal = {
   schema:1, binding:Binding, request:Request, previous:Installed,
   phase:Phase, pending_step:Step?, outcome:Outcome, executor:Executor?,
   quiesce_intent:boolean, host_write_intent:boolean, render_intent:boolean,
   migration_intent:boolean, startup_intent:boolean, activation_intent:boolean,
+  schema_before:string?, migration:MigrationRun?,
   backup_label:string?, proofs:H[], recovery:Recovery?, proposed_installed:Installed?,
-  cleanup:"pending"|"running"|"done"|"unknown", created_at:T, updated_at:T
+  cleanup:"pending"|"running"|"done"|"unknown", maintenance_failed:boolean,
+  created_at:T, updated_at:T
 }
 ```
 
@@ -89,14 +97,25 @@ time, and an unexpired request.
 image digests, which are what the units run. `Request.images` also carries the
 index and arm64 digests.
 
-`bundle_hash` hashes the canonical array of `{mode,path,sha256}` entries, sorted
-by path, for every tracked file below `deploy/vn/ansible`, `deploy/vn/edge`,
-`deploy/vn/host` and `deploy/vn/scripts` at the coordinator commit.
-`toolchain_hash` hashes the bytes of `deploy/vn/ansible/requirements.lock`.
-`policy_hash` hashes the canonical object `{allowed_signers:H,policy:H}`, whose
-members hash the bytes of those two enrolled files. `control_version` is the
-integer compiled into the host program. Admission requires all four to equal
-what the host measures.
+`bundle_hash` hashes the canonical list of installed host files that the managed
+manifest names, `policy_hash` the canonical object
+`{allowed_signers:H,policy:H}` over those two files, and `toolchain_hash` the
+bytes of the Ansible lock file. `control_version` is the integer compiled into
+the host program.
+[Measured hashes](implementation-interfaces.md#measured-hashes) gives the exact
+inputs on the request side and on the host. Admission refuses, without a write,
+unless all four equal what the host measures.
+
+`deployment_id` names one deployment. The fence's existing `operation_id` is a
+different value, the [fence token](implementation-interfaces.md#names).
+
+`schema_before` is the migration state read before the first dispatch, and later
+attempts never change it. `migration` names the latest dispatch; it is written
+before the unit starts, with `recovery_attempt` 0 for the deployment itself. One
+attempt dispatches at most once. `Recovery.migrate` records that the operator
+asked for a migration. `RecoveryRecord` is the private record behind
+`evidence_hash`, which hashes its canonical bytes; `recovery_action` equals
+`Recovery.action`, and shared fields must agree.
 
 `migration_manifest` hashes canonical sorted `{path,sha256}` entries for
 migration SQL bytes. Supported document versions come from the target release
@@ -106,10 +125,14 @@ reviewed compatibility record, never an unchecked assertion.
 
 Store `DeliveryState` in the existing fence’s `delivery` extension, preserving
 other fields and authorities. `minimum_tag` agrees with the existing monotonic
-security floor. `expected_state` hashes canonical `Expectation`; request
-generation equals consumed generation plus one. Refuse integer exhaustion.
+security floor; only `fence.sh raise` changes either, in one rename. Compare a
+snapshot with `previous` without `minimum_tag`, which never decreases, and
+without the two configuration revisions. `expected_state` hashes canonical
+`Expectation`; request generation equals consumed generation plus one. Refuse
+integer exhaustion.
 
-Journals occupy root-only `/srv/data/deployments/<operation-id>/`, with 0700
+Journals occupy root-only `/srv/data/deployments/<deployment-id>/`, with 0700
 directories, 0600 files, at most 64 KiB per journal, and at most six proof
-hashes. State writes use file fsync, atomic rename, and parent-directory fsync.
-Reject symlinks and unexpected mounts.
+hashes, all from the current executor. A new executor starts with none. State
+writes use file fsync, atomic rename, and parent-directory fsync. Reject
+symlinks and unexpected mounts.

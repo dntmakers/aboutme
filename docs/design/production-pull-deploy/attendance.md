@@ -8,14 +8,13 @@ See the [design overview](README.md), [protocol](protocol.md), and
 Use pinned administrative SSH and the independently reviewed checker, with
 canonical JSON over stdin. There is no public deployment API. Commands are at
 most 16 KiB; receipts and challenge replies are at most 4 KiB. SSH supplies
-authority; caller-supplied identity does not. Record the administrative key
-fingerprint privately.
+authority; caller-supplied identity does not.
 
 ```text
 Check = "maintenance"|"health"|"ready"|"headers"|"ban"|"unban"
 Attendance = {
   session_id:UUID, epoch:UUID, generation:ID, request_hash:H,
-  egress_ipv4:IPv4, created_at:T, admit_until:T
+  egress_ipv4:IPv4, egress_checked:boolean, created_at:T, admit_until:T
 }
 Challenge = {
   schema:1, binding:Binding, session_id:UUID, check:Check,
@@ -36,27 +35,38 @@ AdminCommand =
   | { verb:"challenge", session_id:UUID }
   | { verb:"proof", receipt:Receipt }
   | { verb:"config_begin", epoch:UUID, revision:U, recovery_binding:Binding? }
-  | { verb:"config_finish", epoch:UUID, revision:U, change_id:UUID, recovery_binding:Binding? }
-  | { verb:"recover", binding:Binding, revision:U, recovery:Recovery }
+  | { verb:"config_finish", epoch:UUID, revision:U, change_id:UUID, recovery_binding:Binding?,
+      bundle_commit:SHA? }
+  | { verb:"recover", binding:Binding, revision:U, recovery:Recovery, record:RecoveryRecord }
 ```
 
-`attend` creates and returns `Attendance`, privately bound to the authenticated
-key. It arms admission for ten minutes. When polling is active it also starts
-one discovery pass, so the cache wait and the next timer pass fit in that time.
-Admission binds the session to the exact operation; challenge reads and proofs
-require the same currently authorized key and session. Allow one session per
-request/operation. Egress cannot change after admission; an address change
-requires stopping the operation and attended recovery with a fresh session.
-Recovery may attach a fresh session to its retained binding without consuming
-another generation.
+`attend` creates and returns `Attendance`. The random `session_id` is the
+session's only binding. It separates two operators' sessions; it cannot stop a
+hostile administrator, who has root and could forge any stronger binding. The
+session arms admission for ten minutes. When polling is active, `attend` also
+starts one discovery pass, so the cache wait and the next timer pass fit in that
+time. Admission binds the session to the exact operation; challenge reads and
+proofs name the same session. Allow one session per request/operation. Egress
+cannot change after admission; an address change requires stopping the operation
+and attended recovery with a fresh session. Recovery may attach a fresh session
+to its retained binding without consuming another generation.
+
+Before it arms admission, `attend` proves the declared address. The checker
+holds one slow HTTPS request to the site open, and the host looks for an
+established connection from that address on port 443 for up to five seconds, as
+`deploy.sh` does today. No match refuses with `egress` and tells the operator to
+turn off VPNs such as Cloudflare WARP. If neither edge unit runs, nothing can be
+tested: the session records `egress_checked` false, and the coordinator runs the
+same test when it opens the maintenance check, before any host file, unit or
+migration changes.
 
 The checker declares its public HTTP egress IPv4, which may differ from its VPN
-SSH source. Store attendance, key binding, address, challenges, and ban
-identifiers only in root-private `/run/aboutme-deploy/`, with 0700 directories
-and 0600 files. Exclude them from requests, public status, durable journals,
-logs, and backups. Delete unadmitted sessions at expiry; revoke and erase
-admitted sessions during cleanup, at eight hours, or on reboot. Losing a session
-never releases ownership.
+SSH source. Store attendance, address, challenges, and ban decision IDs only in
+root-private `/run/aboutme-deploy/`, with 0700 directories and 0600 files.
+Exclude them from requests, public status, durable journals, logs, and backups.
+Delete unadmitted sessions at expiry; revoke and erase admitted sessions during
+cleanup, at eight hours, or on reboot. Losing a session never releases
+ownership.
 
 The checker sends `challenge` through the same authenticated SSH command
 interface, at most once every two seconds. Return `pending` with null challenge
@@ -67,9 +77,9 @@ opened that check’s proof window.
 
 Keep at most one outstanding challenge per session. Repeated reads return
 identical bytes until consumption or expiry. `unavailable` covers unknown,
-wrong-key, revoked, expired, or closed sessions without exposing their identity
-or binding. A session whose operation has failed or entered cleanup cannot
-receive another challenge.
+revoked, expired, or closed sessions without exposing their identity or binding.
+A session whose operation has failed or entered cleanup cannot receive another
+challenge.
 
 Challenges contain fresh 256-bit random nonces. Their expiry is the earliest of
 issuance plus 120 seconds, the existing proof-phase deadline, and session
@@ -77,30 +87,29 @@ expiry. Polling, disconnecting, and reconnecting never extend these times. An
 expired outstanding challenge fails the proof phase; it cannot be replaced to
 restart the deadline.
 
-A reconnect using the same authorized key and session retrieves the same
-unconsumed challenge while valid. A missing or erased session cannot be
-reconstructed from public status or receipts. After admission, replacing it
-requires terminated execution and attended recovery; there is no automatic
-takeover.
+A reconnect using the same session retrieves the same unconsumed challenge while
+valid. A missing or erased session cannot be reconstructed from public status or
+receipts. After admission, replacing it requires terminated execution and
+attended recovery; there is no automatic takeover.
 
 Issue checks only against `https://aboutme.vn`. Require TLS certificate
 validation, cache bypass, no redirects, and ten-second HTTP deadlines.
 Maintenance requires 503 and `aboutme:maintenance`; health and readiness require
 200; headers require 200, HSTS, and `nosniff`. Irrelevant nullable receipt
 fields must be null. Accept a receipt only during the challenge window, with
-observation time within that window and exact challenge, session, key, binding,
-and current check. Consume its nonce once; a failed check fails the operation.
+observation time within that window and exact challenge, session, binding, and
+current check. Consume its nonce once; a failed check fails the operation.
 
 For the declared address, apply one operation-owned, three-minute HTTP-only test
-ban; require 403, remove that exact ban, then require 200. Cleanup always
-attempts removal and verifies removal or expiry before releasing ownership.
-Never remove unrelated bans. The TTL bounds failed removal. Attendance loss
-after admission is handled by proof deadlines.
+ban; require 403, remove that exact decision by its ID, then require 200.
+Cleanup always attempts removal and verifies removal or expiry before releasing
+ownership. Never remove unrelated bans. The TTL bounds failed removal.
+Attendance loss after admission is handled by proof deadlines.
 
 `pause` sets pause and increments revision atomically, invalidating pending
 requests without interrupting admitted work. `resume_polling` requires idle,
 reconciled, healthy state, no configuration transaction, matching
 applied/current configuration revisions, and a release at or above `F`; it
-increments revision. Neither changes the floor. SSH submission requires pause,
-consumes a generation, and leaves polling paused. Old helpers fail the
-protocol/version check.
+increments revision and records the installed policy hash. Neither changes the
+floor. SSH submission requires pause, consumes a generation, and leaves polling
+paused. Old helpers fail the protocol/version check.

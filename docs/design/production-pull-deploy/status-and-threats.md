@@ -13,15 +13,17 @@ file:
 Status = {
   schema:1, observed_at:T, expected_state:H, expectation:Expectation,
   operation:Binding?, desired_tag:Tag?, phase:Phase?, outcome:Outcome?,
-  cleanup:"pending"|"running"|"done"|"unknown"?, workflow_run_id:ID?, config_change:UUID?
+  cleanup:"pending"|"running"|"done"|"unknown"?, maintenance_failed:boolean,
+  workflow_run_id:ID?, config_change:UUID?
 }
 ```
 
 Limit status to 4 KiB. Null operation fields mean no delivery operation;
-`config_change` separately identifies a configuration barrier. Historical
-attended deployment below `F` may remove this route; use SSH status and keep
-polling paused until a supported release returns. Status reports host claims,
-not independent attestation.
+`config_change` separately identifies a configuration barrier.
+`maintenance_failed` is true when cleanup or recovery could not start the
+maintenance page, and false otherwise. Historical attended deployment below `F`
+may remove this route; use SSH status and keep polling paused until a supported
+release returns. Status reports host claims, not independent attestation.
 
 The file is `/var/lib/aboutme/deploy-status/deploy-status.json`. `install.sh`
 creates its directory, owned by root with mode `0755`. Both Caddy units mount
@@ -34,9 +36,9 @@ Decided: the host writes no status file before enrollment, and the route answers
 404 while the file is absent. `expectation` and `expected_state` need an epoch,
 generation, revision and installed set that only enrollment creates, so any
 earlier file would carry invented values. A missing route or file keeps pull
-paused. Durable state writes the file from the first enrolled state on: at most
-4 KiB, mode `0644`, through a temporary file in the same directory, file fsync,
-atomic rename and directory fsync.
+paused. The durable state release writes the file from the first enrolled state
+on: at most 4 KiB, mode `0644`, through a temporary file in the same directory,
+file fsync, atomic rename and directory fsync.
 
 Retain at most 100 completed journals for at most 180 days. Never expire
 unresolved state or epoch/generation records. Disable Ansible diffs and verbose

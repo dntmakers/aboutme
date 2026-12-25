@@ -40,9 +40,15 @@ round for the same unchanged terminal observation needs no new 60-second wait.
 
 The combined evidence-age bound at admission is 180 seconds: at most 60 seconds
 of anonymous cache age plus at most 120 seconds from revalidation to admission.
-Require response freshness metadata to establish cache age at receipt of at most
-60 seconds; missing, contradictory, longer-lived, or stale evidence defers
-admission. Do not reuse a local response or a `304` to reset its age. This is an
+Decided: the age of a response is its receipt time minus its `Date` header. On
+2026-12-25, live anonymous reads had no `Age` header, and a cached answer kept
+the `Date` of the first one. Record that `Date` and the receipt time in the
+proof. Accept an age from 0 to 60 seconds, and up to five seconds of `Date` in
+the future as clock skew. A missing, malformed, repeated, older or more skewed
+`Date` refuses the round without a write, and so does an unsynchronized host
+clock. An `Age` header above 60 also refuses. An intermediary that rewrites
+`Date` would hide age, which is one reason the 60-second wait above stays
+separate. Do not reuse a local response or a `304` to reset its age. This is an
 admission freshness bound, not a deployment completion deadline or instant
 revocation guarantee. A later rerun or review can remain unseen within that
 bound. Host pause and trust revocation remain attended controls; admitted
@@ -66,8 +72,11 @@ trusted administration; `minhmq` may approve without becoming a source signer.
 
 Signer addition, rotation, revocation, policy changes, and control upgrades
 require paused attended administration and a state-revision increment before
-polling resumes. Revoke administrative keys through trusted administration.
-Never obtain trust keys from GitHub profiles or candidate checkouts.
+polling resumes; `resume_polling` makes that increment and records the new
+policy hash. Revoke administrative keys through trusted administration. Never
+obtain trust keys from GitHub profiles or candidate checkouts. The laptop's own
+signer file, outside every checkout, authenticates the copy that the control
+package embeds.
 
 For every authorization and mode, fetch canonical refs without hooks,
 submodules, credential helpers, or repository-controlled execution. Verify the

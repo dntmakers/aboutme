@@ -15,10 +15,14 @@ The tracked floor is therefore never below production's floor.
 
 `fence.sh raise` refuses a tag above the tracked floor of the installed
 `fence.sh`. Every floor change goes through `raise`: `deploy.sh --activate`,
-CrowdSec notice activation, and the schema-floor raise below. Raising
-production's floor therefore first lands a reviewed change that raises the
-tracked floor, then installs the host bundle. The deploy's helper-hash check
-holds the host's `fence.sh` to the deploying checkout.
+CrowdSec notice activation, the
+[host deployment program](production-pull-deploy/implementation-interfaces.md#floors),
+and the schema-floor raise below. On a host enrolled for pull deployment,
+`raise` also updates the floor copy in the delivery state, in the same rename.
+Raising production's floor therefore first lands a reviewed change that raises
+the tracked floor, then installs the host bundle. The deploy's helper-hash
+check, or the host program's managed-file comparison, holds the host's
+`fence.sh` to the deploying commit.
 
 The tracked floor names only a release whose images are published and verified.
 It can sit above production's floor; a rebuilt host then needs a release at or
@@ -46,9 +50,10 @@ at or above the file.
 
 The deploy reads the file from the candidate's commit, which the release
 eligibility check binds to the tag, never from the checkout. It refuses a
-candidate below its own schema floor before the lock. When the file names a
-release above the fence, the deploy raises the fence after the backup, after
-maintenance is confirmed and the app is down, and before `db-setup` or
+candidate below its own schema floor before the lock. The host program reads the
+same path from its verified repository and refuses at admission. When the file
+names a release above the fence, the deploy raises the fence after the backup,
+after maintenance is confirmed and the app is down, and before `db-setup` or
 `migrate`. It marks the deploy non-restorable before sending the raise, as it
 does before a migration, so a lost reply or a failed raise fails closed instead
 of starting the previous release, which the raised fence may refuse. `migrate`
