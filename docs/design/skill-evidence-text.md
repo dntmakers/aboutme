@@ -3,8 +3,9 @@
 The exact text of the files that [skill evidence](skill-evidence.md) commits:
 the alias file its [terms](skill-evidence.md#terms) use, and the two guide files
 per language under the assembly rules of the
-[guide registry](assistant-review.md#text-assembly). When the files land they
-become the source, and the blocks here are replaced by links to them.
+[guide registry](assistant-review.md#text-assembly). A file that has landed is
+the source, and this page links to it. A file that has not landed is given here
+in full.
 
 ## `aliases.txt`
 
@@ -26,68 +27,8 @@ A change follows the [alias rule](skill-evidence.md#terms): same technology,
 another spelling. `iso 9001` and the other keys that end in a number are there
 so the version step leaves them whole.
 
-```text
-version 1
-.net = dot net | dotnet
-airflow = apache airflow
-aws = amazon web services
-azure = microsoft azure
-c# = c sharp | csharp
-c++ = cplusplus | cpp
-ci/cd = ci cd | ci-cd | cicd
-css = css3
-docker compose = docker-compose
-domain-driven design = ddd | domain driven design
-ec2 = amazon ec2 | aws ec2
-elasticsearch = elastic search
-excel = microsoft excel | ms excel
-express = express.js | expressjs
-gcp = google cloud | google cloud platform
-github actions = gh actions
-gitlab ci = gitlab ci/cd | gitlab-ci
-go = golang
-google analytics 4 = ga4
-graphql = graph ql
-html = html5
-iso 27001 = iso/iec 27001
-iso 9001 =
-javascript = ecmascript | es6 | js
-kafka = apache kafka
-kubernetes = k8s
-machine learning = ml
-microservices = micro services | microservice
-microsoft 365 = m365 | office 365
-mongodb = mongo | mongo db
-mysql = my sql
-natural language processing = nlp
-nestjs = nest js | nest.js
-next.js = next js | nextjs
-node.js = node | node js | nodejs
-nuxt = nuxt.js | nuxtjs
-oauth = oauth2
-object-oriented programming = object oriented programming | oop
-objective-c = objc | objective c
-pl/sql = plsql
-postgresql = pgsql | postgre | postgres | postgres sql
-power bi = powerbi
-python = python3
-rabbitmq = rabbit mq
-react = react.js | reactjs
-react native = react-native
-rest api = rest | rest apis | restful | restful api | restful apis
-ruby on rails = rails | ror
-s3 = amazon s3 | aws s3
-scikit-learn = scikit learn | sklearn
-spark = apache spark
-spring boot = springboot
-sql server = microsoft sql server | ms sql | ms sql server | mssql
-t-sql = tsql
-tailwind css = tailwind | tailwindcss
-test-driven development = tdd | test driven development
-typescript = ts
-vue = vue.js | vue3 | vuejs
-websocket = web socket | web sockets | websockets
-```
+The file is the source:
+[aliases.txt](../../apps/server/internal/skillevidence/aliases.txt).
 
 ## `plan_career_path.en.md`
 

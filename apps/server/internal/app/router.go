@@ -13,31 +13,33 @@ import (
 	"danny.vn/aboutme/apps/server/internal/publicstate"
 	"danny.vn/aboutme/apps/server/internal/realtimeapi"
 	"danny.vn/aboutme/apps/server/internal/resumeapi"
+	"danny.vn/aboutme/apps/server/internal/skillevidenceapi"
 	"danny.vn/aboutme/apps/server/internal/viewapi"
 )
 
 type RouterDependencies struct {
-	Config       config.Config
-	Logger       *slog.Logger
-	Readiness    *publicstate.Readiness
-	Public       *publicapi.Service
-	Providers    *auth.Service
-	Account      *accountapi.Service
-	Resumes      *resumeapi.Service
-	Projects     *projectapi.Service
-	Passwords    *auth.PasswordService
-	Agents       func(*http.ServeMux)
-	SecondFactor func(*http.ServeMux)
-	Streams      *realtimeapi.Service
-	Views        *viewapi.Service
-	Evidence     func(*http.ServeMux)
+	Config        config.Config
+	Logger        *slog.Logger
+	Readiness     *publicstate.Readiness
+	Public        *publicapi.Service
+	Providers     *auth.Service
+	Account       *accountapi.Service
+	Resumes       *resumeapi.Service
+	Projects      *projectapi.Service
+	Passwords     *auth.PasswordService
+	Agents        func(*http.ServeMux)
+	SecondFactor  func(*http.ServeMux)
+	Streams       *realtimeapi.Service
+	Views         *viewapi.Service
+	Evidence      func(*http.ServeMux)
+	SkillEvidence *skillevidenceapi.Service
 }
 
 func NewRouter(deps RouterDependencies) http.Handler {
 	cfg := deps.Config
 	return api.New(deps.Logger, deps.Readiness, api.Options{
 		TrustedProxies: api.TrustedProxies(cfg.TrustedProxyCIDRs),
-	}, deps.Public, deps.Providers.RegisterRoutes, deps.Account.RegisterRoutes, deps.Resumes.RegisterRoutes, deps.Projects.RegisterRoutes, deps.Passwords.RegisterRoutes, deps.Agents, deps.SecondFactor, capabilitiesRegistrar(cfg), deps.Streams.RegisterRoutes, deps.Views.RegisterRoutes, deps.Evidence)
+	}, deps.Public, deps.Providers.RegisterRoutes, deps.Account.RegisterRoutes, deps.Resumes.RegisterRoutes, deps.Projects.RegisterRoutes, deps.Passwords.RegisterRoutes, deps.Agents, deps.SecondFactor, capabilitiesRegistrar(cfg), deps.Streams.RegisterRoutes, deps.Views.RegisterRoutes, deps.Evidence, deps.SkillEvidence.RegisterRoutes)
 }
 
 func capabilitiesRegistrar(cfg config.Config) func(*http.ServeMux) {
