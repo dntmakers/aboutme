@@ -4,6 +4,9 @@ export LC_ALL=C
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+export ABOUTME_TEST_LIB=$root/deploy/vn/tests/lib
+# shellcheck source=lib/wait.sh
+source "$ABOUTME_TEST_LIB/wait.sh"
 fail() { echo "delivery-fence-test: $*" >&2; exit 1; }
 
 mkdir -p "$work"/{bin,fence,operations,privacy}
@@ -672,4 +675,83 @@ write "$free" notice_run
 "$fence" raise "$token" "$tag" 2>/dev/null & second=$!
 wait "$first" && wait "$second" || fail "$label"
 delivery_is "$(raised "$free" "$tag" 2)"
+echo 'concurrent raises passed'
+
+export REAL_FLOCK
+REAL_FLOCK=$(command -v flock)
+stub flock <<'STUB'
+echo attempt >>"$FENCE_TEST/attempts"
+"$REAL_FLOCK" "$@" || exit
+[[ ! -e $FENCE_TEST/churn ]] || rm -f "$FENCE_DIR/fence.lock"
+STUB
+lock=$work/fence/fence.lock
+attempts() { [[ $(wc -l 2>/dev/null <"$work/attempts") -ge $1 ]]; }
+settled() { attempts 2 || ! kill -0 "$waiter" 2>/dev/null; }
+swap_lock() {
+  case $1 in
+    removed) rm "$lock" ;;
+    replaced)
+      : >"$work/new-lock"
+      mv "$work/new-lock" "$lock" ;;
+    directory)
+      cp -R "$work/fence" "$work/new-fence"
+      mv "$work/fence" "$work/old-fence"
+      mv "$work/new-fence" "$work/fence"
+      rm -r "$work/old-fence" ;;
+  esac
+}
+wait_under_swap() {
+  rm -f "$work/attempts"
+  exec {old_fd}>>"$lock"
+  "$REAL_FLOCK" -x "$old_fd"
+  (exec {old_fd}>&-; exec "$1" raise "$token" "$tag") >/dev/null 2>"$work/err" &
+  waiter=$!
+  test_wait "$label: first attempt" 60 0.05 attempts 1 || exit 1
+  swap_lock "$2"
+  exec {new_fd}>>"$lock"
+  "$REAL_FLOCK" -x "$new_fd"
+}
+for change in removed replaced directory; do
+  label="lock file $change under a waiter"
+  write "$free" notice_run
+  wait_under_swap "$fence" "$change"
+  jq '.operation_checked_at="2026-12-02T00:00:00Z"' "$state" >"$work/second-writer"
+  exec {old_fd}>&-
+  test_wait "$label: second attempt" 60 0.05 settled || exit 1
+  cp "$work/second-writer" "$state"
+  exec {new_fd}>&-
+  wait "$waiter" || fail "$label: $(<"$work/err")"
+  [[ $(jq -r '"\(.minimum_tag) \(.operation_checked_at)"' "$state") == "$tag 2026-12-02T00:00:00Z" ]] || fail "$label: an update was lost"
+  delivery_is "$(raised "$free" "$tag")"
+  [[ $(wc -l <"$work/attempts") == 2 ]] || fail "$label: attempts"
+done
+label='one attempt'
+rm "$work/attempts"
+accepted read
+[[ $(wc -l <"$work/attempts") == 1 ]] || fail "$label"
+grep -qF 'deadline=$((SECONDS + 30)) left=30' "$source_fence" || fail 'lock wait'
+sed 's/deadline=$((SECONDS + 30)) left=30/deadline=$((SECONDS + 3)) left=3/' "$fence" >"$work/short-fence.sh"
+chmod +x "$work/short-fence.sh"
+label='total wait'
+write "$free" notice_run
+cp "$state" "$work/before"
+started=$SECONDS
+wait_under_swap "$work/short-fence.sh" replaced
+sleep 1
+exec {old_fd}>&-
+if wait "$waiter"; then fail "$label: took a held lock"; fi
+((SECONDS - started <= 6)) || fail "$label: the wait restarted"
+exec {new_fd}>&-
+grep -qxF "fence: could not take $lock within 30 s" "$work/err" || fail "$label: message"
+cmp -s "$work/before" "$state" || fail "$label: state"
+label='changing lock file'
+touch "$work/churn"
+started=$SECONDS
+rc=0
+"$work/short-fence.sh" raise "$token" "$tag" >"$work/out" 2>"$work/err" || rc=$?
+rm "$work/churn"
+((rc == 1 && SECONDS - started >= 2 && SECONDS - started <= 6)) || fail "$label: bound"
+[[ ! -s $work/out && $(<"$work/err") == "fence: $lock was replaced while waiting; could not take the current file within 30 s" ]] || fail "$label: message"
+cmp -s "$work/before" "$state" || fail "$label: state"
+accepted raise "$token" "$tag"
 echo 'delivery fence tests passed'

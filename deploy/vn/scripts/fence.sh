@@ -73,10 +73,17 @@ candidate_of() {
 }
 
 with_lock() {
-  local mode=$1
+  local mode=$1 deadline=$((SECONDS + 30)) left=30 held
   shift
-  exec {fd}>>"$lockfile"
-  flock "$mode" -w 30 "$fd" || die "could not take $lockfile within 30 s"
+  while true; do
+    exec {fd}>>"$lockfile"
+    flock "$mode" -w "$left" "$fd" || die "could not take $lockfile within 30 s"
+    held=$(stat -c '%d:%i' - <&"$fd") || die "could not inspect the held $lockfile"
+    [[ $held != "$(stat -Lc '%d:%i' "$lockfile" 2>/dev/null)" ]] || break
+    exec {fd}>&-
+    left=$((deadline - SECONDS))
+    ((left > 0)) || die "$lockfile was replaced while waiting; could not take the current file within 30 s"
+  done
   if [[ $dir == /var/lib/aboutme ]]; then notice_recheck_mount || die "invalid data mounts"; fi
   "$@"
 }

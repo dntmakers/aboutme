@@ -171,6 +171,11 @@ release state, unit state, the fence, and any mutation marker. On the host:
 sudo /usr/local/lib/aboutme/fence.sh clear '<reason>'
 ```
 
+Never delete a `.lock` file under `/var/lib/aboutme`, `/srv/data` or
+`/run/aboutme` to free a held lock. The kernel frees it when its process ends,
+and a deleted file lets two processes each hold a different one and lose a
+write.
+
 The clear records its reason and never lowers the floor. For an account deletion
 or a key rotation, release and clear also refuse an unresolved request, active
 unit/container, or matching database backend. A missing data mount blocks every
