@@ -28,7 +28,7 @@ say() { printf 'deploy-host: %s\n' "$*" >&2; }
 die() { say "$*"; exit 1; }
 fence_stub() {
   case $1 in
-    read) printf '{"minimum_release":0}\n' ;;
+    read) printf '{"minimum_release":%s}\n' "${fence_minimum:-0}" ;;
     check) ;;
     *) return 1 ;;
   esac
@@ -188,4 +188,122 @@ attempt "$work/sync.out" cmd_podman_sync
 ((status == 0)) || fail "podman-sync failed: $(cat "$work/sync.out")"
 for name in github-evidence-client-id github-evidence-client-secret; do
   grep -qxF "secret create $name $dir/$name" "$work/podman-calls" || fail "podman-sync did not create $name"
+done
+
+enrol_message='deploy-host: flags.env turns TOTP_ENROLLMENT_ENABLED on'
+use_secrets
+cp "$root/deploy/vn/host/env/flags.env.example" "$work/flags.env"
+sed -i 's/^TOTP_ENROLLMENT_ENABLED=.*/TOTP_ENROLLMENT_ENABLED=true/' "$work/flags.env"
+# shellcheck disable=SC2034
+render_release() {
+  units=$work/$1/units
+  mkdir -p "$work/$1"
+  : >"$work/effects"
+  attempt "$work/$1/out" render_all "$2" "$3" "$server" "$web" "$caddy" "$caddy" "$2" "$3"
+}
+refused() {
+  local name=$1 message=$2
+  ((status != 0)) || fail "$name: render accepted a flag below its floor"
+  grep -qxF "$message" "$work/$name/out" || fail "$name: wrong refusal: $(cat "$work/$name/out")"
+  [[ ! -e $work/$name/units && ! -s $work/effects ]] || fail "$name: a refused render wrote a unit or changed a service"
+}
+fence_minimum=4006
+render_release totp-fence v0.4.7 4007
+refused totp-fence "$enrol_message while the release fence is below v0.4.7; run deploy.sh --activate first"
+fence_minimum=4007
+render_release totp-candidate v0.4.6 4006
+refused totp-candidate "$enrol_message but the candidate is below v0.4.7"
+render_release totp-floor v0.4.7 4007
+((status == 0)) || fail "render refused TOTP enrollment at the floor: $(cat "$work/totp-floor/out")"
+cp "$root/deploy/vn/host/env/flags.env.example" "$work/flags.env"
+sed -i 's/^SIGN_IN_TO_VIEW_ENABLED=.*/SIGN_IN_TO_VIEW_ENABLED=true/' "$work/flags.env"
+signin_message='deploy-host: flags.env turns SIGN_IN_TO_VIEW_ENABLED on'
+fence_minimum=6025
+render_release signin-fence v0.6.26 6026
+refused signin-fence "$signin_message while the release fence is below v0.6.26; run deploy.sh --activate first"
+fence_minimum=6026
+render_release signin-candidate v0.6.25 6025
+refused signin-candidate "$signin_message but the candidate is below v0.6.26"
+render_release signin-floor v0.6.26 6026
+((status == 0)) || fail "render refused sign in to view at the floor: $(cat "$work/signin-floor/out")"
+unset fence_minimum
+
+cp "$root/deploy/vn/host/env/flags.env.example" "$work/flags.env"
+sed -i -e 's/^PROVIDER_LOGIN_ENABLED=.*/PROVIDER_LOGIN_ENABLED=google,linkedin/' \
+  -e 's/^TOTP_PREVIOUS_KEY_SLOT=.*/TOTP_PREVIOUS_KEY_SLOT=b/' "$work/flags.env"
+use_secrets github-evidence-client-id github-evidence-client-secret
+render every
+((status == 0)) || fail "render with every secret failed: $(cat "$work/every/out")"
+secret() { printf 'Secret=%s,type=env,target=%s\n' "$1" "$2"; }
+unit_secrets() {
+  case $1 in
+    aboutme-server.container)
+      secret db-app-password PGPASSWORD
+      secret auth-email-active-key-id AUTH_EMAIL_ACTIVE_KEY_ID
+      secret auth-email-active-key AUTH_EMAIL_ACTIVE_KEY
+      secret password-rate-hmac-key PASSWORD_RATE_HMAC_KEY
+      secret view-pass-key VIEW_PASS_KEY
+      secret media-access-key-id MEDIA_ACCESS_KEY_ID
+      secret media-secret-access-key MEDIA_SECRET_ACCESS_KEY
+      secret smtp-username SMTP_USERNAME
+      secret smtp-password SMTP_PASSWORD
+      secret totp-key-a TOTP_ACTIVE_KEY
+      secret totp-key-b TOTP_PREVIOUS_KEY
+      secret google-client-id GOOGLE_CLIENT_ID
+      secret google-client-secret GOOGLE_CLIENT_SECRET
+      secret linkedin-client-id LINKEDIN_CLIENT_ID
+      secret linkedin-client-secret LINKEDIN_CLIENT_SECRET
+      secret github-evidence-client-id GITHUB_EVIDENCE_CLIENT_ID
+      secret github-evidence-client-secret GITHUB_EVIDENCE_CLIENT_SECRET
+      ;;
+    aboutme-caddy.container | aboutme-maintenance.container) secret crowdsec-bouncer-key CROWDSEC_API_KEY ;;
+    aboutme-db-setup.container)
+      secret db-admin-password PGPASSWORD
+      secret db-migrator-password MIGRATOR_PASSWORD
+      secret db-app-password APP_PASSWORD
+      ;;
+    aboutme-migrate.container) secret db-migrator-password PGPASSWORD ;;
+    aboutme-web.container) ;;
+    *) fail "no secret set is listed for $1" ;;
+  esac
+}
+rendered=$(cd "$work/every/units" && printf '%s\n' *.container)
+[[ $rendered == "$(printf 'aboutme-%s.container\n' caddy db-setup maintenance migrate server web)" ]] ||
+  fail "unexpected rendered units: $rendered"
+for unit in $rendered; do
+  [[ $(sed -n '/^Secret=/p' "$work/every/units/$unit" | sort) == "$(unit_secrets "$unit" | sort)" ]] ||
+    fail "$unit does not receive exactly its own secrets"
+  if grep -q -e '/etc/aboutme/secrets' -e '--secret' "$work/every/units/$unit"; then
+    fail "$unit takes a secret outside its Secret= lines"
+  fi
+done
+if grep -q -e 'Secret=' -e '--secret' -e '/etc/aboutme/secrets' "$templates/aboutme-observer.container.in"; then
+  fail 'the observer receives a secret'
+fi
+if grep -rqE 'LoadCredential|SetCredential|--secret|/etc/aboutme/secrets' "$root/deploy/vn/host/etc/systemd"; then
+  fail 'a host unit takes a secret directly'
+fi
+
+mkdir -p "$work/job/lib" "$work/job/bin"
+printf 'MEDIA_BUCKET=synthetic\n' >"$work/job/server.env"
+sed -e "s|^lib=.*|lib=$work/job/lib|" -e "s|/etc/aboutme/|$work/job/|g" \
+  "$root/deploy/vn/host/job-run.sh" >"$work/job/job-run.sh"
+cat >"$work/job/lib/deploy-host.sh" <<'STUB'
+#!/usr/bin/env bash
+printf '{"release_tag":"v0.9.0","release_number":9000,"server_image":"synthetic-image"}\n'
+STUB
+printf '#!/usr/bin/env bash\n' >"$work/job/lib/fence.sh"
+cat >"$work/job/bin/podman" <<'STUB'
+#!/usr/bin/env bash
+while (($#)); do
+  [[ $1 != --secret* ]] || { [[ $1 == --secret ]] && printf '%s\n' "$2" || printf '%s\n' "$1"; }
+  shift
+done
+STUB
+chmod +x "$work/job/lib/"*.sh "$work/job/bin/podman"
+job_secrets=$(printf '%s,type=env,target=%s\n' db-app-password PGPASSWORD \
+  media-access-key-id MEDIA_ACCESS_KEY_ID media-secret-access-key MEDIA_SECRET_ACCESS_KEY)
+for job in idempotency-expiry-sweep media-deletion-sweep privacy-retention-sweep media-orphan-sweep; do
+  got=$(PATH=$work/job/bin:$PATH bash "$work/job/job-run.sh" --locked "$job") || fail "$job did not run"
+  [[ $got == "$job_secrets" ]] || fail "$job does not receive exactly its own secrets"
 done
