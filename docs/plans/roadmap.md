@@ -1,6 +1,6 @@
 # Roadmap: v0.9 to v1.x
 
-Status: in progress. Accepted by the owner on 2026-11-10 and amended on 2026-11-15 with the [decisions](#owner-decisions) below. v0.8 and v0.9 are closed; v0.10 is next.
+Status: in progress. Accepted by the owner on 2026-11-10 and amended on 2026-11-15 with the [decisions](#owner-decisions) below. v0.8 and v0.9 are closed; v0.10 is in progress.
 
 Direction (owner, 2026-11-09): create a resume, then prove your skills, then improve your career. Each minor version below has one vision. Each patch release ships one feature (AGENTS.md "Small releases"). A feature starts only after its named design or ADR is written and accepted.
 
@@ -19,9 +19,9 @@ These hold for every version and are not reopened by this plan.
 ## Facts that shape the order
 
 - A live resume has no separate published snapshot. Public reads select the same row that saves write (`GetPublicRealtimeResume` in `apps/server/sql/queries.sql`), and open pages refresh in place (`docs/design/realtime.md:24-25`). An MCP write to a published resume is public on the next request, with no owner review; an already open page follows within its refresh interval (`docs/design/realtime.md:18-25`).
-- No accept or reject of agent edits and no restorable history exist: none of the 22 MCP tools proposes or restores ([owner workflow](../design/mcp-owner-workflow.md)), and `revision` is only a compare-and-swap counter.
+- No accept or reject of agent edits exists: none of the 22 MCP tools proposes or restores ([owner workflow](../design/mcp-owner-workflow.md)), and `revision` is only a compare-and-swap counter. The owner can restore an earlier version since v0.10.0.
 - Projects live once in an account library, each resume chooses which it shows, and each chosen project of a published resume has a public page ([projects contract](../design/projects-contract.md)). An assistant's edit to a library project reaches every live resume that shows it at once.
-- GitHub sign-in is built but off in production, with scope `user:email`; its client reads only the profile and email, with no repository or evidence client, and provider tokens are discarded after sign-in (`githubScopes` in `apps/server/internal/auth/github.go`, [sign-in security](../design/security-sign-in.md#oauth-transaction), [product](../design/product.md)).
+- GitHub sign-in is built but off in production, with scope `user:email`; its client reads only the profile and email, and provider tokens are discarded after sign-in. Project evidence uses a separate connection ([ADR 0030](../adr/0030-github-evidence.md)) (`githubScopes` in `apps/server/internal/auth/github.go`, [sign-in security](../design/security-sign-in.md#oauth-transaction), [product](../design/product.md)).
 - Only Claude Code is proven as an MCP client in production; ChatGPT is not named (`docs/design/mcp-guide.md:145-164`).
 - GitHub: a token with no scope reads public repositories, pull requests and releases ([scopes](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/scopes-for-oauth-apps)). Limits are 5,000 REST requests an hour per user and 30 non-code searches a minute ([REST limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api), [search](https://docs.github.com/en/rest/search/search)). Pull requests and releases carry the author's numeric id; commits are linked by email only ([commit linking](https://docs.github.com/en/pull-requests/committing-changes-to-your-project/troubleshooting-commits/why-are-my-commits-linked-to-the-wrong-user)).
 - ChatGPT: custom MCP servers with write actions are documented for Business and Enterprise or Edu, and read-only for Pro; Plus and Free are not verified (needs verification: the help page blocked direct reading, [article](https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-apps-in-chatgpt)). A reviewed plugin directory exists for MCP-backed apps ([submission](https://developers.openai.com/apps-sdk/deploy/submission)). Using a visitor's ChatGPT plan on a hosted site needs an interest form and is not generally available ([token sharing](https://developers.openai.com/siwc/token-sharing-open-source)).
@@ -72,9 +72,7 @@ Before code for the rest: an amendment to ADR 0003 for project routes; a design 
 
 These run beside the features, ship as their own patch releases, and add nothing a user sees.
 
-- Remove the undeployed AWS code ([ADR 0026](../adr/0026-vietnam-hosted-production.md)).
-- Move JavaScript dependencies to one [pnpm workspace](../design/pnpm-workspace.md).
-- Slim the server runtime image, then carry [third-party licences](../design/third-party-licences.md) in every release image.
+- Carry [third-party licences](../design/third-party-licences.md) in every release image.
 - Small removals: the second test DOM and the [approval probe](../design/production-pull-deploy/README.md#release-order-and-owner-decisions).
 
 ## v0.10: changes you approve

@@ -14,7 +14,7 @@ The request path is browser or MCP client, the host's floating IP, Caddy on 443
 `127.0.0.1:3000`. Go reaches PostgreSQL on the same host by Unix socket, media
 in vStorage, and Bizfly Email Transaction by SMTP. pgBackRest ships backups and
 WAL to a second vStorage bucket. Logs stay in journald on the host; a host timer
-mails alarms through Bizfly.
+sends alerts through Telegram.
 
 | Concern            | Production                                                          |
 | ------------------ | ------------------------------------------------------------------- |
@@ -26,7 +26,7 @@ mails alarms through Bizfly.
 | Secrets            | Root-only host files, age-encrypted copy in `aboutme-infra`         |
 | Release fence      | Root-owned host file plus a start-time check                        |
 | Jobs               | systemd timers running one-shot containers                          |
-| Logs and alarms    | journald, host mail alert units, vMonitor; GitHub backstop          |
+| Logs and alarms    | journald, host alert units, vMonitor; GitHub backstop               |
 | Transactional mail | Bizfly Email Transaction over SMTP                                  |
 | Support mailbox    | Google Workspace                                                    |
 | Infrastructure     | OpenTofu `deploy/vn/`, `vngcloud` CLI, vStorage state; DNS root     |
@@ -299,8 +299,8 @@ schema floor that a breaking migration raises before it runs.
 systemd timers start `aboutme-job@<name>` with the server image:
 `idempotency-expiry-sweep` and `media-deletion-sweep` hourly,
 `privacy-retention-sweep` daily, and `media-orphan-sweep` weekly. `Persistent=`
-runs a missed job after a reboot, and `OnFailure=` sends mail through the host
-alert unit.
+runs a missed job after a reboot, and `OnFailure=` sends an alert through the
+host alert unit.
 
 ## Logs, metrics, and alarms
 
@@ -308,10 +308,10 @@ journald keeps 30 days on the data volume, capped at 2 GB. Ordinary Caddy logs
 drop addresses, URIs, and request headers. Its RAM-only feed and logs follow
 [HTTP privacy contract](crowdsec-http-privacy.md). `aboutme-watch.timer` runs
 `watch.sh` every five minutes and `OnFailure=` on every unit runs `alert.sh`;
-both mail the support mailbox through Bizfly SMTP with `msmtp`, at most one
-message per condition per UTC day, from the sender the app uses. GreenNode
-vMonitor is the external readiness alarm: it checks `/readyz` every minute from
-two public locations and alerts the owner on Telegram. The GitHub
+both send to the owner on Telegram ([host alerts](telegram-host-alerts.md)), at
+most one message per condition per UTC day. GreenNode vMonitor is the external
+readiness alarm: it checks `/readyz` every minute from two public locations and
+alerts the owner on Telegram. The GitHub
 [uptime workflow](../../.github/workflows/uptime.yml) is a slower backstop. The
 [production runbook](../runbooks/production.md#alarms) owns check settings,
 notification delivery, and monthly quota renewal.
@@ -323,29 +323,29 @@ exception.
 | Signal   | Mechanism                                                        |
 | -------- | ---------------------------------------------------------------- |
 | App down | vMonitor on `/readyz`, Telegram; GitHub uptime backstop          |
-| Units    | `OnFailure=` mail; `watch.sh` lists failed units                 |
+| Units    | `OnFailure=` alert; `watch.sh` lists failed units                |
 | Host     | `watch.sh`: root and data volume above 70%                       |
 | Database | `watch.sh`: archive failure, newest backup at least 26 hours old |
-| Jobs     | `OnFailure=` mail from each `aboutme-job@` unit                  |
+| Jobs     | `OnFailure=` alert from each `aboutme-job@` unit                 |
 | Edge     | `watch.sh`: CrowdSec bans and invalid Coraza logs                |
 | TOTP     | `watch.sh`: `totp_unavailable` in the server journal             |
 | Mail     | Bizfly delivery logs; see the email runbook                      |
 | Spend    | GreenNode and Bizfly balance alerts, outside the repository      |
 
-Coraza counts do not trigger mail (owner, 2026-10-14). Each watcher run writes
+Coraza counts do not trigger alerts (owner, 2026-10-14). Each watcher run writes
 one journal line with match, unparsed, and diagnostic totals for the preceding
-hour, including zero counts. `coraza-log-invalid` still mails malformed logs or
-unknown record kinds. Rule-match counts are callback records, not distinct
+hour, including zero counts. `coraza-log-invalid` still reports malformed logs
+or unknown record kinds. Rule-match counts are callback records, not distinct
 requests or blocked responses. The connector's interruption summary is an engine
 diagnostic because an interruption can also come from a body limit.
 
 ### Host Telegram alerts
 
 The owner accepted the [Telegram host-alert design](telegram-host-alerts.md) on
-2026-11-02: host alerts move from SMTP to Telegram only, preserving metadata
-limits and daily suppression. Mail remains current until the receipt-gated
-cutover; application SMTP stays unchanged. The design owns transport, custody,
-authorization, failures, verification, and rollout.
+2026-11-02: host alerts go to Telegram only, preserving metadata limits and
+daily suppression. Production cut over on 2026-11-03; application SMTP stays
+unchanged. The design owns transport, custody, authorization, failures,
+verification, and rollout.
 
 See [unit-failure retries](telegram-host-alerts.md#unit-failure-retries).
 

@@ -1,8 +1,10 @@
 # Server code layout
 
-Status: proposed. Change source organization and dependencies only. Preserve
-HTTP/MCP bytes, database operations, cookies, limits, logs and lifecycle. No
-migration, OpenAPI, schema, dependency upgrade, runtime flag or UI copy changes.
+Status: built in part; the packages under [reuse boundaries](#reuse-boundaries)
+(`oauthstore`, `oauthhttp`, `resumemcp`, `googleoidc`) are not. Change source
+organization and dependencies only. Preserve HTTP/MCP bytes, database
+operations, cookies, limits, logs and lifecycle. No migration, OpenAPI, schema,
+dependency upgrade, runtime flag or UI copy changes.
 
 Shorter files and reusable protocols cost more files and adapter types.
 [Security](security.md), [API](api.md), [data](data.md) and their accepted auth,

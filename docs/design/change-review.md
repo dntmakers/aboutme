@@ -272,7 +272,7 @@ state, so no revocation fence is added.
 
 ## Data lifecycle and privacy
 
-- Export: version 3 in v0.10.0 adds checkpoints; version 4 in v0.10.1 adds
+- Export: version 3 in v0.10.0 adds checkpoints; version 4 in v0.10.7 adds
   pending proposals, including those hidden while the flag is off. The version 2
   worst case is about 12.3 MiB; adding 6 MiB of checkpoints and 4 MiB of
   proposals stays under the 24 MiB cap.
@@ -332,7 +332,7 @@ Each part is one patch release with its own migration
 1. **v0.10.0, history.** The checkpoint table, the session rule in every resume
    write path, the history API, the History panel with restore and delete,
    export, and the notice and Terms copy.
-2. **v0.10.1, review of resume writes.** The review setting, proposals, the MCP
+2. **v0.10.7, review of resume writes.** The review setting, proposals, the MCP
    changes with `list_proposals`, the refusals including library edits, the
    review screen, owner frames, and the consent, guide, notice and Terms copy.
    It holds roadmap features 2 to 5 together, because proposals without the
@@ -342,7 +342,7 @@ Each part is one patch release with its own migration
    healthy, the owner activates it as the release floor (deploy runbook,
    activation), then turns the flag on, so no rollback reaches a release without
    review while review is on ([release floors](release-floors.md)).
-3. **v0.10.2, review of library project edits.** Project proposals and their
+3. **v0.10.8, review of library project edits.** Project proposals and their
    review in the project editor.
 
 ## Left to the contracts

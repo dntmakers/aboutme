@@ -178,15 +178,15 @@ Host alarms use `aboutme-watch.timer`, `aboutme-watch.service`, and
 
 ### Unit failures
 
-Operation request and retention units also trigger `OnFailure=` mail. Their
+Operation request and retention units also trigger `OnFailure=` alerts. Their
 journal output contains no target or raw command diagnostics; inspect closed
 status and the root-only audit for an operation outcome. Media sweep failures
 leave physical cleanup pending.
 
-Unit failures also trigger mail through `OnFailure=`. `alert.sh` sends through
-Bizfly SMTP with `msmtp`, at most once per condition per UTC day. A send failure
-removes the stamp so a later call can retry. Mail carries names and counts,
-never raw journal lines or personal data. Read details on the host:
+Unit failures also trigger alerts through `OnFailure=`. `alert.sh` sends through
+Telegram, at most once per condition per UTC day. A send failure removes the
+stamp so a later call can retry. Alerts carry names and counts, never raw
+journal lines or personal data. Read details on the host:
 
 ```sh
 sudo journalctl -u aboutme-watch -u aboutme-server --since -30min
@@ -195,15 +195,15 @@ sudo systemctl list-timers 'aboutme-*'
 
 ### Coraza logs
 
-Each watcher run journals hourly totals without sending mail:
+Each watcher run journals hourly totals without sending an alert:
 
 ```sh
 sudo journalctl -u aboutme-watch --since -1h -o cat
 ```
 
 `coraza counts in the last hour: matches=N unparsed=N diagnostics=N` is the only
-output, including zeros. Malformed logs or unknown record kinds still send
-`coraza-log-invalid` mail; inspect the WAF log format and reader on the host.
+output, including zeros. Malformed logs or unknown record kinds still send a
+`coraza-log-invalid` alert; inspect the WAF log format and reader on the host.
 
 Coraza counts rule-match records, not distinct requests. Inspect current and
 rotated serving and maintenance metadata logs on tmpfs at

@@ -13,9 +13,9 @@ Consented viewer tracking (per-view detail, a consent popup, viewer cookies, a
 viewer rights page) is dropped for good and will not be built. The owner never
 learns who viewed a resume, in either release.
 
-Status: view counts approved and built; sign in to view approved (2026-09-27),
-ready to build. **Owner approval** marks a product-visible choice for the owner;
-the [list](#owner-approval) collects them. **Verify** marks a fact from
+Status: view counts approved and built; sign in to view approved (2026-09-27)
+and built (v0.6.26). **Owner approval** marks a product-visible choice for the
+owner; the [list](#owner-approval) collects them. **Verify** marks a fact from
 documentation or inference that the live checks must confirm.
 
 ## Pages

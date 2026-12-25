@@ -1,7 +1,7 @@
 # 0018: MCP agent access
 
 Status: Accepted (2026-09-01; extended 2026-10-13 and 2026-10-14; amended
-2026-11-11 for project scopes, not yet implemented). CIMD is implemented and
+2026-11-11 for project scopes, implemented in v0.9.9). CIMD is implemented and
 enabled in production. The owner proof passed with Claude Code on 2026-10-14;
 hosted Claude's CIMD connection remains unverified. CI, independent review, and
 hosted HTTPS proof execution remain outstanding.

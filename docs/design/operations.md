@@ -115,13 +115,13 @@ evidence.
 
 ## Monitoring
 
-Production uses host mail alert units and a GitHub uptime workflow. The
+Production uses host Telegram alert units and a GitHub uptime workflow. The
 [production runbook](../runbooks/production.md#alarms) owns exact triggers,
 notification recipients, and schedule limits. Host checks cover disk use, failed
 units, PostgreSQL availability, WAL archiving, backup age, CrowdSec retention
 and alerts, Coraza diagnostics, and TOTP key failures. Unit failures also raise
-mail alerts. The external workflow checks `/readyz` every five minutes.
-Production has no CloudWatch or Route 53 health-check alarm.
+alerts. The external workflow checks `/readyz` every five minutes. Production
+has no CloudWatch or Route 53 health-check alarm.
 
 Resource and latency budgets still require measurements on the host. A service
 limit or readiness probe does not prove a separate alert exists for each budget.
