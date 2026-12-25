@@ -6,17 +6,18 @@ exercised at the environment that owns the risk.
 
 ## Privacy lifecycle
 
-| Concern          | Intended behavior                                                                                                                                                                                                                                                                   |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Account deletion | Recent reauthentication, except the operator's out-of-band `account-delete` command ([showcase](showcase-contract.md#derived-values-and-reports), ADR 0003); transactionally revoke sessions, identities, resumes, public generations, and media references; retain slug tombstones |
-| Media deletion   | Enqueue exact keys with reference revocation; deny access immediately; target physical removal within 24 hours; audit, alert, and retry overdue work                                                                                                                                |
-| Export           | A JSON bundle of the account's resume documents and related portable data                                                                                                                                                                                                           |
-| Session metadata | IP and user agent are redacted two days before the session's absolute expiry, so no later than 90 days after sign-in; rotation never extends it. The session row is deleted 7 days after absolute expiry                                                                            |
-| Slug tombstones  | Hold no account link; deleted by the privacy sweep 180 days after release                                                                                                                                                                                                           |
-| Audit records    | Security and lifecycle audit records retained for 180 days, including delayed and completed physical deletion                                                                                                                                                                       |
-| Orphan media     | Weekly idempotent reconciliation of private objects, live references, and deletion jobs, including crash candidates                                                                                                                                                                 |
-| Idempotency data | Expire after 24 hours; hourly bounded global sweep is authoritative, with request-path cleanup only opportunistic                                                                                                                                                                   |
-| Backups          | pgBackRest backups expire after 30 days; disclosures distinguish this delay from live access and private-object deletion                                                                                                                                                            |
+| Concern          | Intended behavior                                                                                                                                                                                                                                                                              |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Account deletion | Recent reauthentication, except the operator's out-of-band `account-delete` command ([showcase](showcase-contract.md#derived-values-and-reports), ADR 0003); transactionally revoke sessions, identities, resumes, public generations, and media references; retain slug tombstones            |
+| Media deletion   | Enqueue exact keys with reference revocation; deny access immediately; target physical removal within 24 hours; audit, alert, and retry overdue work                                                                                                                                           |
+| Export           | A JSON bundle of the account's resume documents and related portable data                                                                                                                                                                                                                      |
+| Session metadata | IP and user agent are redacted two days before the session's absolute expiry, so no later than 90 days after sign-in; rotation never extends it. The session row is deleted 7 days after absolute expiry                                                                                       |
+| Slug tombstones  | Hold no account link; deleted by the privacy sweep 180 days after release                                                                                                                                                                                                                      |
+| Feedback         | A [review](shared-review.md#time-and-copies) is kept up to 180 days after its writer's last save: the privacy sweep deletes it from 178 days and reads stop at 180. A deleted review leaves a marker without text for 7 days. Reviews, markers and blocks go with the resume or either account |
+| Audit records    | Security and lifecycle audit records retained for 180 days, including delayed and completed physical deletion                                                                                                                                                                                  |
+| Orphan media     | Weekly idempotent reconciliation of private objects, live references, and deletion jobs, including crash candidates                                                                                                                                                                            |
+| Idempotency data | Expire after 24 hours; hourly bounded global sweep is authoritative, with request-path cleanup only opportunistic                                                                                                                                                                              |
+| Backups          | pgBackRest backups expire after 30 days; disclosures distinguish this delay from live access and private-object deletion                                                                                                                                                                       |
 
 Account and resume delete APIs may succeed once reference revocation and every
 applicable deletion job commit together. Object-storage latency does not extend
@@ -45,7 +46,11 @@ Password, session, CSRF, provider-subject, OAuth, idempotency, storage-key and
 cleanup state are excluded. Account avatar storage has no v1 portable-media
 contract and is not resolved through the resume-photo backend. Version 3 adds
 each resume's checkpoints
-([history contract](resume-history-contract.md#export)).
+([history contract](resume-history-contract.md#export)). Version 6 adds each
+resume's feedback setting, the reviews and markers it received, the reviews and
+markers the account wrote, and its blocks
+([review contract](shared-review-contract.md#export)). The whole attachment is
+at most 31,457,280 bytes ([budgets](budgets.md)).
 
 Export and deletion are cookie-only account operations. They accept no body,
 query, resume-schema, conditional, or idempotency input. Export emits the
@@ -58,9 +63,11 @@ fresh attempts are allowed before a closed `account_changed` conflict.
 A canonical-email advisory lock serializes registration, verification, provider
 account creation and deletion. Registration rows precede user rows in the SQL
 lock order. Deletion removes same-email pending registration and its mail jobs,
-so an old verification token cannot recreate the deleted account. Mail already
-accepted before deletion may still arrive, but its token no longer grants
-access. No new mail send can pass a deleted scope after success.
+so an old verification token cannot recreate the deleted account. Deletion also
+removes every review, marker and block the account is part of, on either side,
+after locking them in the [database lock order](data.md#relational-model). Mail
+already accepted before deletion may still arrive, but its token no longer
+grants access. No new mail send can pass a deleted scope after success.
 
 Successful deletion returns 204, clears session/OAuth transaction cookies, and
 sends `Clear-Site-Data` for cookies and storage. The settings dialog requires

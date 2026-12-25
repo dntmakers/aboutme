@@ -34,3 +34,37 @@ DELETE FROM users WHERE id = sqlc.arg(id)::uuid;
 
 -- name: GetResumeOwnerBySlug :one
 SELECT id, user_id FROM resumes WHERE slug = sqlc.arg(slug)::text;
+
+-- name: LockAccountDeletionReviews :many
+SELECT id FROM resume_reviews
+WHERE reviewer_id = sqlc.arg(user_id)::uuid
+   OR resume_id IN (SELECT id FROM resumes WHERE user_id = sqlc.arg(user_id)::uuid)
+ORDER BY id
+FOR UPDATE;
+
+-- name: LockAccountDeletionReviewRemovals :many
+SELECT id FROM review_removals
+WHERE reviewer_id = sqlc.arg(user_id)::uuid
+   OR resume_id IN (SELECT id FROM resumes WHERE user_id = sqlc.arg(user_id)::uuid)
+ORDER BY id
+FOR UPDATE;
+
+-- name: ListAccountDeletionReviewBlocks :many
+SELECT id FROM review_blocks
+WHERE owner_id = sqlc.arg(user_id)::uuid OR blocked_id = sqlc.arg(user_id)::uuid
+ORDER BY id;
+
+-- name: DeleteAccountReviewBlock :exec
+DELETE FROM review_blocks WHERE id = sqlc.arg(id)::uuid;
+
+-- name: GetOperatorReview :one
+SELECT * FROM resume_reviews
+WHERE id = sqlc.arg(id)::uuid
+  AND updated_at > sqlc.arg(standing_after)::timestamptz;
+
+-- name: GetOperatorReviewWriter :one
+SELECT reviewer_id FROM resume_reviews AS review
+WHERE review.id = sqlc.arg(id)::uuid AND review.updated_at > sqlc.arg(standing_after)::timestamptz
+UNION ALL
+SELECT removal.reviewer_id FROM review_removals AS removal
+WHERE removal.id = sqlc.arg(id)::uuid AND removal.removed_at > sqlc.arg(removed_after)::timestamptz;

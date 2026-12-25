@@ -46,18 +46,26 @@ also gains the feedback.
 English:
 
 > You can edit or delete feedback you sent, and delete feedback you received, at
-> any time. We delete feedback 180 days after it was last saved, and when the
-> resume or either person's account is deleted. You can turn feedback off for
-> each resume when you publish. If an owner reports feedback to us as a serious
-> breach of the Terms, we read that feedback to check the report.
+> any time. We keep feedback for up to 180 days after it was last saved, and
+> delete it earlier when the resume or either person's account is deleted. When
+> one of you deletes feedback, its text goes at once. For 7 days we keep a
+> record that it existed: the typed name, the times and who deleted it. The
+> owner can use it to block the sender, and it counts toward the sender's
+> limits. You can turn feedback off for each resume when you publish. If an
+> owner reports feedback to us as a serious breach of the Terms, we read that
+> feedback to check the report.
 
 Vietnamese:
 
 > Bạn có thể sửa hoặc xóa góp ý đã gửi, và xóa góp ý đã nhận, bất cứ lúc nào.
-> Chúng tôi xóa góp ý sau 180 ngày kể từ lần lưu cuối, và khi CV hoặc tài khoản
-> của một trong hai người bị xóa. Bạn có thể tắt góp ý cho từng CV trong phần
-> xuất bản. Nếu chủ CV báo cáo một góp ý vi phạm nghiêm trọng Điều khoản, chúng
-> tôi đọc góp ý đó để kiểm tra báo cáo.
+> Chúng tôi giữ góp ý tối đa 180 ngày kể từ lần lưu cuối, và xóa sớm hơn khi CV
+> hoặc tài khoản của một trong hai người bị xóa. Khi một trong hai người xóa góp
+> ý, nội dung bị xóa ngay. Trong 7 ngày, chúng tôi giữ lại thông tin là góp ý đó
+> từng tồn tại: tên đã nhập, các thời điểm và ai đã xóa. Chủ CV có thể dùng
+> thông tin này để chặn người gửi, và góp ý đó vẫn tính vào giới hạn của người
+> gửi. Bạn có thể tắt góp ý cho từng CV trong phần xuất bản. Nếu chủ CV báo cáo
+> một góp ý vi phạm nghiêm trọng Điều khoản, chúng tôi đọc góp ý đó để kiểm tra
+> báo cáo.
 
 - EN
   `The export includes your profile, your resumes with their history, resume photos, and the feedback you sent and received.`

@@ -125,14 +125,14 @@ func publishCompleteDocument(t *testing.T) schema.Resume {
 func TestMergeSignInToView(t *testing.T) {
 	t.Parallel()
 	stored := currentPublish{SignInToView: true}
-	if merged := mergeSignInToView(stored, publishInput{}); !merged.SignInToView {
+	if merged := mergePublishChoices(stored, publishInput{}); !merged.SignInToView {
 		t.Fatal("absent signInToView must keep the stored true value")
 	}
-	if merged := mergeSignInToView(stored, publishInput{SignInToView: optionalBool{Present: true, Value: false}}); merged.SignInToView {
+	if merged := mergePublishChoices(stored, publishInput{SignInToView: optionalBool{Present: true, Value: false}}); merged.SignInToView {
 		t.Fatal("present signInToView=false must turn the switch off")
 	}
 	off := currentPublish{SignInToView: false}
-	if merged := mergeSignInToView(off, publishInput{SignInToView: optionalBool{Present: true, Value: true}}); !merged.SignInToView {
+	if merged := mergePublishChoices(off, publishInput{SignInToView: optionalBool{Present: true, Value: true}}); !merged.SignInToView {
 		t.Fatal("present signInToView=true must turn the switch on")
 	}
 }
@@ -144,7 +144,7 @@ func TestValidateSignInToView(t *testing.T) {
 
 	disabledService := &Service{signInToViewEnabled: false}
 	before := currentPublish{Slug: &slug, SignInToView: false}
-	turnedOn := mergeSignInToView(before, publishInput{Live: true, SignInToView: optionalBool{Present: true, Value: true}})
+	turnedOn := mergePublishChoices(before, publishInput{Live: true, SignInToView: optionalBool{Present: true, Value: true}})
 	prepared := disabledService.validateSignInToView(before, validatePublish(document, turnedOn, publishInput{Live: true}))
 	found := false
 	for _, issue := range prepared.Issues {
@@ -165,14 +165,14 @@ func TestValidateSignInToView(t *testing.T) {
 	}
 
 	alreadyOn := currentPublish{Slug: &slug, SignInToView: true}
-	stillOn := mergeSignInToView(alreadyOn, publishInput{})
+	stillOn := mergePublishChoices(alreadyOn, publishInput{})
 	prepared = disabledService.validateSignInToView(alreadyOn, validatePublish(document, stillOn, publishInput{Live: true}))
 	for _, issue := range prepared.Issues {
 		if issue.Path == "signInToView" {
 			t.Fatalf("issues = %#v, want no signInToView issue for an already-on switch left on", prepared.Issues)
 		}
 	}
-	turnedOff := mergeSignInToView(alreadyOn, publishInput{SignInToView: optionalBool{Present: true, Value: false}})
+	turnedOff := mergePublishChoices(alreadyOn, publishInput{SignInToView: optionalBool{Present: true, Value: false}})
 	prepared = disabledService.validateSignInToView(alreadyOn, validatePublish(document, turnedOff, publishInput{Live: true}))
 	for _, issue := range prepared.Issues {
 		if issue.Path == "signInToView" {

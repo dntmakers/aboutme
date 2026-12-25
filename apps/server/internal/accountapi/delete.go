@@ -28,25 +28,39 @@ const (
 var errAccountChanged = errors.New("accountapi: account changed")
 
 type deletionRequest struct {
-	userID       uuid.UUID
-	session      *store.Session
-	reportedSlug string
+	userID         uuid.UUID
+	session        *store.Session
+	reportedSlug   string
+	reportedReview uuid.UUID
 }
 
-func (r deletionRequest) operator() bool { return r.reportedSlug != "" }
+func (r deletionRequest) operator() bool { return r.reportedSlug != "" || r.reportedReview != uuid.Nil }
 
-var errDeletionRequestInvalid = errors.New("accountapi: deletion request needs exactly one of a session or a reported slug")
+var errDeletionRequestInvalid = errors.New("accountapi: deletion request needs exactly one of a session, a reported slug or a reported review")
 
-func (r deletionRequest) valid() bool { return (r.session != nil) != (r.reportedSlug != "") }
+func (r deletionRequest) valid() bool {
+	given := 0
+	for _, set := range []bool{r.session != nil, r.reportedSlug != "", r.reportedReview != uuid.Nil} {
+		if set {
+			given++
+		}
+	}
+	return given == 1
+}
 
 type accountDeletionPlan struct {
 	user                store.User
 	sessionID           uuid.UUID
 	operatorSlug        string
+	operatorReview      uuid.UUID
 	resumes             []resume.Resume
 	discoveryGeneration int64
 	auditID             uuid.UUID
 	occurredAt          time.Time
+}
+
+func (p accountDeletionPlan) byOperator() bool {
+	return p.operatorSlug != "" || p.operatorReview != uuid.Nil
 }
 
 func (s *Service) DeleteHandler() http.Handler {
@@ -213,7 +227,7 @@ func (s *Service) prepareDeletion(ctx context.Context, req deletionRequest) (acc
 		return accountDeletionPlan{}, fmt.Errorf("accountapi: generate audit id: %w", err)
 	}
 	plan := accountDeletionPlan{
-		user: user, resumes: resumes, operatorSlug: req.reportedSlug,
+		user: user, resumes: resumes, operatorSlug: req.reportedSlug, operatorReview: req.reportedReview,
 		discoveryGeneration: public.DiscoveryGeneration,
 		auditID:             auditID, occurredAt: s.now().UTC().Truncate(time.Microsecond),
 	}

@@ -540,6 +540,7 @@ WITH input AS (
     sqlc.narg(public_title)::text AS public_title,
     sqlc.narg(favicon_emoji)::text AS favicon_emoji,
     sqlc.arg(sign_in_to_view)::boolean AS sign_in_to_view,
+    sqlc.narg(reviews_enabled)::boolean AS reviews_enabled,
     sqlc.arg(updated_at)::timestamptz AS updated_at
 )
 UPDATE resumes AS resume
@@ -550,6 +551,7 @@ SET slug = input.slug,
     public_title = input.public_title,
     favicon_emoji = input.favicon_emoji,
     sign_in_to_view = input.sign_in_to_view,
+    reviews_enabled = input.reviews_enabled,
     view_pass_epoch = CASE
         WHEN input.sign_in_to_view AND NOT resume.sign_in_to_view
             THEN resume.view_pass_epoch + 1

@@ -171,6 +171,7 @@ func toDomain(row store.Resume, doc schema.Resume) Resume {
 		PublicTitle:         row.PublicTitle,
 		FaviconEmoji:        row.FaviconEmoji,
 		SignInToView:        row.SignInToView,
+		ReviewsEnabled:      store.OptionalBool(row.ReviewsEnabled),
 		ViewPassEpoch:       row.ViewPassEpoch,
 		StoredSchemaVersion: row.SchemaVersion,
 		Revision:            row.Revision,

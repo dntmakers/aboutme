@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"danny.vn/aboutme/apps/server/internal/resume/docmigrate"
+	"danny.vn/aboutme/apps/server/internal/sharedreview"
 	"danny.vn/aboutme/apps/server/internal/store"
 	"danny.vn/aboutme/apps/server/internal/viewcount"
 )
@@ -115,6 +116,20 @@ func (w *Worker) Retain(ctx context.Context) (result Result, returnErr error) {
 		return q.DeleteResumeCheckpointsPage(ctx, store.DeleteResumeCheckpointsPageParams{
 			Cutoff: now.Add(-checkpointSweepAge), AcceptedVersions: checkpointVersions, LimitRows: limit,
 		})
+	})
+	if err != nil {
+		return w.failed(result)
+	}
+
+	result.ResumeReviewsDeleted, result.Pages, err = runPages(runCtx, result.Pages, func(ctx context.Context, limit int32) (int64, error) {
+		return q.DeleteResumeReviewsPage(ctx, store.DeleteResumeReviewsPageParams{Cutoff: now.Add(-sharedreview.SweepAge), LimitRows: limit})
+	})
+	if err != nil {
+		return w.failed(result)
+	}
+
+	result.ReviewRemovalsDeleted, result.Pages, err = runPages(runCtx, result.Pages, func(ctx context.Context, limit int32) (int64, error) {
+		return q.DeleteReviewRemovalsPage(ctx, store.DeleteReviewRemovalsPageParams{Cutoff: sharedreview.RemovedAfter(now), LimitRows: limit})
 	})
 	if err != nil {
 		return w.failed(result)
@@ -265,6 +280,18 @@ func (w *Worker) loadRetentionBacklog(ctx context.Context, q *store.Queries, now
 	if err != nil {
 		return err
 	}
+	reviews, err := q.GetResumeReviewsBacklog(ctx, now.Add(-sharedreview.SweepAge))
+	if err != nil {
+		return err
+	}
+	removals, err := q.GetReviewRemovalsBacklog(ctx, sharedreview.RemovedAfter(now))
+	if err != nil {
+		return err
+	}
+	result.ReviewRemovalsBacklog = removals.Backlog
+	result.ReviewRemovalsOldestSeconds = removals.OldestAgeSeconds
+	result.ResumeReviewsBacklog = reviews.Backlog
+	result.ResumeReviewsOldestSeconds = reviews.OldestAgeSeconds
 	result.ResumeCheckpointsBacklog = checkpoints.Backlog
 	result.ResumeCheckpointsOldestSeconds = checkpoints.OldestAgeSeconds
 	result.SessionMetadataBacklog = sessions.Backlog

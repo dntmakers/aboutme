@@ -22,6 +22,7 @@ var businessTables = []string{
 	"totp_credentials", "totp_enrollments",
 	"privacy_notice_campaigns", "privacy_notice_recipients",
 	"projects", "project_slug_holds", "github_connections", "project_evidence", "resume_checkpoints",
+	"resume_reviews", "resume_review_comments", "review_removals", "review_blocks",
 }
 
 func TestBusinessTableSetMatchesPublicSchema(t *testing.T) {
@@ -97,6 +98,9 @@ func TestAppRoleHasExactTablePrivileges(t *testing.T) {
 				t.Fatalf("iterate grants: %v", err)
 			}
 			want := []string{"SELECT", "INSERT", "UPDATE", "DELETE"}
+			if table == "review_blocks" {
+				want = []string{"SELECT", "INSERT", "DELETE"}
+			}
 			if len(got) != len(want) {
 				t.Fatalf("%s privileges = %v, want exactly %v", table, got, want)
 			}

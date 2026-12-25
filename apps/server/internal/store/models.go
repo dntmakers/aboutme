@@ -323,6 +323,7 @@ type Resume struct {
 	SessionActor       *string
 	SessionStartedAt   *time.Time
 	SessionLastWriteAt *time.Time
+	ReviewsEnabled     pgtype.Bool
 }
 
 type ResumeCheckpoint struct {
@@ -346,6 +347,29 @@ type ResumePreviewCard struct {
 	Version    string
 	PNG        []byte
 	RenderedAt time.Time
+}
+
+type ResumeReview struct {
+	ID           uuid.UUID
+	ResumeID     uuid.UUID
+	ReviewerID   uuid.UUID
+	ReviewerName string
+	SlugSeen     string
+	Revision     int64
+	SeenRevision int64
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}
+
+type ResumeReviewComment struct {
+	ID          uuid.UUID
+	ReviewID    uuid.UUID
+	Position    int16
+	SectionKey  *string
+	SectionType *string
+	EntryID     *uuid.UUID
+	Body        string
+	Resolved    bool
 }
 
 type ResumeShareSignalDay struct {
@@ -372,6 +396,24 @@ type ResumeViewDay struct {
 	Anomaly    int32
 	Invalid    int32
 	Crawler    int32
+}
+
+type ReviewBlock struct {
+	ID          uuid.UUID
+	OwnerID     uuid.UUID
+	BlockedID   uuid.UUID
+	BlockedName string
+	CreatedAt   time.Time
+}
+
+type ReviewRemoval struct {
+	ID           uuid.UUID
+	ResumeID     uuid.UUID
+	ReviewerID   uuid.UUID
+	ReviewerName string
+	RemovedBy    string
+	CreatedAt    time.Time
+	RemovedAt    time.Time
 }
 
 type SecondFactorPolicy struct {

@@ -46,13 +46,14 @@ the [scaling contract](scaling/README.md) and
 | Budget                                           | Limit                                                                              | Where enforced                                |
 | ------------------------------------------------ | ---------------------------------------------------------------------------------- | --------------------------------------------- |
 | Reviews per resume; per resume and writer        | 50; 1                                                                              | Save under the resume lock; unique constraint |
-| Reviews an account may have written              | 50 standing; 10 created in 24 hours                                                | Save under the writer's account lock          |
+| Reviews an account may have written              | 50 standing; 10 created in 24 hours; both count reviews deleted in the last 7 days | Save under the writer's account lock          |
 | Review saves per account                         | 30/hour                                                                            | Review save limiter                           |
 | Other review reads and writes                    | Count against resume reads and writes per account and IP                           | Resume route limiters, same instances         |
 | Comments per review                              | 20, plus one overall note                                                          | Text rules and database constraint            |
 | Comment, overall note, typed name                | 1,000, 2,000 and 80 characters                                                     | Text rules and database constraints           |
 | Comment text per review; save body; other bodies | 8 KiB; 32 KiB; 8 KiB of UTF-8                                                      | Text rules; review routes                     |
 | Blocks per account                               | 200                                                                                | Block transaction                             |
+| Marker of a deleted review                       | 7 days, then the daily sweep; 200 newest listed per resume                         | Privacy sweep; reads filter at 7 days         |
 | Review age                                       | under 180 days from the last save; daily sweep at 178 days; 1,000/page; 10,000/run | Privacy sweep; reads filter at 180 days       |
 
 ## Runtime bounds

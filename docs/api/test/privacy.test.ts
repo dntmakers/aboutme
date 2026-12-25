@@ -35,23 +35,33 @@ describe("account privacy contract", () => {
       "resumes",
       "projects",
       "writtenReviews",
+      "removedReviews",
       "reviewBlocks",
     ]);
     expect(bundle?.properties.exportVersion.const).toBe(6);
     expect(bundle?.properties.resumes.maxItems).toBe(3);
     const exportedResume = schemas.AccountExportResume?.allOf[1];
     expect(exportedResume.required).toContain("checkpoints");
-    expect(exportedResume.required).toContain("reviews");
-    expect(exportedResume.properties.reviews.maxItems).toBe(50);
     expect(exportedResume.properties.checkpoints).toEqual({
       type: "array",
       maxItems: 50,
       items: { $ref: "#/components/schemas/ResumeCheckpoint" },
     });
     expect(doc.paths["/me/export"].get.description).toContain("31,457,280 bytes");
+    expect(exportedResume.required).toEqual(
+      expect.arrayContaining(["reviews", "removedReviews"]),
+    );
+    for (const [reviews, name, maxItems] of [
+      [exportedResume.properties.reviews, "ReceivedReview", 50],
+      [exportedResume.properties.removedReviews, "RemovedReview", 200],
+      [bundle?.properties.writtenReviews, "WrittenReview", 50],
+      [bundle?.properties.removedReviews, "RemovedReview", 50],
+      [bundle?.properties.reviewBlocks, "ReviewBlock", 200],
+    ] as const) {
+      expect(reviews.maxItems, name).toBe(maxItems);
+      expect(reviews.items.$ref).toBe(`#/components/schemas/${name}`);
+    }
     expect(bundle?.properties.projects.maxItems).toBe(30);
-    expect(bundle?.properties.writtenReviews.maxItems).toBe(50);
-    expect(bundle?.properties.reviewBlocks.maxItems).toBe(200);
     expect(bundle?.properties.projects.items.$ref).toBe(
       "#/components/schemas/AccountExportProject",
     );

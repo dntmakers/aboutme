@@ -131,6 +131,7 @@ func responseData(body []byte) (map[string]any, error) {
 func stripAgentOnlyFields(data map[string]any) {
 	delete(data, "signInToView")
 	delete(data, "showcase")
+	delete(data, "reviewsEnabled")
 }
 
 func responseMutation(body []byte) (mutationOutput, error) {

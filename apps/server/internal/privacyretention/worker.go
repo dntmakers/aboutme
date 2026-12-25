@@ -72,6 +72,12 @@ type Result struct {
 	ResumeCheckpointsDeleted                  int64 `json:"resumeCheckpointsDeleted"`
 	ResumeCheckpointsBacklog                  int64 `json:"resumeCheckpointsBacklog"`
 	ResumeCheckpointsOldestSeconds            int64 `json:"resumeCheckpointsOldestSeconds"`
+	ResumeReviewsDeleted                      int64 `json:"resumeReviewsDeleted"`
+	ResumeReviewsBacklog                      int64 `json:"resumeReviewsBacklog"`
+	ResumeReviewsOldestSeconds                int64 `json:"resumeReviewsOldestSeconds"`
+	ReviewRemovalsDeleted                     int64 `json:"reviewRemovalsDeleted"`
+	ReviewRemovalsBacklog                     int64 `json:"reviewRemovalsBacklog"`
+	ReviewRemovalsOldestSeconds               int64 `json:"reviewRemovalsOldestSeconds"`
 
 	OAuthTransactionsDeleted       int64 `json:"oauthTransactionsDeleted"`
 	OAuthAuthorizationCodesDeleted int64 `json:"oauthAuthorizationCodesDeleted"`
@@ -138,6 +144,12 @@ func (w *Worker) logResult(ctx context.Context, command string, result Result) {
 		"resume_checkpoints_deleted", result.ResumeCheckpointsDeleted,
 		"resume_checkpoints_backlog", result.ResumeCheckpointsBacklog,
 		"resume_checkpoints_oldest_seconds", result.ResumeCheckpointsOldestSeconds,
+		"resume_reviews_deleted", result.ResumeReviewsDeleted,
+		"resume_reviews_backlog", result.ResumeReviewsBacklog,
+		"resume_reviews_oldest_seconds", result.ResumeReviewsOldestSeconds,
+		"review_removals_deleted", result.ReviewRemovalsDeleted,
+		"review_removals_backlog", result.ReviewRemovalsBacklog,
+		"review_removals_oldest_seconds", result.ReviewRemovalsOldestSeconds,
 		"slug_tombstones_deleted", result.SlugTombstonesDeleted,
 		"slug_tombstones_backlog", result.SlugTombstonesBacklog,
 		"slug_tombstones_oldest_seconds", result.SlugTombstonesOldestSeconds,
