@@ -63,12 +63,30 @@ CREATE TABLE review_blocks (
 
 CREATE INDEX review_blocks_blocked_idx ON review_blocks (blocked_id);
 
-GRANT SELECT, INSERT, UPDATE, DELETE ON resume_reviews, resume_review_comments TO aboutme_app;
+CREATE TABLE review_removals (
+    id uuid PRIMARY KEY,
+    resume_id uuid NOT NULL REFERENCES resumes (id) ON DELETE CASCADE,
+    reviewer_id uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    reviewer_name text NOT NULL,
+    removed_by text NOT NULL,
+    created_at timestamptz NOT NULL,
+    removed_at timestamptz NOT NULL,
+    CONSTRAINT review_removals_name_check CHECK (char_length(reviewer_name) BETWEEN 1 AND 80),
+    CONSTRAINT review_removals_by_check CHECK (removed_by IN ('writer', 'owner')),
+    CONSTRAINT review_removals_times_check CHECK (removed_at >= created_at)
+);
+
+CREATE INDEX review_removals_resume_idx ON review_removals (resume_id, removed_at);
+CREATE INDEX review_removals_reviewer_idx ON review_removals (reviewer_id, removed_at);
+CREATE INDEX review_removals_removed_idx ON review_removals (removed_at);
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON resume_reviews, resume_review_comments, review_removals TO aboutme_app;
 GRANT SELECT, INSERT, DELETE ON review_blocks TO aboutme_app;
 
 -- +goose Down
 SET LOCAL lock_timeout = '5s';
 
+DROP TABLE review_removals;
 DROP TABLE review_blocks;
 DROP TABLE resume_review_comments;
 DROP TABLE resume_reviews;

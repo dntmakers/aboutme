@@ -25,8 +25,10 @@ type exportedReviews struct {
 			ID             uuid.UUID        `json:"id"`
 			ReviewsEnabled *bool            `json:"reviewsEnabled"`
 			Reviews        []map[string]any `json:"reviews"`
+			RemovedReviews []map[string]any `json:"removedReviews"`
 		} `json:"resumes"`
 		WrittenReviews []map[string]any `json:"writtenReviews"`
+		RemovedReviews []map[string]any `json:"removedReviews"`
 		ReviewBlocks   []map[string]any `json:"reviewBlocks"`
 	} `json:"data"`
 }
@@ -78,6 +80,12 @@ func (h *exportTestHarness) seedReview(t *testing.T, resumeID, writer uuid.UUID,
 	return id
 }
 
+func (h *exportTestHarness) seedRemovals(t *testing.T, resumeIDs, writers []uuid.UUID, name, by string, removed time.Time) {
+	t.Helper()
+	h.exec(t, `INSERT INTO review_removals (id, resume_id, reviewer_id, reviewer_name, removed_by, created_at, removed_at)
+		SELECT uuidv7(), resume, writer, $3, $4, $5, $5 FROM unnest($1::uuid[]) AS resume, unnest($2::uuid[]) AS writer`, resumeIDs, writers, name, by, removed)
+}
+
 func TestExport_HoldsReviewsOfBothSides(t *testing.T) {
 	h := newExportTestHarness(t)
 	now := h.service.now()
@@ -96,8 +104,12 @@ func TestExport_HoldsReviewsOfBothSides(t *testing.T) {
 	h.seedReview(t, mine.ID, expired.ID, "Expired visitor", now.Add(-sharedreview.MaxAge), []string{"Old words"})
 	h.exec(t, "INSERT INTO review_blocks (owner_id, blocked_id, blocked_name, created_at) VALUES ($1, $2, 'Blocked visitor', $3)", h.user.ID, expired.ID, now)
 
+	h.seedRemovals(t, []uuid.UUID{mine.ID}, []uuid.UUID{expired.ID}, "Removed visitor", "owner", now.Add(-time.Hour))
+	h.seedRemovals(t, []uuid.UUID{mine.ID}, []uuid.UUID{other.ID}, "Gone visitor", "writer", now.Add(-sharedreview.RemovalAge))
+	h.seedRemovals(t, []uuid.UUID{theirs.ID}, []uuid.UUID{h.user.ID}, "Me before", "writer", now.Add(-time.Hour))
+
 	bundle, raw := h.exportReviews(t)
-	if len(bundle.Data.Resumes) != 1 || len(bundle.Data.Resumes[0].Reviews) != 1 || len(bundle.Data.WrittenReviews) != 1 || len(bundle.Data.ReviewBlocks) != 1 {
+	if len(bundle.Data.Resumes) != 1 || len(bundle.Data.Resumes[0].RemovedReviews) != 1 || len(bundle.Data.RemovedReviews) != 1 || len(bundle.Data.Resumes[0].Reviews) != 1 || len(bundle.Data.WrittenReviews) != 1 || len(bundle.Data.ReviewBlocks) != 1 {
 		t.Fatalf("export = %s", raw)
 	}
 	exported := bundle.Data.Resumes[0]
@@ -112,7 +124,9 @@ func TestExport_HoldsReviewsOfBothSides(t *testing.T) {
 		"received": {exported.Reviews[0], map[string]any{"id": received.String(), "reviewerName": "Visitor"}, "comments createdAt expiresAt id reviewerName revision state updatedAt"},
 		"written": {bundle.Data.WrittenReviews[0], map[string]any{"id": written.String(), "reviewerName": "Me", "slug": "slug-seen", "open": false},
 			"commentCount comments createdAt expiresAt id open resolvedCount reviewerName revision slug updatedAt"},
-		"block": {bundle.Data.ReviewBlocks[0], map[string]any{"name": "Blocked visitor"}, "createdAt id name"},
+		"received removal": {exported.RemovedReviews[0], map[string]any{"reviewerName": "Removed visitor", "removedBy": "owner"}, "createdAt expiresAt id removedAt removedBy reviewerName"},
+		"written removal":  {bundle.Data.RemovedReviews[0], map[string]any{"reviewerName": "Me before", "removedBy": "writer"}, "createdAt expiresAt id removedAt removedBy reviewerName"},
+		"block":            {bundle.Data.ReviewBlocks[0], map[string]any{"name": "Blocked visitor"}, "createdAt id name"},
 	} {
 		keys := make([]string, 0, len(tc.got))
 		for key := range tc.got {
@@ -147,7 +161,7 @@ func TestExport_NoReviewsAreEmptyLists(t *testing.T) {
 	if bundle.Data.Resumes[0].ReviewsEnabled != nil || !strings.Contains(raw, `"reviewsEnabled":null`) {
 		t.Errorf("an unset choice = %s, want null", raw)
 	}
-	if bundle.Data.Resumes[0].Reviews == nil || bundle.Data.WrittenReviews == nil || bundle.Data.ReviewBlocks == nil {
+	if bundle.Data.Resumes[0].Reviews == nil || bundle.Data.Resumes[0].RemovedReviews == nil || bundle.Data.WrittenReviews == nil || bundle.Data.RemovedReviews == nil || bundle.Data.ReviewBlocks == nil {
 		t.Errorf("empty reviews are not lists in %s", raw)
 	}
 }
@@ -177,25 +191,29 @@ func TestExport_WorstCaseReviewsFitTheRoomTheCapGained(t *testing.T) {
 	defer h.exec(t, "DELETE FROM users WHERE id = ANY($1)", writers)
 	for i := range 3 {
 		mine := h.insertResume(t, fmt.Sprintf("Mine %d", i), false, nil)
+		h.seedRemovals(t, []uuid.UUID{mine.ID}, writers, name, "writer", now)
 		for _, writer := range writers[:sharedreview.MaxPerResume] {
 			h.seedReview(t, mine.ID, writer, name, now, bodies)
 		}
 	}
 	base := h.insertResumeFor(t, writers)
+	h.seedRemovals(t, base, []uuid.UUID{h.user.ID}, name, "writer", now)
 	for _, resumeID := range base {
 		h.seedReview(t, resumeID, h.user.ID, name, now, bodies)
 	}
 	h.exec(t, "INSERT INTO review_blocks (owner_id, blocked_id, blocked_name, created_at) SELECT $1, id, $3, $4 FROM unnest($2::uuid[]) AS id", h.user.ID, writers, name, now)
 
 	bundle, raw := h.exportReviews(t)
-	received := 0
+	received, removed := 0, len(bundle.Data.RemovedReviews)
 	for _, exported := range bundle.Data.Resumes {
 		received += len(exported.Reviews)
+		removed += len(exported.RemovedReviews)
 	}
-	if received != 150 || len(bundle.Data.WrittenReviews) != 50 || len(bundle.Data.ReviewBlocks) != 200 {
-		t.Fatalf("export holds %d received, %d written, %d blocks", received, len(bundle.Data.WrittenReviews), len(bundle.Data.ReviewBlocks))
+	if received != 150 || removed != 650 || len(bundle.Data.WrittenReviews) != 50 || len(bundle.Data.ReviewBlocks) != 200 {
+		t.Fatalf("export holds %d received, %d removed, %d written, %d blocks", received, removed, len(bundle.Data.WrittenReviews), len(bundle.Data.ReviewBlocks))
 	}
 	h.exec(t, "DELETE FROM resume_reviews WHERE reviewer_id = $1 OR resume_id IN (SELECT id FROM resumes WHERE user_id = $1)", h.user.ID)
+	h.exec(t, "DELETE FROM review_removals WHERE reviewer_id = $1 OR resume_id IN (SELECT id FROM resumes WHERE user_id = $1)", h.user.ID)
 	h.exec(t, "DELETE FROM review_blocks WHERE owner_id = $1", h.user.ID)
 	_, without := h.exportReviews(t)
 	if added := len(raw) - len(without); added > reviewExportHeadroom {
@@ -229,13 +247,14 @@ func (h *exportTestHarness) insertResumeFor(t *testing.T, writers []uuid.UUID) [
 func TestExportReviews_UseTheRouteShapes(t *testing.T) {
 	t.Parallel()
 	raw, err := json.Marshal(exportData{
-		Resumes:        []exportResume{{Reviews: sharedreviewapi.Map(nil, sharedreviewapi.ReceivedOf)}},
+		Resumes:        []exportResume{{Reviews: sharedreviewapi.Map(nil, sharedreviewapi.ReceivedOf), RemovedReviews: sharedreviewapi.Map(nil, sharedreviewapi.RemovedOf)}},
+		RemovedReviews: sharedreviewapi.Map(nil, sharedreviewapi.RemovedOf),
 		WrittenReviews: sharedreviewapi.Map(nil, sharedreviewapi.WrittenOf), ReviewBlocks: sharedreviewapi.Map(nil, sharedreviewapi.BlockOf),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`"reviews":[]`, `"writtenReviews":[]`, `"reviewBlocks":[]`} {
+	for _, want := range []string{`"reviews":[]`, `"writtenReviews":[]`, `"removedReviews":[]`, `"reviewBlocks":[]`} {
 		if !strings.Contains(string(raw), want) {
 			t.Errorf("empty export = %s, want %s", raw, want)
 		}

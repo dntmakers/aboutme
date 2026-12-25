@@ -169,7 +169,7 @@ func TestReviewLink_ValidatorTakesExactlyOneExactLink(t *testing.T) {
 	}
 }
 
-func TestPublicHTML_SameForEveryCookie(t *testing.T) {
+func TestPublicHTML_NeitherReadsNorForwardsACookie(t *testing.T) {
 	yes := true
 	page := withReviewBar(validHTMLIn("en", "Ada", "https://aboutme.example/ada", "1", ""), reviewBar("ada", "Feedback"))
 	var want string

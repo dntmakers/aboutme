@@ -92,10 +92,11 @@ func cleanText(text string) string {
 
 func textProblem(text string, limit int, multiline bool) string {
 	switch {
-	case text == "":
+	case strings.TrimFunc(text, func(r rune) bool { return unicode.IsSpace(r) || joinsGlyphs(r) || r == '\ufeff' || r == '\u2800' }) == "":
 		return CodeRequired
 	case strings.ContainsFunc(text, func(r rune) bool {
-		return r == '\n' && !multiline || r != '\n' && unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r)
+		return r == '\n' && !multiline || r != '\n' && !joinsGlyphs(r) && unicode.In(r, unicode.Cc, unicode.Cf, unicode.Zl, unicode.Zp,
+			unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector)
 	}):
 		return CodeInvalidCharacters
 	case holdsLink(text):
@@ -106,7 +107,15 @@ func textProblem(text string, limit int, multiline bool) string {
 	return ""
 }
 
+func joinsGlyphs(r rune) bool { return r == '\u200d' || r == '\ufe0e' || r == '\ufe0f' }
+
 func holdsLink(text string) bool {
-	folded := strings.ToLower(norm.NFKC.String(text))
+	visible := strings.Map(func(r rune) rune {
+		if joinsGlyphs(r) {
+			return -1
+		}
+		return r
+	}, text)
+	folded := strings.ToLower(norm.NFKC.String(visible))
 	return strings.Contains(folded, "://") || strings.Contains(folded, "www.")
 }

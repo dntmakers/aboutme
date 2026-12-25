@@ -60,7 +60,7 @@ func TestSharedReviewMigrationUpDownUpKeepsLiveResumesClosed(t *testing.T) {
 		}
 		var absent bool
 		if err = conn.QueryRow(ctx, `SELECT to_regclass('public.resume_reviews') IS NULL AND to_regclass('public.resume_review_comments') IS NULL
-			AND to_regclass('public.review_blocks') IS NULL AND NOT EXISTS (
+			AND to_regclass('public.review_blocks') IS NULL AND to_regclass('public.review_removals') IS NULL AND NOT EXISTS (
 				SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'resumes' AND column_name = 'reviews_enabled'
 			)`).Scan(&absent); err != nil || !absent {
 			t.Fatalf("down left review storage: %v", err)
@@ -97,6 +97,15 @@ func TestSharedReviewConstraints(t *testing.T) {
 	if _, err := tx.Exec(ctx, block(writer, "Ada")); err != nil {
 		t.Fatal(err)
 	}
+	removal := func(name, by, removed string) string {
+		return fmt.Sprintf(`INSERT INTO review_removals (id, resume_id, reviewer_id, reviewer_name, removed_by, created_at, removed_at)
+			VALUES (uuidv7(), '%s', '%s', %s, '%s', now(), %s)`, resumeID, writer, name, by, removed)
+	}
+	for _, by := range []string{"writer", "owner"} {
+		if _, err := tx.Exec(ctx, removal("'Ada'", by, "now()")); err != nil {
+			t.Fatal(err)
+		}
+	}
 	for _, tc := range []struct{ name, constraint, query string }{
 		{"a second review by one writer", "resume_reviews_resume_reviewer_key", strings.Replace(review("", "'Ada', 'slug', now(), now()"), owner.String(), writer.String(), 1)},
 		{"an empty name", "resume_reviews_name_check", review("", "'', 'slug', now(), now()")},
@@ -114,6 +123,9 @@ func TestSharedReviewConstraints(t *testing.T) {
 		{"a long section comment", "resume_review_comments_body_check", comment(", section_key, section_type", "1, repeat('a', 1001), 'work', 'work'")},
 		{"a long overall note", "resume_review_comments_body_check", comment("", "1, repeat('a', 2001)")},
 		{"two overall notes", "resume_review_comments_overall_idx", comment("", "1, 'a'")},
+		{"a removal without a name", "review_removals_name_check", removal("''", "writer", "now()")},
+		{"a removal by someone else", "review_removals_by_check", removal("'Ada'", "operator", "now()")},
+		{"a removal before the review", "review_removals_times_check", removal("'Ada'", "writer", "now() - interval '1 second'")},
 		{"a second block of one account", "review_blocks_pair_key", block(writer, "Ada")},
 		{"an owner blocking themselves", "review_blocks_pair_check", block(owner, "Ada")},
 		{"a block without a name", "review_blocks_name_check", block(createTestUser(ctx, t, tx), "")},
@@ -135,7 +147,7 @@ func TestSharedReviewConstraints(t *testing.T) {
 	}
 	var left int
 	if err := tx.QueryRow(ctx, `SELECT (SELECT count(*) FROM resume_reviews WHERE id = $1) + (SELECT count(*) FROM resume_review_comments WHERE review_id = $1)
-		+ (SELECT count(*) FROM review_blocks WHERE blocked_id = $2)`, reviewID, writer).Scan(&left); err != nil || left != 0 {
+		+ (SELECT count(*) FROM review_blocks WHERE blocked_id = $2) + (SELECT count(*) FROM review_removals WHERE reviewer_id = $2)`, reviewID, writer).Scan(&left); err != nil || left != 0 {
 		t.Fatalf("deleting the writer left %d rows: %v", left, err)
 	}
 }

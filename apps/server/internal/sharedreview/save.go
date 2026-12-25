@@ -49,7 +49,7 @@ func (s *Service) saveTx(ctx context.Context, q *store.Queries, in save) (Writte
 		return Written{}, err
 	}
 	if found && sameContent(stored, in.draft) {
-		return stored, nil
+		return followRename(ctx, q, stored, in.slug)
 	}
 	if in.match.Create == found || !in.match.Create && in.match.Revision != stored.Revision {
 		return Written{}, ErrChanged
@@ -125,7 +125,7 @@ func lockStored(ctx context.Context, q *store.Queries, resumeID uuid.UUID, in sa
 		return Written{}, false, fmt.Errorf("sharedreview: lock review: %w", err)
 	}
 	if !row.UpdatedAt.After(StandingAfter(in.now)) {
-		if _, deleteErr := q.DeleteReview(ctx, row.ID); deleteErr != nil {
+		if _, deleteErr := q.DeleteReviews(ctx, []uuid.UUID{row.ID}); deleteErr != nil {
 			return Written{}, false, fmt.Errorf("sharedreview: delete expired review: %w", deleteErr)
 		}
 		return Written{}, false, nil
@@ -135,6 +135,17 @@ func lockStored(ctx context.Context, q *store.Queries, resumeID uuid.UUID, in sa
 		return Written{}, false, err
 	}
 	return Written{Review: reviews[0], Slug: row.SlugSeen, Open: row.SlugSeen == in.slug}, true, nil
+}
+
+func followRename(ctx context.Context, q *store.Queries, stored Written, slug string) (Written, error) {
+	if stored.Slug == slug {
+		return stored, nil
+	}
+	if err := q.SetReviewSlug(ctx, store.SetReviewSlugParams{ID: stored.ID, SlugSeen: slug}); err != nil {
+		return Written{}, fmt.Errorf("sharedreview: follow renamed resume: %w", err)
+	}
+	stored.Slug, stored.Open = slug, true
+	return stored, nil
 }
 
 func sameContent(stored Written, draft Draft) bool {

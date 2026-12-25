@@ -26,16 +26,13 @@ func (s *Service) writerOf(ctx context.Context, owner, resumeID, reviewID uuid.U
 	if err := requireOwner(ctx, s.q, owner, resumeID); err != nil {
 		return uuid.Nil, err
 	}
-	writer, err := s.q.GetReceivedReviewWriter(ctx, store.GetReceivedReviewWriterParams{
-		ID: reviewID, ResumeID: resumeID, OwnerID: owner, StandingAfter: StandingAfter(s.instant()),
-	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return uuid.Nil, ErrNotFound
+	now := s.instant()
+	writer, err := receivedWriter(ctx, s.q, owner, resumeID, reviewID, now)
+	if !errors.Is(err, ErrNotFound) {
+		return writer, err
 	}
-	if err != nil {
-		return uuid.Nil, fmt.Errorf("sharedreview: read review writer: %w", err)
-	}
-	return writer, nil
+	removed, err := receivedRemoval(ctx, s.q, owner, resumeID, reviewID, now)
+	return removed.ReviewerID, err
 }
 
 func (s *Service) blockTx(ctx context.Context, q *store.Queries, owner, resumeID, reviewID, writer uuid.UUID) error {
@@ -46,35 +43,62 @@ func (s *Service) blockTx(ctx context.Context, q *store.Queries, owner, resumeID
 	if len(users) != 2 {
 		return ErrNotFound
 	}
+	if _, lockErr := q.LockReviewResumesOfOwner(ctx, owner); lockErr != nil {
+		return fmt.Errorf("sharedreview: lock blocked resumes: %w", lockErr)
+	}
 	rows, err := q.LockReviewsByWriterForOwner(ctx, store.LockReviewsByWriterForOwnerParams{OwnerID: owner, ReviewerID: writer})
 	if err != nil {
 		return fmt.Errorf("sharedreview: lock blocked reviews: %w", err)
 	}
+	now := s.instant()
 	name := ""
-	ids := make([]uuid.UUID, len(rows))
-	for i, row := range rows {
-		ids[i] = row.ID
+	var standing, expired []uuid.UUID
+	for _, row := range rows {
+		if !row.UpdatedAt.After(StandingAfter(now)) {
+			expired = append(expired, row.ID)
+			continue
+		}
+		standing = append(standing, row.ID)
 		if row.ID == reviewID && row.ResumeID == resumeID {
 			name = row.ReviewerName
 		}
 	}
 	if name == "" {
-		return ErrNotFound
+		removed, removedErr := receivedRemoval(ctx, q, owner, resumeID, reviewID, now)
+		if removedErr != nil {
+			return removedErr
+		}
+		name = removed.ReviewerName
 	}
-	count, err := q.CountReviewBlocks(ctx, owner)
+	if err := addBlock(ctx, q, store.InsertReviewBlockParams{OwnerID: owner, BlockedID: writer, BlockedName: name, CreatedAt: now}); err != nil {
+		return err
+	}
+	if _, err := removeReviews(ctx, q, standing, RemovedByOwner, now); err != nil {
+		return err
+	}
+	if _, err := q.DeleteReviews(ctx, expired); err != nil {
+		return fmt.Errorf("sharedreview: delete expired reviews: %w", err)
+	}
+	return nil
+}
+
+func addBlock(ctx context.Context, q *store.Queries, block store.InsertReviewBlockParams) error {
+	blocked, err := q.HasReviewBlock(ctx, store.HasReviewBlockParams{OwnerID: block.OwnerID, BlockedID: block.BlockedID})
+	if err != nil {
+		return fmt.Errorf("sharedreview: read block: %w", err)
+	}
+	if blocked {
+		return nil
+	}
+	count, err := q.CountReviewBlocks(ctx, block.OwnerID)
 	if err != nil {
 		return fmt.Errorf("sharedreview: count blocks: %w", err)
 	}
 	if count >= MaxBlocks {
 		return ErrBlockLimit
 	}
-	if err := q.InsertReviewBlock(ctx, store.InsertReviewBlockParams{
-		OwnerID: owner, BlockedID: writer, BlockedName: name, CreatedAt: s.instant(),
-	}); err != nil {
+	if err := q.InsertReviewBlock(ctx, block); err != nil {
 		return fmt.Errorf("sharedreview: create block: %w", err)
-	}
-	if _, err := q.DeleteReviews(ctx, ids); err != nil {
-		return fmt.Errorf("sharedreview: delete blocked reviews: %w", err)
 	}
 	return nil
 }

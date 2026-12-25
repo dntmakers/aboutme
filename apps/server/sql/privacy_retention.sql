@@ -278,3 +278,20 @@ SELECT count(*)::bigint AS backlog,
        COALESCE(floor(extract(epoch FROM greatest(sqlc.arg(cutoff)::timestamptz - min(updated_at), interval '0 seconds'))), 0)::bigint AS oldest_age_seconds
 FROM resume_reviews
 WHERE updated_at < sqlc.arg(cutoff)::timestamptz;
+
+-- name: DeleteReviewRemovalsPage :execrows
+WITH candidates AS MATERIALIZED (
+    SELECT id FROM review_removals
+    WHERE removed_at < sqlc.arg(cutoff)::timestamptz
+    ORDER BY removed_at, id
+    LIMIT LEAST(sqlc.arg(limit_rows)::int, 1000)
+    FOR UPDATE SKIP LOCKED
+)
+DELETE FROM review_removals AS removal USING candidates
+WHERE removal.id = candidates.id;
+
+-- name: GetReviewRemovalsBacklog :one
+SELECT count(*)::bigint AS backlog,
+       COALESCE(floor(extract(epoch FROM greatest(sqlc.arg(cutoff)::timestamptz - min(removed_at), interval '0 seconds'))), 0)::bigint AS oldest_age_seconds
+FROM review_removals
+WHERE removed_at < sqlc.arg(cutoff)::timestamptz;

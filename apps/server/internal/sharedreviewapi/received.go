@@ -30,11 +30,11 @@ func (s *Service) listReceived(w http.ResponseWriter, r *http.Request, session s
 	if err = requireNoBody(r); err != nil {
 		return err
 	}
-	reviews, err := s.reviews.ListReceived(r.Context(), session.UserID, resumeID)
+	received, err := s.reviews.ListReceived(r.Context(), session.UserID, resumeID)
 	if err != nil {
 		return err
 	}
-	api.WriteData(w, http.StatusOK, Map(reviews, ReceivedOf))
+	api.WriteData(w, http.StatusOK, receivedListJSON{Reviews: Map(received.Reviews, ReceivedOf), Removed: Map(received.Removed, RemovedOf)})
 	return nil
 }
 

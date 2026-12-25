@@ -12,6 +12,8 @@ import (
 
 const (
 	MaxAge             = 180 * 24 * time.Hour
+	SweepAge           = 178 * 24 * time.Hour
+	RemovalAge         = 7 * 24 * time.Hour
 	MaxPerResume       = 50
 	MaxPerWriter       = 50
 	MaxNewPerDay       = 10
@@ -28,6 +30,8 @@ const (
 )
 
 func StandingAfter(now time.Time) time.Time { return now.Add(-MaxAge) }
+
+func RemovedAfter(now time.Time) time.Time { return now.Add(-RemovalAge) }
 
 func resumeFull(ctx context.Context, q *store.Queries, resumeID uuid.UUID, now time.Time) (bool, error) {
 	count, err := q.CountReviewsOfResume(ctx, store.CountReviewsOfResumeParams{ResumeID: resumeID, StandingAfter: StandingAfter(now)})
@@ -46,7 +50,7 @@ func admitNewReview(ctx context.Context, q *store.Queries, resumeID, writer uuid
 		return ErrUnavailable
 	}
 	counts, err := q.CountReviewsByWriter(ctx, store.CountReviewsByWriterParams{
-		ReviewerID: writer, StandingAfter: StandingAfter(now), CreatedAfter: now.Add(-newReviewWindow),
+		ReviewerID: writer, StandingAfter: StandingAfter(now), RemovedAfter: RemovedAfter(now), CreatedAfter: now.Add(-newReviewWindow),
 	})
 	if err != nil {
 		return fmt.Errorf("sharedreview: count written reviews: %w", err)

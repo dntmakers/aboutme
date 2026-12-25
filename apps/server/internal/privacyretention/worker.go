@@ -24,7 +24,6 @@ const (
 	sessionRedactionLead       = 48 * time.Hour
 	sessionRetention           = 7 * 24 * time.Hour
 	checkpointSweepAge         = 28 * 24 * time.Hour
-	reviewSweepAge             = 178 * 24 * time.Hour
 )
 
 var (
@@ -76,6 +75,9 @@ type Result struct {
 	ResumeReviewsDeleted                      int64 `json:"resumeReviewsDeleted"`
 	ResumeReviewsBacklog                      int64 `json:"resumeReviewsBacklog"`
 	ResumeReviewsOldestSeconds                int64 `json:"resumeReviewsOldestSeconds"`
+	ReviewRemovalsDeleted                     int64 `json:"reviewRemovalsDeleted"`
+	ReviewRemovalsBacklog                     int64 `json:"reviewRemovalsBacklog"`
+	ReviewRemovalsOldestSeconds               int64 `json:"reviewRemovalsOldestSeconds"`
 
 	OAuthTransactionsDeleted       int64 `json:"oauthTransactionsDeleted"`
 	OAuthAuthorizationCodesDeleted int64 `json:"oauthAuthorizationCodesDeleted"`
@@ -145,6 +147,9 @@ func (w *Worker) logResult(ctx context.Context, command string, result Result) {
 		"resume_reviews_deleted", result.ResumeReviewsDeleted,
 		"resume_reviews_backlog", result.ResumeReviewsBacklog,
 		"resume_reviews_oldest_seconds", result.ResumeReviewsOldestSeconds,
+		"review_removals_deleted", result.ReviewRemovalsDeleted,
+		"review_removals_backlog", result.ReviewRemovalsBacklog,
+		"review_removals_oldest_seconds", result.ReviewRemovalsOldestSeconds,
 		"slug_tombstones_deleted", result.SlugTombstonesDeleted,
 		"slug_tombstones_backlog", result.SlugTombstonesBacklog,
 		"slug_tombstones_oldest_seconds", result.SlugTombstonesOldestSeconds,

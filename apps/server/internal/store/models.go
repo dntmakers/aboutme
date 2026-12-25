@@ -406,6 +406,16 @@ type ReviewBlock struct {
 	CreatedAt   time.Time
 }
 
+type ReviewRemoval struct {
+	ID           uuid.UUID
+	ResumeID     uuid.UUID
+	ReviewerID   uuid.UUID
+	ReviewerName string
+	RemovedBy    string
+	CreatedAt    time.Time
+	RemovedAt    time.Time
+}
+
 type SecondFactorPolicy struct {
 	UserID             uuid.UUID
 	WebauthnUserHandle []byte

@@ -130,6 +130,7 @@ type exportData struct {
 	Resumes          []exportResume                `json:"resumes"`
 	Projects         []exportProject               `json:"projects"`
 	WrittenReviews   []sharedreviewapi.WrittenJSON `json:"writtenReviews"`
+	RemovedReviews   []sharedreviewapi.RemovedJSON `json:"removedReviews"`
 	ReviewBlocks     []sharedreviewapi.BlockJSON   `json:"reviewBlocks"`
 	GitHubConnection *exportGitHubConnection       `json:"githubConnection,omitempty"`
 }
@@ -184,6 +185,7 @@ type exportResume struct {
 	Photo           *exportPhoto                   `json:"photo"`
 	Checkpoints     []resume.CheckpointDetail      `json:"checkpoints"`
 	Reviews         []sharedreviewapi.ReceivedJSON `json:"reviews"`
+	RemovedReviews  []sharedreviewapi.RemovedJSON  `json:"removedReviews"`
 }
 
 type exportShowcase struct {
@@ -268,6 +270,7 @@ func (s *Service) exportAttachment(ctx context.Context, userID uuid.UUID) ([]byt
 		resumes[i] = exportResume{
 			Checkpoints:     checkpoints,
 			Reviews:         reviews.received[row.ID],
+			RemovedReviews:  reviews.receivedRemoved[row.ID],
 			ID:              row.ID,
 			Title:           row.Title,
 			Slug:            row.Slug,
@@ -311,6 +314,7 @@ func (s *Service) exportAttachment(ctx context.Context, userID uuid.UUID) ([]byt
 		Resumes:          resumes,
 		Projects:         projects,
 		WrittenReviews:   reviews.written,
+		RemovedReviews:   reviews.writtenRemoved,
 		ReviewBlocks:     reviews.blocks,
 		GitHubConnection: connection,
 	})

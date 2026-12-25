@@ -25,16 +25,23 @@ func (q *Queries) CountReviewBlocks(ctx context.Context, ownerID uuid.UUID) (int
 
 const countReviewsByWriter = `-- name: CountReviewsByWriter :one
 SELECT count(*)::bigint AS standing,
-       (count(*) FILTER (WHERE created_at > $1::timestamptz))::bigint AS recent
-FROM resume_reviews
-WHERE reviewer_id = $2::uuid
-  AND updated_at > $3::timestamptz
+       (count(*) FILTER (WHERE written.created_at > $1::timestamptz))::bigint AS recent
+FROM (
+    SELECT review.created_at FROM resume_reviews AS review
+    WHERE review.reviewer_id = $2::uuid
+      AND review.updated_at > $3::timestamptz
+    UNION ALL
+    SELECT removal.created_at FROM review_removals AS removal
+    WHERE removal.reviewer_id = $2::uuid
+      AND removal.removed_at > $4::timestamptz
+) AS written
 `
 
 type CountReviewsByWriterParams struct {
 	CreatedAfter  time.Time
 	ReviewerID    uuid.UUID
 	StandingAfter time.Time
+	RemovedAfter  time.Time
 }
 
 type CountReviewsByWriterRow struct {
@@ -43,7 +50,12 @@ type CountReviewsByWriterRow struct {
 }
 
 func (q *Queries) CountReviewsByWriter(ctx context.Context, arg CountReviewsByWriterParams) (CountReviewsByWriterRow, error) {
-	row := q.db.QueryRow(ctx, countReviewsByWriter, arg.CreatedAfter, arg.ReviewerID, arg.StandingAfter)
+	row := q.db.QueryRow(ctx, countReviewsByWriter,
+		arg.CreatedAfter,
+		arg.ReviewerID,
+		arg.StandingAfter,
+		arg.RemovedAfter,
+	)
 	var i CountReviewsByWriterRow
 	err := row.Scan(&i.Standing, &i.Recent)
 	return i, err
@@ -65,18 +77,6 @@ func (q *Queries) CountReviewsOfResume(ctx context.Context, arg CountReviewsOfRe
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
-}
-
-const deleteReview = `-- name: DeleteReview :execrows
-DELETE FROM resume_reviews WHERE id = $1::uuid
-`
-
-func (q *Queries) DeleteReview(ctx context.Context, id uuid.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteReview, id)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
 }
 
 const deleteReviewBlock = `-- name: DeleteReviewBlock :execrows
@@ -118,25 +118,41 @@ func (q *Queries) DeleteReviews(ctx context.Context, ids []uuid.UUID) (int64, er
 	return result.RowsAffected(), nil
 }
 
-const deleteWrittenReview = `-- name: DeleteWrittenReview :execrows
-DELETE FROM resume_reviews
-WHERE id = $1::uuid
-  AND reviewer_id = $2::uuid
-  AND updated_at > $3::timestamptz
+const getReceivedRemoval = `-- name: GetReceivedRemoval :one
+SELECT removal.id, removal.resume_id, removal.reviewer_id, removal.reviewer_name, removal.removed_by, removal.created_at, removal.removed_at
+FROM review_removals AS removal
+JOIN resumes AS resume ON resume.id = removal.resume_id
+WHERE removal.id = $1::uuid
+  AND resume.id = $2::uuid
+  AND resume.user_id = $3::uuid
+  AND removal.removed_at > $4::timestamptz
 `
 
-type DeleteWrittenReviewParams struct {
-	ID            uuid.UUID
-	ReviewerID    uuid.UUID
-	StandingAfter time.Time
+type GetReceivedRemovalParams struct {
+	ID           uuid.UUID
+	ResumeID     uuid.UUID
+	OwnerID      uuid.UUID
+	RemovedAfter time.Time
 }
 
-func (q *Queries) DeleteWrittenReview(ctx context.Context, arg DeleteWrittenReviewParams) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteWrittenReview, arg.ID, arg.ReviewerID, arg.StandingAfter)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+func (q *Queries) GetReceivedRemoval(ctx context.Context, arg GetReceivedRemovalParams) (ReviewRemoval, error) {
+	row := q.db.QueryRow(ctx, getReceivedRemoval,
+		arg.ID,
+		arg.ResumeID,
+		arg.OwnerID,
+		arg.RemovedAfter,
+	)
+	var i ReviewRemoval
+	err := row.Scan(
+		&i.ID,
+		&i.ResumeID,
+		&i.ReviewerID,
+		&i.ReviewerName,
+		&i.RemovedBy,
+		&i.CreatedAt,
+		&i.RemovedAt,
+	)
+	return i, err
 }
 
 const getReceivedReviewWriter = `-- name: GetReceivedReviewWriter :one
@@ -186,6 +202,26 @@ func (q *Queries) GetReviewTargetResume(ctx context.Context, slug string) (GetRe
 	var i GetReviewTargetResumeRow
 	err := row.Scan(&i.ID, &i.UserID, &i.ReviewsOpen)
 	return i, err
+}
+
+const getWrittenReviewResume = `-- name: GetWrittenReviewResume :one
+SELECT resume_id FROM resume_reviews
+WHERE id = $1::uuid
+  AND reviewer_id = $2::uuid
+  AND updated_at > $3::timestamptz
+`
+
+type GetWrittenReviewResumeParams struct {
+	ID            uuid.UUID
+	ReviewerID    uuid.UUID
+	StandingAfter time.Time
+}
+
+func (q *Queries) GetWrittenReviewResume(ctx context.Context, arg GetWrittenReviewResumeParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, getWrittenReviewResume, arg.ID, arg.ReviewerID, arg.StandingAfter)
+	var resume_id uuid.UUID
+	err := row.Scan(&resume_id)
+	return resume_id, err
 }
 
 const hasReviewBlock = `-- name: HasReviewBlock :one
@@ -313,6 +349,61 @@ func (q *Queries) InsertReviewComment(ctx context.Context, arg InsertReviewComme
 		&i.Resolved,
 	)
 	return i, err
+}
+
+const listReceivedRemovals = `-- name: ListReceivedRemovals :many
+SELECT removal.id, removal.resume_id, removal.reviewer_id, removal.reviewer_name, removal.removed_by, removal.created_at, removal.removed_at
+FROM review_removals AS removal
+JOIN resumes AS resume ON resume.id = removal.resume_id
+WHERE resume.id = $1::uuid
+  AND resume.user_id = $2::uuid
+  AND removal.removed_at > $3::timestamptz
+  AND ($4::boolean OR NOT EXISTS (
+      SELECT 1 FROM review_blocks AS block
+      WHERE block.owner_id = resume.user_id AND block.blocked_id = removal.reviewer_id
+  ))
+ORDER BY removal.removed_at DESC, removal.id DESC
+LIMIT 200
+`
+
+type ListReceivedRemovalsParams struct {
+	ResumeID       uuid.UUID
+	OwnerID        uuid.UUID
+	RemovedAfter   time.Time
+	IncludeBlocked bool
+}
+
+func (q *Queries) ListReceivedRemovals(ctx context.Context, arg ListReceivedRemovalsParams) ([]ReviewRemoval, error) {
+	rows, err := q.db.Query(ctx, listReceivedRemovals,
+		arg.ResumeID,
+		arg.OwnerID,
+		arg.RemovedAfter,
+		arg.IncludeBlocked,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ReviewRemoval
+	for rows.Next() {
+		var i ReviewRemoval
+		if err := rows.Scan(
+			&i.ID,
+			&i.ResumeID,
+			&i.ReviewerID,
+			&i.ReviewerName,
+			&i.RemovedBy,
+			&i.CreatedAt,
+			&i.RemovedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listReceivedReviews = `-- name: ListReceivedReviews :many
@@ -464,6 +555,47 @@ func (q *Queries) ListReviewCounts(ctx context.Context, arg ListReviewCountsPara
 	for rows.Next() {
 		var i ListReviewCountsRow
 		if err := rows.Scan(&i.ResumeID, &i.Total, &i.Unseen); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listWrittenRemovals = `-- name: ListWrittenRemovals :many
+SELECT id, resume_id, reviewer_id, reviewer_name, removed_by, created_at, removed_at FROM review_removals
+WHERE reviewer_id = $1::uuid
+  AND removed_at > $2::timestamptz
+ORDER BY removed_at DESC, id DESC
+LIMIT 50
+`
+
+type ListWrittenRemovalsParams struct {
+	ReviewerID   uuid.UUID
+	RemovedAfter time.Time
+}
+
+func (q *Queries) ListWrittenRemovals(ctx context.Context, arg ListWrittenRemovalsParams) ([]ReviewRemoval, error) {
+	rows, err := q.db.Query(ctx, listWrittenRemovals, arg.ReviewerID, arg.RemovedAfter)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ReviewRemoval
+	for rows.Next() {
+		var i ReviewRemoval
+		if err := rows.Scan(
+			&i.ID,
+			&i.ResumeID,
+			&i.ReviewerID,
+			&i.ReviewerName,
+			&i.RemovedBy,
+			&i.CreatedAt,
+			&i.RemovedAt,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -634,6 +766,57 @@ func (q *Queries) LockReviewByWriter(ctx context.Context, arg LockReviewByWriter
 	return i, err
 }
 
+const lockReviewRemovalsOfResume = `-- name: LockReviewRemovalsOfResume :many
+SELECT id FROM review_removals
+WHERE resume_id = $1::uuid
+ORDER BY id
+FOR UPDATE
+`
+
+func (q *Queries) LockReviewRemovalsOfResume(ctx context.Context, resumeID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, lockReviewRemovalsOfResume, resumeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockReviewResume = `-- name: LockReviewResume :many
+SELECT id FROM resumes WHERE id = $1::uuid FOR KEY SHARE
+`
+
+func (q *Queries) LockReviewResume(ctx context.Context, id uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, lockReviewResume, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockReviewResumeBySlug = `-- name: LockReviewResumeBySlug :one
 SELECT id, user_id, title, slug, live, download_enabled, seo_geo_enabled, schema_version, revision, lng, personal_details, content, customization, created_at, updated_at, public_title, favicon_emoji, sign_in_to_view, view_pass_epoch, session_actor, session_started_at, session_last_write_at, reviews_enabled FROM resumes
 WHERE slug = $1::text
@@ -669,6 +852,30 @@ func (q *Queries) LockReviewResumeBySlug(ctx context.Context, slug string) (Resu
 		&i.ReviewsEnabled,
 	)
 	return i, err
+}
+
+const lockReviewResumesOfOwner = `-- name: LockReviewResumesOfOwner :many
+SELECT id FROM resumes WHERE user_id = $1::uuid ORDER BY id FOR KEY SHARE
+`
+
+func (q *Queries) LockReviewResumesOfOwner(ctx context.Context, ownerID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, lockReviewResumesOfOwner, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const lockReviewUsers = `-- name: LockReviewUsers :many
@@ -805,6 +1012,32 @@ func (q *Queries) OwnsReviewedResume(ctx context.Context, arg OwnsReviewedResume
 	return exists, err
 }
 
+const removeReviews = `-- name: RemoveReviews :execrows
+WITH removed AS (
+    DELETE FROM resume_reviews
+    WHERE id = ANY($3::uuid[])
+    RETURNING id, resume_id, reviewer_id, reviewer_name, created_at
+)
+INSERT INTO review_removals (id, resume_id, reviewer_id, reviewer_name, removed_by, created_at, removed_at)
+SELECT removed.id, removed.resume_id, removed.reviewer_id, removed.reviewer_name, $1::text,
+       removed.created_at, greatest(removed.created_at, $2::timestamptz)
+FROM removed
+`
+
+type RemoveReviewsParams struct {
+	RemovedBy string
+	RemovedAt time.Time
+	Ids       []uuid.UUID
+}
+
+func (q *Queries) RemoveReviews(ctx context.Context, arg RemoveReviewsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, removeReviews, arg.RemovedBy, arg.RemovedAt, arg.Ids)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const setReviewCommentResolved = `-- name: SetReviewCommentResolved :execrows
 UPDATE resume_review_comments
 SET resolved = $1::boolean
@@ -823,6 +1056,20 @@ func (q *Queries) SetReviewCommentResolved(ctx context.Context, arg SetReviewCom
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const setReviewSlug = `-- name: SetReviewSlug :exec
+UPDATE resume_reviews SET slug_seen = $1::text WHERE id = $2::uuid
+`
+
+type SetReviewSlugParams struct {
+	SlugSeen string
+	ID       uuid.UUID
+}
+
+func (q *Queries) SetReviewSlug(ctx context.Context, arg SetReviewSlugParams) error {
+	_, err := q.db.Exec(ctx, setReviewSlug, arg.SlugSeen, arg.ID)
+	return err
 }
 
 const updateReview = `-- name: UpdateReview :one

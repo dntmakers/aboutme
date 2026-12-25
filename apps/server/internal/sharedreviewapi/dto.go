@@ -51,6 +51,20 @@ type ReceivedJSON struct {
 	Comments     []CommentJSON      `json:"comments"`
 }
 
+type RemovedJSON struct {
+	ID           uuid.UUID              `json:"id"`
+	ReviewerName string                 `json:"reviewerName"`
+	RemovedBy    sharedreview.RemovedBy `json:"removedBy"`
+	CreatedAt    time.Time              `json:"createdAt"`
+	RemovedAt    time.Time              `json:"removedAt"`
+	ExpiresAt    time.Time              `json:"expiresAt"`
+}
+
+type receivedListJSON struct {
+	Reviews []ReceivedJSON `json:"reviews"`
+	Removed []RemovedJSON  `json:"removed"`
+}
+
 type BlockJSON struct {
 	ID        uuid.UUID `json:"id"`
 	Name      string    `json:"name"`
@@ -102,6 +116,13 @@ func ReceivedOf(review sharedreview.Review) ReceivedJSON {
 	return ReceivedJSON{
 		ID: review.ID, ReviewerName: review.ReviewerName, State: review.State, Revision: strconv.FormatInt(review.Revision, 10),
 		CreatedAt: review.CreatedAt, UpdatedAt: review.UpdatedAt, ExpiresAt: review.ExpiresAt(), Comments: commentsOf(review.Comments),
+	}
+}
+
+func RemovedOf(removal sharedreview.Removal) RemovedJSON {
+	return RemovedJSON{
+		ID: removal.ID, ReviewerName: removal.ReviewerName, RemovedBy: removal.By,
+		CreatedAt: removal.CreatedAt, RemovedAt: removal.RemovedAt, ExpiresAt: removal.ExpiresAt(),
 	}
 }
 

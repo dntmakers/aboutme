@@ -23,18 +23,26 @@ func (s *Service) Counts(ctx context.Context, owner uuid.UUID) ([]Count, error) 
 	return counts, nil
 }
 
-func (s *Service) ListReceived(ctx context.Context, owner, resumeID uuid.UUID) ([]Review, error) {
-	var reviews []Review
+func (s *Service) ListReceived(ctx context.Context, owner, resumeID uuid.UUID) (Received, error) {
+	var received Received
 	err := pgx.BeginTxFunc(ctx, s.pool, snapshot(), func(tx pgx.Tx) error {
-		q := s.q.WithTx(tx)
+		q, now := s.q.WithTx(tx), s.instant()
 		if err := requireOwner(ctx, q, owner, resumeID); err != nil {
 			return err
 		}
 		var err error
-		reviews, err = ReceivedTx(ctx, q, owner, resumeID, s.instant())
+		if received.Reviews, err = ReceivedTx(ctx, q, owner, resumeID, now); err != nil {
+			return err
+		}
+		received.Removed, err = receivedRemovals(ctx, q, store.ListReceivedRemovalsParams{
+			ResumeID: resumeID, OwnerID: owner, RemovedAfter: RemovedAfter(now),
+		})
 		return err
 	})
-	return reviews, err
+	if err != nil {
+		return Received{}, err
+	}
+	return received, nil
 }
 
 func ReceivedTx(ctx context.Context, q *store.Queries, owner, resumeID uuid.UUID, now time.Time) ([]Review, error) {
@@ -63,15 +71,15 @@ func (s *Service) MarkSeen(ctx context.Context, owner, resumeID uuid.UUID, shown
 }
 
 func (s *Service) DeleteReceived(ctx context.Context, owner, resumeID, reviewID uuid.UUID) error {
-	return s.onReceived(ctx, owner, resumeID, []uuid.UUID{reviewID}, func(q *store.Queries, rows []store.ResumeReview) error {
-		if len(rows) == 0 {
-			return ErrNotFound
-		}
-		if _, err := q.DeleteReview(ctx, reviewID); err != nil {
-			return fmt.Errorf("sharedreview: delete received review: %w", err)
-		}
-		return nil
-	})
+	if err := requireOwner(ctx, s.q, owner, resumeID); err != nil {
+		return err
+	}
+	now := s.instant()
+	writer, err := receivedWriter(ctx, s.q, owner, resumeID, reviewID, now)
+	if err != nil {
+		return err
+	}
+	return s.remove(ctx, removal{writer: writer, resumeID: resumeID, reviewID: reviewID, by: RemovedByOwner, now: now})
 }
 
 func (s *Service) SetResolved(ctx context.Context, owner, resumeID, reviewID, commentID uuid.UUID, resolved bool, revision int64) (Review, error) {

@@ -162,6 +162,11 @@ func TestPublicViews_SameForEveryVisitorAndAnyNumberOfReviews(t *testing.T) {
 		}
 	}
 	requireSameViews(t, "fifty reviews", views.serve(t, nil), want)
+	if _, err = pool.Exec(t.Context(), `INSERT INTO review_removals (id, resume_id, reviewer_id, reviewer_name, removed_by, created_at, removed_at)
+		VALUES (uuidv7(), $1, $2, 'Typed name', 'writer', now(), now())`, resumeID, writer); err != nil {
+		t.Fatal(err)
+	}
+	requireSameViews(t, "a removed review", views.serve(t, nil), want)
 
 	blocked := insertReviewUser(t.Context(), t, pool)
 	if _, err = pool.Exec(t.Context(), `INSERT INTO review_blocks (owner_id, blocked_id, blocked_name, created_at) VALUES ($1, $2, 'Blocked', now())`, owner, blocked); err != nil {

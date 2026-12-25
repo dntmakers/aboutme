@@ -117,6 +117,27 @@ func (q *Queries) GetOperatorReview(ctx context.Context, arg GetOperatorReviewPa
 	return i, err
 }
 
+const getOperatorReviewWriter = `-- name: GetOperatorReviewWriter :one
+SELECT reviewer_id FROM resume_reviews AS review
+WHERE review.id = $1::uuid AND review.updated_at > $2::timestamptz
+UNION ALL
+SELECT removal.reviewer_id FROM review_removals AS removal
+WHERE removal.id = $1::uuid AND removal.removed_at > $3::timestamptz
+`
+
+type GetOperatorReviewWriterParams struct {
+	ID            uuid.UUID
+	StandingAfter time.Time
+	RemovedAfter  time.Time
+}
+
+func (q *Queries) GetOperatorReviewWriter(ctx context.Context, arg GetOperatorReviewWriterParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, getOperatorReviewWriter, arg.ID, arg.StandingAfter, arg.RemovedAfter)
+	var reviewer_id uuid.UUID
+	err := row.Scan(&reviewer_id)
+	return reviewer_id, err
+}
+
 const getResumeOwnerBySlug = `-- name: GetResumeOwnerBySlug :one
 SELECT id, user_id FROM resumes WHERE slug = $1::text
 `
@@ -197,6 +218,34 @@ ORDER BY id
 
 func (q *Queries) ListAccountDeletionReviewBlocks(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, listAccountDeletionReviewBlocks, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockAccountDeletionReviewRemovals = `-- name: LockAccountDeletionReviewRemovals :many
+SELECT id FROM review_removals
+WHERE reviewer_id = $1::uuid
+   OR resume_id IN (SELECT id FROM resumes WHERE user_id = $1::uuid)
+ORDER BY id
+FOR UPDATE
+`
+
+func (q *Queries) LockAccountDeletionReviewRemovals(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, lockAccountDeletionReviewRemovals, userID)
 	if err != nil {
 		return nil, err
 	}

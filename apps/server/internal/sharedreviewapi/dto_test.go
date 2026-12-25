@@ -68,13 +68,15 @@ func TestDTO_ExactKeySets(t *testing.T) {
 		{"written", keysOf(t, decoded(t, WrittenOf(written))), "commentCount comments createdAt expiresAt id open resolvedCount reviewerName revision slug updatedAt"},
 		{"written summary", keysOf(t, decoded(t, writtenSummaryOf(written))), "commentCount createdAt expiresAt id open resolvedCount revision slug updatedAt"},
 		{"block", keysOf(t, decoded(t, BlockOf(sharedreview.Block{}))), "createdAt id name"},
+		{"received list", keysOf(t, decoded(t, receivedListJSON{})), "removed reviews"},
+		{"removed", keysOf(t, decoded(t, RemovedOf(sharedreview.Removal{}))), "createdAt expiresAt id removedAt removedBy reviewerName"},
 		{"count", keysOf(t, decoded(t, countJSON{})), "resumeId total unseen"},
 	} {
 		if got := strings.Join(tc.got, " "); got != tc.want {
 			t.Errorf("%s keys = %s, want %s", tc.name, got, tc.want)
 		}
 	}
-	if received["revision"] != "2" || received["state"] != "edited" || received["expiresAt"] != "1970-06-30T00:01:00Z" {
+	if received["revision"] != "2" || received["state"] != "edited" || received["expiresAt"] != "1970-06-28T00:01:00Z" {
 		t.Errorf("received = %v", received)
 	}
 	if summary := writtenSummaryOf(written); summary.CommentCount != 2 || summary.ResolvedCount != 1 {
@@ -103,5 +105,50 @@ func TestDTO_TheOwnerLearnsOnlyTheTypedName(t *testing.T) {
 	}
 	if got := f.do(t, calls["read target"], &owner); got.Code != http.StatusForbidden || errorCode(t, got) != "review_own_resume" {
 		t.Errorf("the owner's own target = %d %s", got.Code, got.Body.String())
+	}
+}
+
+func TestDTO_ARemovedReviewShowsNoTextAndCanBeBlocked(t *testing.T) {
+	f := newFixture(t)
+	owner, writer := f.account(t), f.account(t)
+	resume := f.resume(t, owner)
+	review := f.save(t, resume.slug, writer)
+	calls := routeCalls(resume.slug, resume.id.String(), review.ID.String(), review.Comments[0].ID.String(), "")
+	if got := f.do(t, calls["delete written"], &writer); got.Code != http.StatusNoContent {
+		t.Fatalf("the writer's delete = %d %s", got.Code, got.Body.String())
+	}
+	listed := f.do(t, calls["list received"], &owner)
+	var envelope struct {
+		Data struct {
+			Reviews []json.RawMessage `json:"reviews"`
+			Removed []RemovedJSON     `json:"removed"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(listed.Body.Bytes(), &envelope); err != nil {
+		t.Fatal(err)
+	}
+	if envelope.Data.Reviews == nil || len(envelope.Data.Reviews) != 0 || len(envelope.Data.Removed) != 1 {
+		t.Fatalf("list = %s", listed.Body.String())
+	}
+	removed := envelope.Data.Removed[0]
+	if removed.ID != review.ID || removed.ReviewerName != "Typed name" || removed.RemovedBy != sharedreview.RemovedByWriter ||
+		!removed.ExpiresAt.Equal(removed.RemovedAt.Add(sharedreview.RemovalAge)) {
+		t.Fatalf("removed = %+v", removed)
+	}
+	for _, secret := range []string{writer.user.Email, writer.user.Name, writer.user.ID.String(), "Add a result", "Reads well"} {
+		if strings.Contains(listed.Body.String(), secret) {
+			t.Errorf("the list shows %q in %s", secret, listed.Body.String())
+		}
+	}
+	for _, as := range []account{writer, f.account(t)} {
+		if got := f.do(t, calls["block"], &as); got.Code != http.StatusNotFound || errorCode(t, got) != "resume_not_found" {
+			t.Errorf("another account's block = %d %s", got.Code, got.Body.String())
+		}
+	}
+	if got := f.do(t, calls["block"], &owner); got.Code != http.StatusNoContent {
+		t.Fatalf("block = %d %s", got.Code, got.Body.String())
+	}
+	if got := f.do(t, calls["list received"], &owner); strings.TrimSpace(got.Body.String()) != `{"data":{"reviews":[],"removed":[]}}` {
+		t.Fatalf("list after the block = %s", got.Body.String())
 	}
 }

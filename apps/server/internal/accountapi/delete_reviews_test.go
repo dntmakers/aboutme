@@ -105,12 +105,21 @@ func (f *reviewDeletionFixture) block(t *testing.T, owner, blocked uuid.UUID) {
 	f.exec(t, "INSERT INTO review_blocks (owner_id, blocked_id, blocked_name, created_at) VALUES ($1, $2, 'Typed name', now())", owner, blocked)
 }
 
+func (f *reviewDeletionFixture) removal(t *testing.T, resumeID, writer uuid.UUID, removed time.Time) uuid.UUID {
+	t.Helper()
+	id := uuid.New()
+	f.exec(t, `INSERT INTO review_removals (id, resume_id, reviewer_id, reviewer_name, removed_by, created_at, removed_at)
+		VALUES ($1, $2, $3, 'Typed name', 'writer', $4, $4)`, id, resumeID, writer, removed)
+	return id
+}
+
 func (f *reviewDeletionFixture) requireNoRows(t *testing.T, users []uuid.UUID, reviews []uuid.UUID) {
 	t.Helper()
 	var left int
 	if err := f.pool.QueryRow(f.ctx, `SELECT (SELECT count(*) FROM users WHERE id = ANY($1))
 		+ (SELECT count(*) FROM resume_reviews WHERE reviewer_id = ANY($1) OR id = ANY($2))
 		+ (SELECT count(*) FROM resume_review_comments WHERE review_id = ANY($2))
+		+ (SELECT count(*) FROM review_removals WHERE reviewer_id = ANY($1) OR id = ANY($2))
 		+ (SELECT count(*) FROM review_blocks WHERE owner_id = ANY($1) OR blocked_id = ANY($1))`, users, reviews).Scan(&left); err != nil || left != 0 {
 		t.Fatalf("%d rows name a deleted account: %v", left, err)
 	}
@@ -121,6 +130,9 @@ func TestDeleteAccount_TwoAccountsThatReviewedAndBlockedEachOther(t *testing.T) 
 	for range 4 {
 		first, second := f.owner(t), f.owner(t)
 		reviews := []uuid.UUID{f.review(t, first.resume.ID, second.id, time.Now()), f.review(t, second.resume.ID, first.id, time.Now())}
+		for range 3 {
+			reviews = append(reviews, f.removal(t, first.resume.ID, second.id, time.Now()), f.removal(t, second.resume.ID, first.id, time.Now()))
+		}
 		f.block(t, first.id, second.id)
 		f.block(t, second.id, first.id)
 		var ready sync.WaitGroup
@@ -211,6 +223,10 @@ func TestDeleteAccount_WriterRacesTheOwnersResumeDelete(t *testing.T) {
 		failOnDeadlock(t, "resume delete", err)
 		t.Fatal(err)
 	}
+	if _, err = q.LockReviewRemovalsOfResume(f.ctx, owner.resume.ID); err != nil {
+		failOnDeadlock(t, "resume delete", err)
+		t.Fatal(err)
+	}
 	if _, err = q.DeleteResumePublicCAS(f.ctx, store.DeleteResumePublicCASParams{ID: owner.resume.ID, UserID: owner.id, ExpectedRevision: owner.resume.Revision}); err != nil {
 		t.Fatal(err)
 	}
@@ -232,7 +248,9 @@ func TestDeleteAccount_RemovesReviewsAndBlocksOnBothSides(t *testing.T) {
 	gone := []uuid.UUID{
 		f.review(t, account.resume.ID, other.id, time.Now()), f.review(t, account.resume.ID, third, time.Now()),
 		f.review(t, other.resume.ID, account.id, time.Now()),
+		f.removal(t, account.resume.ID, third, time.Now()), f.removal(t, other.resume.ID, account.id, time.Now()),
 	}
+	keptRemoval := f.removal(t, other.resume.ID, third, time.Now())
 	kept := f.review(t, other.resume.ID, third, time.Now())
 	f.block(t, account.id, third)
 	f.block(t, other.id, account.id)
@@ -243,8 +261,9 @@ func TestDeleteAccount_RemovesReviewsAndBlocksOnBothSides(t *testing.T) {
 	f.requireNoRows(t, []uuid.UUID{account.id}, gone)
 	var left int
 	if err := f.pool.QueryRow(f.ctx, `SELECT (SELECT count(*) FROM resume_review_comments WHERE review_id = $1)
-		+ (SELECT count(*) FROM review_blocks WHERE owner_id = $2 AND blocked_id = $3)`, kept, other.id, third).Scan(&left); err != nil || left != 3 {
-		t.Fatalf("other accounts keep %d rows, want 3: %v", left, err)
+		+ (SELECT count(*) FROM review_removals WHERE id = $4)
+		+ (SELECT count(*) FROM review_blocks WHERE owner_id = $2 AND blocked_id = $3)`, kept, other.id, third, keptRemoval).Scan(&left); err != nil || left != 4 {
+		t.Fatalf("other accounts keep %d rows, want 4: %v", left, err)
 	}
 }
 
@@ -295,6 +314,31 @@ func TestReviewForOperator_AnExpiredReviewIsAbsent(t *testing.T) {
 		t.Fatalf("confirm = %v, want ErrReviewNotFound", err)
 	}
 	if _, err := f.q.GetUserByID(f.ctx, writer); err != nil {
+		t.Fatalf("the writer after a refused deletion: %v", err)
+	}
+}
+
+func TestDeleteAccountByReview_AWriterCannotEscapeByDeletingTheReview(t *testing.T) {
+	f := newReviewDeletionFixture(t)
+	owner, writer, other := f.owner(t), f.user(t), f.user(t)
+	service := f.operator(t)
+	removed := f.removal(t, owner.resume.ID, writer, time.Now().Add(-time.Minute))
+	if _, err := service.ReviewForOperator(f.ctx, removed); !errors.Is(err, ErrReviewNotFound) {
+		t.Fatalf("showing a removed review = %v, want ErrReviewNotFound", err)
+	}
+	if _, err := service.DeleteAccountByReview(f.ctx, removed, other); !errors.Is(err, ErrReviewMismatch) {
+		t.Fatalf("confirming another account = %v, want ErrReviewMismatch", err)
+	}
+	if deleted, err := service.DeleteAccountByReview(f.ctx, removed, writer); err != nil || deleted.UserID != writer {
+		t.Fatalf("confirming after the writer deleted it = %+v, %v", deleted, err)
+	}
+	f.requireNoRows(t, []uuid.UUID{writer}, []uuid.UUID{removed})
+
+	stale := f.removal(t, owner.resume.ID, other, time.Now().Add(-8*24*time.Hour))
+	if _, err := service.DeleteAccountByReview(f.ctx, stale, other); !errors.Is(err, ErrReviewNotFound) {
+		t.Fatalf("confirming after 7 days = %v, want ErrReviewNotFound", err)
+	}
+	if _, err := f.q.GetUserByID(f.ctx, other); err != nil {
 		t.Fatalf("the writer after a refused deletion: %v", err)
 	}
 }

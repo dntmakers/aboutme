@@ -97,3 +97,39 @@ func TestDeleteResumeReviewsPageTakesTheOldestFirst(t *testing.T) {
 		t.Fatalf("left %s error %v, want the newer review", left, err)
 	}
 }
+
+func TestRetainDeletesReviewRemovalsAfter7Days(t *testing.T) {
+	ctx, pool := newRetentionPool(t)
+	q := store.New(pool)
+	owner, writer := createRetentionUser(ctx, t, q), createRetentionUser(ctx, t, q)
+	t.Cleanup(func() { cleanupUsers(ctx, t, pool, owner, writer) })
+	var resumeID uuid.UUID
+	if err := pool.QueryRow(ctx, `INSERT INTO resumes (user_id, title, schema_version, personal_details, content, customization)
+		VALUES ($1, 'Fixture', $2, '{}', '{}', '{}') RETURNING id`, owner, docmigrate.CurrentVersion).Scan(&resumeID); err != nil {
+		t.Fatal(err)
+	}
+	cutoff := retentionNow.Add(-7 * 24 * time.Hour)
+	for _, removed := range []time.Time{cutoff.Add(-time.Hour), cutoff.Add(-time.Microsecond), cutoff, retentionNow} {
+		if _, err := pool.Exec(ctx, `INSERT INTO review_removals (id, resume_id, reviewer_id, reviewer_name, removed_by, created_at, removed_at)
+			VALUES (uuidv7(), $1, $2, 'Ada', 'writer', $3, $3)`, resumeID, writer, removed); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w, err := New(Config{Pool: pool, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Now: func() time.Time { return retentionNow }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := w.Retain(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	after, err := q.GetReviewRemovalsBacklog(ctx, cutoff)
+	if err != nil || result.ReviewRemovalsDeleted < 2 || result.ReviewRemovalsBacklog != after.Backlog || result.ReviewRemovalsOldestSeconds != after.OldestAgeSeconds {
+		t.Fatalf("sweep result=%+v backlog=%+v error=%v", result, after, err)
+	}
+	var left int
+	var oldest time.Time
+	if err = pool.QueryRow(ctx, `SELECT count(*), min(removed_at) FROM review_removals WHERE resume_id = $1`, resumeID).Scan(&left, &oldest); err != nil || left != 2 || !oldest.Equal(cutoff) {
+		t.Fatalf("left %d from %s: %v, want the two at and after the cutoff", left, oldest, err)
+	}
+}

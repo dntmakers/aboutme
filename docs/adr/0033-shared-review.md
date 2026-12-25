@@ -39,8 +39,11 @@ product never scores or ranks people.
    reports. Reports arrive by email. For a serious breach the operator deletes
    the writer's account with the out-of-band `account-delete` command, located
    by review ID. No command deletes or edits a single review.
-8. **Bounded life.** A review is deleted 180 days after its last save, and with
-   the resume or either account. Both people's exports include it.
+8. **Bounded life.** A review is kept up to 180 days after its last save, and
+   goes with the resume or either account. A delete by either side removes the
+   text at once and leaves a marker without text for 7 days, so the owner can
+   still block the writer and the writer's limits still hold. Only the owner
+   sees the marker in the app. Both people's exports include what is stored.
 9. **No agent access.** No agent tool reads or writes a review, a block or the
    setting.
 10. **No email.** The app shows a count of new reviews.
@@ -75,4 +78,7 @@ product never scores or ranks people.
 
 ## History
 
-2026-12-25: first recorded.
+- 2026-12-25: first recorded.
+- 2026-12-25: added the 7-day marker to item 8 before release. A writer could
+  post abuse, delete it, and so avoid the block and the daily limit. Keeping the
+  text of an edited or deleted review as evidence was rejected.

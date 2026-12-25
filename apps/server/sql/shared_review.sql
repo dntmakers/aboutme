@@ -35,10 +35,16 @@ WHERE resume_id = sqlc.arg(resume_id)::uuid
 
 -- name: CountReviewsByWriter :one
 SELECT count(*)::bigint AS standing,
-       (count(*) FILTER (WHERE created_at > sqlc.arg(created_after)::timestamptz))::bigint AS recent
-FROM resume_reviews
-WHERE reviewer_id = sqlc.arg(reviewer_id)::uuid
-  AND updated_at > sqlc.arg(standing_after)::timestamptz;
+       (count(*) FILTER (WHERE written.created_at > sqlc.arg(created_after)::timestamptz))::bigint AS recent
+FROM (
+    SELECT review.created_at FROM resume_reviews AS review
+    WHERE review.reviewer_id = sqlc.arg(reviewer_id)::uuid
+      AND review.updated_at > sqlc.arg(standing_after)::timestamptz
+    UNION ALL
+    SELECT removal.created_at FROM review_removals AS removal
+    WHERE removal.reviewer_id = sqlc.arg(reviewer_id)::uuid
+      AND removal.removed_at > sqlc.arg(removed_after)::timestamptz
+) AS written;
 
 -- name: InsertReview :one
 INSERT INTO resume_reviews (resume_id, reviewer_id, reviewer_name, slug_seen, created_at, updated_at)
@@ -55,8 +61,22 @@ SET reviewer_name = sqlc.arg(reviewer_name)::text,
 WHERE id = sqlc.arg(id)::uuid
 RETURNING *;
 
--- name: DeleteReview :execrows
-DELETE FROM resume_reviews WHERE id = sqlc.arg(id)::uuid;
+-- name: SetReviewSlug :exec
+UPDATE resume_reviews SET slug_seen = sqlc.arg(slug_seen)::text WHERE id = sqlc.arg(id)::uuid;
+
+-- name: DeleteReviews :execrows
+DELETE FROM resume_reviews WHERE id = ANY(sqlc.arg(ids)::uuid[]);
+
+-- name: RemoveReviews :execrows
+WITH removed AS (
+    DELETE FROM resume_reviews
+    WHERE id = ANY(sqlc.arg(ids)::uuid[])
+    RETURNING id, resume_id, reviewer_id, reviewer_name, created_at
+)
+INSERT INTO review_removals (id, resume_id, reviewer_id, reviewer_name, removed_by, created_at, removed_at)
+SELECT removed.id, removed.resume_id, removed.reviewer_id, removed.reviewer_name, sqlc.arg(removed_by)::text,
+       removed.created_at, greatest(removed.created_at, sqlc.arg(removed_at)::timestamptz)
+FROM removed;
 
 -- name: DeleteReviewComments :exec
 DELETE FROM resume_review_comments WHERE review_id = sqlc.arg(review_id)::uuid;
@@ -91,11 +111,18 @@ WHERE review.reviewer_id = sqlc.arg(reviewer_id)::uuid
 ORDER BY review.updated_at DESC, review.id DESC
 LIMIT 50;
 
--- name: DeleteWrittenReview :execrows
-DELETE FROM resume_reviews
+-- name: GetWrittenReviewResume :one
+SELECT resume_id FROM resume_reviews
 WHERE id = sqlc.arg(id)::uuid
   AND reviewer_id = sqlc.arg(reviewer_id)::uuid
   AND updated_at > sqlc.arg(standing_after)::timestamptz;
+
+-- name: ListWrittenRemovals :many
+SELECT * FROM review_removals
+WHERE reviewer_id = sqlc.arg(reviewer_id)::uuid
+  AND removed_at > sqlc.arg(removed_after)::timestamptz
+ORDER BY removed_at DESC, id DESC
+LIMIT 50;
 
 -- name: OwnsReviewedResume :one
 SELECT EXISTS (
@@ -155,11 +182,46 @@ UPDATE resume_review_comments
 SET resolved = sqlc.arg(resolved)::boolean
 WHERE id = sqlc.arg(id)::uuid AND review_id = sqlc.arg(review_id)::uuid;
 
+-- name: ListReceivedRemovals :many
+SELECT removal.*
+FROM review_removals AS removal
+JOIN resumes AS resume ON resume.id = removal.resume_id
+WHERE resume.id = sqlc.arg(resume_id)::uuid
+  AND resume.user_id = sqlc.arg(owner_id)::uuid
+  AND removal.removed_at > sqlc.arg(removed_after)::timestamptz
+  AND (sqlc.arg(include_blocked)::boolean OR NOT EXISTS (
+      SELECT 1 FROM review_blocks AS block
+      WHERE block.owner_id = resume.user_id AND block.blocked_id = removal.reviewer_id
+  ))
+ORDER BY removal.removed_at DESC, removal.id DESC
+LIMIT 200;
+
+-- name: GetReceivedRemoval :one
+SELECT removal.*
+FROM review_removals AS removal
+JOIN resumes AS resume ON resume.id = removal.resume_id
+WHERE removal.id = sqlc.arg(id)::uuid
+  AND resume.id = sqlc.arg(resume_id)::uuid
+  AND resume.user_id = sqlc.arg(owner_id)::uuid
+  AND removal.removed_at > sqlc.arg(removed_after)::timestamptz;
+
+-- name: LockReviewResume :many
+SELECT id FROM resumes WHERE id = sqlc.arg(id)::uuid FOR KEY SHARE;
+
+-- name: LockReviewResumesOfOwner :many
+SELECT id FROM resumes WHERE user_id = sqlc.arg(owner_id)::uuid ORDER BY id FOR KEY SHARE;
+
 -- name: LockResumeWithReviews :one
 SELECT id FROM resumes WHERE id = sqlc.arg(id)::uuid FOR UPDATE;
 
 -- name: LockReviewsOfResume :many
 SELECT id FROM resume_reviews
+WHERE resume_id = sqlc.arg(resume_id)::uuid
+ORDER BY id
+FOR UPDATE;
+
+-- name: LockReviewRemovalsOfResume :many
+SELECT id FROM review_removals
 WHERE resume_id = sqlc.arg(resume_id)::uuid
 ORDER BY id
 FOR UPDATE;
@@ -172,9 +234,6 @@ WHERE resume.user_id = sqlc.arg(owner_id)::uuid
   AND review.reviewer_id = sqlc.arg(reviewer_id)::uuid
 ORDER BY review.id
 FOR UPDATE OF review;
-
--- name: DeleteReviews :execrows
-DELETE FROM resume_reviews WHERE id = ANY(sqlc.arg(ids)::uuid[]);
 
 -- name: CountReviewBlocks :one
 SELECT count(*)::bigint FROM review_blocks WHERE owner_id = sqlc.arg(owner_id)::uuid;

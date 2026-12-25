@@ -21,21 +21,21 @@ func TestMarkSeen_MarksOnlyWhatWasShown(t *testing.T) {
 	f := newFixture(t)
 	resume, writer := f.open(t, f.user(t)), f.user(t)
 	f.save(t, writer, resume.slug, note("One"), create())
-	shown, err := f.service.ListReceived(t.Context(), resume.owner, resume.id)
-	if err != nil || len(shown) != 1 || shown[0].State != StateNew || f.unseen(t, resume) != 1 {
-		t.Fatalf("shown = %+v error = %v", shown, err)
+	shown := f.received(t, resume).Reviews
+	if len(shown) != 1 || shown[0].State != StateNew || f.unseen(t, resume) != 1 {
+		t.Fatalf("shown = %+v", shown)
 	}
 	f.save(t, writer, resume.slug, note("Two"), at(1))
-	if err = f.service.MarkSeen(t.Context(), resume.owner, resume.id, []Seen{{shown[0].ID, shown[0].Revision}}); err != nil {
+	if err := f.service.MarkSeen(t.Context(), resume.owner, resume.id, []Seen{{shown[0].ID, shown[0].Revision}}); err != nil {
 		t.Fatal(err)
 	}
 	if f.unseen(t, resume) != 1 {
 		t.Fatal("a save between the read and the mark counts as seen")
 	}
-	if shown, err = f.service.ListReceived(t.Context(), resume.owner, resume.id); err != nil || shown[0].State != StateEdited {
-		t.Fatalf("shown = %+v error = %v, want an edited review", shown, err)
+	if shown = f.received(t, resume).Reviews; len(shown) != 1 || shown[0].State != StateEdited {
+		t.Fatalf("shown = %+v, want an edited review", shown)
 	}
-	if err = f.service.MarkSeen(t.Context(), resume.owner, resume.id, []Seen{{shown[0].ID, 99}, {shown[0].ID, 1}, {uuid.New(), 1}}); err != nil {
+	if err := f.service.MarkSeen(t.Context(), resume.owner, resume.id, []Seen{{shown[0].ID, 99}, {shown[0].ID, 1}, {uuid.New(), 1}}); err != nil {
 		t.Fatal(err)
 	}
 	if f.unseen(t, resume) != 0 {
@@ -45,7 +45,7 @@ func TestMarkSeen_MarksOnlyWhatWasShown(t *testing.T) {
 	if f.unseen(t, resume) != 1 {
 		t.Fatal("a mark above the stored revision hid a later save")
 	}
-	if err = f.service.MarkSeen(t.Context(), resume.owner, resume.id, []Seen{{shown[0].ID, 1}}); err != nil {
+	if err := f.service.MarkSeen(t.Context(), resume.owner, resume.id, []Seen{{shown[0].ID, 1}}); err != nil {
 		t.Fatal(err)
 	}
 	if got := f.count(t, "SELECT seen_revision FROM resume_reviews WHERE id = $1", shown[0].ID); got != 2 {
@@ -63,9 +63,9 @@ func TestListReceived_NewestSaveFirstWithResolvedComments(t *testing.T) {
 	if err != nil || !updated.Comments[0].Resolved || updated.Revision != 1 {
 		t.Fatalf("resolved = %+v error = %v", updated, err)
 	}
-	received, err := f.service.ListReceived(t.Context(), resume.owner, resume.id)
-	if err != nil || len(received) != 2 || received[0].ID != newer.ID || received[1].ID != older.ID || !received[1].Comments[0].Resolved {
-		t.Fatalf("received = %+v error = %v", received, err)
+	received := f.received(t, resume).Reviews
+	if len(received) != 2 || received[0].ID != newer.ID || received[1].ID != older.ID || !received[1].Comments[0].Resolved {
+		t.Fatalf("received = %+v", received)
 	}
 	updated, err = f.service.SetResolved(t.Context(), resume.owner, resume.id, older.ID, older.Comments[0].ID, false, 1)
 	if err != nil || updated.Comments[0].Resolved {

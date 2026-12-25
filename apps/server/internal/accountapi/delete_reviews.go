@@ -83,11 +83,16 @@ func operatorReview(ctx context.Context, q *store.Queries, reviewID uuid.UUID, n
 }
 
 func requireReviewWriter(ctx context.Context, q *store.Queries, reviewID, userID uuid.UUID, now time.Time) error {
-	row, err := operatorReview(ctx, q, reviewID, now)
-	if err != nil {
-		return err
+	writer, err := q.GetOperatorReviewWriter(ctx, store.GetOperatorReviewWriterParams{
+		ID: reviewID, StandingAfter: sharedreview.StandingAfter(now), RemovedAfter: sharedreview.RemovedAfter(now),
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrReviewNotFound
 	}
-	if row.ReviewerID != userID {
+	if err != nil {
+		return fmt.Errorf("accountapi: read reported writer: %w", err)
+	}
+	if writer != userID {
 		return ErrReviewMismatch
 	}
 	return nil
@@ -96,6 +101,9 @@ func requireReviewWriter(ctx context.Context, q *store.Queries, reviewID, userID
 func lockDeletedReviews(ctx context.Context, qtx *store.Queries, plan accountDeletionPlan) error {
 	if _, err := qtx.LockAccountDeletionReviews(ctx, plan.user.ID); err != nil {
 		return fmt.Errorf("accountapi: lock reviews: %w", err)
+	}
+	if _, err := qtx.LockAccountDeletionReviewRemovals(ctx, plan.user.ID); err != nil {
+		return fmt.Errorf("accountapi: lock removed reviews: %w", err)
 	}
 	if plan.operatorReview != uuid.Nil {
 		if err := requireReviewWriter(ctx, qtx, plan.operatorReview, plan.user.ID, plan.occurredAt); err != nil {

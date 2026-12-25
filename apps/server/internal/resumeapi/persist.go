@@ -232,6 +232,9 @@ func lockReviewsForDelete(ctx context.Context, qtx *store.Queries, resumeID uuid
 	if _, err := qtx.LockReviewsOfResume(ctx, resumeID); err != nil {
 		return fmt.Errorf("resumeapi: lock deleted resume reviews: %w", err)
 	}
+	if _, err := qtx.LockReviewRemovalsOfResume(ctx, resumeID); err != nil {
+		return fmt.Errorf("resumeapi: lock deleted resume removals: %w", err)
+	}
 	return nil
 }
 

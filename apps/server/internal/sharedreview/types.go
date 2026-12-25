@@ -54,12 +54,34 @@ type Review struct {
 	Comments     []Comment
 }
 
-func (r Review) ExpiresAt() time.Time { return r.UpdatedAt.Add(MaxAge) }
+func (r Review) ExpiresAt() time.Time { return r.UpdatedAt.Add(SweepAge) }
 
 type Written struct {
 	Review
 	Slug string
 	Open bool
+}
+
+type RemovedBy string
+
+const (
+	RemovedByWriter RemovedBy = "writer"
+	RemovedByOwner  RemovedBy = "owner"
+)
+
+type Removal struct {
+	ID           uuid.UUID
+	ReviewerName string
+	By           RemovedBy
+	CreatedAt    time.Time
+	RemovedAt    time.Time
+}
+
+func (r Removal) ExpiresAt() time.Time { return r.RemovedAt.Add(RemovalAge) }
+
+type Received struct {
+	Reviews []Review
+	Removed []Removal
 }
 
 type Count struct {

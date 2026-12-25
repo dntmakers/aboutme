@@ -79,16 +79,17 @@ func (s *Service) GetWritten(ctx context.Context, writer, reviewID uuid.UUID) (W
 }
 
 func (s *Service) DeleteWritten(ctx context.Context, writer, reviewID uuid.UUID) error {
-	deleted, err := s.q.DeleteWrittenReview(ctx, store.DeleteWrittenReviewParams{
-		ID: reviewID, ReviewerID: writer, StandingAfter: StandingAfter(s.instant()),
+	now := s.instant()
+	resumeID, err := s.q.GetWrittenReviewResume(ctx, store.GetWrittenReviewResumeParams{
+		ID: reviewID, ReviewerID: writer, StandingAfter: StandingAfter(now),
 	})
-	if err != nil {
-		return fmt.Errorf("sharedreview: delete written review: %w", err)
-	}
-	if deleted == 0 {
+	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrNotFound
 	}
-	return nil
+	if err != nil {
+		return fmt.Errorf("sharedreview: read written review: %w", err)
+	}
+	return s.remove(ctx, removal{writer: writer, resumeID: resumeID, reviewID: reviewID, by: RemovedByWriter, now: now})
 }
 
 func WrittenTx(ctx context.Context, q *store.Queries, writer uuid.UUID, now time.Time) ([]Written, error) {
