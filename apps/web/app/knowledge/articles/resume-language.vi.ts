@@ -332,7 +332,7 @@ const article: KnowledgeArticle = {
       ],
     },
   ],
-  actions: [{ label: 'Tạo CV', to: '/app/new' }],
+  actions: [{ label: 'Tạo CV', to: '/templates' }],
   sources: [],
 };
 

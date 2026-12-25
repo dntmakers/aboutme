@@ -349,7 +349,7 @@ const article: KnowledgeArticle = {
       ],
     },
   ],
-  actions: [{ label: 'Create a resume', to: '/app/new' }],
+  actions: [{ label: 'Create a resume', to: '/templates' }],
   sources: [],
 };
 

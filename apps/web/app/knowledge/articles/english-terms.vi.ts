@@ -334,7 +334,7 @@ const article: KnowledgeArticle = {
       ],
     },
   ],
-  actions: [{ label: 'Tạo CV', to: '/app/new' }],
+  actions: [{ label: 'Tạo CV', to: '/templates' }],
   sources: [
     { label: 'Trang chủ Node.js', href: 'https://nodejs.org/' },
     { label: 'Trang chủ PostgreSQL', href: 'https://www.postgresql.org/' },

@@ -360,7 +360,7 @@ const article: KnowledgeArticle = {
       ],
     },
   ],
-  actions: [{ label: 'Create a resume', to: '/app/new' }],
+  actions: [{ label: 'Create a resume', to: '/templates' }],
   sources: [
     { label: 'Node.js official site', href: 'https://nodejs.org/' },
     { label: 'PostgreSQL official site', href: 'https://www.postgresql.org/' },
