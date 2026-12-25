@@ -109,6 +109,7 @@ describe('project editor evidence section', () => {
       'project-details-title',
       'project-evidence-title',
       'project-resumes-title',
+      'project-tracks-title',
       'project-address-title',
       'project-delete-title',
     ]);

@@ -1,7 +1,7 @@
 import type { LegalCopy } from './legal';
 
 export const legalEn: LegalCopy = {
-  privacyUpdated: 'Last updated November 23, 2026',
+  privacyUpdated: 'Last updated December 25, 2026',
   termsUpdated: 'Last updated November 21, 2026',
   privacyLink: 'Privacy Policy',
   termsLink: 'Terms of Service',
@@ -140,6 +140,18 @@ export const legalEn: LegalCopy = {
           'The site keeps the addresses of pages you visited and their scroll '
           + 'positions in the tab’s session storage so Back returns you to the '
           + 'same place. This stays in your browser for the tab session.',
+        ],
+      },
+      {
+        heading: 'Tracks',
+        paragraphs: [
+          'The entries you write (date, title, text, kind, technologies, '
+          + 'links) are stored in your account, and only you can read them. '
+          + 'Tracks have no public page. An AI assistant you connect reads or '
+          + 'writes tracks only when you grant that permission; what it reads '
+          + 'goes to the assistant\'s provider. An entry you delete is '
+          + 'deleted at once, and backups expire after 30 days. Tracks are in '
+          + 'your data export and are deleted with your account.',
         ],
       },
       {

@@ -44,6 +44,10 @@ const requestsProjectWrites = computed(
   () => view.value?.scopes.includes('projects:write') ?? false,
 );
 
+const requestsTrackReads = computed(
+  () => view.value?.scopes.includes('tracks:read') ?? false,
+);
+
 const returnToLine = computed(() => {
   if (view.value === null || authorizeQuery === null) return null;
   const redirectURI = authorizeQuery.redirect_uri;
@@ -315,6 +319,13 @@ onMounted(() => {
           </dd>
         </template>
       </dl>
+      <p
+        v-if="requestsTrackReads"
+        class="text-sm text-muted-foreground"
+        data-testid="consent-tracks-provider"
+      >
+        {{ copy.tracksToProvider }}
+      </p>
       <p
         v-if="requestsProjectWrites"
         class="text-sm text-muted-foreground"

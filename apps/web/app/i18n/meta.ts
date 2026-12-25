@@ -34,6 +34,7 @@ type WorkspaceTitles = {
   readonly authorize: string;
   readonly views: string;
   readonly projects: string;
+  readonly tracks: string;
 };
 
 export const workspaceTitles: WorkspaceCopy<WorkspaceTitles> = {
@@ -45,6 +46,7 @@ export const workspaceTitles: WorkspaceCopy<WorkspaceTitles> = {
     authorize: pageTitle('Cấp quyền cho tác nhân'),
     views: pageTitle('Lượt xem'),
     projects: pageTitle('Dự án'),
+    tracks: pageTitle('Nhật ký'),
   },
   en: {
     resumes: pageTitle('Resumes'),
@@ -54,6 +56,7 @@ export const workspaceTitles: WorkspaceCopy<WorkspaceTitles> = {
     authorize: pageTitle('Authorize an agent'),
     views: pageTitle('Views'),
     projects: pageTitle('Projects'),
+    tracks: pageTitle('Tracks'),
   },
 };
 

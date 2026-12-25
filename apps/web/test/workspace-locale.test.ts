@@ -45,6 +45,7 @@ describe('workspace locale', () => {
     '/app/views/resume-1',
     '/app/projects',
     '/app/projects/project-1',
+    '/app/tracks',
     '/authorize',
     '/app/import/linkedin',
   ])('localizes %s', (path) => {
@@ -97,6 +98,8 @@ describe('workspace locale', () => {
   it('provides localized project titles', () => {
     expect(workspaceTitles.vi.projects).toBe('Dự án · aboutme.vn');
     expect(workspaceTitles.en.projects).toBe('Projects · aboutme.vn');
+    expect(workspaceTitles.vi.tracks).toBe('Nhật ký · aboutme.vn');
+    expect(workspaceTitles.en.tracks).toBe('Tracks · aboutme.vn');
   });
 
   it('provides localized settings and authorization titles', () => {

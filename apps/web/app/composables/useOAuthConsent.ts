@@ -8,9 +8,12 @@ export type OAuthConsentRequest = Omit<
 >;
 export type OAuthConsentDecision
   = components['schemas']['OAuthConsentDecisionRequest']['decision'];
-export type OAuthConsentScope = components['schemas']['OAuthConsentScope'];
+export type OAuthConsentScope
+  = components['schemas']['OAuthConsentScope']
+    | 'tracks:read' | 'tracks:write';
 export type OAuthConsentView
-  = components['schemas']['OAuthConsentResponse']['data'];
+  = Omit<components['schemas']['OAuthConsentResponse']['data'], 'scopes'>
+    & { readonly scopes: OAuthConsentScope[] };
 type OAuthConsentDecisionResult
   = components['schemas']['OAuthConsentDecisionResponse']['data'];
 
@@ -71,6 +74,8 @@ const SCOPES: readonly OAuthConsentScope[] = [
   'resumes:write',
   'projects:read',
   'projects:write',
+  'tracks:read',
+  'tracks:write',
 ];
 
 function isScope(value: unknown): value is OAuthConsentScope {

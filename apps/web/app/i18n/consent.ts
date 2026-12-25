@@ -10,6 +10,7 @@ type ConsentCopy = {
   readonly hostRequestAfter: string;
   readonly hostRequestAfterProjects: string;
   readonly projectsPublicAtOnce: string;
+  readonly tracksToProvider: string;
   readonly selfNamedBefore: string;
   readonly selfNamedAfter: string;
   readonly loopbackWarning: string;
@@ -49,6 +50,8 @@ export const consentCopy: WorkspaceCopy<ConsentCopy> = {
     projectsPublicAtOnce:
       'Thay đổi trên một dự án đang hiện trên CV đã xuất bản '
       + 'sẽ công khai ngay.',
+    tracksToProvider:
+      'Nội dung trợ lý đọc sẽ được gửi tới nhà cung cấp của trợ lý.',
     selfNamedBefore: 'Ứng dụng tự gọi là “',
     selfNamedAfter: '”.',
     loopbackWarning:
@@ -91,6 +94,14 @@ export const consentCopy: WorkspaceCopy<ConsentCopy> = {
         name: 'Chỉnh sửa dự án',
         description: 'Tạo, sửa và xóa dự án trong thư viện của bạn.',
       },
+      'tracks:read': {
+        name: 'Đọc nhật ký',
+        description: 'Xem mọi mục trong nhật ký riêng tư của bạn.',
+      },
+      'tracks:write': {
+        name: 'Chỉnh sửa nhật ký',
+        description: 'Thêm, sửa và xóa mục nhật ký của bạn.',
+      },
     },
     approve: 'Cho phép',
     working: 'Đang xử lý…',
@@ -107,6 +118,7 @@ export const consentCopy: WorkspaceCopy<ConsentCopy> = {
     hostRequestAfterProjects: ' wants access to your resumes and projects.',
     projectsPublicAtOnce:
       'A change to a project shown on a published resume is public at once.',
+    tracksToProvider: 'What the assistant reads goes to its provider.',
     selfNamedBefore: 'The app calls itself “',
     selfNamedAfter: '”.',
     loopbackWarning:
@@ -146,6 +158,14 @@ export const consentCopy: WorkspaceCopy<ConsentCopy> = {
       'projects:write': {
         name: 'Write projects',
         description: 'Create, edit, and delete projects in your library.',
+      },
+      'tracks:read': {
+        name: 'Read tracks',
+        description: 'View every entry in your private tracks.',
+      },
+      'tracks:write': {
+        name: 'Write tracks',
+        description: 'Add, edit, and delete your track entries.',
       },
     },
     approve: 'Approve',

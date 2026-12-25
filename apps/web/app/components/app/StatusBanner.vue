@@ -9,10 +9,12 @@ const props = defineProps<{
   readonly title?: string;
   readonly testid?: string;
   readonly focusOnMount?: boolean;
+  readonly alertIcon?: boolean;
   readonly class?: string;
 }>();
 const root = ref<{ $el?: HTMLElement } | null>(null);
-const icon = computed(() => (props.kind === 'error' ? CircleAlert : Info));
+const icon = computed(() =>
+  props.kind === 'error' || props.alertIcon ? CircleAlert : Info);
 onMounted(() => {
   if (props.focusOnMount) root.value?.$el?.focus();
 });

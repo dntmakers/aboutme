@@ -58,7 +58,7 @@ function resolve(deps: ProjectsDeps): ResolvedDeps {
   };
 }
 
-function intentKeys(uuid: () => string) {
+export function intentKeys(uuid: () => string) {
   let pending: { fingerprint: string; key: string } | null = null;
   return {
     keyFor(request: unknown): string {
@@ -74,7 +74,7 @@ function intentKeys(uuid: () => string) {
   };
 }
 
-function followSession(
+export function followSession(
   authState: Readonly<Ref<AuthState>>,
   handlers: {
     readonly waiting: () => void;
@@ -98,7 +98,7 @@ function followSession(
   }, { immediate: true });
 }
 
-function useDisposed(): Ref<boolean> {
+export function useDisposed(): Ref<boolean> {
   const disposed = ref(false);
   if (getCurrentScope() !== undefined) {
     onScopeDispose(() => {

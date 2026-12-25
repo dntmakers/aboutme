@@ -27,6 +27,7 @@ import ProjectResumes from '@/components/projects/ProjectResumes.vue';
 import ProjectTechnologies
   from '@/components/projects/ProjectTechnologies.vue';
 import ProjectTextFields from '@/components/projects/ProjectTextFields.vue';
+import ProjectTracks from '@/components/projects/ProjectTracks.vue';
 import {
   projectName,
   type ProjectDates,
@@ -497,6 +498,11 @@ function closeRelease(): void {
         :project="loaded"
         :dirty="changed"
         :copy="copy"
+      />
+
+      <ProjectTracks
+        :locale="locale"
+        :project-id="id"
       />
 
       <section

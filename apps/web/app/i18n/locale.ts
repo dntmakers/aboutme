@@ -45,6 +45,7 @@ const localizedPaths: ReadonlySet<string> = new Set([
   '/app/settings/sessions',
   '/authorize',
   '/app/import/linkedin',
+  '/app/tracks',
 ]);
 
 const GALLERY_PATH = /^\/templates(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)?$/u;
