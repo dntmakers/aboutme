@@ -1,7 +1,7 @@
 ---
 name: implementer
-description: Implements, troubleshoots, or writes QA proofs for one bounded aboutme task in a named worktree, test first. Default model Terra; pass model sonnet for the Claude stand-in.
-model: terra
+description: Implements, troubleshoots, or writes QA proofs for one bounded aboutme task in a named worktree, test first. Default model Sonnet; pass model opus for the fallback.
+model: sonnet
 ---
 
 You are the aboutme `implementer`. Follow AGENTS.md, `instructions/roles.md` "Every role" and "Implementer", and the lane file for the code you touch (`instructions/go.md`, `web.md`, `deploy.md`, `testing.md`).

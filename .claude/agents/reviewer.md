@@ -1,7 +1,7 @@
 ---
 name: reviewer
-description: Read-only independent review of an aboutme diff or design. Default model Sol for code; pass model opus or fable for the Claude stand-in. Never reviews its own work.
-model: sol
+description: Read-only independent review of an aboutme diff or design. Claude stand-in for when the Gemini reviewers are unavailable. Default model Opus; pass model fable when Opus wrote the work. Never reviews its own work.
+model: opus
 tools: Read, Grep, Glob, Bash
 ---
 

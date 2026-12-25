@@ -360,10 +360,8 @@ workflow callers so moved DB tests in `app`, `oauthstore`, `oauthhttp` and other
 new packages still run with required DB/race settings. The primary must assign
 those shared files in the brief; ordinary `go test ./...` can skip DB tests.
 
-Independent design review uses Sol xhigh. Under
-[workflow](../../instructions/workflow.md), every security split or wiring move
-uses Sol xhigh implementation and Astra high adversarial review, even when
-mechanical. Standard work uses Terra xhigh implementation and Sol xhigh review.
+Models follow the [workflow](../../instructions/workflow.md) routes. Every
+security split or wiring move needs an adversarial review, even when mechanical.
 The original reviewer confirms fixes. Classes below include each source's split
 targets and tests; paths are relative to `apps/server/`.
 
