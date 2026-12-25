@@ -44,6 +44,7 @@ Direct user instructions and platform safety rules come first.
 |HTTP contract|[API](docs/api/AGENTS.md)|
 |Deployment artifacts|[deploy](deploy/AGENTS.md)|
 |Vietnam production|[Vietnam host](deploy/vn/AGENTS.md)|
+|Pull deployment control|[host program](deploy/vn/pull/AGENTS.md)|
 |Edge routing|[Caddy](deploy/caddy/AGENTS.md)|
 |Deployment transparency|[observer](deploy/observer/AGENTS.md)|
 |HTTPS browser proofs|[browser harness](deploy/dev-https-browser/AGENTS.md)|
