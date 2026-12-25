@@ -7,12 +7,13 @@ import { registerCapabilities } from '../support/capabilities';
 export const reauthCalls: unknown[] = [];
 
 export function registerSignedIn(
-  options: { githubEvidence?: boolean } = {},
+  options: { githubEvidence?: boolean; changeReview?: boolean } = {},
 ): void {
   registerCapabilities({
     providerLogin: false,
     agentAccess: false,
     githubEvidence: options.githubEvidence ?? false,
+    changeReview: options.changeReview ?? false,
   });
   registerEndpoint('/api/v1/me', () => ({
     data: {

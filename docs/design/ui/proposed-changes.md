@@ -289,9 +289,12 @@ New files, each under the 700-line limit:
 | `editor/proposalsApi.ts`                            | List, accept and reject requests and their closed outcomes          |
 | `editor/proposalsController.ts`                     | List, action, banner, focus and reload state                        |
 | `editor/proposalParts.ts`                           | Part places to the display model                                    |
+| `editor/proposalState.ts`                           | The list, card, group, dialog and focus state types                 |
+| `editor/proposalDisplay.ts`                         | API proposals to the props the components take                      |
 | `editor/proposals/types.ts`                         | The props the components take                                       |
 | `editor/proposalMarks.ts`                           | Word and block marks within their bounds                            |
 | `composables/useEditorProposals.ts`                 | Wires the controller to the shell, the count, and the deep link     |
+| `composables/useSharedProjects.ts`                  | The projects another public resume shows                            |
 | `i18n/editor-proposals.ts`                          | The `editorProposals` catalog                                       |
 
 `EditorShell.vue` gains only the `proposals` inspector kind and the panel mount.

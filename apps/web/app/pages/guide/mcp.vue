@@ -12,7 +12,7 @@ import GuideTroubleshooting from '@/components/guide/GuideTroubleshooting.vue';
 import { verifyAnnounceKey } from '@/components/verify/verifyAnnounce';
 
 const { locale } = useLocale();
-const { reviewing } = useReviewCapability();
+const reviewing = await useReviewCapability();
 const copy = computed(() => guideView(locale.value, reviewing.value));
 
 useSiteSeo(() => ({

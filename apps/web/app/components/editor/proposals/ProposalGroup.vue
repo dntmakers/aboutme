@@ -4,11 +4,10 @@ import { computed, ref, useId } from 'vue';
 
 import { Button } from '@/components/ui/button';
 import type {
-  CardState,
-  GroupState,
   Proposal,
   ProposalContext,
 } from '../../../editor/proposals/types';
+import type { CardState, GroupState } from '../../../editor/proposalState';
 import { editorProposalsCopy } from '../../../i18n/editor-proposals';
 import StatusBanner from '../../app/StatusBanner.vue';
 import ProposalCard from './ProposalCard.vue';
@@ -60,7 +59,8 @@ const alert = computed(() => {
     case 'staleAll':
       return { kind: 'info' as const, text: copy.value.staleAll(value.count) };
     case 'invalidAll':
-      return { kind: 'error' as const, text: copy.value.invalidAll };
+    case 'failed':
+      return { kind: 'error' as const, text: copy.value[value.kind] };
     default:
       return { kind: 'info' as const, text: copy.value[value.kind] };
   }

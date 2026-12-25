@@ -9,7 +9,7 @@ produces the same document everywhere.
 | Surface            | Route class                                                                        | Rendering model                                              |
 | ------------------ | ---------------------------------------------------------------------------------- | ------------------------------------------------------------ |
 | Landing and auth   | `/`, `/login`, `/register`, `/verify-email`, `/forgot-password`, `/reset-password` | Nuxt SSR                                                     |
-| Legal              | `/privacy`, `/terms`                                                               | Nuxt SSR; static, no data fetch                              |
+| Legal              | `/privacy`, `/terms`                                                               | Nuxt SSR; one browser read of the public capabilities        |
 | Agent consent      | `/authorize`                                                                       | Nuxt page; session required, decision posted client-side     |
 | Account and editor | `/app/**`                                                                          | Client application; authenticated requests never run in SSR  |
 | LinkedIn import    | `/app/import/linkedin`                                                             | Client only (`ssr: false`); the only route that loads pdf.js |

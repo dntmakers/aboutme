@@ -4,11 +4,11 @@ import { computed, nextTick, ref, useId, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import type {
-  CardState,
-  FocusRequest,
-  ProjectProposalList,
+  ProjectCardState,
+  ProjectFocusRequest,
+  ProjectProposalListState,
   ProjectResultBanner,
-} from '../../editor/proposals/types';
+} from '../../editor/proposalState';
 import { editorProposalsCopy } from '../../i18n/editor-proposals';
 import { editorShellCopy } from '../../i18n/editor-shell';
 import { projectProposalsCopy } from '../../i18n/project-proposals';
@@ -17,15 +17,15 @@ import ProjectProposalCard from './ProjectProposalCard.vue';
 
 const props = withDefaults(
   defineProps<{
-    readonly list: ProjectProposalList;
+    readonly list: ProjectProposalListState;
     readonly publicTitles?: readonly string[];
     readonly linkedCount?: number;
-    readonly cards?: Readonly<Record<string, CardState>>;
+    readonly cards?: Readonly<Record<string, ProjectCardState>>;
     readonly acceptBlocked?: boolean;
     readonly locked?: boolean;
     readonly banner?: ProjectResultBanner | null;
     readonly status?: 'rejected' | 'dismissed' | null;
-    readonly focusRequest?: FocusRequest | null;
+    readonly focusRequest?: ProjectFocusRequest | null;
     readonly now?: Date;
   }>(),
   {
@@ -45,6 +45,7 @@ const emit = defineEmits<{
   'reject': [proposalId: string];
   'dismiss': [proposalId: string];
   'retry-load': [];
+  'focus-heading': [];
   'focus-handled': [];
 }>();
 
@@ -76,46 +77,20 @@ watch(() => props.focusRequest, async (request) => {
   if (request === null) return;
   await nextTick();
   if (request.kind === 'banner') bannerRef.value?.focus();
-  else if (request.kind === 'card') {
-    root.value?.querySelector<HTMLElement>(
-      `[data-change-title="${CSS.escape(request.changeId)}"]`,
-    )?.focus();
+  else if (request.kind === 'heading') emit('focus-heading');
+  else {
+    const card = `[data-proposal-id="${CSS.escape(request.proposalId)}"]`;
+    const part = request.kind === 'card'
+      ? '[data-change-title]'
+      : '[data-action="project-proposal-accept"]';
+    root.value?.querySelector<HTMLElement>(`${card} ${part}`)?.focus();
   }
   emit('focus-handled');
-});
+}, { immediate: true });
 </script>
 
 <template>
-  <section
-    v-if="shown"
-    id="project-proposals"
-    ref="root"
-    :aria-labelledby="headingId"
-    class="grid min-w-0 gap-3"
-  >
-    <h2
-      :id="headingId"
-      class="text-xl leading-[1.4] font-bold"
-    >
-      {{ copy.title }}
-    </h2>
-    <p
-      v-if="acceptBlocked && proposals.length > 0"
-      :id="blockedId"
-      class="text-sm text-muted-foreground"
-      data-accept-blocked
-    >
-      {{ copy.acceptBlockedDirty }}
-    </p>
-    <StatusBanner
-      v-if="banner !== null"
-      ref="bannerRef"
-      :key="banner.id"
-      data-project-proposals-banner
-      :kind="banner.kind === 'gone' ? 'error' : 'success'"
-    >
-      {{ bannerText }}
-    </StatusBanner>
+  <div>
     <p
       aria-live="polite"
       class="sr-only"
@@ -124,45 +99,76 @@ watch(() => props.focusRequest, async (request) => {
     >
       {{ status === null ? '' : copy[status] }}
     </p>
-    <Skeleton
-      v-if="list.kind === 'loading'"
-      class="h-24 rounded-[10px]"
-      data-project-proposals-skeleton
-    />
-    <StatusBanner
-      v-else-if="list.kind === 'failed'"
-      kind="error"
+    <section
+      v-if="shown"
+      id="project-proposals"
+      ref="root"
+      :aria-labelledby="headingId"
+      class="mb-8 grid min-w-0 gap-3"
     >
-      {{ copy.loadFailed }}
-      <Button
-        class="ml-2"
-        data-action="project-proposals-retry"
-        size="sm"
-        type="button"
-        variant="outline"
-        @click="emit('retry-load')"
+      <h2
+        :id="headingId"
+        class="text-xl leading-[1.4] font-bold"
       >
-        {{ editorShellCopy[locale].tryAgain }}
-      </Button>
-    </StatusBanner>
-    <template v-else-if="list.kind === 'ready'">
-      <ProjectProposalCard
-        v-for="proposal in list.proposals"
-        :key="proposal.id"
-        :accept-blocked="acceptBlocked"
-        :blocked-id="blockedId"
-        :current="list.current"
-        :linked-count="linkedCount"
-        :locked="locked"
-        :now="clock"
-        :proposal="proposal"
-        :public-titles="publicTitles"
-        :several="list.proposals.length > 1"
-        :state="cards[proposal.id]"
-        @accept="emit('accept', $event)"
-        @dismiss="emit('dismiss', $event)"
-        @reject="emit('reject', $event)"
+        {{ copy.title }}
+      </h2>
+      <p
+        v-if="acceptBlocked && proposals.length > 0"
+        :id="blockedId"
+        class="text-sm text-muted-foreground"
+        data-accept-blocked
+      >
+        {{ copy.acceptBlockedDirty }}
+      </p>
+      <StatusBanner
+        v-if="banner !== null"
+        ref="bannerRef"
+        :key="banner.id"
+        data-project-proposals-banner
+        :kind="banner.kind === 'gone' ? 'error' : 'success'"
+      >
+        {{ bannerText }}
+      </StatusBanner>
+      <Skeleton
+        v-if="list.kind === 'loading'"
+        class="h-24 rounded-[10px]"
+        data-project-proposals-skeleton
       />
-    </template>
-  </section>
+      <StatusBanner
+        v-else-if="list.kind === 'failed'"
+        kind="error"
+      >
+        {{ copy.loadFailed }}
+        <Button
+          class="ml-2"
+          data-action="project-proposals-retry"
+          size="sm"
+          type="button"
+          variant="outline"
+          @click="emit('retry-load')"
+        >
+          {{ editorShellCopy[locale].tryAgain }}
+        </Button>
+      </StatusBanner>
+      <template v-else-if="list.kind === 'ready'">
+        <ProjectProposalCard
+          v-for="proposal in list.proposals"
+          :key="proposal.id"
+          :accept-blocked="acceptBlocked"
+          :blocked-id="blockedId"
+          :current="list.current"
+          :linked-count="linkedCount"
+          :locked="locked"
+          :now="clock"
+          :proposal="proposal"
+          :public-titles="publicTitles"
+          :several="list.proposals.length > 1"
+          :state="cards[proposal.id]"
+          @accept="emit('accept', $event)"
+          @dismiss="emit('dismiss', $event)"
+          @reject="emit('reject', $event)"
+        />
+      </template>
+    </section>
+  </div>
 </template>

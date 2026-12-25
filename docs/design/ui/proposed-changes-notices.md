@@ -14,12 +14,21 @@ the flag is on, and nothing else on those pages changes.
   shows the form when both have settled, so the text under the permissions never
   swaps after it is read.
 - The guide, the privacy notice and the Terms are server-rendered and public.
-  They read the capability during server render, so the first HTML, a crawler
-  and a reader without scripts all get the text that is true. Nothing swaps
-  after load.
-- When the capability read fails, each page shows the flag-off text. That text
-  says changes are public at once, which promises less than review gives, so the
-  failure never overstates a protection.
+  The web server picks the text during server render from its own runtime
+  setting, `CHANGE_REVIEW_ENABLED`, the same name and value the Go server reads.
+  The first HTML, a crawler and a reader without scripts all get the text that
+  is true, and nothing swaps after load. Only the exact value `true` turns the
+  flag-on text on; an unset, blank or other value shows the flag-off text.
+- Moving to one of these pages inside the app reads `GET /capabilities` in the
+  browser instead, with a 1 second deadline.
+- After a server-rendered page hydrates, the browser reads `GET /capabilities`
+  once and compares. When the two differ, the page keeps the server-rendered
+  text and writes the fixed word `review-capability-mismatch` to the browser
+  console, with nothing about the visitor.
+- When a capability read fails, each page shows the flag-off text, or keeps the
+  text the server rendered. The flag-off text says changes are public at once,
+  which promises less than review gives, so the failure never overstates a
+  protection.
 - A locale toggle swaps language in place and reads nothing again.
 
 ## Consent screen
@@ -140,7 +149,8 @@ The flag-off dates stay as they are.
 | ------------------------------------ | --------------------------------------------------------------------- |
 | `i18n/legal-review.ts`               | The flag-on legal sections and dates in both languages, and the merge |
 | `i18n/guide-review.ts`               | The flag-on guide keys in both languages, and the merge               |
-| `composables/useReviewCapability.ts` | The capability read that works during server render and in the client |
+| `composables/useReviewCapability.ts` | The flag during server render, the browser's read, and the comparison |
+| `nuxt.config.ts`                     | `runtimeConfig.changeReview`, filled from `CHANGE_REVIEW_ENABLED`     |
 
 `consent.ts` takes its two keys directly. Catalog parity covers the new files:
 each holds the same keys in Vietnamese and English.
@@ -176,3 +186,11 @@ releases.
    every resume.
 5. The guide says “Thay đổi được đề xuất” and “Xuất bản” as the editor shows
    them, in weight 600, like its other UI names.
+6. The web server reads the flag as its own setting instead of asking the Go
+   API. In production the web container cannot reach that API, and a render that
+   waits on a second service adds a failure for one word of configuration. Each
+   environment sets the value in one place that both servers read, so they
+   differ only while one of them restarts or when a deployment file leaves one
+   out. The browser's comparison makes that second case visible.
+7. Nitro expands `CHANGE_REVIEW_ENABLED` when it starts, so turning the flag on
+   needs a restart and no new image.

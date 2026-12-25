@@ -22,7 +22,8 @@ type PublishIssueCode
     | 'invalid_format'
     | 'reserved'
     | 'required'
-    | 'visible_entry_required';
+    | 'visible_entry_required'
+    | 'disabled';
 
 type PublishFailureCode
   = | 'provider_disabled'
@@ -213,6 +214,9 @@ export const publishCopy: WorkspaceCopy<PublishCopy> = {
       reserved: 'Đường dẫn này đã được dành riêng.',
       required: 'Thiếu trường bắt buộc.',
       visible_entry_required: 'Thêm một mục CV hiển thị trước khi xuất bản.',
+      disabled:
+        'Một tùy chọn vừa thay đổi hiện không dùng được. '
+        + 'Tải lại trang rồi thử lại.',
     },
     invalid: 'Không thể xuất bản CV.',
     slugTaken: 'Đường dẫn công khai này đã được dùng. Chọn đường dẫn khác.',
@@ -363,6 +367,9 @@ export const publishCopy: WorkspaceCopy<PublishCopy> = {
       reserved: 'That slug is reserved.',
       required: 'A required field is missing.',
       visible_entry_required: 'Add a visible resume entry before publishing.',
+      disabled:
+        'An option you changed is not available right now. '
+        + 'Reload the page and try again.',
     },
     invalid: 'The resume cannot be published.',
     slugTaken: 'That public slug is already in use. Choose another slug.',

@@ -3,6 +3,8 @@ import { computed, ref, type ComputedRef, type Ref } from 'vue';
 import type { useAuth } from '../composables/useAuth';
 import type { useResumeStore } from '../stores/resumes';
 import type { ServerValidationIssue } from './attempt';
+import { displayProposal } from './proposalDisplay';
+import type { Proposal, ProposalChange } from './proposals/types';
 import type {
   AllDialog,
   Announcement,
@@ -22,8 +24,6 @@ import {
   type ProposalsApi,
   type ProposalWrite,
   type ProposalWriteResult,
-  type ResumeProposal,
-  type ResumeProposalChange,
 } from './proposalsApi';
 import { parseRevision } from './revision';
 import type { EditorRuntime } from './types';
@@ -86,7 +86,7 @@ interface Action {
   readonly operation: 'accept' | 'reject';
   readonly kind: ProposalActionKind;
   readonly proposalId: string;
-  readonly changes: readonly ResumeProposalChange[];
+  readonly changes: readonly ProposalChange[];
   readonly all: boolean;
 }
 
@@ -119,8 +119,9 @@ export function createProposalsController(
   let bannerId = 0;
   let sent = 0;
 
-  const proposals = (): readonly ResumeProposal[] =>
+  const proposals = (): readonly Proposal[] =>
     list.value.kind === 'ready' ? list.value.proposals : [];
+  const held = (): boolean => busy.value || dialog.value !== null;
   const count = computed(() =>
     list.value.kind === 'ready'
       ? list.value.proposals.reduce(
@@ -130,7 +131,7 @@ export function createProposalsController(
   const changeOf = (
     proposalId: string,
     changeId: string,
-  ): ResumeProposalChange | undefined =>
+  ): ProposalChange | undefined =>
     proposals().find((proposal) => proposal.id === proposalId)
       ?.changes.find((change) => change.id === changeId);
 
@@ -170,11 +171,11 @@ export function createProposalsController(
     focusRequest.value = null;
   }
 
-  function announce(next: readonly ResumeProposal[]): void {
+  function announce(next: readonly Proposal[]): void {
     if (list.value.kind !== 'ready') return;
     const before = new Map(proposals().flatMap((proposal) =>
       proposal.changes.map((change) => [change.id, change.sequence])));
-    const added: ResumeProposal[] = [];
+    const added: Proposal[] = [];
     const seen = new Set<string>();
     for (const proposal of next) {
       for (const change of proposal.changes) {
@@ -202,18 +203,19 @@ export function createProposalsController(
     const before = sent;
     const result = await api.list(deps.resumeId);
     if (mine !== epoch) return;
-    if (before !== sent) {
+    if (before !== sent || held()) {
       queued = true;
       return;
     }
     if (result.kind === 'ok') {
-      announce(result.value.proposals);
+      const next = result.value.proposals.map(displayProposal);
+      announce(next);
       loadFailed.value = false;
       lastReadAt.value = deps.runtime.nowEpochMs();
       list.value = {
         kind: 'ready',
         revision: parseRevision(result.value.revision),
-        proposals: result.value.proposals,
+        proposals: next,
       };
       return;
     }
@@ -224,8 +226,6 @@ export function createProposalsController(
     if (list.value.kind === 'ready') loadFailed.value = true;
     else list.value = { kind: 'failed' };
   }
-
-  const held = (): boolean => busy.value || dialog.value !== null;
 
   function reload(): Promise<void> {
     if (!enabled) return Promise.resolve();
@@ -437,6 +437,7 @@ export function createProposalsController(
           [action.all ? action.proposalId : single]: result.issues,
         };
         report(action, 'invalid', { kind: 'invalidAll' });
+        if (action.all) focusAfterReload(action);
         return;
       case 'gone':
         forget(write);
@@ -466,14 +467,8 @@ export function createProposalsController(
         if (result.kind !== 'network' && result.retryAfterMs !== null) {
           coolingDown.value = true;
           void deps.runtime.delay(result.retryAfterMs).then(() => {
-            if (mine !== epoch) return;
-            coolingDown.value = false;
-            if (dialog.value?.phase === 'later') {
-              dialog.value = { ...dialog.value, phase: 'confirm' };
-            }
+            if (mine === epoch) coolingDown.value = false;
           });
-        } else if (dialog.value?.phase === 'later') {
-          dialog.value = { ...dialog.value, phase: 'confirm' };
         }
         return;
       }
@@ -486,6 +481,7 @@ export function createProposalsController(
         forget(write);
         dialog.value = null;
         report(action, 'failed', { kind: 'failed' });
+        if (action.all) focusAfterReload(action);
     }
   }
 
@@ -545,7 +541,7 @@ export function createProposalsController(
   function selection(
     kind: 'accept' | 'reject',
     proposalId: string,
-  ): readonly ResumeProposalChange[] {
+  ): readonly ProposalChange[] {
     const changes = proposals()
       .find((proposal) => proposal.id === proposalId)?.changes ?? [];
     return kind === 'accept'
@@ -586,11 +582,13 @@ export function createProposalsController(
     },
     open() {
       panelOpen = true;
+      announcement.value = null;
       void reload();
     },
     close() {
       panelOpen = false;
       banner.value = null;
+      announcement.value = null;
       dialog.value = null;
       focusRequest.value = null;
       groups.value = {};

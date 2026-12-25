@@ -204,13 +204,11 @@ before the sentence on publishing:
 > pending changes first."
 
 The UI spec owns the consent, MCP guide, privacy and Terms text in both
-languages, and how those pages read `changeReview`. `GET /capabilities` needs no
-session or cookie, has no limiter and is never cached, so a server render may
-read it. The web server calls it at a private runtime value `apiOrigin`, set as
-`NUXT_API_ORIGIN` beside `NUXT_PRINT_ORIGIN` to the Go API on the container
-network, with a 1 second deadline. The browser keeps using
-`/api/v1/capabilities`. A failed read means the flag is off. That text must
-match the [lifetimes](proposal-contract.md#lifetime) and the tool table above.
+languages, and
+[how those pages read the flag](ui/proposed-changes-notices.md#reading-the-flag).
+`GET /capabilities` needs no session or cookie, has no limiter and is never
+cached. That text must match the [lifetimes](proposal-contract.md#lifetime) and
+the tool table above.
 
 ## Where sources attach
 

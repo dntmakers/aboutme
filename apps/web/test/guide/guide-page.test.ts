@@ -210,10 +210,11 @@ describe('guide mcp page structure', () => {
       .toBeUndefined();
   });
 
-  it('makes no data fetch', async () => {
+  it('reads only the public capabilities', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
     await mountGuide();
-    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(fetchSpy.mock.calls.map(([url]) => url))
+      .toEqual(['/api/v1/capabilities']);
   });
 });
 

@@ -35,7 +35,14 @@ import {
   type RealtimeReadResult,
 } from '../../../realtime/controller';
 import type { ParentETag } from '../../../editor/types';
-import { ownerRevisionDecision } from '../../../realtime/owner';
+import {
+  ownerProposalDecision,
+  ownerRevisionDecision,
+} from '../../../realtime/owner';
+import {
+  createProposalSignal,
+  ProposalSignalKey,
+} from '../../../realtime/proposalSignal';
 import { useResumeStore } from '../../../stores/resumes';
 import {
   createFieldDrafts,
@@ -73,6 +80,8 @@ const photo = createPhotoController({ api, store, codec });
 
 const drafts = createFieldDrafts();
 provide(FieldDraftsKey, drafts);
+const proposalSignal = createProposalSignal();
+provide(ProposalSignalKey, proposalSignal);
 useUnsavedNavigationGuard(record, drafts);
 const sessionCheck = createSessionCheck({
   check: () => auth.refresh(),
@@ -187,6 +196,10 @@ function startRealtime(): void {
       id,
       record.value?.accepted.revision,
     ),
+    proposals: {
+      decide: (value) => ownerProposalDecision(value, 'resume_id', id),
+      refetch: proposalSignal.notify,
+    },
     onUnknownVersion: () => window.location.reload(),
     onNotFound: () => {
       loadState.value = 'unavailable';

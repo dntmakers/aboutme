@@ -6,9 +6,11 @@ import {
 } from '../../../app/editor/proposalsController';
 import { parseRevision } from '../../../app/editor/revision';
 import { acceptedFixture } from '../fixture';
-import { change, fakeDeps, proposal } from './support';
+import { apiChange, apiProposal, fakeDeps } from './support';
 
-async function opened(initial = [proposal('p1', [change('a'), change('b')])]) {
+async function opened(
+  initial = [apiProposal('p1', [apiChange('a'), apiChange('b')])],
+) {
   const fake = fakeDeps(initial);
   const controller = createProposalsController(fake.deps);
   controller.start();
@@ -24,8 +26,8 @@ function accepted() {
 describe('proposals controller', () => {
   it('counts pending and stale changes of every assistant', async () => {
     const { controller } = await opened([
-      proposal('p1', [change('a'), change('b', { status: 'stale' })]),
-      proposal('p2', [change('c')]),
+      apiProposal('p1', [apiChange('a'), apiChange('b', { status: 'stale' })]),
+      apiProposal('p2', [apiChange('c')]),
     ]);
     expect(controller.count.value).toBe(3);
   });
@@ -42,7 +44,7 @@ describe('proposals controller', () => {
   it('accepts one change with its sequence and the list revision', async () => {
     const { controller, api, server, store } = await opened();
     api.write.mockImplementationOnce(async () => {
-      server.proposals = [proposal('p1', [change('b')])];
+      server.proposals = [apiProposal('p1', [apiChange('b')])];
       return { kind: 'accepted', resume: accepted() };
     });
     await controller.accept('p1', 'a');
@@ -78,7 +80,7 @@ describe('proposals controller', () => {
 
   it('dismisses a stale change and never accepts it', async () => {
     const { controller, api } = await opened([
-      proposal('p1', [change('a', { status: 'stale' })]),
+      apiProposal('p1', [apiChange('a', { status: 'stale' })]),
     ]);
     await controller.accept('p1', 'a');
     expect(api.write).not.toHaveBeenCalled();
@@ -88,8 +90,8 @@ describe('proposals controller', () => {
 
   it('selects pending changes for accept all and all for reject', async () => {
     const { controller, api } = await opened([
-      proposal('p1', [change('a'), change('s', { status: 'stale' })]),
-      proposal('p2', [change('c')]),
+      apiProposal('p1', [apiChange('a'), apiChange('s', { status: 'stale' })]),
+      apiProposal('p2', [apiChange('c')]),
     ]);
     controller.openAcceptAll('p1');
     await controller.confirmAll();
@@ -131,7 +133,7 @@ describe('proposals controller', () => {
     const { controller, api, server } = await opened();
     api.write.mockImplementationOnce(async () => {
       server.proposals = [
-        proposal('p1', [change('a', { sequence: 2 }), change('b')]),
+        apiProposal('p1', [apiChange('a', { sequence: 2 }), apiChange('b')]),
       ];
       return { kind: 'changed' };
     });
@@ -147,7 +149,7 @@ describe('proposals controller', () => {
   it('says gone when a changed card left', async () => {
     const { controller, api, server } = await opened();
     api.write.mockImplementationOnce(async () => {
-      server.proposals = [proposal('p1', [change('b')])];
+      server.proposals = [apiProposal('p1', [apiChange('b')])];
       return { kind: 'changed' };
     });
     await controller.accept('p1', 'a');
@@ -158,7 +160,9 @@ describe('proposals controller', () => {
     const { controller, api, server } = await opened();
     api.write.mockImplementationOnce(async () => {
       server.proposals = [
-        proposal('p1', [change('a', { status: 'stale' }), change('b')]),
+        apiProposal('p1', [
+          apiChange('a', { status: 'stale' }), apiChange('b'),
+        ]),
       ];
       return { kind: 'stale' };
     });
@@ -252,14 +256,14 @@ describe('proposals controller', () => {
   it('reloads on a frame and announces arrivals and withdrawals', async () => {
     const { controller, server } = await opened();
     server.proposals = [
-      proposal('p1', [change('a'), change('b'), change('c')]),
+      apiProposal('p1', [apiChange('a'), apiChange('b'), apiChange('c')]),
     ];
     controller.frame();
     await flushPromises();
     expect(controller.announcement.value).toEqual({
       kind: 'arrived', count: 1, name: 'Assistant p1',
     });
-    server.proposals = [proposal('p1', [change('a')])];
+    server.proposals = [apiProposal('p1', [apiChange('a')])];
     controller.frame();
     await flushPromises();
     expect(controller.announcement.value).toEqual({ kind: 'withdrawn' });
@@ -275,6 +279,64 @@ describe('proposals controller', () => {
     controller.closeDialog();
     await flushPromises();
     expect(api.list.mock.calls.length).toBe(reads + 1);
+  });
+
+  it('keeps the busy text of an accept-all dialog until a retry', async () => {
+    const { controller, api, endDelay } = await opened();
+    api.write.mockResolvedValueOnce({
+      kind: 'public-state-busy', retryAfterMs: 1_000,
+    });
+    controller.openAcceptAll('p1');
+    await controller.confirmAll();
+    expect(controller.dialog.value?.phase).toBe('later');
+    expect(controller.coolingDown.value).toBe(true);
+    endDelay();
+    await flushPromises();
+    expect(controller.coolingDown.value).toBe(false);
+    expect(controller.dialog.value?.phase).toBe('later');
+    await controller.confirmAll();
+    const [first, second] = api.write.mock.calls;
+    expect(second![0].idempotencyKey).toBe(first![0].idempotencyKey);
+  });
+
+  it.each([
+    [{ kind: 'invalid', issues: [] }, 'invalidAll'],
+    [{ kind: 'failed' }, 'failed'],
+  ] as const)('moves to the group after a refused accept all', async (
+    result, alert,
+  ) => {
+    const { controller, api } = await opened();
+    api.write.mockResolvedValueOnce(result);
+    controller.openAcceptAll('p1');
+    await controller.confirmAll();
+    expect(controller.dialog.value).toBeNull();
+    expect(controller.groups.value.p1?.alert?.kind).toBe(alert);
+    expect(controller.focusRequest.value).toEqual({
+      kind: 'group', proposalId: 'p1',
+    });
+  });
+
+  it('drops a read that ends while a dialog is open', async () => {
+    const { controller, server } = await opened();
+    server.proposals = [];
+    const reading = controller.reload();
+    controller.openRejectAll('p1');
+    await reading;
+    expect(controller.count.value).toBe(2);
+    controller.closeDialog();
+    await flushPromises();
+    expect(controller.count.value).toBe(0);
+  });
+
+  it('forgets an announcement when the panel opens or closes', async () => {
+    const { controller, server } = await opened([]);
+    controller.close();
+    server.proposals = [apiProposal('p1', [apiChange('a')])];
+    controller.frame();
+    await flushPromises();
+    expect(controller.announcement.value?.kind).toBe('arrived');
+    controller.open();
+    expect(controller.announcement.value).toBeNull();
   });
 
   it('keeps cards when a later read fails', async () => {

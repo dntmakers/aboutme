@@ -6,15 +6,23 @@ import {
   safeIssues,
 } from '../editor/resumeApiParsing';
 import type { ServerValidationIssue } from '../editor/attempt';
+import type {
+  ProjectProposal,
+  ProjectProposalContent,
+} from '../editor/proposals/types';
 import {
   isProject,
   type Project,
 } from '../components/projects/projectDocument';
 
 type Schemas = components['schemas'];
+type ProposalListData = Schemas['ProjectProposalListResponse']['data'];
+export type ProjectProposalItem = ProjectProposal;
 export type ProjectProposalData
-  = Schemas['ProjectProposalListResponse']['data'];
-export type ProjectProposalItem = Schemas['ProjectProposal'];
+  = Pick<ProposalListData, 'revision' | 'publishedResumeIds'> & {
+    readonly current: ProjectProposalContent;
+    readonly proposals: readonly ProjectProposal[];
+  };
 export type ProjectChangedResumes = Schemas['ProjectChangedResumes'];
 
 export type ProjectProposalReadResult
@@ -76,11 +84,17 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+function isContent(value: unknown): boolean {
+  return isRecord(value)
+    && typeof value.slug === 'string'
+    && isRecord(value.text);
+}
+
 function parseData(value: unknown): ProjectProposalData {
   if (
     !isRecord(value)
     || typeof value.revision !== 'string'
-    || !isRecord(value.current)
+    || !isContent(value.current)
     || !Array.isArray(value.publishedResumeIds)
     || !Array.isArray(value.proposals)
     || !value.proposals.every((proposal) =>
@@ -89,7 +103,7 @@ function parseData(value: unknown): ProjectProposalData {
       && Number.isSafeInteger(proposal.sequence)
       && isRecord(proposal.assistant)
       && (proposal.kind === 'delete'
-        || (proposal.kind === 'update' && isRecord(proposal.proposed)))
+        || (proposal.kind === 'update' && isContent(proposal.proposed)))
       && (proposal.status === 'pending' || proposal.status === 'stale'))
   ) {
     throw new Error('invalid project proposals');

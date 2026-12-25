@@ -10,7 +10,8 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
-import type { AllDialog, Proposal } from '../../../editor/proposals/types';
+import type { Proposal } from '../../../editor/proposals/types';
+import type { AllDialog } from '../../../editor/proposalState';
 import { editorProposalsCopy } from '../../../i18n/editor-proposals';
 import { editorShellCopy } from '../../../i18n/editor-shell';
 import StatusBanner from '../../app/StatusBanner.vue';
@@ -20,6 +21,8 @@ const props = defineProps<{
   readonly proposal: Proposal | undefined;
   readonly publicLink: string | null;
   readonly blocked: boolean;
+  readonly offline: boolean;
+  readonly locked: boolean;
 }>();
 const emit = defineEmits<{ confirm: []; cancel: [] }>();
 
@@ -28,6 +31,7 @@ const copy = computed(() => editorProposalsCopy[locale.value]);
 const shell = computed(() => editorShellCopy[locale.value]);
 const cancelButton = ref<{ $el?: HTMLElement } | null>(null);
 let opener: HTMLElement | null = null;
+let cancelled = false;
 
 const accepting = computed(() => props.dialog?.kind === 'accept');
 const busy = computed(() => props.dialog?.phase === 'busy');
@@ -55,7 +59,8 @@ const confirmLabel = computed(() => {
   return accepting.value ? copy.value.acceptAll : copy.value.rejectAll;
 });
 const confirmDisabled = computed(() => busy.value
-  || props.dialog?.phase === 'later'
+  || props.locked
+  || props.offline
   || (accepting.value && props.blocked));
 
 function capture(): void {
@@ -63,6 +68,7 @@ function capture(): void {
     ? null
     : document.activeElement;
   opener = active instanceof HTMLElement ? active : null;
+  cancelled = false;
 }
 onBeforeMount(() => {
   if (props.dialog !== null) capture();
@@ -71,8 +77,12 @@ watch(() => props.dialog !== null, (open) => {
   if (open) capture();
 });
 
+function cancel(): void {
+  cancelled = true;
+  emit('cancel');
+}
 function onOpenChange(open: boolean): void {
-  if (!open && !busy.value) emit('cancel');
+  if (!open && !busy.value) cancel();
 }
 function guardBusy(event: Event): void {
   if (busy.value) event.preventDefault();
@@ -83,7 +93,7 @@ function onOpenAutoFocus(event: Event): void {
 }
 function onCloseAutoFocus(event: Event): void {
   event.preventDefault();
-  if (opener?.isConnected) opener.focus();
+  if (cancelled && opener?.isConnected) opener.focus();
 }
 </script>
 
@@ -138,7 +148,7 @@ function onCloseAutoFocus(event: Event): void {
           :disabled="busy"
           type="button"
           variant="outline"
-          @click="emit('cancel')"
+          @click="cancel"
         >
           {{ copy.cancel }}
         </Button>

@@ -19,8 +19,10 @@ import { acceptedFixture } from './fixture';
 const locale = ref<'vi' | 'en'>('en');
 mockNuxtImport('useLocale', () => () => ({ locale }));
 const signInToViewCapability = ref(false);
+const changeReviewCapability = ref(false);
 mockNuxtImport('useCapabilities', () => () => ({
   signInToView: computed(() => signInToViewCapability.value),
+  changeReview: computed(() => changeReviewCapability.value),
 }));
 
 const mounted: VueWrapper[] = [];
@@ -32,6 +34,7 @@ const clipboardDescriptor = Object.getOwnPropertyDescriptor(
 afterEach(() => {
   locale.value = 'en';
   signInToViewCapability.value = false;
+  changeReviewCapability.value = false;
   for (const wrapper of mounted.splice(0)) wrapper.unmount();
   if (clipboardDescriptor === undefined) {
     Reflect.deleteProperty(navigator, 'clipboard');
@@ -1726,6 +1729,71 @@ describe('PublishDialog browser tab fields', () => {
       expect(wrapper.text())
         .toContain('Off because this resume requires sign-in to view.');
     });
+  });
+
+  describe('assistant review switch', () => {
+    const reviewSwitch = '[data-action="publish-assistant-review"]';
+    const press = (wrapper: DialogHarness, selector: string) =>
+      wrapper.get(selector).trigger('click');
+
+    it('is absent while the capability is off', async () => {
+      const { actions } = actionsFor(editorRecord({ live: true }));
+      const wrapper = await mountDialog(
+        editorRecord({ live: true, slug: 'ada-lovelace' }), actions);
+      expect(wrapper.find(reviewSwitch).exists()).toBe(false);
+    });
+
+    it.each([
+      [true, 0, false],
+      [true, 1, true],
+      [true, 2, false],
+      [false, 1, true],
+    ])('stored %s, moved %i times: sends it %s', async (
+      reviewEnabled, moves, sends,
+    ) => {
+      changeReviewCapability.value = true;
+      const record = editorRecord({
+        live: true, slug: 'ada-lovelace', reviewEnabled,
+      });
+      const { actions } = actionsFor(record);
+      const wrapper = await mountDialog(record, actions);
+      for (let move = 0; move < moves; move += 1) {
+        await press(wrapper, reviewSwitch);
+      }
+      expect(actions.publish.submit).not.toHaveBeenCalled();
+      await press(wrapper, '[data-action="publish-submit"]');
+      expect(actions.publish.submit).toHaveBeenLastCalledWith(sends
+        ? expect.objectContaining({ reviewEnabled: !reviewEnabled })
+        : expect.not.objectContaining({ reviewEnabled: expect.anything() }));
+    });
+
+    it('keeps the stored choice when the resume goes offline', async () => {
+      changeReviewCapability.value = true;
+      const record = editorRecord({
+        live: true, slug: 'ada-lovelace', reviewEnabled: true,
+      });
+      const { actions } = actionsFor(record);
+      const wrapper = await mountDialog(record, actions);
+      await press(wrapper, reviewSwitch);
+      await press(wrapper, '[data-action="publish-live"]');
+      await press(wrapper, '[data-action="publish-submit"]');
+      const [sent] = vi.mocked(actions.publish.submit).mock.lastCall!;
+      expect(sent).toMatchObject({ live: false });
+      expect(sent).not.toHaveProperty('reviewEnabled');
+    });
+
+    it.each(['en', 'vi'] as const)('explains a refused option in %s',
+      async (nextLocale) => {
+        locale.value = nextLocale;
+        const record = editorRecord({ live: true, slug: 'ada-lovelace' });
+        const { actions } = actionsFor(record, {
+          kind: 'invalid',
+          issues: [{ path: '/reviewEnabled', code: 'disabled' }],
+        } as PublishControllerState);
+        const wrapper = await mountDialog(record, actions);
+        expect(wrapper.text())
+          .toContain(publishCopy[nextLocale].issue.disabled);
+      });
   });
 });
 

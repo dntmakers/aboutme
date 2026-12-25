@@ -4,11 +4,13 @@ import { computed, useId } from 'vue';
 
 import { Button } from '@/components/ui/button';
 import type {
-  CardAlert,
-  CardState,
   ProjectProposal,
   ProjectProposalContent,
 } from '../../editor/proposals/types';
+import type {
+  ProjectCardAlert,
+  ProjectCardState,
+} from '../../editor/proposalState';
 import { editorProposalsCopy } from '../../i18n/editor-proposals';
 import { editorShellCopy } from '../../i18n/editor-shell';
 import { projectProposalsCopy } from '../../i18n/project-proposals';
@@ -22,8 +24,8 @@ import ProposalShortRow from '../editor/proposals/ProposalShortRow.vue';
 import ProposalValuePair from '../editor/proposals/ProposalValuePair.vue';
 import { projectProposalParts } from './projectProposalParts';
 
-const INFO_ALERTS: ReadonlySet<CardAlert> = new Set(
-  ['changed', 'staleNow', 'revisionChanged'],
+const INFO_ALERTS: ReadonlySet<ProjectCardAlert> = new Set(
+  ['changed', 'staleNow'],
 );
 
 const props = defineProps<{
@@ -32,7 +34,7 @@ const props = defineProps<{
   readonly publicTitles: readonly string[];
   readonly linkedCount: number;
   readonly several: boolean;
-  readonly state?: CardState;
+  readonly state?: ProjectCardState;
   readonly acceptBlocked: boolean;
   readonly blockedId: string;
   readonly locked: boolean;
@@ -69,6 +71,9 @@ const alertText = computed(() => {
   if (alert === undefined) return '';
   if (alert === 'staleNow') return copy.value.staleNow;
   if (alert === 'invalid') return copy.value.invalid;
+  if (alert === 'slugTaken' || alert === 'slugHeld') {
+    return project.value[alert];
+  }
   return shared.value[alert];
 });
 const disabled = computed(

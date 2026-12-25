@@ -33,9 +33,7 @@ const emit = defineEmits<{
 const SHOWN_TECHNOLOGIES = 3;
 
 function pendingCount(project: Project): number {
-  const count = (project as { pendingProposalCount?: unknown })
-    .pendingProposalCount;
-  return typeof count === 'number' ? count : 0;
+  return project.pendingProposalCount ?? 0;
 }
 
 function nameOf(project: Project): string {

@@ -5,7 +5,7 @@ import { legalView } from '@/i18n/legal-review';
 import { pageTitle } from '@/i18n/meta';
 
 const { locale } = useLocale();
-const { reviewing } = useReviewCapability();
+const reviewing = await useReviewCapability();
 const copy = computed(() => legalView(locale.value, reviewing.value));
 
 useSiteSeo(() => ({

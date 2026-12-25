@@ -315,6 +315,7 @@ export interface ProjectEditorController {
   save(extraIssues?: readonly ProjectIssue[]): Promise<void>;
   reload(): Promise<void>;
   adopt(project: Project): void;
+  adoptSaved(project: Project): void;
   adoptEvidence(evidence: readonly ProjectEvidence[], revision: string): void;
   markStale(project: Project): void;
   addLanguage(key: string): boolean;
@@ -485,6 +486,7 @@ export function useProjectEditor(
       if (draft.value !== null) draft.value.slug = project.slug;
       winner = null;
     },
+    adoptSaved: take,
     adoptEvidence(evidence, revision) {
       const current = loaded.value;
       if (current !== null) {

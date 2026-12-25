@@ -177,6 +177,7 @@ else in Settings changes.
 | `publish.review.label`                  | Xem lại thay đổi của trợ lý AI                                                                                                                                                                                          | Review assistant changes                                                                                                                                                                                                       |
 | `publish.review.help`                   | Khi CV này công khai, thay đổi của trợ lý AI chờ bạn chấp nhận rồi mới được lưu, nên trang công khai giữ nguyên cho đến lúc đó. Trợ lý cũng không tải ảnh lên hay xóa được CV này. Chỉnh sửa của bạn vẫn được lưu ngay. | While this resume is public, an AI assistant's changes wait until you accept them, so the public page stays as it is until then. An assistant also can't upload a photo to it or delete it. Your own edits still save at once. |
 | `publish.review.needsPublic`            | Chỉ có hiệu lực khi CV công khai. Với CV chưa công khai, trợ lý lưu thay đổi trực tiếp.                                                                                                                                 | Takes effect only while the resume is public. On an unpublished resume, assistants save changes directly.                                                                                                                      |
+| `publish.issue.disabled`                | Một tùy chọn vừa thay đổi hiện không dùng được. Tải lại trang rồi thử lại.                                                                                                                                              | An option you changed is not available right now. Reload the page and try again.                                                                                                                                               |
 | `publish.review.offWarning`             | Khi tắt, trợ lý AI lưu thay đổi thẳng lên CV đang công khai và người xem thấy ngay. Trợ lý cũng có thể đổi ảnh hoặc xóa CV này.                                                                                         | With this off, an AI assistant saves changes straight to the public resume, and visitors see them at once. An assistant can also replace the photo or delete this resume.                                                      |
 | `publish.review.offWaiting(n)`          | {n} thay đổi đang chờ vẫn ở lại để bạn xem. Chúng không tự được chấp nhận.                                                                                                                                              | {n} waiting changes stay for you to review. They are not accepted for you.                                                                                                                                                     |
 | `agentSettings.revokeDescriptionReview` | Thu hồi quyền truy cập của tác nhân đã kết nối này? Những thay đổi nó đã đề xuất và còn chờ bạn xem lại sẽ bị hủy.                                                                                                      | Revoke this connected agent's access? Changes it proposed that still wait for your review are discarded.                                                                                                                       |
@@ -224,7 +225,8 @@ By meaning; the [proposal contract](../proposal-contract.md) names them:
 | `components/editor/PublishReview.vue`          | The switch, its help and the turning-off note          |
 | `components/projects/ProjectProposals.vue`     | The section, its banners and states                    |
 | `components/projects/ProjectProposalCard.vue`  | One proposal's lead, parts, effect and actions         |
-| `components/projects/projectProposalsState.ts` | Read, action and focus state for the section           |
+| `components/projects/projectReview.ts`         | Joins the section to the project page and its editor   |
+| `composables/useProjectProposals.ts`           | Read, action, confirmation and focus state             |
 | `components/projects/projectProposalParts.ts`  | The saved and proposed project compared field by field |
 | `composables/projectProposalsApi.ts`           | List, accept and reject requests and their outcomes    |
 | `i18n/project-proposals.ts`                    | The `projectProposals` catalog                         |
@@ -232,7 +234,9 @@ By meaning; the [proposal contract](../proposal-contract.md) names them:
 The project list's link is a few lines in `ProjectList.vue`. The cards reuse
 `ProposalValuePair`, `ProposalRichText`, `ProposalShortRow` and `ProposalObject`
 from the [panel's components](proposed-changes.md#components), so
-`pages/app/projects/[id].vue` gains only the section's mount.
+`pages/app/projects/[id].vue` gains only the section's mount and a second
+release dialog, which confirms a proposed delete and reauthenticates a proposed
+address.
 
 ## Decisions
 

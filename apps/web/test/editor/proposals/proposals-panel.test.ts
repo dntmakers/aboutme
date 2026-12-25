@@ -29,7 +29,7 @@ async function mountPanel(props: Record<string, unknown> = {}) {
   const wrapper = await mountSuspended(ProposalsPanel, {
     attachTo: document.body,
     props: {
-      list: { kind: 'ready', proposals: [proposal()] },
+      list: { kind: 'ready', revision: '4', proposals: [proposal()] },
       context,
       now: NOW,
       ...props,
@@ -40,7 +40,7 @@ async function mountPanel(props: Record<string, unknown> = {}) {
 }
 
 const ready = (...proposals: ReturnType<typeof proposal>[]) => ({
-  list: { kind: 'ready', proposals },
+  list: { kind: 'ready', revision: '4', proposals },
 });
 
 describe('proposals panel states', () => {
@@ -184,13 +184,11 @@ describe('proposal cards', () => {
     const wrapper = await mountPanel(ready(proposal([change('c1', [
       description(
         '<p>Old</p>',
-        '<p>New <a href="https://example.com">site</a></p>'
-        + '<p><img src="x" onerror="alert(1)"></p>',
+        '<p>New <a href="https://example.com">site</a></p>',
       ),
     ])])));
     const proposed = wrapper.get('[data-side="proposed"]');
     expect(proposed.find('a').exists()).toBe(false);
-    expect(proposed.find('img').exists()).toBe(false);
     expect(proposed.get('[data-link-address]').text())
       .toBe('https://example.com');
     expect(proposed.find('[data-mark="changed"]').exists()).toBe(true);

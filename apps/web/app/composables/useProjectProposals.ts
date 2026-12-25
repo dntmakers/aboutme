@@ -1,14 +1,21 @@
 import {
-  getCurrentScope, onScopeDispose, ref, watch,
+  computed, getCurrentScope, onScopeDispose, ref, shallowRef, watch,
   type Ref,
 } from 'vue';
 
 import type { Project } from '../components/projects/projectDocument';
-import type { ServerValidationIssue } from '../editor/attempt';
+import type {
+  ProjectCardAlert,
+  ProjectCardState,
+  ProjectConfirmation,
+  ProjectFocusRequest,
+  ProjectProposalListState,
+  ProjectResultBanner,
+  ProposalActionKind,
+} from '../editor/proposalState';
 import {
   createProjectProposalsApi,
   type ProjectChangedResumes,
-  type ProjectProposalData,
   type ProjectProposalItem,
   type ProjectProposalsApi,
   type ProjectProposalWrite,
@@ -21,61 +28,38 @@ import {
   type ProjectAuth,
   type ProjectResult,
   type ProjectsApi,
+  type ReleaseAction,
+  type ReleaseKind,
+  type ReleaseState,
 } from './projectsApi';
 import { useAuth } from './useAuth';
-
-export type ProjectProposalListState
-  = | { readonly kind: 'none' }
-    | { readonly kind: 'loading' }
-    | { readonly kind: 'failed' }
-    | ({ readonly kind: 'ready' } & ProjectProposalData);
-
-export type ProjectCardAlert
-  = | 'changed'
-    | 'staleNow'
-    | 'invalid'
-    | 'network'
-    | 'busy'
-    | 'slugTaken'
-    | 'slugHeld'
-    | 'failed';
-
-export interface ProjectCardState {
-  readonly updated?: boolean;
-  readonly alert?: ProjectCardAlert;
-  readonly busy?: 'accept' | 'reject' | 'dismiss';
-  readonly retry?: 'accept' | 'reject' | 'dismiss';
-  readonly issues?: readonly ServerValidationIssue[];
-}
-
-export type ProjectResultBanner = { readonly id: number } & (
-  | { readonly kind: 'accepted'; readonly publicCount: number }
-  | { readonly kind: 'gone' }
-);
-
-export type ProjectFocusRequest
-  = | { readonly kind: 'card'; readonly proposalId: string }
-    | { readonly kind: 'banner' }
-    | { readonly kind: 'heading' };
 
 export interface ProjectProposalsInputs {
   readonly projectId: string;
   readonly project: () => Project | null;
-  readonly dirty: () => boolean;
+  readonly blocked: () => boolean;
   readonly enabled: Readonly<Ref<boolean>>;
   readonly providerLogin: Readonly<Ref<boolean>>;
   readonly onAccepted: (
     project: Project,
     changedResumes: ProjectChangedResumes,
   ) => void;
-  readonly onDeleted: () => unknown;
+  readonly onDeleted: (project: Project) => unknown;
   readonly onProjectStale: () => unknown;
+  readonly onProjectMissing: () => unknown;
   readonly onSessionLost: () => unknown;
   readonly api?: ProjectProposalsApi;
   readonly projects?: ProjectsApi;
   readonly auth?: ProjectAuth;
   readonly uuid?: () => string;
   readonly delay?: (ms: number) => Promise<void>;
+}
+
+interface Release {
+  readonly kind: ReleaseKind;
+  readonly item: ProjectProposalItem;
+  readonly project: Project;
+  readonly slug: string;
 }
 
 const REAUTH_KINDS = new Set([
@@ -104,35 +88,52 @@ export function useProjectProposals(inputs: ProjectProposalsInputs) {
   const busy = ref(false);
   const coolingDown = ref(false);
   const focusRequest = ref<ProjectFocusRequest | null>(null);
+  const confirmation = ref<ProjectConfirmation | null>(null);
+  const outcome = shallowRef<ProjectProposalWriteResult | null>(null);
 
   const writes = new Map<string, ProjectProposalWrite>();
-  let target: ProjectProposalItem | null = null;
-  let releaseKey = '';
+  let target: Release | null = null;
   let loop: Promise<void> | null = null;
   let queued = false;
+  let sending = false;
+  let answered = false;
+  let sent = 0;
   let epoch = 0;
   let bannerId = 0;
 
+  const active = computed(
+    () => inputs.enabled.value && inputs.project() !== null);
   const proposals = (): readonly ProjectProposalItem[] =>
     list.value.kind === 'ready' ? list.value.proposals : [];
   const find = (id: string) => proposals().find((item) => item.id === id);
+  const held = (): boolean => sending || confirmation.value !== null;
 
-  function patchCard(id: string, patch: ProjectCardState): void {
-    cards.value = { ...cards.value, [id]: patch };
+  function setCard(id: string, next: ProjectCardState): void {
+    const { updated } = cards.value[id] ?? {};
+    cards.value = {
+      ...cards.value,
+      [id]: { ...(updated === true ? { updated } : {}), ...next },
+    };
   }
 
   async function readOnce(): Promise<void> {
     const mine = epoch;
-    if (list.value.kind === 'none' || list.value.kind === 'failed') {
+    const before = sent;
+    if (!answered || list.value.kind === 'failed') {
       list.value = { kind: 'loading' };
     }
     const result = await api.list(inputs.projectId);
     if (mine !== epoch) return;
+    if (before !== sent || held()) {
+      queued = true;
+      return;
+    }
     if (result.kind === 'ok') {
+      answered = true;
       for (const item of result.value.proposals) {
-        const before = find(item.id);
-        if (before !== undefined && before.sequence !== item.sequence) {
-          patchCard(item.id, { updated: true });
+        const shown = find(item.id);
+        if (shown !== undefined && shown.sequence !== item.sequence) {
+          setCard(item.id, { updated: true });
         }
       }
       list.value = result.value.proposals.length === 0
@@ -140,27 +141,25 @@ export function useProjectProposals(inputs: ProjectProposalsInputs) {
         : { kind: 'ready', ...result.value };
       return;
     }
-    if (result.kind === 'session-lost') {
-      await inputs.onSessionLost();
-      return;
-    }
-    list.value = result.kind === 'not-found'
+    list.value = result.kind === 'not-found' || result.kind === 'session-lost'
       ? { kind: 'none' }
       : { kind: 'failed' };
+    if (result.kind === 'session-lost') await inputs.onSessionLost();
+    if (result.kind === 'not-found') await inputs.onProjectMissing();
   }
 
   function reload(): Promise<void> {
-    if (!inputs.enabled.value) return Promise.resolve();
-    if (loop !== null) {
+    if (!active.value) return Promise.resolve();
+    if (loop !== null || held()) {
       queued = true;
-      return loop;
+      return loop ?? Promise.resolve();
     }
     loop = (async () => {
       try {
         do {
           queued = false;
           await readOnce();
-        } while (queued);
+        } while (queued && active.value && !held());
       } finally {
         loop = null;
       }
@@ -168,9 +167,22 @@ export function useProjectProposals(inputs: ProjectProposalsInputs) {
     return loop;
   }
 
+  async function freshRead(): Promise<void> {
+    if (loop !== null) await loop;
+    await reload();
+  }
+
+  function flushQueued(): void {
+    if (queued && !held()) void reload();
+  }
+
   function reset(): void {
     epoch += 1;
     writes.clear();
+    queued = false;
+    sending = false;
+    answered = false;
+    target = null;
     list.value = { kind: 'none' };
     cards.value = {};
     banner.value = null;
@@ -178,6 +190,8 @@ export function useProjectProposals(inputs: ProjectProposalsInputs) {
     busy.value = false;
     coolingDown.value = false;
     focusRequest.value = null;
+    confirmation.value = null;
+    outcome.value = null;
   }
 
   function freeze(
@@ -185,7 +199,9 @@ export function useProjectProposals(inputs: ProjectProposalsInputs) {
     item: ProjectProposalItem,
     revision?: string,
   ): ProjectProposalWrite {
-    const fingerprint = [operation, item.id, item.sequence, revision].join('|');
+    const fingerprint = [
+      operation, item.id, item.sequence, revision, auth.user.value?.id,
+    ].join('|');
     let write = writes.get(fingerprint);
     if (write === undefined) {
       write = Object.freeze({
@@ -243,7 +259,7 @@ export function useProjectProposals(inputs: ProjectProposalsInputs) {
   }
 
   async function settle(
-    action: 'accept' | 'reject' | 'dismiss',
+    action: ProposalActionKind,
     item: ProjectProposalItem,
     result: ProjectProposalWriteResult,
   ): Promise<void> {
@@ -253,7 +269,7 @@ export function useProjectProposals(inputs: ProjectProposalsInputs) {
       }
     };
     const alert = (value: ProjectCardAlert, extra: ProjectCardState = {}) =>
-      patchCard(item.id, { alert: value, ...extra });
+      setCard(item.id, { alert: value, ...extra });
     switch (result.kind) {
       case 'accepted': {
         drop();
@@ -261,27 +277,29 @@ export function useProjectProposals(inputs: ProjectProposalsInputs) {
           ? list.value.publishedResumeIds.length
           : 0;
         if (result.project === null) {
-          await inputs.onDeleted();
+          const deleted = inputs.project();
+          if (deleted !== null) await inputs.onDeleted(deleted);
           return;
         }
         inputs.onAccepted(result.project, result.changedResumes);
         showBanner({ kind: 'accepted', publicCount });
         leave(item.id);
-        await reload();
+        await freshRead();
         return;
       }
       case 'done':
         drop();
         status.value = action === 'dismiss' ? 'dismissed' : 'rejected';
         leave(item.id);
-        await reload();
+        await freshRead();
         return;
       case 'changed':
       case 'stale':
       case 'revision':
         drop();
         if (result.kind === 'revision') await inputs.onProjectStale();
-        await reload();
+        await freshRead();
+        if (list.value.kind === 'failed') return;
         if (find(item.id) === undefined) {
           showBanner({ kind: 'gone' });
           focusRequest.value = { kind: 'banner' };
@@ -297,11 +315,11 @@ export function useProjectProposals(inputs: ProjectProposalsInputs) {
         drop();
         showBanner({ kind: 'gone' });
         focusRequest.value = { kind: 'banner' };
-        await reload();
+        await freshRead();
         return;
       case 'invalid':
         drop();
-        alert('invalid', { issues: result.issues });
+        alert('invalid');
         return;
       case 'slug-taken':
       case 'slug-held':
@@ -335,51 +353,110 @@ export function useProjectProposals(inputs: ProjectProposalsInputs) {
     }
   }
 
-  async function acceptThroughRelease(
-    revision: string,
-    token: string,
-  ): Promise<ProjectResult<never>> {
-    const item = target!;
-    const write = freeze('accept', item, revision);
-    const result = await api.write(write, token);
-    const failed = (failure: 'not-found' | 'unavailable'
-      | 'reauth-required' | 'csrf-rejected') =>
-      ({ kind: 'failed', failure }) as const;
-    if (result.kind === 'reauth-required') return failed('reauth-required');
-    if (result.kind === 'csrf-rejected') return failed('csrf-rejected');
-    await settle('accept', item, result);
-    return failed(
-      result.kind === 'network'
-      || result.kind === 'rate-limited'
-      || result.kind === 'public-state-busy'
-        ? 'unavailable'
-        : 'not-found',
-    );
-  }
-
-  const releaseApi: ProjectsApi = {
-    ...(inputs.projects ?? createProjectsApi()),
-    remove: (_id, revision, _key, token) =>
-      acceptThroughRelease(revision, token),
-    replace: (_id, revision, _body, _key, token) =>
-      acceptThroughRelease(revision, token),
-  };
+  const releaseApi = {
+    remove: (_id, _revision, _key, token) => throughRelease(token),
+    replace: (_id, _revision, _body, _key, token) => throughRelease(token),
+  } as Pick<ProjectsApi, 'remove' | 'replace'>;
   const release = createReleaseAction({
-    api: releaseApi,
+    api: {
+      ...(inputs.projects ?? createProjectsApi()),
+      ...releaseApi,
+    },
     auth,
-    uuid: () => releaseKey,
+    uuid: () => freeze(
+      'accept', target!.item, target!.project.revision).idempotencyKey,
     providerLogin: inputs.providerLogin,
     onDone: () => undefined,
     onStale: () => undefined,
   });
 
-  function finishRelease(): void {
-    if (!REAUTH_KINDS.has(release.state.value.kind)) release.reset();
+  async function throughRelease(token: string): Promise<ProjectResult<never>> {
+    const { item, project } = target!;
+    const result = await api.write(
+      freeze('accept', item, project.revision), token);
+    if (
+      result.kind === 'reauth-required' || result.kind === 'csrf-rejected'
+    ) {
+      return { kind: 'failed', failure: result.kind };
+    }
+    outcome.value = result;
+    return { kind: 'failed', failure: 'not-found' };
   }
 
-  const throughRelease = (run: () => Promise<void>) => async () => {
-    await run();
-    finishRelease();
+  async function attempt(
+    action: ProposalActionKind,
+    item: ProjectProposalItem,
+    run: () => Promise<ProjectProposalWriteResult | null>,
+  ): Promise<void> {
+    if (busy.value || coolingDown.value) return;
+    const mine = epoch;
+    busy.value = true;
+    sending = true;
+    sent += 1;
+    banner.value = null;
+    status.value = null;
+    setCard(item.id, { busy: action });
+    try {
+      const result = await run();
+      if (mine !== epoch) return;
+      sending = false;
+      if (result !== null) await settle(action, item, result);
+    } finally {
+      if (mine === epoch) {
+        sending = false;
+        busy.value = false;
+        if (cards.value[item.id]?.busy !== undefined) setCard(item.id, {});
+        flushQueued();
+      }
+    }
+  }
+
+  const settled = (): ProjectProposalWriteResult | null => outcome.value;
+
+  function releaseStep(step: () => Promise<void>): Promise<void> {
+    const current = target;
+    if (current === null) return Promise.resolve();
+    return attempt('accept', current.item, async () => {
+      outcome.value = null;
+      await step();
+      const answer = settled();
+      const { kind } = release.state.value;
+      if (answer === null && REAUTH_KINDS.has(kind)) {
+        confirmation.value = {
+          kind: current.kind,
+          proposalId: current.item.id,
+          slug: current.slug,
+        };
+        return null;
+      }
+      closeConfirmation();
+      return answer
+        ?? { kind: kind === 'session-lost' ? kind : 'failed' };
+    });
+  }
+
+  function closeConfirmation(): void {
+    confirmation.value = null;
+    outcome.value = null;
+    release.reset();
+  }
+
+  const start = (): Promise<void> => releaseStep(() =>
+    release.start(target!.kind, target!.project, target!.slug));
+
+  const dialogAction: ReleaseAction = {
+    state: computed<ReleaseState>(() => outcome.value === null
+      ? release.state.value
+      : { kind: 'busy' }),
+    start,
+    reauthPassword: (password) =>
+      releaseStep(() => release.reauthPassword(password)),
+    startProviderReauth: () => release.startProviderReauth(),
+    retryAfterProviderReauth: () =>
+      releaseStep(() => release.retryAfterProviderReauth()),
+    continueAfterSecondFactor: () =>
+      releaseStep(() => release.continueAfterSecondFactor()),
+    reset: () => undefined,
   };
 
   async function accept(id: string): Promise<void> {
@@ -388,53 +465,47 @@ export function useProjectProposals(inputs: ProjectProposalsInputs) {
     if (item === undefined || project === null || item.status === 'stale') {
       return;
     }
-    if (busy.value || coolingDown.value || inputs.dirty()) return;
+    if (busy.value || coolingDown.value || held() || inputs.blocked()) return;
     const slug = item.proposed?.slug ?? project.slug;
-    busy.value = true;
-    banner.value = null;
-    status.value = null;
-    patchCard(id, { busy: 'accept' });
-    try {
-      if (item.kind === 'delete' || slug !== project.slug) {
-        target = item;
-        releaseKey = freeze('accept', item, project.revision).idempotencyKey;
-        release.reset();
-        await release.start(
-          item.kind === 'delete' ? 'delete' : 'address',
-          project,
-          slug,
-        );
-        finishRelease();
-      } else {
-        const write = freeze('accept', item, project.revision);
-        await settle('accept', item, await send(write));
-      }
-    } finally {
-      busy.value = false;
-      if (cards.value[id]?.busy !== undefined) patchCard(id, {});
+    if (item.kind === 'update' && slug === project.slug) {
+      await attempt('accept', item, () =>
+        send(freeze('accept', item, project.revision)));
+      return;
     }
+    const kind = item.kind === 'delete' ? 'delete' : 'address';
+    target = { kind, item, project, slug };
+    release.reset();
+    if (kind === 'delete' && cards.value[id]?.retry !== 'accept') {
+      confirmation.value = { kind, proposalId: id, slug };
+      return;
+    }
+    await start();
   }
 
   async function reject(id: string): Promise<void> {
     const item = find(id);
-    if (item === undefined || busy.value || coolingDown.value) return;
-    const action = item.status === 'stale' ? 'dismiss' : 'reject';
-    busy.value = true;
-    banner.value = null;
-    status.value = null;
-    patchCard(id, { busy: action });
-    try {
-      await settle(action, item, await send(freeze('reject', item)));
-    } finally {
-      busy.value = false;
-      if (cards.value[id]?.busy !== undefined) patchCard(id, {});
-    }
+    if (item === undefined || held()) return;
+    await attempt(item.status === 'stale' ? 'dismiss' : 'reject', item,
+      () => send(freeze('reject', item)));
   }
 
-  watch(inputs.enabled, (on) => {
+  function cancelConfirmation(): void {
+    const current = confirmation.value;
+    if (current === null || busy.value) return;
+    closeConfirmation();
+    focusRequest.value = { kind: 'accept', proposalId: current.proposalId };
+    flushQueued();
+  }
+
+  watch(active, (on) => {
     if (on) void reload();
     else reset();
   }, { immediate: true });
+  watch(() => inputs.project()?.revision, (revision, before) => {
+    if (revision !== undefined && before !== undefined && !busy.value) {
+      void reload();
+    }
+  }, { flush: 'sync' });
   if (getCurrentScope() !== undefined) onScopeDispose(reset);
 
   return {
@@ -445,20 +516,12 @@ export function useProjectProposals(inputs: ProjectProposalsInputs) {
     busy,
     coolingDown,
     focusRequest,
+    confirmation,
+    dialogAction,
     reload,
     accept,
     reject,
-    reauth: {
-      state: release.state,
-      reauthPassword: (password: string) =>
-        throughRelease(() => release.reauthPassword(password))(),
-      startProviderReauth: () => release.startProviderReauth(),
-      retryAfterProviderReauth:
-        throughRelease(() => release.retryAfterProviderReauth()),
-      continueAfterSecondFactor:
-        throughRelease(() => release.continueAfterSecondFactor()),
-      cancel: () => release.reset(),
-    },
+    cancelConfirmation,
     ackFocus: () => {
       focusRequest.value = null;
     },

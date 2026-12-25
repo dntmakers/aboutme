@@ -149,8 +149,7 @@ function syncMetadata(metadata: ResumeRecord['accepted']['metadata']): void {
   signInToView.value = metadata.signInToView;
   storedSignInToView.value = metadata.signInToView;
   showcase.sync(metadata);
-  storedReviewEnabled.value
-    = (metadata as { reviewEnabled?: unknown }).reviewEnabled !== false;
+  storedReviewEnabled.value = metadata.reviewEnabled !== false;
   reviewEnabled.value = storedReviewEnabled.value;
   slug.value = metadata.slug ?? '';
   storedPage.value = {
@@ -191,6 +190,7 @@ function setLive(value: boolean): void {
   if (!value) {
     downloadEnabled.value = false;
     seoGeoEnabled.value = false;
+    reviewEnabled.value = storedReviewEnabled.value;
   }
 }
 
@@ -223,6 +223,9 @@ function command(): PublishCommand {
     ...(signInToView.value === storedSignInToView.value
       ? {}
       : { signInToView: signInToView.value }),
+    ...(reviewEnabled.value === storedReviewEnabled.value
+      ? {}
+      : { reviewEnabled: reviewEnabled.value }),
     ...showcase.fields(),
   };
 }

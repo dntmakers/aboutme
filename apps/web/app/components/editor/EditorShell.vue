@@ -3,7 +3,7 @@ import {
   ChevronDown,
   PanelsTopLeft,
 } from '@lucide/vue';
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import { Button } from '@/components/ui/button';
 import {
   Collapsible,
@@ -26,8 +26,7 @@ import { iconFor } from '../resume/icons';
 import type { ResumeEditorActions } from '../../composables/useResumeEditor';
 import { useEditorHistory } from '../../composables/useEditorHistory';
 import { useStamp } from '../../composables/useStamp';
-import { useCapabilities } from '../../composables/useCapabilities';
-import type { ProposalList } from '../../editor/proposals/types';
+import { useEditorProposals } from '../../composables/useEditorProposals';
 import { linkedEntry, type EntryLocation } from '../../editor/projectLinks';
 import { canonicalPublicPath } from '../../editor/publishApi';
 import type { SaveState } from '../../editor/types';
@@ -182,36 +181,21 @@ function selectEntry(location: EntryLocation): void {
 }
 
 const route = useRoute();
-const { changeReview } = useCapabilities();
-const proposalList = ref<ProposalList>({ kind: 'loading' });
-const pendingCount = computed(() => proposalList.value.kind === 'ready'
-  ? proposalList.value.proposals
-      .reduce((sum, proposal) => sum + proposal.changes.length, 0)
-  : 0);
-const reviewState = computed(() => {
-  const metadata = props.record.accepted.metadata;
-  if (!metadata.live) return 'unpublished';
-  return 'reviewEnabled' in metadata && metadata.reviewEnabled === false
-    ? 'off'
-    : 'on';
+const {
+  proposals,
+  enabled: changeReview,
+  pending: pendingCount,
+  railStatus,
+  panel: proposalsPanel,
+  openProposals,
+} = useEditorProposals({
+  inspector,
+  saveState,
+  record: () => props.record,
+  sessionCheckFailing: () => props.sessionCheck?.failing.value === true,
+  actions: props.actions,
+  openFirst: route.query.panel === 'proposals',
 });
-let beforeProposals: InspectorPanel = { kind: 'personal' };
-function openProposals(): void {
-  if (inspector.value.kind !== 'proposals') {
-    beforeProposals = inspector.value;
-  }
-  inspector.value = { kind: 'proposals' };
-}
-let openedPanel = route.query.panel !== 'proposals';
-watch(changeReview, (enabled) => {
-  if (enabled && !openedPanel) {
-    openedPanel = true;
-    openProposals();
-  }
-  if (!enabled && inspector.value.kind === 'proposals') {
-    inspector.value = beforeProposals;
-  }
-}, { immediate: true });
 
 const openedProject = route.query.project;
 const opened = typeof openedProject === 'string'
@@ -360,6 +344,7 @@ function openInspector(
       :active="inspector.kind"
       :change-review="changeReview"
       :narrow-active="narrowRegion === 'editor'"
+      :announcement="railStatus"
       :pending="pendingCount"
       @open-history="openHistory"
       @open-proposals="openProposals"
@@ -633,10 +618,18 @@ function openInspector(
       />
       <ProposalsPanel
         v-else-if="inspector.kind === 'proposals'"
-        :list="proposalList"
-        :review="reviewState"
+        v-bind="proposalsPanel"
+        @accept="proposals.accept"
+        @accept-all="proposals.openAcceptAll"
+        @cancel-all="proposals.closeDialog"
+        @confirm-all="proposals.confirmAll"
+        @dismiss="proposals.reject"
+        @focus-handled="proposals.ackFocus"
         @open-history="openHistory"
         @open-publish="publishOpen = true"
+        @reject="proposals.reject"
+        @reject-all="proposals.openRejectAll"
+        @retry-load="proposals.reload"
       />
     </aside>
 

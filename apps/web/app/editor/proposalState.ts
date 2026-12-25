@@ -1,4 +1,8 @@
-import type { ResumeProposal } from './proposalsApi';
+import type {
+  ProjectProposal,
+  ProjectProposalContent,
+  Proposal,
+} from './proposals/types';
 import type { Revision } from './types';
 
 export type ProposalListState
@@ -7,7 +11,7 @@ export type ProposalListState
     | {
       readonly kind: 'ready';
       readonly revision: Revision;
-      readonly proposals: readonly ResumeProposal[];
+      readonly proposals: readonly Proposal[];
     };
 
 export type ProposalActionKind = 'accept' | 'reject' | 'dismiss';
@@ -68,3 +72,44 @@ export type FocusRequest
     | { readonly kind: 'empty' };
 
 export type ReviewState = 'on' | 'off' | 'unpublished';
+
+export type ProjectProposalListState
+  = | { readonly kind: 'none' }
+    | { readonly kind: 'loading' }
+    | { readonly kind: 'failed' }
+    | {
+      readonly kind: 'ready';
+      readonly revision: string;
+      readonly current: ProjectProposalContent;
+      readonly publishedResumeIds: readonly string[];
+      readonly proposals: readonly ProjectProposal[];
+    };
+
+export type ProjectCardAlert
+  = | Exclude<CardAlert, 'revisionChanged'>
+    | 'slugTaken'
+    | 'slugHeld';
+
+export interface ProjectCardState {
+  readonly updated?: boolean;
+  readonly alert?: ProjectCardAlert;
+  readonly busy?: ProposalActionKind;
+  readonly retry?: ProposalActionKind;
+}
+
+export type ProjectResultBanner = { readonly id: number } & (
+  | { readonly kind: 'accepted'; readonly publicCount: number }
+  | { readonly kind: 'gone' }
+);
+
+export type ProjectFocusRequest
+  = | { readonly kind: 'card'; readonly proposalId: string }
+    | { readonly kind: 'accept'; readonly proposalId: string }
+    | { readonly kind: 'banner' }
+    | { readonly kind: 'heading' };
+
+export interface ProjectConfirmation {
+  readonly kind: 'delete' | 'address';
+  readonly proposalId: string;
+  readonly slug: string;
+}

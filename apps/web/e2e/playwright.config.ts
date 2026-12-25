@@ -84,6 +84,7 @@ export default defineConfig({
         'showcase.spec.ts',
         'showcase-baselines.spec.ts',
         'projects.spec.ts',
+        'proposed-changes.spec.ts',
       ],
   timeout: 20_000,
   updateSnapshots: 'none',

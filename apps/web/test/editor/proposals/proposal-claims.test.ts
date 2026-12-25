@@ -73,6 +73,7 @@ describe('new content marks', () => {
       props: {
         list: {
           kind: 'ready',
+          revision: '4',
           proposals: [proposal([
             change('a', [headline()], { claims: [claim('new')] }),
           ])],

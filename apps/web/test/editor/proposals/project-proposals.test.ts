@@ -36,7 +36,8 @@ async function mount(props: Record<string, unknown> = {}) {
   const wrapper = await mountSuspended(ProjectProposals, {
     attachTo: document.body,
     props: {
-      list: { kind: 'ready', current, proposals: [proposal] },
+      list: { kind: 'ready', revision: '7', publishedResumeIds: [], current,
+        proposals: [proposal] },
       ...props,
     } as never,
   });
@@ -74,6 +75,8 @@ describe('project proposals', () => {
     const wrapper = await mount({
       list: {
         kind: 'ready',
+        revision: '4',
+        publishedResumeIds: [],
         current,
         proposals: [{ ...proposal, kind: 'delete', proposed: null }],
       },
@@ -88,6 +91,8 @@ describe('project proposals', () => {
     const wrapper = await mount({
       list: {
         kind: 'ready',
+        revision: '4',
+        publishedResumeIds: [],
         current,
         proposals: [{ ...proposal, status: 'stale' }],
       },

@@ -47,8 +47,7 @@ const twinCopy = computed(() => languageTwinCopy[locale.value]);
 const atCap = computed(() => props.items.length >= 3);
 
 function pendingCount(item: ResumeSummary): number {
-  const count = (item as { pendingChangeCount?: unknown }).pendingChangeCount;
-  return typeof count === 'number' ? count : 0;
+  return item.pendingChangeCount ?? 0;
 }
 
 function twinMenu(lng: string): string {

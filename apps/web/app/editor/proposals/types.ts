@@ -310,68 +310,6 @@ export interface ProposalContext {
   readonly sharedProjectIds: ReadonlySet<string>;
 }
 
-export type ProposalActionKind = 'accept' | 'reject' | 'dismiss';
-
-export type CardAlert
-  = | 'changed'
-    | 'staleNow'
-    | 'revisionChanged'
-    | 'invalid'
-    | 'network'
-    | 'busy'
-    | 'failed';
-
-export interface CardState {
-  readonly updated?: boolean;
-  readonly alert?: CardAlert;
-  readonly busy?: ProposalActionKind;
-  readonly retry?: ProposalActionKind;
-}
-
-export type GroupAlert
-  = | { readonly kind: 'changedAll' }
-    | { readonly kind: 'staleAll'; readonly count: number }
-    | { readonly kind: 'invalidAll' }
-    | { readonly kind: 'revisionChanged' };
-
-export interface GroupState {
-  readonly alert?: GroupAlert;
-}
-
-export type ProposalList
-  = | { readonly kind: 'loading' }
-    | { readonly kind: 'failed' }
-    | { readonly kind: 'ready'; readonly proposals: readonly Proposal[] };
-
-export type ReviewState = 'on' | 'off' | 'unpublished';
-
-export type ResultBanner = { readonly id: number } & (
-  | { readonly kind: 'accepted'; readonly count: number }
-  | { readonly kind: 'rejected'; readonly count: number }
-  | { readonly kind: 'dismissed' }
-  | { readonly kind: 'gone' }
-);
-
-export type Announcement
-  = | {
-    readonly kind: 'arrived';
-    readonly count: number;
-    readonly name: string;
-  }
-  | { readonly kind: 'withdrawn' };
-
-export interface AllDialog {
-  readonly kind: 'accept' | 'reject';
-  readonly proposalId: string;
-  readonly phase: 'confirm' | 'busy' | 'network' | 'later';
-}
-
-export type FocusRequest
-  = | { readonly kind: 'card'; readonly changeId: string }
-    | { readonly kind: 'group'; readonly proposalId: string }
-    | { readonly kind: 'banner' }
-    | { readonly kind: 'empty' };
-
 export interface ProjectProposalContent extends ProjectContent {
   readonly slug: string;
 }
@@ -388,18 +326,3 @@ export interface ProjectProposal {
   readonly proposed: ProjectProposalContent | null;
   readonly claims?: readonly ProposalClaim[];
 }
-
-export type ProjectProposalList
-  = | { readonly kind: 'none' }
-    | { readonly kind: 'loading' }
-    | { readonly kind: 'failed' }
-    | {
-      readonly kind: 'ready';
-      readonly current: ProjectProposalContent;
-      readonly proposals: readonly ProjectProposal[];
-    };
-
-export type ProjectResultBanner = { readonly id: number } & (
-  | { readonly kind: 'accepted'; readonly publicCount: number }
-  | { readonly kind: 'gone' }
-);

@@ -118,6 +118,8 @@ const sources = [
 ];
 const fixtures: Readonly<Record<string, readonly unknown[]>> = {
   'projects.count': [3, 30],
+  'projects.pending': [2],
+  'projects.pendingName': [2, 'Shop'],
   'projects.limitReached': [30],
   'projects.updated': ['now'],
   'projects.moreActions': ['Shop'],

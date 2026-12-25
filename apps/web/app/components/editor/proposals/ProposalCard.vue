@@ -5,12 +5,14 @@ import { computed, ref, useId } from 'vue';
 import { Button } from '@/components/ui/button';
 import { displayParts } from '../../../editor/proposalParts';
 import type {
-  CardAlert,
-  CardState,
-  ProposalActionKind,
   ProposalChange,
   ProposalContext,
 } from '../../../editor/proposals/types';
+import type {
+  CardAlert,
+  CardState,
+  ProposalActionKind,
+} from '../../../editor/proposalState';
 import { editorProposalsCopy } from '../../../i18n/editor-proposals';
 import { editorShellCopy } from '../../../i18n/editor-shell';
 import StatusBanner from '../../app/StatusBanner.vue';

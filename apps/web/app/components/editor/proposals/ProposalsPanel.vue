@@ -3,17 +3,17 @@ import { computed, nextTick, ref, watch } from 'vue';
 
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import type { ProposalContext } from '../../../editor/proposals/types';
 import type {
   AllDialog,
   Announcement,
   CardState,
   FocusRequest,
   GroupState,
-  ProposalContext,
-  ProposalList,
+  ProposalListState,
   ResultBanner,
   ReviewState,
-} from '../../../editor/proposals/types';
+} from '../../../editor/proposalState';
 import { editorProposalsCopy } from '../../../i18n/editor-proposals';
 import { editorShellCopy } from '../../../i18n/editor-shell';
 import { proposalClaimsCopy } from '../../../i18n/proposal-claims';
@@ -25,7 +25,7 @@ import ProposalGroup from './ProposalGroup.vue';
 
 const props = withDefaults(
   defineProps<{
-    readonly list: ProposalList;
+    readonly list: ProposalListState;
     readonly context?: ProposalContext;
     readonly review?: ReviewState;
     readonly acceptBlocked?: boolean;
@@ -109,9 +109,11 @@ const bannerText = computed(() => {
       return copy.value.gone;
   }
 });
+const speaking = ref<'news' | 'result' | null>(null);
 const statusText = computed(() => {
+  if (speaking.value === 'result') return bannerText.value;
   const value = props.announcement;
-  if (value === null) return '';
+  if (speaking.value === null || value === null) return '';
   return value.kind === 'withdrawn'
     ? copy.value.withdrawn
     : copy.value.arrived(value.count, value.name);
@@ -119,8 +121,17 @@ const statusText = computed(() => {
 const dialogProposal = computed(() => proposals.value
   .find((proposal) => proposal.id === props.dialog?.proposalId));
 
+watch(() => props.announcement, () => {
+  speaking.value = 'news';
+});
+watch(() => props.banner, (banner) => {
+  speaking.value = banner === null || banner.kind === 'gone'
+    ? null
+    : 'result';
+});
 watch(() => props.focusRequest, async (request) => {
   if (request === null) return;
+  if (request.kind === 'banner') speaking.value = null;
   await nextTick();
   if (request.kind === 'banner') bannerRef.value?.focus();
   else if (request.kind === 'empty') emptyHeading.value?.focus();
@@ -193,6 +204,7 @@ watch(() => props.focusRequest, async (request) => {
         :key="banner.id"
         data-proposals-banner
         :kind="banner.kind === 'gone' ? 'error' : 'success'"
+        :role="banner.kind === 'gone' ? 'alert' : 'group'"
       >
         {{ bannerText }}
         <Button
@@ -307,8 +319,10 @@ watch(() => props.focusRequest, async (request) => {
       </template>
 
       <ProposalAllDialog
-        :blocked="acceptBlocked || offline"
+        :blocked="acceptBlocked"
         :dialog="dialog"
+        :locked="locked"
+        :offline="offline"
         :proposal="dialogProposal"
         :public-link="publicLink"
         @cancel="emit('cancel-all')"

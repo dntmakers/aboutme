@@ -1,6 +1,6 @@
 import { flushPromises } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
-import { effectScope, ref } from 'vue';
+import { effectScope, ref, shallowRef } from 'vue';
 
 import type {
   ProjectProposalItem,
@@ -44,6 +44,7 @@ function item(
 
 async function setup(initial: ProjectProposalItem[] = [item()]) {
   const server = { proposals: initial };
+  const loaded = shallowRef<Project | null>(project);
   const api = {
     list: vi.fn<ProjectProposalsApi['list']>(async () => ({
       kind: 'ok',
@@ -74,14 +75,15 @@ async function setup(initial: ProjectProposalItem[] = [item()]) {
     onAccepted: vi.fn(),
     onDeleted: vi.fn(),
     onProjectStale: vi.fn(),
+    onProjectMissing: vi.fn(),
     onSessionLost: vi.fn(),
   };
   let n = 0;
   const scope = effectScope();
   const state = scope.run(() => useProjectProposals({
     projectId: 'proj-1',
-    project: () => project,
-    dirty: () => dirty.value,
+    project: () => loaded.value,
+    blocked: () => dirty.value,
     enabled: ref(true),
     providerLogin: ref(false),
     api,
@@ -93,7 +95,7 @@ async function setup(initial: ProjectProposalItem[] = [item()]) {
   }))!;
   await flushPromises();
   const keys = () => api.write.mock.calls.map((c) => c[0].idempotencyKey);
-  return { state, api, server, dirty, scope, keys, ...hooks };
+  return { state, api, server, dirty, loaded, scope, keys, ...hooks };
 }
 
 const accepted: ProjectProposalWriteResult = {
@@ -145,7 +147,7 @@ describe('useProjectProposals', () => {
     expect(t.keys()[1]).toBe(t.keys()[0]);
   });
 
-  it('reauthenticates a delete and sends the same key once', async () => {
+  it('confirms a delete, reauthenticates and sends one key', async () => {
     const t = await setup([item({ kind: 'delete', proposed: null })]);
     t.api.write
       .mockResolvedValueOnce({ kind: 'reauth-required' })
@@ -153,19 +155,87 @@ describe('useProjectProposals', () => {
         kind: 'accepted', project: null, changedResumes: [],
       });
     await t.state.accept('p1');
-    expect(t.state.reauth.state.value.kind).toBe('reauth-required');
-    await t.state.reauth.reauthPassword('secret');
+    expect(t.state.confirmation.value).toEqual({
+      kind: 'delete', proposalId: 'p1', slug: 'demo',
+    });
+    expect(t.api.write).not.toHaveBeenCalled();
+    await t.state.dialogAction.start('delete', project);
+    expect(t.state.dialogAction.state.value.kind).toBe('reauth-required');
+    expect(t.state.confirmation.value).not.toBeNull();
+    await t.state.dialogAction.reauthPassword('secret');
     expect(t.keys()).toHaveLength(2);
     expect(t.keys()[1]).toBe(t.keys()[0]);
-    expect(t.onDeleted).toHaveBeenCalledOnce();
-    expect(t.state.reauth.state.value.kind).toBe('idle');
+    expect(t.onDeleted).toHaveBeenCalledExactlyOnceWith(project);
+    expect(t.state.confirmation.value).toBeNull();
+  });
+
+  it('sends nothing when the delete is cancelled', async () => {
+    const t = await setup([item({ kind: 'delete', proposed: null })]);
+    await t.state.accept('p1');
+    t.state.cancelConfirmation();
+    expect(t.state.confirmation.value).toBeNull();
+    expect(t.state.focusRequest.value).toEqual({
+      kind: 'accept', proposalId: 'p1',
+    });
+    expect(t.api.write).not.toHaveBeenCalled();
+  });
+
+  it('resends a confirmed delete that got no answer', async () => {
+    const t = await setup([item({ kind: 'delete', proposed: null })]);
+    t.api.write.mockResolvedValueOnce({ kind: 'network' });
+    await t.state.accept('p1');
+    await t.state.dialogAction.start('delete', project);
+    expect(t.state.confirmation.value).toBeNull();
+    expect(t.state.cards.value.p1).toMatchObject({
+      alert: 'network', retry: 'accept',
+    });
+    await t.state.accept('p1');
+    expect(t.state.confirmation.value).toBeNull();
+    expect(t.keys()[1]).toBe(t.keys()[0]);
+  });
+
+  it('reports a session that ends in the confirmation', async () => {
+    const t = await setup([item({ kind: 'delete', proposed: null })]);
+    t.api.write.mockResolvedValueOnce({ kind: 'session-lost' });
+    await t.state.accept('p1');
+    await t.state.dialogAction.start('delete', project);
+    expect(t.onSessionLost).toHaveBeenCalledOnce();
+    expect(t.state.confirmation.value).toBeNull();
+  });
+
+  it('holds a reload while the confirmation is open', async () => {
+    const t = await setup([item({ kind: 'delete', proposed: null })]);
+    await t.state.accept('p1');
+    await t.state.reload();
+    expect(t.api.list).toHaveBeenCalledOnce();
+    t.state.cancelConfirmation();
+    await flushPromises();
+    expect(t.api.list).toHaveBeenCalledTimes(2);
+  });
+
+  it('reads again after a save and reports a missing project', async () => {
+    const t = await setup();
+    t.loaded.value = { ...project, revision: '8' };
+    await flushPromises();
+    expect(t.api.list).toHaveBeenCalledTimes(2);
+    t.api.list.mockResolvedValueOnce({ kind: 'not-found' });
+    await t.state.reload();
+    expect(t.onProjectMissing).toHaveBeenCalledOnce();
+    expect(t.state.list.value.kind).toBe('none');
   });
 
   it('asks a rename for reauthentication too', async () => {
     const t = await setup([item({ proposed: { slug: 'other' } as never })]);
     t.api.write.mockResolvedValueOnce({ kind: 'reauth-required' });
     await t.state.accept('p1');
-    expect(t.state.reauth.state.value.kind).toBe('reauth-required');
+    expect(t.state.dialogAction.state.value.kind).toBe('reauth-required');
+    expect(t.state.confirmation.value).toEqual({
+      kind: 'address', proposalId: 'p1', slug: 'other',
+    });
+    t.api.write.mockResolvedValueOnce(accepted);
+    await t.state.dialogAction.reauthPassword('secret');
+    expect(t.onAccepted).toHaveBeenCalledOnce();
+    expect(t.keys()[1]).toBe(t.keys()[0]);
   });
 
   it.each([
@@ -186,13 +256,13 @@ describe('useProjectProposals', () => {
     expect(t.onProjectStale).toHaveBeenCalledOnce();
   });
 
-  it('keeps issues, slug conflicts, gone and lost sessions', async () => {
+  it('marks refusals, slug conflicts, gone and lost sessions', async () => {
     const t = await setup();
     t.api.write.mockResolvedValueOnce({
       kind: 'invalid', issues: [{ path: 'slug', code: 'invalid_format' }],
     });
     await t.state.accept('p1');
-    expect(t.state.cards.value.p1?.issues?.[0]?.path).toBe('slug');
+    expect(t.state.cards.value.p1?.alert).toBe('invalid');
     t.api.write.mockResolvedValueOnce({ kind: 'slug-held' });
     await t.state.accept('p1');
     expect(t.state.cards.value.p1?.alert).toBe('slugHeld');
