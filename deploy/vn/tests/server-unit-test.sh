@@ -5,15 +5,17 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 fail() { printf 'server unit: %s\n' "$*" >&2; exit 1; }
 host=$root/deploy/vn/scripts/deploy-host.sh
-helpers=(flags_json flag server_secrets flags_check render_unit render_all step_secrets_check
+helpers=(release_number release_read flags_json flag server_secrets native_app_check flags_values_check flags_check flags_preflight
+  write_web_env render_unit render_all step_secrets_check step_restore_previous
   cimd_env_mcp_flag cimd_effective_mcp_flag)
 {
   grep -E '^fence_epoch[a-z_]*=[0-9]+$' "$host"
+  sed -n "/^release_shape='/,/end'\$/p" "$host"
   for helper in "${helpers[@]}"; do
     sed -n "/^$helper() {/,/^}/p" "$host"
   done
-} | sed "s|/etc/aboutme/flags.env|$work/flags.env|g" >"$work/deploy-functions"
-[[ $(grep -c '^fence_epoch' "$work/deploy-functions") == 3 ]] || fail 'the release fence epochs are missing'
+} | sed -e "s|/etc/aboutme/flags.env|$work/flags.env|g" -e "s|/etc/aboutme/web-flags.env|$work/web-flags.env|g" >"$work/deploy-functions"
+[[ $(grep -c '^fence_epoch' "$work/deploy-functions") == 4 ]] || fail 'the release fence epochs are missing'
 [[ $(grep -c '^[a-z_]*() {$' "$work/deploy-functions") == "${#helpers[@]}" ]] ||
   fail 'a deploy-host.sh helper is missing'
 sed -n '/^imported=(/,/)$/p; /^replaceable=(/,/)$/p; /^podman_names=(/,/)$/p
@@ -58,7 +60,7 @@ attempt() {
 }
 
 # shellcheck disable=SC2034
-templates=$root/deploy/vn/host/quadlet fence=fence_stub flags='{}' secrets_block=''
+templates=$root/deploy/vn/host/quadlet fence=fence_stub flags='{}' secrets_block='' tag=v0.9.0
 cp "$root/deploy/vn/host/env/flags.env.example" "$work/flags.env"
 {
   sed -n 's/^Secret=\([^,]*\),.*/\1/p' "$templates"/*.container.in
@@ -307,3 +309,136 @@ for job in idempotency-expiry-sweep media-deletion-sweep privacy-retention-sweep
   got=$(PATH=$work/job/bin:$PATH bash "$work/job/job-run.sh" --locked "$job") || fail "$job did not run"
   [[ $got == "$job_secrets" ]] || fail "$job does not receive exactly its own secrets"
 done
+
+cp "$root/deploy/vn/host/env/flags.env.example" "$work/flags.env"
+flag_check() {
+  local floor_now=$1 candidate=$2
+  shift 2
+  # shellcheck disable=SC2034
+  flags=$(flags_json | jq -c 'reduce $ARGS.positional[] as $p (.; . + {($p|split("=")[0]): ($p|split("=")[1])})' --args "$@")
+  fence_stub() { printf '{"minimum_release":%s}\n' "$floor_now"; }
+  attempt "$work/flags.out" flags_check "$candidate"
+}
+flag_check 0 9000
+((status == 0)) || fail "the example flags were refused: $(cat "$work/flags.out")"
+flag_check 10007 10007 CHANGE_REVIEW_ENABLED=true
+((status == 0)) || fail "change review was refused at its floor: $(cat "$work/flags.out")"
+for floors in '10006 10007' '10007 10006'; do
+  # shellcheck disable=SC2086
+  flag_check $floors CHANGE_REVIEW_ENABLED=true
+  ((status != 0)) && grep -qF v0.10.7 "$work/flags.out" || fail "change review accepted below its floor: $floors"
+done
+cert=$(printf 'AB:%.0s' {1..31})CD
+flag_check 0 9000 NATIVE_APP_ENABLED=true NATIVE_APP_IOS_APP_ID=ABCDE12345.vn.aboutme.app
+((status == 0)) || fail "an iOS native app was refused: $(cat "$work/flags.out")"
+flag_check 0 9000 NATIVE_APP_ENABLED=true "NATIVE_APP_ANDROID_CERT_SHA256=$cert"
+((status == 0)) || fail "an Android native app was refused: $(cat "$work/flags.out")"
+for setting in NATIVE_APP_ENABLED=true NATIVE_APP_ENABLED=yes NATIVE_APP_DEV_REDIRECT=true NATIVE_APP_IOS_APP_ID=vn.aboutme.app \
+  NATIVE_APP_ANDROID_CERT_SHA256=AB:CD "NATIVE_APP_ANDROID_CERT_SHA256=$cert,$cert" NATIVE_APP_MIN_BUILD_IOS=0 \
+  NATIVE_APP_MIN_BUILD_ANDROID=2147483648; do
+  flag_check 0 9000 "$setting"
+  ((status != 0)) && grep -qF 'NATIVE_APP_' "$work/flags.out" || fail "native app setting accepted: $setting"
+done
+
+web_unit=$work/present/units/aboutme-web.container
+[[ $(grep '^EnvironmentFile=' "$web_unit") == $'EnvironmentFile=/etc/aboutme/web.env\nEnvironmentFile=/etc/aboutme/web-flags.env' ]] ||
+  fail 'the web unit must load only its own environment and the derived web flags'
+[[ $(grep -c '^Environment=' "$web_unit") == 2 ]] || fail 'the web unit gained an inline setting'
+use_secrets
+for value in absent false true; do
+  cp "$root/deploy/vn/host/env/flags.env.example" "$work/flags.env"
+  case $value in
+    absent) sed -i '/^CHANGE_REVIEW_ENABLED=/d' "$work/flags.env" ;;
+    true) sed -i 's/^CHANGE_REVIEW_ENABLED=.*/CHANGE_REVIEW_ENABLED=true/' "$work/flags.env" ;;
+  esac
+  rm -f "$work/web-flags.env"
+  fence_stub() { [[ $1 == check ]] || printf '{"minimum_release":10007}\n'; }
+  mkdir -p "$work/web-$value"
+  # shellcheck disable=SC2034
+  units=$work/web-$value/units
+  attempt "$work/web-$value/out" render_all v0.10.7 10007 "$server" "$web" "$caddy" "$caddy" v0.10.7 10007
+  ((status == 0)) || fail "render with change review $value failed: $(cat "$work/web-$value/out")"
+  want=false
+  [[ $value != true ]] || want=true
+  [[ $(<"$work/web-flags.env") == "CHANGE_REVIEW_ENABLED=$want" && $(stat -c %a "$work/web-flags.env") == 644 ]] ||
+    fail "the derived web flag does not match flags.env: $value"
+done
+rm "$work/web-flags.env"
+# shellcheck disable=SC2034
+units=$work/web-floor/units
+mkdir -p "$work/web-floor"
+fence_stub() { [[ $1 == check ]] || printf '{"minimum_release":0}\n'; }
+attempt "$work/web-floor/out" render_all v0.10.7 10007 "$server" "$web" "$caddy" "$caddy" v0.10.7 10007
+((status != 0)) && [[ ! -e $work/web-flags.env && ! -e $units ]] || fail 'a refused floor still wrote the web flag or a unit'
+
+use_secrets
+fence_stub() { [[ $1 == check ]] || printf '{"minimum_release":10007}\n'; }
+# shellcheck disable=SC2034
+tag=v0.10.7
+for setting in NATIVE_APP_MIN_BUILD_IOS=0 NATIVE_APP_ENABLED=yes CHANGE_REVIEW_ENABLED=True CHANGE_REVIEW_ENABLED=yes \
+  CHANGE_REVIEW_ENABLED=1 SIGN_IN_TO_VIEW_ENABLED=TRUE PREVIEW_CARD_ENABLED=on PASSWORD_REGISTRATION_ENABLED=0; do
+  cp "$root/deploy/vn/host/env/flags.env.example" "$work/flags.env"
+  sed -i "s|^${setting%%=*}=.*|$setting|" "$work/flags.env"
+  grep -qxF "$setting" "$work/flags.env" || fail "fixture lacks $setting"
+  : >"$work/effects"
+  attempt "$work/check.out" step_secrets_check
+  want=${setting%%=*}
+  [[ $want != NATIVE_APP_MIN_* ]] || want='NATIVE_APP_* settings'
+  ((status != 0)) && grep -qF "$want" "$work/check.out" || fail "secrets-check accepted $setting"
+  [[ ! -s $work/effects ]] || fail "a refused $setting changed a service"
+done
+cp "$root/deploy/vn/host/env/flags.env.example" "$work/flags.env"
+sed -i 's/^CHANGE_REVIEW_ENABLED=.*/CHANGE_REVIEW_ENABLED=true/' "$work/flags.env"
+attempt "$work/check.out" step_secrets_check
+((status == 0)) || fail "secrets-check refused change review at its floor: $(cat "$work/check.out")"
+# shellcheck disable=SC2034
+tag=v0.10.6
+attempt "$work/check.out" step_secrets_check
+((status != 0)) && grep -qF v0.10.7 "$work/check.out" || fail 'secrets-check accepted a candidate below a flag floor'
+
+checkpoint() { :; }
+cimd_rollback_check() { :; }
+previous=$(jq -cn --arg s "$server" --arg w "$web" --arg c "$caddy" '{release_tag:"v0.9.0",release_number:9000,maintenance_tag:"v0.9.0",
+  maintenance_number:9000,server_image:$s,web_image:$w,caddy_image:$c,maintenance_image:$c}')
+fence_stub() { [[ $1 == check ]] || printf '{"minimum_release":9000}\n'; }
+for setting in NATIVE_APP_MIN_BUILD_IOS=0 NATIVE_APP_ENABLED=yes CHANGE_REVIEW_ENABLED=True CHANGE_REVIEW_ENABLED=true; do
+  cp "$root/deploy/vn/host/env/flags.env.example" "$work/flags.env"
+  sed -i "s|^${setting%%=*}=.*|$setting|" "$work/flags.env"
+  rm -rf "$work/restored" "$work/web-flags.env"
+  mkdir -p "$work/restored"
+  # shellcheck disable=SC2034
+  units=$work/restored/units
+  attempt "$work/restored/out" step_restore_previous "$previous"
+  ((status == 0)) || fail "$setting blocked the previous release: $(cat "$work/restored/out")"
+  [[ -f $units/aboutme-server.container && $(<"$work/web-flags.env") =~ ^CHANGE_REVIEW_ENABLED=(true|false)$ ]] ||
+    fail "the previous release was not rendered with $setting"
+done
+cp "$root/deploy/vn/host/env/flags.env.example" "$work/flags.env"
+sed -i 's/^TOTP_ENROLLMENT_ENABLED=.*/TOTP_ENROLLMENT_ENABLED=true/' "$work/flags.env"
+fence_stub() { [[ $1 == check ]] || printf '{"minimum_release":0}\n'; }
+attempt "$work/restored/out" step_restore_previous "$previous"
+((status != 0)) || fail 'restore dropped the floor of a setting the previous release reads'
+
+for helper in flags_file_hash record_served_flags step_app_up; do
+  # shellcheck source=/dev/null
+  source <(sed -n "/^$helper() {/,/^}/p" "$host" | sed "s|/etc/aboutme/flags.env|$work/flags.env|g")
+done
+# shellcheck disable=SC2034
+state=$work/served-state units=$work/present/units release_json=$work/release.json
+mkdir -p "$state"
+release_read() { printf '%s\n' "$previous"; }
+systemctl() { :; }
+sleep() { :; }
+active() { :; }
+caddy_listeners() { echo 1; }
+aboutme_edge_start() { :; }
+http_ok() { [[ ! -e $work/not-ready ]]; }
+cp "$root/deploy/vn/host/env/flags.env.example" "$work/flags.env"
+touch "$work/not-ready"
+attempt "$work/check.out" step_app_up
+((status != 0)) && [[ ! -e $state/flags.served.sha256 ]] || fail 'flags recorded as served by an app that never became ready'
+rm "$work/not-ready"
+attempt "$work/check.out" step_app_up
+((status == 0)) || fail "app-up failed: $(cat "$work/check.out")"
+[[ $(<"$state/flags.served.sha256") == "$(sha256sum "$work/flags.env" | cut -d' ' -f1)" && $(stat -c %a "$state/flags.served.sha256") == 644 ]] ||
+  fail 'app-up did not record the flags it served'

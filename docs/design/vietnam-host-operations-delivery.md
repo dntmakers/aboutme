@@ -67,16 +67,19 @@ Every request envelope is one JSON object, no unknown fields or extra lines.
 | Verb                                            | Fields                                       |
 | ----------------------------------------------- | -------------------------------------------- |
 | `show`                                          | `kind:"account-delete"`, `slug`              |
+| `show-review`                                   | `kind:"account-delete"`, `reviewId` (UUID)   |
 | `plan`                                          | `kind:"totp-rotate"` or `"view-pass-rotate"` |
 | `apply`, `rebind`                               | `requestId`, `confirmation`                  |
 | `status`, `resume`, `verify`, `abort`, `retire` | `requestId`                                  |
 | `proof`                                         | `requestId`, `phase`, `nonce`, `result`      |
+| `shown` (sent by the wrapper only)              | `requestId`                                  |
 | `recovery-copy`                                 | `requestId`, `sha256` (64 lowercase hex)     |
 
 IDs, slug and confirmation use the main design's grammar. Proof result is
-`pass|fail`. The local `account-delete show` syntax maps to `verb:"show"`.
-Arguments of internal `run`/`prune` and `operation-copy` remain positional,
-contain no target/key value, and are never accepted as arbitrary envelope verbs.
+`pass|fail`. The local `account-delete show` syntax maps to `verb:"show"` and
+`show-review` to `verb:"show-review"`. Arguments of internal `run`/`prune` and
+`operation-copy` remain positional, contain no target/key value, and are never
+accepted as arbitrary envelope verbs.
 
 Successful wrapper output is exactly
 `{schemaVersion, requestId, kind, phase, outcome, release, expiresAt, confirmation, action, challenge, recoveryCopy}`.
@@ -98,7 +101,8 @@ exits 1.
   `writeOutcome`, `publicVerification`, `physicalCleanup`. UUID/slug are null
   after evidence expiry. Shown slugs are a sorted unique array of at most three
   valid slugs; returned slugs have the same shape or null for an unknown result.
-  `writeOutcome` is
+  A [deletion by review](vietnam-host-operations.md#deletion-by-review) has
+  `reviewId` in place of `reportedSlug`, null after expiry. `writeOutcome` is
   `not_started|committed|not_found|mismatch|unknown|present| absent_after_unknown|evidence_expired`
   (one literal, no newline). `publicVerification` is
   `pending|passed|failed|limited|expired`; `physicalCleanup` is
@@ -125,7 +129,7 @@ status object after their durable write.
 
 New server read-command usage diagnostics are exactly
 `usage: server totp-key-status`, `usage: server media-deletion-status`, and
-`usage: server account-delete {show <slug> | confirm <slug> <user-id> | status <user-id>}`,
+`usage: server account-delete {show <slug> | confirm <slug> <user-id> | show-review <review-id> | confirm-review <review-id> <user-id> | status <user-id>}`,
 with one trailing newline. Fixed failure diagnostics are respectively
 `totp-key-status failed`, `media-deletion-status failed`, and
 `account-delete status failed`. They include configuration/query/timeout/output
@@ -140,14 +144,24 @@ deletion checks, the production browser proof channel, and challenge rules.
 ## Implementation file map
 
 Paths below are implementation scope proposals, not edits in this design change.
-New command files get adjacent `_test.go` files; avoid expanding main.go beyond
-its dispatch role. Split shell helpers before the 700-line limit.
+TOTP and view-pass rotation have separate rows but ship in one release. New
+command files get adjacent `_test.go` files; avoid expanding main.go beyond its
+dispatch role. Split shell helpers before the 700-line limit.
 
 | Release            | New files                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Changed files                                                                                                                                                                                                                                                                                                                                                                                                        |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Account deletion   | `deploy/vn/scripts/operations.sh`; `deploy/vn/host/operation-run.sh`, `operation-state.sh`, `operation-account.sh`; `deploy/vn/host/etc/systemd/system/aboutme-operation@.service`, `aboutme-operation-retention.service`, `aboutme-operation-retention.timer`; `apps/server/cmd/server/account_delete_status.go`, `account_delete_status_test.go`, `media_deletion_status.go`, `media_deletion_status_test.go`; `apps/server/internal/accountapi/operator_status.go`, `operator_status_test.go`; `scripts/host-operations-proof.sh`; `deploy/vn/tests/host-operations-test.sh`, `host-operations-failure-test.sh` | `deploy/vn/host/install.sh`; `deploy/vn/scripts/fence.sh`, `deploy-safety.sh`; `apps/server/cmd/server/main.go`, `main_test.go`, `account_delete.go`, `account_delete_test.go`; `apps/server/internal/accountapi/operator_test.go`; `apps/server/internal/mediacleanup/integration_test.go`; `.github/actions/release-image-check/action.yml`                                                                        |
 | TOTP rotation      | `deploy/vn/host/operation-keys.sh`, `deploy/vn/host/env/operations.json.example`; `apps/server/cmd/server/totp_key_status.go`, `totp_key_status_test.go`; `apps/server/internal/secondfactor/totp_status.go`, `totp_status_test.go`; `deploy/vn/tests/host-operations-keys-test.sh`; `deploy/dev-https-browser/host-operations-production.spec.ts`                                                                                                                                                                                                                                                                 | Shared runner/state/wrapper/fence/install and proof wrapper; `deploy/vn/scripts/deploy-host.sh`, `deploy-safety.sh`, `secrets-host.sh`, `secrets.sh`; `deploy/vn/host/job-run.sh`; `apps/server/cmd/server/main.go`, `main_test.go`, `totp_keys_test.go`; `apps/server/internal/secondfactor/totp_rotation_test.go`; `deploy/dev-https-browser/run.sh`, `spec-sources.txt`, `static-test.sh`, `production.config.ts` |
 | View-pass rotation | `deploy/vn/tests/host-operations-view-pass-test.sh`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Shared runner/key/state/wrapper/proof files and tests, host installer, secret helpers and browser spec                                                                                                                                                                                                                                                                                                               |
+
+Rotation uses these further helpers, so that each stays below the shell length
+limit: `deploy/vn/host/operation-rotation.sh` (request steps and maintenance
+effects), `operation-archive.sh` (archive build, validation and ring selection),
+`operation-reload.sh` (the `reload-live` step), and `operation-repair.sh`
+(quiescent repair). `deploy/vn/tests/host-operations-rotation-fixture.sh` holds
+the shared test host, and `host-operations-guards-test.sh` tests the fence,
+secret import, secret sync, and age-copy guards, and the units the marker
+admits. The rotation suites run the real `fence.sh`.
 
 Use existing store queries where possible. A new account existence read belongs
 in `internal/accountapi/operator_status.go` as a parameterized `SELECT EXISTS`
@@ -159,11 +173,11 @@ required by this proposal.
 
 `operation-state.sh` owns version/field validation, safe IO, reservations,
 retention and closed output. `operation-account.sh` owns deletion and cleanup
-reconciliation; `operation-keys.sh` owns rotation. Install all helpers as root
-owned, non-writable by other users; unit and script hashes join the allowlist.
-Modify `fence.sh release` as well as clear/check so direct supported release
-cannot bypass an unresolved mutation. Generic commands accept no caller-supplied
-"already locked" escape that skips ownership checks.
+reconciliation; `operation-keys.sh` owns key custody, snapshots and exports.
+Install all helpers as root owned, non-writable by other users; unit and script
+hashes join the allowlist. Modify `fence.sh release` as well as clear/check so
+direct supported release cannot bypass an unresolved mutation. Generic commands
+accept no caller-supplied "already locked" escape that skips ownership checks.
 
 ## Required tests and CI ownership
 
@@ -180,15 +194,15 @@ archives and restore partial TOTP activation from staged bytes, retirement
 exports and older manifests. View tests reject every exported view key on
 restore.
 
-| Suite                                  | Required cases                                                                                                                                                                                                                                                                                                                                                                                          | Hosted job                                                                                                       |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| VN `host-operations-test.sh`           | Strict command/confirmation grammar; exact UUID/slug/request binding; stale plans/live drift; eligibility/hash refusal; singleton dispatch; allowlisted secrets, socket-only network, memory/no-swap/log/core limits; markers and floor checks.                                                                                                                                                         | `ci.yml` -> `vn-infra.yml` job `check`: executable `deploy/vn/tests/*-test.sh` glob, bash syntax and shellcheck. |
-| VN `host-operations-failure-test.sh`   | Lost SSH before/after dispatch and commit; complete-marker parsing; slug rename with account present; backend still alive; audit full/unwritable; concurrent apply/resume/abort; unknown status; retained locks; 180/30-day expiry and evidence-expired abort without target/replay; queue failure/nonzero/zero; cleanup after fence release.                                                           | Same VN job.                                                                                                     |
-| VN `host-operations-keys-test.sh`      | Crash at each intent/effect/result boundary; boot with missing/malformed/symlink marker; activation receipt lost; staged key reused; import/sync bypass refused; drain-before-workload order; no nested lock; partial batch; suspended resume and confirmed image rebind preserving ring; both zero snapshots; reboot wait reset; retirement interrupted; no key in captured argv/log/inspect fixtures. | Same VN job.                                                                                                     |
-| VN `host-operations-view-pass-test.sh` | Replace/reload crash; old key never restored; epoch/flag/floor preserved; old secret metadata rejected; old witness lost/expired/changed; completed duplicate; backup restore cannot resurrect old passes.                                                                                                                                                                                              | Same VN job.                                                                                                     |
-| Command unit tests                     | Strict args/exits/JSON; output writer failure; fixed diagnostics; reduced config without media/OAuth; context cancellation; dispatch; status failure never emits zero; no secret/PII output.                                                                                                                                                                                                            | `ci.yml` job `server`, `make server-test` plus build/vet/lint.                                                   |
-| Domain DB tests                        | Read-only snapshot; unknown/expired/locked off-active rows counted; concurrent lazy rotation/enrollment/deletion; batch commit loss; account rename vs absence; queue delayed/leased/nonzero rows.                                                                                                                                                                                                      | `server-integration`, `make server-test-db` (`-race -count=1`) and `make server-test-integration`.               |
-| Proof harness static tests             | Mode/source allowlist, size/nonce/phase/replay checks, missing inputs, provider challenge, browser exit/cleanup, no artifacts with credentials. Keep old TOTP modes on their original spec.                                                                                                                                                                                                             | `operational`, `make operational-test-browser`.                                                                  |
+| Suite                                  | Required cases                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Hosted job                                                                                                       |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| VN `host-operations-test.sh`           | Strict command/confirmation grammar; exact UUID/slug/request binding; stale plans/live drift; eligibility/hash refusal; singleton dispatch; allowlisted secrets, socket-only network, memory/no-swap/log/core limits; markers and floor checks.                                                                                                                                                                                                                                                                                                                                  | `ci.yml` -> `vn-infra.yml` job `check`: executable `deploy/vn/tests/*-test.sh` glob, bash syntax and shellcheck. |
+| VN `host-operations-failure-test.sh`   | Lost SSH before/after dispatch and commit; complete-marker parsing; slug rename with account present; backend still alive; audit full/unwritable; concurrent apply/resume/abort; unknown status; retained locks; 180/30-day expiry and evidence-expired abort without target/replay; queue failure/nonzero/zero; cleanup after fence release.                                                                                                                                                                                                                                    | Same VN job.                                                                                                     |
+| VN `host-operations-keys-test.sh`      | Crash at each intent/effect/result boundary; boot with missing/malformed/symlink marker; CrowdSec retention under the marker; request-side crash and failed save at apply, abort, and closure; plan while the fence is owned; late rows in the retirement window; activation receipt lost; staged key reused; import/sync bypass refused; drain-before-workload order; no nested lock; partial batch; suspended resume and confirmed image rebind preserving ring; both zero snapshots; reboot wait reset; retirement interrupted; no key in captured argv/log/inspect fixtures. | Same VN job.                                                                                                     |
+| VN `host-operations-view-pass-test.sh` | Replace/reload crash; old key never restored; epoch/flag/floor preserved; old secret metadata rejected; old witness lost/expired/changed; completed duplicate; backup restore cannot resurrect old passes.                                                                                                                                                                                                                                                                                                                                                                       | Same VN job.                                                                                                     |
+| Command unit tests                     | Strict args/exits/JSON; output writer failure; fixed diagnostics; reduced config without media/OAuth; context cancellation; dispatch; status failure never emits zero; no secret/PII output.                                                                                                                                                                                                                                                                                                                                                                                     | `ci.yml` job `server`, `make server-test` plus build/vet/lint.                                                   |
+| Domain DB tests                        | Read-only snapshot; unknown/expired/locked off-active rows counted; concurrent lazy rotation/enrollment/deletion; batch commit loss; account rename vs absence; queue delayed/leased/nonzero rows.                                                                                                                                                                                                                                                                                                                                                                               | `server-integration`, `make server-test-db` (`-race -count=1`) and `make server-test-integration`.               |
+| Proof harness static tests             | Mode/source allowlist, size/nonce/phase/replay checks, missing inputs, provider challenge, browser exit/cleanup, no artifacts with credentials. Keep old TOTP modes on their original spec.                                                                                                                                                                                                                                                                                                                                                                                      | `operational`, `make operational-test-browser`.                                                                  |
 
 Put live DB behavior in the domain packages named by `server-test-db`, not only
 in `cmd/server`: that target does not run cmd/server with DB enforcement. Unit
@@ -211,7 +225,8 @@ separately.
 
 ## Shipping docs
 
-Update each item in its feature's implementation release, not ahead of code:
+Update each item in its feature's implementation release, not ahead of code. The
+TOTP and view-pass items ship together:
 
 - **Account deletion:** `docs/runbooks/account-delete.md` Run it, Steps, Audit
   and failures; `docs/runbooks/production.md` Access and state, a Host

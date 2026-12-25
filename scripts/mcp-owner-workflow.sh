@@ -22,6 +22,7 @@ readonly RUNNER_REASONS
 readonly -a IMAGE_SOURCES=(
   deploy/dev-https-browser/Dockerfile deploy/dev-https-browser/package.json
   deploy/dev-https-browser/pnpm-lock.yaml deploy/dev-https-browser/pnpm-workspace.yaml
+  deploy/dev-https-browser/proof-modes.sh
   deploy/dev-https-browser/run.sh
   deploy/dev-https-browser/spec-sources.txt
   deploy/dev-https-browser/verify-evidence.mjs

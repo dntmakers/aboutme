@@ -510,7 +510,7 @@ chmod 0700 "$HTTPS_REPO/.dev/native-https" \
   "$HTTPS_REPO/.dev/native-https/input"
 cp "$ROOT/Makefile" "$HTTPS_REPO/Makefile"
 mapfile -t spec_sources <"$ROOT/deploy/dev-https-browser/spec-sources.txt"
-for file in Dockerfile package.json pnpm-lock.yaml pnpm-workspace.yaml run.sh verify-evidence.mjs \
+for file in Dockerfile package.json pnpm-lock.yaml pnpm-workspace.yaml run.sh proof-modes.sh verify-evidence.mjs \
   spec-sources.txt "${spec_sources[@]}"; do
   cp "$ROOT/deploy/dev-https-browser/$file" "$HTTPS_REPO/deploy/dev-https-browser/"
 done

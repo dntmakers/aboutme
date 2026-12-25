@@ -72,7 +72,7 @@ native_run() {
   local input=$1 spec_input=$2 evidence=$3 mode=${4:-auth}
   local workflow_mode=${5:-} browser_dir=${6:-} credential=${7:-}
   require_valid_mode "$mode"
-  ! mode_is_totp_production "$mode" || fail 'production proofs run only in the container runner'
+  ! mode_is_production "$mode" || fail 'production proofs run only in the container runner'
   if [ "$mode" = mcp-sdk ]; then
     [ "$workflow_mode" = local ] || fail 'the native runner refuses production mcp-sdk proofs'
     [ -n "$browser_dir" ] && [ -n "$credential" ] ||

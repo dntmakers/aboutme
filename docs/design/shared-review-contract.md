@@ -310,8 +310,9 @@ JSON strings escape every character outside printable ASCII, so stored text
 cannot drive a terminal. `operations.sh account-delete show-review <review-id>`
 saves the 15-minute plan with the review ID in place of the slug, and `apply`
 takes `delete-account:<operation-id>:<user-id>:review:<review-id>`. The plan and
-audit files hold no name or text; the wrapper prints the review lines to the
-operator only.
+audit files hold no name or text.
+[Host operations](vietnam-host-operations.md#deletion-by-review) owns how the
+review lines reach the operator only, and their output bound.
 
 ## Files
 

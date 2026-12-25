@@ -2,7 +2,7 @@
 
 ## Ownership and source map
 
-QA owns proof specs and evidence. Devops owns `Dockerfile` and `run.sh`, the browser image and container runner, and the native macOS runner. Keep a brief within the assigned ownership. QA fixes defects in the assigned proof specs; product defects found by proofs go to the product owner.
+QA owns proof specs and evidence. Devops owns `Dockerfile`, `run.sh` and its `proof-modes.sh` mode table, the browser image and container runner, and the native macOS runner. Keep a brief within the assigned ownership. QA fixes defects in the assigned proof specs; product defects found by proofs go to the product owner.
 
 |Path|Role|
 |-|-|
@@ -13,6 +13,7 @@ QA owns proof specs and evidence. Devops owns `Dockerfile` and `run.sh`, the bro
 |`public.spec.ts`, `transport.spec.ts`, `privacy.spec.ts`|Public and transport boundaries|
 |`shared-review.spec.ts`|Feedback from publish to turn-off|
 |`mcp.spec.ts`, `mcp-sdk.spec.ts`, `mcp-ts-sdk.spec.ts`|Agent transport and SDK proofs|
+|`host-operations-production.spec.ts`, `host-operations-channel.ts`|Production key rotation proofs and their phase channel|
 |`spec-sources.txt`, `proof-shards.mjs`|Closed staged source set and shard membership|
 |`run-native.sh`, `install-native.sh`, `native-*.mjs`, `native-certs.sh`|Native macOS runner, browser install, trust admission, test IDs and partial evidence|
 |`mcp-native-handoff.sh`|Native browser start and ready wait for `scripts/mcp-owner-workflow.sh`|
