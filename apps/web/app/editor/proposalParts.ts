@@ -1,6 +1,5 @@
 import type {
   DateRange,
-  PersonalDetail,
   Section,
   YearMonth,
 } from '@aboutme/schema';
@@ -37,7 +36,7 @@ export function sectionName(section: SectionRef): string {
     : section.displayName;
 }
 
-function place(item: ProposalItem): PartPlace {
+export function itemPlace(item: ProposalItem): PartPlace {
   const { section, entry } = item.target;
   switch (item.kind) {
     case 'title':
@@ -75,15 +74,36 @@ function place(item: ProposalItem): PartPlace {
   }
 }
 
+function isYearMonth(value: unknown): value is YearMonth {
+  return typeof value === 'object' && value !== null && 'y' in value
+    && typeof value.y === 'number';
+}
+
+export function readDate(value: unknown): DateRange | YearMonth | null {
+  if (isYearMonth(value)) return value;
+  if (typeof value !== 'object' || value === null || !('start' in value)) {
+    return null;
+  }
+  const { start } = value;
+  const end = 'end' in value ? value.end : null;
+  if (!isYearMonth(start) || (end !== null && !isYearMonth(end))) return null;
+  return {
+    start, end, present: 'present' in value && value.present === true,
+  };
+}
+
 function fieldValue(field: string, value: unknown): ProposalValue | null {
   if (field === 'isHidden') {
     return { type: 'hidden', hidden: value === true };
   }
   if (value === null || value === undefined || value === '') return null;
   if (field === 'dates' || field === 'date') {
-    return { type: 'date', date: value as DateRange | YearMonth };
+    const date = readDate(value);
+    return date === null ? null : { type: 'date', date };
   }
-  if (field === 'level') return { type: 'level', level: Number(value) };
+  if (field === 'level') {
+    return typeof value === 'number' ? { type: 'level', level: value } : null;
+  }
   return { type: 'text', text: String(value) };
 }
 
@@ -226,7 +246,10 @@ function projectPin(
   project: ProposalProject,
   context: ProposalContext,
 ): ProjectPin {
-  const key = projectPageLanguage(context.lng, project).key;
+  const { key } = projectPageLanguage(context.lng, project);
+  const dates = readDate(project.dates);
+  const link = (value: unknown) =>
+    typeof value === 'string' ? value : undefined;
   const text = project.text[key] ?? project.text[project.defaultLanguage] ?? {};
   const fallback = project.text[project.defaultLanguage]?.name ?? '';
   const name = text.name ?? fallback;
@@ -241,11 +264,10 @@ function projectPin(
       summary: text.summary,
       outcome: text.outcome,
       description: text.description,
-      dates: (project.dates ?? undefined) as DateRange | undefined,
+      dates: dates !== null && 'start' in dates ? dates : undefined,
       technologies: project.technologies ?? [],
-      repositoryUrl: (project.repositoryUrl as string | null | undefined)
-        ?? undefined,
-      demoUrl: (project.demoUrl as string | null | undefined) ?? undefined,
+      repositoryUrl: link(project.repositoryUrl),
+      demoUrl: link(project.demoUrl),
     },
   };
 }
@@ -298,8 +320,8 @@ function itemParts(
     case 'details':
       return [{
         kind: 'contacts',
-        current: (item.current ?? []) as readonly PersonalDetail[],
-        proposed: (item.proposed ?? []) as readonly PersonalDetail[],
+        current: item.current ?? [],
+        proposed: item.proposed ?? [],
       }];
     case 'photo':
       return [{
@@ -392,7 +414,7 @@ export function displayParts(
     const fields = own.map(entryFieldPart)
       .filter((part): part is FieldPart => part !== null);
     const pin = projectPin(project, context);
-    const at = place(first);
+    const at = itemPlace(first);
     if (!links) {
       result.push({
         kind: 'projectRefresh', id: first.key, place: at, pin, fields,
@@ -435,7 +457,7 @@ export function displayParts(
       result.push({
         ...body,
         id: index === 0 ? item.key : `${item.key}#${index}`,
-        place: place(item),
+        place: itemPlace(item),
       });
     });
   }

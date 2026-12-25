@@ -80,6 +80,7 @@ screen, as [change review](../change-review.md) keeps the two apart in English.
 | `blockSummary(c, a, r)`                 | Đề xuất sửa {c} đoạn, thêm {a} đoạn và bỏ {r} đoạn.                                      | The proposal changes {c} blocks, adds {a} and removes {r}.                                     |
 | `stale`                                 | Không còn áp dụng được: CV hoặc dự án liên quan đã thay đổi sau khi trợ lý đề xuất.      | No longer applies: the resume or a linked project changed after the assistant proposed this.   |
 | `staleShow`                             | Xem nội dung đã đề xuất                                                                  | Show what was proposed                                                                         |
+| `staleUnreadable`                       | Không còn đọc được nội dung đã đề xuất.                                                  | What was proposed can no longer be read.                                                       |
 
 ## Actions and results
 

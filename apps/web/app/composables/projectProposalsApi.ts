@@ -1,4 +1,5 @@
 import type { components } from '../api/generated/openapi';
+import { areClaims, isRecord } from '../editor/proposalGuards';
 import {
   dataOf,
   parseError,
@@ -19,7 +20,7 @@ type Schemas = components['schemas'];
 type ProposalListData = Schemas['ProjectProposalListResponse']['data'];
 export type ProjectProposalItem = ProjectProposal;
 export type ProjectProposalData
-  = Pick<ProposalListData, 'revision' | 'publishedResumeIds'> & {
+  = Omit<ProposalListData, 'current' | 'proposals'> & {
     readonly current: ProjectProposalContent;
     readonly proposals: readonly ProjectProposal[];
   };
@@ -80,14 +81,34 @@ export interface ProjectProposalsApi {
   ): Promise<ProjectProposalWriteResult>;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function isContent(value: unknown): boolean {
+function isContent(value: unknown): value is ProjectProposalContent {
   return isRecord(value)
     && typeof value.slug === 'string'
+    && typeof value.defaultLanguage === 'string'
     && isRecord(value.text);
+}
+
+function isProposal(value: unknown): value is ProjectProposal {
+  if (
+    !isRecord(value)
+    || typeof value.id !== 'string'
+    || !Number.isSafeInteger(value.sequence)
+    || !isRecord(value.assistant)
+    || typeof value.assistant.name !== 'string'
+    || typeof value.assistant.connected !== 'boolean'
+    || (value.status !== 'pending' && value.status !== 'stale')
+    || !areClaims(value.claims)
+  ) return false;
+  if (value.kind === 'delete') return value.proposed === null;
+  return value.kind === 'update'
+    && (isContent(value.proposed)
+      || (value.status === 'stale' && value.proposed === null));
+}
+
+function isChangedResumes(value: unknown): value is ProjectChangedResumes {
+  return Array.isArray(value) && value.every((resume) => isRecord(resume)
+    && typeof resume.id === 'string'
+    && typeof resume.revision === 'string');
 }
 
 function parseData(value: unknown): ProjectProposalData {
@@ -96,19 +117,18 @@ function parseData(value: unknown): ProjectProposalData {
     || typeof value.revision !== 'string'
     || !isContent(value.current)
     || !Array.isArray(value.publishedResumeIds)
+    || !value.publishedResumeIds.every((id) => typeof id === 'string')
     || !Array.isArray(value.proposals)
-    || !value.proposals.every((proposal) =>
-      isRecord(proposal)
-      && typeof proposal.id === 'string'
-      && Number.isSafeInteger(proposal.sequence)
-      && isRecord(proposal.assistant)
-      && (proposal.kind === 'delete'
-        || (proposal.kind === 'update' && isContent(proposal.proposed)))
-      && (proposal.status === 'pending' || proposal.status === 'stale'))
+    || !value.proposals.every(isProposal)
   ) {
     throw new Error('invalid project proposals');
   }
-  return value as unknown as ProjectProposalData;
+  return {
+    revision: value.revision,
+    current: value.current,
+    publishedResumeIds: value.publishedResumeIds,
+    proposals: value.proposals,
+  };
 }
 
 function base(projectId: string): string {
@@ -227,14 +247,14 @@ export function createProjectProposalsApi(
         if (
           !isRecord(data)
           || !(data.project === null || isProject(data.project))
-          || !Array.isArray(data.changedResumes)
+          || !isChangedResumes(data.changedResumes)
         ) {
           return { kind: 'failed' };
         }
         return {
           kind: 'accepted',
           project: data.project,
-          changedResumes: data.changedResumes as ProjectChangedResumes,
+          changedResumes: data.changedResumes,
         };
       } catch {
         return { kind: 'failed' };

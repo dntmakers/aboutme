@@ -21,6 +21,38 @@ describe('displayParts', () => {
       .toEqual(['personal', 'entry', 'entry']);
   });
 
+  it('survives values no current form fits', () => {
+    const section = {
+      key: 'work', sectionType: 'work', displayName: '',
+    } as const;
+    const target = { section, entry: { id: 'one', label: '' } };
+    const odd = [
+      { key: 'entry:work:one:dates', kind: 'entryField',
+        target: { ...target, field: 'dates' }, proposed: '2020' },
+      { key: 'entry:work:one:level', kind: 'entryField',
+        target: { ...target, field: 'level' }, proposed: { of: 3 } },
+      { key: 'entry:work:one:description', kind: 'entryField',
+        target: { ...target, field: 'description' }, proposed: 4 },
+      { key: 'entry:work:one', kind: 'entry',
+        target: { ...target, field: null },
+        proposed: { id: 'one', dates: 'soon', jobTitle: 7 } },
+      { key: 'customization:colors.gone', kind: 'customization',
+        target: { section: null, entry: null, field: 'colors.gone' },
+        proposed: { a: 1 } },
+    ].map((item) => ({ ...item, status: 'stale', current: null }));
+    const parts = displayParts(change('c', odd as never, {
+      status: 'stale',
+      projects: [{
+        id: 'p', entryId: '', slug: 'shop', revision: '1',
+        updatedAt: '2026-12-01T00:00:00Z', status: 'missing',
+        defaultLanguage: 'vi', text: {},
+      }],
+    }), context);
+    expect(parts).toHaveLength(5);
+    expect(parts[0]).toMatchObject({ kind: 'short', proposed: null });
+    expect(parts[1]).toMatchObject({ kind: 'short', proposed: null });
+  });
+
   it('splits an optional container into its changed paths', () => {
     const parts = displayParts(change('c', [{
       key: 'customization:header',

@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { Check, Minus } from '@lucide/vue';
-import type { GuideView } from '@/i18n/guide-review';
-import GuideRichText from './GuideRichText.vue';
+import type { GuideCopy } from '@/i18n/guide';
 
 defineProps<{
-  readonly copy: GuideView['canCannot'];
+  readonly copy: GuideCopy['canCannot'];
 }>();
 </script>
 
@@ -39,13 +38,7 @@ defineProps<{
               aria-hidden="true"
               class="mt-0.5 size-4 flex-none text-link"
             />
-            <span>
-              <GuideRichText
-                v-if="typeof item !== 'string'"
-                :line="item"
-              />
-              <template v-else>{{ item }}</template>
-            </span>
+            <span>{{ item }}</span>
           </li>
         </ul>
       </div>

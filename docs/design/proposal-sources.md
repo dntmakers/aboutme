@@ -1,7 +1,6 @@
 # Proposal sources
 
-Status: designed 2026-12-25. The server side is implemented; the review screen
-block and the privacy notice sentence are not. It is the evidence rule of
+Status: designed 2026-12-25 and implemented. It is the evidence rule of
 [assistant review](assistant-review.md) and adds to
 [assistant proposals](change-review.md#proposals-and-parts).
 
@@ -301,6 +300,11 @@ naming the block's heading. A stale change still shows its claims.
 | `source.resume`          | Nguồn trợ lý nêu: CV khác của bạn, “{note}”                                   | Source named by the assistant: another resume of yours, “{note}”                           |
 | `source.library_project` | Nguồn trợ lý nêu: dự án “{note}” trong thư viện                               | Source named by the assistant: library project “{note}”                                    |
 | `more(n)`                | Xem thêm {n} mục                                                              | Show {n} more                                                                              |
+
+A note renders in its own `bdi`, so a name written right to left cannot reorder
+the words around it. The screen cuts a line past 200 characters and a note past
+80 with “…”, the limits the server already holds, so a wider answer cannot fill
+the card.
 
 After `more`, focus moves to the first newly shown item. The library project
 review uses the same component.

@@ -81,7 +81,7 @@ const disabled = computed(
 );
 const claimsId = `${titleId}-claims`;
 const unsourced = computed(
-  () => props.proposal.claims?.some((claim) => claim.source === null) === true,
+  () => props.proposal.claims.some((claim) => claim.source === null),
 );
 const describedBy = computed(() => [
   titleId,
@@ -171,6 +171,12 @@ function accept(): void {
         {{ copy.deletePages }}
       </p>
     </template>
+    <p
+      v-else-if="proposal.proposed === null"
+      class="text-sm text-muted-foreground"
+    >
+      {{ shared.staleUnreadable }}
+    </p>
     <component
       :is="stale ? 'details' : 'div'"
       v-else

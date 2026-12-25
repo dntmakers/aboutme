@@ -8,7 +8,6 @@ import EditorShell from '../../../app/components/editor/EditorShell.vue';
 import type {
   ResumeEditorActions,
 } from '../../../app/composables/useResumeEditor';
-import type { ProposalClaim } from '../../../app/editor/proposals/types';
 import type {
   ResumeProposal,
   ResumeProposalChange,
@@ -74,11 +73,12 @@ function waiting(
 }
 
 function withClaim(id: string): ResumeProposalChange {
-  const claims: ProposalClaim[] = [{
-    field: 'headline', line: 'Senior', reasons: ['fact'], numbers: [],
-    source: null,
-  }];
-  return Object.assign(waiting(id), { claims });
+  return waiting(id, {
+    claims: [{
+      field: 'headline', line: 'Senior', reasons: ['fact'], numbers: [],
+      source: null,
+    }],
+  });
 }
 
 function drop(ids: readonly string[]): void {
@@ -393,7 +393,9 @@ describe('reviewing proposed changes in the editor', () => {
     expect(wrapper.find('#proposals-title').exists()).toBe(false);
     const before = server.reads;
     server.proposals = [
-      apiProposal('p1', [waiting('a'), waiting('b'), waiting('c')]),
+      apiProposal('p1', [
+        waiting('a'), waiting('b'), waiting('c', { sequence: 2 }),
+      ]),
     ];
     signal.notify();
     await settle();

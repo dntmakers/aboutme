@@ -1,5 +1,3 @@
-import type { DateRange } from '@aboutme/schema';
-
 import { editorFieldsCopy } from '../../i18n/editor-fields';
 import type { Locale } from '../../i18n/locale';
 import { projectProposalsCopy } from '../../i18n/project-proposals';
@@ -125,10 +123,10 @@ export function projectProposalParts(
       rows.push({ id, heading, form: 'short', current: old, proposed: value });
     }
   };
-  const dates = (value: unknown) => (value === null || value === undefined
-    ? null
-    : formatDateRange(
-        value as DateRange, dateFormatForLanguage(locale), locale));
+  const dates = (value: ProjectProposalContent['dates']) =>
+    value === null || value === undefined
+      ? null
+      : formatDateRange(value, dateFormatForLanguage(locale), locale);
   short(
     'dates',
     editorFieldsCopy[locale].dates.dateRange,

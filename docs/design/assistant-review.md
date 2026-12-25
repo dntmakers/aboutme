@@ -2,9 +2,9 @@
 
 Status: designed 2026-12-25 and decided as written below. The guides, prompts,
 `get_guide`, the comparison tool and the tool annotations are implemented; the
-evidence rule, the web guide copy and the client proofs are not. It designs
-roadmap version [v0.11](../plans/roadmap.md#v011-review-with-your-own-ai) on top
-of the [MCP decision](../adr/0018-mcp-agent-access.md) and
+web guide copy and the client proofs are not. It designs roadmap version
+[v0.11](../plans/roadmap.md#v011-review-with-your-own-ai) on top of the
+[MCP decision](../adr/0018-mcp-agent-access.md) and
 [assistant proposals](change-review.md#proposals-and-parts).
 
 The owner's own assistant reviews one resume or compares it with a job post, and

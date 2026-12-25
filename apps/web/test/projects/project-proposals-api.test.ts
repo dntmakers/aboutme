@@ -65,6 +65,47 @@ describe('project proposals API', () => {
     expect((await api.list('proj-1')).kind).toBe('network');
   });
 
+  const content = {
+    slug: 'shop', defaultLanguage: 'en', text: { en: { name: 'Shop' } },
+  };
+  const waiting = {
+    id: 'p1',
+    assistant: { name: 'Assistant', connected: true },
+    createdAt: '2026-12-25T09:00:00Z',
+    updatedAt: '2026-12-25T09:00:00Z',
+    expiresAt: '2027-01-08T09:00:00Z',
+    sequence: 1,
+    kind: 'update',
+    status: 'pending',
+    proposed: content,
+    claims: [],
+  };
+  const list = async (proposal: unknown) => createProjectProposalsApi(
+    vi.fn().mockResolvedValue(json(200, { data: {
+      revision: '7', current: content, publishedResumeIds: [],
+      proposals: [proposal],
+    } }))).list('proj-1');
+
+  it.each([
+    ['an update', waiting],
+    ['a deletion', { ...waiting, kind: 'delete', proposed: null }],
+    ['an unreadable stale update',
+      { ...waiting, status: 'stale', proposed: null }],
+  ])('lists %s', async (_name, proposal) => {
+    expect(await list(proposal)).toMatchObject({
+      kind: 'ok', value: { proposals: [proposal] },
+    });
+  });
+
+  it.each([
+    ['a pending update without content', { ...waiting, proposed: null }],
+    ['a deletion with content', { ...waiting, kind: 'delete' }],
+    ['no claims', { ...waiting, claims: undefined }],
+    ['a claim of another shape', { ...waiting, claims: [{ line: 1 }] }],
+  ])('refuses %s', async (_name, proposal) => {
+    expect((await list(proposal)).kind).toBe('failed');
+  });
+
   it('refuses a malformed list', async () => {
     const api = createProjectProposalsApi(vi.fn().mockResolvedValue(
       json(200, { data: { proposals: [] } })));

@@ -15,11 +15,15 @@ type AgentSettingsCopy = {
   readonly created: string;
   readonly lastUsed: string;
   readonly neverUsed: string;
+  readonly disconnected: string;
   readonly revoke: string;
   readonly revokeTitle: string;
   readonly revokeDescription: string;
   readonly revokeDescriptionReview: string;
   readonly revokeConfirm: string;
+  readonly withdraw: string;
+  readonly withdrawTitle: string;
+  readonly withdrawDescription: string;
   readonly cancel: string;
 };
 
@@ -43,6 +47,7 @@ export const agentSettingsCopy: WorkspaceCopy<AgentSettingsCopy> = {
     created: 'Đã tạo ngày',
     lastUsed: 'Dùng lần cuối vào',
     neverUsed: 'Chưa từng dùng',
+    disconnected: 'Đã ngắt kết nối, còn thay đổi đang chờ',
     revoke: 'Thu hồi',
     revokeTitle: 'Thu hồi quyền truy cập',
     revokeDescription: 'Thu hồi quyền truy cập của tác nhân đã kết nối này?',
@@ -50,6 +55,11 @@ export const agentSettingsCopy: WorkspaceCopy<AgentSettingsCopy> = {
       + 'nối này? Những thay đổi nó đã đề xuất và còn chờ bạn xem lại sẽ '
       + 'bị hủy.',
     revokeConfirm: 'Thu hồi quyền truy cập',
+    withdraw: 'Hủy các thay đổi',
+    withdrawTitle: 'Hủy các thay đổi đang chờ?',
+    withdrawDescription: 'Tác nhân này đã tự ngắt kết nối. Những thay đổi nó '
+      + 'đã đề xuất và còn chờ bạn xem lại sẽ bị hủy, và tác nhân sẽ không '
+      + 'còn trong danh sách này.',
     cancel: 'Hủy',
   },
   en: {
@@ -71,6 +81,7 @@ export const agentSettingsCopy: WorkspaceCopy<AgentSettingsCopy> = {
     created: 'Created',
     lastUsed: 'Last used',
     neverUsed: 'Last used Never',
+    disconnected: 'Disconnected, changes waiting',
     revoke: 'Revoke',
     revokeTitle: 'Revoke access',
     revokeDescription: 'Revoke this connected agent\'s access?',
@@ -78,6 +89,11 @@ export const agentSettingsCopy: WorkspaceCopy<AgentSettingsCopy> = {
       + 'Changes it proposed that still wait for your review are '
       + 'discarded.',
     revokeConfirm: 'Revoke access',
+    withdraw: 'Withdraw changes',
+    withdrawTitle: 'Withdraw the waiting changes?',
+    withdrawDescription: 'This agent disconnected itself. Changes it proposed '
+      + 'that still wait for your review are discarded, and the agent leaves '
+      + 'this list.',
     cancel: 'Cancel',
   },
 };

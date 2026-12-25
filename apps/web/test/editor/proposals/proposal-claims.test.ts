@@ -25,7 +25,7 @@ afterEach(() => {
   setSiteLocale(undefined);
 });
 
-const mount = (claims?: readonly ProposalClaim[]) =>
+const mount = (claims: readonly ProposalClaim[]) =>
   mountSuspended(ProposalClaims, {
     attachTo: document.body,
     props: { claims, headingId: 'claims' },
@@ -33,10 +33,8 @@ const mount = (claims?: readonly ProposalClaim[]) =>
 
 describe('new content marks', () => {
   it('renders nothing without claims', async () => {
-    for (const claims of [undefined, []]) {
-      const wrapper = await mount(claims);
-      expect(wrapper.find('[data-proposal-claims]').exists()).toBe(false);
-    }
+    const wrapper = await mount([]);
+    expect(wrapper.find('[data-proposal-claims]').exists()).toBe(false);
   });
 
   it('lists unsourced claims first, then five, then more', async () => {
@@ -56,7 +54,51 @@ describe('new content marks', () => {
     await flushPromises();
     expect(document.activeElement?.textContent).toContain('sourced');
     expect(wrapper.get('[data-claim-source]').text())
-      .toBe(copy.source.owner_document('2025 report'));
+      .toBe('Source named by the assistant: a document you gave, '
+        + '“2025 report”');
+  });
+
+  it.each([
+    ['vi', 'owner_statement', undefined,
+      'Nguồn trợ lý nêu: bạn nói trong cuộc trò chuyện'],
+    ['vi', 'owner_document', 'Báo cáo năm',
+      'Nguồn trợ lý nêu: tài liệu bạn đưa, “Báo cáo năm”'],
+    ['vi', 'resume', 'CV cũ', 'Nguồn trợ lý nêu: CV khác của bạn, “CV cũ”'],
+    ['vi', 'library_project', 'Shop',
+      'Nguồn trợ lý nêu: dự án “Shop” trong thư viện'],
+    ['en', 'owner_statement', undefined,
+      'Source named by the assistant: you said it in the chat'],
+    ['en', 'owner_document', 'Year report',
+      'Source named by the assistant: a document you gave, “Year report”'],
+    ['en', 'resume', 'Old CV',
+      'Source named by the assistant: another resume of yours, “Old CV”'],
+    ['en', 'library_project', 'Shop',
+      'Source named by the assistant: library project “Shop”'],
+  ] as const)('names the source in %s for %s', async (
+    locale, kind, note, text,
+  ) => {
+    setSiteLocale(locale);
+    const wrapper = await mount([claim('line', { kind, note })]);
+    expect(wrapper.get('[data-claim-source]').text()).toBe(text);
+    expect(wrapper.find('[data-unsourced-chip]').exists()).toBe(false);
+  });
+
+  it.each(['vi', 'en'] as const)('marks a claim without a source in %s',
+    async (locale) => {
+      setSiteLocale(locale);
+      const wrapper = await mount([claim('line')]);
+      expect(wrapper.get('[data-unsourced-chip]').text())
+        .toBe(locale === 'vi' ? 'Chưa có nguồn' : 'No source');
+      expect(wrapper.find('[data-claim-source]').exists()).toBe(false);
+    });
+
+  it('bounds a line and a note past their limits', async () => {
+    const wrapper = await mount([
+      claim('đ'.repeat(500), { kind: 'resume', note: 'n'.repeat(500) }),
+    ]);
+    expect([...wrapper.get('[data-claim-line]').text()]).toHaveLength(200);
+    expect([...wrapper.get('[data-claim-source] bdi').text()])
+      .toHaveLength(80);
   });
 
   it('shows a note and a line as text, never as markup', async () => {
@@ -86,8 +128,29 @@ describe('new content marks', () => {
     expect(summary.text()).toBe(copy.summary(1));
     expect(summary.attributes('role')).toBe('status');
     const heading = wrapper.get('[data-proposal-claims] h4');
-    expect(wrapper.get('[data-action="proposal-accept"]')
-      .attributes('aria-describedby'))
+    const accept = wrapper.get('[data-action="proposal-accept"]');
+    expect(accept.attributes('aria-describedby'))
       .toContain(heading.attributes('id'));
+    await accept.trigger('click');
+    expect(wrapper.emitted('accept')).toEqual([['p1', 'a']]);
+  });
+
+  it('needs no source to stay quiet about a sourced change', async () => {
+    const sourced = claim('new', { kind: 'owner_statement' });
+    const wrapper = await mountSuspended(ProposalsPanel, {
+      props: {
+        list: {
+          kind: 'ready',
+          revision: '4',
+          proposals: [proposal([
+            change('a', [headline()], { claims: [sourced] }),
+          ])],
+        },
+        context,
+        now: NOW,
+      },
+    });
+    expect(wrapper.find('[data-claims-summary]').exists()).toBe(false);
+    expect(wrapper.find('[data-proposal-claims]').exists()).toBe(true);
   });
 });

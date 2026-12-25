@@ -21,10 +21,12 @@ the updated time and the state mark:
   card's own link, so the rest of the card still opens the editor as before;
 - its name is `resumeList.pendingName(n, title)`. Above 99 it reads “99+”.
 
-The count is the one the panel shows, pending and stale together. It arrives
-with the list read and changes when the list is read again; the page opens no
-stream for it. With no changes waiting the card is unchanged. A card that is
-saving, or whose rename is held, keeps the link.
+The count is `pendingChangeCount`: stored changes, pending and stale together.
+The panel joins related changes into one card
+([panel](proposed-changes.md#panel)), so this count can be higher than the
+panel's. It arrives with the list read and changes when the list is read again;
+the page opens no stream for it. With no changes waiting the card is unchanged.
+A card that is saving, or whose rename is held, keeps the link.
 
 ## Project library
 
@@ -111,7 +113,12 @@ is absent when none wait. It has the section heading `title` at 20/1.4 weight
    that show the project, else `privateEffect`; then `noUndo` in muted text, and
    `several` when two or more cards show;
 6. Accept (main pill) and Reject (outline pill), or Dismiss alone on a stale
-   card, which reads `stale` with the proposed values under `staleShow`.
+   card, which reads `stale` with the proposed values under `staleShow`, or
+   `staleUnreadable` when the server can no longer read the update.
+
+New content shows in the
+[source block](../proposal-sources.md#on-the-review-screen) between the fields
+and the effect.
 
 Deleting the project, by the owner or by an accepted proposal, closes its other
 proposals.
@@ -157,16 +164,29 @@ and stack below it. Nothing overflows from 320 px.
 
 Revoking an assistant withdraws its waiting proposals
 ([lifetime](../change-review.md#lifetime)). The revoke dialog in Settings says
-so: `agentSettings.revokeDescription` becomes `revokeDescriptionReview`. Nothing
-else in Settings changes.
+so: `agentSettings.revokeDescription` becomes `revokeDescriptionReview`.
+
+An assistant that disconnected itself stays listed while its proposals wait
+(`connected: false`). The list holds at most 20: ten connected and ten
+disconnected. A disconnected row differs in three ways:
+
+- `disconnected` shows under the name at 14 px weight 600, with no icon or
+  color;
+- its button reads `withdraw`, and its dialog `withdrawTitle`,
+  `withdrawDescription` and `withdraw`;
+- confirming sends the same request as Revoke. On success, or when it was
+  already gone, the list is read again and the row leaves.
+
+When a row leaves this way or after a revoke, focus moves to the section
+heading, because the button that opened the dialog is gone.
 
 ## Copy
 
 `resumeList`, `projects`, `publish.review`, `agentSettings`, and a new
 `projectProposals` catalog. `projectProposals` reuses `accept`, `reject`,
 `dismiss`, their busy forms, `changed`, `gone`, `network`, `busy`, `failed`,
-`staleShow` and `updatedTag` from `editorProposals`, and the field labels of
-`projects`. English uses the singular for one.
+`staleShow`, `staleUnreadable` and `updatedTag` from `editorProposals`, and the
+field labels of `projects`. English uses the singular for one.
 
 | Key                                     | Vietnamese                                                                                                                                                                                                              | English                                                                                                                                                                                                                        |
 | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -181,6 +201,10 @@ else in Settings changes.
 | `publish.review.offWarning`             | Khi tắt, trợ lý AI lưu thay đổi thẳng lên CV đang công khai và người xem thấy ngay. Trợ lý cũng có thể đổi ảnh hoặc xóa CV này.                                                                                         | With this off, an AI assistant saves changes straight to the public resume, and visitors see them at once. An assistant can also replace the photo or delete this resume.                                                      |
 | `publish.review.offWaiting(n)`          | {n} thay đổi đang chờ vẫn ở lại để bạn xem. Chúng không tự được chấp nhận.                                                                                                                                              | {n} waiting changes stay for you to review. They are not accepted for you.                                                                                                                                                     |
 | `agentSettings.revokeDescriptionReview` | Thu hồi quyền truy cập của tác nhân đã kết nối này? Những thay đổi nó đã đề xuất và còn chờ bạn xem lại sẽ bị hủy.                                                                                                      | Revoke this connected agent's access? Changes it proposed that still wait for your review are discarded.                                                                                                                       |
+| `agentSettings.disconnected`            | Đã ngắt kết nối, còn thay đổi đang chờ                                                                                                                                                                                  | Disconnected, changes waiting                                                                                                                                                                                                  |
+| `agentSettings.withdraw`                | Hủy các thay đổi                                                                                                                                                                                                        | Withdraw changes                                                                                                                                                                                                               |
+| `agentSettings.withdrawTitle`           | Hủy các thay đổi đang chờ?                                                                                                                                                                                              | Withdraw the waiting changes?                                                                                                                                                                                                  |
+| `agentSettings.withdrawDescription`     | Tác nhân này đã tự ngắt kết nối. Những thay đổi nó đã đề xuất và còn chờ bạn xem lại sẽ bị hủy, và tác nhân sẽ không còn trong danh sách này.                                                                           | This agent disconnected itself. Changes it proposed that still wait for your review are discarded, and the agent leaves this list.                                                                                             |
 | `title`                                 | Thay đổi được đề xuất                                                                                                                                                                                                   | Proposed changes                                                                                                                                                                                                               |
 | `leadUpdate(name)`                      | {name} đề xuất sửa dự án này. Dự án giữ nguyên cho đến khi bạn chấp nhận.                                                                                                                                               | {name} proposed changes to this project. It stays as it is until you accept.                                                                                                                                                   |
 | `leadDelete(name)`                      | {name} đề xuất xóa dự án này. Dự án vẫn còn cho đến khi bạn chấp nhận.                                                                                                                                                  | {name} proposed deleting this project. It stays until you accept.                                                                                                                                                              |

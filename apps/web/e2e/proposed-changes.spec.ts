@@ -43,7 +43,12 @@ interface Write {
   readonly changes: readonly { id: string; sequence: number }[];
 }
 
-function change(id: string, kind: string, proposed: string) {
+function change(
+  id: string,
+  kind: string,
+  proposed: string,
+  claims: readonly unknown[] = [],
+) {
   return {
     id,
     sequence: 1,
@@ -59,6 +64,7 @@ function change(id: string, kind: string, proposed: string) {
       proposed,
     }],
     projects: [],
+    claims,
   };
 }
 
@@ -72,8 +78,14 @@ async function openPanel(
   let reads = 0;
   let revision = 1;
   let changes = [
-    change('c1', 'headline', PROPOSED),
-    change('c2', 'fullName', 'Ada King'),
+    change('c1', 'headline', PROPOSED, [{
+      field: 'headline', line: 'x'.repeat(200), reasons: ['achievement'],
+      numbers: [], source: null,
+    }]),
+    change('c2', 'fullName', 'Ada King', [{
+      field: 'headline', line: 'Ada King', reasons: ['fact'], numbers: [],
+      source: { kind: 'owner_document', note: 'n'.repeat(80) },
+    }]),
   ];
   const resume = () => ({
     id: 'resume-1', title: 'Fixture', lng: 'en', live: true,
@@ -167,7 +179,8 @@ async function expectCardFit(page: Page): Promise<void> {
     const panel = document.querySelector('#proposals-title')!
       .closest('[class~="@container"]')!;
     const edge = panel.getBoundingClientRect();
-    return [...panel.querySelectorAll('article, article button')]
+    return [...panel.querySelectorAll(
+      'article, article button, [data-proposal-claims] p')]
       .filter((element) => {
         const box = element.getBoundingClientRect();
         return box.width > 0

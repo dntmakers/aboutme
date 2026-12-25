@@ -7,6 +7,7 @@ import {
 } from '../../../app/editor/proposalsApi';
 import { parseRevision } from '../../../app/editor/revision';
 import { acceptedFixture } from '../fixture';
+import { apiChange, apiProposal } from './support';
 
 function json(
   status: number,
@@ -116,6 +117,23 @@ describe('proposals API', () => {
     const api = createProposalsApi(vi.fn().mockRejectedValue(new Error('x')));
     expect((await api.write(write('reject'), 'c')).kind).toBe('network');
     expect((await api.list('resume-1')).kind).toBe('network');
+  });
+
+  it.each([
+    ['claims', { claims: undefined }],
+    ['a readable claim', { claims: [{ line: 'x', source: {} }] }],
+    ['a project it can show', { projects: [{ id: 'p', text: null }] }],
+    ['a target', { items: [{ key: 'k', kind: 'title', status: 'pending' }] }],
+  ])('refuses a change without %s', async (_name, over) => {
+    const api = createProposalsApi(vi.fn().mockResolvedValue(json(200, {
+      data: {
+        revision: '2',
+        proposals: [
+          apiProposal('p1', [{ ...apiChange('a'), ...over } as never]),
+        ],
+      },
+    })));
+    expect((await api.list('resume-1')).kind).toBe('failed');
   });
 
   it('parses the list and refuses a malformed one', async () => {

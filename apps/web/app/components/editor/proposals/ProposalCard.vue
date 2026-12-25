@@ -3,7 +3,7 @@ import { Unlink } from '@lucide/vue';
 import { computed, ref, useId } from 'vue';
 
 import { Button } from '@/components/ui/button';
-import { displayParts } from '../../../editor/proposalParts';
+import { displayParts, itemPlace } from '../../../editor/proposalParts';
 import type {
   ProposalChange,
   ProposalContext,
@@ -51,7 +51,7 @@ const copy = computed(() => editorProposalsCopy[locale.value]);
 const titleId = `proposal-change-${useId()}`;
 const claimsId = `${titleId}-claims`;
 const unsourced = computed(
-  () => props.change.claims?.some((claim) => claim.source === null) === true,
+  () => props.change.claims.some((claim) => claim.source === null),
 );
 const allParts = ref(false);
 const stale = computed(() => props.change.status === 'stale');
@@ -67,7 +67,12 @@ const openEntry = computed(
     || (part.kind === 'projectLink' && part.entry !== undefined),
   ).length === 1,
 );
-const title = computed(() => changeTitle(parts.value, locale.value));
+const title = computed(() => changeTitle(
+  parts.value.length > 0
+    ? parts.value.map((part) => part.place)
+    : props.change.items.map(itemPlace),
+  locale.value,
+));
 const time = computed(
   () => formatAbsolute(props.change.updatedAt, locale.value, props.now),
 );
@@ -171,7 +176,16 @@ function dismiss(): void {
         />
         {{ copy.stale }}
       </p>
-      <details data-stale-proposed>
+      <p
+        v-if="parts.length === 0"
+        class="text-sm text-muted-foreground"
+      >
+        {{ copy.staleUnreadable }}
+      </p>
+      <details
+        v-else
+        data-stale-proposed
+      >
         <summary class="cursor-pointer text-sm font-semibold">
           {{ copy.staleShow }}
         </summary>

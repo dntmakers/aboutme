@@ -79,6 +79,7 @@ export type EditorProposalsCopy = {
   ) => string;
   readonly stale: string;
   readonly staleShow: string;
+  readonly staleUnreadable: string;
   readonly accept: string;
   readonly reject: string;
   readonly dismiss: string;
@@ -214,6 +215,7 @@ export const editorProposalsCopy: WorkspaceCopy<EditorProposalsCopy> = {
     stale: 'Không còn áp dụng được: CV hoặc dự án liên quan đã thay đổi sau '
       + 'khi trợ lý đề xuất.',
     staleShow: 'Xem nội dung đã đề xuất',
+    staleUnreadable: 'Không còn đọc được nội dung đã đề xuất.',
     accept: 'Chấp nhận',
     reject: 'Từ chối',
     dismiss: 'Bỏ qua',
@@ -369,6 +371,7 @@ export const editorProposalsCopy: WorkspaceCopy<EditorProposalsCopy> = {
     stale: 'No longer applies: the resume or a linked project changed after '
       + 'the assistant proposed this.',
     staleShow: 'Show what was proposed',
+    staleUnreadable: 'What was proposed can no longer be read.',
     accept: 'Accept',
     reject: 'Reject',
     dismiss: 'Dismiss',

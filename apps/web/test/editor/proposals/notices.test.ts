@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { consentCopy } from '../../../app/i18n/consent';
 import { editorProposalsCopy } from '../../../app/i18n/editor-proposals';
 import { guideCopy } from '../../../app/i18n/guide';
 import { guideView } from '../../../app/i18n/guide-review';
@@ -39,6 +40,29 @@ describe('review notices', () => {
     const view = legalView(locale, true);
     expect(view.privacyUpdated).not.toBe(legalCopy[locale].privacyUpdated);
     expect(view.termsUpdated).not.toBe(legalCopy[locale].termsUpdated);
+  });
+
+  it.each([
+    ['vi', 'Mỗi đề xuất đang chờ còn giữ nguồn mà trợ lý nêu cho nội dung '
+    + 'mới, gồm loại nguồn và một tên ngắn; dữ liệu này bị xóa cùng nội '
+    + 'dung đề xuất.'],
+    ['en', 'Each pending proposal also keeps the source the assistant named '
+    + 'for new content, as a kind and a short name; it is deleted with the '
+    + 'proposed text.'],
+  ] as const)('tells %s readers which source is stored', (locale, sentence) => {
+    expect(text(locale, true, 'privacy')).toContain(sentence);
+    expect(text(locale, false, 'privacy')).not.toContain(sentence);
+  });
+
+  it.each([
+    ['vi', 'cũng chờ bạn chấp nhận', 'sẽ chờ bạn chấp nhận'],
+    ['en', 'also waits until you accept it', 'waits until you accept it'],
+  ] as const)('says in %s that a library project change waits', (
+    locale, consent, guide,
+  ) => {
+    expect(consentCopy[locale].projectsReview).toContain(consent);
+    const item = guideView(locale, true).canCannot.can[5];
+    expect(item).toEqual(expect.stringContaining(guide));
   });
 
   it.each(['vi', 'en'] as const)('rewrites the %s guide lists', (locale) => {

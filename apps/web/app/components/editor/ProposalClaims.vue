@@ -7,25 +7,39 @@ import type { ProposalClaim } from '../../editor/proposals/types';
 import { proposalClaimsCopy } from '../../i18n/proposal-claims';
 
 const SHOWN = 5;
+const LINE_LIMIT = 200;
+const NOTE_LIMIT = 80;
 
 const props = defineProps<{
-  readonly claims?: readonly ProposalClaim[];
+  readonly claims: readonly ProposalClaim[];
   readonly headingId: string;
 }>();
 const { locale } = useLocale();
 const copy = computed(() => proposalClaimsCopy[locale.value]);
 const all = ref(false);
 const list = ref<HTMLElement | null>(null);
-const ordered = computed(() => {
-  const claims = props.claims ?? [];
-  return [
-    ...claims.filter((claim) => claim.source === null),
-    ...claims.filter((claim) => claim.source !== null),
-  ];
-});
-const shown = computed(
-  () => (all.value ? ordered.value : ordered.value.slice(0, SHOWN)),
-);
+const ordered = computed(() => [
+  ...props.claims.filter((claim) => claim.source === null),
+  ...props.claims.filter((claim) => claim.source !== null),
+]);
+
+function clip(text: string, limit: number): string {
+  const points = [...text];
+  return points.length > limit
+    ? `${points.slice(0, limit - 1).join('')}…`
+    : text;
+}
+
+const shown = computed(() => ordered.value
+  .slice(0, all.value ? undefined : SHOWN)
+  .map(({ line, numbers, source }) => ({
+    line: clip(line, LINE_LIMIT),
+    numbers: clip(numbers.join(', '), LINE_LIMIT),
+    source: source && {
+      ...copy.value.source[source.kind],
+      note: clip(source.note ?? '', NOTE_LIMIT),
+    },
+  })));
 
 async function showAll(): Promise<void> {
   all.value = true;
@@ -52,7 +66,7 @@ async function showAll(): Promise<void> {
     >
       <li
         v-for="(claim, index) in shown"
-        :key="`${claim.field}-${index}`"
+        :key="index"
         class="grid min-w-0 gap-1"
         :data-unsourced="claim.source === null ? '' : undefined"
         tabindex="-1"
@@ -74,10 +88,10 @@ async function showAll(): Promise<void> {
             {{ copy.unsourced }}
           </span>
           <span
-            v-if="claim.numbers.length > 0"
-            class="tabular-nums"
+            v-if="claim.numbers !== ''"
+            class="min-w-0 tabular-nums [overflow-wrap:anywhere]"
             data-claim-numbers
-          >{{ claim.numbers.join(', ') }}</span>
+          >{{ claim.numbers }}</span>
         </p>
         <p
           class="text-sm leading-normal font-medium [overflow-wrap:anywhere]"
@@ -91,7 +105,9 @@ async function showAll(): Promise<void> {
             text-muted-foreground"
           data-claim-source
         >
-          {{ copy.source[claim.source.kind](claim.source.note ?? '') }}
+          {{ claim.source.before
+          }}<bdi v-if="claim.source.note !== ''">{{ claim.source.note }}</bdi>{{
+            claim.source.after }}
         </p>
       </li>
     </ul>

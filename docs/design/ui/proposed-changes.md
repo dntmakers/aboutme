@@ -75,8 +75,20 @@ changes while it is open (an owner edit can make a change stale), and when the
 browser comes back online; one read at a time, and never while a request or a
 dialog of the panel is open. A reload keeps each card in place with its open
 disclosures. New cards join the end of their group, and a polite status reads
-`arrived`. A card whose sequence moved gains the `updatedTag`. A card that is
-gone leaves, and the status reads `withdrawn`.
+`arrived`. A card whose sequence or set of parts moved gains the `updatedTag`. A
+card that is gone leaves, and the status reads `withdrawn`.
+
+The server joins related changes when it answers the list and when it decides
+([proposal merge](../proposal-merge-contract.md)), so one card can hold several
+stored changes, and an edit can join or split cards:
+
+- a card counts as arrived only when its sequence is above every one its
+  proposal showed before; a card a split brings back is not new;
+- a card counts as withdrawn only when no card of its proposal holds any of its
+  parts; a photo's crop and removal are one place;
+- after a `409` or `412`, the alert and the focus go to the card that now holds
+  the change acted on; with none left, or the whole proposal gone after Accept
+  all or Reject all, the banner reads `gone`.
 
 ### Assistants
 
@@ -117,7 +129,10 @@ changes. Card parts, in order:
 
 A stale card has a 1 px dashed `--control` border, a 16 px muted `Unlink` icon
 before `stale`, its proposed values under the closed `staleShow` disclosure with
-no current values and no marks, and one action, Dismiss (outline pill).
+no current values and no marks, and one action, Dismiss (outline pill). When the
+server can no longer read what was proposed, the card reads `staleUnreadable` in
+place of the disclosure and keeps the title of its place. A pending change the
+panel cannot show in full is never shown in part: the list reads `loadFailed`.
 
 ## Actions
 
@@ -246,9 +261,10 @@ The [proposal contract](../proposal-contract.md) names these; this page needs
 them by meaning:
 
 - the review capability, and each resume's review setting;
-- per resume, the count of changes waiting for a decision: the editor has no
-  count field and counts the proposal list, read again after a stream frame; the
-  resume list item carries `pendingChangeCount`;
+- per resume, the count of changes waiting for a decision: the editor counts the
+  cards of the proposal list, read again after a stream frame; the resume list
+  item carries `pendingChangeCount`, which counts stored changes and can be
+  higher;
 - per proposal: an identifier, the assistant's copied display name, whether its
   grant still exists, and when it expires;
 - per change: an identifier, its sequence number, when it was last proposed,
@@ -261,12 +277,10 @@ them by meaning:
   language the project page would use;
 - accept and reject for a selection of one proposal's changes, with the answers
   in [After an action](#after-an-action); accept returns the saved resume;
-- later, per change: the claims of
+- per change: the claims of
   [proposal sources](../proposal-sources.md#attaching-a-source).
 
 ## Components
-
-New files, each under the 700-line limit:
 
 | File                                                | Holds                                                               |
 | --------------------------------------------------- | ------------------------------------------------------------------- |
@@ -292,6 +306,7 @@ New files, each under the 700-line limit:
 | `editor/proposalState.ts`                           | The list, card, group, dialog and focus state types                 |
 | `editor/proposalDisplay.ts`                         | API proposals to the props the components take                      |
 | `editor/proposals/types.ts`                         | The props the components take                                       |
+| `editor/proposalGuards.ts`                          | Shape checks both proposal APIs share                               |
 | `editor/proposalMarks.ts`                           | Word and block marks within their bounds                            |
 | `composables/useEditorProposals.ts`                 | Wires the controller to the shell, the count, and the deep link     |
 | `composables/useSharedProjects.ts`                  | The projects another public resume shows                            |
@@ -379,3 +394,5 @@ Phone, 390 px, Edit tab, with a stale card:
 9. The count is a coin. The main color acts, ink selects and the red publishes
    ([rules](typography-and-tokens.md#rules)), so none of them can mean
    “waiting”.
+10. A pending change the panel cannot show in full fails the list, because
+    Accept writes the whole change and the owner must see all of it.

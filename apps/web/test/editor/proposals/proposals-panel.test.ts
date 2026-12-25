@@ -219,6 +219,33 @@ describe('proposal cards', () => {
     expect(wrapper.emitted('dismiss')).toEqual([['p1', 'c1']]);
   });
 
+  it.each(['vi', 'en'] as const)(
+    'offers only Dismiss in %s on a change that cannot be read',
+    async (locale) => {
+      setSiteLocale(locale);
+      const nothing = {
+        key: 'section:work',
+        kind: 'section',
+        status: 'stale',
+        target: {
+          section: { key: 'work', sectionType: 'work', displayName: 'Jobs' },
+          entry: null, field: null,
+        },
+        current: null,
+        proposed: null,
+      } as const;
+      const wrapper = await mountPanel(ready(
+        proposal([change('a', [nothing], { status: 'stale' })])));
+      const shared = editorProposalsCopy[locale];
+      const card = wrapper.get('article');
+      expect(card.text()).toContain(shared.staleUnreadable);
+      expect(card.find('[data-stale-proposed]').exists()).toBe(false);
+      expect(card.get('h4').text())
+        .toBe(editorShellCopy[locale].structure);
+      expect(card.findAll('button').map((button) => button.text()))
+        .toEqual([shared.dismiss]);
+    });
+
   it('labels the pressed button by its state and shows alerts', async () => {
     const wrapper = await mountPanel(
       { cards: { c1: { busy: 'accept' } } });

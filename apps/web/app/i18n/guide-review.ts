@@ -3,10 +3,7 @@ import type { Locale } from './locale';
 
 type GuideLine = readonly GuideInline[];
 
-export type GuideView = Omit<GuideCopy, 'canCannot' | 'tryRequest'> & {
-  readonly canCannot: Omit<GuideCopy['canCannot'], 'can'> & {
-    readonly can: readonly (string | GuideLine)[];
-  };
+export type GuideView = Omit<GuideCopy, 'tryRequest'> & {
   readonly tryRequest: Omit<GuideCopy['tryRequest'], 'after'> & {
     readonly after: GuideLine;
   };
@@ -22,7 +19,7 @@ interface ReviewText {
   readonly edit: string;
   readonly photo: string;
   readonly remove: string;
-  readonly projects: GuideLine;
+  readonly projects: string;
   readonly ownProposals: string;
   readonly cannotDecide: string;
   readonly after: GuideLine;
@@ -41,12 +38,9 @@ const reviewText: Record<Locale, ReviewText> = {
     remove: 'Xóa CV chưa công khai. CV đang công khai thì chỉ bạn xóa được, '
       + 'trừ khi bạn đã tắt xem lại cho CV đó; khi ấy trợ lý xóa được và đường '
       + 'dẫn công khai cũng bị gỡ.',
-    projects: [
-      t('Đọc và chỉnh sửa dự án trong thư viện, và gắn dự án vào CV. Dự án '
-        + 'đang hiện trên CV có bật xem lại thì trợ lý không sửa hay xóa được; '
-        + 'bạn sửa trong mục '),
-      b('Dự án'), t('.'),
-    ],
+    projects: 'Đọc và chỉnh sửa dự án trong thư viện, và gắn dự án vào CV. '
+      + 'Thay đổi trên một dự án đang hiện trên CV có bật xem lại sẽ chờ bạn '
+      + 'chấp nhận.',
     ownProposals: 'Xem những thay đổi chính nó đã đề xuất và biết bạn chấp '
       + 'nhận hay từ chối.',
     cannotDecide: 'Tự chấp nhận thay đổi nó đề xuất, tắt chế độ xem lại, hay '
@@ -92,12 +86,9 @@ const reviewText: Record<Locale, ReviewText> = {
     remove: 'Delete an unpublished resume. Only you can delete a published '
       + 'one, unless you turned review off for it; then the assistant can, and '
       + 'its public link comes down.',
-    projects: [
-      t('Read and edit the projects in your library and link them to your '
-        + 'resumes. It can\'t edit or delete a project shown on a resume with '
-        + 'review on; you edit it in '),
-      b('Projects'), t('.'),
-    ],
+    projects: 'Read and edit the projects in your library and link them to '
+      + 'your resumes. A change to a project shown on a resume with review on '
+      + 'waits until you accept it.',
     ownProposals: 'See the changes it proposed itself and whether you accepted '
       + 'or rejected them.',
     cannotDecide: 'Accept its own proposed changes, turn review off, or read '

@@ -52,9 +52,9 @@ export const consentCopy: WorkspaceCopy<ConsentCopy> = {
       + 'chấp nhận trong trình chỉnh sửa rồi mới được lưu. Với CV chưa công '
       + 'khai, hoặc CV công khai mà bạn đã tắt xem lại, thay đổi được lưu '
       + 'ngay.',
-    projectsReview: 'Ứng dụng này không sửa hay xóa được dự án đang hiện trên '
-      + 'CV có bật xem lại. Nếu dự án chỉ hiện trên CV công khai đã tắt xem '
-      + 'lại, thay đổi sẽ công khai ngay.',
+    projectsReview: 'Thay đổi trên một dự án đang hiện trên CV có bật xem lại '
+      + 'cũng chờ bạn chấp nhận. Nếu dự án chỉ hiện trên CV công khai đã tắt '
+      + 'xem lại, thay đổi sẽ công khai ngay.',
     projectsPublicAtOnce:
       'Thay đổi trên một dự án đang hiện trên CV đã xuất bản '
       + 'sẽ công khai ngay.',
@@ -117,9 +117,9 @@ export const consentCopy: WorkspaceCopy<ConsentCopy> = {
     reviewNote: 'On a published resume, this app\'s changes wait until you '
       + 'accept them in the editor. On an unpublished resume, or one where you '
       + 'turned review off, changes are saved at once.',
-    projectsReview: 'This app can\'t edit or delete a project shown on a '
-      + 'resume with review on. If only published resumes with review off show '
-      + 'the project, a change is public at once.',
+    projectsReview: 'A change to a project shown on a resume with review on '
+      + 'also waits until you accept it. If only published resumes with review '
+      + 'off show the project, the change is public at once.',
     projectsPublicAtOnce:
       'A change to a project shown on a published resume is public at once.',
     selfNamedBefore: 'The app calls itself “',

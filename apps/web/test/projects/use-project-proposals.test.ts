@@ -37,9 +37,12 @@ function item(
     sequence: 1,
     kind: 'update',
     status: 'pending',
-    proposed: { slug: 'demo' },
+    proposed: {
+      slug: 'demo', defaultLanguage: 'en', text: { en: { name: 'Demo' } },
+    },
+    claims: [],
     ...over,
-  } as ProjectProposalItem;
+  };
 }
 
 async function setup(initial: ProjectProposalItem[] = [item()]) {
@@ -95,7 +98,7 @@ async function setup(initial: ProjectProposalItem[] = [item()]) {
   }))!;
   await flushPromises();
   const keys = () => api.write.mock.calls.map((c) => c[0].idempotencyKey);
-  return { state, api, server, dirty, loaded, scope, keys, ...hooks };
+  return { state, api, auth, server, dirty, loaded, scope, keys, ...hooks };
 }
 
 const accepted: ProjectProposalWriteResult = {
@@ -122,6 +125,42 @@ describe('useProjectProposals', () => {
     expect(t.state.banner.value).toMatchObject({
       kind: 'accepted', publicCount: 1,
     });
+  });
+
+  it('sends nothing while the token is withheld', async () => {
+    const t = await setup([item(), item({
+      id: 'p2', kind: 'delete', proposed: null,
+    })]);
+    t.auth.csrfToken.value = null;
+    await t.state.accept('p1');
+    await t.state.reject('p1');
+    await t.state.accept('p2');
+    await t.state.dialogAction.start('delete', project);
+    expect(t.api.write).not.toHaveBeenCalled();
+    expect(t.onSessionLost).toHaveBeenCalled();
+  });
+
+  it('takes each token when it sends, never an earlier one', async () => {
+    const t = await setup([item({ kind: 'delete', proposed: null })]);
+    t.api.write.mockResolvedValue({ kind: 'reauth-required' });
+    await t.state.accept('p1');
+    t.auth.csrfToken.value = 'csrf-2';
+    await t.state.dialogAction.start('delete', project);
+    t.auth.csrfToken.value = 'csrf-3';
+    await t.state.dialogAction.reauthPassword('secret');
+    expect(t.api.write.mock.calls.map((call) => call[1]))
+      .toEqual(['csrf-2', 'csrf-3']);
+  });
+
+  it('resends no refused write under another account', async () => {
+    const t = await setup();
+    t.api.write.mockResolvedValueOnce({ kind: 'csrf-rejected' });
+    t.auth.refresh.mockImplementationOnce(async () => {
+      t.auth.user.value = { id: 'owner-2', hasPassword: true };
+    });
+    await t.state.accept('p1');
+    expect(t.api.write).toHaveBeenCalledOnce();
+    expect(t.onSessionLost).toHaveBeenCalledOnce();
   });
 
   it('waits for a saved form and never accepts a stale card', async () => {

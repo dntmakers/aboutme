@@ -2,6 +2,7 @@ import { CURRENT_VERSION } from '@aboutme/schema/released';
 
 import type { components } from '../api/generated/openapi';
 import type { ServerValidationIssue, ValidatedStaleWinner } from './attempt';
+import { areClaims, isRecord } from './proposalGuards';
 import {
   dataOf,
   parseAcceptedResponse,
@@ -18,7 +19,6 @@ export type ResumeProposalList = Schemas['ResumeProposalList'];
 export type ResumeProposal = Schemas['ResumeProposal'];
 export type ResumeProposalChange = Schemas['ResumeProposalChange'];
 export type ResumeProposalItem = Schemas['ResumeProposalItem'];
-export type ProposalProject = Schemas['ProposalProject'];
 export type ProposalSelection
   = Schemas['ResumeProposalDecision']['changes'][number];
 
@@ -87,34 +87,44 @@ export function freezeProposalWrite(
   });
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
+function isChange(value: unknown): value is ResumeProposalChange {
+  return isRecord(value)
+    && typeof value.id === 'string'
+    && Number.isSafeInteger(value.sequence)
+    && (value.status === 'pending' || value.status === 'stale')
+    && Array.isArray(value.items)
+    && value.items.every((item) => isRecord(item)
+      && typeof item.key === 'string'
+      && typeof item.kind === 'string'
+      && isRecord(item.target))
+    && Array.isArray(value.projects)
+    && value.projects.every((project) => isRecord(project)
+      && isRecord(project.text))
+    && areClaims(value.claims);
+}
+
+function isProposal(value: unknown): value is ResumeProposal {
+  return isRecord(value)
+    && typeof value.id === 'string'
+    && isRecord(value.assistant)
+    && typeof value.assistant.name === 'string'
+    && typeof value.assistant.connected === 'boolean'
+    && Array.isArray(value.changes)
+    && value.changes.every(isChange);
 }
 
 function parseList(value: unknown): ResumeProposalList {
-  if (!isRecord(value) || !Array.isArray(value.proposals)) {
+  if (
+    !isRecord(value)
+    || !Array.isArray(value.proposals)
+    || !value.proposals.every(isProposal)
+  ) {
     throw new Error('invalid proposal list');
   }
-  parseRevision(value.revision);
-  for (const proposal of value.proposals) {
-    if (
-      !isRecord(proposal)
-      || typeof proposal.id !== 'string'
-      || !isRecord(proposal.assistant)
-      || typeof proposal.assistant.name !== 'string'
-      || !Array.isArray(proposal.changes)
-      || !proposal.changes.every((change) =>
-        isRecord(change)
-        && typeof change.id === 'string'
-        && Number.isSafeInteger(change.sequence)
-        && (change.status === 'pending' || change.status === 'stale')
-        && Array.isArray(change.items)
-        && Array.isArray(change.projects))
-    ) {
-      throw new Error('invalid proposal');
-    }
-  }
-  return value as unknown as ResumeProposalList;
+  return {
+    revision: parseRevision(value.revision),
+    proposals: value.proposals,
+  };
 }
 
 function base(resumeId: string): string {

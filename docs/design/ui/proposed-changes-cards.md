@@ -158,6 +158,8 @@ Everything on a card except its labels is an assistant's input
   `bdi`. No value picks a class, a URL, an icon outside the icon list, or a
   color outside a validated hex value; an invalid value reads as its raw text.
 - The card loads nothing a proposal names: no image, font or address.
+- A stale value may have a shape no current form fits. It is left out, or the
+  card reads `staleUnreadable` when nothing is left.
 
 ## Decisions
 

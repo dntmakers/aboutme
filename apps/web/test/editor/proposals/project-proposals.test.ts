@@ -24,6 +24,7 @@ const proposal = {
   kind: 'update',
   status: 'pending',
   proposed: { ...current, slug: 'store', text: { en: { name: 'Store' } } },
+  claims: [],
 };
 
 beforeEach(() => setSiteLocale('en'));
@@ -104,5 +105,48 @@ describe('project proposals', () => {
     await wrapper.get('[data-action="project-proposal-dismiss"]')
       .trigger('click');
     expect(wrapper.emitted('dismiss')).toEqual([['p1']]);
+  });
+
+  it.each(['vi', 'en'] as const)(
+    'says so in %s when a stale proposal cannot be read', async (locale) => {
+      setSiteLocale(locale);
+      const wrapper = await mount({
+        list: {
+          kind: 'ready',
+          revision: '4',
+          publishedResumeIds: [],
+          current,
+          proposals: [{ ...proposal, status: 'stale', proposed: null }],
+        },
+      });
+      const shared = editorProposalsCopy[locale];
+      expect(wrapper.text()).toContain(shared.staleUnreadable);
+      expect(wrapper.text()).not.toContain(shared.staleShow);
+      expect(wrapper.find('[data-action="project-proposal-dismiss"]').exists())
+        .toBe(true);
+    });
+
+  it('lists the new content of a project change with its source', async () => {
+    const wrapper = await mount({
+      list: {
+        kind: 'ready',
+        revision: '7',
+        publishedResumeIds: [],
+        current,
+        proposals: [{
+          ...proposal,
+          claims: [
+            { field: 'role', line: 'Lead', reasons: ['fact'], numbers: [],
+              source: { kind: 'owner_statement' } },
+            { field: 'text.en.outcome', line: 'Cut cost by 40%',
+              reasons: ['number'], numbers: ['40%'], source: null },
+          ],
+        }],
+      },
+    });
+    expect(wrapper.findAll('[data-claim-line]').map((line) => line.text()))
+      .toEqual(['Cut cost by 40%', 'Lead']);
+    expect(wrapper.get('[data-action="project-proposal-accept"]')
+      .attributes('aria-disabled')).toBeUndefined();
   });
 });

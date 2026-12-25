@@ -84,7 +84,7 @@ const count = computed(() => proposals.value
 const unsourcedCount = computed(() => proposals.value
   .flatMap((proposal) => proposal.changes)
   .filter((change) => change.status === 'pending'
-    && change.claims?.some((claim) => claim.source === null))
+    && change.claims.some((claim) => claim.source === null))
   .length);
 const offline = computed(() => props.offlineSince !== null);
 const publicLink = computed(() => props.context?.publicLink ?? null);

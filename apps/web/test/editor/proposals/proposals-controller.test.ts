@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createProposalsController,
 } from '../../../app/editor/proposalsController';
+import type { ResumeProposalItem } from '../../../app/editor/proposalsApi';
 import { parseRevision } from '../../../app/editor/revision';
 import { acceptedFixture } from '../fixture';
 import { apiChange, apiProposal, fakeDeps } from './support';
@@ -17,6 +18,21 @@ async function opened(
   controller.open();
   await flushPromises();
   return { ...fake, controller };
+}
+
+const target = { section: null, entry: null, field: null };
+
+function item(
+  kind: 'entry' | 'entryOrder' | 'title' | 'details',
+): ResumeProposalItem {
+  return {
+    key: `part:${kind}`,
+    kind,
+    status: 'pending',
+    target,
+    current: null,
+    proposed: null,
+  } as ResumeProposalItem;
 }
 
 function accepted() {
@@ -256,7 +272,9 @@ describe('proposals controller', () => {
   it('reloads on a frame and announces arrivals and withdrawals', async () => {
     const { controller, server } = await opened();
     server.proposals = [
-      apiProposal('p1', [apiChange('a'), apiChange('b'), apiChange('c')]),
+      apiProposal('p1', [
+        apiChange('a'), apiChange('b'), apiChange('c', { sequence: 2 }),
+      ]),
     ];
     controller.frame();
     await flushPromises();
@@ -327,6 +345,131 @@ describe('proposals controller', () => {
     await flushPromises();
     expect(controller.count.value).toBe(0);
   });
+
+  it('calls a joined change neither withdrawn nor new', async () => {
+    const order = item('entryOrder');
+    const { controller, server } = await opened([apiProposal('p1', [
+      apiChange('a', { sequence: 1, items: [item('entry')] }),
+      apiChange('b', { sequence: 2, items: [order] }),
+    ])]);
+    const joined = apiChange('a', {
+      sequence: 2, items: [item('entry'), order],
+    });
+    const apart = server.proposals;
+    server.proposals = [apiProposal('p1', [joined])];
+    controller.frame();
+    await flushPromises();
+    expect(controller.announcement.value).toBeNull();
+    expect(controller.cards.value.a?.updated).toBe(true);
+    server.proposals = apart;
+    controller.frame();
+    await flushPromises();
+    expect(controller.announcement.value).toBeNull();
+    expect(controller.count.value).toBe(2);
+  });
+
+  it('marks a joined card whose own number did not move', async () => {
+    const order = item('entryOrder');
+    const { controller, server } = await opened([apiProposal('p1', [
+      apiChange('a', { sequence: 2, items: [item('entry')] }),
+      apiChange('b', { sequence: 1, items: [order] }),
+    ])]);
+    server.proposals = [apiProposal('p1', [
+      apiChange('a', { sequence: 2, items: [item('entry'), order] }),
+    ])];
+    controller.frame();
+    await flushPromises();
+    expect(controller.cards.value.a?.updated).toBe(true);
+    expect(controller.announcement.value).toBeNull();
+  });
+
+  it('moves to the change that took in the one acted on', async () => {
+    const order = item('entryOrder');
+    const { controller, api, server } = await opened([apiProposal('p1', [
+      apiChange('a', { sequence: 1, items: [item('entry')] }),
+      apiChange('b', { sequence: 2, items: [order] }),
+    ])]);
+    api.write.mockImplementationOnce(async () => {
+      server.proposals = [apiProposal('p1', [
+        apiChange('a', { sequence: 2, items: [item('entry'), order] }),
+      ])];
+      return { kind: 'changed' };
+    });
+    await controller.reject('p1', 'b');
+    expect(controller.banner.value).toBeNull();
+    expect(controller.cards.value.a?.alert).toBe('changed');
+    expect(controller.focusRequest.value).toEqual({
+      kind: 'card', changeId: 'a',
+    });
+  });
+
+  it('counts the stale members a joined change split into', async () => {
+    const order = item('entryOrder');
+    const { controller, api, server } = await opened([apiProposal('p1', [
+      apiChange('a', { sequence: 2, items: [item('entry'), order] }),
+      apiChange('c', { sequence: 3, items: [item('title')] }),
+    ])]);
+    api.write.mockImplementationOnce(async () => {
+      server.proposals = [apiProposal('p1', [
+        apiChange('a', { sequence: 1, items: [item('entry')] }),
+        apiChange('b', { sequence: 2, status: 'stale', items: [order] }),
+        apiChange('c', { sequence: 3, items: [item('title')] }),
+      ])];
+      return { kind: 'stale' };
+    });
+    controller.openAcceptAll('p1');
+    await controller.confirmAll();
+    expect(controller.groups.value.p1?.alert)
+      .toEqual({ kind: 'staleAll', count: 1 });
+  });
+
+  it('says gone when the whole proposal left before accept all', async () => {
+    const { controller, api, server } = await opened();
+    api.write.mockImplementationOnce(async () => {
+      server.proposals = [];
+      return { kind: 'changed' };
+    });
+    controller.openAcceptAll('p1');
+    await controller.confirmAll();
+    expect(controller.banner.value?.kind).toBe('gone');
+    expect(controller.focusRequest.value).toEqual({ kind: 'banner' });
+  });
+
+  it('fails the read when a pending change cannot be shown', async () => {
+    const broken = { ...item('details'), proposed: ['x'] } as never;
+    const { controller, server } = await opened([
+      apiProposal('p1', [apiChange('a', { items: [broken] })]),
+    ]);
+    expect(controller.list.value.kind).toBe('failed');
+    server.proposals = [
+      apiProposal('p1', [
+        apiChange('a', { status: 'stale', items: [broken] }), apiChange('b'),
+      ]),
+    ];
+    await controller.reload();
+    expect(controller.count.value).toBe(2);
+  });
+
+  it('sends nothing while the token is withheld', async () => {
+    const { controller, api, auth } = await opened();
+    auth.csrfToken.value = null;
+    await controller.accept('p1', 'a');
+    await controller.reject('p1', 'a');
+    expect(api.write).not.toHaveBeenCalled();
+  });
+
+  it('takes the token of the moment and resends none under another account',
+    async () => {
+      const { controller, api, auth, store } = await opened();
+      auth.csrfToken.value = 'csrf-2';
+      api.write.mockResolvedValueOnce({ kind: 'csrf-rejected' });
+      auth.refresh.mockImplementationOnce(async () => {
+        auth.user.value = { id: 'owner-2' };
+      });
+      await controller.accept('p1', 'a');
+      expect(api.write.mock.calls.map((call) => call[1])).toEqual(['csrf-2']);
+      expect(store.markSessionLost).toHaveBeenCalledWith('resume-1');
+    });
 
   it('forgets an announcement when the panel opens or closes', async () => {
     const { controller, server } = await opened([]);

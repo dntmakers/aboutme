@@ -75,8 +75,9 @@ function item(over: Partial<ProjectProposalItem> = {}): ProjectProposalItem {
       ...content(server.project),
       text: { en: { name: 'Proposed shop' } },
     },
+    claims: [],
     ...over,
-  } as ProjectProposalItem;
+  };
 }
 
 function decided(request: Request): Response {

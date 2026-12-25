@@ -1,4 +1,5 @@
 import { commonPairs } from '../../../editor/proposalMarks';
+import { readDate } from '../../../editor/proposalParts';
 import type {
   EntrySnapshot,
   FieldRef,
@@ -50,12 +51,11 @@ export function namedEntry(name: string, locale: Locale): string {
 }
 
 export function changeTitle(
-  parts: readonly ProposalPart[],
+  places: readonly PartPlace[],
   locale: Locale,
 ): string {
   const copy = editorProposalsCopy[locale];
   const shell = editorShellCopy[locale];
-  const places = parts.map((part) => part.place);
   const first = places[0];
   if (first === undefined) return copy.titleSeveral;
   const every = (test: (place: PartPlace) => boolean) => places.every(test);
@@ -221,7 +221,9 @@ export function entryFields(
     };
     let value: ProposalValue;
     if (key === 'dates' || key === 'date') {
-      value = { type: 'date', date: raw } as ProposalValue;
+      const date = readDate(raw);
+      if (date === null) continue;
+      value = { type: 'date', date };
     } else if (key === 'level') {
       value = { type: 'level', level: Number(raw) };
     } else {

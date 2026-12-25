@@ -64,6 +64,7 @@ registerEndpoint('/api/v1/me/agents', () => ({
       clientName: 'Agent',
       clientKind: 'cimd',
       clientHost: 'agent.example',
+      connected: true,
       scopes: ['resumes:read'],
       createdAt: '2026-11-01T00:00:00Z',
       lastUsedAt: null,

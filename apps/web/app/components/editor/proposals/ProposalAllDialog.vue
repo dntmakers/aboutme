@@ -43,7 +43,7 @@ const staleCount = computed(
   () => changes.value.filter((change) => change.status === 'stale').length,
 );
 const unsourced = computed(() => selected.value
-  .filter((change) => change.claims?.some((claim) => claim.source === null))
+  .filter((change) => change.claims.some((claim) => claim.source === null))
   .length);
 const name = computed(
   () => props.proposal?.assistant.name || copy.value.assistantUnnamed,

@@ -3,7 +3,7 @@ import { computed, ref, type ComputedRef, type Ref } from 'vue';
 import type { useAuth } from '../composables/useAuth';
 import type { useResumeStore } from '../stores/resumes';
 import type { ServerValidationIssue } from './attempt';
-import { displayProposal } from './proposalDisplay';
+import { displayProposals } from './proposalDisplay';
 import type { Proposal, ProposalChange } from './proposals/types';
 import type {
   AllDialog,
@@ -90,6 +90,25 @@ interface Action {
   readonly all: boolean;
 }
 
+const slotOf = ({ key }: { readonly key: string }): string =>
+  key.startsWith('photo:') ? 'photo' : key;
+
+function successors(
+  before: readonly ProposalChange[],
+  now: readonly ProposalChange[],
+): readonly ProposalChange[] {
+  const ids = new Set(before.map((change) => change.id));
+  const slots = new Set(before.flatMap((change) => change.items.map(slotOf)));
+  return now.filter((change) => ids.has(change.id)
+    || change.items.some((item) => slots.has(slotOf(item))));
+}
+
+function differs(before: ProposalChange, now: ProposalChange): boolean {
+  const keys = (change: ProposalChange) =>
+    change.items.map((item) => item.key).join('|');
+  return before.sequence !== now.sequence || keys(before) !== keys(now);
+}
+
 export function createProposalsController(
   deps: ProposalsControllerDeps,
 ): ProposalsController {
@@ -128,12 +147,13 @@ export function createProposalsController(
           (total, proposal) => total + proposal.changes.length, 0)
       : null);
 
+  const changesOf = (proposalId: string): readonly ProposalChange[] =>
+    proposals().find((proposal) => proposal.id === proposalId)?.changes ?? [];
   const changeOf = (
     proposalId: string,
     changeId: string,
   ): ProposalChange | undefined =>
-    proposals().find((proposal) => proposal.id === proposalId)
-      ?.changes.find((change) => change.id === changeId);
+    changesOf(proposalId).find((change) => change.id === changeId);
 
   function patchCard(id: string, patch: CardState): void {
     cards.value = { ...cards.value, [id]: { ...cards.value[id], ...patch } };
@@ -173,19 +193,24 @@ export function createProposalsController(
 
   function announce(next: readonly Proposal[]): void {
     if (list.value.kind !== 'ready') return;
-    const before = new Map(proposals().flatMap((proposal) =>
-      proposal.changes.map((change) => [change.id, change.sequence])));
     const added: Proposal[] = [];
-    const seen = new Set<string>();
+    let withdrawn = false;
     for (const proposal of next) {
+      const before = changesOf(proposal.id);
+      const last = Math.max(0, ...before.map((change) => change.sequence));
       for (const change of proposal.changes) {
-        seen.add(change.id);
-        const sequence = before.get(change.id);
-        if (sequence === undefined) added.push(proposal);
-        else if (sequence !== change.sequence) {
+        const old = before.find((item) => item.id === change.id);
+        if (old === undefined) {
+          if (change.sequence > last) added.push(proposal);
+        } else if (differs(old, change)) {
           cards.value = { ...cards.value, [change.id]: { updated: true } };
         }
       }
+    }
+    for (const proposal of proposals()) {
+      const now = next.find((item) => item.id === proposal.id)?.changes ?? [];
+      withdrawn ||= proposal.changes
+        .some((change) => successors([change], now).length === 0);
     }
     if (added.length > 0) {
       announcement.value = {
@@ -193,7 +218,7 @@ export function createProposalsController(
         count: added.length,
         name: added[0]!.assistant.name,
       };
-    } else if ([...before.keys()].some((id) => !seen.has(id))) {
+    } else if (withdrawn) {
       announcement.value = { kind: 'withdrawn' };
     }
   }
@@ -207,9 +232,15 @@ export function createProposalsController(
       queued = true;
       return;
     }
-    if (result.kind === 'ok') {
-      const next = result.value.proposals.map(displayProposal);
+    const next = result.kind === 'ok'
+      ? displayProposals(result.value.proposals)
+      : null;
+    if (result.kind === 'ok' && next !== null) {
       announce(next);
+      const ids = new Set(next.flatMap((proposal) =>
+        proposal.changes.map((change) => change.id)));
+      cards.value = Object.fromEntries(Object.entries(cards.value)
+        .filter(([id]) => ids.has(id)));
       loadFailed.value = false;
       lastReadAt.value = deps.runtime.nowEpochMs();
       list.value = {
@@ -337,21 +368,39 @@ export function createProposalsController(
       : { kind: 'card', changeId: next.id };
   }
 
-  function alertTargets(action: Action, alert: CardAlert): void {
-    for (const change of action.changes) {
-      patchCard(change.id, { alert, busy: undefined, retry: undefined });
-    }
-  }
-
-  function focusAfterReload(action: Action): void {
-    focusRequest.value = action.all
-      ? { kind: 'group', proposalId: action.proposalId }
-      : { kind: 'card', changeId: action.changes[0]!.id };
-  }
-
-  function report(action: Action, alert: CardAlert, group: GroupAlert): void {
+  function report(
+    action: Action,
+    alert: CardAlert,
+    group: GroupAlert,
+    changeId = action.changes[0]!.id,
+  ): void {
     if (action.all) setGroup(action.proposalId, group);
-    else alertTargets(action, alert);
+    else patchCard(changeId, { alert, busy: undefined, retry: undefined });
+  }
+
+  function reportReloaded(
+    action: Action,
+    alert: CardAlert,
+    group: (staleCount: number) => GroupAlert,
+  ): void {
+    const now = successors(action.changes, changesOf(action.proposalId));
+    const stale = now.filter((change) => change.status === 'stale');
+    const shown = (alert === 'staleNow' ? stale[0] : undefined) ?? now[0];
+    if (action.all
+      ? changesOf(action.proposalId).length === 0
+      : shown === undefined) {
+      setBanner({ kind: 'gone' });
+      focusRequest.value = { kind: 'banner' };
+      return;
+    }
+    report(action, alert, group(stale.length), shown?.id);
+    focusRequest.value = action.all || shown === undefined
+      ? { kind: 'group', proposalId: action.proposalId }
+      : { kind: 'card', changeId: shown.id };
+  }
+
+  function focusGroup({ all, proposalId }: Action): void {
+    if (all) focusRequest.value = { kind: 'group', proposalId };
   }
 
   async function settle(
@@ -361,8 +410,6 @@ export function createProposalsController(
   ): Promise<void> {
     const mine = epoch;
     const single = action.changes[0]!.id;
-    const stillShown = () => action.all
-      || changeOf(action.proposalId, single) !== undefined;
     switch (result.kind) {
       case 'accepted':
         forget(write);
@@ -387,30 +434,18 @@ export function createProposalsController(
         dialog.value = null;
         await freshRead();
         if (mine !== epoch) return;
-        if (!stillShown()) {
-          setBanner({ kind: 'gone' });
-          focusRequest.value = { kind: 'banner' };
-          return;
-        }
-        report(action, 'changed', { kind: 'changedAll' });
-        focusAfterReload(action);
+        reportReloaded(action, 'changed', () => ({ kind: 'changedAll' }));
         return;
-      case 'stale': {
+      case 'stale':
         forget(write);
         dialog.value = null;
         await freshRead();
         if (mine !== epoch) return;
-        const staleCount = action.changes.filter((change) =>
-          changeOf(action.proposalId, change.id)?.status === 'stale').length;
-        if (!stillShown()) {
-          setBanner({ kind: 'gone' });
-          focusRequest.value = { kind: 'banner' };
-          return;
-        }
-        report(action, 'staleNow', { kind: 'staleAll', count: staleCount });
-        focusAfterReload(action);
+        reportReloaded(action, 'staleNow',
+          (count) => (count > 0
+            ? { kind: 'staleAll', count }
+            : { kind: 'changedAll' }));
         return;
-      }
       case 'revision': {
         forget(write);
         dialog.value = null;
@@ -425,8 +460,8 @@ export function createProposalsController(
         await deps.refresh().catch(() => undefined);
         await freshRead();
         if (mine !== epoch) return;
-        report(action, 'revisionChanged', { kind: 'revisionChanged' });
-        focusAfterReload(action);
+        reportReloaded(action, 'revisionChanged',
+          () => ({ kind: 'revisionChanged' }));
         return;
       }
       case 'invalid':
@@ -437,7 +472,7 @@ export function createProposalsController(
           [action.all ? action.proposalId : single]: result.issues,
         };
         report(action, 'invalid', { kind: 'invalidAll' });
-        if (action.all) focusAfterReload(action);
+        focusGroup(action);
         return;
       case 'gone':
         forget(write);
@@ -481,7 +516,7 @@ export function createProposalsController(
         forget(write);
         dialog.value = null;
         report(action, 'failed', { kind: 'failed' });
-        if (action.all) focusAfterReload(action);
+        focusGroup(action);
     }
   }
 
@@ -542,8 +577,7 @@ export function createProposalsController(
     kind: 'accept' | 'reject',
     proposalId: string,
   ): readonly ProposalChange[] {
-    const changes = proposals()
-      .find((proposal) => proposal.id === proposalId)?.changes ?? [];
+    const changes = changesOf(proposalId);
     return kind === 'accept'
       ? changes.filter((change) => change.status === 'pending')
       : changes;

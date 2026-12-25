@@ -5,6 +5,8 @@ import { mount } from '@vue/test-utils';
 import { ref } from 'vue';
 import { describe, expect, it, vi } from 'vitest';
 
+import ProposalClaims
+  from '../../../app/components/editor/ProposalClaims.vue';
 import ProposalRichPair
   from '../../../app/components/editor/proposals/ProposalRichPair.vue';
 import { expectNeutralized } from '../../sanitizer/neutralization';
@@ -43,5 +45,44 @@ describe('rich text in a proposal card', () => {
       expectNeutralized(withoutMarks(side));
       expect(side.querySelector('a, img, script')).toBeNull();
     }
+  });
+});
+
+describe('claims in a proposal card', () => {
+  const clipped = (text: string, limit: number) =>
+    [...text].slice(0, limit - 1).join('');
+
+  it.each(HOSTILE_CORPUS)('shows $id as text in a line and a note', (
+    { payload },
+  ) => {
+    const wrapper = mount(ProposalClaims, {
+      props: {
+        headingId: 'claims',
+        claims: [{
+          field: 'description',
+          line: payload,
+          reasons: ['number'],
+          numbers: [payload],
+          source: null,
+        }, {
+          field: 'description',
+          line: 'Line',
+          reasons: ['fact'],
+          numbers: [],
+          source: { kind: 'owner_document', note: payload },
+        }],
+      },
+    });
+    const line = wrapper.get('[data-claim-line] bdi').element;
+    const note = wrapper.get('[data-claim-source] bdi').element;
+    expect(line.textContent).toContain(clipped(payload, 200));
+    expect(note.textContent).toContain(clipped(payload, 80));
+    for (const element of [
+      line, note, wrapper.get('[data-claim-numbers]').element,
+    ]) {
+      expect(element.childElementCount).toBe(0);
+    }
+    expect(wrapper.element.querySelector('a, img, script, iframe'))
+      .toBeNull();
   });
 });

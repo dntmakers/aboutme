@@ -87,11 +87,40 @@ const responseCodes = (operation: any, status: string) => {
   );
 };
 
+describe("project proposal surface", () => {
+  it("declares exactly the three owner proposal operations", () => {
+    const surface: Record<string, Record<string, string>> = {
+      "/projects/{id}/proposals": { get: "listProjectProposals" },
+      "/projects/{id}/proposals/{proposalId}/accept": {
+        post: "acceptProjectProposal",
+      },
+      "/projects/{id}/proposals/{proposalId}/reject": {
+        post: "rejectProjectProposal",
+      },
+    };
+    const declared = Object.keys(doc.paths).filter((p) =>
+      p.startsWith("/projects/{id}/proposals"),
+    );
+    expect(declared.sort()).toEqual(Object.keys(surface).sort());
+    for (const [path, methods] of Object.entries(surface)) {
+      const item = doc.paths[path];
+      expect(Object.keys(item).filter((k) => HTTP_METHODS.includes(k))).toEqual(
+        Object.keys(methods),
+      );
+      for (const [method, id] of Object.entries(methods)) {
+        expect(item[method].operationId, `${method} ${path}`).toBe(id);
+      }
+    }
+  });
+});
+
 describe("project library surface", () => {
   it("declares exactly the five owner library operations", () => {
     const declared = Object.keys(doc.paths).filter(
       (p) =>
-        p.startsWith("/projects") && !p.startsWith("/projects/{id}/evidence"),
+        p.startsWith("/projects") &&
+        !p.startsWith("/projects/{id}/evidence") &&
+        !p.startsWith("/projects/{id}/proposals"),
     );
     expect(declared.sort()).toEqual(Object.keys(SURFACE).sort());
     for (const [path, methods] of Object.entries(SURFACE)) {

@@ -616,7 +616,7 @@ export interface paths {
         };
         /**
          * List connected agent grants
-         * @description Lists every live agent grant for the authenticated account. The response contains display metadata and timestamps only; it never contains token, authorization-code, or other credential material.
+         * @description Lists at most ten live agent grants for the authenticated account and at most ten revoked grants that still have pending proposals, live ones first. The response contains display metadata and timestamps only; it never contains token, authorization-code, or other credential material.
          */
         get: operations["listAgentGrants"];
         put?: never;
@@ -2051,6 +2051,8 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             lastUsedAt: string | null;
+            /** @description False for a revoked grant that still has pending proposals; the owner can revoke it to withdraw them. */
+            connected: boolean;
         };
         OAuthAgentGrantsResponse: {
             data: {
@@ -2935,6 +2937,34 @@ export interface components {
          * @description Grows each time the assistant changes the item. A decision names the number the owner saw.
          */
         ProposalSequence: number;
+        /** @description What the assistant said a new line, number or fact came from. It is the assistant's claim, not a verified fact. */
+        ProposalSource: {
+            /** @enum {string} */
+            kind: "owner_statement" | "owner_document" | "resume" | "library_project";
+            /** @description A short name; absent for `owner_statement`. */
+            note?: string;
+        };
+        /** @description A proposed line, number or fact that the resume or project did not hold. */
+        ProposalClaim: {
+            /** @description The field that holds the line. `entry` names the facts of an added entry, and a project text field reads `text.<language>.<field>`. */
+            field: string;
+            /** @description The line as shown; a longer one is cut and ends in `…`. */
+            line: string;
+            reasons: ("achievement" | "number" | "fact")[];
+            /** @description The numbers in the line that no known text holds. */
+            numbers: string[];
+            /** @description Null when the assistant named none. */
+            source: null | components["schemas"]["ProposalSource"];
+        };
+        AccountExportProposalClaim: {
+            /** @description The part key, or `project` in a project proposal. */
+            part: string;
+            field: string;
+            line: string;
+            reasons: ("achievement" | "number" | "fact")[];
+            numbers: string[];
+            source: null | components["schemas"]["ProposalSource"];
+        };
         /** @description Parts the assistant changed together. The owner decides them as one. */
         ResumeProposalChange: {
             /** Format: uuid */
@@ -2951,6 +2981,8 @@ export interface components {
             items: components["schemas"]["ResumeProposalItem"][];
             /** @description Each library project the change links or refreshes, as it was when the assistant proposed it. Accepting shows this content on the resume's project page. */
             projects: components["schemas"]["ProposalProject"][];
+            /** @description In part order, then line order. */
+            claims: components["schemas"]["ProposalClaim"][];
         };
         ProposalProject: components["schemas"]["ProjectContent"] & {
             /** Format: uuid */
@@ -3082,6 +3114,7 @@ export interface components {
             status: components["schemas"]["ProposalStatus"];
             /** @description The whole proposed project; null for a deletion. */
             proposed: null | components["schemas"]["ReplaceProjectRequest"];
+            claims: components["schemas"]["ProposalClaim"][];
         };
         ProjectProposalListResponse: {
             data: {
@@ -3137,6 +3170,7 @@ export interface components {
                     updatedAt: string;
                     document: components["schemas"]["ProjectContent"];
                 }[];
+                claims: components["schemas"]["AccountExportProposalClaim"][];
             }[];
         };
         AccountExportProjectProposal: {
@@ -3158,11 +3192,12 @@ export interface components {
                 slug: components["schemas"]["ProjectSlug"];
                 document: components["schemas"]["ProjectContent"];
             };
+            claims: components["schemas"]["AccountExportProposalClaim"][];
         };
         AccountExport: {
             data: {
                 /** @constant */
-                exportVersion: 4;
+                exportVersion: 5;
                 /** Format: date-time */
                 exportedAt: string;
                 account: components["schemas"]["AccountExportProfile"];
@@ -7830,7 +7865,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "data": {
-                     *         "exportVersion": 4,
+                     *         "exportVersion": 5,
                      *         "exportedAt": "2026-09-06T00:00:00Z",
                      *         "account": {
                      *           "id": "018f5b6a-9a3e-7c21-8b1e-000000000001",
@@ -8685,7 +8720,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The caller's live connected-agent grants. */
+            /** @description The caller's live grants, then revoked grants with pending proposals. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -8705,7 +8740,8 @@ export interface operations {
                      *               "resumes:write"
                      *             ],
                      *             "createdAt": "2026-09-01T09:00:00Z",
-                     *             "lastUsedAt": null
+                     *             "lastUsedAt": null,
+                     *             "connected": true
                      *           }
                      *         ]
                      *       }
@@ -9991,6 +10027,19 @@ export interface operations {
                      *                 "createdAt": "2026-12-25T09:00:00Z",
                      *                 "updatedAt": "2026-12-25T09:05:00Z",
                      *                 "projects": [],
+                     *                 "claims": [
+                     *                   {
+                     *                     "field": "jobTitle",
+                     *                     "line": "Senior engineer",
+                     *                     "reasons": [
+                     *                       "fact"
+                     *                     ],
+                     *                     "numbers": [],
+                     *                     "source": {
+                     *                       "kind": "owner_statement"
+                     *                     }
+                     *                   }
+                     *                 ],
                      *                 "items": [
                      *                   {
                      *                     "key": "entry:work:018f5b6a-9a3e-7c21-8b1e-0000000000a1:jobTitle",

@@ -7,19 +7,24 @@ import type {
   YearMonth,
 } from '@aboutme/schema';
 
-import type { Project } from '../../components/projects/projectDocument';
+import type { components } from '../../api/generated/openapi';
 import type { CustomizationSetPath } from '../commands';
 import type { PageFormat } from '../pageSettings';
 
-export type ProjectContent = Pick<
-  Project,
-  | 'text'
-  | 'dates'
-  | 'repositoryUrl'
-  | 'demoUrl'
-  | 'technologies'
-  | 'defaultLanguage'
->;
+type Schemas = components['schemas'];
+export type SectionRef = Schemas['ProposalSectionRef'];
+export type EntryRef = Schemas['ProposalEntryRef'];
+export type ProposalTarget = Schemas['ProposalTarget'];
+export type ProposalStructure = Schemas['ProposalStructure'];
+export type ProposalProject = Schemas['ProposalProject'];
+export type ProposalClaim = Schemas['ProposalClaim'];
+export type ProposalSource = Schemas['ProposalSource'];
+export type ProjectProposalContent = Schemas['ReplaceProjectRequest'] & {
+  readonly slug: string;
+};
+export type ProjectProposal = Omit<Schemas['ProjectProposal'], 'proposed'> & {
+  readonly proposed: ProjectProposalContent | null;
+};
 export type SectionType = Section['sectionType'];
 export type ProposalEntry = Section['entries'][number];
 export type ColumnId = 'main' | 'sidebar';
@@ -116,28 +121,6 @@ export interface ProjectPin {
   readonly sharedPublic: boolean;
 }
 
-export interface SectionRef {
-  readonly key: string;
-  readonly sectionType: SectionType;
-  readonly displayName: string;
-}
-
-export interface EntryRef {
-  readonly id: string;
-  readonly label: string;
-}
-
-export interface ProposalTarget {
-  readonly section: SectionRef | null;
-  readonly entry: EntryRef | null;
-  readonly field: string | null;
-}
-
-export interface ProposalStructure {
-  readonly main: readonly SectionRef[];
-  readonly sidebar: readonly SectionRef[];
-}
-
 type Compared<K extends string, T> = {
   readonly kind: K;
   readonly current: T;
@@ -163,15 +146,6 @@ export type ProposalItem = {
   | Compared<'entry', ProposalEntry | null>
   | Compared<'entryField' | 'customization', unknown>
 );
-
-export interface ProposalProject extends ProjectContent {
-  readonly id: string;
-  readonly entryId: string;
-  readonly slug: string;
-  readonly revision: string;
-  readonly updatedAt: string;
-  readonly status: 'current' | 'changed' | 'missing';
-}
 
 export type FieldPart
   = | {
@@ -250,47 +224,14 @@ export type ProposalPart = ProposalPartBody & {
   readonly place: PartPlace;
 };
 
-export type ClaimReason = 'achievement' | 'number' | 'fact';
-export type ClaimSourceKind
-  = | 'owner_statement'
-    | 'owner_document'
-    | 'resume'
-    | 'library_project';
+export type ProposalChange
+  = Omit<Schemas['ResumeProposalChange'], 'items'> & {
+    readonly items: readonly ProposalItem[];
+  };
 
-export interface ProposalClaim {
-  readonly field: string;
-  readonly line: string;
-  readonly reasons: readonly ClaimReason[];
-  readonly numbers: readonly string[];
-  readonly source: {
-    readonly kind: ClaimSourceKind;
-    readonly note?: string;
-  } | null;
-}
-
-export interface ProposalAssistant {
-  readonly name: string;
-  readonly connected: boolean;
-}
-
-export interface ProposalChange {
-  readonly id: string;
-  readonly sequence: number;
-  readonly status: 'pending' | 'stale';
-  readonly createdAt: string;
-  readonly updatedAt: string;
-  readonly items: readonly ProposalItem[];
-  readonly projects: readonly ProposalProject[];
-  readonly claims?: readonly ProposalClaim[];
-}
-
-export interface Proposal {
-  readonly id: string;
-  readonly assistant: ProposalAssistant;
-  readonly createdAt: string;
-  readonly expiresAt: string;
+export type Proposal = Omit<Schemas['ResumeProposal'], 'changes'> & {
   readonly changes: readonly ProposalChange[];
-}
+};
 
 export type PhotoSource
   = | { readonly kind: 'loading' }
@@ -308,21 +249,4 @@ export interface ProposalContext {
   readonly publicLink: string | null;
   readonly photo: PhotoSource;
   readonly sharedProjectIds: ReadonlySet<string>;
-}
-
-export interface ProjectProposalContent extends ProjectContent {
-  readonly slug: string;
-}
-
-export interface ProjectProposal {
-  readonly id: string;
-  readonly assistant: ProposalAssistant;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-  readonly expiresAt: string;
-  readonly sequence: number;
-  readonly kind: 'update' | 'delete';
-  readonly status: 'pending' | 'stale';
-  readonly proposed: ProjectProposalContent | null;
-  readonly claims?: readonly ProposalClaim[];
 }

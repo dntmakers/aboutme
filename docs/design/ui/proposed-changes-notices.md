@@ -71,7 +71,7 @@ text below while the flag is on. Item numbers follow
 
 The new Can and Cannot items take the lists' existing icons and spacing, and the
 new troubleshooting pair follows pair 6. With the flag on the guide's claims
-rest on 23 tools and the closed errors `owner_review_required` and
+rest on 25 tools and the closed errors `owner_review_required` and
 `proposal_limit` ([change review](../change-review.md#what-the-assistant-sees)).
 The sitemap and `llms.txt` entries do not change.
 
@@ -95,12 +95,14 @@ of its one:
   no resume with review on shows."
 - EN, second: "We keep a proposal for up to 14 days from its first change, then
   delete its content. Its outcome (accepted, rejected, expired, or withdrawn),
-  without the content, is kept for 7 more days so the agent can read it.
-  Revoking an agent discards its waiting proposals, and deleting a resume or
-  your account deletes its proposals. An agent cannot read a resume's history or
-  another agent's proposals. Content the agent reads goes to the AI service you
-  chose, which may be outside Vietnam. You decide this transfer. You can revoke
-  access at any time in Settings."
+  without the content, is kept for 7 more days so the agent can read it. Each
+  pending proposal also keeps the source the assistant named for new content, as
+  a kind and a short name; it is deleted with the proposed text. Revoking an
+  agent discards its waiting proposals, and deleting a resume or your account
+  deletes its proposals. An agent cannot read a resume's history or another
+  agent's proposals. Content the agent reads goes to the AI service you chose,
+  which may be outside Vietnam. You decide this transfer. You can revoke access
+  at any time in Settings."
 - VI, first: "Trợ lý AI bạn kết nối chỉ làm được những gì bạn cho phép: đọc CV,
   và nếu bạn cấp quyền ghi, tạo, sửa hoặc xóa CV và ảnh. Trợ lý không thể xuất
   bản hay hủy xuất bản CV. Mọi CV đang công khai đều được bật xem lại, trừ khi
@@ -113,11 +115,13 @@ of its one:
 - VI, second: "Chúng tôi giữ một đề xuất tối đa 14 ngày kể từ thay đổi đầu tiên
   của nó, rồi xóa nội dung đề xuất. Kết quả của đề xuất (đã chấp nhận, bị từ
   chối, hết hạn hoặc bị hủy), không kèm nội dung, được giữ thêm 7 ngày để trợ lý
-  đọc. Thu hồi quyền của một trợ lý sẽ hủy các đề xuất còn chờ của trợ lý đó;
-  xóa CV hoặc tài khoản sẽ xóa các đề xuất của chúng. Trợ lý không đọc được lịch
-  sử CV hay đề xuất của trợ lý khác. Nội dung trợ lý đọc được sẽ đến dịch vụ AI
-  mà bạn chọn, có thể ở ngoài Việt Nam. Bạn là người quyết định việc chuyển dữ
-  liệu này. Bạn có thể thu hồi quyền bất cứ lúc nào trong Cài đặt."
+  đọc. Mỗi đề xuất đang chờ còn giữ nguồn mà trợ lý nêu cho nội dung mới, gồm
+  loại nguồn và một tên ngắn; dữ liệu này bị xóa cùng nội dung đề xuất. Thu hồi
+  quyền của một trợ lý sẽ hủy các đề xuất còn chờ của trợ lý đó; xóa CV hoặc tài
+  khoản sẽ xóa các đề xuất của chúng. Trợ lý không đọc được lịch sử CV hay đề
+  xuất của trợ lý khác. Nội dung trợ lý đọc được sẽ đến dịch vụ AI mà bạn chọn,
+  có thể ở ngoài Việt Nam. Bạn là người quyết định việc chuyển dữ liệu này. Bạn
+  có thể thu hồi quyền bất cứ lúc nào trong Cài đặt."
 
 **Your controls** (“Quyền kiểm soát của bạn”): the export sentence becomes
 
@@ -154,22 +158,6 @@ The flag-off dates stay as they are.
 
 `consent.ts` takes its two keys directly. Catalog parity covers the new files:
 each holds the same keys in Vietnamese and English.
-
-## Until library proposals ship
-
-The release that reviews resume writes refuses a library edit to a project a
-resume under review links, and the next release turns that edit into a proposal
-([release order](../change-review.md#release-order)). Between the two, these
-strings stand in for the ones above:
-
-| Key                      | Vietnamese                                                                                                                                                         | English                                                                                                                                                                    |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `consent.projectsReview` | Ứng dụng này không sửa hay xóa được dự án đang hiện trên CV có bật xem lại. Nếu dự án chỉ hiện trên CV công khai đã tắt xem lại, thay đổi sẽ công khai ngay.       | This app can't edit or delete a project shown on a resume with review on. If only published resumes with review off show the project, a change is public at once.          |
-| `canCannot.can`, item 6  | Đọc và chỉnh sửa dự án trong thư viện, và gắn dự án vào CV. Dự án đang hiện trên CV có bật xem lại thì trợ lý không sửa hay xóa được; bạn sửa trong mục **Dự án**. | Read and edit the projects in your library and link them to your resumes. It can't edit or delete a project shown on a resume with review on; you edit it in **Projects**. |
-
-The privacy notice needs no interim text: its sentence on library projects names
-only what an assistant can still change at once, which is the same in both
-releases.
 
 ## Decisions
 

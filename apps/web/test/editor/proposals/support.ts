@@ -100,6 +100,7 @@ export function change(
     updatedAt: '2026-12-19T08:00:00Z',
     items,
     projects: [],
+    claims: [],
     ...patch,
   };
 }
@@ -130,6 +131,7 @@ export function apiChange(
     updatedAt: '2026-12-25T09:00:00Z',
     items: [],
     projects: [],
+    claims: [],
     ...over,
   };
 }
