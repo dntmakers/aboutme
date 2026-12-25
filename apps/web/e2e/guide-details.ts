@@ -52,6 +52,11 @@ export const GUIDE_DETAILS = {
       'Đánh giá CV “Backend 2026” của tôi theo hướng dẫn của aboutme.',
       'So sánh CV “Backend 2026” của tôi với tin tuyển dụng này theo '
       + 'hướng dẫn của aboutme: (dán tin vào đây)',
+      'Dựa trên CV “Backend 2026”, tôi cần làm gì để ứng tuyển vị trí '
+      + 'Senior Backend Engineer? Hãy dùng hướng dẫn lộ trình nghề nghiệp '
+      + 'của aboutme.',
+      'Giúp tôi luyện phỏng vấn với CV “Backend 2026” và tin tuyển dụng '
+      + 'này theo hướng dẫn của aboutme: (dán tin vào đây)',
     ],
     privacy: [
       'Bạn duyệt từng kết nối trên aboutme.vn. Trang cấp quyền ghi tên '
@@ -117,6 +122,10 @@ export const GUIDE_DETAILS = {
       'Review my resume “Backend 2026” with the aboutme guide.',
       'Compare my resume “Backend 2026” with this job post using the '
       + 'aboutme guide: (paste the post here)',
+      'From my resume “Backend 2026”, what should I do next to apply for '
+      + 'a Senior Backend Engineer role? Use the aboutme career path guide.',
+      'Help me practice for an interview with my resume “Backend 2026” '
+      + 'and this job post, using the aboutme guide: (paste the post here)',
     ],
     privacy: [
       'You approve each connection on aboutme.vn. The approval page names '
@@ -184,11 +193,11 @@ export async function expectGuideInstructions(
 
 export async function expectGuideLists(page: Page): Promise<void> {
   for (const [selector, count] of [
-    ['[data-testid="guide-can"] ul', 7],
-    ['[data-testid="guide-cannot"] ul', 5],
+    ['[data-testid="guide-can"] ul', 9],
+    ['[data-testid="guide-cannot"] ul', 6],
     ['[data-testid="guide-claude"] ol:first-of-type', 6],
     ['[data-testid="guide-claude"] ol:last-of-type', 3],
-    ['[data-testid="guide-try-request"] ul', 5],
+    ['[data-testid="guide-try-request"] ul', 7],
     ['[data-testid="guide-privacy"] ul', 5],
   ] as const) {
     const list = page.locator(selector);
@@ -209,10 +218,10 @@ export async function expectGuideInstructionIcons(
   for (const [id, icon, color, count] of [
     ['guide-can', '.lucide-check', theme === 'light'
       ? 'rgb(67, 54, 201)'
-      : 'rgb(181, 155, 219)', 7],
+      : 'rgb(181, 155, 219)', 9],
     ['guide-cannot', '.lucide-minus', theme === 'light'
       ? 'rgb(85, 81, 125)'
-      : 'rgb(163, 149, 159)', 5],
+      : 'rgb(163, 149, 159)', 6],
   ] as const) {
     const icons = page.getByTestId(id).locator(icon);
     await expect(icons, 'Guide instruction icons.').toHaveCount(count);

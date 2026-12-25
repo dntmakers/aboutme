@@ -68,7 +68,7 @@ or out. Sections, in order:
 3. **Connect Claude.** `h3` Claude on the web, desktop, and mobile, as an
    ordered list of six steps and a plan note. `h3` Claude Code, as three steps
    with two command blocks.
-4. **Try a request.** Five example requests, a note that a review result is
+4. **Try a request.** Seven example requests, a note that a review result is
    advice, and one line on reviewing and publishing in the editor.
 5. **Privacy and control.** Five points: approval, approving only your own
    request, no password or session for the assistant, where read content goes,
@@ -81,17 +81,19 @@ or out. Sections, in order:
 
 Every claim maps to shipped behavior:
 
-| Claim                                     | Source                                           |
-| ----------------------------------------- | ------------------------------------------------ |
-| 22 tools; no publish or public read       | [MCP owner workflow](mcp-owner-workflow.md)      |
-| Resume and project scopes, account-wide   | [Security](security.md), ADR 0018                |
-| Project edits are public at once          | [Projects contract](projects-contract.md#agents) |
-| Delete of a published resume unpublishes  | [API](api.md#agent-access-and-the-bearer-world)  |
-| Three resumes per account                 | [Product](product.md)                            |
-| Ten live grants; eleventh refused         | [Budgets](budgets.md)                            |
-| Revoke kills access and refresh tokens    | [Security](security.md)                          |
-| No PDF export, view counts, or import     | The tool list has none of them                   |
-| Review and compare; job post not received | [Assistant review](assistant-review.md)          |
+| Claim                                     | Source                                                                                         |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| No publish or public read                 | [MCP owner workflow](mcp-owner-workflow.md)                                                    |
+| Resume and project scopes, account-wide   | [Security](security.md), ADR 0018                                                              |
+| Project edits are public at once          | [Projects contract](projects-contract.md#agents)                                               |
+| Delete of a published resume unpublishes  | [API](api.md#agent-access-and-the-bearer-world)                                                |
+| Three resumes per account                 | [Product](product.md)                                                                          |
+| Ten live grants; eleventh refused         | [Budgets](budgets.md)                                                                          |
+| Revoke kills access and refresh tokens    | [Security](security.md)                                                                        |
+| No PDF export, view counts, or import     | The tool list has none of them                                                                 |
+| Review and compare; job post not received | [Assistant review](assistant-review.md)                                                        |
+| 26 tools and four guides                  | [Tool registry](assistant-review.md#tool-registry), [skill evidence](skill-evidence.md#guides) |
+| Keeps nothing from a session              | [Session data](skill-evidence.md#job-post-text-and-session-data)                               |
 
 The page never promises a response time, a specific model, or that changes
 appear live in an open editor.

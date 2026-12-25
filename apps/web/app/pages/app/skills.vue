@@ -228,7 +228,7 @@ async function tryAgain(): Promise<void> {
               {{ copy.assistantNote }}
               <NuxtLink
                 class="text-link underline underline-offset-4"
-                to="/guide/mcp"
+                to="/guide/mcp#guide-can-cannot-heading"
               >
                 {{ copy.assistantLink }}
               </NuxtLink>

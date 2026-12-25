@@ -114,6 +114,7 @@ FIXTURES = {
     "normal-csp.spec.ts": "normal-csp",
     "preview-gap.spec.ts": "preview-gap",
     "projects.spec.ts": "projects",
+    "skill-evidence.spec.ts": "skills",
 }
 REVIEWS = {
     "public-modern-sidebar-vi-dark-390": "resume-screen.spec.ts",

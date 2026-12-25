@@ -105,6 +105,16 @@ troubleshooting question from its answer.
      - en: Review a resume, or compare it with a job post, using aboutme.vn's
        guide. The job post stays in your chat with the assistant; aboutme.vn
        does not receive it.
+  8. - vi: Đọc trang Kỹ năng của bạn để gợi ý khoảng trống và bước tiếp theo cho
+       vị trí bạn nhắm tới. Đó là lời khuyên, không phải điểm số.
+     - en: Read your Skills page to suggest gaps and next steps for the role you
+       want. It is advice, not a score.
+  9. - vi: Đặt câu hỏi luyện phỏng vấn từ CV, dự án và tin tuyển dụng bạn dán
+       vào cuộc trò chuyện. aboutme.vn không lưu câu hỏi, câu trả lời hay tin
+       tuyển dụng.
+     - en: Ask interview practice questions drawn from your resume, your
+       projects and a job post you paste in the chat. aboutme.vn keeps none of
+       the questions, answers or the post.
 - Cannot heading
   - vi: Không được phép
   - en: Cannot
@@ -123,6 +133,10 @@ troubleshooting question from its answer.
        bước kiểm tra.
      - en: Save anything the editor would reject. Every change passes the same
        checks.
+  6. - vi: Xác nhận một kỹ năng, gắn bằng chứng GitHub hoặc chấm điểm bạn. Bằng
+       chứng do bạn tự gắn trong mục Dự án.
+     - en: Confirm a skill, attach GitHub evidence, or score you. You attach
+       evidence yourself under Projects.
 - Scope line
   - vi: Quyền áp dụng cho mọi CV trong tài khoản; không giới hạn được cho riêng
     một CV.
@@ -217,6 +231,14 @@ troubleshooting question from its answer.
        dẫn của aboutme: (dán tin vào đây)
      - en: Compare my resume “Backend 2026” with this job post using the aboutme
        guide: (paste the post here)
+  6. - vi: Dựa trên CV “Backend 2026”, tôi cần làm gì để ứng tuyển vị trí Senior
+       Backend Engineer? Hãy dùng hướng dẫn lộ trình nghề nghiệp của aboutme.
+     - en: From my resume “Backend 2026”, what should I do next to apply for a
+       Senior Backend Engineer role? Use the aboutme career path guide.
+  7. - vi: Giúp tôi luyện phỏng vấn với CV “Backend 2026” và tin tuyển dụng này
+       theo hướng dẫn của aboutme: (dán tin vào đây)
+     - en: Help me practice for an interview with my resume “Backend 2026” and
+       this job post, using the aboutme guide: (paste the post here)
 - Note under the examples
   - vi: Kết quả là gợi ý, không phải điểm số. Hãy kiểm tra từng ý trước khi
     dùng.
