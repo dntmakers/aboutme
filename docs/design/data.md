@@ -35,6 +35,7 @@ intended model, not replacement DDL.
 | `project_slug_holds`             | Cascading owner, slug and release time; unique owner/slug; held from account-local reuse for 180 days                     |
 | `project_evidence`               | Cascading project, position, kind, GitHub ids, number or tag, URL, names, dates, check binding, rule result and flag      |
 | `github_connections`             | One per account, cascading: nullable GitHub user id, login and connect time; a growing generation and binding             |
+| `track_entries`                  | Private tracks: cascading owner, date, kind, plain title and body, technologies, links, optional project, size, revision  |
 | `resumes`                        | Owner, title, optional slug, publish flags, document version, revision, locale, and three JSON parts                      |
 | `resume_preview_cards`           | One per live resume: 16-hex card version, PNG of 1 to 524,288 bytes, render time; cascades with the resume                |
 | `resume_showcase`                | One per showcase opt-in: opt-in time, role, card version, template ID; cascades                                           |
@@ -63,6 +64,12 @@ the switch off, unpublishing, turning on sign in to view, and deleting the
 resume or account remove the row. The
 [showcase design](showcase-contract.md#data-and-contract) owns its columns and
 checks.
+
+`track_entries` holds an account's private [tracks](tracks.md). No public read
+selects it. An entry may name one library project of the same account, checked
+in Go under the owner lock; deleting that project sets the column to null. The
+[tracks contract](tracks-contract.md#data) owns its columns, checks, and the
+scope checks its migration replaces.
 
 `media_deletion_jobs` is cleanup state, not media ownership. A transaction that
 removes a photo reference enqueues its validated exact key in the same commit.

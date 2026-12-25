@@ -44,7 +44,7 @@ func heldScopeResumeSession(t *testing.T, h *bearerHarness, raw string) *mcp.Cli
 			Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Clock: h.clock.Now,
 			Coordinator: coordinator, RecoveryPool: h.pool,
 		})
-	handler, err := NewServer(ServerDependencies{Bearer: h.bearer, Resumes: resumes, Projects: &recordingProjectExecutor{}, SkillEvidence: &recordingSkillEvidence{}, Rates: mustTestMCPRates(t), MaxRequestBodyBytes: maxMCPRequestBytes})
+	handler, err := NewServer(ServerDependencies{Bearer: h.bearer, Resumes: resumes, Projects: &recordingProjectExecutor{}, SkillEvidence: &recordingSkillEvidence{}, Tracks: &recordingTrackExecutor{}, Rates: mustTestMCPRates(t), MaxRequestBodyBytes: maxMCPRequestBytes})
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
 	}

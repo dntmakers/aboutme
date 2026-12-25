@@ -29,6 +29,7 @@ import (
 	"danny.vn/aboutme/apps/server/internal/skillevidence"
 	"danny.vn/aboutme/apps/server/internal/skillevidenceapi"
 	"danny.vn/aboutme/apps/server/internal/store"
+	"danny.vn/aboutme/apps/server/internal/trackapi"
 )
 
 const (
@@ -128,7 +129,8 @@ func startProjectToolServerAt(t *testing.T, h *bearerHarness) (*mcp.ClientSessio
 	}
 	skills := skillevidenceapi.New(h.pool, skillevidenceapi.Options{Documents: resumes, Evidence: projectToolEvidence{}, Aliases: aliases})
 	handler, err := NewServer(ServerDependencies{
-		Bearer: h.bearer, Resumes: resumes, Projects: projects, SkillEvidence: skills, Rates: mustTestMCPRates(t), MaxRequestBodyBytes: maxMCPRequestBytes,
+		Bearer: h.bearer, Resumes: resumes, Projects: projects, SkillEvidence: skills,
+		Tracks: trackapi.New(h.pool, resume.NewIdempotencyStore(h.pool), trackapi.Options{Clock: h.clock.Now}), Rates: mustTestMCPRates(t), MaxRequestBodyBytes: maxMCPRequestBytes,
 	})
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)

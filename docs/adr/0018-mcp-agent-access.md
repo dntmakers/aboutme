@@ -157,10 +157,13 @@ Former ADR 0026, unchanged in substance.
   changes when that ships.
 - 2026-12-25: Added guides, the comparison tool and named sources, decided in
   the [assistant review](../design/assistant-review.md) design under the owner's
-  instruction to build the roadmap. The registry grows to 25 tools when they
-  ship. The [client proofs](../design/assistant-client-proofs.md) record that
-  aboutme is not submitted to the ChatGPT directory now.
+  instruction to build the roadmap. The registry gains two tools when they ship.
+  The [client proofs](../design/assistant-client-proofs.md) record that aboutme
+  is not submitted to the ChatGPT directory now.
 - 2026-12-25: Added the skill evidence read tool under the two existing read
   scopes and two advice-only guides, so planning a career step or practicing for
   an interview needs no new scope and stores nothing. The tool surface changes
   when they ship.
+- 2026-12-25: [ADR 0032](0032-private-tracks.md) adds the `tracks:read` and
+  `tracks:write` scopes, so no earlier grant reaches tracks. Storage accepts
+  them before consent offers them. With its five tools the registry holds 30.

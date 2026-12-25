@@ -240,8 +240,8 @@ release that ships its guide, after the lines of
      - en: Help me practice for an interview with my resume “Backend 2026” and
        this job post, using the aboutme guide: (paste the post here)
 
-The guide's claims table gains two rows: 26 tools and four guides, sourced to
-the [tool registry](../assistant-review.md#tool-registry) and to
+The guide's claims table gains two rows: 30 tools and four guides, sourced to
+the [MCP owner workflow](../mcp-owner-workflow.md) and to
 [skill evidence](../skill-evidence.md#guides); and “keeps nothing from a
 session”, sourced to
 [session data](../skill-evidence.md#job-post-text-and-session-data).

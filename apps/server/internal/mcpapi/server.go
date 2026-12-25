@@ -24,6 +24,7 @@ type ServerDependencies struct {
 	Resumes             AgentExecutor
 	Projects            ProjectExecutor
 	SkillEvidence       SkillEvidenceExecutor
+	Tracks              TrackExecutor
 	Rates               *RatePolicies
 	MaxRequestBodyBytes int64
 }
@@ -37,7 +38,7 @@ type requestAuthorityKey struct{}
 
 func NewServer(dependencies ServerDependencies) (http.Handler, error) {
 	if dependencies.Bearer == nil || isNil(dependencies.Resumes) || isNil(dependencies.Projects) ||
-		isNil(dependencies.SkillEvidence) || dependencies.Rates == nil || dependencies.MaxRequestBodyBytes <= 0 {
+		isNil(dependencies.SkillEvidence) || isNil(dependencies.Tracks) || dependencies.Rates == nil || dependencies.MaxRequestBodyBytes <= 0 {
 		return nil, errors.New("mcp server: invalid dependencies")
 	}
 	server := mcp.NewServer(serverImplementation(dependencies.Bearer.publicOrigin), &mcp.ServerOptions{
@@ -45,7 +46,10 @@ func NewServer(dependencies ServerDependencies) (http.Handler, error) {
 		// The MCP Go SDK defaults tools.listChanged to true; a subscriptions/listen on it holds the POST until the client leaves.
 		Capabilities: &mcp.ServerCapabilities{Prompts: &mcp.PromptCapabilities{}, Tools: &mcp.ToolCapabilities{}},
 	})
-	runtime := &toolRuntime{resumes: dependencies.Resumes, projects: dependencies.Projects, skillEvidence: dependencies.SkillEvidence}
+	runtime := &toolRuntime{
+		resumes: dependencies.Resumes, projects: dependencies.Projects,
+		skillEvidence: dependencies.SkillEvidence, tracks: dependencies.Tracks,
+	}
 	registerReadTools(server, runtime)
 	registerLifecycleTools(server, runtime)
 	registerContentTools(server, runtime)
@@ -54,6 +58,7 @@ func NewServer(dependencies ServerDependencies) (http.Handler, error) {
 	registerGuideTool(server, runtime)
 	registerComparisonTool(server, runtime)
 	registerSkillEvidenceTool(server, runtime)
+	registerTrackTools(server, runtime)
 	registerPrompts(server)
 	server.AddReceivingMiddleware(closeToolErrors, closePromptErrors)
 

@@ -15,16 +15,22 @@ const (
 	ScopeResumesWrite  Scope = "resumes:write"
 	ScopeProjectsRead  Scope = "projects:read"
 	ScopeProjectsWrite Scope = "projects:write"
+	ScopeTracksRead    Scope = "tracks:read"
+	ScopeTracksWrite   Scope = "tracks:write"
 )
 
-func knownScopes() []Scope {
+func offeredScopes() []Scope {
 	return []Scope{ScopeResumesRead, ScopeResumesWrite, ScopeProjectsRead, ScopeProjectsWrite}
+}
+
+func storableScopes() []Scope {
+	return append(offeredScopes(), ScopeTracksRead, ScopeTracksWrite)
 }
 
 type Scopes []Scope
 
 func ParseScopes(raw string) (Scopes, error) {
-	return parseScopeSet(raw, knownScopes())
+	return parseScopeSet(raw, offeredScopes())
 }
 
 func canonicalScope(raw string) string {
@@ -36,7 +42,7 @@ func canonicalScope(raw string) string {
 }
 
 func ParseStoredScopes(raw string) (Scopes, error) {
-	scopes, err := parseScopeSet(raw, knownScopes())
+	scopes, err := parseScopeSet(raw, storableScopes())
 	if err != nil || scopes.String() != raw {
 		return nil, ErrScopeInvalid
 	}

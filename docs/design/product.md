@@ -58,6 +58,7 @@ endpoint on the canonical origin and authenticates through the service's own
 OAuth 2.1 authorization server; it never holds a session cookie. Consent is
 explicit, names the client and the scopes it asked for, and grants account-wide
 `resumes:read`, `resumes:write`, `projects:read`, and `projects:write`. The
+[tracks](tracks.md) scopes are stored and enforced but not yet offered. The
 settings page lists every connected agent with its last-used time and revokes
 any of them.
 
@@ -133,14 +134,16 @@ Both are public, like the slug
 | Preview card             | Stored 1200 by 630 PNG with name, headline, and photo, never contact details; live only, independent of download and discovery; ADR 0014        |
 | Showcase on              | Listed on `/showcase` while live with sign in to view off, without review; never changes indexing; ADR 0028                                     |
 
-The sitemap lists `/`, `/privacy`, `/terms`, `/templates`, and each
-`/templates/{id}` page, then every discoverable resume. `llms.txt` follows the
-llms.txt convention: a title, a one-line summary, the site pages and source
-code, then each discoverable resume's markdown. `robots.txt` allows everything
-except `/app/`, `/api/`, and the sign-in pages. Under `/api/` it allows only the
-preview card, which link previews fetch ([link previews](link-previews.md)).
-Each sign-in page is disallowed by exact path, with or without a query, so a
-slug that starts with the same letters stays crawlable.
+The sitemap lists `/`, `/privacy`, `/terms`, `/templates`, `/guide/mcp`, the two
+[Knowledge](knowledge.md) indexes and both addresses of each published article,
+and each `/templates/{id}` page, then every discoverable resume. `llms.txt`
+follows the llms.txt convention: a title, a one-line summary, the site pages and
+source code, then each discoverable resume's markdown. `robots.txt` allows
+everything except `/app/`, `/api/`, and the sign-in pages. Under `/api/` it
+allows only the preview card, which link previews fetch
+([link previews](link-previews.md)). Each sign-in page is disallowed by exact
+path, with or without a query, so a slug that starts with the same letters stays
+crawlable.
 
 Deleted, renamed, tombstoned, and never-published slugs all return the same
 public `404`. The service does not expose which internal state caused absence.

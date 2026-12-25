@@ -14,12 +14,14 @@ type Capabilities struct {
 	TotpEnrollment       bool     `json:"totpEnrollment"`
 	SignInToView         bool     `json:"signInToView"`
 	GitHubEvidence       bool     `json:"githubEvidence"`
+	Tracks               bool     `json:"tracks"`
 }
 
 func CapabilitiesHandler(c Capabilities) http.Handler {
 	if c.Providers == nil {
 		c.Providers = []string{}
 	}
+	c.Tracks = true
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
 			w.Header().Set("Allow", http.MethodGet)

@@ -39,6 +39,7 @@ record.
 | [0029](../adr/0029-account-project-library.md)                  | Accepted | Private account project library; selection in the resume; project pages under the resume                                            | [Projects](projects.md), [projects contract](projects-contract.md)                                                          |
 | [0030](../adr/0030-github-evidence.md)                          | Accepted | GitHub evidence connection with no scope and no stored token; checked snapshots                                                     | [GitHub evidence](github-evidence.md)                                                                                       |
 | [0031](../adr/0031-reviewed-assistant-changes.md)               | Accepted | Resume checkpoints and restore; assistant writes to published resumes become proposals the owner reviews                            | [Change review](change-review.md)                                                                                           |
+| [0032](../adr/0032-private-tracks.md)                           | Accepted | Private tracks, never public; plain entries; owner-driven feeding of projects; `tracks:read` and `tracks:write`                     | [Tracks](tracks.md)                                                                                                         |
 
 The [historical AWS production decision](../adr/history/aws-production.md)
 records the undeployed AWS reference.

@@ -2,9 +2,9 @@
 
 Status: designed 2026-12-25 and decided as written below. The guides, prompts,
 `get_guide`, the comparison tool and the tool annotations are implemented; the
-evidence rule, the web guide copy and the client proofs are not. It designs roadmap version
-[v0.11](../plans/roadmap.md#v011-review-with-your-own-ai) on top of the
-[MCP decision](../adr/0018-mcp-agent-access.md) and
+evidence rule, the web guide copy and the client proofs are not. It designs
+roadmap version [v0.11](../plans/roadmap.md#v011-review-with-your-own-ai) on top
+of the [MCP decision](../adr/0018-mcp-agent-access.md) and
 [assistant proposals](change-review.md#proposals-and-parts).
 
 The owner's own assistant reviews one resume or compares it with a job post, and
@@ -212,23 +212,25 @@ and the [client proof](assistant-client-proofs.md) looks for a marker string.
 
 ## Tool registry
 
-The registry grows from 23 tools to 25: `get_guide` and
-`get_resume_for_comparison`. The closed error vocabulary does not change; the
-[evidence rule](proposal-sources.md) adds none either.
+The registry holds 30 tools, `get_guide` and `get_resume_for_comparison` among
+them; `list_proposals` adds one when it ships. The closed error vocabulary does
+not change; the [evidence rule](proposal-sources.md) adds none either.
 
 Every tool gains a title and the four annotations. [Claude][claude-review] and
 [OpenAI][openai-build] use them to decide when to ask the person first.
 
 | Tools                                                                                                                                                                                                                                                                                | Read only | Destructive | Open world | Idempotent |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------- | ----------- | ---------- | ---------- |
-| `list_resumes`, `get_resume`, `get_photo`, `list_projects`, `get_project`, `list_proposals`, `get_guide`, `get_resume_for_comparison`                                                                                                                                                | true      | false       | false      | true       |
-| `create_resume`, `create_project`                                                                                                                                                                                                                                                    | false     | false       | false      | false      |
+| `list_resumes`, `get_resume`, `get_photo`, `list_projects`, `get_project`, `list_proposals`, `get_guide`, `get_resume_for_comparison`, `get_skill_evidence`, `list_track_entries`, `get_track_entry`                                                                                 | true      | false       | false      | true       |
+| `create_resume`, `create_project`, `create_track_entry`                                                                                                                                                                                                                              | false     | false       | false      | false      |
 | `link_project`                                                                                                                                                                                                                                                                       | false     | false       | true       | true       |
 | `delete_resume`, `update_resume_metadata`, `upsert_entry`, `delete_entry`, `update_section`, `update_structure`, `update_personal_details`, `update_customization`, `upload_photo`, `update_photo_crop`, `delete_photo`, `update_project`, `delete_project`, `refresh_project_entry` | false     | true        | true       | true       |
+| `update_track_entry`, `delete_track_entry`                                                                                                                                                                                                                                           | false     | true        | false      | true       |
 
 A write that replaces or removes stored text is marked destructive. A write that
 can change a published page is marked open world, because without review it is
-public at once and an annotation cannot depend on one resume's setting.
+public at once and an annotation cannot depend on one resume's setting. A tracks
+write is not open world: an entry never reaches a public page.
 
 Titles are the tool name in words, sentence case: `List resumes`,
 `Add or replace an entry` for `upsert_entry`, `Upload a photo`. They are
@@ -291,7 +293,7 @@ that ships each one.
 - The comparison result for a resume with every contact type, a photo, links and
   styling contains none of them; hidden entries are marked; nested lists keep
   their order; another account's id answers `not_found`.
-- The registry has 25 tools, each with a title and four explicit annotations.
+- The registry has 30 tools, each with a title and four explicit annotations.
 - `prompts/get` spends the tool allowance: call 121 in a minute is refused.
 
 ## Release order

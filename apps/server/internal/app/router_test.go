@@ -20,14 +20,14 @@ func TestCapabilitiesRegistrarReflectsConfig(t *testing.T) {
 		signInToView      bool
 		want              string
 	}{
-		{"password only", config.ProviderLogin{}, false, false, false, false, `{"data":{"providerLogin":false,"providers":[],"agentAccess":false,"passwordRegistration":true,"passkeyEnrollment":false,"totpEnrollment":false,"signInToView":false,"githubEvidence":false}}` + "\n"},
-		{"google only", config.ProviderLogin{Google: true}, false, false, false, false, `{"data":{"providerLogin":true,"providers":["google"],"agentAccess":false,"passwordRegistration":true,"passkeyEnrollment":false,"totpEnrollment":false,"signInToView":false,"githubEvidence":false}}` + "\n"},
+		{"password only", config.ProviderLogin{}, false, false, false, false, `{"data":{"providerLogin":false,"providers":[],"agentAccess":false,"passwordRegistration":true,"passkeyEnrollment":false,"totpEnrollment":false,"signInToView":false,"githubEvidence":false,"tracks":true}}` + "\n"},
+		{"google only", config.ProviderLogin{Google: true}, false, false, false, false, `{"data":{"providerLogin":true,"providers":["google"],"agentAccess":false,"passwordRegistration":true,"passkeyEnrollment":false,"totpEnrollment":false,"signInToView":false,"githubEvidence":false,"tracks":true}}` + "\n"},
 		{"every provider", config.ProviderLogin{Google: true, GitHub: true, LinkedIn: true}, false, false, false, false,
-			`{"data":{"providerLogin":true,"providers":["google","github","linkedin"],"agentAccess":false,"passwordRegistration":true,"passkeyEnrollment":false,"totpEnrollment":false,"signInToView":false,"githubEvidence":false}}` + "\n"},
-		{"google sign-up only", config.ProviderLogin{Google: true}, true, false, false, false, `{"data":{"providerLogin":true,"providers":["google"],"agentAccess":false,"passwordRegistration":false,"passkeyEnrollment":false,"totpEnrollment":false,"signInToView":false,"githubEvidence":false}}` + "\n"},
-		{"passkey enrollment open", config.ProviderLogin{}, false, true, false, false, `{"data":{"providerLogin":false,"providers":[],"agentAccess":false,"passwordRegistration":true,"passkeyEnrollment":true,"totpEnrollment":false,"signInToView":false,"githubEvidence":false}}` + "\n"},
-		{"totp enrollment open", config.ProviderLogin{}, false, false, true, false, `{"data":{"providerLogin":false,"providers":[],"agentAccess":false,"passwordRegistration":true,"passkeyEnrollment":false,"totpEnrollment":true,"signInToView":false,"githubEvidence":false}}` + "\n"},
-		{"sign in to view open", config.ProviderLogin{}, false, false, false, true, `{"data":{"providerLogin":false,"providers":[],"agentAccess":false,"passwordRegistration":true,"passkeyEnrollment":false,"totpEnrollment":false,"signInToView":true,"githubEvidence":false}}` + "\n"},
+			`{"data":{"providerLogin":true,"providers":["google","github","linkedin"],"agentAccess":false,"passwordRegistration":true,"passkeyEnrollment":false,"totpEnrollment":false,"signInToView":false,"githubEvidence":false,"tracks":true}}` + "\n"},
+		{"google sign-up only", config.ProviderLogin{Google: true}, true, false, false, false, `{"data":{"providerLogin":true,"providers":["google"],"agentAccess":false,"passwordRegistration":false,"passkeyEnrollment":false,"totpEnrollment":false,"signInToView":false,"githubEvidence":false,"tracks":true}}` + "\n"},
+		{"passkey enrollment open", config.ProviderLogin{}, false, true, false, false, `{"data":{"providerLogin":false,"providers":[],"agentAccess":false,"passwordRegistration":true,"passkeyEnrollment":true,"totpEnrollment":false,"signInToView":false,"githubEvidence":false,"tracks":true}}` + "\n"},
+		{"totp enrollment open", config.ProviderLogin{}, false, false, true, false, `{"data":{"providerLogin":false,"providers":[],"agentAccess":false,"passwordRegistration":true,"passkeyEnrollment":false,"totpEnrollment":true,"signInToView":false,"githubEvidence":false,"tracks":true}}` + "\n"},
+		{"sign in to view open", config.ProviderLogin{}, false, false, false, true, `{"data":{"providerLogin":false,"providers":[],"agentAccess":false,"passwordRegistration":true,"passkeyEnrollment":false,"totpEnrollment":false,"signInToView":true,"githubEvidence":false,"tracks":true}}` + "\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

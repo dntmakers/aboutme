@@ -143,6 +143,15 @@ tags:
       no text search is involved. The view carries no score, level or
       ranking, and no public response carries any part of it. See
       `docs/design/skill-evidence.md`.
+  - name: tracks
+    description: >-
+      The owner's private tracks: dated plain-text entries about what the
+      person learned and did, using cookie sessions only. An entry has no
+      public URL, appears in no public response, and is never listed across
+      accounts. Mutations follow the resume write-safety rules: `If-Match` on
+      the entry revision for an existing entry, and `Idempotency-Key` on
+      every write. An entry may name one library project of the same account
+      through `projectId` (docs/design/tracks-contract.md).
   - name: media
     description: >-
       Resume photos. Objects are private and served only through Go after an
@@ -1357,23 +1366,23 @@ paths:
       summary: Download the caller’s portable account data
       security:
         - sessionCookie: []
-      description: "Downloads one complete version-3 JSON bundle of the account
+      description: "Downloads one complete version-5 JSON bundle of the account
         profile, up to three current-version resume documents with checkpoint
         history from the last 30 days at accepted versions (unconvertible history
-        is skipped), and the private project library, including hidden/private
-        content and incomplete drafts. Strings are not HTML-escaped. Each
+        is skipped), the private project library, including hidden/private
+        content and incomplete drafts, and every private track entry. Strings are not HTML-escaped. Each
         normalized photo is separate standard-base64 data with its crop;
         document.personalDetails.photo is removed. No backend object keys,
         provider subjects, password/session/CSRF/OAuth credentials or cleanup
         data appear. Reads account and documents in one database snapshot and
         buffers the complete attachment before success. A referenced photo that
         is missing, invalid or over 2 MiB fails the export. Complete response
-        cap: 25,165,824 bytes. No body, query, schema, conditional or
+        cap: 34,603,008 bytes. No body, query, schema, conditional or
         idempotency input is accepted. Separate 5/minute account-and-client-IP
         limit."
       responses:
         "200":
-          description: Complete portable JSON attachment, at most 25,165,824 bytes.
+          description: Complete portable JSON attachment, at most 34,603,008 bytes.
           headers:
             Cache-Control:
               schema:
@@ -1395,7 +1404,7 @@ paths:
                 $ref: "#/components/schemas/AccountExport"
               example:
                 data:
-                  exportVersion: 3
+                  exportVersion: 5
                   exportedAt: 2026-09-06T00:00:00Z
                   account:
                     id: 018f5b6a-9a3e-7c21-8b1e-000000000001
@@ -1406,6 +1415,7 @@ paths:
                     linkedProviders: []
                   resumes: []
                   projects: []
+                  tracks: []
         "400":
           description: Bodiless account operation rejects query, body, schema,
             conditional and idempotency inputs.
@@ -1465,7 +1475,8 @@ paths:
         `totpEnrollment` (`TOTP_ENROLLMENT_ENABLED`), `signInToView`
         (`SIGN_IN_TO_VIEW_ENABLED`), and `githubEvidence`
         (`GITHUB_EVIDENCE_CLIENT_ID` and `GITHUB_EVIDENCE_CLIENT_SECRET`
-        both set). The response
+        both set), and `tracks` (always true in a release that serves the
+        tracks routes; no setting turns it off). The response
         is `Cache-Control: no-store` so a configuration change is visible on the
         next request. It reveals no other configuration.
       responses:
@@ -1490,6 +1501,7 @@ paths:
                   totpEnrollment: false
                   signInToView: false
                   githubEvidence: false
+                  tracks: true
   /auth/logout:
     post:
       operationId: postAuthLogout
@@ -3027,6 +3039,243 @@ paths:
           $ref: "#/components/responses/ResumeNotFound"
         "405":
           $ref: "#/components/responses/SkillEvidenceMethodNotAllowed"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+  /tracks:
+    get:
+      operationId: listTrackEntries
+      tags: [tracks]
+      summary: List the caller's private track entries
+      description: >-
+        Lists only the caller's entries, newest date first and then newest
+        entry first, with keyset paging. Every filter is optional and may
+        appear at most once; an unknown parameter, a repeated one, or a value
+        outside its rule is request_invalid. `q` is a literal,
+        case-insensitive substring of the title or body. `total` and
+        `technologies` describe the whole account whatever the filters. Reads
+        share the resume read limiter. Bodies are rejected. Every response
+        uses Cache-Control no-store, no-transform.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/TrackKindFilter"
+        - $ref: "#/components/parameters/TrackTechnologyFilter"
+        - $ref: "#/components/parameters/TrackProjectFilter"
+        - $ref: "#/components/parameters/TrackFromFilter"
+        - $ref: "#/components/parameters/TrackToFilter"
+        - $ref: "#/components/parameters/TrackTextFilter"
+        - $ref: "#/components/parameters/TrackCursor"
+        - $ref: "#/components/parameters/TrackLimit"
+      responses:
+        "200":
+          description: One page of entries with the account's count and technology names.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrackEntryListResponse"
+        "400":
+          $ref: "#/components/responses/TrackBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "405":
+          $ref: "#/components/responses/TrackMethodNotAllowed"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+    post:
+      operationId: createTrackEntry
+      tags: [tracks]
+      summary: Create a private track entry
+      description: >-
+        Creates at most 1,000 entries and 4,194,304 bytes of entry text per
+        account. `createdBy` and `updatedBy` are set by the server from the
+        caller. A `projectId` must name a library project of the caller.
+        If-Match is rejected. Writes share the resume write limiter. The
+        bounded request, normalized precondition and concrete operation
+        identify one replay. Every response uses Cache-Control no-store,
+        no-transform.
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TrackEntryContent"
+      responses:
+        "201":
+          description: The stored entry, starting at revision 1.
+          headers:
+            ETag:
+              $ref: "#/components/headers/TrackETag"
+            Location:
+              schema:
+                type: string
+              description: The owner entry resource path.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrackEntryResponse"
+        "400":
+          $ref: "#/components/responses/TrackBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "403":
+          $ref: "#/components/responses/ResumeCsrfRejected"
+        "404":
+          $ref: "#/components/responses/TrackProjectNotFound"
+        "405":
+          $ref: "#/components/responses/TrackMethodNotAllowed"
+        "409":
+          $ref: "#/components/responses/TrackConflict"
+        "413":
+          $ref: "#/components/responses/TrackBodyTooLarge"
+        "422":
+          $ref: "#/components/responses/TrackDocumentInvalid"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+  /tracks/{id}:
+    parameters:
+      - $ref: "#/components/parameters/TrackEntryID"
+    get:
+      operationId: getTrackEntry
+      tags: [tracks]
+      summary: Read one owned track entry
+      description: >-
+        Missing and foreign IDs return the same track_entry_not_found
+        response. Reads share the resume read limiter. Every response uses
+        Cache-Control no-store, no-transform.
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: The private entry with its revision validator.
+          headers:
+            ETag:
+              $ref: "#/components/headers/TrackETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrackEntryResponse"
+        "400":
+          $ref: "#/components/responses/TrackBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "404":
+          $ref: "#/components/responses/TrackEntryNotFound"
+        "405":
+          $ref: "#/components/responses/TrackMethodNotAllowed"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+    put:
+      operationId: replaceTrackEntry
+      tags: [tracks]
+      summary: Replace a complete owned track entry
+      description: >-
+        Replaces the entry whole: an omitted body is empty, omitted
+        technologies and links are empty lists, and an omitted or null
+        projectId clears the project link. Every successful write advances
+        the entry revision and sets `updatedBy` from the caller. The account
+        text total is checked with the new size in place of the old. No
+        resume or project revision changes. Writes share the resume write
+        limiter. Every response uses Cache-Control no-store, no-transform.
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TrackEntryContent"
+      responses:
+        "200":
+          description: The stored entry at its new revision.
+          headers:
+            ETag:
+              $ref: "#/components/headers/TrackETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrackEntryResponse"
+        "400":
+          $ref: "#/components/responses/TrackBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "403":
+          $ref: "#/components/responses/ResumeCsrfRejected"
+        "404":
+          $ref: "#/components/responses/TrackEntryOrProjectNotFound"
+        "405":
+          $ref: "#/components/responses/TrackMethodNotAllowed"
+        "409":
+          $ref: "#/components/responses/TrackConflict"
+        "412":
+          $ref: "#/components/responses/TrackRevisionMismatch"
+        "413":
+          $ref: "#/components/responses/TrackBodyTooLarge"
+        "422":
+          $ref: "#/components/responses/TrackDocumentInvalid"
+        "428":
+          $ref: "#/components/responses/ResumePreconditionRequired"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+    delete:
+      operationId: deleteTrackEntry
+      tags: [tracks]
+      summary: Delete an owned track entry
+      description: >-
+        Deletes the entry in the same transaction as its replay response.
+        Nothing is kept for restore. No request body is accepted: a non-empty
+        body is request_invalid, and one over 65,536 bytes is body_too_large.
+        Writes share the resume write limiter. Every response uses
+        Cache-Control no-store, no-transform.
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: The closed deletion marker.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrackEntryDeleteResponse"
+        "400":
+          $ref: "#/components/responses/TrackBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "403":
+          $ref: "#/components/responses/ResumeCsrfRejected"
+        "404":
+          $ref: "#/components/responses/TrackEntryNotFound"
+        "405":
+          $ref: "#/components/responses/TrackMethodNotAllowed"
+        "409":
+          $ref: "#/components/responses/TrackIdempotencyConflict"
+        "412":
+          $ref: "#/components/responses/TrackRevisionMismatch"
+        "413":
+          $ref: "#/components/responses/TrackBodyTooLarge"
+        "428":
+          $ref: "#/components/responses/ResumePreconditionRequired"
         "429":
           $ref: "#/components/responses/ResumeRateLimited"
         "500":
@@ -6319,6 +6568,93 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
+    TrackBadRequest:
+      description: >-
+        `request_invalid` (malformed JSON, unknown or repeated field, bad
+        query parameter, bad id or cursor), `idempotency_key_required`,
+        `idempotency_key_invalid`, `precondition_malformed`, or
+        `precondition_not_supported`.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    TrackEntryNotFound:
+      description: >-
+        `track_entry_not_found`, identical for a missing entry and another
+        account's entry.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    TrackProjectNotFound:
+      description: >-
+        `project_not_found`: `projectId` names a missing project or another
+        account's project, identically. Nothing is committed.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    TrackEntryOrProjectNotFound:
+      description: >-
+        `track_entry_not_found`, identical for a missing entry and another
+        account's entry, or `project_not_found` when `projectId` names a
+        missing project or another account's project. Nothing is committed.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    TrackConflict:
+      description: >-
+        `track_limit` when the write would pass 1,000 entries or 4,194,304
+        bytes of entry text per account, or `idempotency_key_reuse`. No
+        mutation is committed.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    TrackIdempotencyConflict:
+      description: >-
+        `idempotency_key_reuse`: the key was already used with a different
+        request. No mutation is committed.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    TrackDocumentInvalid:
+      description: >-
+        `document_invalid`: a field breaks its rule, such as a date outside
+        its range, a kind outside the closed list, a control character in
+        text, a duplicate technology, or a link that is not absolute HTTPS.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    TrackRevisionMismatch:
+      description: >-
+        `revision_mismatch`, carrying the current revision and entry. No
+        mutation is committed.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/TrackRevisionError"
+    TrackBodyTooLarge:
+      description: >-
+        `body_too_large`: the request body exceeded 65,536 bytes. Rejection
+        precedes decode and any state change.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    TrackMethodNotAllowed:
+      description: Unsupported method for this tracks route.
+      headers:
+        Allow:
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
     ProjectEvidenceWritten:
       description: >-
         The project's evidence in the owner's order, the advanced project
@@ -8220,6 +8556,13 @@ components:
         type: string
         pattern: '^"r[0-9]+"$'
       example: '"r1"'
+    TrackETag:
+      description: The track entry's revision as a strong entity tag,
+        `"r<revision>"`. Send it back as `If-Match` on the next mutation.
+      schema:
+        type: string
+        pattern: '^"r[0-9]+"$'
+      example: '"r1"'
     ParentETag:
       description: The owning resume's revision as a strong entity tag,
         `"r<revision>"`. Send it back as `If-Match` on the next mutation.
@@ -8312,8 +8655,18 @@ components:
       enum: [resumes:read, resumes:write, projects:read, projects:write]
     OAuthAgentGrantScope:
       type: string
-      description: Account-wide permission a connected agent's grant holds.
-      enum: [resumes:read, resumes:write, projects:read, projects:write]
+      description: >-
+        Account-wide permission a connected agent's grant holds. A grant may
+        hold the two tracks scopes before consent offers them.
+      enum:
+        [
+          resumes:read,
+          resumes:write,
+          projects:read,
+          projects:write,
+          tracks:read,
+          tracks:write,
+        ]
     OAuthPublicClientID:
       type: string
       minLength: 9
@@ -8439,7 +8792,7 @@ components:
         scopes:
           type: array
           minItems: 1
-          maxItems: 4
+          maxItems: 6
           uniqueItems: true
           items:
             $ref: "#/components/schemas/OAuthAgentGrantScope"
@@ -8962,6 +9315,7 @@ components:
           totpEnrollment,
           signInToView,
           githubEvidence,
+          tracks,
         ]
       properties:
         providerLogin:
@@ -9017,6 +9371,9 @@ components:
             The `/github-evidence` routes are registered: both
             `GITHUB_EVIDENCE_CLIENT_ID` and `GITHUB_EVIDENCE_CLIENT_SECRET`
             are set. Independent of `providers` and `PROVIDER_LOGIN_ENABLED`.
+        tracks:
+          type: boolean
+          description: The server serves the private tracks routes.
     Identity:
       type: object
       description: One linked OAuth provider identity. `GET /me` exposes the
@@ -10221,6 +10578,225 @@ components:
             format: uuid
           revision:
             $ref: "#/components/schemas/Revision"
+    TrackKind:
+      type: string
+      description: >-
+        A closed label for filtering. It is never checked against anything.
+      enum: [learning, work, project, achievement, note]
+    TrackLink:
+      type: object
+      additionalProperties: false
+      required: [url]
+      properties:
+        url:
+          type: string
+          description: >-
+            An absolute HTTPS URL. The scheme is stored lowercase; every other
+            character is kept as given. The server never requests it.
+          maxLength: 1024
+          format: uri
+          pattern: "^https://"
+        label:
+          type: string
+          maxLength: 80
+    TrackEntryContent:
+      type: object
+      additionalProperties: false
+      required: [date, kind, title]
+      description: >-
+        The writable fields of an entry. Text is plain: line endings are
+        normalized to LF, a tab is kept, and any other control character is
+        rejected. Unknown fields and duplicate keys are rejected.
+      properties:
+        date:
+          type: string
+          format: date
+          description: >-
+            A calendar date from 1970-01-01 to the day after the server's UTC
+            date.
+        kind:
+          $ref: "#/components/schemas/TrackKind"
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+          description: One line, trimmed.
+        body:
+          type: string
+          description: At most 8,192 UTF-8 bytes. Omitted means empty.
+          maxLength: 8192
+        technologies:
+          type: array
+          description: Unique ignoring case. Omitted means empty.
+          maxItems: 10
+          items:
+            type: string
+            minLength: 1
+            maxLength: 40
+        links:
+          type: array
+          description: Omitted means empty.
+          maxItems: 5
+          items:
+            $ref: "#/components/schemas/TrackLink"
+        projectId:
+          description: >-
+            A library project of the caller, or null. Omitted means null.
+          anyOf:
+            - type: string
+              format: uuid
+            - type: "null"
+    TrackEntry:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - revision
+        - date
+        - kind
+        - title
+        - body
+        - technologies
+        - links
+        - projectId
+        - createdBy
+        - updatedBy
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        revision:
+          $ref: "#/components/schemas/Revision"
+        date:
+          type: string
+          format: date
+        kind:
+          $ref: "#/components/schemas/TrackKind"
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        body:
+          type: string
+          maxLength: 8192
+        technologies:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+            minLength: 1
+            maxLength: 40
+        links:
+          type: array
+          maxItems: 5
+          items:
+            $ref: "#/components/schemas/TrackLink"
+        projectId:
+          anyOf:
+            - type: string
+              format: uuid
+            - type: "null"
+        createdBy:
+          $ref: "#/components/schemas/TrackWriter"
+        updatedBy:
+          $ref: "#/components/schemas/TrackWriter"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    TrackWriter:
+      type: string
+      description: >-
+        `owner` for a signed-in session and `agent` for a connected agent's
+        token. Set by the server; a request never carries it.
+      enum: [owner, agent]
+    TrackEntryResponse:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          $ref: "#/components/schemas/TrackEntry"
+    TrackEntryListResponse:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [entries, nextCursor, total, technologies]
+          properties:
+            entries:
+              type: array
+              maxItems: 100
+              items:
+                $ref: "#/components/schemas/TrackEntry"
+            nextCursor:
+              description: >-
+                Opaque. Send it back as `cursor` with the same filters. Null
+                on the last page.
+              anyOf:
+                - type: string
+                  maxLength: 128
+                - type: "null"
+            total:
+              type: integer
+              description: Every entry of the account, whatever the filters.
+              minimum: 0
+              maximum: 1000
+            technologies:
+              type: array
+              description: >-
+                The account's distinct technology names ignoring case, each in
+                the spelling of its newest entry, sorted ignoring case.
+              maxItems: 200
+              items:
+                type: string
+                minLength: 1
+                maxLength: 40
+    TrackEntryDeleteResponse:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [id, deleted]
+          properties:
+            id:
+              type: string
+              format: uuid
+            deleted:
+              const: true
+    TrackRevisionError:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message, details]
+          properties:
+            code:
+              const: revision_mismatch
+            message:
+              type: string
+            details:
+              type: object
+              additionalProperties: false
+              required: [revision, entry]
+              properties:
+                revision:
+                  $ref: "#/components/schemas/Revision"
+                entry:
+                  $ref: "#/components/schemas/TrackEntry"
     ProjectEvidenceKind:
       type: string
       enum: [repository, pullRequest, release]
@@ -10674,10 +11250,11 @@ components:
             - account
             - resumes
             - projects
+            - tracks
           properties:
             exportVersion:
               type: integer
-              const: 3
+              const: 5
             exportedAt:
               type: string
               format: date-time
@@ -10693,6 +11270,14 @@ components:
               maxItems: 30
               items:
                 $ref: "#/components/schemas/AccountExportProject"
+            tracks:
+              type: array
+              description: >-
+                Every track entry of the account, newest date first and then
+                newest entry first.
+              maxItems: 1000
+              items:
+                $ref: "#/components/schemas/TrackEntry"
             githubConnection:
               description: >-
                 Present only when a GitHub account is connected for
@@ -12309,6 +12894,85 @@ components:
       schema:
         type: string
         format: uuid
+    TrackEntryID:
+      name: id
+      in: path
+      required: true
+      description: The owned track entry's server-generated UUIDv7.
+      schema:
+        type: string
+        format: uuid
+    TrackKindFilter:
+      name: kind
+      in: query
+      required: false
+      description: Only entries of this kind.
+      schema:
+        $ref: "#/components/schemas/TrackKind"
+    TrackTechnologyFilter:
+      name: technology
+      in: query
+      required: false
+      description: Only entries that name this technology, ignoring case.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 40
+    TrackProjectFilter:
+      name: projectId
+      in: query
+      required: false
+      description: >-
+        Only entries linked to this library project. A missing project or
+        another account's project matches nothing.
+      schema:
+        type: string
+        format: uuid
+    TrackFromFilter:
+      name: from
+      in: query
+      required: false
+      description: Only entries dated on or after this date. It may not follow `to`.
+      schema:
+        type: string
+        format: date
+    TrackToFilter:
+      name: to
+      in: query
+      required: false
+      description: Only entries dated on or before this date.
+      schema:
+        type: string
+        format: date
+    TrackTextFilter:
+      name: q
+      in: query
+      required: false
+      description: >-
+        Only entries whose title or body contains this text, ignoring case.
+        A literal substring: no wildcard, and accents matter.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 80
+    TrackCursor:
+      name: cursor
+      in: query
+      required: false
+      description: The `nextCursor` of the previous page of the same filters.
+      schema:
+        type: string
+        maxLength: 128
+    TrackLimit:
+      name: limit
+      in: query
+      required: false
+      description: Entries per page.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 50
     EvidenceID:
       name: evidenceId
       in: path

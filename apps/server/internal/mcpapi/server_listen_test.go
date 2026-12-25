@@ -77,7 +77,7 @@ func newStaticMCPHandlerWith(t *testing.T, scopes string, resumes AgentExecutor,
 		t.Fatalf("NewToken: %v", err)
 	}
 	handler, err := NewServer(ServerDependencies{
-		Bearer: bearer, Resumes: resumes, Projects: &recordingProjectExecutor{}, SkillEvidence: skills, Rates: mustTestMCPRates(t),
+		Bearer: bearer, Resumes: resumes, Projects: &recordingProjectExecutor{}, SkillEvidence: skills, Tracks: &recordingTrackExecutor{}, Rates: mustTestMCPRates(t),
 		MaxRequestBodyBytes: maxMCPRequestBytes,
 	})
 	if err != nil {

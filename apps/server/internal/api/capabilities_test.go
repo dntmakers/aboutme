@@ -25,11 +25,11 @@ func TestCapabilitiesHandler_ReflectsFlagsAndRejectsOtherMethods(t *testing.T) {
 		t.Fatalf("decode: %v", err)
 	}
 	providers, ok := body.Data["providers"].([]any)
-	if !ok || len(body.Data) != 8 || body.Data["providerLogin"] != true || body.Data["agentAccess"] != false ||
+	if !ok || len(body.Data) != 9 || body.Data["tracks"] != true || body.Data["providerLogin"] != true || body.Data["agentAccess"] != false ||
 		len(providers) != 1 || providers[0] != "google" || body.Data["passwordRegistration"] != true ||
 		body.Data["passkeyEnrollment"] != true || body.Data["totpEnrollment"] != true ||
 		body.Data["signInToView"] != true || body.Data["githubEvidence"] != true {
-		t.Fatalf("data = %v, want exactly providerLogin=true providers=[google] agentAccess=false passwordRegistration=true passkeyEnrollment=true totpEnrollment=true signInToView=true githubEvidence=true", body.Data)
+		t.Fatalf("data = %v, want exactly providerLogin=true providers=[google] agentAccess=false passwordRegistration=true passkeyEnrollment=true totpEnrollment=true signInToView=true githubEvidence=true tracks=true", body.Data)
 	}
 
 	for _, method := range []string{http.MethodPost, http.MethodHead, http.MethodPut, http.MethodDelete} {

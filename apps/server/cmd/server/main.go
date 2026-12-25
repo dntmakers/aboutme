@@ -215,7 +215,8 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("create skill evidence: %w", err)
 	}
-	agentRoutes, err := app.NewAgents(ctx, cfg, pool, queries, resumeService, projectService, skillEvidence, sessionManager)
+	trackService := app.NewTracks(app.TrackDependencies{Config: cfg, Pool: pool, Sessions: sessionManager, Resumes: resumeService})
+	agentRoutes, err := app.NewAgents(ctx, cfg, pool, queries, resumeService, projectService, skillEvidence, trackService, sessionManager)
 	if err != nil {
 		return fmt.Errorf("create agent access: %w", err)
 	}
@@ -226,7 +227,7 @@ func run() error {
 
 	handler := app.NewRouter(app.RouterDependencies{
 		Config: cfg, Logger: logger, Readiness: readiness, Public: publicService,
-		Providers: authService, Account: accountService, Resumes: resumeService, Projects: projectService, Passwords: passwordAuth.Service,
+		Providers: authService, Account: accountService, Resumes: resumeService, Projects: projectService, Tracks: trackService, Passwords: passwordAuth.Service,
 		Agents: agentRoutes, SecondFactor: secondFactor.RegisterRoutes, Streams: streams, Views: views.Service,
 		Evidence: evidence.RegisterRoutes, SkillEvidence: skillEvidence,
 	})

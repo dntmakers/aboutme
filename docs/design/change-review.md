@@ -19,12 +19,12 @@ consent the [MCP guide](mcp-guide.md) calls approval.
   notifies open public pages and the preview-card scheduler
   ([realtime](realtime.md)). A public read selects the same row that saves
   write, so an MCP write to a published resume is public on the next request.
-- MCP has 22 tools ([owner workflow](mcp-owner-workflow.md)): 5 read and 17
-  write. Nine change a resume's content, three its photo, and three the account
-  project library; `create_resume` makes a private resume, and `delete_resume`
-  revokes a published one. Library text is joined into project pages at read
-  time, so a library edit reaches every live resume that links the project
-  ([projects contract](projects-contract.md)).
+- MCP has 30 tools ([owner workflow](mcp-owner-workflow.md)): 10 read and 20
+  write. Nine change a resume's content, three its photo, three the account
+  project library, and three the private tracks; `create_resume` makes a private
+  resume, and `delete_resume` revokes a published one. Library text is joined
+  into project pages at read time, so a library edit reaches every live resume
+  that links the project ([projects contract](projects-contract.md)).
 - Nothing records who made a write, and no earlier state can be restored.
 
 ## Owner decisions
@@ -109,7 +109,7 @@ published, and its setting is on.
 
 While the flag is off:
 
-- every tool saves directly, the registry has 22 tools, and write results carry
+- every tool saves directly, the registry has 30 tools, and write results carry
   no `outcome`;
 - the editor shows neither the review setting nor the Proposed changes panel;
 - the consent screen, guide, privacy notice and Terms show their v0.10.0 text;
@@ -233,7 +233,7 @@ Accepted and rejected parts leave the proposal. When none remain it is decided.
 - A read tool, `list_proposals`, needs `resumes:read` and returns the calling
   grant's own proposals that are pending or decided in the last 7 days, with
   each change's outcome. No tool shows another grant's proposals. The registry
-  grows to 23 tools.
+  grows to 31 tools.
 - The closed error vocabulary gains `owner_review_required` and
   `proposal_limit`.
 - The server instructions, the consent screen and the in-app guide say that
@@ -301,7 +301,7 @@ state, so no revocation fence is added.
 | Anonymous visitor      | Nothing new is public                                                                                                                                                                                                        |
 
 The release test for review: with review effective on a published resume, call
-every one of the 23 tools with valid input, then compare the revision, the
+every one of the 31 tools with valid input, then compare the revision, the
 public HTML, JSON, Markdown, PDF, photo and project pages, the preview card, the
 showcase listing, `sitemap.xml` and `llms.txt` with their state before. They
 must be unchanged.

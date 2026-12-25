@@ -246,3 +246,17 @@ func TestParseStoredScopesAcceptsCanonicalSubsetsOnly(t *testing.T) {
 		t.Errorf("project scope constants = %q", got)
 	}
 }
+
+func TestTracksScopesAreStoredButNotOffered(t *testing.T) {
+	t.Parallel()
+
+	for _, raw := range []string{"tracks:read", "tracks:write", "resumes:read tracks:read", "resumes:read resumes:write projects:read projects:write tracks:read tracks:write"} {
+		if _, err := ParseScopes(raw); !errors.Is(err, ErrScopeInvalid) {
+			t.Errorf("ParseScopes(%q) error = %v, want a refusal", raw, err)
+		}
+		scopes, err := ParseStoredScopes(raw)
+		if err != nil || scopes.String() != raw {
+			t.Errorf("ParseStoredScopes(%q) = %q, %v", raw, scopes.String(), err)
+		}
+	}
+}

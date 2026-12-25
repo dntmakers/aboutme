@@ -82,6 +82,7 @@ behavior that contract changes must keep.
 | `GET /resumes/{id}/pdf`                                                                                    | Owner PDF                                                         |
 | `GET/POST /projects`, `GET/PUT/DELETE /projects/{id}`                                                      | Private project library; delete unlinks every linking resume      |
 | `GET /skill-evidence`                                                                                      | Private view of listed skills and the projects that use them      |
+| `GET/POST /tracks`, `GET/PUT/DELETE /tracks/{id}`                                                          | Private tracks: list with filters, create, read, replace, delete  |
 | `GET /events`, `GET /live/{slug}`                                                                          | Authenticated and public SSE invalidation streams                 |
 | `GET /public/resumes/{slug}`, `GET /public/resumes/{slug}/photo`                                           | Live-gated public document and photo                              |
 | `GET /public/resumes/{slug}/pdf`                                                                           | Live and download-gated public PDF                                |
@@ -96,7 +97,7 @@ Provider start and callback operations are registered only when
 `PROVIDER_LOGIN_ENABLED` enables that provider; the OpenAPI description on each
 says so. The capabilities read is `security: []`, returns the required
 `providerLogin`, `providers`, `agentAccess`, `passwordRegistration`,
-`passkeyEnrollment`, and `totpEnrollment` fields, and uses
+`passkeyEnrollment`, `totpEnrollment`, and `tracks` fields, and uses
 `Cache-Control: no-store, no-transform`. `POST /auth/password/register` is
 registered only when `PASSWORD_REGISTRATION_ENABLED` is not `false`.
 
@@ -137,6 +138,18 @@ when off, otherwise `{ state, role }` with `state` always `listed`; nothing is
 reviewed. The public resume JSON and MCP tools are unchanged. The
 [showcase design](showcase-contract.md#delivery-caching-and-revocation) owns the
 exact query, item, and field rules.
+
+### Tracks
+
+`/tracks` routes are session-only and follow the project routes' write safety:
+an `Idempotency-Key` on every write and `If-Match` on the entry revision for
+`PUT` and `DELETE`. The list takes only `kind`, `technology`, `projectId`,
+`from`, `to`, `q`, `cursor`, and `limit`, each at most once, and returns
+`{ entries, nextCursor, total, technologies }`. Another account's entry and a
+missing one both answer `404 track_entry_not_found`. No public route, public
+JSON, or discovery file carries an entry. Agents reach tracks through five tools
+under `tracks:read` and `tracks:write`; the tool error vocabulary does not grow.
+The [tracks contract](tracks-contract.md) owns the fields, errors, and tools.
 
 ### Photo intake
 

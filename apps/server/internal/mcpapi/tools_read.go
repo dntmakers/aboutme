@@ -17,6 +17,7 @@ type toolRuntime struct {
 	resumes       AgentExecutor
 	projects      ProjectExecutor
 	skillEvidence SkillEvidenceExecutor
+	tracks        TrackExecutor
 }
 
 type emptyInput struct{}
@@ -97,7 +98,7 @@ func mapAgentResponseError(response resumeapi.AgentResponse) error {
 		return closedToolError("validation_failed")
 	case unmarshalErr == nil && envelope.Error.Code == "scope_denied":
 		return closedToolError("scope_denied")
-	case unmarshalErr == nil && (envelope.Error.Code == "resume_cap_exceeded" || envelope.Error.Code == "project_limit"):
+	case unmarshalErr == nil && (envelope.Error.Code == "resume_cap_exceeded" || envelope.Error.Code == "project_limit" || envelope.Error.Code == "track_limit"):
 		return closedToolError("limit_reached")
 	case unmarshalErr == nil && (envelope.Error.Code == "project_slug_taken" || envelope.Error.Code == "project_slug_held"):
 		return closedToolError("slug_unavailable")

@@ -22,6 +22,9 @@ every per-account and per-IP limit, revocation deadline, and admission bound;
 the [scaling contract](scaling/README.md) and
 [policy catalog](scaling/policy-catalog.md) fix its shared pools and policies.
 
+[Feature budgets](budgets-features.md) holds the limits of the skill evidence
+view, the Knowledge pages and private tracks.
+
 ## Account project library
 
 | Budget                                | Limit                                                               | Where enforced                                       |
@@ -40,22 +43,6 @@ the [scaling contract](scaling/README.md) and
 | Project request body and JSON nesting | 256 KiB; 100 levels                                                 | Project transport and decoder                        |
 | Project reads and writes              | Count against resume reads and writes per account and IP            | Resume route limiters, same instances                |
 | Project slug claims                   | Count against slug claim attempts per account                       | Slug route limiter, same instance                    |
-
-## Skill evidence
-
-| Budget                      | Limit                                                                    | Where enforced                              |
-| --------------------------- | ------------------------------------------------------------------------ | ------------------------------------------- |
-| Skill evidence reads        | Count against resume reads per account and IP                            | Resume route limiter, same instance         |
-| `get_skill_evidence` calls  | Count against `/mcp` tool calls per token and per user                   | OAuth and MCP rate policies                 |
-| Distinct skills in one view | ≤ 100; a later one sets `truncated`                                      | `internal/skillevidence`                    |
-| Skill term                  | Shown form and key ≤ 120 characters each; a longer term is dropped       | `internal/skillevidence`                    |
-| Skill evidence response     | ≤ 2,097,152 bytes, which the caps above guarantee; never cut             | Worst-case test in `internal/skillevidence` |
-| Queries per read            | ≤ 4, in one read-only transaction                                        | `internal/skillevidenceapi`                 |
-| Alias file                  | ≤ 500 keys and 2,000 variants, each 1 to 40 characters; checked at start | `internal/skillevidence`                    |
-| Career and interview guides | ≤ 16 KiB per guide and language, shared rules included                   | Guide registry test                         |
-
-The [skill evidence design](skill-evidence.md) owns the rules these bound. The
-view stores nothing, so it has no retention row.
 
 ## Runtime bounds
 
@@ -122,7 +109,7 @@ view stores nothing, so it has no retention row.
 | Retained idempotency records/account                     | ≤ 50,000 after new-key insert                                                                                                                                     | Idempotency store                                        |
 | Retained idempotency stored bytes/account                | ≤ 1 GiB after new-key insert                                                                                                                                      | Idempotency store                                        |
 | Global idempotency expiry sweep                          | hourly; 1,000/page; 10,000/run                                                                                                                                    | Privacy sweep                                            |
-| Account JSON export                                      | ≤ 25,165,824 bytes; 5/min per account and IP                                                                                                                      | Account export route                                     |
+| Account JSON export                                      | ≤ 34,603,008 bytes; 5/min per account and IP                                                                                                                      | Account export route                                     |
 | Resume checkpoints per resume                            | ≤ 50 and ≤ 2 MiB of `byte_size`                                                                                                                                   | Session rule                                             |
 | Resume checkpoint age                                    | under 30 days; daily sweep at 28 days; 1,000/page; 10,000/run                                                                                                     | Privacy sweep; reads filter at 30 days                   |
 | Resume checkpoint session                                | ends after 10 minutes idle or 1 hour                                                                                                                              | Session rule                                             |

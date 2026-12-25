@@ -32,19 +32,23 @@ const ALL_SCOPES = 'resumes:read resumes:write projects:read projects:write';
 const EXPECTED_TOOLS = [
   'create_project',
   'create_resume',
+  'create_track_entry',
   'delete_entry',
   'delete_photo',
   'delete_project',
   'delete_resume',
+  'delete_track_entry',
   'get_guide',
   'get_photo',
   'get_project',
   'get_resume',
   'get_resume_for_comparison',
   'get_skill_evidence',
+  'get_track_entry',
   'link_project',
   'list_projects',
   'list_resumes',
+  'list_track_entries',
   'refresh_project_entry',
   'update_customization',
   'update_personal_details',
@@ -53,6 +57,7 @@ const EXPECTED_TOOLS = [
   'update_resume_metadata',
   'update_section',
   'update_structure',
+  'update_track_entry',
   'upload_photo',
   'upsert_entry',
 ] as const;
@@ -495,7 +500,7 @@ test('proves MCP agent access over trusted HTTPS', async ({
       .filter((name): name is string => typeof name === 'string')
       .sort();
     expect(names).toEqual([...EXPECTED_TOOLS]);
-    expect(tools).toHaveLength(24);
+    expect(tools).toHaveLength(30);
 
     stage('create-resume');
     const created = mutation(

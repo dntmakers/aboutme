@@ -57,6 +57,7 @@ Current behavior lives in code, deployment configuration, and
 | Other   | [Host operations proofs](vietnam-host-operations-proofs.md)            | Deletion checks and production browser proofs                                       |
 | 10      | [Decision status](decisions.md)                                        | ADR index, open gates, and change process                                           |
 | Other   | [Numeric budgets](budgets.md)                                          | Hard limits, rate policies, SLOs, and benchmark protocol                            |
+| Other   | [Feature budgets](budgets-features.md)                                 | Limits of skill evidence, Knowledge and tracks                                      |
 | Other   | [Vietnam tech resumes](vietnam-tech-resumes.md)                        | Resume language and writing rules for developers in Vietnam                         |
 | Other   | [Vietnam tech resume entries](vietnam-tech-resumes-entries.md)         | Dates, locations, employers, scores, education, and certificates                    |
 | Other   | [Font catalog](fonts.md)                                               | Font license gate, provenance, coverage, and fallback                               |
@@ -101,6 +102,10 @@ Current behavior lives in code, deployment configuration, and
 | Other   | [Assistant guide text](assistant-review-text.md)                       | Vietnamese and English text of the shared rules, review, rubric, and comparison     |
 | Other   | [Proposal sources](proposal-sources.md)                                | Evidence rule: claim detection, named sources, storage, and review marks            |
 | Other   | [Assistant client proofs](assistant-client-proofs.md)                  | Claude and ChatGPT proof steps and the ChatGPT directory decision                   |
+| Other   | [Knowledge](knowledge.md)                                              | Public guidance pages: routes, language, content format, article list, and SEO      |
+| Other   | [Knowledge articles](knowledge-articles.md)                            | The first article set and the sections of each                                      |
+| Other   | [Tracks](tracks.md)                                                    | Private record of learning and work: entries, limits, feeding projects, agents      |
+| Other   | [Tracks contract](tracks-contract.md)                                  | Table, owner API, errors, agent tools, and export                                   |
 | Other   | [Community showcase](showcase.md)                                      | Showcase product scope, decisions, and approvals                                    |
 | Other   | [Showcase contract](showcase-contract.md)                              | Listing fields, filters, delivery, revocation, and compatibility                    |
 | Other   | [Showcase copy](showcase-copy.md)                                      | Approved bilingual interface and legal text                                         |
@@ -117,6 +122,8 @@ Current behavior lives in code, deployment configuration, and
 | Other   | [UI: resume history](ui/resume-history.md)                             | Editor History panel, version preview, restore and delete dialogs                   |
 | Other   | [UI: skills page](ui/skill-evidence.md)                                | Skills page layout, states, accessibility, copy, and MCP guide lines                |
 | Other   | [UI: project pages](ui/project-pages.md)                               | Public project list and project page layout and copy                                |
+| Other   | [UI: Knowledge pages](ui/knowledge.md)                                 | Knowledge index and article layout and copy                                         |
+| Other   | [UI: Tracks workspace](ui/tracks.md)                                   | Tracks page, entry and project dialogs, and copy                                    |
 | Other   | [UI: responsive and accessibility](ui/responsive-and-accessibility.md) | Narrow editor layouts, motion, and accessibility                                    |
 
 ## Accepted tooling transition

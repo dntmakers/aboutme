@@ -442,6 +442,24 @@ type TotpEnrollment struct {
 	ExpiresAt     time.Time
 }
 
+type TrackEntry struct {
+	ID           uuid.UUID
+	UserID       uuid.UUID
+	EntryDate    pgtype.Date
+	Kind         string
+	Title        string
+	Body         string
+	Technologies []string
+	Links        json.RawMessage
+	ProjectID    *uuid.UUID
+	CreatedBy    string
+	UpdatedBy    string
+	ByteSize     int32
+	Revision     int64
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}
+
 type User struct {
 	ID        uuid.UUID
 	Email     string

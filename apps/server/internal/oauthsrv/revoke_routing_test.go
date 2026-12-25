@@ -18,6 +18,7 @@ import (
 	"danny.vn/aboutme/apps/server/internal/oauthsrv"
 	"danny.vn/aboutme/apps/server/internal/projectapi"
 	"danny.vn/aboutme/apps/server/internal/resumeapi"
+	"danny.vn/aboutme/apps/server/internal/trackapi"
 )
 
 type revokeRoutingExecutor struct{}
@@ -38,6 +39,12 @@ func (revokeRoutingProjects) ExecuteAgent(context.Context, resumeapi.AgentPrinci
 	panic("revocation routing proof must not execute a project tool")
 }
 
+type revokeRoutingTracks struct{}
+
+func (revokeRoutingTracks) ExecuteAgent(context.Context, resumeapi.AgentPrincipal, trackapi.AgentCall) resumeapi.AgentResponse {
+	panic("revocation routing proof must not execute a tracks tool")
+}
+
 func newRevokeRouter(t *testing.T, f oauthsrv.RevokeRoutingFixture) http.Handler {
 	t.Helper()
 	bearer, err := mcpapi.NewBearer(mcpapi.BearerDependencies{Queries: f.Queries, Clock: f.Clock, PublicOrigin: "https://aboutme.example"})
@@ -52,7 +59,7 @@ func newRevokeRouter(t *testing.T, f oauthsrv.RevokeRoutingFixture) http.Handler
 		t.Fatal(err)
 	}
 	mcp, err := mcpapi.NewServer(mcpapi.ServerDependencies{
-		Bearer: bearer, Resumes: revokeRoutingExecutor{}, Projects: revokeRoutingProjects{}, SkillEvidence: revokeRoutingSkills{}, Rates: rates, MaxRequestBodyBytes: 4 << 20,
+		Bearer: bearer, Resumes: revokeRoutingExecutor{}, Projects: revokeRoutingProjects{}, SkillEvidence: revokeRoutingSkills{}, Tracks: revokeRoutingTracks{}, Rates: rates, MaxRequestBodyBytes: 4 << 20,
 	})
 	if err != nil {
 		t.Fatal(err)

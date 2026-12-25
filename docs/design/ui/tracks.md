@@ -1,0 +1,283 @@
+# Tracks workspace
+
+The Tracks page, its dialogs and their copy. The [tracks design](../tracks.md)
+owns the product rules, and the [tracks contract](../tracks-contract.md) owns
+the API this screen calls. Part of the [visual design](../../../DESIGN.md);
+every value is a token from [typography and tokens](typography-and-tokens.md).
+
+The feature is “Nhật ký” in Vietnamese and “Tracks” in English.
+
+## Navigation
+
+- The account menu gains “Nhật ký” / “Tracks” after Projects and above Views, at
+  every width.
+- The signed-in header gains the same link after Projects from 80 rem, with
+  `aria-current="page"` on `/app/tracks`. Below 80 rem the menu item is the way
+  in. The header must not overflow at 1280 px in either language.
+- No signed-out page links to it except Knowledge articles; opening it signed
+  out goes to sign in and returns.
+- `/app/tracks` is a localized workspace route with the title “Nhật ký ·
+  aboutme.vn” or “Tracks · aboutme.vn”.
+
+## Page
+
+`/app/tracks` uses the shell's 76 rem column, as the project list does.
+
+**Header.** `PageHeader` with:
+
+| Part        | Vietnamese                                          | English                                                  |
+| ----------- | --------------------------------------------------- | -------------------------------------------------------- |
+| h1          | Nhật ký                                             | Tracks                                                   |
+| Lead        | Ghi lại việc bạn học và làm. Chỉ mình bạn xem được. | A record of what you learn and do. Only you can read it. |
+| Count       | 128 / 1.000                                         | 128 / 1,000                                              |
+| Main button | Thêm mục                                            | New entry                                                |
+
+The count is the list `total` over the entry limit, formatted with
+`Intl.NumberFormat` in the interface language, at 14/1.5 in
+`--muted-foreground`. The button is a 40 px `default` pill with a lucide `Plus`.
+At 1,000 entries it is disabled and a line under the header reads “Đã đạt giới
+hạn 1.000 mục. Xóa bớt mục cũ để thêm mục mới.” or “You have reached the limit
+of 1,000 entries. Delete old entries to add new ones.”
+
+**Filters.** State lives in the address as `kind`, `technology`, `projectId` and
+`q`. A value the page cannot use is dropped with a replacing navigation. The
+page offers no date filter; months are headings.
+
+- From 1024 px, one row 24 px under the header: the kind control on the left,
+  then on the right a technology select, a project select and the search field,
+  8 px apart.
+- Below 1024 px, the search field takes the row with a 44 px Filters button (“Bộ
+  lọc” / “Filters”) that opens the shared `FilterSheet` with the kind,
+  technology and project controls; chosen filters show under the row as
+  removable chips from `ActiveFilters`. The button, badge, sheet and chips
+  follow [showcase filters](showcase-filters.md#filters-below-1024-px).
+
+| Control    | Form                                                               | Vietnamese                  | English                  |
+| ---------- | ------------------------------------------------------------------ | --------------------------- | ------------------------ |
+| Kind       | Single-choice `ToggleGroup`; the chosen option is an ink pill      | Tất cả, then the five kinds | All, then the five kinds |
+| Technology | `native-select` of the list response's `technologies`              | Tất cả công nghệ            | All technologies         |
+| Project    | `native-select` of the library's projects by default-language name | Tất cả dự án                | All projects             |
+| Search     | Input 16 rem wide from 1024 px, with a lucide `Search` at 16 px    | Tìm trong nhật ký           | Search your tracks       |
+
+Search commits on Enter and 300 ms after typing stops. Each select has a visible
+label above it in the sheet and a visually hidden label in the row.
+
+| Kind          | Vietnamese | English     |
+| ------------- | ---------- | ----------- |
+| `learning`    | Học        | Learning    |
+| `work`        | Công việc  | Work        |
+| `project`     | Dự án      | Project     |
+| `achievement` | Thành tích | Achievement |
+| `note`        | Ghi chú    | Note        |
+
+**List.** Entries are grouped by month, newest first. Each month is a `section`
+named by its `h2` at 20/1.4, weight 700: “Tháng 12, 2026” or “December 2026”.
+Under it, one `--card` card with a 1 px `--border` edge and `--radius-card`
+holds a `ul` of rows separated by `--hairline`. Months are 32 px apart.
+
+A row (`TrackEntryRow.vue`) has 16 px padding, 20 px from 640 px, and three
+columns from 640 px: the date (56 px), the body, and the menu.
+
+- **Date.** The day number at 20/1.4, weight 700, over the weekday at 12/1.5 in
+  `--muted-foreground` (“T6” or “Fri”). Below 640 px it becomes one line above
+  the title: “26/12 · T7” or “Dec 26 · Sat”.
+- **Title line.** The kind as a `--surface-mist` pill at 12/1.5, weight 600,
+  then the title as a button that opens the entry dialog: 16/1.6, weight 700,
+  one line, truncated.
+- **Text.** The body at 15/1.5 in `--muted-foreground`, clamped to two lines
+  with the [clamp padding rule](typography-and-tokens.md#type); left out when
+  empty.
+- **Meta line**, 8 px under the text, wrapping with an 8 px gap: up to three
+  technology chips and a “+n” chip; the project as a link chip with a lucide
+  `FolderOpen` at 14 px to `/app/projects/{id}`; up to two links, each showing
+  its label or else its host, opening in a new tab with
+  `rel="noopener noreferrer nofollow"`, and a “+n” count for the rest; and, when
+  `updatedBy` is `agent`, a lucide `Bot` at 14 px with “Trợ lý viết” or “By an
+  assistant” at 12/1.5 in `--muted-foreground`.
+- **Menu.** A 36 px `IconButton` (44 px under `pointer: coarse`) with a lucide
+  `MoreHorizontal`, named “Tùy chọn cho “{title}”” or “Options for “{title}””.
+
+| Menu item        | Vietnamese           | English                         |
+| ---------------- | -------------------- | ------------------------------- |
+| Edit             | Sửa                  | Edit                            |
+| Start a project  | Tạo dự án từ mục này | Start a project from this entry |
+| Add to a project | Thêm vào dự án       | Add to a project                |
+| Delete           | Xóa                  | Delete                          |
+
+Delete is `--destructive` text. At 30 projects, Start a project is disabled and
+reads “Đã đủ 30 dự án” or “Project limit reached (30)”. With an empty library,
+Add to a project is disabled and reads “Chưa có dự án nào” or “No projects yet”.
+
+**More.** While `nextCursor` is set, a 40 px `outline` pill “Xem thêm” / “Show
+more” sits centered 24 px under the list. It shows “Đang tải…” / “Loading…”
+while it loads, appends the rows to their months, and moves focus to the first
+new title.
+
+| State          | What the page shows                                                                                                                                                                      |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| First load     | Three skeleton rows in one card; the count is a 6 rem skeleton                                                                                                                           |
+| No entries     | One bordered panel: “Chưa có mục nào.” / “No entries yet.”, the empty lead below, the New entry button, and the link “Đọc cách ghi nhật ký” / “Read how to keep a record” to the article |
+| No match       | “Không có mục nào khớp bộ lọc.” / “No entries match these filters.” with “Xóa bộ lọc” / “Clear filters”                                                                                  |
+| Load failed    | An alert “Không tải được nhật ký.” / “Could not load your tracks.” with “Thử lại” / “Retry”; a failed Show more keeps the loaded rows                                                    |
+| Saved, deleted | The list updates in place and a polite status says “Đã lưu mục.” / “Entry saved.” or “Đã xóa mục.” / “Entry deleted.”                                                                    |
+
+Empty lead: “Mỗi ngày viết vài dòng về điều bạn học hoặc làm. Sau này bạn sẽ có
+sẵn chất liệu để viết CV và dự án.” or “Write a few lines each day about what
+you learned or did. Later you will have the material for your resume and
+projects.” The article link appears once `keep-a-record` is published.
+
+## Entry dialog
+
+`TrackEntryDialog.vue` is a `FormDialog`, 36 rem wide, titled “Thêm mục” / “New
+entry” or “Sửa mục” / “Edit entry”. Saving is explicit. Fields, in order:
+
+| Field        | Control                                                                                         | Vietnamese label and hint                            | English label and hint                                      |
+| ------------ | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------- | ----------------------------------------------------------- |
+| Date         | Native date input; today by default; no later than tomorrow                                     | Ngày                                                 | Date                                                        |
+| Kind         | `ToggleGroup` of five pills with radio semantics; `learning` by default                         | Loại                                                 | Kind                                                        |
+| Title        | Input, 120 characters; a counter within 20 of the limit                                         | Tiêu đề. Ví dụ: Học xong phần index trong PostgreSQL | Title. Example: Finished the indexing chapter of PostgreSQL |
+| Details      | Textarea, 6 rows growing to 16                                                                  | Nội dung. Văn bản thuần. Xuống dòng được giữ nguyên. | Details. Plain text. Line breaks are kept.                  |
+| Technologies | The project chip input, up to 10, with a `datalist` of the account's names                      | Công nghệ                                            | Technologies                                                |
+| Links        | Up to five rows of an address input, a label input and a remove button; a ghost Add link button | Liên kết; Tên hiển thị; Thêm liên kết                | Links; Label; Add link                                      |
+| Project      | `native-select`: none, then the library's projects                                              | Dự án; Không gắn dự án                               | Project; No project                                         |
+
+Actions: “Lưu” / “Save” (`default`), “Hủy” / “Cancel” (`outline`), and in edit
+mode “Xóa mục” / “Delete entry” (`destructive`), left-aligned from 640 px and
+last when stacked. Save is enabled only when something changed and no field is
+invalid.
+
+- Within 10 percent of the text limit the Details hint adds “Sắp đạt giới hạn độ
+  dài.” or “Close to the length limit.”; over it the field shows “Nội dung dài
+  quá giới hạn.” or “The text is over the length limit.”
+- A link that does not start with `https://` shows “Liên kết phải bắt đầu bằng
+  https://” or “A link must start with https://”.
+- An entry an assistant last wrote shows one muted line above the fields: “Trợ
+  lý AI sửa mục này lần cuối, {time}.” or “An AI assistant last edited this
+  entry, {time}.”, with a relative time.
+- Closing with unsaved changes asks “Bỏ thay đổi chưa lưu?” / “Discard unsaved
+  changes?” with “Bỏ thay đổi” / “Discard” and “Tiếp tục sửa” / “Keep editing”.
+
+| Outcome                     | What the dialog does                                                                                                                                     |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Saved                       | Closes; the row appears or moves to its place                                                                                                            |
+| `revision_mismatch`         | Keeps the typed text; “Mục này đã thay đổi ở nơi khác.” / “This entry changed somewhere else.” with “Tải lại” / “Reload”, which loads the current entry  |
+| `document_invalid`          | Marks the fields and focuses the error summary                                                                                                           |
+| `track_entry_not_found`     | Closes and removes the row; “Mục này không còn tồn tại.” / “This entry no longer exists.”                                                                |
+| `project_not_found`         | Clears the project; “Dự án đã bị xóa. Lưu lại để giữ mục không gắn dự án.” / “That project was deleted. Save again to keep the entry without a project.” |
+| `track_limit`               | “Nhật ký đã đầy. Xóa hoặc rút gọn mục cũ để thêm mục mới.” / “Your tracks are full. Delete or shorten old entries to add new ones.”                      |
+| Rate limited or unavailable | Keeps the typed text; “Chưa lưu được. Thử lại sau ít phút.” / “Could not save. Try again in a moment.”                                                   |
+
+**Delete** opens a `ConfirmDialog`: “Xóa mục này?” / “Delete this entry?”, the
+line ““{title}” sẽ bị xóa ngay và không khôi phục được.” / ““{title}” will be
+deleted at once and cannot be restored.”, and “Xóa mục” / “Delete entry”
+(`destructive`) with “Hủy” / “Cancel”.
+
+## Start a project
+
+`TrackToProjectDialog.vue`, 36 rem wide, titled “Tạo dự án từ mục này” / “Start
+a project from this entry”, with the description “Bạn có thể sửa trước khi tạo.
+Dự án mới chưa hiển thị trên CV nào.” or “Edit anything before you create it.
+The new project is not shown on any resume yet.”
+
+| Field           | Control                                                | Vietnamese                  | English                               |
+| --------------- | ------------------------------------------------------ | --------------------------- | ------------------------------------- |
+| Name            | Input, prefilled with the entry title                  | Tên dự án                   | Project name                          |
+| Technologies    | Chip input, prefilled                                  | Công nghệ                   | Technologies                          |
+| Description     | Checkbox, checked; disabled when the entry has no text | Dùng nội dung mục làm mô tả | Use the entry text as the description |
+| Repository link | `native-select`: none, then the entry's links          | Liên kết mã nguồn; Không có | Repository link; None                 |
+| Demo link       | `native-select`: none, then the entry's links          | Liên kết demo; Không có     | Demo link; None                       |
+
+Actions: “Tạo dự án” / “Create project” and “Hủy” / “Cancel”.
+
+| Outcome                     | What happens                                                                                                                                                                                                      |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Created and linked          | The project editor opens                                                                                                                                                                                          |
+| Created, link failed        | The dialog closes; an alert on the page reads “Đã tạo dự án “{name}”, nhưng chưa gắn được mục này.” / “The project “{name}” was created, but this entry could not be linked to it.” with “Gắn lại” / “Link again” |
+| `project_limit`             | “Đã đủ 30 dự án.” / “You have reached the limit of 30 projects.”                                                                                                                                                  |
+| Validation error            | Marks the fields, as the project editor does                                                                                                                                                                      |
+| Rate limited or unavailable | Keeps the fields; says to try again                                                                                                                                                                               |
+
+## Add to a project
+
+`TrackAddToProjectDialog.vue`, 36 rem wide, titled “Thêm vào dự án” / “Add to a
+project”.
+
+| Control              | Rule                                                                                           | Vietnamese                            | English                                  |
+| -------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------- | ---------------------------------------- |
+| Project              | Required `native-select` of the library                                                        | Dự án                                 | Project                                  |
+| Missing technologies | Checkbox naming them; hidden when none are missing                                             | Thêm công nghệ còn thiếu: {list}      | Add missing technologies: {list}         |
+| Append text          | Checkbox; hidden when the entry has no text                                                    | Thêm nội dung mục vào cuối phần mô tả | Append the entry text to the description |
+| Description language | `native-select`, shown when the project has more than one language; its default language first | Ngôn ngữ mô tả                        | Description language                     |
+
+Both checkboxes start unchecked, so the default action only links. A checkbox
+whose result would pass a project limit is disabled with its reason: “Dự án đã
+đủ 20 công nghệ.” / “The project already has 20 technologies.” or “Mô tả sẽ dài
+quá giới hạn.” / “The description would pass its limit.”
+
+With a checkbox on and the project shown on at least one published resume, a
+`StatusBanner` with an alert icon reads “Dự án này đang hiển thị trên {n} CV
+công khai. Thay đổi sẽ hiện ngay trên trang dự án.” or “This project is shown on
+{n} public resumes. The change appears on its project page at once.”
+
+Actions: “Thêm vào dự án” / “Add to project” and “Hủy” / “Cancel”.
+
+| Outcome                         | What happens                                                                                                                                                                  |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Done                            | Closes; a polite status reads “Đã gắn mục với dự án “{name}”.” / “Entry linked to “{name}”.”                                                                                  |
+| Project `revision_mismatch`     | Reads the project again, recomputes the additions, keeps the dialog open: “Dự án vừa thay đổi. Kiểm tra lại rồi thử lại.” / “The project just changed. Check and try again.”  |
+| Project saved, link failed      | Closes; the page alert “Đã cập nhật dự án, nhưng chưa gắn được mục này.” / “The project was updated, but this entry could not be linked to it.” with “Gắn lại” / “Link again” |
+| `public_state_busy`, rate limit | Keeps the choices; says to try again                                                                                                                                          |
+
+## Project editor
+
+`ProjectTracks.vue` adds a section “Nhật ký liên quan” / “Related tracks”
+between Resumes and Address in the [project editor](projects.md#project-editor).
+It lists the five newest linked entries, each as its date and title, and the
+link “Xem tất cả trong Nhật ký” / “See all in Tracks” to
+`/app/tracks?projectId={id}`. With none it shows one muted line: “Chưa có mục
+nhật ký nào gắn với dự án này.” or “No track entries are linked to this
+project.” A failed read shows Retry in place of the list and never blocks the
+editor.
+
+## Consent
+
+The consent page gains two scope rows and one note.
+
+| Scope          | Vietnamese name and description                          | English name and description                            |
+| -------------- | -------------------------------------------------------- | ------------------------------------------------------- |
+| `tracks:read`  | Đọc nhật ký. Xem mọi mục trong nhật ký riêng tư của bạn. | Read tracks. View every entry in your private tracks.   |
+| `tracks:write` | Chỉnh sửa nhật ký. Thêm, sửa và xóa mục nhật ký của bạn. | Write tracks. Add, edit, and delete your track entries. |
+
+When a request asks for `tracks:read`, the page adds “Nội dung trợ lý đọc sẽ
+được gửi tới nhà cung cấp của trợ lý.” or “What the assistant reads goes to its
+provider.” under the scope list.
+
+## Accessibility and fit
+
+- Every control has a visible label; the row's title button has
+  `aria-haspopup="dialog"`.
+- The kind controls are radio groups with arrow-key movement. Technology chips
+  are a list whose remove buttons name their chip. Link rows name their inputs
+  with the row number.
+- Dialogs trap focus and return it to their trigger; after a delete, focus moves
+  to the next row's title, or to New entry when the list is empty.
+- Status changes are announced politely; errors that block saving are assertive
+  and keep `role="alert"`.
+- Dates are formatted from the calendar date's parts in UTC, so a time zone
+  never shifts the day.
+- Entry text and titles render as text; a link's visible text is never used as
+  its address.
+- Nothing overflows horizontally from 320 px; targets are at least 44 px under
+  `pointer: coarse`; no animation runs beyond the primitives' own, and reduced
+  motion removes those.
+- No serious or critical axe violation in light or dark theme.
+
+## Components
+
+`TrackList.vue`, `TrackEntryRow.vue`, `TrackFilters.vue`,
+`TrackEntryDialog.vue`, `TrackLinksField.vue`, `TrackToProjectDialog.vue`,
+`TrackAddToProjectDialog.vue` and `TrackDeleteDialog.vue` in
+`apps/web/app/components/tracks/`, with the pure helpers `trackDocument.ts`
+(validation and size) and `trackToProject.ts` (text to description and merges).
+`apps/web/app/i18n/tracks.ts` holds every string above with identical keys in
+both languages.

@@ -8,6 +8,7 @@ const (
 	effectRead toolEffect = iota
 	effectCreate
 	effectLink
+	effectPrivateWrite
 	effectWrite
 )
 
@@ -26,9 +27,14 @@ func toolPresentationFor(name string) (toolPresentation, bool) {
 		"get_guide":                 {"Get an aboutme guide", effectRead},
 		"get_resume_for_comparison": {"Get a resume for comparison", effectRead},
 		"get_skill_evidence":        {"Get skill evidence", effectRead},
+		"list_track_entries":        {"List track entries", effectRead},
+		"get_track_entry":           {"Get a track entry", effectRead},
 		"create_resume":             {"Create a resume", effectCreate},
 		"create_project":            {"Create a project", effectCreate},
+		"create_track_entry":        {"Create a track entry", effectCreate},
 		"link_project":              {"Link a project", effectLink},
+		"update_track_entry":        {"Update a track entry", effectPrivateWrite},
+		"delete_track_entry":        {"Delete a track entry", effectPrivateWrite},
 		"delete_resume":             {"Delete a resume", effectWrite},
 		"update_resume_metadata":    {"Update resume metadata", effectWrite},
 		"upsert_entry":              {"Add or replace an entry", effectWrite},
@@ -57,7 +63,7 @@ func presented(tool *mcp.Tool) *mcp.Tool {
 	if !ok {
 		panic("mcp tools: no title and annotations for " + tool.Name)
 	}
-	destructive := presentation.effect == effectWrite
+	destructive := presentation.effect == effectWrite || presentation.effect == effectPrivateWrite
 	openWorld := presentation.effect == effectWrite || presentation.effect == effectLink
 	tool.Title = presentation.title
 	tool.Annotations = &mcp.ToolAnnotations{

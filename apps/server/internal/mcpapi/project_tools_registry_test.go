@@ -26,7 +26,7 @@ func TestProjectTools_RegistryListsTheResumeAndProjectToolsExactly(t *testing.T)
 		"get_resume", "list_resumes", "update_customization", "update_personal_details",
 		"update_photo_crop", "update_resume_metadata", "update_section", "update_structure",
 		"upload_photo", "upsert_entry", "get_guide", "get_resume_for_comparison", "get_skill_evidence",
-	}, projectToolNames...)
+	}, append(append([]string{}, projectToolNames...), trackToolNames...)...)
 	sort.Strings(want)
 	if !reflect.DeepEqual(names, want) {
 		t.Fatalf("tool names = %v, want %v", names, want)

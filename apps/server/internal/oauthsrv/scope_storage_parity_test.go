@@ -28,11 +28,16 @@ func storedScopeCandidates() []string {
 			permute(append(slices.Clone(prefix), rest[i]), slices.Concat(rest[:i:i], rest[i+1:]))
 		}
 	}
-	permute(nil, []string{"resumes:read", "resumes:write", "projects:read", "projects:write"})
+	permute(nil, []string{"resumes:read", "resumes:write", "projects:read", "projects:write", "tracks:read", "tracks:write"})
 	return append(candidates,
 		"resumes:read resumes:read",
 		"projects:read projects:read",
 		"projects:write projects:write",
+		"tracks:read tracks:read",
+		"tracks:write tracks:write",
+		"resumes:read resumes:write projects:read projects:write tracks:read tracks:write tracks:write",
+		"tracks:admin",
+		"tracks:readtracks:write",
 		"resumes:read resumes:write projects:read projects:write projects:write",
 		"resumes:read resumes:write resumes:read",
 		"projects:admin",
@@ -130,7 +135,7 @@ func TestParseStoredScopesAcceptsExactlyWhatTheDatabaseStores(t *testing.T) {
 			}
 		}
 	}
-	if accepted != 15 {
-		t.Errorf("accepted %d stored scope strings, want the 15 non-empty subsets in canonical order", accepted)
+	if accepted != 63 {
+		t.Errorf("accepted %d stored scope strings, want the 63 non-empty subsets in canonical order", accepted)
 	}
 }

@@ -49,7 +49,7 @@ These rows cover the assistant review features
 | AC-MCP-016 | Assistant review: guide registry | Each guide returns byte-equal text through its prompt and `get_guide` in both languages, at most 16 KiB, with one closed `language` argument and Vietnamese as the default | OPEN | None yet |
 | AC-MCP-017 | Assistant review: prompts | A wrong or extra prompt argument answers `-32602` without repeating the input; prompts advertise no list change; `prompts/get` spends the tool allowance | OPEN | None yet |
 | AC-MCP-018 | Assistant review: comparison tool | `get_resume_for_comparison` accepts only a resume UUID, returns plain text lines without name, contact details, photo, links or styling, marks hidden entries and stores nothing | OPEN | None yet |
-| AC-MCP-019 | Assistant review: tool registry | The registry has 25 tools, each with a title and four explicit annotations | OPEN | None yet |
+| AC-MCP-019 | Assistant review: tool registry | The registry has 30 tools, each with a title and four explicit annotations | OPEN | None yet |
 | AC-MCP-020 | Proposal sources: input | A source is a closed kind and a bounded one-line note; a refused note saves nothing and appears in no response, log or row; a direct save stores no source | OPEN | None yet |
 | AC-MCP-021 | Proposal sources: claims | The server marks every added achievement line, number and fact without a source by the fixed rules, and an older claim never takes a later call's source silently | OPEN | None yet |
 | AC-MCP-022 | Proposal sources: storage | Claims share the proposal's lock, limits, export and deletion; a missing or outdated value is detected again on read without a write | OPEN | None yet |

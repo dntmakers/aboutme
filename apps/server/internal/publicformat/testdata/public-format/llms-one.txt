@@ -12,6 +12,27 @@
 - [Connect an AI assistant with MCP](https://aboutme.example/guide/mcp)
 - [Source code](https://github.com/dntmakers/aboutme)
 
+## Guides
+
+- [Cẩm nang](https://aboutme.example/guide)
+- [Guides](https://aboutme.example/guide/en)
+- [CV tiếng Việt hay tiếng Anh: chọn thế nào?](https://aboutme.example/guide/resume-language)
+- [Vietnamese or English: choosing your resume language](https://aboutme.example/guide/en/resume-language)
+- [CV IT cần những mục nào?](https://aboutme.example/guide/resume-sections)
+- [Which sections a tech resume needs](https://aboutme.example/guide/en/resume-sections)
+- [Giữ thuật ngữ tiếng Anh trong CV tiếng Việt](https://aboutme.example/guide/english-terms)
+- [Keeping English terms in a Vietnamese resume](https://aboutme.example/guide/en/english-terms)
+- [Viết gạch đầu dòng có kết quả, không chỉ có nhiệm vụ](https://aboutme.example/guide/achievement-bullets)
+- [Write bullets that show results, not duties](https://aboutme.example/guide/en/achievement-bullets)
+- [Ngày tháng, học vấn, ngoại ngữ và chứng chỉ](https://aboutme.example/guide/entry-details)
+- [Dates, education, languages and certificates](https://aboutme.example/guide/en/entry-details)
+- [ATS đọc được gì trong CV của bạn?](https://aboutme.example/guide/ats-basics)
+- [What an ATS reads in your resume](https://aboutme.example/guide/en/ats-basics)
+- [CV đầu tiên khi chưa có kinh nghiệm](https://aboutme.example/guide/first-resume)
+- [Your first resume with no work experience](https://aboutme.example/guide/en/first-resume)
+- [Biến dự án thành bằng chứng](https://aboutme.example/guide/projects-as-proof)
+- [Turn projects into proof](https://aboutme.example/guide/en/projects-as-proof)
+
 ## Resumes
 
 - [ada](https://aboutme.example/ada.md)
