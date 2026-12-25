@@ -12,123 +12,123 @@ every row.
 `fieldsLevelsSkill0` to `5` and `fieldsLevelsLanguage0` to `5` are the six
 stored levels in order.
 
-| Key                                     | Vietnamese                                             | English                                               |
-| --------------------------------------- | ------------------------------------------------------ | ----------------------------------------------------- |
-| `fieldsPersonalTitle`                   | Thông tin cá nhân                                      | Personal details                                      |
-| `fieldsPersonalFullName`                | Họ và tên                                              | Full name                                             |
-| `fieldsPersonalHeadline`                | Tiêu đề                                                | Headline                                              |
-| `fieldsPersonalContactDetails`          | Thông tin liên hệ                                      | Contact details                                       |
-| `fieldsPersonalContactDetail`           | Thông tin liên hệ                                      | Contact detail                                        |
-| `fieldsPersonalType`                    | Loại                                                   | Type                                                  |
-| `fieldsPersonalValue`                   | Giá trị                                                | Value                                                 |
-| `fieldsPersonalLabel`                   | Nhãn                                                   | Label                                                 |
-| `fieldsPersonalShowAs`                  | Hiển thị                                               | Show as                                               |
-| `fieldsPersonalAddDetail`               | Thêm thông tin                                         | Add detail                                            |
-| `fieldsPersonalRemoveContactList`       | Xóa danh sách liên hệ                                  | Remove contact list                                   |
-| `fieldsPersonalContactLimit`            | Bạn có thể thêm tối đa 16 thông tin liên hệ.           | You can add up to 16 contact details.                 |
-| `fieldsPersonalUrlError`                | Dùng URL https:// viết thường.                         | Use a lowercase https:// URL.                         |
-| `fieldsPersonalMoreOptions`             | Tùy chọn khác cho thông tin liên hệ                    | More options for contact detail                       |
-| `fieldsPersonalSetLabel`                | Đặt nhãn…                                              | Set label…                                            |
-| `fieldsPersonalHideDetail`              | Ẩn thông tin này                                       | Hide this detail                                      |
-| `fieldsPersonalMoveUp`                  | Di chuyển lên                                          | Move up                                               |
-| `fieldsPersonalMoveDown`                | Di chuyển xuống                                        | Move down                                             |
-| `fieldsPersonalRemoveDetail`            | Xóa thông tin                                          | Remove detail                                         |
-| `fieldsPersonalShortAddress`            | Địa chỉ ngắn                                           | Short address                                         |
-| `fieldsPersonalFullAddress`             | Địa chỉ đầy đủ                                         | Full address                                          |
-| `fieldsPersonalLabelDisplay`            | Nhãn                                                   | Label                                                 |
-| `fieldsPersonalLabelHint`               | Nhãn hiển thị nhãn của thông tin, hoặc tên loại.       | Label shows the detail's label, or the type's name.   |
-| `fieldsPersonalEmail`                   | Email                                                  | Email                                                 |
-| `fieldsPersonalPhone`                   | Điện thoại                                             | Phone                                                 |
-| `fieldsPersonalLocation`                | Địa điểm                                               | Location                                              |
-| `fieldsPersonalWebsite`                 | Trang web                                              | Website                                               |
-| `fieldsPersonalLinkedin`                | LinkedIn                                               | LinkedIn                                              |
-| `fieldsPersonalGithub`                  | GitHub                                                 | GitHub                                                |
-| `fieldsPersonalTwitter`                 | X (Twitter)                                            | X (Twitter)                                           |
-| `fieldsPersonalCustom`                  | Tùy chỉnh                                              | Custom                                                |
-| `fieldsLanguageResumeLanguage`          | Ngôn ngữ CV                                            | Resume language                                       |
-| `fieldsLanguageHint`                    | Ngôn ngữ CV của bạn được viết bằng.                    | The language your resume is written in.               |
-| `fieldsLanguageCode`                    | Mã ngôn ngữ                                            | Language code                                         |
-| `fieldsLanguageOther`                   | Khác…                                                  | Other…                                                |
-| `fieldsLanguageUnset`                   | Chưa đặt                                               | Not set                                               |
-| `fieldsLanguageCodeHint`                | Nhập mã ngôn ngữ, ví dụ fr hoặc zh-Hant.               | Enter a language code, such as fr or zh-Hant.         |
-| `fieldsLanguageCodeError`               | Nhập mã ngôn ngữ hợp lệ, ví dụ fr hoặc zh-Hant.        | Enter a valid language code, such as fr or zh-Hant.   |
-| `fieldsDatesStartDate`                  | Ngày bắt đầu                                           | Start date                                            |
-| `fieldsDatesEndDate`                    | Ngày kết thúc                                          | End date                                              |
-| `fieldsDatesDateRange`                  | Khoảng thời gian                                       | Date range                                            |
-| `fieldsDatesStartYear`                  | Năm bắt đầu                                            | Start year                                            |
-| `fieldsDatesStartMonth`                 | Tháng bắt đầu                                          | Start month                                           |
-| `fieldsDatesEndYear`                    | Năm kết thúc                                           | End year                                              |
-| `fieldsDatesEndMonth`                   | Tháng kết thúc                                         | End month                                             |
-| `fieldsDatesYear`                       | Năm                                                    | Year                                                  |
-| `fieldsDatesMonth`                      | Tháng                                                  | Month                                                 |
-| `fieldsDatesPresent`                    | Hiện tại                                               | Present                                               |
-| `fieldsDatesRemove`                     | Xóa ngày                                               | Remove date                                           |
-| `fieldsDatesInvalidYearMonth`           | Nhập năm và tháng hợp lệ.                              | Enter a valid year and month.                         |
-| `fieldsDatesInvalidStart`               | Nhập ngày bắt đầu hợp lệ.                              | Enter a valid start date.                             |
-| `fieldsDatesMissingEnd`                 | Thêm ngày kết thúc hoặc chọn Hiện tại để lưu ngày này. | Add an end date or tick Present to save this date.    |
-| `fieldsDatesOrder`                      | Ngày bắt đầu không được sau ngày kết thúc.             | Start date must not be after end date.                |
-| `fieldsLinksInvalid`                    | Nhập liên kết https://, hoặc địa chỉ mailto: hay tel:. | Enter an https:// link, or a mailto: or tel: address. |
-| `fieldsEntryCardHidden`                 | Ẩn                                                     | Hidden                                                |
-| `fieldsEntryCardMoveUp`                 | Di chuyển mục lên                                      | Move entry up                                         |
-| `fieldsEntryCardMoveDown`               | Di chuyển mục xuống                                    | Move entry down                                       |
-| `fieldsEntryCardDelete`                 | Xóa mục                                                | Delete entry                                          |
-| `fieldsEntryCardLibraryMark`            | Từ thư viện dự án                                      | From the project library                              |
-| `fieldsSectionAddEntry`                 | Thêm mục                                               | Add entry                                             |
-| `fieldsSectionIssues`                   | Vấn đề của phần                                        | Section issues                                        |
-| `fieldsSectionDeleteEntry`              | Xóa mục                                                | Delete entry                                          |
-| `fieldsSectionDeleteDescription(entry)` | Xóa {entry}?                                           | Delete {entry}?                                       |
-| `fieldsSectionDelete`                   | Xóa                                                    | Delete                                                |
-| `fieldsSectionEntryChanged`             | Mục đã thay đổi. Mở lại xác nhận xóa.                  | Entry changed. Reopen delete confirmation.            |
-| `fieldsSectionTooLong`                  | Giá trị này quá dài.                                   | This value is too long.                               |
-| `fieldsSectionTooMany`                  | Phần này có quá nhiều mục.                             | There are too many entries in this section.           |
-| `fieldsSectionRichTextTooLong`          | Văn bản có định dạng quá dài.                          | Rich text is too long.                                |
-| `fieldsSectionFormat`                   | Nhập giá trị theo định dạng yêu cầu.                   | Enter a value in the required format.                 |
-| `fieldsSectionGeneric`                  | Giá trị này cần được kiểm tra.                         | This value needs attention.                           |
-| `fieldsLevelsUnset`                     | Chưa đặt                                               | Not set                                               |
-| `fieldsLevelsSkill0`                    | Không có                                               | None                                                  |
-| `fieldsLevelsSkill1`                    | Mới bắt đầu                                            | Beginner                                              |
-| `fieldsLevelsSkill2`                    | Cơ bản                                                 | Basic                                                 |
-| `fieldsLevelsSkill3`                    | Trung cấp                                              | Intermediate                                          |
-| `fieldsLevelsSkill4`                    | Nâng cao                                               | Advanced                                              |
-| `fieldsLevelsSkill5`                    | Chuyên gia                                             | Expert                                                |
-| `fieldsLevelsLanguage0`                 | Không có                                               | None                                                  |
-| `fieldsLevelsLanguage1`                 | Sơ cấp                                                 | Elementary                                            |
-| `fieldsLevelsLanguage2`                 | Làm việc hạn chế                                       | Limited working                                       |
-| `fieldsLevelsLanguage3`                 | Làm việc chuyên nghiệp                                 | Professional working                                  |
-| `fieldsLevelsLanguage4`                 | Thành thạo                                             | Full professional                                     |
-| `fieldsLevelsLanguage5`                 | Bản ngữ hoặc song ngữ                                  | Native or bilingual                                   |
-| `fieldsEntryProfileText`                | Nội dung hồ sơ                                         | Profile text                                          |
-| `fieldsEntryWorkJobTitle`               | Chức danh                                              | Job title                                             |
-| `fieldsEntryWorkEmployer`               | Công ty                                                | Employer                                              |
-| `fieldsEntryWorkEmployerLink`           | Liên kết công ty                                       | Employer link                                         |
-| `fieldsEntryWorkCity`                   | Thành phố                                              | City                                                  |
-| `fieldsEntryWorkCountry`                | Quốc gia                                               | Country                                               |
-| `fieldsEntryWorkDescription`            | Mô tả công việc                                        | Work description                                      |
-| `fieldsEntryEducationDegree`            | Bằng cấp                                               | Degree                                                |
-| `fieldsEntryEducationSchool`            | Trường                                                 | School                                                |
-| `fieldsEntryEducationSchoolLink`        | Liên kết trường                                        | School link                                           |
-| `fieldsEntryEducationCity`              | Thành phố                                              | City                                                  |
-| `fieldsEntryEducationCountry`           | Quốc gia                                               | Country                                               |
-| `fieldsEntryEducationDescription`       | Mô tả học vấn                                          | Education description                                 |
-| `fieldsEntrySkillName`                  | Tên                                                    | Name                                                  |
-| `fieldsEntrySkillLevel`                 | Cấp độ                                                 | Level                                                 |
-| `fieldsEntrySkillInfoHtml`              | Thông tin kỹ năng                                      | Skill information                                     |
-| `fieldsEntryLanguageName`               | Tên                                                    | Name                                                  |
-| `fieldsEntryLanguageLevel`              | Cấp độ                                                 | Level                                                 |
-| `fieldsEntryCertificateTitle`           | Tiêu đề                                                | Title                                                 |
-| `fieldsEntryCertificateTitleLink`       | Liên kết tiêu đề                                       | Title link                                            |
-| `fieldsEntryCertificateIssuer`          | Tổ chức cấp                                            | Issuer                                                |
-| `fieldsEntryCertificateDate`            | Ngày                                                   | Date                                                  |
-| `fieldsEntryCertificateDescription`     | Mô tả chứng chỉ                                        | Certificate description                               |
-| `fieldsEntryProjectTitle`               | Tiêu đề                                                | Title                                                 |
-| `fieldsEntryProjectSubtitle`            | Phụ đề                                                 | Subtitle                                              |
-| `fieldsEntryProjectLink`                | Liên kết dự án                                         | Project link                                          |
-| `fieldsEntryProjectDescription`         | Mô tả dự án                                            | Project description                                   |
-| `fieldsEntryCustomTitle`                | Tiêu đề                                                | Title                                                 |
-| `fieldsEntryCustomTitleLink`            | Liên kết tiêu đề                                       | Title link                                            |
-| `fieldsEntryCustomSubtitle`             | Phụ đề                                                 | Subtitle                                              |
-| `fieldsEntryCustomCity`                 | Thành phố                                              | City                                                  |
-| `fieldsEntryCustomDescription`          | Mô tả tùy chỉnh                                        | Custom description                                    |
+| Key                                     | Vietnamese                                                 | English                                                         |
+| --------------------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------- |
+| `fieldsPersonalTitle`                   | Thông tin cá nhân                                          | Personal details                                                |
+| `fieldsPersonalFullName`                | Họ và tên                                                  | Full name                                                       |
+| `fieldsPersonalHeadline`                | Tiêu đề                                                    | Headline                                                        |
+| `fieldsPersonalContactDetails`          | Thông tin liên hệ                                          | Contact details                                                 |
+| `fieldsPersonalContactDetail`           | Thông tin liên hệ                                          | Contact detail                                                  |
+| `fieldsPersonalType`                    | Loại                                                       | Type                                                            |
+| `fieldsPersonalValue`                   | Giá trị                                                    | Value                                                           |
+| `fieldsPersonalLabel`                   | Nhãn                                                       | Label                                                           |
+| `fieldsPersonalShowAs`                  | Hiển thị                                                   | Show as                                                         |
+| `fieldsPersonalAddDetail`               | Thêm thông tin                                             | Add detail                                                      |
+| `fieldsPersonalRemoveContactList`       | Xóa danh sách liên hệ                                      | Remove contact list                                             |
+| `fieldsPersonalContactLimit`            | Bạn có thể thêm tối đa 16 thông tin liên hệ.               | You can add up to 16 contact details.                           |
+| `fieldsPersonalUrlError`                | Dùng URL https:// viết thường.                             | Use a lowercase https:// URL.                                   |
+| `fieldsPersonalMoreOptions`             | Tùy chọn khác cho thông tin liên hệ                        | More options for contact detail                                 |
+| `fieldsPersonalSetLabel`                | Đặt nhãn…                                                  | Set label…                                                      |
+| `fieldsPersonalHideDetail`              | Ẩn thông tin này                                           | Hide this detail                                                |
+| `fieldsPersonalMoveUp`                  | Di chuyển lên                                              | Move up                                                         |
+| `fieldsPersonalMoveDown`                | Di chuyển xuống                                            | Move down                                                       |
+| `fieldsPersonalRemoveDetail`            | Xóa thông tin                                              | Remove detail                                                   |
+| `fieldsPersonalShortAddress`            | Địa chỉ ngắn                                               | Short address                                                   |
+| `fieldsPersonalFullAddress`             | Địa chỉ đầy đủ                                             | Full address                                                    |
+| `fieldsPersonalLabelDisplay`            | Nhãn                                                       | Label                                                           |
+| `fieldsPersonalLabelHint`               | Hiển thị nhãn bạn đặt; nếu chưa đặt thì hiển thị tên loại. | Shows the label you set, or the type's name when there is none. |
+| `fieldsPersonalEmail`                   | Email                                                      | Email                                                           |
+| `fieldsPersonalPhone`                   | Điện thoại                                                 | Phone                                                           |
+| `fieldsPersonalLocation`                | Địa điểm                                                   | Location                                                        |
+| `fieldsPersonalWebsite`                 | Trang web                                                  | Website                                                         |
+| `fieldsPersonalLinkedin`                | LinkedIn                                                   | LinkedIn                                                        |
+| `fieldsPersonalGithub`                  | GitHub                                                     | GitHub                                                          |
+| `fieldsPersonalTwitter`                 | X (Twitter)                                                | X (Twitter)                                                     |
+| `fieldsPersonalCustom`                  | Tùy chỉnh                                                  | Custom                                                          |
+| `fieldsLanguageResumeLanguage`          | Ngôn ngữ CV                                                | Resume language                                                 |
+| `fieldsLanguageHint`                    | Ngôn ngữ CV của bạn được viết bằng.                        | The language your resume is written in.                         |
+| `fieldsLanguageCode`                    | Mã ngôn ngữ                                                | Language code                                                   |
+| `fieldsLanguageOther`                   | Khác…                                                      | Other…                                                          |
+| `fieldsLanguageUnset`                   | Chưa đặt                                                   | Not set                                                         |
+| `fieldsLanguageCodeHint`                | Nhập mã ngôn ngữ, ví dụ fr hoặc zh-Hant.                   | Enter a language code, such as fr or zh-Hant.                   |
+| `fieldsLanguageCodeError`               | Nhập mã ngôn ngữ hợp lệ, ví dụ fr hoặc zh-Hant.            | Enter a valid language code, such as fr or zh-Hant.             |
+| `fieldsDatesStartDate`                  | Ngày bắt đầu                                               | Start date                                                      |
+| `fieldsDatesEndDate`                    | Ngày kết thúc                                              | End date                                                        |
+| `fieldsDatesDateRange`                  | Khoảng thời gian                                           | Date range                                                      |
+| `fieldsDatesStartYear`                  | Năm bắt đầu                                                | Start year                                                      |
+| `fieldsDatesStartMonth`                 | Tháng bắt đầu                                              | Start month                                                     |
+| `fieldsDatesEndYear`                    | Năm kết thúc                                               | End year                                                        |
+| `fieldsDatesEndMonth`                   | Tháng kết thúc                                             | End month                                                       |
+| `fieldsDatesYear`                       | Năm                                                        | Year                                                            |
+| `fieldsDatesMonth`                      | Tháng                                                      | Month                                                           |
+| `fieldsDatesPresent`                    | Hiện tại                                                   | Present                                                         |
+| `fieldsDatesRemove`                     | Xóa ngày                                                   | Remove date                                                     |
+| `fieldsDatesInvalidYearMonth`           | Nhập năm và tháng hợp lệ.                                  | Enter a valid year and month.                                   |
+| `fieldsDatesInvalidStart`               | Nhập ngày bắt đầu hợp lệ.                                  | Enter a valid start date.                                       |
+| `fieldsDatesMissingEnd`                 | Thêm ngày kết thúc hoặc chọn Hiện tại để lưu ngày này.     | Add an end date or tick Present to save this date.              |
+| `fieldsDatesOrder`                      | Ngày bắt đầu không được sau ngày kết thúc.                 | Start date must not be after end date.                          |
+| `fieldsLinksInvalid`                    | Nhập liên kết https://, hoặc địa chỉ mailto: hay tel:.     | Enter an https:// link, or a mailto: or tel: address.           |
+| `fieldsEntryCardHidden`                 | Ẩn                                                         | Hidden                                                          |
+| `fieldsEntryCardMoveUp`                 | Di chuyển mục lên                                          | Move entry up                                                   |
+| `fieldsEntryCardMoveDown`               | Di chuyển mục xuống                                        | Move entry down                                                 |
+| `fieldsEntryCardDelete`                 | Xóa mục                                                    | Delete entry                                                    |
+| `fieldsEntryCardLibraryMark`            | Từ thư viện dự án                                          | From the project library                                        |
+| `fieldsSectionAddEntry`                 | Thêm mục                                                   | Add entry                                                       |
+| `fieldsSectionIssues`                   | Vấn đề của phần                                            | Section issues                                                  |
+| `fieldsSectionDeleteEntry`              | Xóa mục                                                    | Delete entry                                                    |
+| `fieldsSectionDeleteDescription(entry)` | Xóa {entry}?                                               | Delete {entry}?                                                 |
+| `fieldsSectionDelete`                   | Xóa                                                        | Delete                                                          |
+| `fieldsSectionEntryChanged`             | Mục đã thay đổi. Mở lại xác nhận xóa.                      | Entry changed. Reopen delete confirmation.                      |
+| `fieldsSectionTooLong`                  | Giá trị này quá dài.                                       | This value is too long.                                         |
+| `fieldsSectionTooMany`                  | Phần này có quá nhiều mục.                                 | There are too many entries in this section.                     |
+| `fieldsSectionRichTextTooLong`          | Văn bản có định dạng quá dài.                              | Rich text is too long.                                          |
+| `fieldsSectionFormat`                   | Nhập giá trị theo định dạng yêu cầu.                       | Enter a value in the required format.                           |
+| `fieldsSectionGeneric`                  | Giá trị này cần được kiểm tra.                             | This value needs attention.                                     |
+| `fieldsLevelsUnset`                     | Chưa đặt                                                   | Not set                                                         |
+| `fieldsLevelsSkill0`                    | Không có                                                   | None                                                            |
+| `fieldsLevelsSkill1`                    | Mới bắt đầu                                                | Beginner                                                        |
+| `fieldsLevelsSkill2`                    | Cơ bản                                                     | Basic                                                           |
+| `fieldsLevelsSkill3`                    | Trung cấp                                                  | Intermediate                                                    |
+| `fieldsLevelsSkill4`                    | Nâng cao                                                   | Advanced                                                        |
+| `fieldsLevelsSkill5`                    | Chuyên gia                                                 | Expert                                                          |
+| `fieldsLevelsLanguage0`                 | Không có                                                   | None                                                            |
+| `fieldsLevelsLanguage1`                 | Sơ cấp                                                     | Elementary                                                      |
+| `fieldsLevelsLanguage2`                 | Làm việc hạn chế                                           | Limited working                                                 |
+| `fieldsLevelsLanguage3`                 | Làm việc chuyên nghiệp                                     | Professional working                                            |
+| `fieldsLevelsLanguage4`                 | Thành thạo                                                 | Full professional                                               |
+| `fieldsLevelsLanguage5`                 | Bản ngữ hoặc song ngữ                                      | Native or bilingual                                             |
+| `fieldsEntryProfileText`                | Nội dung hồ sơ                                             | Profile text                                                    |
+| `fieldsEntryWorkJobTitle`               | Chức danh                                                  | Job title                                                       |
+| `fieldsEntryWorkEmployer`               | Công ty                                                    | Employer                                                        |
+| `fieldsEntryWorkEmployerLink`           | Liên kết công ty                                           | Employer link                                                   |
+| `fieldsEntryWorkCity`                   | Thành phố                                                  | City                                                            |
+| `fieldsEntryWorkCountry`                | Quốc gia                                                   | Country                                                         |
+| `fieldsEntryWorkDescription`            | Mô tả công việc                                            | Work description                                                |
+| `fieldsEntryEducationDegree`            | Bằng cấp                                                   | Degree                                                          |
+| `fieldsEntryEducationSchool`            | Trường                                                     | School                                                          |
+| `fieldsEntryEducationSchoolLink`        | Liên kết trường                                            | School link                                                     |
+| `fieldsEntryEducationCity`              | Thành phố                                                  | City                                                            |
+| `fieldsEntryEducationCountry`           | Quốc gia                                                   | Country                                                         |
+| `fieldsEntryEducationDescription`       | Mô tả học vấn                                              | Education description                                           |
+| `fieldsEntrySkillName`                  | Tên                                                        | Name                                                            |
+| `fieldsEntrySkillLevel`                 | Cấp độ                                                     | Level                                                           |
+| `fieldsEntrySkillInfoHtml`              | Thông tin kỹ năng                                          | Skill information                                               |
+| `fieldsEntryLanguageName`               | Tên                                                        | Name                                                            |
+| `fieldsEntryLanguageLevel`              | Cấp độ                                                     | Level                                                           |
+| `fieldsEntryCertificateTitle`           | Tiêu đề                                                    | Title                                                           |
+| `fieldsEntryCertificateTitleLink`       | Liên kết tiêu đề                                           | Title link                                                      |
+| `fieldsEntryCertificateIssuer`          | Tổ chức cấp                                                | Issuer                                                          |
+| `fieldsEntryCertificateDate`            | Ngày                                                       | Date                                                            |
+| `fieldsEntryCertificateDescription`     | Mô tả chứng chỉ                                            | Certificate description                                         |
+| `fieldsEntryProjectTitle`               | Tiêu đề                                                    | Title                                                           |
+| `fieldsEntryProjectSubtitle`            | Phụ đề                                                     | Subtitle                                                        |
+| `fieldsEntryProjectLink`                | Liên kết dự án                                             | Project link                                                    |
+| `fieldsEntryProjectDescription`         | Mô tả dự án                                                | Project description                                             |
+| `fieldsEntryCustomTitle`                | Tiêu đề                                                    | Title                                                           |
+| `fieldsEntryCustomTitleLink`            | Liên kết tiêu đề                                           | Title link                                                      |
+| `fieldsEntryCustomSubtitle`             | Phụ đề                                                     | Subtitle                                                        |
+| `fieldsEntryCustomCity`                 | Thành phố                                                  | City                                                            |
+| `fieldsEntryCustomDescription`          | Mô tả tùy chỉnh                                            | Custom description                                              |
 
 ### Project entries, same as the web: `editorFieldsCopy.projectLinks`, prefix `fields`
 
@@ -169,6 +169,9 @@ stored levels in order.
 | `entryHideSwitch`         | Ẩn mục này khỏi CV                                       | Hide this entry from the resume                         |
 | `entryDeletePublic(link)` | CV đang công khai. Mục này sẽ biến mất khỏi {link} ngay. | This resume is public. The entry leaves {link} at once. |
 | `entryRefreshPublic`      | CV đang công khai. Nội dung mới hiển thị ngay.           | This resume is public. The new text shows at once.      |
+| `entryGoneTitle`          | Mục này không còn nữa                                    | This entry no longer exists                             |
+| `entryGoneBody`           | Có thể mục đã bị xóa ở nơi khác.                         | It may have been deleted elsewhere.                     |
+| `personalHeadlineExample` | Ví dụ: Backend Engineer                                  | Example: Backend Engineer                               |
 
 ## Text
 
@@ -191,12 +194,16 @@ stored levels in order.
 
 ### App only
 
-| Key                 | Vietnamese                                                                             | English                                                                           |
-| ------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `textLinkApply`     | Gắn liên kết                                                                           | Add link                                                                          |
-| `textReadOnlyTitle` | Chưa sửa được văn bản này trong ứng dụng                                               | This text can't be edited in the app yet                                          |
-| `textReadOnlyBody`  | Văn bản có định dạng mà ứng dụng chưa hỗ trợ. Hãy sửa trên web để không mất định dạng. | It has formatting the app doesn't support. Edit it on the web so nothing is lost. |
-| `textEditOnWeb`     | Sửa trên web                                                                           | Edit on the web                                                                   |
+| Key                 | Vietnamese                                                                                               | English                                                                                                |
+| ------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `textLinkApply`     | Gắn liên kết                                                                                             | Add link                                                                                               |
+| `textReadOnlyTitle` | Chưa sửa được văn bản này trong ứng dụng                                                                 | This text can't be edited in the app yet                                                               |
+| `textReadOnlyBody`  | Văn bản có định dạng mà ứng dụng chưa hỗ trợ. Hãy sửa trên web để không mất định dạng.                   | It has formatting the app doesn't support. Edit it on the web so nothing is lost.                      |
+| `textEditOnWeb`     | Sửa trên web                                                                                             | Edit on the web                                                                                        |
+| `textTooLongTitle`  | Văn bản quá dài nên chưa được lưu                                                                        | The text is too long to save                                                                           |
+| `textTooLongBody`   | Nếu thoát bây giờ, phần bạn viết từ lần lưu gần nhất sẽ mất. Hãy rút gọn, hoặc sao chép trước khi thoát. | If you leave now, what you wrote since the last save is lost. Shorten it, or copy it before you leave. |
+| `textCopyAll`       | Sao chép toàn bộ                                                                                         | Copy all of it                                                                                         |
+| `textDiscard`       | Bỏ phần chưa lưu                                                                                         | Discard the unsaved part                                                                               |
 
 ## Photo
 
@@ -246,12 +253,14 @@ stored levels in order.
 
 ### App only
 
-| Key                  | Vietnamese                                                     | English                                                            |
-| -------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `photoCropHintTouch` | Kéo để chọn phần hiển thị trên CV, chụm hai ngón để thu phóng. | Drag to choose the part shown on the resume, and pinch to zoom.    |
-| `photoNudgeUp`       | Dịch lên                                                       | Move up                                                            |
-| `photoNudgeDown`     | Dịch xuống                                                     | Move down                                                          |
-| `photoNudgeLeft`     | Dịch sang trái                                                 | Move left                                                          |
-| `photoNudgeRight`    | Dịch sang phải                                                 | Move right                                                         |
-| `photoPublicNote`    | CV đang công khai nên ảnh mới hiển thị ngay khi tải lên.       | This resume is public, so a new photo shows as soon as it uploads. |
-| `photoDeletePublic`  | CV đang công khai. Ảnh sẽ biến mất khỏi trang công khai ngay.  | This resume is public. The photo leaves the public page at once.   |
+| Key                  | Vietnamese                                                               | English                                                                   |
+| -------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| `photoCropHintTouch` | Kéo để chọn phần hiển thị trên CV, chụm hai ngón để thu phóng.           | Drag to choose the part shown on the resume, and pinch to zoom.           |
+| `photoNudgeUp`       | Dịch lên                                                                 | Move up                                                                   |
+| `photoNudgeDown`     | Dịch xuống                                                               | Move down                                                                 |
+| `photoNudgeLeft`     | Dịch sang trái                                                           | Move left                                                                 |
+| `photoNudgeRight`    | Dịch sang phải                                                           | Move right                                                                |
+| `photoPublicNote`    | CV đang công khai nên ảnh mới hiển thị ngay khi tải lên.                 | This resume is public, so a new photo shows as soon as it uploads.        |
+| `photoDeletePublic`  | CV đang công khai. Ảnh sẽ biến mất khỏi trang công khai ngay.            | This resume is public. The photo leaves the public page at once.          |
+| `photoBlocked`       | Chờ các thay đổi của bạn được lưu, hoặc giải quyết chúng, rồi thử lại.   | Wait until your changes are saved, or resolve them, then try again.       |
+| `photoCropLater`     | Ảnh đã được tải lên nhưng chưa mở được phần cắt. Bạn có thể cắt ảnh sau. | The photo is uploaded, but the crop couldn't open. You can crop it later. |

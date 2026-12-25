@@ -18,6 +18,9 @@ class AppStorage {
        projectJournals = KeyedFiles(
          Directory('${support.path}/aboutme/project-journals'),
        ),
+       trackDrafts = KeyedFiles(
+         Directory('${support.path}/aboutme/track-drafts'),
+       ),
        cache = DocumentCache(Directory('${support.path}/aboutme/cache'));
 
   final Directory _root;
@@ -25,6 +28,7 @@ class AppStorage {
   final Directory documents;
   final KeyedFiles journals;
   final KeyedFiles projectJournals;
+  final KeyedFiles trackDrafts;
   final DocumentCache cache;
 
   File get _installed => File('${_root.path}/installed');
@@ -81,6 +85,7 @@ class AppStorage {
   Future<void> removeAccountData() async {
     await journals.clear();
     await projectJournals.clear();
+    await trackDrafts.clear();
     await cache.clear();
     await clearDocuments();
   }

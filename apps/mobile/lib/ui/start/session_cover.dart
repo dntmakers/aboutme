@@ -95,12 +95,16 @@ class _SessionCoverState extends State<SessionCover> {
         child: DialogFrame(
           title: messages.sessionOtherTitle,
           children: [
-            if (kept.resumes > 0) Text(messages.sessionOtherBody(kept.resumes)),
-            if (kept.resumes > 0 && kept.projects > 0)
-              const SizedBox(height: 12),
-            if (kept.projects > 0)
-              Text(messages.sessionOtherProjects(kept.projects)),
-            const SizedBox(height: 16),
+            for (final line in [
+              if (kept.resumes > 0) messages.sessionOtherBody(kept.resumes),
+              if (kept.projects > 0)
+                messages.sessionOtherProjects(kept.projects),
+              if (kept.tracks > 0) messages.sessionOtherTracks(kept.tracks),
+            ])
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(line),
+              ),
             ButtonGroup(
               children: [
                 AppButton(

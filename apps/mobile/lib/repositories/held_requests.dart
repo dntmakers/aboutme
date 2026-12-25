@@ -10,11 +10,12 @@ class HeldRequests {
     required ApiRequest Function(String key) build,
     required Future<Outcome<T>> Function(ApiRequest request) dispatch,
     String intent = '',
+    String? key,
   }) async {
     final known = _held[name];
-    final request = known != null && known.intent == intent
+    final request = key == null && known != null && known.intent == intent
         ? known.request
-        : build(newUuid());
+        : build(key ?? newUuid());
     _held[name] = (intent: intent, request: request);
     final outcome = await dispatch(request);
     if (outcome case Failed(:final failure) when _mayHaveApplied(failure)) {

@@ -128,7 +128,7 @@ class _PhotoBody extends StatelessWidget {
         PhotoProblem.none => null,
         PhotoProblem.type => messages.controlsImageType,
         PhotoProblem.tooLarge => messages.controlsImageLarge,
-        PhotoProblem.blocked => messages.publishBlockedSaving,
+        PhotoProblem.blocked => messages.photoBlocked,
         PhotoProblem.failed => switch (model.failure) {
           null => messages.controlsImageInvalid,
           Failure(kind: FailureKind.changed) =>
@@ -157,14 +157,14 @@ class _PhotoBody extends StatelessWidget {
     ResumeViewModel resume,
     PhotoViewModel model,
   ) async {
-    var bytes = model.bytes;
-    for (var wait = 0; bytes == null && wait < 50; wait += 1) {
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-      if (!context.mounted) return;
-      bytes = model.bytes;
-    }
+    await model.read;
+    if (!context.mounted) return;
+    final bytes = model.bytes;
     final photo = model.photo;
-    if (bytes == null || photo == null || !context.mounted) return;
+    if (bytes == null || photo == null) {
+      showNotice(context, Messages.of(context).photoCropLater);
+      return;
+    }
     final chosen = await showPhotoCrop(context, bytes, cropOf(photo));
     if (chosen != null) resume.edit(PhotoCropIntent(chosen.crop?.toJson()));
   }

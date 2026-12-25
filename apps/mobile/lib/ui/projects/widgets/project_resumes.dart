@@ -122,11 +122,14 @@ class _ResumeRow extends StatelessWidget {
         ? null
         : linkedEntry(document, model.projectId);
     context.go(
-      entry == null
-          ? '/resumes/${summary.id}'
-          : '/resumes/${summary.id}/sections/'
-                '${Uri.encodeComponent(entry.sectionKey)}'
-                '/entries/${entry.entryId}',
+      withOrigin(
+        context,
+        entry == null
+            ? '/resumes/${summary.id}'
+            : '/resumes/${summary.id}/sections/'
+                  '${Uri.encodeComponent(entry.sectionKey)}'
+                  '/entries/${entry.entryId}',
+      ),
     );
   }
 

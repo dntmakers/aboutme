@@ -25,6 +25,7 @@ import '../repositories/realtime.dart';
 import '../repositories/resume_repository.dart';
 import '../repositories/session_repository.dart';
 import '../repositories/settings_repository.dart';
+import '../repositories/track_drafts.dart';
 import '../repositories/track_repository.dart';
 import '../repositories/views_repository.dart';
 import '../session/native_auth.dart';
@@ -127,6 +128,12 @@ class AppDependencies {
     history = HistoryRepository(transport, resumes, _scope);
     views = ViewsRepository(transport, _scope);
     tracks = TrackRepository(transport, _scope);
+    trackDrafts = TrackDrafts(
+      tracks,
+      storage.trackDrafts,
+      _scope,
+      runtime: runtime,
+    );
     photos = PhotoRepository(resumes, _scope);
     pdfs = PdfRepository(transport, PdfFiles(storage.documents), _scope);
     state = AppState(
@@ -142,6 +149,7 @@ class AppDependencies {
       connection: connection,
       resumes: resumes,
       projects: projects,
+      trackDrafts: trackDrafts,
       account: accounts,
     );
     connection.addListener(_connectionChanged);
@@ -180,6 +188,7 @@ class AppDependencies {
   late final HistoryRepository history;
   late final ViewsRepository views;
   late final TrackRepository tracks;
+  late final TrackDrafts trackDrafts;
   late final PhotoRepository photos;
   late final PdfRepository pdfs;
   late final AppState state;
@@ -218,6 +227,7 @@ class AppDependencies {
     if (session.status != SessionStatus.signedIn) return;
     resumes.wake();
     projects.wake();
+    trackDrafts.wake();
     if (realtime.isRunning) {
       realtime.readAgain();
     } else {
@@ -230,6 +240,7 @@ class AppDependencies {
     if (_wasOffline && !isOffline) {
       resumes.wake();
       projects.wake();
+      trackDrafts.wake();
       if (!capabilities.isKnown) unawaited(capabilities.load());
     } else if (isOffline && !_wasOffline) {
       realtime.connectAgain();
@@ -261,10 +272,15 @@ class AppDependencies {
     if (_scope.current?.accountId == account) {
       await resumes.resumeSession();
       await projects.resumeSession();
+      trackDrafts.wake();
     } else {
       if (_scope.current != null || _leaving != null) await _leave();
       final lease = _scope.open(account);
-      await Future.wait([resumes.restore(), projects.restore()]);
+      await Future.wait([
+        resumes.restore(),
+        projects.restore(),
+        trackDrafts.restore(),
+      ]);
       if (!lease.isOpen) return;
     }
     if (_isForeground) realtime.start();
@@ -284,7 +300,8 @@ class AppDependencies {
     history.forgetRequests();
     photos.clear();
     pdfs.clear();
-    await Future.wait([resumes.close(), projects.close()]);
+    state.held.clear();
+    await Future.wait([resumes.close(), projects.close(), trackDrafts.close()]);
   }
 
   Future<void> close() async {

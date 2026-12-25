@@ -102,8 +102,7 @@ class AccessFields extends StatelessWidget {
             label: messages.publishReviewLabel,
             help: draft.live
                 ? messages.publishReviewHelp
-                : '${messages.publishReviewHelp} '
-                      '${messages.publishReviewNeedsPublic}',
+                : messages.publishReviewNeedsPublic,
             value: draft.reviewEnabled,
             onChanged: needsLive
                 ? null

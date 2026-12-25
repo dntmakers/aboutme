@@ -68,6 +68,7 @@ class AppShell extends StatelessWidget {
       shell.goBranch(branch, initialLocation: branch == shell.currentIndex);
     }
 
+    final page = ScaffoldMessenger(child: shell);
     return PopScope(
       canPop: shell.currentIndex == 0,
       onPopInvokedWithResult: (didPop, _) {
@@ -101,10 +102,10 @@ class AppShell extends StatelessWidget {
                     width: 1,
                     color: context.colors.outlineVariant,
                   ),
-                  Expanded(child: shell),
+                  Expanded(child: page),
                 ],
               )
-            : shell,
+            : page,
         bottomNavigationBar: isWide
             ? null
             : Semantics(

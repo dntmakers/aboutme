@@ -18,6 +18,8 @@ import '../ui/start/update_screen.dart';
 import 'dependencies.dart';
 import 'router.dart';
 
+const double _maxTextScale = 2;
+
 enum _Cover { session, update }
 
 class AboutmeApp extends StatefulWidget {
@@ -136,6 +138,7 @@ class _AboutmeAppState extends State<AboutmeApp> {
         Provider.value(value: deps.history),
         Provider.value(value: deps.views),
         Provider.value(value: deps.tracks),
+        Provider.value(value: deps.trackDrafts),
         Provider.value(value: deps.photos),
         Provider.value(value: deps.pdfs),
       ],
@@ -171,8 +174,11 @@ class _AboutmeAppState extends State<AboutmeApp> {
           value: isDark
               ? SystemUiOverlayStyle.light
               : SystemUiOverlayStyle.dark,
-          // ignore: deprecated_member_use
-          child: MaterialUiCompatibilityBridge(child: child!),
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: _maxTextScale,
+            // ignore: deprecated_member_use
+            child: MaterialUiCompatibilityBridge(child: child!),
+          ),
         );
       },
     );

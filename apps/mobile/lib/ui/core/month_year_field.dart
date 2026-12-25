@@ -2,14 +2,17 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../../document/dates.dart';
 import '../../l10n/generated/messages.dart';
+import 'app_state.dart';
 import 'buttons.dart';
 import 'choices.dart';
 import 'colors.dart';
 import 'fields.dart';
 import 'formats.dart';
+import 'held_inputs.dart';
 import 'sheets.dart';
 
 class MonthYearField extends StatelessWidget {
@@ -17,6 +20,7 @@ class MonthYearField extends StatelessWidget {
     required this.label,
     required this.value,
     required this.onChanged,
+    this.hint,
     this.error,
     this.isMarked = false,
     super.key,
@@ -25,6 +29,7 @@ class MonthYearField extends StatelessWidget {
   final String label;
   final YearMonth? value;
   final ValueChanged<YearMonth?>? onChanged;
+  final String? hint;
   final String? error;
   final bool isMarked;
 
@@ -36,6 +41,7 @@ class MonthYearField extends StatelessWidget {
       label: label,
       value: shown.isEmpty ? Messages.of(context).fieldsLevelsUnset : shown,
       icon: Icons.calendar_month_outlined,
+      hint: hint,
       error: error,
       isMarked: isMarked,
       onPressed: onChanged == null
@@ -147,6 +153,7 @@ class DateRangeField extends StatefulWidget {
     required this.onCommit,
     this.isMarked = false,
     this.error,
+    this.holdAs,
     super.key,
   });
 
@@ -154,14 +161,18 @@ class DateRangeField extends StatefulWidget {
   final ValueChanged<DateRangeDraft> onCommit;
   final bool isMarked;
   final String? error;
+  final String? holdAs;
 
   @override
   State<DateRangeField> createState() => _DateRangeFieldState();
 }
 
 class _DateRangeFieldState extends State<DateRangeField> {
-  late DateRangeDraft _draft = widget.value;
-  bool _isHeld = false;
+  late final HeldInputs? _kept = context.read<AppState?>()?.held;
+  late DateRangeDraft _draft =
+      _kept?.read<DateRangeDraft>(widget.holdAs) ?? widget.value;
+  late bool _isHeld = _draft.problem != null;
+  late bool _wasLeft = _isHeld;
 
   @override
   void didUpdateWidget(DateRangeField old) {
@@ -173,59 +184,79 @@ class _DateRangeFieldState extends State<DateRangeField> {
     setState(() {
       _draft = draft;
       _isHeld = draft.problem != null;
+      _wasLeft = false;
     });
-    if (draft.problem == null) widget.onCommit(draft);
+    if (draft.problem == null) {
+      _kept?.release(widget.holdAs);
+      widget.onCommit(draft);
+    } else {
+      _kept?.hold(widget.holdAs, draft);
+    }
+  }
+
+  void _leave() {
+    final isShown = ModalRoute.isCurrentOf(context) ?? true;
+    if (_isHeld && !_wasLeft && isShown) setState(() => _wasLeft = true);
   }
 
   @override
   Widget build(BuildContext context) {
     final messages = Messages.of(context);
     final problem = _draft.problem;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        MonthYearField(
-          label: messages.fieldsDatesStartDate,
-          value: _draft.start,
-          isMarked: widget.isMarked,
-          error: switch (problem) {
-            DateRangeProblem.startMissing => messages.fieldsDatesInvalidStart,
-            DateRangeProblem.order => messages.fieldsDatesOrder,
-            _ => null,
-          },
-          onChanged: (start) => _set(
-            DateRangeDraft(
-              start: start,
-              end: _draft.end,
-              present: _draft.present,
-            ),
-          ),
-        ),
-        if (!_draft.present)
+    final startNote = problem == DateRangeProblem.startMissing
+        ? messages.fieldsDatesInvalidStart
+        : null;
+    final endNote = problem == DateRangeProblem.endMissing
+        ? messages.fieldsDatesMissingEnd
+        : null;
+    return TapRegion(
+      onTapOutside: (_) => _leave(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
           MonthYearField(
-            label: messages.fieldsDatesEndDate,
-            value: _draft.end,
+            label: messages.fieldsDatesStartDate,
+            value: _draft.start,
             isMarked: widget.isMarked,
-            error: problem == DateRangeProblem.endMissing
-                ? messages.fieldsDatesMissingEnd
+            hint: _wasLeft ? null : startNote,
+            error: problem == DateRangeProblem.order
+                ? messages.fieldsDatesOrder
+                : _wasLeft
+                ? startNote
                 : null,
-            onChanged: (end) =>
-                _set(DateRangeDraft(start: _draft.start, end: end)),
-          ),
-        SwitchRow(
-          label: messages.fieldsDatesPresent,
-          value: _draft.present,
-          onChanged: (present) => _set(
-            DateRangeDraft(
-              start: _draft.start,
-              end: present ? null : _draft.end,
-              present: present,
+            onChanged: (start) => _set(
+              DateRangeDraft(
+                start: start,
+                end: _draft.end,
+                present: _draft.present,
+              ),
             ),
           ),
-        ),
-        if (widget.error case final String error) FieldError(error),
-        const SizedBox(height: 16),
-      ],
+          if (!_draft.present)
+            MonthYearField(
+              label: messages.fieldsDatesEndDate,
+              value: _draft.end,
+              isMarked: widget.isMarked,
+              hint: _wasLeft ? null : endNote,
+              error: _wasLeft ? endNote : null,
+              onChanged: (end) =>
+                  _set(DateRangeDraft(start: _draft.start, end: end)),
+            ),
+          SwitchRow(
+            label: messages.fieldsDatesPresent,
+            value: _draft.present,
+            onChanged: (present) => _set(
+              DateRangeDraft(
+                start: _draft.start,
+                end: present ? null : _draft.end,
+                present: present,
+              ),
+            ),
+          ),
+          if (widget.error case final String error) FieldError(error),
+          const SizedBox(height: 16),
+        ],
+      ),
     );
   }
 }

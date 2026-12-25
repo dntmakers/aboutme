@@ -117,6 +117,16 @@ class ResumeViewModel extends ViewModel {
           .where((conflict) => matches(conflict.command.intent))
           .firstOrNull;
 
+  List<EditIntent> get refusedEdits => [
+    for (final command in _queue?.unsent ?? const <EditCommand>[])
+      if (_queue?.issues[command.id]?.isNotEmpty ?? false) command.intent,
+  ];
+
+  void dismissJournalFull() {
+    _journalIsFull = false;
+    changed();
+  }
+
   ProjectNotice? takeNotice() => _queue?.takeNotice();
 
   Future<void> refresh() async => _queue?.refresh();

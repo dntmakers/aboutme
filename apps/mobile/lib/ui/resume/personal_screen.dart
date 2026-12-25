@@ -34,6 +34,11 @@ class PersonalScreen extends StatelessWidget {
         isMarked: model.conflictWhere(owns) != null,
         error: issue == null ? null : issueText(messages, issue),
         capitalization: TextCapitalization.words,
+        isCorrected: path != 'fullName',
+        placeholder: path == 'headline'
+            ? messages.personalHeadlineExample
+            : null,
+        holdAs: '${model.resumeId}.personal.$path',
         onCommit: (value) => model.edit(
           PersonalField(
             path,
@@ -46,7 +51,7 @@ class PersonalScreen extends StatelessWidget {
       );
     }
 
-    return AppPage(
+    return EditPage(
       title: messages.editorPersonalDetails,
       leading: isRoot
           ? const SizedBox.shrink()
@@ -54,7 +59,7 @@ class PersonalScreen extends StatelessWidget {
               onPressed: () => context.go('/resumes/${model.resumeId}'),
             ),
       children: [
-        const ConflictBanner(),
+        const SavingBanners(),
         const PhotoBlock(),
         const SizedBox(height: 24),
         field('fullName'),

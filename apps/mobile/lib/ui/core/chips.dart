@@ -4,6 +4,32 @@ import 'buttons.dart';
 import 'colors.dart';
 import 'fields.dart';
 
+({List<String> values, bool isFull, bool isTooLong}) addChips(
+  List<String> values,
+  String source, {
+  required int maxCount,
+  required int maxLength,
+}) {
+  final added = [...values];
+  var isFull = false;
+  var isTooLong = false;
+  for (final part in source.split(',')) {
+    final value = part.trim();
+    if (value.isEmpty ||
+        added.any((item) => item.toLowerCase() == value.toLowerCase())) {
+      continue;
+    }
+    if (value.runes.length > maxLength) {
+      isTooLong = true;
+    } else if (added.length >= maxCount) {
+      isFull = true;
+    } else {
+      added.add(value);
+    }
+  }
+  return (values: added, isFull: isFull, isTooLong: isTooLong);
+}
+
 class ChipInput extends StatefulWidget {
   const ChipInput({
     required this.label,
@@ -14,6 +40,7 @@ class ChipInput extends StatefulWidget {
     required this.maxLength,
     required this.fullMessage,
     required this.tooLongMessage,
+    this.onTyped,
     this.hint,
     this.suggestions = const [],
     super.key,
@@ -27,6 +54,7 @@ class ChipInput extends StatefulWidget {
   final int maxLength;
   final String fullMessage;
   final String tooLongMessage;
+  final ValueChanged<String>? onTyped;
   final String? hint;
   final List<String> suggestions;
 
@@ -36,34 +64,62 @@ class ChipInput extends StatefulWidget {
 
 class _ChipInputState extends State<ChipInput> {
   final TextEditingController _text = TextEditingController();
+  final FocusNode _focus = FocusNode();
   String? _error;
+  bool _isLeaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(_focusChanged);
+  }
+
+  void _focusChanged() {
+    if (!_focus.hasFocus && _text.text.trim().isNotEmpty) _add(_text.text);
+  }
+
+  @override
+  void deactivate() {
+    _isLeaving = true;
+    if (_text.text.trim().isNotEmpty) _add(_text.text);
+    super.deactivate();
+  }
+
+  @override
+  void activate() {
+    super.activate();
+    _isLeaving = false;
+  }
 
   @override
   void dispose() {
+    _focus
+      ..removeListener(_focusChanged)
+      ..dispose();
     _text.dispose();
     super.dispose();
   }
 
   void _add(String source) {
-    var values = [...widget.values];
-    String? error;
-    for (final part in source.split(',')) {
-      final value = part.trim();
-      if (value.isEmpty ||
-          values.any((item) => item.toLowerCase() == value.toLowerCase())) {
-        continue;
-      }
-      if (value.runes.length > widget.maxLength) {
-        error = widget.tooLongMessage;
-      } else if (values.length >= widget.maxCount) {
-        error = widget.fullMessage;
-      } else {
-        values = [...values, value];
-      }
+    final added = addChips(
+      widget.values,
+      source,
+      maxCount: widget.maxCount,
+      maxLength: widget.maxLength,
+    );
+    final error = added.isTooLong
+        ? widget.tooLongMessage
+        : added.isFull
+        ? widget.fullMessage
+        : null;
+    if (!_isLeaving) {
+      setState(() => _error = error);
+      if (error == null) _text.clear();
     }
-    setState(() => _error = error);
-    if (error == null) _text.clear();
-    if (values.length != widget.values.length) widget.onChanged(values);
+    widget.onTyped?.call(error == null ? '' : source);
+    if (added.values.length != widget.values.length) {
+      widget.onChanged(added.values);
+    }
   }
 
   @override
@@ -107,16 +163,15 @@ class _ChipInputState extends State<ChipInput> {
             label: widget.label,
             child: TextField(
               controller: _text,
+              focusNode: _focus,
               style: context.text.bodyLarge,
               textInputAction: TextInputAction.done,
               onSubmitted: _add,
               onEditingComplete: () {},
               onChanged: (value) {
-                if (value.contains(',')) {
-                  _add(value);
-                } else {
-                  setState(() => _error = null);
-                }
+                if (value.contains(',')) return _add(value);
+                setState(() => _error = null);
+                widget.onTyped?.call(value);
               },
             ),
           ),

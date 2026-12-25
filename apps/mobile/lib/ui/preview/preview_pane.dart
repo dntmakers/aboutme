@@ -7,11 +7,11 @@ import '../../l10n/generated/messages.dart';
 import '../../repositories/outcome.dart';
 import '../core/app_state.dart';
 import '../core/colors.dart';
-import '../core/device_services.dart';
 import '../core/failure_text.dart';
 import '../core/notices.dart';
 import '../core/page.dart';
 import '../resume/resume_view_model.dart';
+import 'page_viewer.dart';
 import 'preview_view_model.dart';
 
 class PreviewPane extends StatelessWidget {
@@ -41,7 +41,7 @@ class _PreviewBody extends StatelessWidget {
     final failure = model.failure;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final width = constraints.maxWidth - 32;
+        final width = constraints.maxWidth;
         final pixels = width * MediaQuery.devicePixelRatioOf(context) * 2;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (context.mounted) {
@@ -51,7 +51,7 @@ class _PreviewBody extends StatelessWidget {
         return ColoredBox(
           color: context.colors.surfaceDim,
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.symmetric(vertical: 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -75,14 +75,10 @@ class _PreviewBody extends StatelessWidget {
                 if (pages == null && failure == null)
                   _LoadingPage(width: width)
                 else if (pages != null) ...[
-                  for (final (index, page) in pages.indexed)
+                  for (var index = 0; index < pages.length; index += 1)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 16),
-                      child: PreviewPage(
-                        page: page,
-                        number: index + 1,
-                        total: pages.length,
-                      ),
+                      child: PreviewPage(pages: pages, index: index),
                     ),
                   Center(
                     child: MutedText(messages.editorPageCount(pages.length)),
@@ -128,89 +124,4 @@ class _LoadingPage extends StatelessWidget {
       MutedText(Messages.of(context).previewLoading),
     ],
   );
-}
-
-class PreviewPage extends StatefulWidget {
-  const PreviewPage({
-    required this.page,
-    required this.number,
-    required this.total,
-    super.key,
-  });
-
-  final PdfPagePicture page;
-  final int number;
-  final int total;
-
-  @override
-  State<PreviewPage> createState() => _PreviewPageState();
-}
-
-class _PreviewPageState extends State<PreviewPage> {
-  final TransformationController _zoom = TransformationController();
-  Offset _tap = Offset.zero;
-  bool _isZoomed = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _zoom.addListener(_zoomChanged);
-  }
-
-  @override
-  void dispose() {
-    _zoom.dispose();
-    super.dispose();
-  }
-
-  void _zoomChanged() {
-    final isZoomed = _zoom.value.getMaxScaleOnAxis() > 1.01;
-    if (isZoomed != _isZoomed) setState(() => _isZoomed = isZoomed);
-  }
-
-  void _toggle() {
-    _zoom.value = _isZoomed
-        ? Matrix4.identity()
-        : (Matrix4.identity()
-            ..translateByDouble(-_tap.dx, -_tap.dy, 0, 1)
-            ..scaleByDouble(2, 2, 1, 1));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final messages = Messages.of(context);
-    return Semantics(
-      image: true,
-      label: messages.previewPage(widget.number, widget.total),
-      hint: messages.previewPageHint,
-      excludeSemantics: true,
-      child: GestureDetector(
-        onDoubleTapDown: (details) => _tap = details.localPosition,
-        onDoubleTap: _toggle,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: context.brand.paper,
-            borderRadius: BorderRadius.circular(2),
-            boxShadow: context.brand.shadowPaper,
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(2),
-            child: AspectRatio(
-              aspectRatio: widget.page.aspectRatio,
-              child: InteractiveViewer(
-                transformationController: _zoom,
-                panEnabled: _isZoomed,
-                maxScale: 4,
-                child: Image.memory(
-                  widget.page.bytes,
-                  fit: BoxFit.fill,
-                  gaplessPlayback: true,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }

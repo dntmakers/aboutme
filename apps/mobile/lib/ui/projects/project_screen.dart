@@ -20,7 +20,6 @@ import '../core/month_year_field.dart';
 import '../core/notices.dart';
 import '../core/page.dart';
 import '../core/sheets.dart';
-import '../core/status.dart';
 import '../resume/field_labels.dart';
 import 'project_conflict_screen.dart';
 import 'project_linking.dart';
@@ -76,7 +75,15 @@ class _Project extends StatelessWidget {
     final public = model.publicResumes;
     return AppPage(
       title: projectName(messages, project),
-      titleDetail: StateMark(markOf(model.saveState)),
+      titleDetail: const ProjectMark(),
+      backTo: originOf(context),
+      result: model.journalIsFull
+          ? StatusBanner(
+              title: messages.resumeJournalFull,
+              kind: BannerKind.error,
+              onClose: model.dismissJournalFull,
+            )
+          : null,
       children: [
         ..._banners(context, model),
         if (public.isNotEmpty) ...[
@@ -166,11 +173,6 @@ class _Project extends StatelessWidget {
             action: messages.commonTryAgain,
             onAction: () => unawaited(model.queue?.retry()),
           ),
-        if (model.journalIsFull)
-          StatusBanner(
-            title: messages.resumeJournalFull,
-            kind: BannerKind.error,
-          ),
       ])
         Padding(padding: const EdgeInsets.only(bottom: 12), child: banner),
     ];
@@ -244,6 +246,7 @@ class _Details extends StatelessWidget {
         DateRangeField(
           value: DateRangeDraft.fromJson(project.dates),
           isMarked: model.conflictsAt(const ['dates']),
+          holdAs: '${model.projectId}.dates',
           onCommit: (range) => model.edit(const [
             'dates',
           ], range.isEmpty ? null : range.toJson()),
@@ -278,7 +281,7 @@ class _Details extends StatelessWidget {
   }
 }
 
-class _LinkField extends StatefulWidget {
+class _LinkField extends StatelessWidget {
   const _LinkField({
     required this.path,
     required this.label,
@@ -290,35 +293,22 @@ class _LinkField extends StatefulWidget {
   final String value;
 
   @override
-  State<_LinkField> createState() => _LinkFieldState();
-}
-
-class _LinkFieldState extends State<_LinkField> {
-  String? _held;
-
-  @override
   Widget build(BuildContext context) {
     final messages = Messages.of(context);
     final model = context.watch<ProjectViewModel>();
-    final path = [widget.path];
+    final path = [this.path];
     final issue = model.issueAt(path);
     return CommitField(
-      label: widget.label,
-      value: _held ?? widget.value,
+      label: label,
+      value: value,
       hint: messages.projectsLinkHint,
       keyboardType: TextInputType.url,
       isMarked: model.conflictsAt(path),
-      error: _held != null
-          ? messages.projectsErrorsHttps
-          : issue == null
-          ? null
-          : issueText(messages, issue),
-      onCommit: (value) {
-        final link = value.trim();
-        final isValid = link.isEmpty || isHttpsLink(link);
-        if (mounted) setState(() => _held = isValid ? null : link);
-        if (isValid) model.edit(path, link.isEmpty ? null : link);
-      },
+      error: issue == null ? null : issueText(messages, issue),
+      holdAs: '${model.projectId}.${this.path}',
+      normalize: withScheme,
+      check: (link) => isHttpsLink(link) ? null : messages.projectsErrorsHttps,
+      onCommit: (link) => model.edit(path, link.isEmpty ? null : link),
     );
   }
 }

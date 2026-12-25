@@ -278,8 +278,8 @@ again if its own proof is older than the window, second factor included. The app
 sends the code to `POST /auth/native/reauth` with its bearer token. The server
 copies the browser session's proof times to the native session when the code
 belongs to the same user, and answers `204`. A code for another account answers
-`400 native_code_invalid` and changes nothing. The app repeats the refused
-request only after the person confirms it again.
+`400 native_code_invalid` and changes nothing. The app then sends the refused
+request again by itself, once.
 
 A new native session starts with the proof times of the browser session that
 approved it.

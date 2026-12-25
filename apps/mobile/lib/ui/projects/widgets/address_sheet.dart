@@ -35,7 +35,6 @@ class _AddressSheet extends StatefulWidget {
 class _AddressSheetState extends State<_AddressSheet> {
   late String _slug = widget.model.saved.slug;
   bool _isBusy = false;
-  bool _isConfirmed = false;
   String? _fieldError;
   String? _error;
 
@@ -55,15 +54,13 @@ class _AddressSheetState extends State<_AddressSheet> {
       _fieldError = null;
       _error = null;
     });
-    final outcome = await widget.model.changeAddress(slug);
+    final outcome = await sendConfirmed(
+      context,
+      () => widget.model.changeAddress(slug),
+    );
+    if (!mounted) return;
+    if (outcome == null) return setState(() => _isBusy = false);
     if (outcome case Failed(:final failure)) {
-      if (!mounted) return;
-      if (failure.kind == FailureKind.reauthRequired) {
-        setState(() => _isBusy = false);
-        final isConfirmed = await showReauth(context);
-        if (mounted) setState(() => _isConfirmed = isConfirmed);
-        return;
-      }
       setState(() {
         _isBusy = false;
         _fieldError = addressIssue(messages, failure);
@@ -79,7 +76,7 @@ class _AddressSheetState extends State<_AddressSheet> {
       });
       return;
     }
-    if (mounted) Navigator.of(context).pop();
+    Navigator.of(context).pop();
   }
 
   @override
@@ -97,12 +94,9 @@ class _AddressSheetState extends State<_AddressSheet> {
           isEnabled: !_isBusy,
           keyboardType: TextInputType.visiblePassword,
           onChanged: (value) => _slug = value,
-          onCommit: (_) {},
         ),
         MutedText(messages.projectsAddressNote),
         const SizedBox(height: 12),
-        if (_isConfirmed)
-          StatusBanner(title: messages.reauthDone, kind: BannerKind.success),
         if (_error case final String error)
           StatusBanner(title: error, kind: BannerKind.error),
         const SizedBox(height: 12),
@@ -114,7 +108,9 @@ class _AddressSheetState extends State<_AddressSheet> {
                   : messages.projectsChangeAddress,
               needsConnection: true,
               isOffline: context.watch<AppState>().isOffline,
-              onPressed: _isBusy ? null : () => unawaited(_change()),
+              onPressed: _isBusy
+                  ? null
+                  : () => unawaited(SheetGuard.run(context, _change)),
             ),
             AppButton(
               label: messages.commonCancel,

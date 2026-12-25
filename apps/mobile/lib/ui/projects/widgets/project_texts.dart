@@ -15,6 +15,7 @@ import '../../core/fields.dart';
 import '../../core/formats.dart';
 import '../../core/page.dart';
 import '../../core/sheets.dart';
+import '../../core/status.dart';
 import '../../entry/text_screen.dart';
 import '../../resume/field_labels.dart';
 import '../project_view_model.dart';
@@ -26,6 +27,14 @@ String? counterHint(Messages messages, String value, int limit) {
   return count >= limit - _counterFrom
       ? messages.projectsCounter(count, limit)
       : null;
+}
+
+class ProjectMark extends StatelessWidget {
+  const ProjectMark({super.key});
+
+  @override
+  Widget build(BuildContext context) =>
+      StateMark(markOf(context.watch<ProjectViewModel>().saveState));
 }
 
 class ProjectTexts extends StatelessWidget {
@@ -75,6 +84,10 @@ class ProjectTexts extends StatelessWidget {
             label: messages.projectsFieldsDescription,
             source: project.textOf(language, 'description'),
             locale: Locale(language),
+            mark: ChangeNotifierProvider.value(
+              value: model,
+              child: const ProjectMark(),
+            ),
             onCommit: (value) => model.edit(path, value),
             onEditOnWeb: () => unawaited(
               context.read<DeviceServices>().openInBrowser(
@@ -111,7 +124,6 @@ class _TextField extends StatefulWidget {
 }
 
 class _TextFieldState extends State<_TextField> {
-  String? _held;
   String? _typed;
 
   @override
@@ -119,12 +131,11 @@ class _TextFieldState extends State<_TextField> {
     final messages = Messages.of(context);
     final model = context.watch<ProjectViewModel>();
     final path = ['text', widget.language, widget.field];
-    final value = _held ?? model.project.textOf(widget.language, widget.field);
+    final value = model.project.textOf(widget.language, widget.field);
     final issue = model.issueAt(path);
     final isRequired =
         widget.field == 'name' &&
         widget.language == model.project.defaultLanguage;
-    final held = _held;
     return CommitField(
       label: widget.label,
       value: value,
@@ -133,25 +144,16 @@ class _TextFieldState extends State<_TextField> {
       capitalization: TextCapitalization.sentences,
       hint: counterHint(messages, _typed ?? value, widget.limit),
       isMarked: model.conflictsAt(path),
-      error: held != null
-          ? held.trim().isEmpty
-                ? messages.projectsErrorsNameRequired
-                : messages.projectsErrorsTooLong(widget.limit)
-          : issue == null
-          ? null
-          : issueText(messages, issue),
+      error: issue == null ? null : issueText(messages, issue),
+      maxLength: widget.limit,
+      holdAs: '${model.projectId}.${path.join('.')}',
+      check: (value) => isRequired && value.trim().isEmpty
+          ? messages.projectsErrorsNameRequired
+          : null,
       onChanged: (value) => setState(() => _typed = value),
       onCommit: (value) {
         final text = value.trim();
-        final isValid =
-            codePoints(text) <= widget.limit && !(isRequired && text.isEmpty);
-        if (mounted) {
-          setState(() {
-            _held = isValid ? null : value;
-            _typed = null;
-          });
-        }
-        if (isValid) model.edit(path, text.isEmpty ? null : text);
+        return model.edit(path, text.isEmpty ? null : text);
       },
     );
   }
@@ -216,7 +218,8 @@ class _LanguageTabs extends StatelessWidget {
                         label: messages.projectsRemoveLanguage,
                         icon: Icons.delete_outline,
                         isDestructive: true,
-                        onSelected: () => model.removeLanguage(language),
+                        onSelected: () =>
+                            unawaited(_remove(context, model, language)),
                       ),
                     ],
                   ),
@@ -232,6 +235,26 @@ class _LanguageTabs extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+
+  static Future<void> _remove(
+    BuildContext context,
+    ProjectViewModel model,
+    String language,
+  ) {
+    final messages = Messages.of(context);
+    final name = Formats.of(context).languageName(language);
+    return showConfirm(
+      context,
+      title: messages.projectsRemoveLanguage,
+      paragraphs: [messages.projectRemoveLanguageBody(name)],
+      action: messages.projectsRemoveLanguage,
+      kind: ButtonKind.destructive,
+      needsConnection: false,
+      onConfirm: () async => model.removeLanguage(language)
+          ? const ActionDone()
+          : ActionFailed(messages.resumeJournalFull),
     );
   }
 
@@ -303,7 +326,6 @@ class _LanguageSheetState extends State<_LanguageSheet> {
               _code = value;
               _isInvalid = false;
             }),
-            onCommit: (_) {},
           ),
         const SizedBox(height: 16),
         ButtonGroup(

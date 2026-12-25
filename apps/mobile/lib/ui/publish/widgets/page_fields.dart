@@ -53,7 +53,6 @@ class PageFields extends StatelessWidget {
           },
           onChanged: (value) =>
               model.change(draft.copyWith(publicTitle: value)),
-          onCommit: (_) {},
         ),
         CommitField(
           label: messages.publishPageEmoji,
@@ -70,7 +69,6 @@ class PageFields extends StatelessWidget {
                 },
           onChanged: (value) =>
               model.change(draft.copyWith(faviconEmoji: value.trim())),
-          onCommit: (_) {},
         ),
         Semantics(
           label: messages.publishPageSuggestedIcons,

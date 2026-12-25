@@ -12,8 +12,20 @@ void showNotice(
   String message, {
   String? action,
   VoidCallback? onAction,
+}) => tellWith(
+  ScaffoldMessenger.of(context),
+  message,
+  action: action,
+  onAction: onAction,
+);
+
+void tellWith(
+  ScaffoldMessengerState messenger,
+  String message, {
+  String? action,
+  VoidCallback? onAction,
 }) {
-  ScaffoldMessenger.of(context)
+  messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
@@ -47,7 +59,7 @@ class StatusBanner extends StatelessWidget {
     this.onAction,
     this.otherAction,
     this.onOtherAction,
-    this.isAssertive = false,
+    this.onClose,
     super.key,
   });
 
@@ -58,7 +70,7 @@ class StatusBanner extends StatelessWidget {
   final VoidCallback? onAction;
   final String? otherAction;
   final VoidCallback? onOtherAction;
-  final bool isAssertive;
+  final VoidCallback? onClose;
 
   @override
   Widget build(BuildContext context) {
@@ -100,6 +112,12 @@ class StatusBanner extends StatelessWidget {
                       ],
                     ),
                   ),
+                  if (onClose case final VoidCallback onClose)
+                    NamedIconButton(
+                      icon: Icons.close,
+                      name: Messages.of(context).commonClose,
+                      onPressed: onClose,
+                    ),
                 ],
               ),
               if (action case final String action)
@@ -131,35 +149,74 @@ class StatusBanner extends StatelessWidget {
   }
 }
 
-class OfflineLine extends StatelessWidget {
-  const OfflineLine({super.key});
+const Duration _backShown = Duration(seconds: 4);
+
+class ConnectionLine extends StatefulWidget {
+  const ConnectionLine({required this.isOffline, super.key});
+
+  final bool isOffline;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    liveRegion: true,
-    container: true,
-    child: ColoredBox(
-      color: context.colors.surfaceDim,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 32),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-          child: Row(
-            children: [
-              const Icon(Icons.cloud_off_outlined, size: 18),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  Messages.of(context).commonOffline,
-                  style: context.text.bodySmall,
+  State<ConnectionLine> createState() => _ConnectionLineState();
+}
+
+class _ConnectionLineState extends State<ConnectionLine> {
+  Timer? _back;
+
+  @override
+  void didUpdateWidget(ConnectionLine old) {
+    super.didUpdateWidget(old);
+    if (widget.isOffline == old.isOffline) return;
+    _back?.cancel();
+    _back = widget.isOffline
+        ? null
+        : Timer(_backShown, () => setState(() => _back = null));
+  }
+
+  @override
+  void dispose() {
+    _back?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isOffline = widget.isOffline;
+    if (!isOffline && _back == null) return const SizedBox.shrink();
+    final messages = Messages.of(context);
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      child: ColoredBox(
+        color: context.colors.surfaceDim,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 32),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            child: Row(
+              children: [
+                Icon(
+                  isOffline
+                      ? Icons.cloud_off_outlined
+                      : Icons.cloud_done_outlined,
+                  size: 18,
                 ),
-              ),
-            ],
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    isOffline
+                        ? messages.commonOffline
+                        : messages.commonBackOnline,
+                    style: context.text.bodySmall,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class EmptyState extends StatelessWidget {

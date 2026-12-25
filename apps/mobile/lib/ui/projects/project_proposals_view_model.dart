@@ -8,7 +8,7 @@ import '../core/view_model.dart';
 import '../proposals/proposals_view_model.dart';
 import 'project_view_model.dart';
 
-enum ProjectDecisionNotice { accepted, gone }
+enum ProjectDecisionNotice { accepted, rejected, dismissed, gone }
 
 enum AddressProblem { taken, held }
 
@@ -52,7 +52,11 @@ class ProjectProposalsViewModel extends ViewModel {
 
   Failure? get failure => _failure;
 
-  ProjectDecisionNotice? get notice => _notice;
+  ProjectDecisionNotice? takeNotice() {
+    final notice = _notice;
+    _notice = null;
+    return notice;
+  }
 
   bool get isBusy => _busy != null;
 
@@ -133,10 +137,12 @@ class ProjectProposalsViewModel extends ViewModel {
     if (isDisposed) return outcome;
     switch (outcome) {
       case Done():
-        if (decision == Decision.accept) {
-          _notice = ProjectDecisionNotice.accepted;
-        }
         if (!(proposal.isDeletion && decision == Decision.accept)) {
+          _notice = switch (decision) {
+            Decision.accept => ProjectDecisionNotice.accepted,
+            Decision.reject => ProjectDecisionNotice.rejected,
+            Decision.dismiss => ProjectDecisionNotice.dismissed,
+          };
           _drop(proposal.id);
           await load();
         }

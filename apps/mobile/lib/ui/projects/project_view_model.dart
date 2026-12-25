@@ -115,6 +115,11 @@ class ProjectViewModel extends ViewModel {
     return outcome == EditOutcome.queued || outcome == EditOutcome.unchanged;
   }
 
+  void dismissJournalFull() {
+    _journalIsFull = false;
+    changed();
+  }
+
   FieldIssue? issueAt(List<String> path) => _queue?.issues
       .where((issue) => issue.path.endsWith(path.join('.')))
       .firstOrNull;
@@ -126,7 +131,7 @@ class ProjectViewModel extends ViewModel {
     if (edit(['text', code], const <String, Object?>{})) language = code;
   }
 
-  void removeLanguage(String code) => edit(['text', code], null);
+  bool removeLanguage(String code) => edit(['text', code], null);
 
   void makeDefault(String code) => edit(['defaultLanguage'], code);
 

@@ -1,9 +1,40 @@
+import 'dart:async';
+
 import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/messages.dart';
+import 'buttons.dart';
 import 'colors.dart';
 import 'notices.dart';
+import 'page.dart';
+import 'sheets.dart';
+
+List<MenuItem> moveItems(
+  Messages messages, {
+  required int index,
+  required int length,
+  required ValueChanged<int> onMove,
+}) => [
+  if (index > 0) ...[
+    MenuItem(
+      label: messages.controlsMoveUp,
+      icon: Icons.arrow_upward,
+      onSelected: () => onMove(index - 1),
+    ),
+    MenuItem(
+      label: messages.controlsMoveStart,
+      icon: Icons.vertical_align_top,
+      onSelected: () => onMove(0),
+    ),
+  ],
+  if (index < length - 1)
+    MenuItem(
+      label: messages.controlsMoveDown,
+      icon: Icons.arrow_downward,
+      onSelected: () => onMove(index + 1),
+    ),
+];
 
 class ReorderRow {
   const ReorderRow({
@@ -11,7 +42,7 @@ class ReorderRow {
     required this.name,
     required this.child,
     this.onPressed,
-    this.trailing,
+    this.menu,
     this.minHeight = 56,
   });
 
@@ -19,7 +50,7 @@ class ReorderRow {
   final String name;
   final Widget child;
   final VoidCallback? onPressed;
-  final Widget? trailing;
+  final List<MenuItem> Function()? menu;
   final double minHeight;
 }
 
@@ -103,7 +134,26 @@ class ReorderList extends StatelessWidget {
                   ),
                 ),
               ),
-              ?row.trailing,
+              if (rows.length > 1 || row.menu != null)
+                NamedIconButton(
+                  icon: moreIcon(context),
+                  name: messages.tracksOptions(row.name),
+                  onPressed: () => unawaited(
+                    showRowMenu(
+                      context,
+                      title: row.name,
+                      items: [
+                        ...moveItems(
+                          messages,
+                          index: index,
+                          length: rows.length,
+                          onMove: (to) => _move(context, index, to),
+                        ),
+                        ...?row.menu?.call(),
+                      ],
+                    ),
+                  ),
+                ),
             ],
           ),
         ),

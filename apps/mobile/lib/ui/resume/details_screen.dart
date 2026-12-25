@@ -19,41 +19,11 @@ class DetailsScreen extends StatefulWidget {
 }
 
 class _DetailsScreenState extends State<DetailsScreen> {
-  String? _titleError;
-  String? _codeError;
   bool _choosesOther = false;
 
-  void _setTitle(ResumeViewModel model, String value) {
-    final messages = Messages.of(context);
-    final title = value.trim();
-    final error = title.isEmpty
-        ? messages.createTitleRequired
-        : codePoints(title) > maxTitleLength
-        ? messages.editorIssueLimit
-        : null;
-    if (mounted) setState(() => _titleError = error);
-    if (error == null) model.edit(MetadataField('title', title));
-  }
-
   void _setLanguage(ResumeViewModel model, String value) {
-    setState(() {
-      _choosesOther = value.isEmpty;
-      _codeError = null;
-    });
+    setState(() => _choosesOther = value.isEmpty);
     if (value.isNotEmpty) model.edit(MetadataField('lng', value));
-  }
-
-  void _setCode(ResumeViewModel model, String value) {
-    final code = value.trim();
-    final isValid = isLanguageTag(code);
-    if (mounted) {
-      setState(
-        () => _codeError = isValid
-            ? null
-            : Messages.of(context).fieldsLanguageCodeError,
-      );
-    }
-    if (isValid) model.edit(MetadataField('lng', code));
   }
 
   @override
@@ -65,20 +35,23 @@ class _DetailsScreenState extends State<DetailsScreen> {
     final isOther = _choosesOther || lng != 'vi' && lng != 'en';
     bool owns(EditIntent intent, String field) =>
         intent is MetadataField && intent.field == field;
-    return AppPage(
+    return EditPage(
       title: messages.resumeDetails,
       children: [
-        const ConflictBanner(),
+        const SavingBanners(),
         CommitField(
           label: messages.createTitle,
           value: metadata.title,
           isRequired: true,
           isLast: true,
           capitalization: TextCapitalization.sentences,
-          error: _titleError,
+          maxLength: maxTitleLength,
+          holdAs: '${model.resumeId}.title',
+          check: (value) =>
+              value.trim().isEmpty ? messages.createTitleRequired : null,
           isMarked:
               model.conflictWhere((intent) => owns(intent, 'title')) != null,
-          onCommit: (value) => _setTitle(model, value),
+          onCommit: (value) => model.edit(MetadataField('title', value.trim())),
         ),
         Semantics(
           header: true,
@@ -102,8 +75,10 @@ class _DetailsScreenState extends State<DetailsScreen> {
             value: lng == 'vi' || lng == 'en' ? '' : lng,
             hint: messages.createLanguageHint,
             isLast: true,
-            error: _codeError,
-            onCommit: (value) => _setCode(model, value),
+            normalize: (value) => value.trim(),
+            check: (value) =>
+                isLanguageTag(value) ? null : messages.fieldsLanguageCodeError,
+            onCommit: (value) => model.edit(MetadataField('lng', value)),
           ),
         MutedText(messages.fieldsLanguageHint),
       ],

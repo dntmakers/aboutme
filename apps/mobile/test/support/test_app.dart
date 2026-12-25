@@ -282,6 +282,13 @@ class TestApp {
         : const [];
   }
 
+  List<String> get storedTracks {
+    final folder = Directory('${root.path}/support/aboutme/track-drafts');
+    return folder.existsSync()
+        ? [for (final file in folder.listSync()) file.path]
+        : const [];
+  }
+
   List<String> get storedPersonalFiles => [
     for (final entry in root.listSync(recursive: true))
       if (entry is File &&

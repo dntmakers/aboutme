@@ -47,7 +47,7 @@ class ArrangeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final messages = Messages.of(context);
     final model = context.watch<ResumeViewModel>();
-    return AppPage(
+    return EditPage(
       title: messages.resumeArrange,
       bottom: AppButton(
         label: messages.editorAddSection,
@@ -55,7 +55,7 @@ class ArrangeScreen extends StatelessWidget {
         onPressed: () => unawaited(addSection(context, model)),
       ),
       children: [
-        const ConflictBanner(),
+        const SavingBanners(),
         MutedText(messages.arrangeLead, style: context.text.bodyLarge),
         for (final column in SectionColumn.values) ...[
           GroupTitle(
@@ -101,58 +101,33 @@ class _ColumnList extends StatelessWidget {
     );
   }
 
-  Future<void> _more(
+  List<MenuItem> _menu(
     BuildContext context,
     ResumeViewModel model,
-    List<String> keys,
-    int index,
+    String key,
   ) {
     final messages = Messages.of(context);
-    final key = keys[index];
-    return showRowMenu(
-      context,
-      title: nameOfSection(messages, model.document, key),
-      items: [
-        if (index > 0) ...[
-          MenuItem(
-            label: messages.controlsMoveUp,
-            icon: Icons.arrow_upward,
-            onSelected: () => _place(context, model, key, column, index - 1),
-          ),
-          MenuItem(
-            label: messages.controlsMoveStart,
-            icon: Icons.vertical_align_top,
-            onSelected: () => _place(context, model, key, column, 0),
-          ),
-        ],
-        if (index < keys.length - 1)
-          MenuItem(
-            label: messages.controlsMoveDown,
-            icon: Icons.arrow_downward,
-            onSelected: () => _place(context, model, key, column, index + 1),
-          ),
-        MenuItem(
-          label: _other == SectionColumn.main
-              ? messages.controlsMoveMain
-              : messages.controlsMoveSidebar,
-          icon: Icons.swap_horiz,
-          onSelected: () => _place(
-            context,
-            model,
-            key,
-            _other,
-            columnKeys(model.document, _other).length,
-          ),
+    return [
+      MenuItem(
+        label: _other == SectionColumn.main
+            ? messages.controlsMoveMain
+            : messages.controlsMoveSidebar,
+        icon: Icons.swap_horiz,
+        onSelected: () => _place(
+          context,
+          model,
+          key,
+          _other,
+          columnKeys(model.document, _other).length,
         ),
-        MenuItem(
-          label: messages.controlsDeleteSection,
-          icon: Icons.delete_outline,
-          isDestructive: true,
-          onSelected: () =>
-              unawaited(confirmDeleteSection(context, model, key)),
-        ),
-      ],
-    );
+      ),
+      MenuItem(
+        label: messages.controlsDeleteSection,
+        icon: Icons.delete_outline,
+        isDestructive: true,
+        onSelected: () => unawaited(confirmDeleteSection(context, model, key)),
+      ),
+    ];
   }
 
   @override
@@ -164,7 +139,7 @@ class _ColumnList extends StatelessWidget {
     return ReorderList(
       onMoved: (from, to) => _place(context, model, keys[from], column, to),
       rows: [
-        for (final (index, key) in keys.indexed)
+        for (final key in keys)
           ReorderRow(
             id: key,
             name: nameOfSection(messages, model.document, key),
@@ -172,11 +147,7 @@ class _ColumnList extends StatelessWidget {
               nameOfSection(messages, model.document, key),
               style: context.text.titleMedium,
             ),
-            trailing: NamedIconButton(
-              icon: moreIcon(context),
-              name: messages.commonMore,
-              onPressed: () => unawaited(_more(context, model, keys, index)),
-            ),
+            menu: () => _menu(context, model, key),
           ),
       ],
     );

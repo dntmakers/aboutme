@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../l10n/generated/messages.dart';
+import '../../repositories/outcome.dart';
 import '../../repositories/session_repository.dart';
 import 'app_state.dart';
 import 'buttons.dart';
@@ -29,8 +30,65 @@ Future<T?> showAppSheet<T>(
   builder: (context) => _Sheet(title: title, child: builder(context)),
 );
 
-class _Sheet extends StatelessWidget {
+class SheetGuard extends InheritedNotifier<ValueNotifier<bool>> {
+  const SheetGuard({
+    required ValueNotifier<bool> busy,
+    required super.child,
+    super.key,
+  }) : super(notifier: busy);
+
+  static Future<T> run<T>(
+    BuildContext context,
+    Future<T> Function() work,
+  ) async {
+    final busy = context.getInheritedWidgetOfExactType<SheetGuard>()?.notifier;
+    busy?.value = true;
+    try {
+      return await work();
+    } finally {
+      if (context.mounted) busy?.value = false;
+    }
+  }
+}
+
+class _Sheet extends StatefulWidget {
   const _Sheet({required this.title, required this.child});
+
+  final String title;
+  final Widget child;
+
+  @override
+  State<_Sheet> createState() => _SheetState();
+}
+
+class _SheetState extends State<_Sheet> {
+  final ValueNotifier<bool> _busy = ValueNotifier(false);
+
+  @override
+  void dispose() {
+    _busy.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SheetGuard(
+    busy: _busy,
+    child: ValueListenableBuilder(
+      valueListenable: _busy,
+      builder: (context, isBusy, child) => PopScope(
+        canPop: !isBusy,
+        child: GestureDetector(
+          onVerticalDragUpdate: isBusy ? (_) {} : null,
+          child: child,
+        ),
+      ),
+      child: _SheetFrame(title: widget.title, child: widget.child),
+    ),
+  );
+}
+
+class _SheetFrame extends StatelessWidget {
+  const _SheetFrame({required this.title, required this.child});
 
   final String title;
   final Widget child;
@@ -299,7 +357,6 @@ class _ConfirmDialog extends StatefulWidget {
 class _ConfirmDialogState extends State<_ConfirmDialog> {
   final FocusNode _cancel = FocusNode();
   bool _isBusy = false;
-  bool _isConfirmed = false;
   ActionFailed? _failure;
   String _typed = '';
 
@@ -322,17 +379,25 @@ class _ConfirmDialogState extends State<_ConfirmDialog> {
       _isBusy = true;
       _failure = null;
     });
-    final result = await widget.onConfirm();
+    ActionResult result = await widget.onConfirm();
     if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
+    if (result is ActionNeedsReauth) {
+      final isConfirmed = await showReauth(context);
+      if (!mounted) return;
+      if (!isConfirmed) return setState(() => _isBusy = false);
+      result = await widget.onConfirm();
+      if (!mounted) return;
+    }
     setState(() => _isBusy = false);
     switch (result) {
       case ActionDone():
         Navigator.of(context).pop(true);
-      case ActionFailed():
-        setState(() => _failure = result);
+      case final ActionFailed failed:
+        setState(() => _failure = failed);
       case ActionNeedsReauth():
-        final confirmed = await showReauth(context);
-        if (mounted) setState(() => _isConfirmed = confirmed);
+        setState(
+          () => _failure = ActionFailed(Messages.of(context).reauthFailed),
+        );
     }
   }
 
@@ -362,18 +427,11 @@ class _ConfirmDialogState extends State<_ConfirmDialog> {
                   autocorrect: false,
                   enableSuggestions: false,
                   enabled: !_isBusy,
+                  keyboardType: TextInputType.visiblePassword,
                   textCapitalization: TextCapitalization.characters,
                   style: context.text.bodyLarge,
                   onChanged: (value) => setState(() => _typed = value),
                 ),
-              ),
-            ),
-          if (_isConfirmed)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: StatusBanner(
-                title: messages.reauthDone,
-                kind: BannerKind.success,
               ),
             ),
           if (failure != null)
@@ -382,7 +440,6 @@ class _ConfirmDialogState extends State<_ConfirmDialog> {
               child: StatusBanner(
                 title: failure.message,
                 kind: BannerKind.error,
-                isAssertive: true,
               ),
             ),
           const SizedBox(height: 4),
@@ -395,7 +452,6 @@ class _ConfirmDialogState extends State<_ConfirmDialog> {
                       : failure?.nextAction ?? widget.action,
                   kind: widget.kind,
                   onPressed: isReady ? _confirm : null,
-                  disabledReason: _isBusy ? null : widget.typedLabel,
                   needsConnection: widget.needsConnection,
                   isOffline: context.watch<AppState>().isOffline,
                 ),
@@ -415,6 +471,18 @@ class _ConfirmDialogState extends State<_ConfirmDialog> {
       ),
     );
   }
+}
+
+Future<Outcome<T>?> sendConfirmed<T>(
+  BuildContext context,
+  Future<Outcome<T>> Function() send,
+) async {
+  final outcome = await send();
+  if (outcome case Failed(failure: Failure(kind: FailureKind.reauthRequired))
+      when context.mounted) {
+    return await showReauth(context) ? send() : null;
+  }
+  return outcome;
 }
 
 Future<bool> showReauth(BuildContext context) async {
@@ -444,8 +512,9 @@ class _ReauthState extends State<_Reauth> {
       _isWaiting = true;
       _error = null;
     });
-    final outcome = await state.session.confirmIdentity(
-      language: state.language.name,
+    final outcome = await SheetGuard.run(
+      context,
+      () => state.session.confirmIdentity(language: state.language.name),
     );
     if (!mounted) return;
     if (outcome == ReauthOutcome.done) {

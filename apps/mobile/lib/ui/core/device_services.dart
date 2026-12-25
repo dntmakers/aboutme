@@ -1,11 +1,44 @@
 import 'dart:io';
-import 'dart:typed_data';
-import 'dart:ui';
+import 'dart:ui' as ui;
 
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:pdfx/pdfx.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+import '../../repositories/photo_repository.dart';
+
+const double _shrinkBy = 0.8;
+const int _smallestSide = 200;
+
+Future<Uint8List> fitPhoto(Uint8List bytes, int limit) async {
+  if (bytes.length <= limit) return bytes;
+  try {
+    final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+    final source = await ui.ImageDescriptor.encoded(buffer);
+    try {
+      var width = source.width;
+      while (width > _smallestSide) {
+        final codec = await source.instantiateCodec(targetWidth: width);
+        final image = (await codec.getNextFrame()).image;
+        final data = await image.toByteData(format: ui.ImageByteFormat.png);
+        image.dispose();
+        codec.dispose();
+        if (data != null && data.lengthInBytes <= limit) {
+          return data.buffer.asUint8List();
+        }
+        width = (width * _shrinkBy).floor();
+      }
+      return bytes;
+    } finally {
+      source.dispose();
+      buffer.dispose();
+    }
+  } on Object {
+    return bytes;
+  }
+}
 
 class PdfPagePicture {
   const PdfPagePicture({required this.bytes, required this.aspectRatio});
@@ -21,6 +54,8 @@ abstract interface class DeviceServices {
 
   Future<void> shareFile(File file, {Rect? origin});
 
+  Future<bool> saveFile(File file);
+
   Future<Uint8List?> pickPhoto();
 
   Future<List<PdfPagePicture>> readPdf(File file, {required double width});
@@ -32,6 +67,10 @@ class PlatformDeviceServices implements DeviceServices {
     this._forgetPicked = _keepAll,
   });
 
+  static const MethodChannel _channel = MethodChannel(
+    'vn.aboutme.app/platform',
+  );
+
   final Future<XFile?> Function() _pickImage;
   final Future<void> Function() _forgetPicked;
 
@@ -40,9 +79,9 @@ class PlatformDeviceServices implements DeviceServices {
   static Future<XFile?> _fromGallery() => ImagePicker().pickImage(
     source: ImageSource.gallery,
     requestFullMetadata: false,
-    maxWidth: 2048,
-    maxHeight: 2048,
-    imageQuality: 88,
+    maxWidth: 1600,
+    maxHeight: 1600,
+    imageQuality: 85,
   );
 
   @override
@@ -77,11 +116,17 @@ class PlatformDeviceServices implements DeviceServices {
   }
 
   @override
+  Future<bool> saveFile(File file) async =>
+      await _channel.invokeMethod<bool>('saveFile', {'path': file.path}) ??
+      false;
+
+  @override
   Future<Uint8List?> pickPhoto() async {
     XFile? file;
     try {
       file = await _pickImage();
-      return await file?.readAsBytes();
+      final bytes = await file?.readAsBytes();
+      return bytes == null ? null : await fitPhoto(bytes, maxPhotoBytes);
     } finally {
       if (file != null && File(file.path).existsSync()) {
         await File(file.path).delete();

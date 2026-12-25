@@ -64,11 +64,15 @@ class TrackRepository extends Observable {
     TrackEntry.fromJson,
   );
 
-  Future<Outcome<TrackEntry>> create(TrackContent content) async {
+  Future<Outcome<TrackEntry>> create(
+    TrackContent content, {
+    String? key,
+  }) async {
     final body = content.toJson();
     final lease = _scope.current;
     final outcome = (await _requests.send(
       'create',
+      key: key,
       intent: jsonEncode(body),
       build: (key) => ApiRequest.json(
         ApiOperation.createTrackEntry,
@@ -86,12 +90,14 @@ class TrackRepository extends Observable {
 
   Future<Outcome<TrackEntry>> replace(
     TrackEntry entry,
-    TrackContent content,
-  ) async {
+    TrackContent content, {
+    String? key,
+  }) async {
     final body = content.toJson();
     final lease = _scope.current;
     final outcome = (await _requests.send(
       'replace:${entry.id}',
+      key: key,
       intent: '${entry.revision}:${jsonEncode(body)}',
       build: (key) => ApiRequest.json(
         ApiOperation.replaceTrackEntry,

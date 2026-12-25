@@ -77,7 +77,7 @@ the count reads “99+”.
 | `createLanguageNameEn`    | Tiếng Anh                                                                       | English                                                                                       |
 | `createLanguageOther`     | Ngôn ngữ khác…                                                                  | Other…                                                                                        |
 | `createLanguageCode`      | Mã ngôn ngữ                                                                     | Language code                                                                                 |
-| `createLanguageHint`      | Thẻ BCP 47, như fr hoặc zh-Hant.                                                | A BCP 47 tag, such as fr or zh-Hant.                                                          |
+| `createLanguageHint`      | Mã ngôn ngữ, ví dụ fr hoặc zh-Hant.                                             | A language code, such as fr or zh-Hant.                                                       |
 | `createLanguageError`     | Nhập mã ngôn ngữ, như fr hoặc zh-Hant.                                          | Enter a language code, such as fr or zh-Hant.                                                 |
 
 ### App only
@@ -168,6 +168,9 @@ change cards. `editorProposals` comes from the
 | `previewOfflineNone`          | Cần kết nối mạng để tạo bản xem trước.                                                         | You need a connection to make the preview.                                                          |
 | `previewPage(page, total)`    | Trang {page} trên {total}                                                                      | Page {page} of {total}                                                                              |
 | `previewPageHint`             | Nội dung trang có ở phần Chỉnh sửa dưới dạng văn bản.                                          | The page's content is in Edit as text.                                                              |
+| `previewOpen(page)`           | Mở trang {page} toàn màn hình                                                                  | Open page {page} full screen                                                                        |
+| `previewNext`                 | Trang sau                                                                                      | Next page                                                                                           |
+| `previewPrevious`             | Trang trước                                                                                    | Previous page                                                                                       |
 
 ## Sections and arranging
 
@@ -262,11 +265,14 @@ The photo rows of this group are on the
 The title, the description, Accept latest and the control for each kind are
 `editor` rows above.
 
-| Key                           | Vietnamese                    | English                   |
-| ----------------------------- | ----------------------------- | ------------------------- |
-| `conflictLatest`              | Bản mới nhất                  | Latest version            |
-| `conflictYours`               | Của bạn                       | Yours                     |
-| `conflictEmptyValue`          | (trống)                       | (empty)                   |
-| `conflictPager(index, total)` | Thay đổi {index} trên {total} | Change {index} of {total} |
-| `conflictLater`               | Để sau                        | Decide later              |
-| `conflictResolved`            | Đã giải quyết.                | Resolved.                 |
+| Key                           | Vietnamese                                | English                                |
+| ----------------------------- | ----------------------------------------- | -------------------------------------- |
+| `conflictLatest`              | Bản mới nhất                              | Latest version                         |
+| `conflictYours`               | Của bạn                                   | Yours                                  |
+| `conflictEmptyValue`          | (trống)                                   | (empty)                                |
+| `conflictPager(index, total)` | Thay đổi {index} trên {total}             | Change {index} of {total}              |
+| `conflictLater`               | Để sau                                    | Decide later                           |
+| `conflictResolved`            | Đã giải quyết.                            | Resolved.                              |
+| `conflictCopyYours`           | Sao chép nội dung của bạn                 | Copy your version                      |
+| `conflictCopyAndOpen`         | Sao chép nội dung của bạn rồi mở phần này | Copy your version and open the section |
+| `conflictCopied`              | Đã sao chép nội dung của bạn.             | Your version is copied.                |

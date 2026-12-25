@@ -29,7 +29,6 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
   KeptWork _kept = const KeptWork();
   String _typed = '';
   bool _isBusy = false;
-  bool _isConfirmed = false;
   String? _error;
 
   @override
@@ -50,21 +49,15 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
     final router = GoRouter.of(context);
     setState(() {
       _isBusy = true;
-      _isConfirmed = false;
       _error = null;
     });
-    final outcome = await accounts.deleteAccount();
+    final outcome = await sendConfirmed(context, accounts.deleteAccount);
+    if (outcome == null) {
+      if (mounted) setState(() => _isBusy = false);
+      return;
+    }
     if (outcome case Failed(:final failure)) {
       if (!mounted) return;
-      if (failure.kind == FailureKind.reauthRequired) {
-        final isConfirmed = await showReauth(context);
-        if (!mounted) return;
-        setState(() {
-          _isBusy = false;
-          _isConfirmed = isConfirmed;
-        });
-        return;
-      }
       setState(() {
         _isBusy = false;
         _error = switch (failure.kind) {
@@ -105,15 +98,12 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
           isEnabled: !_isBusy,
           isLast: true,
           capitalization: TextCapitalization.characters,
+          keyboardType: TextInputType.visiblePassword,
+          isCorrected: false,
           onChanged: (value) => setState(() => _typed = value),
-          onCommit: (_) {},
         ),
-        if (_isConfirmed) ...[
-          StatusBanner(title: messages.reauthDone, kind: BannerKind.success),
-          const SizedBox(height: 16),
-        ],
         if (_error case final String error) ...[
-          StatusBanner(title: error, kind: BannerKind.error, isAssertive: true),
+          StatusBanner(title: error, kind: BannerKind.error),
           const SizedBox(height: 16),
         ],
         AppButton(
@@ -122,6 +112,9 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
           isBusy: _isBusy,
           needsConnection: true,
           isOffline: context.watch<AppState>().isOffline,
+          disabledReason: _typed.trim() == _typedWord
+              ? null
+              : messages.privacyDeleteConfirmInput,
           onPressed: _isBusy || _typed.trim() != _typedWord
               ? null
               : () => unawaited(_delete()),

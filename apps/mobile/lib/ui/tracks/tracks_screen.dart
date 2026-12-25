@@ -19,6 +19,7 @@ import '../projects/project_linking.dart';
 import 'add_to_project_screen.dart';
 import 'start_project_screen.dart';
 import 'tracks_view_model.dart';
+import 'widgets/track_draft_list.dart';
 import 'widgets/track_filters.dart';
 import 'widgets/track_list.dart';
 
@@ -33,6 +34,7 @@ class TracksScreen extends StatefulWidget {
 
 class _TracksScreenState extends State<TracksScreen> {
   late final TracksViewModel _model = TracksViewModel(
+    context.read(),
     context.read(),
     context.read(),
     widget.projectId,
@@ -79,13 +81,10 @@ class _Tracks extends StatelessWidget {
           action: AppButton(
             label: messages.tracksNew,
             icon: Icons.add,
-            needsConnection: true,
-            isOffline: isOffline,
             disabledReason: model.isFull ? limit : null,
             onPressed: model.isFull ? null : () => context.go('/tracks/new'),
           ),
         ),
-        if (model.isFull) MutedText(limit),
         MutedText(messages.tracksLead),
         const SizedBox(height: 16),
         if (isOffline) ...[
@@ -93,6 +92,7 @@ class _Tracks extends StatelessWidget {
           const SizedBox(height: 16),
         ],
         ..._unlinked(context, model),
+        if (model.drafts.isNotEmpty) TrackDraftList(drafts: model.drafts),
         if (entries != null && (model.total > 0 || !model.filter.isEmpty)) ...[
           const TrackFilterBar(),
           const SizedBox(height: 16),
