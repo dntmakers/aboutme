@@ -123,6 +123,9 @@ import time
 _, _, script, artifacts, manifest_file, server_base, web_base = sys.argv
 repo = Path(script).resolve().parent.parent
 started = time.monotonic()
+entry = os.environ.get('SMOKE_ENTRY_EPOCH', '')
+if re.fullmatch(r'[0-9]{1,12}', entry):
+    started -= max(0.0, time.time() - int(entry))
 deadline = started + 360
 measurement_started = None
 work = None
@@ -443,7 +446,7 @@ def expired(signum, frame):
 signal.signal(signal.SIGTERM, cancelled)
 signal.signal(signal.SIGINT, cancelled)
 signal.signal(signal.SIGALRM, expired)
-signal.setitimer(signal.ITIMER_REAL, 360)
+signal.setitimer(signal.ITIMER_REAL, max(1.0, deadline - time.monotonic()))
 
 
 def verify_manifest(path, expected):

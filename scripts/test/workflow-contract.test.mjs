@@ -124,7 +124,7 @@ test("approval probe rejects trigger, authority, gate, and execution drift", () 
   }
 });
 
-const proseJobs = ["macos-tooling", "vn-infra", "server", "server-integration", "server-resumeapi", "web", "web-e2e", "dev-https-proofs"];
+const proseJobs = ["macos-tooling", "vn-infra", "server", "server-integration", "server-resumeapi", "web", "web-e2e", "dev-https-proofs", "server-runtime-smoke"];
 const contractJobs = ["contracts", "operational", "dev-https-static"];
 const selectionCondition = "github.event_name != 'pull_request' || needs.preflight.outputs.selection != 'prose'";
 const webE2eCondition = `(${selectionCondition}) && needs.preflight.outputs.selection != 'no-web'`;
@@ -146,7 +146,8 @@ function checkSelection(ci) {
   assert.match(step.run, /gh api "repos\/\$GITHUB_REPOSITORY\/actions\/workflows\/ci\.yml\/runs\?head_sha=\$BEFORE_SHA&event=push&per_page=50"/);
   assert.match(step.run, /python3 -I scripts\/ci-path-selection.py/);
   for (const name of proseJobs) {
-    assert.deepEqual(ci.jobs[name].needs, ["preflight"], `${name}: required preflight`);
+    const needs = name === "server-runtime-smoke" ? ["preflight", "server", "web"] : ["preflight"];
+    assert.deepEqual(ci.jobs[name].needs, needs, `${name}: required preflight`);
     assert.equal(ci.jobs[name].if, name === "web-e2e" ? webE2eCondition : selectionCondition, `${name}: exact selection condition`);
   }
   assert.equal(ci.jobs["web-e2e"].steps.find((step) => step.run?.includes("make web-e2e")).env.WEB_E2E_MUTATIONS,
@@ -1140,6 +1141,95 @@ test("ci requires every job and calls the reusable VN infrastructure workflow", 
   checkRequiredGate(readWorkflow("ci"), readWorkflow("vn-infra"));
 });
 
+test("runtime smoke runs the exported binaries of this commit and keeps bounded evidence", () => {
+  const ci = readWorkflow("ci");
+  const smoke = ci.jobs["server-runtime-smoke"];
+  assert.equal(smoke.name, "Server runtime smoke");
+  assert.equal(smoke["runs-on"], "ubuntu-24.04");
+  assert.deepEqual(smoke.permissions, { contents: "read" });
+  assert.match(smoke.steps[0].run, /SMOKE_ENTRY_EPOCH=\$\(date \+%s\).*GITHUB_ENV/, "preparation counts from job entry");
+  const order = Object.keys(ci.jobs);
+  assert.equal(order[order.indexOf("web") + 1], "server-runtime-smoke", "job position");
+  for (const step of smoke.steps) assert.equal(step["continue-on-error"], undefined, `${step.name}: blocks the job`);
+  assert.ok(!smoke.steps.some((step) => /\b(go build|pnpm|make )/.test(step.run ?? "")), "no build or install");
+
+  const uploads = Object.values(ci.jobs).flatMap((job) => job.steps ?? [])
+    .filter((step) => step.uses?.startsWith("actions/upload-artifact@"));
+  const upload = (name) => uploads.find((step) => step.with.name === name);
+  for (const name of ["runtime-server", "runtime-web"]) {
+    assert.equal(upload(name).with["retention-days"], 1, `${name}: retention`);
+    assert.equal(upload(name).with["if-no-files-found"], "error", `${name}: required`);
+    assert.equal(smoke.steps.filter((step) => step.with?.name === name).length, 1, `${name}: download`);
+  }
+  assert.equal(upload("runtime-web").with["include-hidden-files"], true, "Nuxt writes .output");
+  const evidence = upload("server-runtime-smoke");
+  assert.equal(evidence.if, "always()");
+  assert.equal(evidence["timeout-minutes"], 1);
+  assert.equal(evidence.with.path, "server-runtime-smoke/evidence.json");
+  assert.equal(evidence.with["retention-days"], 14);
+  assert.equal(evidence.with["if-no-files-found"], "error", "missing evidence fails");
+});
+
+test("runtime smoke export and join steps produce the manifest the script checks", () => {
+  const ci = readWorkflow("ci");
+  const stepRun = (job, name) => {
+    const step = ci.jobs[job].steps.find((item) => item.name === name);
+    assert.ok(step, `${job}: ${name}`);
+    return step.run;
+  };
+  const directory = mkdtempSync(join(tmpdir(), "runtime-smoke-wiring-"));
+  try {
+    const put = (path, content, mode = 0o644) => {
+      mkdirSync(join(directory, path, ".."), { recursive: true });
+      writeFileSync(join(directory, path), content, { mode });
+    };
+    put("scripts/server-runtime-smoke.sh", read("scripts/server-runtime-smoke.sh"));
+    put("apps/server/.keep", "");
+    put("apps/web/.output/server/index.mjs", "export default 1\n");
+    put("apps/web/.output/server/node_modules/.nitro/pkg/index.js", "1\n");
+    symlinkSync(".nitro/pkg", join(directory, "apps/web/.output/server/node_modules/pkg"));
+    put("bin/go", '#!/bin/sh\nwhile [ "$1" != -o ]; do shift; done\nprintf "%s\\n" "$2" >"$2"\n', 0o755);
+    const run = (script) => spawnSync("bash", ["-eo", "pipefail", "-c", script], {
+      cwd: directory, encoding: "utf8", timeout: 30000,
+      env: { PATH: `${join(directory, "bin")}:${process.env.PATH}`, RUNNER_TEMP: join(directory, "temp"), GITHUB_SHA: sha },
+    });
+    for (const [job, name] of [
+      ["server", "Export the runtime smoke server binaries"],
+      ["web", "Export the runtime smoke web output"],
+    ]) {
+      const result = run(stepRun(job, name));
+      assert.equal(result.status, 0, `${name}: ${result.stderr}`);
+    }
+    for (const half of ["runtime-server/web", "runtime-web/server"]) {
+      rmSync(join(directory, "temp", half), { recursive: true });
+    }
+    const assemble = stepRun("server-runtime-smoke", "Join the artifacts of this commit");
+    const env = { PATH: process.env.PATH, RUNNER_TEMP: join(directory, "temp"), GITHUB_SHA: sha };
+    const shell = (script, extra = {}) => spawnSync("bash", ["-eo", "pipefail", "-c", script], {
+      cwd: directory, encoding: "utf8", timeout: 30000, env: { ...env, ...extra },
+    });
+    assert.notEqual(shell(assemble, { GITHUB_SHA: "b".repeat(40) }).status, 0, "artifacts of another commit");
+    const joined = shell(assemble);
+    assert.equal(joined.status, 0, joined.stderr);
+    const manifest = shell('bash scripts/server-runtime-smoke.sh manifest "$RUNNER_TEMP/runtime"');
+    assert.equal(manifest.status, 0, manifest.stderr);
+    assert.equal(manifest.stdout, readFileSync(join(directory, "temp/runtime.sha256"), "utf8"));
+    assert.equal(manifest.stdout.trim().split("\n").length, 7);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("runtime smoke takes its base images from the release Dockerfiles", () => {
+  const step = readWorkflow("ci").jobs["server-runtime-smoke"].steps
+    .find((item) => item.run?.includes("server-runtime-smoke.sh run"));
+  const result = spawnSync("bash", ["-eo", "pipefail", "-c",
+    step.run.replace(/bash scripts\/server-runtime-smoke\.sh run[\s\S]*$/, 'printf "%s\\n" "$server_base" "$web_base"')],
+  { cwd: root, encoding: "utf8", timeout: 5000 });
+  assert.match(result.stdout,
+    /^mcr\.microsoft\.com\/playwright:\S+@sha256:[0-9a-f]{64}\ndocker\.io\/library\/node:\S+@sha256:[0-9a-f]{64}\n$/);
+});
+
 test("required gate rejects incomplete needs and independent VN triggers", () => {
   const fixtures = [
     ["removed need", (ci) => { ci.jobs.ci.needs.pop(); }, /complete job set/],
@@ -1233,7 +1323,7 @@ test("aggregate accepts success and only explicit prose skips", () => {
 test("aggregate rejects unrestricted job and event skips", () => {
   for (const condition of [
     '$event == "pull_request"',
-    '(.key | IN("macos-tooling", "vn-infra", "server", "server-integration", "server-resumeapi", "web", "web-e2e", "dev-https-proofs"))',
+    '(.key | IN("macos-tooling", "vn-infra", "server", "server-integration", "server-resumeapi", "web", "web-e2e", "dev-https-proofs", "server-runtime-smoke"))',
   ]) {
     const ci = readWorkflow("ci");
     const step = aggregateStep(ci);
@@ -1336,7 +1426,8 @@ test("preflight gates every large job and publishes the validated comparison bas
   assert.match(comparison.run, /check-released-schemas.sh --commits "\$base" HEAD/);
   for (const [name, job] of Object.entries(ci.jobs)) {
     if (["ci", "preflight"].includes(name)) continue;
-    assert.deepEqual(job.needs, ["preflight"], `${name}: must wait for preflight`);
+    const needs = name === "server-runtime-smoke" ? ["preflight", "server", "web"] : ["preflight"];
+    assert.deepEqual(job.needs, needs, `${name}: must wait for preflight`);
   }
   assert.equal(ci.jobs.ci["timeout-minutes"], 5);
   const docs = ci.jobs.contracts.steps.find((step) => step.env?.DOC_LINK_BASE);
@@ -1683,6 +1774,7 @@ function checkJobTimeouts(ci, vn) {
     web: 20,
     "web-e2e": 60,
     "dev-https-proofs": 40,
+    "server-runtime-smoke": 10,
     ci: 5,
   };
   assert.deepEqual(Object.keys(ci.jobs).sort(), [...Object.keys(timeouts), "vn-infra"].sort(), "CI timeout job set");

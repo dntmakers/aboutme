@@ -380,6 +380,24 @@ jobs:
         run: bash scripts/ci-background.sh wait media-corpus 1200
       - if: always()
         run: make test-media-s3-down
+      - name: Export the runtime smoke server binaries
+        run: |
+          out="$RUNNER_TEMP/runtime-server"
+          mkdir -p "$out/server" "$out/web/.output"
+          for name in server render-browser-supervisor migrate db-setup; do
+            CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go -C apps/server build -trimpath -ldflags="-s -w" \
+              -o "$out/server/$name" "./cmd/$name"
+          done
+          bash scripts/server-runtime-smoke.sh manifest "$out" >"$out/manifest.sha256"
+          printf '%s\n' "$GITHUB_SHA" >"$out/commit"
+      - name: Upload the runtime smoke server binaries
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: runtime-server
+          path: ${{ runner.temp }}/runtime-server
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
       - uses: ./.github/actions/save-go-cache
         with:
           cache-hit: ${{ steps.go.outputs.cache-hit }}
@@ -526,6 +544,76 @@ jobs:
         run: make web-build
       - if: ${{ !cancelled() }}
         run: make web-no-eval-check
+      # The manifest refuses links, so the copy follows the ones Nitro writes.
+      - name: Export the runtime smoke web output
+        run: |
+          out="$RUNNER_TEMP/runtime-web"
+          mkdir -p "$out/server" "$out/web"
+          cp -RL apps/web/.output "$out/web/.output"
+          bash scripts/server-runtime-smoke.sh manifest "$out" >"$out/manifest.sha256"
+          printf '%s\n' "$GITHUB_SHA" >"$out/commit"
+      - name: Upload the runtime smoke web output
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: runtime-web
+          path: ${{ runner.temp }}/runtime-web
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+          # actions/upload-artifact excludes dot-directories unless include-hidden-files is true (actions/upload-artifact).
+          include-hidden-files: true
+
+  server-runtime-smoke:
+    name: Server runtime smoke
+    needs: [preflight, server, web]
+    if: github.event_name != 'pull_request' || needs.preflight.outputs.selection != 'prose'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Record the job entry time
+        run: echo "SMOKE_ENTRY_EPOCH=$(date +%s)" >>"$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Download the server binaries
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: runtime-server
+          path: ${{ runner.temp }}/runtime-server
+      - name: Download the web output
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: runtime-web
+          path: ${{ runner.temp }}/runtime-web
+      - name: Join the artifacts of this commit
+        run: |
+          [ "$(cat "$RUNNER_TEMP/runtime-server/commit")" = "$GITHUB_SHA" ]
+          [ "$(cat "$RUNNER_TEMP/runtime-web/commit")" = "$GITHUB_SHA" ]
+          out="$RUNNER_TEMP/runtime"
+          mkdir -p "$out"
+          mv "$RUNNER_TEMP/runtime-server/server" "$out/server"
+          mv "$RUNNER_TEMP/runtime-web/web" "$out/web"
+          cat "$RUNNER_TEMP/runtime-server/manifest.sha256" "$RUNNER_TEMP/runtime-web/manifest.sha256" \
+            >"$RUNNER_TEMP/runtime.sha256"
+      # Ubuntu 24.04 blocks unprivileged user namespaces that Chromium's sandbox needs (Chromium docs/security/apparmor-userns-restrictions.md).
+      - name: Allow the Chromium sandbox
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Start the production binaries under the server memory limit
+        run: |
+          server_base=$(sed -n 's/^FROM \([^ ]*\) AS chromium$/\1/p' deploy/server.Dockerfile)
+          web_base=$(sed -n 's/^FROM \([^ ]*\) AS runtime$/\1/p' deploy/web.Dockerfile)
+          bash scripts/server-runtime-smoke.sh run --artifacts "$RUNNER_TEMP/runtime" \
+            --manifest "$RUNNER_TEMP/runtime.sha256" --server-base "$server_base" --web-base "$web_base"
+      - name: Upload the runtime smoke evidence
+        if: always()
+        timeout-minutes: 1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: server-runtime-smoke
+          path: server-runtime-smoke/evidence.json
+          if-no-files-found: error
+          retention-days: 14
+          overwrite: true
 
   web-e2e:
     name: Web E2E (${{ matrix.shard }})
@@ -709,6 +797,7 @@ jobs:
       - web
       - web-e2e
       - dev-https-proofs
+      - server-runtime-smoke
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -751,7 +840,8 @@ jobs:
               keys == (["preflight", "contracts", "operational",
                 "dev-https-static", "macos-tooling", "vn-infra", "server",
                 "server-integration", "server-resumeapi", "web", "web-e2e",
-                "dev-https-proofs"] | sort)
+                "dev-https-proofs",
+                "server-runtime-smoke"] | sort)
               and .preflight.result == "success"
               and (.preflight.outputs.selection as $selection
                 | ($selection == "full" or ($selection == "prose" and $event == "pull_request")
@@ -760,7 +850,7 @@ jobs:
                   .value.result == "success" or
                   (.value.result == "skipped" and (
                     ($selection == "prose" and $event == "pull_request"
-                      and (.key | IN("macos-tooling", "vn-infra", "server", "server-integration", "server-resumeapi", "web", "web-e2e", "dev-https-proofs")))
+                      and (.key | IN("macos-tooling", "vn-infra", "server", "server-integration", "server-resumeapi", "web", "web-e2e", "dev-https-proofs", "server-runtime-smoke")))
                     or ($selection == "no-web" and ($event == "pull_request" or $event == "push") and .key == "web-e2e")
                   )))))
             ' >/dev/null; then
