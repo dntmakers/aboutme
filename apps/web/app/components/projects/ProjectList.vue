@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Ellipsis } from '@lucide/vue';
+import { Ellipsis, FileDiff } from '@lucide/vue';
 
 import IconButton from '@/components/app/IconButton.vue';
 import { Badge } from '@/components/ui/badge';
@@ -31,6 +31,12 @@ const emit = defineEmits<{
 }>();
 
 const SHOWN_TECHNOLOGIES = 3;
+
+function pendingCount(project: Project): number {
+  const count = (project as { pendingProposalCount?: unknown })
+    .pendingProposalCount;
+  return typeof count === 'number' ? count : 0;
+}
 
 function nameOf(project: Project): string {
   return projectName(project).trim() || props.copy.untitled;
@@ -92,6 +98,25 @@ function languageLabel(project: Project, key: string): string {
         >
           {{ projectRole(project) }}
         </p>
+        <NuxtLink
+          v-if="pendingCount(project) > 0"
+          :aria-label="
+            copy.pendingName(pendingCount(project), nameOf(project))
+          "
+          class="relative z-10 mt-1 inline-flex items-center gap-1.5 text-xs
+            font-semibold text-link hover:underline focus-visible:underline"
+          data-project-pending
+          :to="
+            `/app/projects/${encodeURIComponent(project.id)}`
+              + '#project-proposals'
+          "
+        >
+          <FileDiff
+            :size="14"
+            aria-hidden="true"
+          />
+          {{ copy.pending(pendingCount(project)) }}
+        </NuxtLink>
       </div>
       <div class="flex min-w-0 flex-wrap gap-1.5">
         <ul

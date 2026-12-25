@@ -112,6 +112,11 @@ Current behavior lives in code, deployment configuration, and
 | Other   | [UI: shell and editor](ui/shell-and-editor.md)                         | App shell, account pages, resume list, editor, and settings                         |
 | Other   | [UI: projects workspace](ui/projects.md)                               | Project list and project editor screens                                             |
 | Other   | [UI: resume history](ui/resume-history.md)                             | Editor History panel, version preview, restore and delete dialogs                   |
+| Other   | [UI: proposed changes](ui/proposed-changes.md)                         | Editor panel for assistant proposals: entry, cards, actions, states, layout         |
+| Other   | [UI: proposed change cards](ui/proposed-changes-cards.md)              | Current beside proposed for each kind of change, marks, and the source row          |
+| Other   | [UI: proposed changes copy](ui/proposed-changes-copy.md)               | Vietnamese and English text of the Proposed changes panel                           |
+| Other   | [UI: review on other screens](ui/proposed-changes-surfaces.md)         | Counts in the lists, the review setting, and the project editor review              |
+| Other   | [UI: review notices](ui/proposed-changes-notices.md)                   | Consent, MCP guide, privacy notice and Terms text while review is on                |
 | Other   | [UI: project pages](ui/project-pages.md)                               | Public project list and project page layout and copy                                |
 | Other   | [UI: responsive and accessibility](ui/responsive-and-accessibility.md) | Narrow editor layouts, motion, and accessibility                                    |
 

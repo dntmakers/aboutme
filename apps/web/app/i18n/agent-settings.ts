@@ -18,6 +18,7 @@ type AgentSettingsCopy = {
   readonly revoke: string;
   readonly revokeTitle: string;
   readonly revokeDescription: string;
+  readonly revokeDescriptionReview: string;
   readonly revokeConfirm: string;
   readonly cancel: string;
 };
@@ -45,6 +46,9 @@ export const agentSettingsCopy: WorkspaceCopy<AgentSettingsCopy> = {
     revoke: 'Thu hồi',
     revokeTitle: 'Thu hồi quyền truy cập',
     revokeDescription: 'Thu hồi quyền truy cập của tác nhân đã kết nối này?',
+    revokeDescriptionReview: 'Thu hồi quyền truy cập của tác nhân đã kết '
+      + 'nối này? Những thay đổi nó đã đề xuất và còn chờ bạn xem lại sẽ '
+      + 'bị hủy.',
     revokeConfirm: 'Thu hồi quyền truy cập',
     cancel: 'Hủy',
   },
@@ -70,6 +74,9 @@ export const agentSettingsCopy: WorkspaceCopy<AgentSettingsCopy> = {
     revoke: 'Revoke',
     revokeTitle: 'Revoke access',
     revokeDescription: 'Revoke this connected agent\'s access?',
+    revokeDescriptionReview: 'Revoke this connected agent\'s access? '
+      + 'Changes it proposed that still wait for your review are '
+      + 'discarded.',
     revokeConfirm: 'Revoke access',
     cancel: 'Cancel',
   },

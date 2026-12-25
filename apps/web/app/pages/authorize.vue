@@ -10,6 +10,7 @@ import {
 } from '../composables/useOAuthConsent';
 import StatusBanner from '@/components/app/StatusBanner.vue';
 import { Button } from '@/components/ui/button';
+import { useCapabilities } from '@/composables/useCapabilities';
 import { consentCopy } from '@/i18n/consent';
 import { workspaceTitles } from '@/i18n/meta';
 import { validateReturnPath } from '@/utils/returnPath';
@@ -19,6 +20,7 @@ const copy = computed(() => consentCopy[locale.value]);
 
 useHead({ title: computed(() => workspaceTitles[locale.value].authorize) });
 
+const { changeReview, resolved: reviewResolved } = useCapabilities();
 const route = useRoute();
 const consent = useOAuthConsent();
 
@@ -40,6 +42,12 @@ const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
 const requestsProjects = computed(() => view.value?.scopes.some(
   (scope) => scope === 'projects:read' || scope === 'projects:write',
 ) ?? false);
+const requestsResumeWrites = computed(
+  () => view.value?.scopes.includes('resumes:write') ?? false,
+);
+const waitingForReview = computed(
+  () => state.value === 'ready' && !reviewResolved.value,
+);
 const requestsProjectWrites = computed(
   () => view.value?.scopes.includes('projects:write') ?? false,
 );
@@ -251,7 +259,7 @@ onMounted(() => {
       {{ copy.loopbackWarning }}
     </p>
     <p
-      v-if="state === 'loading'"
+      v-if="state === 'loading' || waitingForReview"
       class="mt-8 text-base text-muted-foreground"
     >
       {{ copy.loading }}
@@ -316,11 +324,18 @@ onMounted(() => {
         </template>
       </dl>
       <p
+        v-if="changeReview && requestsResumeWrites"
+        class="text-sm text-muted-foreground"
+        data-testid="consent-review"
+      >
+        {{ copy.reviewNote }}
+      </p>
+      <p
         v-if="requestsProjectWrites"
         class="text-sm text-muted-foreground"
         data-testid="consent-projects-public"
       >
-        {{ copy.projectsPublicAtOnce }}
+        {{ changeReview ? copy.projectsReview : copy.projectsPublicAtOnce }}
       </p>
       <div class="flex flex-wrap gap-2">
         <Button

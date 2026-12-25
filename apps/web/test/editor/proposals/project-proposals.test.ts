@@ -1,0 +1,103 @@
+import { mountSuspended } from '@nuxt/test-utils/runtime';
+import { flushPromises } from '@vue/test-utils';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import ProjectProposals
+  from '../../../app/components/projects/ProjectProposals.vue';
+import { editorProposalsCopy } from '../../../app/i18n/editor-proposals';
+import { projectProposalsCopy } from '../../../app/i18n/project-proposals';
+import { setSiteLocale } from '../../support/locale';
+
+const copy = projectProposalsCopy.en;
+const current = {
+  slug: 'shop',
+  defaultLanguage: 'en',
+  text: { en: { name: 'Shop' } },
+};
+const proposal = {
+  id: 'p1',
+  assistant: { name: 'Sample agent', connected: true },
+  createdAt: '2026-12-19T08:00:00Z',
+  updatedAt: '2026-12-19T08:00:00Z',
+  expiresAt: '2027-01-02T08:00:00Z',
+  sequence: 1,
+  kind: 'update',
+  status: 'pending',
+  proposed: { ...current, slug: 'store', text: { en: { name: 'Store' } } },
+};
+
+beforeEach(() => setSiteLocale('en'));
+afterEach(() => {
+  document.body.innerHTML = '';
+  setSiteLocale(undefined);
+});
+
+async function mount(props: Record<string, unknown> = {}) {
+  const wrapper = await mountSuspended(ProjectProposals, {
+    attachTo: document.body,
+    props: {
+      list: { kind: 'ready', current, proposals: [proposal] },
+      ...props,
+    } as never,
+  });
+  await flushPromises();
+  return wrapper;
+}
+
+describe('project proposals', () => {
+  it('is absent when nothing waits', async () => {
+    const wrapper = await mount({ list: { kind: 'none' } });
+    expect(wrapper.find('#project-proposals').exists()).toBe(false);
+  });
+
+  it('shows changed fields and a proposed address', async () => {
+    const wrapper = await mount();
+    expect(wrapper.text()).toContain(copy.changedFields(2));
+    expect(wrapper.get('[data-row="address"]').text()).toContain('store');
+    expect(wrapper.text()).toContain(copy.privateEffect);
+    await wrapper.get('[data-action="project-proposal-accept"]')
+      .trigger('click');
+    expect(wrapper.emitted('accept')).toEqual([['p1']]);
+  });
+
+  it('blocks Accept while the form is unsaved', async () => {
+    const wrapper = await mount({ acceptBlocked: true });
+    const accept = wrapper.get('[data-action="project-proposal-accept"]');
+    expect(accept.attributes('aria-disabled')).toBe('true');
+    expect(accept.attributes('aria-describedby')).toContain(
+      wrapper.get('[data-accept-blocked]').attributes('id'));
+    await accept.trigger('click');
+    expect(wrapper.emitted('accept')).toBeUndefined();
+  });
+
+  it('names the public resumes and what a deletion removes', async () => {
+    const wrapper = await mount({
+      list: {
+        kind: 'ready',
+        current,
+        proposals: [{ ...proposal, kind: 'delete', proposed: null }],
+      },
+      publicTitles: ['My resume'],
+      linkedCount: 1,
+    });
+    expect(wrapper.text()).toContain(copy.deletePages);
+    expect(wrapper.text()).toContain(copy.publicEffect(1, ['My resume']));
+  });
+
+  it('offers only Dismiss on a stale proposal', async () => {
+    const wrapper = await mount({
+      list: {
+        kind: 'ready',
+        current,
+        proposals: [{ ...proposal, status: 'stale' }],
+      },
+    });
+    expect(wrapper.text()).toContain(copy.stale);
+    expect(wrapper.text()).toContain(editorProposalsCopy.en.staleShow);
+    expect(wrapper.find('[data-action="project-proposal-accept"]').exists())
+      .toBe(false);
+    await wrapper.get('[data-action="project-proposal-dismiss"]')
+      .trigger('click');
+    expect(wrapper.emitted('dismiss')).toEqual([['p1']]);
+  });
+});

@@ -13,10 +13,12 @@ import {
   useAgentGrants,
 } from '../../composables/agentGrants';
 import { useAuth } from '../../composables/useAuth';
+import { useCapabilities } from '../../composables/useCapabilities';
 import { agentSettingsCopy } from '../../i18n/agent-settings';
 
 const { grants, refresh, revoke } = useAgentGrants();
 const { csrfToken } = useAuth();
+const { changeReview } = useCapabilities();
 
 const loading = ref(true);
 const unavailable = ref(false);
@@ -227,7 +229,8 @@ async function refreshAfterAction(): Promise<void> {
     <ConfirmDialog
       :open="selected !== null"
       :title="copy.revokeTitle"
-      :description="copy.revokeDescription"
+      :description="changeReview
+        ? copy.revokeDescriptionReview : copy.revokeDescription"
       :confirm-label="copy.revokeConfirm"
       :cancel-label="copy.cancel"
       destructive
