@@ -1,10 +1,11 @@
 # Third-party licences in release images
 
-The owner approved this on 2026-11-15. aboutme publishes four images (server,
-web, caddy, observer) and serves JavaScript bundles to every visitor. They carry
-code under MIT, BSD, ISC, Apache-2.0, and similar licences that require the
-copyright and licence text in every copy, binaries included, and base layers
-that carry GPL software. This page owns how releases meet those terms.
+Status: built; no release has shipped it yet. The owner approved this on
+2026-11-15. aboutme publishes four images (server, web, caddy, observer) and
+serves JavaScript bundles to every visitor. They carry code under MIT, BSD, ISC,
+Apache-2.0, and similar licences that require the copyright and licence text in
+every copy, binaries included, and base layers that carry GPL software. This
+page owns how releases meet those terms.
 
 ## What each image carries
 
@@ -183,3 +184,34 @@ reviewed notice update.
 This change follows the pnpm workspace, which gives one lockfile and the store
 the web generator reads, and the removal of the undeployed AWS code, which drops
 modules the images no longer need.
+
+## Decisions taken while building
+
+- The generator is `scripts/licences/generate.mjs`, plain Node.js with no
+  dependencies, so every image build runs it in a pinned Node.js stage. A last
+  stage accounts for the finished runtime filesystem and adds `/licenses/`.
+- `COPYRIGHT*` and `UNLICENSE` files travel with a component too. Source files
+  whose names match, such as `license.go`, and documentation licences named
+  `*.docs` do not decide a component's licence.
+- The password blocklist is a vendored MIT asset in the server image, so it is
+  recorded in `THIRD_PARTY_NOTICES.md` with the others.
+- Caddy builds with the `nomysql` tag. Its ACME server's database library
+  otherwise links an MPL-2.0 MySQL driver that production never uses.
+- The server image drops Chromium's `WidevineCdm`, whose licence forbids
+  distribution. PDF rendering does not use it.
+- Chromium's complete credits are read from the shipped `resources.pak` at build
+  time.
+- Component hashes are per architecture and cover paths, file contents and link
+  targets, not file modes.
+- Symlinks and empty files carry no licensed content and need no owner. Files
+  that package install scripts or image build steps generate, and unowned files
+  of the pinned base image, are listed per image under `generated` in the
+  component files.
+- `go list`, apk policy and bundler output are the only package sources. The web
+  build adds `tailwindcss` by name because its CSS reaches browsers through a
+  stylesheet import that no chunk module list records.
+- The observer takes its CA bundle from the pinned `ca-certificates-bundle`
+  package file, so its hash is known before the build.
+- The weekly check is `.github/workflows/source-availability.yml`. It opens an
+  issue for a URL that answers 404 or 410 and fails without one when an archive
+  cannot be reached.

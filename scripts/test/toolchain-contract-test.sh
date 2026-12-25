@@ -111,7 +111,8 @@ chmod +x "$BIN/sqlc"
 
 CONTRACT=$WORK/contract
 mkdir -p "$CONTRACT/scripts" "$CONTRACT/.github/workflows" \
-  "$CONTRACT/apps/web" "$CONTRACT/deploy/caddy/production" "$CONTRACT/deploy/dev-https-browser"
+  "$CONTRACT/apps/web" "$CONTRACT/deploy/caddy/production" "$CONTRACT/deploy/dev-https-browser" \
+  "$CONTRACT/deploy/observer"
 cp "$ROOT/.tool-versions" "$CONTRACT/.tool-versions"
 cp "$ROOT/package.json" "$ROOT/Makefile" "$CONTRACT/"
 cp "$ROOT/deploy/dev-https-browser/package.json" "$ROOT/deploy/dev-https-browser/Dockerfile" \
@@ -125,6 +126,7 @@ cp "$ROOT/go.mod" "$CONTRACT/"
 cp "$ROOT/deploy/web.Dockerfile" "$ROOT/deploy/server.Dockerfile" \
   "$ROOT/deploy/compose.yml" "$CONTRACT/deploy/"
 cp "$ROOT/deploy/caddy/production/Dockerfile" "$CONTRACT/deploy/caddy/production/"
+cp "$ROOT/deploy/observer/Dockerfile" "$CONTRACT/deploy/observer/"
 
 awk '
   $1 == "node-version:" {

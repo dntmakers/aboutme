@@ -384,7 +384,7 @@ grep -Eq 'apt-get install .*libnss3-tools=2:3\.98-1ubuntu0\.3([[:space:]]|$)' \
   "$SOURCE/base.Containerfile" ||
   fail 'published base has the wrong libnss3-tools pin'
 for file in \
-  packages/publicroots/public-roots.v11.json \
+  packages/publicroots/public-roots.v12.json \
   packages/publicroots/app-build-sources.v1.json \
   packages/publicroots/renderer-build-sources.v1.json \
   deploy/caddy/public-roots.generated.caddy; do

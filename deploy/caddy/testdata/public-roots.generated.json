@@ -1,5 +1,5 @@
 {
-  "version": 11,
+  "version": 12,
   "roots": [
     {
       "root": ".well-known",
@@ -22,6 +22,10 @@
       "dispatch": "nuxt"
     },
     {
+      "root": "font-licenses",
+      "dispatch": "nuxt"
+    },
+    {
       "root": "forgot-password",
       "dispatch": "nuxt"
     },
@@ -40,6 +44,14 @@
     {
       "root": "internal-render",
       "dispatch": "deny"
+    },
+    {
+      "root": "landing",
+      "dispatch": "nuxt"
+    },
+    {
+      "root": "licenses",
+      "dispatch": "nuxt"
     },
     {
       "root": "llms.txt",

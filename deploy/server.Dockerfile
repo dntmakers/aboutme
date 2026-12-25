@@ -21,17 +21,38 @@ RUN CGO_ENABLED=0 go -C apps/server build -trimpath -ldflags="-s -w" -o /out/ser
 RUN CGO_ENABLED=0 go -C apps/server build -trimpath -ldflags="-s -w" -o /out/render-browser-supervisor ./cmd/render-browser-supervisor
 RUN CGO_ENABLED=0 go -C apps/server build -trimpath -ldflags="-s -w" -o /out/migrate ./cmd/migrate
 RUN CGO_ENABLED=0 go -C apps/server build -trimpath -ldflags="-s -w" -o /out/db-setup ./cmd/db-setup
+RUN CGO_ENABLED=0 go -C apps/server list -deps -json=ImportPath,Dir,Module \
+    ./cmd/server ./cmd/render-browser-supervisor ./cmd/migrate ./cmd/db-setup > /out/golist.json
 
 
 FROM mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f AS chromium
 
-RUN find /ms-playwright/chromium-1248 -type d -exec chmod 0755 {} + \
+RUN rm -rf /ms-playwright/chromium-1248/*/WidevineCdm \
+    && find /ms-playwright/chromium-1248 -type d -exec chmod 0755 {} + \
     && find /ms-playwright/chromium-1248 -type f -exec sh -c 'for file; do \
         case "$(head -c 4 "$file" | od -An -tx1 | tr -d " \n")" in \
             7f454c46|2321*) chmod 0755 "$file" ;; \
             *) chmod 0644 "$file" ;; \
         esac; \
     done' sh {} +
+
+FROM docker.io/library/node:24.22.2-alpine3.24@sha256:8a32c8cf649a49915a66e81e7a609223c708d0adabf288ee3f4077d765542f85 AS licences
+
+WORKDIR /src
+
+COPY LICENSE THIRD_PARTY_NOTICES.md ./
+COPY scripts/licences/ ./scripts/licences/
+COPY third_party/licences/ ./third_party/licences/
+COPY apps/server/internal/password/blocklist/source/LICENSE ./apps/server/internal/password/blocklist/source/
+
+ARG VERSION=""
+RUN --mount=type=bind,from=build,source=/go/pkg/mod,target=/go/pkg/mod \
+    --mount=type=bind,from=build,source=/usr/local/go,target=/usr/local/go \
+    --mount=type=bind,from=build,source=/out/golist.json,target=/run/golist.json \
+    node scripts/licences/generate.mjs go --image server --list /run/golist.json \
+        --goroot /usr/local/go --version "$VERSION" --out /out/licenses
+
+FROM docker.io/library/ubuntu:noble-20261214@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09 AS ubuntu-base
 
 FROM docker.io/library/ubuntu:noble-20261214@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09 AS runtime
 
@@ -79,3 +100,15 @@ HEALTHCHECK --interval=5s --timeout=3s --start-period=5s --retries=10 \
     CMD wget -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1
 
 ENTRYPOINT ["/usr/local/bin/server"]
+
+FROM licences AS account
+
+RUN --mount=type=bind,from=runtime,source=/,target=/rootfs \
+    --mount=type=bind,from=ubuntu-base,source=/,target=/base-rootfs \
+    --mount=type=bind,source=deploy/server.Dockerfile,target=/run/Dockerfile \
+    node scripts/licences/generate.mjs account --image server --rootfs /rootfs \
+        --base-rootfs /base-rootfs --dockerfile /run/Dockerfile --version "$VERSION" --out /out/licenses
+
+FROM runtime
+
+COPY --from=account /out/licenses /licenses

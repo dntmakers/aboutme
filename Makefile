@@ -50,6 +50,7 @@ operational-test-fast: ## operational-test's sub-second-to-low-single-digit-seco
 	python3 -I -c 'from pathlib import Path; paths = ("scripts/collect-browser-diagnostics.py", "scripts/ci-path-selection.py"); [compile(Path(path).read_bytes(), path, "exec") for path in paths]'
 	bash -n scripts/test/security-scan-test.sh
 	bash scripts/test/security-scan-test.sh
+	node --test scripts/licences/*.test.mjs
 	bash -n scripts/test/platform-helpers-test.sh
 	bash scripts/test/platform-helpers-test.sh
 	bash -n scripts/test/native-http-capture-test.sh

@@ -799,6 +799,12 @@ if [ "$1" = scan-image ] && [ "$FAIL_STAGE" = scan ]; then exit 1; fi
 `, { mode: 0o700 });
   const stub = `
 sleep() { :; }
+tar() { :; }
+cp() { :; }
+node() {
+  printf 'licences %s\\n' "$3" >> "$TRACE_FILE"
+  [ "$FAIL_STAGE" != licences ]
+}
 timeout() {
   [ "$1" = 30 ] || return 125
   shift
@@ -848,6 +854,8 @@ docker() {
     build) [ "$FAIL_STAGE" != build ] ;;
     inspect) printf 'linux/%s\\n' "$ARCH" ;;
     logs) printf 'docker logs %s\\n' "$2" >> "$TRACE_FILE" ;;
+    create) printf 'licence-root\\n' ;;
+    export) : ;;
     rm)
       [ "$2" = -f ] && [ "$3" = smoke ] || return 125
       printf 'docker rm %s\\n' "$3" >> "$TRACE_FILE" ;;
@@ -892,8 +900,8 @@ docker() {
   try {
     for (const name of ["caddy", "server", "web"]) {
       const stages = name === "web"
-        ? ["none", "build", "smoke", "web-get", "web-render-status", "web-render-body", "scan"]
-        : ["none", "build", "smoke", "scan", "probe-usage", "probe-status", "probe-queue", "probe-reencrypt", "probe-output", "probe-timeout", "contents"];
+        ? ["none", "build", "smoke", "web-get", "web-render-status", "web-render-body", "licences", "scan"]
+        : ["none", "build", "smoke", "licences", "scan", "probe-usage", "probe-status", "probe-queue", "probe-reencrypt", "probe-output", "probe-timeout", "contents"];
       for (const arch of ["arm64", "amd64"]) {
         for (const stage of stages) {
           rmSync(trace, { force: true });
@@ -952,7 +960,8 @@ const serverRuntimePackages = [
   "xfonts-cyrillic", "xfonts-scalable",
 ];
 const chromiumModes = [
-  "RUN find /ms-playwright/chromium-1248 -type d -exec chmod 0755 {} + \\",
+  "RUN rm -rf /ms-playwright/chromium-1248/*/WidevineCdm \\",
+  "    && find /ms-playwright/chromium-1248 -type d -exec chmod 0755 {} + \\",
   "    && find /ms-playwright/chromium-1248 -type f -exec sh -c 'for file; do \\",
   "        case \"$(head -c 4 \"$file\" | od -An -tx1 | tr -d \" \\n\")\" in \\",
   "            7f454c46|2321*) chmod 0755 \"$file\" ;; \\",
@@ -963,13 +972,14 @@ const chromiumModes = [
 
 function checkServerDockerfile(text) {
   const stages = [...text.matchAll(/^FROM (\S+)(?: AS (\S+))?$/gm)].map((match) => ({ image: match[1], name: match[2] }));
-  assert.deepEqual(stages.map((stage) => stage.name), ["build", "chromium", "runtime"], "server stages");
+  assert.deepEqual(stages.map((stage) => stage.name), ["build", "chromium", "licences", "ubuntu-base", "runtime", "account", undefined], "server stages");
   const image = Object.fromEntries(stages.map((stage) => [stage.name, stage.image]));
   assert.match(image.chromium, /^mcr\.microsoft\.com\/playwright:v[0-9.]+-noble@sha256:[0-9a-f]{64}$/, "Chromium source is the pinned Playwright image");
   assert.match(image.runtime, /^docker\.io\/library\/ubuntu:noble(-[0-9]{8}(\.[0-9]+)?)?@sha256:[0-9a-f]{64}$/, "runtime base is digest-pinned Ubuntu noble");
-  const chromium = text.slice(text.indexOf(`FROM ${image.chromium} AS chromium`), text.indexOf(`FROM ${image.runtime} AS runtime`));
+  const chromium = text.slice(text.indexOf(`FROM ${image.chromium} AS chromium`), text.indexOf(`FROM ${image.licences} AS licences`));
+  assert.equal(image["ubuntu-base"], image.runtime, "the base inventory is read from the runtime's base image");
   assert.equal(chromium.trim(), `FROM ${image.chromium} AS chromium\n\n${chromiumModes}`, "Chromium tree is not writable by group or others");
-  const runtime = text.slice(text.indexOf(`FROM ${image.runtime} AS runtime`));
+  const runtime = text.slice(text.indexOf(`FROM ${image.runtime} AS runtime`), text.indexOf("\nFROM licences AS account"));
   assert.deepEqual(runtime.match(/^ARG UBUNTU_SNAPSHOT=.*$/gm), ["ARG UBUNTU_SNAPSHOT=20261225T000000Z"], "one fixed Ubuntu snapshot");
   assert.ok(runtime.includes("'URIs: https://snapshot.ubuntu.com/ubuntu/'\"${UBUNTU_SNAPSHOT}\"/"), "apt reads only the snapshot");
   assert.deepEqual(runtime.match(/from=chromium\S*/g), [
@@ -1107,7 +1117,7 @@ function checkReleaseContracts(manual, release, action) {
   assert.deepEqual(release.jobs.eligibility.permissions, { contents: "read", actions: "read" });
   assert.deepEqual(release.jobs.release.permissions, { actions: "read", contents: "write" });
   assert.equal(action.runs.using, "composite");
-  assert.deepEqual(action.runs.steps.map((step) => step.id), ["load-ci-tools", "build-release-image", "smoke-test-release-image", "probe-host-operation-dispatch", "check-server-runtime-contents", "install-trivy", "download-trivy-db", "scan-image", "upload-trivy-report"], "shared build-only steps");
+  assert.deepEqual(action.runs.steps.map((step) => step.id), ["load-ci-tools", "build-release-image", "smoke-test-release-image", "probe-host-operation-dispatch", "check-server-runtime-contents", "verify-image-licences", "install-trivy", "download-trivy-db", "scan-image", "upload-trivy-report"], "shared build-only steps");
   assert.equal(action.runs.steps[0].uses, "./.github/actions/ci-tools", "Trivy comes from the ci-tools package");
   for (const step of action.runs.steps) {
     assert.equal(step["continue-on-error"], undefined, `${step.name}: must block on failure`);

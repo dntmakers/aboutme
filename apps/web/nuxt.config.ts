@@ -22,8 +22,15 @@ import {
   WORKER_ALLOWED_PACKAGES,
   workerDependencyGuardPlugin,
 } from './server/utils/workerDependencyGuard';
+import {
+  licencePublicDir,
+  licenceReportPlugin,
+  resetLicenceReports,
+  writeLicenceNotice,
+} from './server/utils/licenceReport';
 
 const harnessEnabled = process.env.NUXT_HARNESS === '1';
+let devMode = false;
 const isolatedBuildTest = process.env.NUXT_BUILD_TEST === '1';
 const publicRenderBuildDir = resolve('.nuxt/public-render-worker');
 const printBuildDir = resolve('.nuxt/print-worker');
@@ -81,6 +88,7 @@ const buildPublicRenderWorker = async (
         'public-render worker',
         WORKER_ALLOWED_PACKAGES,
       ),
+      licenceReportPlugin('public-render'),
     ],
     resolve: {
       alias: {
@@ -119,6 +127,7 @@ const buildPublicResumeHydration = async (): Promise<void> => {
       publicRenderSanitizerPlugin(),
       vue(),
       publicRenderWorkerPlugin(false),
+      licenceReportPlugin('hydration'),
     ],
     resolve: {
       alias: {
@@ -315,9 +324,10 @@ export default defineNuxtConfig({
     publicAssets: [
       { dir: publicRenderAssetsDir, baseURL: '/_nuxt/assets' },
       { dir: resolve(printAssetsDir, 'fonts'), baseURL: '/_nuxt/fonts' },
+      { dir: licencePublicDir, baseURL: '/' },
     ],
     rollupConfig: {
-      plugins: [publicRenderWorkerPlugin()],
+      plugins: [publicRenderWorkerPlugin(), licenceReportPlugin('nitro')],
       output: {
         assetFileNames: (asset) => asset.name === 'public-resume.mjs'
           ? 'assets/public-resume.mjs'
@@ -327,7 +337,11 @@ export default defineNuxtConfig({
   },
 
   vite: {
-    plugins: [tailwindcss(), publicRenderWorkerPlugin(false)],
+    plugins: [
+      tailwindcss(),
+      publicRenderWorkerPlugin(false),
+      licenceReportPlugin(),
+    ],
     // Vite's dev server reloads the page when it discovers a new dependency.
     optimizeDeps: {
       include: [
@@ -357,6 +371,7 @@ export default defineNuxtConfig({
 
   hooks: {
     'build:before': () => {
+      resetLicenceReports();
       buildPublicResumeValidator(publicRenderBuildDir);
       buildPrintDocumentValidator(printBuildDir);
     },
@@ -379,6 +394,7 @@ export default defineNuxtConfig({
         resolve(printBuildDir, 'print.css'),
         PROJECT_PAGE_STYLE,
       );
+      if (!harnessEnabled && !devMode) writeLicenceNotice();
     },
     'pages:extend': (pages) => {
       const retained = pages.filter((page) => {
@@ -402,6 +418,7 @@ export default defineNuxtConfig({
       }
     },
     'ready': (nuxt) => {
+      devMode = nuxt.options.dev;
       if (!harnessEnabled) return;
       const typeRoot = resolve(nuxt.options.rootDir, '.nuxt');
       mkdirSync(typeRoot, { recursive: true });

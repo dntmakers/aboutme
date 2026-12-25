@@ -10,7 +10,7 @@ Caddy owns the client-IP trust boundary. Direct production uses the socket addre
 
 `production/build/` is an independent Go module containing production Caddy registration and privacy-safe metadata modules. `production/Dockerfile` builds it into the image; `production/render.sh` and `production/maintenance-render.sh` render edge configuration from templates.
 
-`packages/publicroots/public-roots.v11.json` feeds `scripts/generate-public-roots.mjs`, producing `public-roots.generated.caddy` and `testdata/public-roots.generated.json`, plus Go and frontend consumers. Briefs must name every affected generated path across lanes; see the [scripts guide](../../scripts/AGENTS.md).
+`packages/publicroots/public-roots.v12.json` feeds `scripts/generate-public-roots.mjs`, producing `public-roots.generated.caddy` and `testdata/public-roots.generated.json`, plus Go and frontend consumers. Briefs must name every affected generated path across lanes; see the [scripts guide](../../scripts/AGENTS.md).
 
 ## Authorities and checks
 
