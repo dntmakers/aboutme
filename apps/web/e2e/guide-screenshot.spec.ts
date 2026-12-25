@@ -325,9 +325,9 @@ async function assertGuide(
   );
   await expect(guide.getByRole('heading', { level: 2 }))
     .toHaveText(headings);
-  await expect(page.getByTestId('guide-can').locator('li')).toHaveCount(6);
+  await expect(page.getByTestId('guide-can').locator('li')).toHaveCount(9);
   await expect(page.getByTestId('guide-cannot').locator('li'))
-    .toHaveCount(5);
+    .toHaveCount(6);
   await expect(page.getByTestId('guide-claude-web-disk')).toHaveCount(6);
   await expect(page.getByTestId('guide-troubleshooting').locator('dt'))
     .toHaveCount(6);
@@ -403,6 +403,9 @@ async function assertGuide(
           'Đọc và chỉnh sửa dự án trong thư viện, và gắn dự án vào CV. Thay '
           + 'đổi trên một dự án đang hiện trên CV đã xuất bản sẽ công khai '
           + 'ngay.',
+          'Đánh giá một CV hoặc so sánh CV với tin tuyển dụng theo hướng '
+          + 'dẫn của aboutme.vn. Tin tuyển dụng ở lại trong cuộc trò chuyện '
+          + 'với trợ lý; aboutme.vn không nhận nội dung đó.',
         ]
       : [
           'List and read your resumes, including the photo.',
@@ -414,6 +417,9 @@ async function assertGuide(
           'Read and edit the projects in your library and link them to your '
           + 'resumes. A change to a project shown on a published resume is '
           + 'public at once.',
+          'Review a resume, or compare it with a job post, using '
+          + 'aboutme.vn\'s guide. The job post stays in your chat with the '
+          + 'assistant; aboutme.vn does not receive it.',
         ]);
   await expect(page.getByTestId('guide-cannot').locator('li')).toHaveText(
     locale === 'vi'

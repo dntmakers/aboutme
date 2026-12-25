@@ -72,6 +72,9 @@ describe('project list page', () => {
     const wrapper = await mountList();
 
     expect(wrapper.get('[data-testid="project-count"]').text()).toBe('2 / 30');
+    const skills = wrapper.get('[data-testid="projects-skills-link"]');
+    expect(skills.attributes('href')).toBe('/app/skills');
+    expect(skills.text()).toBe('See which skills have evidence');
     const rows = wrapper.findAll('[data-testid^="project-row-"]');
     expect(rows.map((row) => row.attributes('data-testid')))
       .toEqual(['project-row-new', 'project-row-old']);

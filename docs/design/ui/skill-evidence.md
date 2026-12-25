@@ -108,7 +108,8 @@ technology to a project itself.
 
 Under the list, at 14/1.5 in `--muted-foreground` and at most 44 rem wide:
 `matchNote`; then `githubNote` when `evidenceAvailable` is true; then
-`assistantNote` with its link to `/guide/mcp`; 12 px between them.
+`assistantNote` with its link to `/guide/mcp#guide-can-cannot-heading`, the
+guide section that describes what the assistant reads; 12 px between them.
 
 ## States
 

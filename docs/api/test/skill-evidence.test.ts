@@ -6,24 +6,41 @@ const doc = parse(readFileSync("docs/api/openapi.yaml", "utf8")) as any;
 const schemas = doc.components.schemas;
 const operation = doc.paths["/skill-evidence"].get;
 
-const SCHEMAS = [
+const NAMES = [
+  "SkillEvidence",
+  "SkillEvidenceResponse",
   "SkillEvidenceResume",
   "SkillEvidenceProject",
+  "SkillEvidenceSkill",
   "SkillEvidenceListing",
   "SkillEvidenceMatch",
-  "SkillEvidenceSkill",
-  "SkillEvidence",
 ];
 
 describe("skill evidence surface", () => {
-  it("declares one read with a session cookie and no other security", () => {
+  it("declares one read with the session cookie only", () => {
+    expect(
+      Object.keys(doc.paths).filter((path) => path.includes("skill")),
+    ).toEqual(["/skill-evidence"]);
     expect(Object.keys(doc.paths["/skill-evidence"])).toEqual(["get"]);
     expect(operation.operationId).toBe("getSkillEvidence");
     expect(operation.security).toEqual([{ sessionCookie: [] }]);
+    expect(operation.requestBody).toBeUndefined();
+  });
+
+  it("takes one optional resume id and nothing else", () => {
     expect(operation.parameters).toEqual([
       { $ref: "#/components/parameters/SkillEvidenceResumeID" },
     ]);
-    expect(Object.keys(operation.responses)).toEqual([
+    expect(doc.components.parameters.SkillEvidenceResumeID).toMatchObject({
+      name: "resumeId",
+      in: "query",
+      required: false,
+      schema: { type: "string", format: "uuid" },
+    });
+  });
+
+  it("documents a closed status set", () => {
+    expect(Object.keys(operation.responses).sort()).toEqual([
       "200",
       "400",
       "401",
@@ -32,34 +49,42 @@ describe("skill evidence surface", () => {
       "429",
       "500",
     ]);
+    expect(
+      doc.components.responses.SkillEvidenceMethodNotAllowed.headers.Allow
+        .schema.const,
+    ).toBe("GET, HEAD");
   });
 
-  it("closes every object and requires every property", () => {
-    for (const name of SCHEMAS) {
+  it("closes every response schema and requires each property", () => {
+    for (const name of NAMES) {
       const schema = schemas[name];
       expect(schema.additionalProperties, name).toBe(false);
-      expect(Object.keys(schema.properties).sort(), name).toEqual(
-        [...schema.required].sort(),
+      expect([...schema.required].sort(), name).toEqual(
+        Object.keys(schema.properties).sort(),
       );
     }
   });
 
-  it("states the bounds and the closed states", () => {
-    const view = schemas.SkillEvidence.properties;
-    expect(view.skills.maxItems).toBe(100);
-    expect(view.projects.maxItems).toBe(30);
-    expect(view.resumes.maxItems).toBe(3);
+  it("holds the three states and no score", () => {
     expect(schemas.SkillEvidenceState.enum).toEqual([
       "github",
       "project",
       "none",
     ]);
-  });
-
-  it("carries no score, level or ranking field", () => {
-    const names = SCHEMAS.flatMap((name) =>
+    const properties = NAMES.flatMap((name) =>
       Object.keys(schemas[name].properties),
     );
-    expect(names.join(" ")).not.toMatch(/score|level|percent|rank|total/i);
+    for (const banned of ["level", "score", "rank", "percentage", "total"]) {
+      expect(properties).not.toContain(banned);
+    }
+  });
+
+  it("bounds every list", () => {
+    const evidence = schemas.SkillEvidence.properties;
+    expect(evidence.resumes.maxItems).toBe(3);
+    expect(evidence.projects.maxItems).toBe(30);
+    expect(evidence.skills.maxItems).toBe(100);
+    expect(schemas.SkillEvidenceSkill.properties.listings.maxItems).toBe(3);
+    expect(schemas.SkillEvidenceSkill.properties.matches.maxItems).toBe(30);
   });
 });

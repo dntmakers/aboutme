@@ -171,7 +171,7 @@ describe('guide copy blocks', () => {
   it('set example requests on a muted panel with no rule', async () => {
     const wrapper = await mountGuide();
     const examples = wrapper.findAll('[data-testid="guide-try-request"] li');
-    expect(examples).toHaveLength(3);
+    expect(examples).toHaveLength(5);
     for (const example of examples) {
       expectClasses(example.classes(), ['rounded-[10px]', 'bg-muted']);
       expect(joined(example.classes())).not.toMatch(

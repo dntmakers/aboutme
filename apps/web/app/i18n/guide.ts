@@ -87,6 +87,7 @@ export interface GuideCopy {
   readonly tryRequest: {
     readonly heading: string;
     readonly examples: readonly string[];
+    readonly note: string;
     readonly after: string;
   };
   readonly privacy: {
@@ -147,6 +148,15 @@ export const guideCopy: WorkspaceCopy<GuideCopy> = {
         'Đọc và chỉnh sửa dự án trong thư viện, và gắn dự án vào CV. Thay '
         + 'đổi trên một dự án đang hiện trên CV đã xuất bản sẽ công khai '
         + 'ngay.',
+        'Đánh giá một CV hoặc so sánh CV với tin tuyển dụng theo hướng '
+        + 'dẫn của aboutme.vn. Tin tuyển dụng ở lại trong cuộc trò chuyện '
+        + 'với trợ lý; aboutme.vn không nhận nội dung đó.',
+        'Đọc trang Kỹ năng của bạn để gợi ý khoảng trống và bước tiếp '
+        + 'theo cho vị trí bạn nhắm tới. Đó là lời khuyên, không phải điểm '
+        + 'số.',
+        'Đặt câu hỏi luyện phỏng vấn từ CV, dự án và tin tuyển dụng bạn '
+        + 'dán vào cuộc trò chuyện. aboutme.vn không lưu câu hỏi, câu trả '
+        + 'lời hay tin tuyển dụng.',
       ],
       cannotHeading: 'Không được phép',
       cannot: [
@@ -158,6 +168,8 @@ export const guideCopy: WorkspaceCopy<GuideCopy> = {
         'Xem lượt xem, xuất PDF hoặc nhập hồ sơ LinkedIn.',
         'Lưu thứ mà trình chỉnh sửa sẽ từ chối. Mọi thay đổi đều qua cùng '
         + 'các bước kiểm tra.',
+        'Xác nhận một kỹ năng, gắn bằng chứng GitHub hoặc chấm điểm bạn. '
+        + 'Bằng chứng do bạn tự gắn trong mục Dự án.',
       ],
       scope: 'Quyền áp dụng cho mọi CV trong tài khoản; không giới hạn được '
         + 'cho riêng một CV.',
@@ -218,7 +230,17 @@ export const guideCopy: WorkspaceCopy<GuideCopy> = {
         + 'công ty, ngày tháng và số liệu.',
         'Viết lại các gạch đầu dòng ở công việc gần nhất để nêu kết quả '
         + 'trước, nhưng không thêm điều tôi chưa làm.',
+        'Đánh giá CV “Backend 2026” của tôi theo hướng dẫn của aboutme.',
+        'So sánh CV “Backend 2026” của tôi với tin tuyển dụng này theo '
+        + 'hướng dẫn của aboutme: (dán tin vào đây)',
+        'Dựa trên CV “Backend 2026”, tôi cần làm gì để ứng tuyển vị trí '
+        + 'Senior Backend Engineer? Hãy dùng hướng dẫn lộ trình nghề nghiệp '
+        + 'của aboutme.',
+        'Giúp tôi luyện phỏng vấn với CV “Backend 2026” và tin tuyển dụng '
+        + 'này theo hướng dẫn của aboutme: (dán tin vào đây)',
       ],
+      note: 'Kết quả là gợi ý, không phải điểm số. Hãy kiểm tra từng ý '
+        + 'trước khi dùng.',
       after: 'Mở CV trong trình chỉnh sửa để xem lại thay đổi. Thay đổi trên '
         + 'CV đã xuất bản sẽ công khai ngay; với CV chưa xuất bản, hãy tự '
         + 'xuất bản khi bạn sẵn sàng.',
@@ -332,6 +354,14 @@ export const guideCopy: WorkspaceCopy<GuideCopy> = {
         'Read and edit the projects in your library and link them to your '
         + 'resumes. A change to a project shown on a published resume is '
         + 'public at once.',
+        'Review a resume, or compare it with a job post, using '
+        + 'aboutme.vn\'s guide. The job post stays in your chat with the '
+        + 'assistant; aboutme.vn does not receive it.',
+        'Read your Skills page to suggest gaps and next steps for the '
+        + 'role you want. It is advice, not a score.',
+        'Ask interview practice questions drawn from your resume, your '
+        + 'projects and a job post you paste in the chat. aboutme.vn keeps '
+        + 'none of the questions, answers or the post.',
       ],
       cannotHeading: 'Cannot',
       cannot: [
@@ -343,6 +373,8 @@ export const guideCopy: WorkspaceCopy<GuideCopy> = {
         'See view counts, export a PDF, or import from LinkedIn.',
         'Save anything the editor would reject. Every change passes the '
         + 'same checks.',
+        'Confirm a skill, attach GitHub evidence, or score you. You '
+        + 'attach evidence yourself under Projects.',
       ],
       scope: 'Access covers every resume in your account; you cannot '
         + 'limit it to one resume.',
@@ -404,7 +436,18 @@ export const guideCopy: WorkspaceCopy<GuideCopy> = {
         + 'names, dates, and numbers exactly.',
         'Rewrite the bullets in my latest job to lead with results, '
         + 'without adding anything I did not do.',
+        'Review my resume “Backend 2026” with the aboutme guide.',
+        'Compare my resume “Backend 2026” with this job post using the '
+        + 'aboutme guide: (paste the post here)',
+        'From my resume “Backend 2026”, what should I do next to apply '
+        + 'for a Senior Backend Engineer role? Use the aboutme career path '
+        + 'guide.',
+        'Help me practice for an interview with my resume “Backend 2026” '
+        + 'and this job post, using the aboutme guide: (paste the post '
+        + 'here)',
       ],
+      note: 'The result is advice, not a score. Check each point before '
+        + 'you use it.',
       after: 'Open the resume in the editor to review the changes. Changes '
         + 'to a published resume are public at once; publish an unpublished '
         + 'one yourself when you are ready.',
