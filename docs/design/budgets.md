@@ -337,6 +337,23 @@ entry-count bound alone cannot guarantee the byte bound for maximum-size names
 and redirect lists. Rate-limiter key bounds and overflow remain the runtime
 bounds above; in-flight state contains only admitted fetches.
 
+## Native app sessions
+
+[Mobile sign-in](mobile-auth.md) and its
+[rotation rules](mobile-auth-rotation.md) add these bounds when they ship.
+
+| Bound                               | Value                                                                                                    |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Authorization code                  | 60 s, one use                                                                                            |
+| Access token / refresh token        | 15 min / one use, within the 30-day idle and 90-day absolute session                                     |
+| Live native sessions per account    | ≤ 10; the next sign-in revokes the least recently seen, recorded to the minute                           |
+| Exchange, refresh and reauth per IP | ≤ 120/min together                                                                                       |
+| Refresh per session                 | ≤ 10/min                                                                                                 |
+| Approval per account and IP         | Counts as a privileged OAuth start                                                                       |
+| Request body                        | ≤ 4 KiB                                                                                                  |
+| Token pairs per session             | ≤ 10,000, kept until the session row is deleted; an app that is always open needs about 9,260 in 90 days |
+| Expired code cleanup                | ≤ 200 rows per approval                                                                                  |
+
 ## Viewer analytics
 
 [Viewer analytics](viewer-analytics/README.md) adds these bounds.

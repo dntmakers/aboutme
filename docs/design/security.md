@@ -7,10 +7,12 @@ provider refresh tokens. A password exists only as an Argon2id hash, a
 verification or reset token only as a SHA-256 digest, and an email job only as
 encrypted payload bytes.
 
-People are authenticated by cookie sessions. Agents are authenticated by bearer
-tokens issued by the service's own OAuth 2.1 authorization server. The two
-worlds do not overlap: a cookie never authorizes an agent route, and a bearer
-token never reaches a cookie route.
+People are authenticated by cookie sessions in a browser and by a native session
+in the [mobile app](mobile-auth.md#authentication-mode), whose bearer token is
+accepted only on a closed list of operations. Agents are authenticated by bearer
+tokens issued by the service's own OAuth 2.1 authorization server. The worlds do
+not overlap: a cookie never authorizes an agent route, an agent token never
+reaches a route for people, and an app token never reaches a cookie-only route.
 
 ## Provider identity
 
@@ -48,7 +50,7 @@ attribute.
 
 | Control           | Rule                                                                                                                     |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Idle expiry       | 30 days; `last_seen_at` updates at most once per hour                                                                    |
+| Idle expiry       | 30 days; `last_seen_at` updates at most once per hour, or per minute for a native session                                |
 | Absolute expiry   | 90 days                                                                                                                  |
 | Rotation          | After 24 hours; one admitted winner and at most one successor per predecessor                                            |
 | Rotation delivery | Successor use sets the predecessor deadline to `min(existing deadline, now + 60 seconds)`; it never extends it           |
@@ -95,10 +97,17 @@ canonicalize internationalized domain names or equivalent IPv6 spellings.
 Operators must configure the exact browser-serialized origin; an equivalent-
 looking but differently serialized host fails the exact CSRF comparison.
 
-A route chooses its authentication mode once. CSRF is required when that mode is
-cookie, and the presence of an arbitrary `Authorization` header never bypasses
-it. The agent token routes below choose bearer instead and never parse a cookie;
-the deferred mobile client will make the same one-time choice.
+A request has one authentication mode, chosen before any credential is read.
+CSRF is required when that mode is cookie, and an `Authorization` header never
+relaxes it for a request that a cookie authenticates. The agent token routes
+below use bearer only and never parse a cookie.
+
+The [mobile app](mobile-auth.md#authentication-mode) has a closed list of
+operations that accept its bearer token. On those, any `Authorization` header
+selects bearer mode: the cookie is never a fallback, a session cookie beside the
+header is refused with `401`, and the CSRF token and Origin check do not apply,
+because a browser never attaches this credential by itself. On every other
+cookie operation the header is ignored and the rules above apply.
 
 ## Agent authorization and the bearer world
 

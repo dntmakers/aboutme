@@ -78,8 +78,10 @@ and project writes take, and no other row lock. It fits the
 
 ## Owner API
 
-Every route needs a session, sends `Cache-Control: no-store, no-transform`, and
-shares the resume read or write limiter, as project routes do.
+Every route needs an owner session, a browser's or the
+[mobile app's](mobile-auth.md#what-a-native-session-may-do), sends
+`Cache-Control: no-store, no-transform`, and shares the resume read or write
+limiter, as project routes do.
 
 | Method and path              | Request                | Response                                       |
 | ---------------------------- | ---------------------- | ---------------------------------------------- |

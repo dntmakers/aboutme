@@ -1,0 +1,45 @@
+package auth
+
+import (
+	"net/http"
+
+	"danny.vn/aboutme/apps/server/internal/api"
+)
+
+func isNativeOperation(operation string) bool {
+	switch operation {
+	case "getMe", "deleteAccount", "postAuthLogout", "getSessions", "deleteSessions", "deleteSession",
+		"listAgentGrants", "revokeAgentGrant", "reauthNativeSession",
+		"listResumes", "createResume", "getResume", "updateResumeMetadata", "deleteResume", "publishResume",
+		"upsertResumeEntry", "deleteResumeEntry", "updateResumeSection", "updateResumeStructure",
+		"updateResumePersonalDetails", "downloadResumePDF", "headResumePDF", "uploadResumePhoto", "getResumePhoto",
+		"updateResumePhotoCrop", "deleteResumePhoto", "linkResumeProject", "refreshResumeProjectEntry",
+		"listResumeCheckpoints", "getResumeCheckpoint", "restoreResumeCheckpoint", "deleteResumeCheckpoint",
+		"clearResumeCheckpoints",
+		"listProjects", "createProject", "getProject", "replaceProject", "deleteProject",
+		"listTrackEntries", "createTrackEntry", "getTrackEntry", "replaceTrackEntry", "deleteTrackEntry",
+		"listResumeProposals", "acceptResumeProposal", "rejectResumeProposal", "listProjectProposals",
+		"acceptProjectProposal", "rejectProjectProposal",
+		"getOwnerEvents", "listResumeViewCounts", "getResumeViewCounts":
+		return true
+	default:
+		return false
+	}
+}
+
+func RequireOperationSession(m *SessionManager, operation string) api.Middleware {
+	if !m.nativeAccess || !isNativeOperation(operation) {
+		return RequireSession(m)
+	}
+	return func(next http.Handler) http.Handler {
+		cookie := RequireSession(m)(next)
+		bearer := RequireNativeSession(m)(next)
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if _, present := r.Header["Authorization"]; present {
+				bearer.ServeHTTP(w, r)
+				return
+			}
+			cookie.ServeHTTP(w, r)
+		})
+	}
+}

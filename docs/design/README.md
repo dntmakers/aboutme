@@ -106,6 +106,12 @@ Current behavior lives in code, deployment configuration, and
 | Other   | [Knowledge articles](knowledge-articles.md)                            | The first article set and the sections of each                                      |
 | Other   | [Tracks](tracks.md)                                                    | Private record of learning and work: entries, limits, feeding projects, agents      |
 | Other   | [Tracks contract](tracks-contract.md)                                  | Table, owner API, errors, agent tools, and export                                   |
+| Other   | [Mobile app](mobile-app.md)                                            | Screens, navigation, modules, scope, preview, dependencies, and platforms           |
+| Other   | [Mobile saving and offline](mobile-sync.md)                            | Queue journal, offline use, foreground realtime, and local storage                  |
+| Other   | [Mobile sign-in](mobile-auth.md)                                       | Native sessions: redirect, codes, token rotation, operations, and HTTP contract     |
+| Other   | [Refresh token rotation](mobile-auth-rotation.md)                      | Lost answers, reuse detection, retained digests, and the bound on pairs             |
+| Other   | [Mobile sign-in threats](mobile-auth-threats.md)                       | Attacker traces, invariants, and residual risks                                     |
+| Other   | [Mobile delivery](mobile-delivery.md)                                  | Dart client generator, CI, versions, stores, and owner steps                        |
 | Other   | [Community showcase](showcase.md)                                      | Showcase product scope, decisions, and approvals                                    |
 | Other   | [Showcase contract](showcase-contract.md)                              | Listing fields, filters, delivery, revocation, and compatibility                    |
 | Other   | [Showcase copy](showcase-copy.md)                                      | Approved bilingual interface and legal text                                         |

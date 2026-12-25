@@ -63,15 +63,16 @@ type sessionDeviceEntry struct {
 	LastSeenAt time.Time `json:"lastSeenAt"`
 	UA         *string   `json:"ua"`
 	IP         *string   `json:"ip"`
+	Client     string    `json:"client"`
 	Current    bool      `json:"current"`
 }
 
 func (s *Service) handleSessionsCollection(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
-		s.sessionChain(s.handleSessionsList)(w, r)
+		s.operationChain("getSessions", s.handleSessionsList)(w, r)
 	case http.MethodDelete:
-		s.sessionChain(s.handleRevokeAllSessions)(w, r)
+		s.operationChain("deleteSessions", s.handleRevokeAllSessions)(w, r)
 	default:
 		w.Header().Set("Allow", "GET, DELETE")
 		api.WriteError(w, http.StatusMethodNotAllowed, "method_not_allowed",
@@ -106,6 +107,7 @@ func (s *Service) handleSessionsList(w http.ResponseWriter, r *http.Request) {
 			LastSeenAt: row.LastSeenAt.UTC(),
 			UA:         row.UA,
 			IP:         ipToString(row.IP),
+			Client:     row.Client,
 			Current:    row.ID == sess.ID,
 		}
 	}

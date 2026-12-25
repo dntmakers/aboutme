@@ -125,6 +125,7 @@ describe("project library surface", () => {
       expect(methods, path).toEqual(["post"]);
       expect(doc.paths[path].post.security, path).toEqual([
         { sessionCookie: [], csrfToken: [] },
+        { nativeBearer: [] },
       ]);
     }
     expect(schemas.ProjectLinkRequest.required).toEqual(["projectId"]);
@@ -139,12 +140,12 @@ describe("project library surface", () => {
     expect(schemas.ProjectLinkRequest.additionalProperties).toBe(false);
   });
 
-  it("uses the cookie session only, with CSRF on every write", () => {
+  it("accepts the owner session, with CSRF on every cookie write", () => {
     for (const [, method, id, operation] of operations()) {
       expect(operation.security, id).toEqual(
         method === "get"
-          ? [{ sessionCookie: [] }]
-          : [{ sessionCookie: [], csrfToken: [] }],
+          ? [{ sessionCookie: [] }, { nativeBearer: [] }]
+          : [{ sessionCookie: [], csrfToken: [] }, { nativeBearer: [] }],
       );
     }
   });

@@ -81,10 +81,14 @@ describe("OAuth consent and agent grant OpenAPI contract", () => {
       expect(op?.tags, `${method.toUpperCase()} ${path}`).toEqual([
         "OAuthAgentAccess",
       ]);
-      expect(op?.security, `${method.toUpperCase()} ${path}`).toEqual(
+      const cookie =
         method === "get"
-          ? [{ sessionCookie: [] }]
-          : [{ sessionCookie: [], csrfToken: [] }],
+          ? { sessionCookie: [] }
+          : { sessionCookie: [], csrfToken: [] };
+      expect(op?.security, `${method.toUpperCase()} ${path}`).toEqual(
+        path.startsWith("/me/agents")
+          ? [cookie, { nativeBearer: [] }]
+          : [cookie],
       );
     }
   });

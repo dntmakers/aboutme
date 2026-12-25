@@ -53,5 +53,6 @@ rows are never split by number range.
 | `AC-SKILL`  | 12   | [ac-skill.md](./ac-skill.md) |
 | `AC-KNOW`   | 9    | [ac-know.md](./ac-know.md) |
 | `AC-TRACK`  | 13   | [ac-track.md](./ac-track.md) |
+| `AC-MOB`    | 17   | [ac-mobile.md](./ac-mobile.md) |
 
-Total: 276 rows across 23 prefixes.
+Total: 293 rows across 24 prefixes.

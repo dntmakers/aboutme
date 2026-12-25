@@ -50,6 +50,7 @@ record may change until accepted.
 | [0030](0030-github-evidence.md)                          | Accepted | GitHub connection for project evidence: no scope, no stored token, checked snapshots       |
 | [0031](0031-reviewed-assistant-changes.md)               | Accepted | Resume checkpoints and restore; assistant proposals the owner reviews on published resumes |
 | [0032](0032-private-tracks.md)                           | Accepted | Private tracks, never public; plain entries; owner-driven project feeding; tracks scopes   |
+| [0034](0034-native-app-sessions.md)                      | Accepted | Owner sessions for the iOS and Android app: system browser, claimed link, rotating tokens  |
 
 The [historical AWS production decision](history/aws-production.md) is an
 unnumbered appendix.

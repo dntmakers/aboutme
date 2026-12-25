@@ -167,3 +167,6 @@ Former ADR 0026, unchanged in substance.
 - 2026-12-25: [ADR 0032](0032-private-tracks.md) adds the `tracks:read` and
   `tracks:write` scopes, so no earlier grant reaches tracks. Storage accepts
   them before consent offers them. With its five tools the registry holds 30.
+- 2026-12-25: [ADR 0034](0034-native-app-sessions.md) adds native app sessions.
+  "A human decision in the web UI" here means the owner's own session, on the
+  web or in the app. An assistant still cannot publish.

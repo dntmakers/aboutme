@@ -5,13 +5,16 @@ import { describe, expect, it } from "vitest";
 const doc = parse(readFileSync("docs/api/openapi.yaml", "utf8"));
 
 describe("account privacy contract", () => {
-  it("keeps account export cookie-only and deletion CSRF-protected", () => {
+  it("keeps account export cookie-only and deletion CSRF-protected for a cookie", () => {
     const exported = doc.paths["/me/export"]?.get;
     const deleted = doc.paths["/me"]?.delete;
     expect(exported?.operationId).toBe("getAccountExport");
     expect(deleted?.operationId).toBe("deleteAccount");
     expect(exported?.security).toEqual([{ sessionCookie: [] }]);
-    expect(deleted?.security).toEqual([{ sessionCookie: [], csrfToken: [] }]);
+    expect(deleted?.security).toEqual([
+      { sessionCookie: [], csrfToken: [] },
+      { nativeBearer: [] },
+    ]);
     for (const operation of [exported, deleted]) {
       expect(operation.requestBody).toBeUndefined();
       expect(operation.parameters ?? []).toEqual([]);

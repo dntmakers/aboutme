@@ -31,6 +31,8 @@ export function registerCapabilities(
         totpEnrollment: flags.totpEnrollment ?? false,
         signInToView: flags.signInToView ?? false,
         githubEvidence: flags.githubEvidence ?? false,
+        tracks: true,
+        nativeApp: null,
       },
     };
   });

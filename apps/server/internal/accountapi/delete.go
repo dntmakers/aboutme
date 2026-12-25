@@ -55,7 +55,7 @@ func (s *Service) DeleteHandler() http.Handler {
 		handler = s.deleteAdmission(handler)
 	}
 	handler = auth.RequireCSRF(s.publicOrigin)(handler)
-	handler = auth.RequireSession(s.sessions)(handler)
+	handler = auth.RequireOperationSession(s.sessions, "deleteAccount")(handler)
 	return handler
 }
 

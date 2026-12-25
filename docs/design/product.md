@@ -36,7 +36,7 @@ without publishing an account profile.
 | Agent access        | Remote Model Context Protocol (MCP) endpoint; editor parity minus publish; account-wide consent scopes   |
 | Viewer analytics    | Owner-only view counts; optional sign in to view; no viewer detail                                       |
 | Community showcase  | Opt-in listing of live resumes at `/showcase`, without review; never indexed ([showcase](showcase.md))   |
-| Mobile              | Deferred until the deployed web v1; the API and document format remain language-neutral                  |
+| Mobile              | iOS and Android app for the owner, without design controls; not shipped ([mobile app](mobile-app.md))    |
 
 Out of v1: cover letters, a job tracker, first-party AI writing features, custom
 domains, teams, interface languages beyond Vietnamese and English, and
@@ -65,8 +65,8 @@ any of them.
 Agent tools reach the same validation, sanitizing, bounds, and concurrency
 boundary as the editor, so an agent cannot store a document a person could not.
 There is no publish, unpublish, or public-read tool: making a resume public
-stays a human decision in the web UI. Detailed behavior lives in
-[the API design](api.md#agent-access-and-the-bearer-world),
+stays a human decision in the owner's own web or app session. Detailed behavior
+lives in [the API design](api.md#agent-access-and-the-bearer-world),
 [the security design](security.md#agent-authorization-and-the-bearer-world), and
 [ADR 0018](../adr/0018-mcp-agent-access.md).
 
@@ -108,8 +108,8 @@ rationale.
 
 ## Publish controls
 
-Publishing is a human action taken in the web UI. The publish dialog exposes
-these choices:
+Publishing is a human action taken in the owner's own session, in the web UI or
+the [mobile app](mobile-app.md). It offers these choices:
 
 1. **Public resume** controls whether any public representation exists.
 2. **PDF download** controls the public PDF. The owner can always export a PDF.

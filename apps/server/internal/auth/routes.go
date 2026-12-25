@@ -13,8 +13,11 @@ import (
 )
 
 func (s *Service) RegisterRoutes(mux *http.ServeMux) {
+	startLimit := s.startRateLimit()
+	if s.native != nil {
+		s.registerNativeRoutes(mux, startLimit)
+	}
 	if s.providerLogin.Any() {
-		startLimit := s.startRateLimit()
 		if s.providerLogin.Google {
 			mux.Handle(GoogleStartPath, s.startRoute(ProviderGoogle, s.buildGoogleAuthorizeURL, startLimit))
 			mux.Handle(GoogleCallbackPath, route(http.MethodGet, s.handleGoogleCallback))
@@ -30,9 +33,9 @@ func (s *Service) RegisterRoutes(mux *http.ServeMux) {
 	}
 
 	mux.Handle(MePath, http.HandlerFunc(s.handleAccount))
-	mux.Handle(LogoutPath, route(http.MethodPost, s.sessionChain(s.handleLogout)))
+	mux.Handle(LogoutPath, route(http.MethodPost, s.operationChain("postAuthLogout", s.handleLogout)))
 	mux.Handle(SessionsPath, http.HandlerFunc(s.handleSessionsCollection))
-	mux.Handle(SessionsPath+"/{id}", route(http.MethodDelete, s.sessionChain(s.handleRevokeSession)))
+	mux.Handle(SessionsPath+"/{id}", route(http.MethodDelete, s.operationChain("deleteSession", s.handleRevokeSession)))
 	mux.Handle(MeIdentitiesPath+"/{id}", s.unlinkRoute())
 }
 
@@ -116,6 +119,11 @@ func rejectSession(w http.ResponseWriter) {
 
 func (s *Service) sessionChain(handler http.HandlerFunc) http.HandlerFunc {
 	wrapped := RequireSession(s.sessionMgr)(RequireCSRF(s.publicOrigin)(handler))
+	return wrapped.ServeHTTP
+}
+
+func (s *Service) operationChain(operation string, handler http.HandlerFunc) http.HandlerFunc {
+	wrapped := RequireOperationSession(s.sessionMgr, operation)(RequireCSRF(s.publicOrigin)(handler))
 	return wrapped.ServeHTTP
 }
 

@@ -153,6 +153,7 @@ func run() error {
 		return errors.New("initialize private print handler")
 	}
 	sessionManager := auth.NewSessionManagerWithPool(pool)
+	sessionManager.SetNativeAccess(cfg.NativeApp.Enabled)
 	accountService, err := app.NewAccount(app.AccountDependencies{
 		Config: cfg, Pool: pool, Sessions: sessionManager, Coordinator: coordinator,
 		Media: blobs, Projector: projector, Logger: logger,

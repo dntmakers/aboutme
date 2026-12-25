@@ -15,6 +15,17 @@ type Capabilities struct {
 	SignInToView         bool     `json:"signInToView"`
 	GitHubEvidence       bool     `json:"githubEvidence"`
 	Tracks               bool     `json:"tracks"`
+
+	NativeApp *NativeAppCapability `json:"nativeApp"`
+}
+
+type NativeAppCapability struct {
+	MinimumBuild NativeAppMinimumBuild `json:"minimumBuild"`
+}
+
+type NativeAppMinimumBuild struct {
+	IOS     int32 `json:"ios"`
+	Android int32 `json:"android"`
 }
 
 func CapabilitiesHandler(c Capabilities) http.Handler {

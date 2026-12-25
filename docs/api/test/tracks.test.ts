@@ -106,15 +106,19 @@ describe("private tracks surface", () => {
     }
   });
 
-  it("uses the cookie session only, with CSRF on every write", () => {
+  it("accepts the owner session, with CSRF on every cookie write", () => {
     for (const [method, id, operation] of operations()) {
       if (method === "get") {
-        expect(operation.security, id).toEqual([{ sessionCookie: [] }]);
+        expect(operation.security, id).toEqual([
+          { sessionCookie: [] },
+          { nativeBearer: [] },
+        ]);
         expect(operation.requestBody, id).toBeUndefined();
         continue;
       }
       expect(operation.security, id).toEqual([
         { sessionCookie: [], csrfToken: [] },
+        { nativeBearer: [] },
       ]);
     }
   });

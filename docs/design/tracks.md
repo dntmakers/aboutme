@@ -39,7 +39,8 @@ release is built; the pages and the second release are not.
 
 The server adds `id`, `revision`, `createdBy`, `updatedBy`, `createdAt` and
 `updatedAt`. `createdBy` and `updatedBy` are `owner` for a signed-in session and
-`agent` for a bearer token; no request sets them.
+`agent` for an assistant token; no request sets them. A session of the
+[mobile app](mobile-auth.md) is the owner's.
 
 - **Kinds.** `learning` is a course, a book or a concept; `work` is something
   done in a job; `project` is progress on a side, school or open source project;
@@ -196,21 +197,21 @@ or an error message.
 ## Security
 
 Tracks hold no key and no secret, so there is no key custody and no recovery
-step. Authorization is the session with ownership, or a bearer token with its
-scopes and ownership. Revocation is session or grant revocation, reread inside
-each write transaction. Every failure refuses.
+step. Authorization is the session with ownership, or an assistant token with
+its scopes and ownership. Revocation is session or grant revocation, reread
+inside each write transaction. Every failure refuses.
 
-| Attacker                                 | Trace                                                                                                                                                                                                                          |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Anonymous visitor                        | No public route reads the table. `/api/v1/tracks` without a session is `401`. No public page, JSON, Markdown, sitemap, `llms.txt`, card or showcase field holds an entry                                                       |
-| Signed-in user against another account   | Every query filters by the caller's user id. Another account's entry and a missing one both answer `track_entry_not_found`; another account's project answers `project_not_found`. Writes need the CSRF token and exact Origin |
-| Hostile content                          | Text renders as text. A link is `https`, shown with `rel="noopener noreferrer nofollow"`, and never requested by the server. Text copied into a project is escaped by the browser and sanitized by Go                          |
-| Stolen session                           | Reads and writes tracks, as it does the rest of the account, until the session is revoked or expires                                                                                                                           |
-| Stolen MCP token                         | Reaches tracks only when its grant holds a tracks scope. Revoking the grant ends it; each write rereads the grant in its transaction                                                                                           |
-| Network position                         | HTTPS only; responses are `no-store, no-transform`                                                                                                                                                                             |
-| Compromised container on the host        | The Go and database containers hold entries in plain text. Nuxt never receives them: the page fetches in the browser, and no server render reads tracks                                                                        |
-| Database writer without application keys | Can read and change entries; nothing is signed. Cannot publish them, because no public read selects the table                                                                                                                  |
-| Leaked backup                            | Holds every entry, and entries deleted in the last 30 days, in plain text                                                                                                                                                      |
+| Attacker                                 | Trace                                                                                                                                                                                                                                 |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Anonymous visitor                        | No public route reads the table. `/api/v1/tracks` without a session is `401`. No public page, JSON, Markdown, sitemap, `llms.txt`, card or showcase field holds an entry                                                              |
+| Signed-in user against another account   | Every query filters by the caller's user id. Another account's entry and a missing one both answer `track_entry_not_found`; another account's project answers `project_not_found`. Cookie writes need the CSRF token and exact Origin |
+| Hostile content                          | Text renders as text. A link is `https`, shown with `rel="noopener noreferrer nofollow"`, and never requested by the server. Text copied into a project is escaped by the browser and sanitized by Go                                 |
+| Stolen session                           | Reads and writes tracks, as it does the rest of the account, until the session is revoked or expires                                                                                                                                  |
+| Stolen MCP token                         | Reaches tracks only when its grant holds a tracks scope. Revoking the grant ends it; each write rereads the grant in its transaction                                                                                                  |
+| Network position                         | HTTPS only; responses are `no-store, no-transform`                                                                                                                                                                                    |
+| Compromised container on the host        | The Go and database containers hold entries in plain text. Nuxt never receives them: the page fetches in the browser, and no server render reads tracks                                                                               |
+| Database writer without application keys | Can read and change entries; nothing is signed. Cannot publish them, because no public read selects the table                                                                                                                         |
+| Leaked backup                            | Holds every entry, and entries deleted in the last 30 days, in plain text                                                                                                                                                             |
 
 ## Release order
 
@@ -250,22 +251,23 @@ step refuses while a grant or code holds a tracks scope.
 
 ## Tests
 
-| Test                                                    | Proves                                                                                                         |
-| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `apps/server/internal/track/validate_test.go`           | Every field rule, both bounds of each, control characters, duplicate technologies, non-`https` links, size sum |
-| `apps/server/internal/track/store_test.go`              | Entry and byte limits under concurrent creates; list order, each filter alone and combined, cursor paging      |
-| `apps/server/internal/trackapi/routes_test.go`          | Each route's success shape, `ETag`, `Location`, strict query and body decoding, methods                        |
-| `apps/server/internal/trackapi/adversarial_test.go`     | Another account's entry and project answer as missing; no session is `401`; missing CSRF or Origin is `403`    |
-| `apps/server/internal/trackapi/writesafety_test.go`     | `If-Match` missing, malformed and stale; idempotent replay; key reuse with another body                        |
-| `apps/server/internal/trackapi/project_link_test.go`    | A project deletion clears `projectId` and keeps the entry; a stale save answers `project_not_found`            |
-| `apps/server/internal/trackapi/agent_test.go`           | Each tool's scopes, a grant without them, a grant narrowed mid-request, `updatedBy`, `projects:read` on a link |
-| `apps/server/internal/mcpapi/track_tools_test.go`       | The tool registry, argument names, closed error codes, and that no tracks tool reaches a resume                |
-| `apps/server/internal/accountapi/export_tracks_test.go` | The export holds every entry in order; account deletion removes them                                           |
-| `apps/server/migrations/track_entries_test.go`          | Constraints, grants, the foreign-key index, scope strings both checks accept, and the guarded down step        |
-| `apps/server/internal/publicapi/tracks_absent_test.go`  | No public response of a resume whose owner has entries contains an entry field or id                           |
-| `docs/api/test/tracks.test.ts`                          | The OpenAPI operations, closed schemas and error lists                                                         |
-| `apps/web/test/tracks/*.test.ts`                        | Field validation, the text to description conversion, merge rules, filter and address state, catalog parity    |
-| `apps/web/e2e/tracks.spec.ts`                           | Create, edit, filter, delete, start a project, add to a project, at 390 and 1440 px in both languages; axe     |
+| Test                                                    | Proves                                                                                                                |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `apps/server/internal/track/validate_test.go`           | Every field rule, both bounds of each, control characters, duplicate technologies, non-`https` links, size sum        |
+| `apps/server/internal/track/store_test.go`              | Entry and byte limits under concurrent creates; list order, each filter alone and combined, cursor paging             |
+| `apps/server/internal/trackapi/routes_test.go`          | Each route's success shape, `ETag`, `Location`, strict query and body decoding, methods                               |
+| `apps/server/internal/trackapi/adversarial_test.go`     | Another account's entry and project answer as missing; no session is `401`; missing CSRF or Origin is `403`           |
+| `apps/server/internal/trackapi/native_test.go`          | A mobile app session uses all five operations as the owner; a cookie beside its token is `401`; off, it opens nothing |
+| `apps/server/internal/trackapi/writesafety_test.go`     | `If-Match` missing, malformed and stale; idempotent replay; key reuse with another body                               |
+| `apps/server/internal/trackapi/project_link_test.go`    | A project deletion clears `projectId` and keeps the entry; a stale save answers `project_not_found`                   |
+| `apps/server/internal/trackapi/agent_test.go`           | Each tool's scopes, a grant without them, a grant narrowed mid-request, `updatedBy`, `projects:read` on a link        |
+| `apps/server/internal/mcpapi/track_tools_test.go`       | The tool registry, argument names, closed error codes, and that no tracks tool reaches a resume                       |
+| `apps/server/internal/accountapi/export_tracks_test.go` | The export holds every entry in order; account deletion removes them                                                  |
+| `apps/server/migrations/track_entries_test.go`          | Constraints, grants, the foreign-key index, scope strings both checks accept, and the guarded down step               |
+| `apps/server/internal/publicapi/tracks_absent_test.go`  | No public response of a resume whose owner has entries contains an entry field or id                                  |
+| `docs/api/test/tracks.test.ts`                          | The OpenAPI operations, closed schemas and error lists                                                                |
+| `apps/web/test/tracks/*.test.ts`                        | Field validation, the text to description conversion, merge rules, filter and address state, catalog parity           |
+| `apps/web/e2e/tracks.spec.ts`                           | Create, edit, filter, delete, start a project, add to a project, at 390 and 1440 px in both languages; axe            |
 
 ## Documents that change with implementation
 
