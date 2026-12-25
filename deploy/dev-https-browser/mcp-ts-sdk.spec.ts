@@ -550,6 +550,7 @@ async function proveCIMDPresentation(page: Page): Promise<void> {
         id: randomUUID(), clientKind: 'cimd', clientHost: host,
         clientName: name, scopes: ['resumes:read'],
         createdAt: '2026-10-14T00:00:00Z', lastUsedAt: null,
+        connected: true,
       }] } },
     });
   };
@@ -567,6 +568,7 @@ async function proveCIMDPresentation(page: Page): Promise<void> {
           response_type: 'code', scope: 'resumes:read',
           code_challenge: 'A'.repeat(43), code_challenge_method: 'S256',
         });
+        stage('cimd-page-consent');
         await page.goto(`/authorize?${query}`);
         await waitForHydration(page);
         await expect(page.getByRole('heading', { level: 1 })).toHaveText(
@@ -590,12 +592,14 @@ async function proveCIMDPresentation(page: Page): Promise<void> {
         expect(await page.evaluate(() =>
           document.documentElement.scrollWidth <= window.innerWidth,
         )).toBe(true);
+        stage('cimd-page-decision');
         const decision = locale === 'vi' ? 'approve' : 'deny';
         await page.locator(`[data-decision="${decision}"]`).focus();
         await Promise.all([
           page.waitForURL('**/app/settings/sessions'),
           page.keyboard.press('Enter'),
         ]);
+        stage('cimd-page-agents');
         const agent = page.getByTestId('agent-row');
         await expect(agent.getByRole('heading', { level: 3 }))
           .toHaveText(`${name} (${host})`);
