@@ -6,13 +6,13 @@ import (
 	"danny.vn/aboutme/apps/server/internal/publicresume"
 )
 
-func NewPublicJSON(resume publicresume.PublicResume, links []publicresume.ProjectLink) (SelectedResponse, error) {
+func NewPublicJSON(resume publicresume.PublicResume, links []publicresume.ProjectLink, reviewsOpen bool) (SelectedResponse, error) {
 	if links == nil {
 		links = []publicresume.ProjectLink{}
 	}
 	body, err := json.Marshal(struct {
 		Data publicJSONData `json:"data"`
-	}{Data: publicJSONData{PublicResume: resume, ProjectLinks: links}})
+	}{Data: publicJSONData{PublicResume: resume, ProjectLinks: links, ReviewsOpen: reviewsOpen}})
 	if err != nil {
 		return SelectedResponse{}, err
 	}
@@ -23,4 +23,5 @@ func NewPublicJSON(resume publicresume.PublicResume, links []publicresume.Projec
 type publicJSONData struct {
 	publicresume.PublicResume
 	ProjectLinks []publicresume.ProjectLink `json:"projectLinks"`
+	ReviewsOpen  bool                       `json:"reviewsOpen"`
 }

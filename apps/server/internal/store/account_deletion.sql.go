@@ -12,6 +12,15 @@ import (
 	"github.com/google/uuid"
 )
 
+const deleteAccountReviewBlock = `-- name: DeleteAccountReviewBlock :exec
+DELETE FROM review_blocks WHERE id = $1::uuid
+`
+
+func (q *Queries) DeleteAccountReviewBlock(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteAccountReviewBlock, id)
+	return err
+}
+
 const deleteAccountUser = `-- name: DeleteAccountUser :execrows
 DELETE FROM users WHERE id = $1::uuid
 `
@@ -76,6 +85,34 @@ func (q *Queries) GetAccountDeletionSessionForUpdate(ctx context.Context, arg Ge
 		&i.RotatedFrom,
 		&i.AuthEpoch,
 		&i.SecondFactorVerifiedAt,
+	)
+	return i, err
+}
+
+const getOperatorReview = `-- name: GetOperatorReview :one
+SELECT id, resume_id, reviewer_id, reviewer_name, slug_seen, revision, seen_revision, created_at, updated_at FROM resume_reviews
+WHERE id = $1::uuid
+  AND updated_at > $2::timestamptz
+`
+
+type GetOperatorReviewParams struct {
+	ID            uuid.UUID
+	StandingAfter time.Time
+}
+
+func (q *Queries) GetOperatorReview(ctx context.Context, arg GetOperatorReviewParams) (ResumeReview, error) {
+	row := q.db.QueryRow(ctx, getOperatorReview, arg.ID, arg.StandingAfter)
+	var i ResumeReview
+	err := row.Scan(
+		&i.ID,
+		&i.ResumeID,
+		&i.ReviewerID,
+		&i.ReviewerName,
+		&i.SlugSeen,
+		&i.Revision,
+		&i.SeenRevision,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
@@ -145,6 +182,60 @@ func (q *Queries) ListAccountDeletionResumeSetForUpdate(ctx context.Context, use
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAccountDeletionReviewBlocks = `-- name: ListAccountDeletionReviewBlocks :many
+SELECT id FROM review_blocks
+WHERE owner_id = $1::uuid OR blocked_id = $1::uuid
+ORDER BY id
+`
+
+func (q *Queries) ListAccountDeletionReviewBlocks(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listAccountDeletionReviewBlocks, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockAccountDeletionReviews = `-- name: LockAccountDeletionReviews :many
+SELECT id FROM resume_reviews
+WHERE reviewer_id = $1::uuid
+   OR resume_id IN (SELECT id FROM resumes WHERE user_id = $1::uuid)
+ORDER BY id
+FOR UPDATE
+`
+
+func (q *Queries) LockAccountDeletionReviews(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, lockAccountDeletionReviews, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

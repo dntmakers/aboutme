@@ -209,6 +209,12 @@ func run() error {
 	projectService := app.NewProjects(app.ProjectDependencies{
 		Config: cfg, Pool: pool, Sessions: sessionManager, Resumes: resumeService, Evidence: evidence,
 	})
+	reviewService, err := app.NewSharedReviews(app.SharedReviewDependencies{
+		Config: cfg, Pool: pool, Projector: projector, Logger: logger, Sessions: sessionManager, Resumes: resumeService,
+	})
+	if err != nil {
+		return fmt.Errorf("create shared review routes: %w", err)
+	}
 	agentRoutes, err := app.NewAgents(ctx, cfg, pool, queries, resumeService, projectService, sessionManager)
 	if err != nil {
 		return fmt.Errorf("create agent access: %w", err)
@@ -222,7 +228,7 @@ func run() error {
 		Config: cfg, Logger: logger, Readiness: readiness, Public: publicService,
 		Providers: authService, Account: accountService, Resumes: resumeService, Projects: projectService, Passwords: passwordAuth.Service,
 		Agents: agentRoutes, SecondFactor: secondFactor.RegisterRoutes, Streams: streams, Views: views.Service,
-		Evidence: evidence.RegisterRoutes,
+		Evidence: evidence.RegisterRoutes, Reviews: reviewService,
 	})
 
 	var lc net.ListenConfig

@@ -73,7 +73,7 @@ func (s *Service) mutateDeletion(ctx context.Context, qtx *store.Queries, plan a
 	lockedUser, err := qtx.GetUserForUpdate(ctx, plan.user.ID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			if plan.operatorSlug != "" {
+			if plan.byOperator() {
 				return errAccountChanged
 			}
 			return auth.ErrSessionInvalid
@@ -123,10 +123,13 @@ func (s *Service) mutateDeletion(ctx context.Context, qtx *store.Queries, plan a
 	if !sameDeletionResumeSet(set, plan.resumes) {
 		return errAccountChanged
 	}
-	if plan.operatorSlug == "" {
+	if !plan.byOperator() {
 		if err := requireSelfDeleteProof(ctx, qtx, plan, lockedUser, s.now); err != nil {
 			return err
 		}
+	}
+	if reviewErr := lockDeletedReviews(ctx, qtx, plan); reviewErr != nil {
+		return reviewErr
 	}
 
 	for _, item := range plan.resumes {
@@ -157,7 +160,7 @@ func (s *Service) mutateDeletion(ctx context.Context, qtx *store.Queries, plan a
 			}
 		}
 	}
-	if plan.operatorSlug == "" {
+	if !plan.byOperator() {
 		if generation, err := qtx.AdvanceDiscoveryGeneration(ctx); err != nil {
 			return fmt.Errorf("accountapi: advance discovery: %w", err)
 		} else if generation != plan.discoveryGeneration+1 {

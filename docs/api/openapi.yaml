@@ -1355,7 +1355,7 @@ paths:
       summary: Download the caller’s portable account data
       security:
         - sessionCookie: []
-      description: "Downloads one complete version-4 JSON bundle of the account
+      description: "Downloads one complete version-6 JSON bundle of the account
         profile, up to three current-version resume documents with checkpoint
         history from the last 30 days at accepted versions (unconvertible history
         is skipped), the private project library, and the reviews the account
@@ -1394,7 +1394,7 @@ paths:
                 $ref: "#/components/schemas/AccountExport"
               example:
                 data:
-                  exportVersion: 4
+                  exportVersion: 6
                   exportedAt: 2026-09-06T00:00:00Z
                   account:
                     id: 018f5b6a-9a3e-7c21-8b1e-000000000001
@@ -11445,7 +11445,7 @@ components:
           properties:
             exportVersion:
               type: integer
-              const: 4
+              const: 6
             exportedAt:
               type: string
               format: date-time

@@ -34,3 +34,23 @@ DELETE FROM users WHERE id = sqlc.arg(id)::uuid;
 
 -- name: GetResumeOwnerBySlug :one
 SELECT id, user_id FROM resumes WHERE slug = sqlc.arg(slug)::text;
+
+-- name: LockAccountDeletionReviews :many
+SELECT id FROM resume_reviews
+WHERE reviewer_id = sqlc.arg(user_id)::uuid
+   OR resume_id IN (SELECT id FROM resumes WHERE user_id = sqlc.arg(user_id)::uuid)
+ORDER BY id
+FOR UPDATE;
+
+-- name: ListAccountDeletionReviewBlocks :many
+SELECT id FROM review_blocks
+WHERE owner_id = sqlc.arg(user_id)::uuid OR blocked_id = sqlc.arg(user_id)::uuid
+ORDER BY id;
+
+-- name: DeleteAccountReviewBlock :exec
+DELETE FROM review_blocks WHERE id = sqlc.arg(id)::uuid;
+
+-- name: GetOperatorReview :one
+SELECT * FROM resume_reviews
+WHERE id = sqlc.arg(id)::uuid
+  AND updated_at > sqlc.arg(standing_after)::timestamptz;

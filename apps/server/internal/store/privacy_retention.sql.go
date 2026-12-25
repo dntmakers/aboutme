@@ -239,6 +239,31 @@ func (q *Queries) DeleteResumeCheckpointsPage(ctx context.Context, arg DeleteRes
 	return result.RowsAffected(), nil
 }
 
+const deleteResumeReviewsPage = `-- name: DeleteResumeReviewsPage :execrows
+WITH candidates AS MATERIALIZED (
+    SELECT id FROM resume_reviews
+    WHERE updated_at < $1::timestamptz
+    ORDER BY updated_at, id
+    LIMIT LEAST($2::int, 1000)
+    FOR UPDATE SKIP LOCKED
+)
+DELETE FROM resume_reviews AS review USING candidates
+WHERE review.id = candidates.id
+`
+
+type DeleteResumeReviewsPageParams struct {
+	Cutoff    time.Time
+	LimitRows int32
+}
+
+func (q *Queries) DeleteResumeReviewsPage(ctx context.Context, arg DeleteResumeReviewsPageParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteResumeReviewsPage, arg.Cutoff, arg.LimitRows)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const expireIdempotencyPage = `-- name: ExpireIdempotencyPage :one
 WITH locked AS MATERIALIZED (
     SELECT record.id
@@ -480,6 +505,25 @@ type GetResumeCheckpointsBacklogRow struct {
 func (q *Queries) GetResumeCheckpointsBacklog(ctx context.Context, arg GetResumeCheckpointsBacklogParams) (GetResumeCheckpointsBacklogRow, error) {
 	row := q.db.QueryRow(ctx, getResumeCheckpointsBacklog, arg.Cutoff, arg.AcceptedVersions)
 	var i GetResumeCheckpointsBacklogRow
+	err := row.Scan(&i.Backlog, &i.OldestAgeSeconds)
+	return i, err
+}
+
+const getResumeReviewsBacklog = `-- name: GetResumeReviewsBacklog :one
+SELECT count(*)::bigint AS backlog,
+       COALESCE(floor(extract(epoch FROM greatest($1::timestamptz - min(updated_at), interval '0 seconds'))), 0)::bigint AS oldest_age_seconds
+FROM resume_reviews
+WHERE updated_at < $1::timestamptz
+`
+
+type GetResumeReviewsBacklogRow struct {
+	Backlog          int64
+	OldestAgeSeconds int64
+}
+
+func (q *Queries) GetResumeReviewsBacklog(ctx context.Context, cutoff time.Time) (GetResumeReviewsBacklogRow, error) {
+	row := q.db.QueryRow(ctx, getResumeReviewsBacklog, cutoff)
+	var i GetResumeReviewsBacklogRow
 	err := row.Scan(&i.Backlog, &i.OldestAgeSeconds)
 	return i, err
 }

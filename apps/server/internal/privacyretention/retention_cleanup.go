@@ -120,6 +120,13 @@ func (w *Worker) Retain(ctx context.Context) (result Result, returnErr error) {
 		return w.failed(result)
 	}
 
+	result.ResumeReviewsDeleted, result.Pages, err = runPages(runCtx, result.Pages, func(ctx context.Context, limit int32) (int64, error) {
+		return q.DeleteResumeReviewsPage(ctx, store.DeleteResumeReviewsPageParams{Cutoff: now.Add(-reviewSweepAge), LimitRows: limit})
+	})
+	if err != nil {
+		return w.failed(result)
+	}
+
 	if err := w.cleanupOAuth(runCtx, conn, q, now, &result); err != nil {
 		return w.failed(result)
 	}
@@ -265,6 +272,12 @@ func (w *Worker) loadRetentionBacklog(ctx context.Context, q *store.Queries, now
 	if err != nil {
 		return err
 	}
+	reviews, err := q.GetResumeReviewsBacklog(ctx, now.Add(-reviewSweepAge))
+	if err != nil {
+		return err
+	}
+	result.ResumeReviewsBacklog = reviews.Backlog
+	result.ResumeReviewsOldestSeconds = reviews.OldestAgeSeconds
 	result.ResumeCheckpointsBacklog = checkpoints.Backlog
 	result.ResumeCheckpointsOldestSeconds = checkpoints.OldestAgeSeconds
 	result.SessionMetadataBacklog = sessions.Backlog

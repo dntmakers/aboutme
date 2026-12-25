@@ -33,7 +33,7 @@ const (
 	accountDeleteMismatchExitCode = 5
 )
 
-const accountDeleteUsage = "usage: server account-delete {show <slug> | confirm <slug> <user-id> | status <user-id>}"
+const accountDeleteUsage = "usage: server account-delete {show <slug> | confirm <slug> <user-id> | show-review <review-id> | confirm-review <review-id> <user-id> | status <user-id>}"
 
 type accountDeleteExitError struct {
 	code    int
@@ -47,12 +47,27 @@ type accountDeleteArgs struct {
 	status  bool
 	slug    string
 	userID  uuid.UUID
+	review  uuid.UUID
+}
+
+func (args accountDeleteArgs) action() string {
+	action := "show"
+	if args.confirm {
+		action = "confirm"
+	}
+	if args.review != uuid.Nil {
+		action += "-review"
+	}
+	return action
 }
 
 func parseAccountDeleteArgs(args []string) (accountDeleteArgs, error) {
 	usage := accountDeleteExitError{code: accountDeleteUsageExitCode, message: accountDeleteUsage}
 	if len(args) == 0 {
 		return accountDeleteArgs{}, usage
+	}
+	if review, ok := parseReviewDeleteArgs(args); ok {
+		return review, nil
 	}
 	var parsed accountDeleteArgs
 	switch {
@@ -99,19 +114,7 @@ func runAccountDelete(args []string) error {
 
 func executeAccountDelete(ctx context.Context, args accountDeleteArgs, getenv func(string) string, output, diagnostics io.Writer) error {
 	logger := slog.New(slog.NewJSONHandler(diagnostics, nil))
-	action := "show"
-	if args.confirm {
-		action = "confirm"
-	}
-	failed := func(err error) error {
-		attrs := []any{"action", action, "outcome", "failed"}
-		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) {
-			attrs = append(attrs, "sqlstate", pgErr.Code)
-		}
-		logger.Error(accountDeleteCommandName, attrs...)
-		return errors.New("account-delete failed; nothing was deleted")
-	}
+	failed := func(err error) error { return accountDeleteFailed(logger, args, err) }
 	cfg, err := config.LoadPrivacyJob(getenv, false)
 	if err != nil {
 		return failed(errors.New("configuration is invalid"))
@@ -132,6 +135,9 @@ func executeAccountDelete(ctx context.Context, args accountDeleteArgs, getenv fu
 		return failed(err)
 	}
 
+	if args.review != uuid.Nil {
+		return executeReviewDelete(ctx, service, args, output, logger)
+	}
 	var account accountapi.Account
 	if args.confirm {
 		account, err = service.DeleteAccountBySlug(ctx, args.slug, args.userID)
@@ -144,11 +150,25 @@ func executeAccountDelete(ctx context.Context, args accountDeleteArgs, getenv fu
 	return reportAccountDelete(output, logger, args, account, err)
 }
 
-func reportAccountDelete(output io.Writer, logger *slog.Logger, args accountDeleteArgs, account accountapi.Account, err error) error {
-	action := "show"
-	if args.confirm {
-		action = "confirm"
+func accountDeleteFailed(logger *slog.Logger, args accountDeleteArgs, err error) error {
+	attrs := []any{"action", args.action(), "outcome", "failed"}
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) {
+		attrs = append(attrs, "sqlstate", pgErr.Code)
 	}
+	logger.Error(accountDeleteCommandName, attrs...)
+	return errors.New("account-delete failed; nothing was deleted")
+}
+
+func accountDeleteUnknown(output io.Writer, userID uuid.UUID) error {
+	if _, err := fmt.Fprintf(output, "result unknown: run account-delete status %s after proving the attempt stopped\n", userID); err != nil {
+		return errors.New("account-delete result could not be written")
+	}
+	return accountDeleteExitError{code: accountDeleteUnknownExitCode}
+}
+
+func reportAccountDelete(output io.Writer, logger *slog.Logger, args accountDeleteArgs, account accountapi.Account, err error) error {
+	action := args.action()
 	switch {
 	case errors.Is(err, accountapi.ErrSlugNotFound):
 		logger.Info(accountDeleteCommandName, "action", action, "outcome", "not_found", "slugs", []string{args.slug})
@@ -159,10 +179,7 @@ func reportAccountDelete(output io.Writer, logger *slog.Logger, args accountDele
 			fmt.Sprintf("mismatch: %s is not owned by %s; nothing deleted", args.slug, args.userID))
 	case errors.Is(err, accountapi.ErrOutcomeUnknown):
 		logger.Error(accountDeleteCommandName, "action", action, "outcome", "unknown", "user", args.userID.String(), "slugs", []string{args.slug})
-		if _, writeErr := fmt.Fprintf(output, "result unknown: run account-delete status %s after proving the attempt stopped\n", args.userID); writeErr != nil {
-			return errors.New("account-delete result could not be written")
-		}
-		return accountDeleteExitError{code: accountDeleteUnknownExitCode}
+		return accountDeleteUnknown(output, args.userID)
 	}
 	line := fmt.Sprintf("user=%s slugs=%s", account.UserID, strings.Join(account.Slugs, ","))
 	outcome := "shown"

@@ -37,7 +37,7 @@ func (op publishOperation) Run(ctx context.Context, qtx *store.Queries, mutation
 		return mutationRunResult{}, err
 	}
 	state := currentPublishOf(current)
-	validated := op.service.validateSignInToView(state, validatePublish(current.Doc, mergeSignInToView(state, input.Input), input.Input))
+	validated := op.service.validateSignInToView(state, validatePublish(current.Doc, mergePublishChoices(state, input.Input), input.Input))
 	if len(validated.Issues) != 0 {
 		return mutationRunResult{}, publishInvalidError(validated.Issues)
 	}
@@ -74,7 +74,7 @@ func (op publishOperation) Run(ctx context.Context, qtx *store.Queries, mutation
 			return mutationRunResult{}, tombstoneErr
 		}
 	}
-	updated, err := qtx.PublishResumeCAS(ctx, store.PublishResumeCASParams{ID: current.ID, UserID: mutation.UserID, ExpectedRevision: *mutation.ExpectedRevision, Slug: validated.Effective.Slug, Live: validated.Effective.Live, DownloadEnabled: validated.Effective.DownloadEnabled, SEOGeoEnabled: validated.Effective.SEOGeoEnabled, PublicTitle: validated.Effective.PublicTitle, FaviconEmoji: validated.Effective.FaviconEmoji, SignInToView: validated.Effective.SignInToView, UpdatedAt: op.service.clock()})
+	updated, err := qtx.PublishResumeCAS(ctx, store.PublishResumeCASParams{ID: current.ID, UserID: mutation.UserID, ExpectedRevision: *mutation.ExpectedRevision, Slug: validated.Effective.Slug, Live: validated.Effective.Live, DownloadEnabled: validated.Effective.DownloadEnabled, SEOGeoEnabled: validated.Effective.SEOGeoEnabled, PublicTitle: validated.Effective.PublicTitle, FaviconEmoji: validated.Effective.FaviconEmoji, SignInToView: validated.Effective.SignInToView, ReviewsEnabled: store.NullableBool(validated.Effective.ReviewsEnabled), UpdatedAt: op.service.clock()})
 	if err != nil {
 		return mutationRunResult{}, err
 	}
@@ -133,7 +133,7 @@ func (s *Service) publishTransition(ctx context.Context, current resume.Resume, 
 		return mutationTransition{}, errors.New("resumeapi: publish mutation has no resume target")
 	}
 	before := currentPublishOf(current)
-	next := s.validateSignInToView(before, validatePublish(current.Doc, mergeSignInToView(before, input.Input), input.Input))
+	next := s.validateSignInToView(before, validatePublish(current.Doc, mergePublishChoices(before, input.Input), input.Input))
 	if len(next.Issues) != 0 {
 		return mutationTransition{}, publishInvalidError(next.Issues)
 	}
@@ -156,7 +156,7 @@ func (s *Service) publishTransition(ctx context.Context, current resume.Resume, 
 	if revoking {
 		class = publicstate.Revoking
 	}
-	descriptor := mutationTransition{ResumeID: input.ResumeID, Class: class, Global: discovery, Slugs: sortedPublishSlugs(before.Slug, next.Effective.Slug), Publish: &publishRecoveryProof{ResumeID: input.ResumeID, Effective: currentPublish{Slug: next.Effective.Slug, Live: next.Effective.Live, DownloadEnabled: next.Effective.DownloadEnabled, SEOGeoEnabled: next.Effective.SEOGeoEnabled, PublicTitle: next.Effective.PublicTitle, FaviconEmoji: next.Effective.FaviconEmoji, SignInToView: next.Effective.SignInToView, Revision: current.Revision + 1}}}
+	descriptor := mutationTransition{ResumeID: input.ResumeID, Class: class, Global: discovery, Slugs: sortedPublishSlugs(before.Slug, next.Effective.Slug), Publish: &publishRecoveryProof{ResumeID: input.ResumeID, Effective: currentPublish{Slug: next.Effective.Slug, Live: next.Effective.Live, DownloadEnabled: next.Effective.DownloadEnabled, SEOGeoEnabled: next.Effective.SEOGeoEnabled, PublicTitle: next.Effective.PublicTitle, FaviconEmoji: next.Effective.FaviconEmoji, SignInToView: next.Effective.SignInToView, ReviewsEnabled: next.Effective.ReviewsEnabled, Revision: current.Revision + 1}}}
 	if next.ChangedSlug && before.Slug != nil {
 		releasedAt := normalizePostgresTimestamp(s.clock())
 		oldSlug := *before.Slug
@@ -200,14 +200,17 @@ func currentPublishOf(current resume.Resume) currentPublish {
 		Slug: current.Slug, Live: current.Live, DownloadEnabled: current.DownloadEnabled,
 		SEOGeoEnabled: current.SEOGeoEnabled, PublicTitle: current.PublicTitle,
 		FaviconEmoji: current.FaviconEmoji, SignInToView: current.SignInToView, Revision: current.Revision,
-		ShowcaseEnabled: showcaseEnabled, ShowcaseRole: showcaseRole,
+		ShowcaseEnabled: showcaseEnabled, ShowcaseRole: showcaseRole, ReviewsEnabled: current.ReviewsEnabled,
 	}
 }
 
-func mergeSignInToView(current currentPublish, input publishInput) currentPublish {
+func mergePublishChoices(current currentPublish, input publishInput) currentPublish {
 	merged := current
 	if input.SignInToView.Present {
 		merged.SignInToView = input.SignInToView.Value
+	}
+	if input.ReviewsEnabled.Present {
+		merged.ReviewsEnabled = &input.ReviewsEnabled.Value
 	}
 	return merged
 }

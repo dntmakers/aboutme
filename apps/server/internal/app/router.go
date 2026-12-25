@@ -13,6 +13,7 @@ import (
 	"danny.vn/aboutme/apps/server/internal/publicstate"
 	"danny.vn/aboutme/apps/server/internal/realtimeapi"
 	"danny.vn/aboutme/apps/server/internal/resumeapi"
+	"danny.vn/aboutme/apps/server/internal/sharedreviewapi"
 	"danny.vn/aboutme/apps/server/internal/viewapi"
 )
 
@@ -31,13 +32,14 @@ type RouterDependencies struct {
 	Streams      *realtimeapi.Service
 	Views        *viewapi.Service
 	Evidence     func(*http.ServeMux)
+	Reviews      *sharedreviewapi.Service
 }
 
 func NewRouter(deps RouterDependencies) http.Handler {
 	cfg := deps.Config
 	return api.New(deps.Logger, deps.Readiness, api.Options{
 		TrustedProxies: api.TrustedProxies(cfg.TrustedProxyCIDRs),
-	}, deps.Public, deps.Providers.RegisterRoutes, deps.Account.RegisterRoutes, deps.Resumes.RegisterRoutes, deps.Projects.RegisterRoutes, deps.Passwords.RegisterRoutes, deps.Agents, deps.SecondFactor, capabilitiesRegistrar(cfg), deps.Streams.RegisterRoutes, deps.Views.RegisterRoutes, deps.Evidence)
+	}, deps.Public, deps.Providers.RegisterRoutes, deps.Account.RegisterRoutes, deps.Resumes.RegisterRoutes, deps.Projects.RegisterRoutes, deps.Passwords.RegisterRoutes, deps.Agents, deps.SecondFactor, capabilitiesRegistrar(cfg), deps.Streams.RegisterRoutes, deps.Views.RegisterRoutes, deps.Evidence, deps.Reviews.RegisterRoutes)
 }
 
 func capabilitiesRegistrar(cfg config.Config) func(*http.ServeMux) {

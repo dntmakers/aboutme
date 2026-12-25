@@ -235,8 +235,9 @@ older than 180 days.
 
 ## Export
 
-`exportVersion` becomes 4. The version is shared by every change that extends
-the export: a release that also adds a field takes the next free number.
+`exportVersion` becomes 6, because two other changes to the export take 4 and 5.
+The version is shared by every change that extends the export: a release that
+also adds a field takes the next free number.
 
 | Field            | Holds                                                           |
 | ---------------- | --------------------------------------------------------------- |

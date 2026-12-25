@@ -13,6 +13,7 @@ import (
 
 const (
 	projectsLinkClass    = "public-projects"
+	reviewLinkClass      = "public-review"
 	publicActionsClass   = "public-actions"
 	projectEntryAttr     = "data-project-entry"
 	projectLinksRootAttr = "data-project-links"
@@ -35,6 +36,16 @@ func projectsLinkText(lng string) string {
 	return "Projects"
 }
 
+func reviewPath(slug string) string { return "/app/review/" + slug }
+
+func reviewLinkText(lng string) string {
+	language, _, _ := strings.Cut(lng, "-")
+	if strings.EqualFold(language, "vi") {
+		return "Góp ý"
+	}
+	return "Feedback"
+}
+
 type entryPointCheck struct {
 	projectsURL  string
 	label        string
@@ -42,10 +53,13 @@ type entryPointCheck struct {
 	titled       map[string]bool
 	seen         map[string]bool
 	projectsLink int
+	reviewURL    string
+	reviewLabel  string
+	reviewLink   int
 }
 
 func newEntryPointCheck(resume publicresume.PublicResume, page publicPage) *entryPointCheck {
-	check := &entryPointCheck{projectsURL: page.ProjectsURL, label: projectsLinkText(resume.Lng), pages: map[string]string{}, titled: map[string]bool{}, seen: map[string]bool{}}
+	check := &entryPointCheck{projectsURL: page.ProjectsURL, label: projectsLinkText(resume.Lng), reviewURL: page.ReviewURL, reviewLabel: reviewLinkText(resume.Lng), pages: map[string]string{}, titled: map[string]bool{}, seen: map[string]bool{}}
 	if page.ProjectsURL == "" {
 		return check
 	}
@@ -84,6 +98,9 @@ func (c *entryPointCheck) anchor(node *html.Node) (bool, string) {
 	if relHasToken(attribute(node, "class"), projectsLinkClass) {
 		return true, c.barAnchor(node)
 	}
+	if relHasToken(attribute(node, "class"), reviewLinkClass) {
+		return true, c.reviewAnchor(node)
+	}
 	return false, ""
 }
 
@@ -99,24 +116,47 @@ func (c *entryPointCheck) entryAnchor(node *html.Node) string {
 }
 
 func (c *entryPointCheck) barAnchor(node *html.Node) string {
-	if len(c.pages) == 0 || c.projectsLink != 0 || len(node.Attr) != 2 || attributeCount(node, "class") != 1 || attribute(node, "class") != projectsLinkClass ||
-		attribute(node, "href") != c.projectsURL || !elementNamed(node.Parent, "span") || !relHasToken(attribute(node.Parent, "class"), publicActionsClass) {
+	if len(c.pages) == 0 || c.projectsLink != 0 || !barLink(node, projectsLinkClass, c.projectsURL, c.label) {
 		return "projects_link"
-	}
-	child := node.FirstChild
-	if child == nil || child.NextSibling != nil || child.Type != html.TextNode || child.Data != c.label {
-		return "projects_link"
-	}
-	for ancestor := node.Parent; ancestor != nil; ancestor = ancestor.Parent {
-		if elementNamed(ancestor, "article") {
-			return "projects_link"
-		}
 	}
 	c.projectsLink++
 	return ""
 }
 
+func (c *entryPointCheck) reviewAnchor(node *html.Node) string {
+	if c.reviewURL == "" || c.reviewLink != 0 || !barLink(node, reviewLinkClass, c.reviewURL, c.reviewLabel) {
+		return "review_link"
+	}
+	for sibling := node.PrevSibling; sibling != nil; sibling = sibling.PrevSibling {
+		if sibling.Type == html.ElementNode {
+			return "review_link"
+		}
+	}
+	c.reviewLink++
+	return ""
+}
+
+func barLink(node *html.Node, class, href, label string) bool {
+	if len(node.Attr) != 2 || attributeCount(node, "class") != 1 || attribute(node, "class") != class || attribute(node, "href") != href ||
+		!elementNamed(node.Parent, "span") || !relHasToken(attribute(node.Parent, "class"), publicActionsClass) {
+		return false
+	}
+	child := node.FirstChild
+	if child == nil || child.NextSibling != nil || child.Type != html.TextNode || child.Data != label {
+		return false
+	}
+	for ancestor := node.Parent; ancestor != nil; ancestor = ancestor.Parent {
+		if elementNamed(ancestor, "article") {
+			return false
+		}
+	}
+	return true
+}
+
 func (c *entryPointCheck) finish() string {
+	if c.reviewLink != boolToInt(c.reviewURL != "") {
+		return "review_link"
+	}
 	if len(c.pages) != 0 && c.projectsLink != 1 {
 		return "projects_link"
 	}
