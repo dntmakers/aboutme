@@ -25,7 +25,7 @@ func TestProjectTools_RegistryListsTheResumeAndProjectToolsExactly(t *testing.T)
 		"create_resume", "delete_entry", "delete_photo", "delete_resume", "get_photo",
 		"get_resume", "list_resumes", "update_customization", "update_personal_details",
 		"update_photo_crop", "update_resume_metadata", "update_section", "update_structure",
-		"upload_photo", "upsert_entry",
+		"upload_photo", "upsert_entry", "get_guide", "get_resume_for_comparison",
 	}, projectToolNames...)
 	sort.Strings(want)
 	if !reflect.DeepEqual(names, want) {

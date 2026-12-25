@@ -83,7 +83,7 @@ Every claim maps to shipped behavior:
 
 | Claim                                    | Source                                           |
 | ---------------------------------------- | ------------------------------------------------ |
-| 22 tools; no publish or public read      | [MCP owner workflow](mcp-owner-workflow.md)      |
+| 24 tools; no publish or public read      | [MCP owner workflow](mcp-owner-workflow.md)      |
 | Resume and project scopes, account-wide  | [Security](security.md), ADR 0018                |
 | Project edits are public at once         | [Projects contract](projects-contract.md#agents) |
 | Delete of a published resume unpublishes | [API](api.md#agent-access-and-the-bearer-world)  |

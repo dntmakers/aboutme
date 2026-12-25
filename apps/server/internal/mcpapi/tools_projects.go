@@ -160,7 +160,7 @@ func changedResumesOf(data map[string]any) ([]changedResumeOutput, error) {
 }
 
 func registerProjectTools(server *mcp.Server, runtime *toolRuntime) {
-	mcp.AddTool(server, &mcp.Tool{Name: "list_projects", Description: "List the projects in the authorized user's library."},
+	mcp.AddTool(server, presented(&mcp.Tool{Name: "list_projects", Description: "List the projects in the authorized user's library."}),
 		func(ctx context.Context, _ *mcp.CallToolRequest, _ emptyInput) (*mcp.CallToolResult, listProjectsOutput, error) {
 			response, err := runtime.executeProject(ctx, projectsReadScopes, projectapi.AgentCall{Operation: projectapi.AgentListProjects})
 			if err != nil {
@@ -177,7 +177,7 @@ func registerProjectTools(server *mcp.Server, runtime *toolRuntime) {
 			return nil, listProjectsOutput{Projects: envelope.Data.Projects}, nil
 		})
 
-	mcp.AddTool(server, &mcp.Tool{Name: "get_project", Description: "Read one library project."},
+	mcp.AddTool(server, presented(&mcp.Tool{Name: "get_project", Description: "Read one library project."}),
 		func(ctx context.Context, _ *mcp.CallToolRequest, input projectIDInput) (*mcp.CallToolResult, projectOutput, error) {
 			response, err := runtime.executeProject(ctx, projectsReadScopes, projectapi.AgentCall{
 				Operation: projectapi.AgentGetProject, ProjectID: input.ProjectID,
@@ -192,7 +192,7 @@ func registerProjectTools(server *mcp.Server, runtime *toolRuntime) {
 			return nil, projectOutput{Project: project}, nil
 		})
 
-	mcp.AddTool(server, &mcp.Tool{Name: "create_project", Description: "Create a library project."},
+	mcp.AddTool(server, presented(&mcp.Tool{Name: "create_project", Description: "Create a library project."}),
 		func(ctx context.Context, _ *mcp.CallToolRequest, input createProjectInput) (*mcp.CallToolResult, projectMutationOutput, error) {
 			payload, err := projectPayload(input.Document, input.Slug)
 			if err != nil {
@@ -212,7 +212,7 @@ func registerProjectTools(server *mcp.Server, runtime *toolRuntime) {
 			return nil, projectMutationOutput{Revision: revision, Project: project}, err
 		})
 
-	mcp.AddTool(server, &mcp.Tool{Name: "update_project", Description: "Replace a library project's slug and complete document using revision compare-and-swap."},
+	mcp.AddTool(server, presented(&mcp.Tool{Name: "update_project", Description: "Replace a library project's slug and complete document using revision compare-and-swap."}),
 		func(ctx context.Context, _ *mcp.CallToolRequest, input updateProjectInput) (*mcp.CallToolResult, updateProjectOutput, error) {
 			payload, err := projectPayload(input.Document, &input.Slug)
 			if err != nil {
@@ -241,7 +241,7 @@ func registerProjectTools(server *mcp.Server, runtime *toolRuntime) {
 			return nil, updateProjectOutput{Revision: revision, Project: project, ChangedResumes: changed}, err
 		})
 
-	mcp.AddTool(server, &mcp.Tool{Name: "delete_project", Description: "Delete a library project and unlink it from every resume using its current revision."},
+	mcp.AddTool(server, presented(&mcp.Tool{Name: "delete_project", Description: "Delete a library project and unlink it from every resume using its current revision."}),
 		func(ctx context.Context, _ *mcp.CallToolRequest, input deleteProjectInput) (*mcp.CallToolResult, deleteProjectOutput, error) {
 			response, err := runtime.executeProject(ctx, projectsChangeScopes, projectapi.AgentCall{
 				Operation: projectapi.AgentDeleteProject, IdempotencyKey: input.IdempotencyKey,
@@ -258,7 +258,7 @@ func registerProjectTools(server *mcp.Server, runtime *toolRuntime) {
 			return nil, deleteProjectOutput{ID: input.ProjectID, Deleted: true, ChangedResumes: changed}, err
 		})
 
-	mcp.AddTool(server, &mcp.Tool{Name: "link_project", Description: "Link a library project to a resume, inserting a prefilled project entry or linking an existing unlinked entry."},
+	mcp.AddTool(server, presented(&mcp.Tool{Name: "link_project", Description: "Link a library project to a resume, inserting a prefilled project entry or linking an existing unlinked entry."}),
 		func(ctx context.Context, _ *mcp.CallToolRequest, input linkProjectInput) (*mcp.CallToolResult, mutationOutput, error) {
 			payload, err := marshalPayload(struct {
 				ProjectID string  `json:"projectId"`
@@ -278,7 +278,7 @@ func registerProjectTools(server *mcp.Server, runtime *toolRuntime) {
 			return nil, output, err
 		})
 
-	mcp.AddTool(server, &mcp.Tool{Name: "refresh_project_entry", Description: "Repeat the library prefill of one linked project entry using revision compare-and-swap."},
+	mcp.AddTool(server, presented(&mcp.Tool{Name: "refresh_project_entry", Description: "Repeat the library prefill of one linked project entry using revision compare-and-swap."}),
 		func(ctx context.Context, _ *mcp.CallToolRequest, input refreshProjectEntryInput) (*mcp.CallToolResult, mutationOutput, error) {
 			response, err := runtime.executeWith(ctx, projectLinkScopes, resumeapi.AgentCall{
 				Operation: resumeapi.AgentRefreshProjectEntry, IdempotencyKey: input.IdempotencyKey,

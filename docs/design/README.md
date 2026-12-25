@@ -97,6 +97,10 @@ Current behavior lives in code, deployment configuration, and
 | Other   | [Skill evidence text](skill-evidence-text.md)                          | Alias file and the career and interview guide text in both languages                |
 | Other   | [Change review](change-review.md)                                      | Checkpoints, restore, the review setting, and assistant proposals the owner reviews |
 | Other   | [Resume history contract](resume-history-contract.md)                  | Checkpoint storage, session rule, routes, restore, export, retention and copy       |
+| Other   | [Assistant review](assistant-review.md)                                | Guide prompts, get_guide, and the job comparison tool for the owner's own AI        |
+| Other   | [Assistant guide text](assistant-review-text.md)                       | Vietnamese and English text of the shared rules, review, rubric, and comparison     |
+| Other   | [Proposal sources](proposal-sources.md)                                | Evidence rule: claim detection, named sources, storage, and review marks            |
+| Other   | [Assistant client proofs](assistant-client-proofs.md)                  | Claude and ChatGPT proof steps and the ChatGPT directory decision                   |
 | Other   | [Community showcase](showcase.md)                                      | Showcase product scope, decisions, and approvals                                    |
 | Other   | [Showcase contract](showcase-contract.md)                              | Listing fields, filters, delivery, revocation, and compatibility                    |
 | Other   | [Showcase copy](showcase-copy.md)                                      | Approved bilingual interface and legal text                                         |
