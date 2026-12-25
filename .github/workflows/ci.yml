@@ -352,7 +352,7 @@ jobs:
         working-directory: packages/schema/gen/go
       - if: ${{ !cancelled() }}
         name: govulncheck deploy/caddy/production/build
-        run: govulncheck ./...
+        run: govulncheck -tags=coraza.disabled_operators.validateSchema ./...
         working-directory: deploy/caddy/production/build
       - if: ${{ !cancelled() }}
         name: observer build

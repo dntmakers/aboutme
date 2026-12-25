@@ -95,8 +95,6 @@ func (e *wafMetadataEncoder) EncodeEntry(entry zapcore.Entry, _ []zapcore.Field)
 
 func wafEngineDiagnosticKind(message string) string {
 	switch message {
-	case "key not found in collection, returning the original text":
-		return "macro_key_missing"
 	case "error creating serial log writer":
 		return "serial_log_writer_error"
 	case "Failed to initialize audit log":
@@ -109,8 +107,8 @@ func wafEngineDiagnosticKind(message string) string {
 		return "setvar_collection_not_map"
 	case "collection in setvar is nil":
 		return "setvar_collection_nil"
-	case "Invalid value":
-		return "invalid_value"
+	case "Current value is not an integer, using 0":
+		return "setvar_value_not_integer"
 	case "Invalid range":
 		return "invalid_range"
 	case "Invalid status":

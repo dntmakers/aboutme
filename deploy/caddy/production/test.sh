@@ -95,8 +95,8 @@ want_maintenance_tokens dark 'prefers-color-scheme: dark' ground=#0e0a0d ink=#d3
 want_maintenance_tokens base '<style>' radius-card=22px
 want_maintenance_tokens 48rem 'min-width: 48rem' radius-card=26px
 want_maintenance_tokens 64rem 'min-width: 64rem' radius-card=28px
-if ! awk 'index($0, ".box {") { on = 1; next } on && index($0, "}") { exit } on' "$maintenance_html" |
-  grep -qxE ' *border-radius: var\(--radius-card\);'; then
+box=$(awk 'index($0, ".box {") { on = 1; next } on && index($0, "}") { exit } on' "$maintenance_html")
+if ! grep -qxE ' *border-radius: var\(--radius-card\);' <<<"$box"; then
   echo "maintenance.html: the card radius is not var(--radius-card)" >&2
   exit 1
 fi
@@ -110,7 +110,7 @@ done
 
 python3 -B "$root/deploy/caddy/production/test/module_download_test.py"
 python3 -B "$root/deploy/caddy/production/test/waf_stderr_diagnostic_test.py"
-(cd "$root/deploy/caddy/production/build" && go test ./...)
+(cd "$root/deploy/caddy/production/build" && go test -tags=coraza.disabled_operators.validateSchema ./...)
 podman build -q -f "$root/deploy/caddy/production/Dockerfile" -t localhost/aboutme/caddy:test "$root" >/dev/null
 user=$(podman image inspect --format '{{.Config.User}}' localhost/aboutme/caddy:test)
 [[ $user == 10001:10001 ]] || { echo "image user is '$user', want 10001:10001" >&2; exit 1; }

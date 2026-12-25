@@ -17,9 +17,9 @@ LOGGERS = frozenset({
 })
 DIAGNOSTIC_FIELDS = frozenset({"ts", "level", "logger", "msg", "kind"})
 DIAGNOSTIC_KINDS = frozenset({
-    "macro_key_missing", "serial_log_writer_error", "audit_log_init_error",
+    "serial_log_writer_error", "audit_log_init_error",
     "audit_log_write_error", "request_length_invalid", "setvar_collection_not_map",
-    "setvar_collection_nil", "invalid_value", "invalid_range", "invalid_status",
+    "setvar_collection_nil", "setvar_value_not_integer", "invalid_range", "invalid_status",
     "invalid_audit_log_part", "unknown_toggle", "invalid_limit", "invalid_rule_id",
     "invalid_log_level", "regex_collection_unsupported", "string_collection_unsupported",
     "request_headers_repeated", "request_headers_interrupted", "request_body_interrupted",

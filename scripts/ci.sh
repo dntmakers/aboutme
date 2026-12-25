@@ -88,7 +88,7 @@ go_vuln() {
   # module.
   (cd "$ROOT/apps/server" && govulncheck ./...) &&
     (cd "$ROOT/packages/schema/gen/go" && govulncheck ./...) &&
-    (cd "$ROOT/deploy/caddy/production/build" && govulncheck ./...)
+    (cd "$ROOT/deploy/caddy/production/build" && govulncheck -tags=coraza.disabled_operators.validateSchema ./...)
 }
 
 sqlc_drift() { make sqlc-check; }

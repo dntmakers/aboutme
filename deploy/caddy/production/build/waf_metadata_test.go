@@ -9,8 +9,6 @@ import (
 
 	"github.com/corazawaf/coraza/v3"
 	"github.com/corazawaf/coraza/v3/debuglog"
-	"github.com/corazawaf/coraza/v3/experimental/plugins/macro"
-	"github.com/corazawaf/coraza/v3/experimental/plugins/plugintypes"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 )
@@ -86,63 +84,45 @@ func TestWAFMetadataEncoderFailsClosed(t *testing.T) {
 	}
 }
 
-func TestWAFMetadataEncoderRecognizesCorazaMacroDiagnostic(t *testing.T) {
+func TestWAFMetadataEncoderRecognizesCorazaSetvarDiagnostic(t *testing.T) {
 	t.Parallel()
 
-	var upstreamMessage string
+	const secret = "tokenmarker3f8a"
+	var upstreamMessages []string
 	logger := debuglog.DefaultWithPrinterFactory(func(io.Writer) debuglog.Printer {
 		return func(_ debuglog.Level, message, _ string) {
-			upstreamMessage = message
+			upstreamMessages = append(upstreamMessages, message)
 		}
-	})
-	waf, err := coraza.NewWAF(coraza.NewWAFConfig().WithDebugLogger(logger))
+	}).WithLevel(debuglog.LevelInfo)
+	waf, err := coraza.NewWAF(coraza.NewWAFConfig().WithDebugLogger(logger).WithDirectives(`
+SecRuleEngine DetectionOnly
+SecAction "id:1001,phase:1,pass,nolog,setvar:tx.value=tokenmarker3f8a,setvar:tx.value=+1"
+`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	corazaTx := waf.NewTransaction()
-	tx, ok := corazaTx.(plugintypes.TransactionState)
-	if !ok {
-		t.Fatal("Coraza transaction does not implement TransactionState")
-	}
+	tx := waf.NewTransaction()
 	t.Cleanup(func() {
-		if err := corazaTx.Close(); err != nil {
+		if err := tx.Close(); err != nil {
 			t.Errorf("close Coraza transaction: %v", err)
 		}
 	})
-	missing, err := macro.NewMacro(`%{tx.missing}`)
-	if err != nil {
-		t.Fatal(err)
+	tx.ProcessRequestHeaders()
+	if len(upstreamMessages) != 1 {
+		t.Fatalf("Coraza setvar messages = %q, want one", upstreamMessages)
 	}
-	missing.Expand(tx)
-	if upstreamMessage == "" {
-		t.Fatal("Coraza macro expansion did not emit its missing-key diagnostic")
+	if strings.Contains(upstreamMessages[0], secret) {
+		t.Fatalf("Coraza setvar message carries the value: %q", upstreamMessages[0])
 	}
+	assertWAFMetadata(t, upstreamMessages[0], "waf_engine_diagnostic", "setvar_value_not_integer")
+}
 
-	encoded, err := newWAFMetadataEncoder().EncodeEntry(zapcore.Entry{
-		Time:       time.Unix(1_700_000_000, 0),
-		Level:      zapcore.WarnLevel,
-		LoggerName: "http.handlers.waf",
-		Message:    upstreamMessage,
-	}, []zapcore.Field{
-		zap.String("variable", "TX"),
-		zap.String("key", "missing"),
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	line := encoded.String()
-	if strings.Contains(line, `"missing"`) || strings.Contains(line, "TX") || strings.Contains(line, "key not found") {
-		t.Fatalf("encoded Coraza diagnostic leaked source fields: %s", line)
-	}
-	var got map[string]any
-	if err := json.Unmarshal(encoded.Bytes(), &got); err != nil {
-		t.Fatalf("decode Coraza diagnostic: %v", err)
-	}
-	if len(got) != 5 || got["msg"] != "waf_engine_diagnostic" || got["kind"] != "macro_key_missing" ||
-		got["level"] != "warn" || got["logger"] != "http.handlers.waf" || got["ts"] != float64(1_700_000_000) {
-		t.Fatalf("encoded Coraza diagnostic = %#v", got)
-	}
-	if _, exists := got["rule_id"]; exists {
-		t.Fatalf("Coraza diagnostic has rule_id: %#v", got)
+func TestWAFRejectsDisabledSchemaOperator(t *testing.T) {
+	t.Parallel()
+
+	_, err := coraza.NewWAF(coraza.NewWAFConfig().WithDirectives(
+		`SecRule REQUEST_BODY "@validateSchema schema.json" "id:1002,phase:2,deny"`))
+	if err == nil || !strings.Contains(err.Error(), "operator validateSchema not found") {
+		t.Fatalf("compile @validateSchema rule: error = %v, want an unknown operator", err)
 	}
 }

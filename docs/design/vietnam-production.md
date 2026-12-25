@@ -64,25 +64,26 @@ Three host-level controls replace AWS WAF:
   community sharing. The owner approved the feed and PostgreSQL amendment on
   2026-10-18; its contract owns live retention, backups, the storage switch, and
   recovery.
-- Coraza 3.8.1 in Caddy (`coraza-caddy` with OWASP CRS v4) detects for two weeks
-  before blocking. Raw audit logging stays off because it can record body data.
-  Serving writes `/var/log/caddy/waf/serving-match.log`; maintenance writes
-  `/var/log/caddy/waf/maintenance-match.log`; both are on tmpfs. Rule callbacks
-  emit `msg=waf_rule_match` with numeric `rule_id`; other unknown shapes emit
-  `msg=waf_rule_match_unparsed`. Coraza shares its engine logger with the rule
-  callback. An exact allowlist of fixed engine and connector diagnostics,
-  including the missing-key macro warning, body processing errors, and the
-  connector's interruption summary, emits `msg=waf_engine_diagnostic`.
-  Diagnostics have exactly `ts`, `level`, `logger`, `msg`, and `kind`, no
-  `rule_id` or raw fields. Each allowlisted message maps to one literal `kind`:
-  `macro_key_missing`, `serial_log_writer_error`, `audit_log_init_error`,
+- Coraza 3.9.0 in Caddy (`coraza-caddy` 2.7.1 with OWASP CRS 4.31.0) detects for
+  two weeks before blocking. Raw audit logging stays off because it can record
+  body data. Serving writes `/var/log/caddy/waf/serving-match.log`; maintenance
+  writes `/var/log/caddy/waf/maintenance-match.log`; both are on tmpfs. Rule
+  callbacks emit `msg=waf_rule_match` with numeric `rule_id`; other unknown
+  shapes emit `msg=waf_rule_match_unparsed`. Coraza shares its engine logger
+  with the rule callback. An exact allowlist of fixed engine and connector
+  diagnostics, including the non-integer counter warning, body processing
+  errors, and the connector's interruption summary, emits
+  `msg=waf_engine_diagnostic`. Diagnostics have exactly `ts`, `level`, `logger`,
+  `msg`, and `kind`, no `rule_id` or raw fields. Each allowlisted message maps
+  to one literal `kind`: `serial_log_writer_error`, `audit_log_init_error`,
   `audit_log_write_error`, `request_length_invalid`,
-  `setvar_collection_not_map`, `setvar_collection_nil`, `invalid_value`,
-  `invalid_range`, `invalid_status`, `invalid_audit_log_part`, `unknown_toggle`,
-  `invalid_limit`, `invalid_rule_id`, `invalid_log_level`,
-  `regex_collection_unsupported`, `string_collection_unsupported`,
-  `request_headers_repeated`, `request_headers_interrupted`,
-  `request_body_interrupted`, `request_body_error`, `response_headers_repeated`,
+  `setvar_collection_not_map`, `setvar_collection_nil`,
+  `setvar_value_not_integer`, `invalid_range`, `invalid_status`,
+  `invalid_audit_log_part`, `unknown_toggle`, `invalid_limit`,
+  `invalid_rule_id`, `invalid_log_level`, `regex_collection_unsupported`,
+  `string_collection_unsupported`, `request_headers_repeated`,
+  `request_headers_interrupted`, `request_body_interrupted`,
+  `request_body_error`, `response_headers_repeated`,
   `response_headers_interrupted`, `response_body_interrupted`,
   `response_body_error`, `transaction_close_error`, or `interruption_summary`.
   Unknown messages stay unparsed without `kind`. The watcher excludes
@@ -91,7 +92,11 @@ Three host-level controls replace AWS WAF:
   the journal. Files cap at 5 MiB plus two rolls; one-day expiry applies only to
   rolled files, so a low-volume active file persists until rotation or reboot.
   After two weeks, devops reviews matches, excludes false positives on resume
-  writes, and enables blocking.
+  writes, and enables blocking. Matches include the denying rules in Coraza's
+  recommended configuration, such as the 1000-argument limit on JSON bodies. The
+  module always builds with `coraza.disabled_operators.validateSchema` (the
+  build fails without it): `@validateSchema` does not compile against CrowdSec's
+  `jsonschema`, no loaded rule uses it, and a rule that does fails at load.
 
 None of these absorbs an HTTP flood larger than the host. GreenNode vWAF is the
 escalation: an application in the root portal with the floating IP as upstream,
