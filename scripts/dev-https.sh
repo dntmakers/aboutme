@@ -146,15 +146,21 @@ probe_https() {
 
 cmd_status() {
   BASH_BIN=$(platform_realpath "$(command -v bash)")
-  local name pid port state listening probe_status failed=0 mode generated
+  local name pid port state listening probe_status status failed=0 mode generated
   load_source_digests
   validate_state_path_integrity
   session_health && session_ready || failed=1
   printf '%-12s %-8s %-10s %-6s %s\n' SERVICE PID STATE PORT LISTENING
   for name in "${SERVICES[@]}"; do
     port=$(port_of "$name")
-    if pid=$(service_pid "$name" 2>/dev/null); then
+    status=0
+    pid=$(service_pid "$name") || status=$?
+    if [ "$status" = 0 ]; then
       state=running
+    elif [ "$status" = 3 ]; then
+      pid=$(read_pid "$name" 2>/dev/null) || pid=-
+      state=UNVERIFIED
+      failed=1
     elif pid=$(read_pid "$name" 2>/dev/null); then
       state=UNOWNED
       failed=1

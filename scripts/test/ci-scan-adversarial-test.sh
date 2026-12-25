@@ -226,7 +226,8 @@ setup_native_fixture() {
   sed '$d' "$repo/scripts/dev-native.sh" >"$repo/scripts/dev-native-fixture.sh"
   mkdir -p "$repo/scripts/lib"
   cp "$ROOT/scripts/run-owned.sh" "$repo/scripts/"
-  cp "$ROOT/scripts/lib/platform.sh" "$ROOT/scripts/lib/run-owned.py" "$repo/scripts/lib/"
+  cp "$ROOT/scripts/lib/platform.sh" "$ROOT/scripts/lib/run-owned.py" \
+    "$ROOT/scripts/lib/native-identity.py" "$repo/scripts/lib/"
 
   cat >"$fake_bin/podman" <<'EOF'
 #!/usr/bin/env bash

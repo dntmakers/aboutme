@@ -33,13 +33,16 @@ load_source_digests() {
 }
 
 normal_native_active() {
-  local name pid file
+  local name pid file status
   for name in server web caddy; do
     file=$ROOT/.dev/$name.pid
     [ -s "$file" ] || continue
     pid=$(<"$file")
     [[ $pid =~ ^[0-9]+$ ]] || continue
-    is_ours "$pid" && return 0
+    status=0
+    is_ours "$pid" || status=$?
+    [ "$status" != 0 ] || return 0
+    [ "$status" != 3 ] || die 'process ownership was not verified; refusing to mutate HTTPS harness state'
   done
   return 1
 }

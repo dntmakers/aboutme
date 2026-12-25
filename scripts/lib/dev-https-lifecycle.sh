@@ -27,7 +27,6 @@ write_service_env() {
     ;;
   server)
     local passkey_enrollment totp_enrollment dev_https_view_pass_key
-    # The throwaway viewer-pass key belongs only to this development harness.
     dev_https_view_pass_key=$(printf '%s' "aboutme-dev-only-view-pass-key32" | base64 -w0 | tr '+/' '-_' | tr -d '=')
     passkey_enrollment=$(passkey_enrollment_flag) || return 1
     totp_enrollment=$(totp_enrollment_flag) || return 1
@@ -63,11 +62,19 @@ wait_http() {
     if validate_service_listeners "$name" 1; then
       local probe_status=0
       curl -fsS -o /dev/null --max-time 5 "$url" 2>/dev/null || probe_status=$?
-      session_startup_health && validate_service_listeners "$name" || { latch_session_failure "$SESSION_TOKEN"; return 1; }
+      local health=0
+      session_startup_health && validate_service_listeners "$name" || health=$?
+      if [ "$health" -ne 0 ]; then
+        [ "$health" = 3 ] || latch_session_failure "$SESSION_TOKEN"
+        return 1
+      fi
       [ "$probe_status" -ne 0 ] || return 0
     else
       local status=$?
-      [ "$status" = 1 ] || { latch_session_failure "$SESSION_TOKEN"; return 1; }
+      [ "$status" = 1 ] || {
+        [ "$status" = 3 ] || latch_session_failure "$SESSION_TOKEN"
+        return 1
+      }
     fi
     sleep 0.3
   done
@@ -87,7 +94,10 @@ wait_https() {
       [ "$probe_status" -ne 0 ] || return 0
     else
       local status=$?
-      [ "$status" = 1 ] || { latch_session_failure "$SESSION_TOKEN"; return 1; }
+      [ "$status" = 1 ] || {
+        [ "$status" = 3 ] || latch_session_failure "$SESSION_TOKEN"
+        return 1
+      }
     fi
     sleep 0.3
   done
@@ -169,9 +179,6 @@ start_mock() {
   CURRENT_SERVICE=
 }
 
-# wait_mail_capture treats a bound loopback listener as readiness: the capture
-# server authenticates every route, so an HTTP probe cannot be used without
-# putting the bearer secret on a command line.
 wait_mail_capture() {
   local name=$1 timeout=$3 pid deadline status
   pid=$(service_pid "$name") || return 1
