@@ -1,4 +1,5 @@
 import { defineConfig } from '@playwright/test';
+import { TEMP_DIR } from './proof-paths';
 
 const baseURL = 'https://localhost:20443';
 const browserModes = [
@@ -71,7 +72,7 @@ const workers = mode === 'totp' && totpShards !== ''
 export default defineConfig({
   forbidOnly: true,
   fullyParallel: false,
-  outputDir: '/tmp/playwright-artifacts',
+  outputDir: `${TEMP_DIR}/playwright-artifacts`,
   preserveOutput: 'never',
   reporter: [['line']],
   retries: 0,

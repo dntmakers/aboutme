@@ -1,10 +1,12 @@
-import { expect, test, type Page, type Request } from '@playwright/test';
+import { expect, type Page, type Request } from '@playwright/test';
+import { test } from './proof-runtime';
 import { randomBytes } from 'node:crypto';
 import { constants } from 'node:fs';
 import { lstat, open, readdir, rename, unlink } from 'node:fs/promises';
+import { MCP_BROWSER_DIR, MCP_CREDENTIAL_FILE } from './proof-paths';
 
-const BROWSER_DIR = '/mcp-browser';
-const CREDENTIAL_FILE = '/mcp-credentials/login.env';
+const BROWSER_DIR = MCP_BROWSER_DIR;
+const CREDENTIAL_FILE = MCP_CREDENTIAL_FILE;
 const READY_NAME = 'browser-ready';
 const REQUEST_NAME = 'browser-request.json';
 const RESULT_NAME = 'browser-result.json';

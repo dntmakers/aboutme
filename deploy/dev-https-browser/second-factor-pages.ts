@@ -28,6 +28,7 @@ import {
   WAIT_RESPONSE_MS,
   WAIT_WARM_MS,
 } from './second-factor-lib';
+import { inputPath } from './proof-paths';
 
 export async function setLocale(
   context: BrowserContext,
@@ -125,7 +126,7 @@ export async function readSecondFactorAccounts(
 ): Promise<(role: string) => FactorLogin> {
   stage('fixture-accounts');
   const invalid = (): Error => new Error('invalid private second-factor accounts');
-  const file = await open('/uat-input/second-factor-accounts.json',
+  const file = await open(inputPath('second-factor-accounts.json'),
     constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
     .catch(() => { throw invalid(); });
   let body: string;

@@ -7,9 +7,10 @@ import {
 } from './editor-fixtures';
 import type { EditorFailureDiagnostic } from './editor-diagnostic';
 import { ALLOWED_ORIGIN } from './network-policy';
+import { evidencePath } from './proof-paths';
 
 export const ORIGIN = ALLOWED_ORIGIN;
-export const EVIDENCE_PATH = '/evidence/editor-proof.json';
+export const EVIDENCE_PATH = evidencePath('editor-proof.json');
 export const SCHEMA_VERSION = '6';
 export const VALID_PNG_BASE64
   = 'iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAANElEQVR4nOzNsQkA'

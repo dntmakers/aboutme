@@ -1,10 +1,10 @@
 import {
   expect,
-  test,
   type BrowserContext,
   type ConsoleMessage,
   type Page,
 } from '@playwright/test';
+import { test } from './proof-runtime';
 import { writeFile } from 'node:fs/promises';
 
 import {
@@ -33,9 +33,10 @@ import {
   isAllowedWebSocketURL,
   isExpectedAnonymousMeConsole,
 } from './network-policy';
+import { evidencePath } from './proof-paths';
 
 const ORIGIN = ALLOWED_ORIGIN;
-const EVIDENCE_PATH = '/evidence/public-proof.json';
+const EVIDENCE_PATH = evidencePath('public-proof.json');
 const SCHEMA_VERSION = '6';
 const CUSTOM_LINK = 'https://orcid.example/0000-0001';
 const PAGE_TITLE = 'Danny from aboutme.vn';

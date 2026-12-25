@@ -1,4 +1,5 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, type Page, type Route } from '@playwright/test';
+import { test } from './proof-runtime';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 
@@ -27,11 +28,12 @@ import {
   waitForHydration,
 } from './harness-lib';
 import { ALLOWED_ORIGIN } from './network-policy';
+import { evidencePath, inputPath } from './proof-paths';
 
 const ORIGIN = ALLOWED_ORIGIN;
-const CA_PATH = '/uat-input/caddy-root.crt';
-const CLIENT_NAME_PATH = '/uat-input/mcp-client-name';
-const EVIDENCE_PATH = '/evidence/mcp-ts-sdk-proof.json';
+const CA_PATH = inputPath('caddy-root.crt');
+const CLIENT_NAME_PATH = inputPath('mcp-client-name');
+const EVIDENCE_PATH = evidencePath('mcp-ts-sdk-proof.json');
 const REDIRECT_PORT = 20097;
 const REDIRECT_URI = `http://localhost:${REDIRECT_PORT}/callback`;
 const UAT_ACCOUNT = 'MCP Proof — mcp-proof@example.invalid';

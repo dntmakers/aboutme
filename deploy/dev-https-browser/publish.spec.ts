@@ -1,7 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import {
   expect,
-  test,
   type Browser,
   type BrowserContext,
   type ConsoleMessage,
@@ -11,6 +10,7 @@ import {
   type Response,
   type Route,
 } from "@playwright/test";
+import { test } from "./proof-runtime";
 import { writeFile } from "node:fs/promises";
 
 import {
@@ -63,9 +63,10 @@ import {
   readNotFoundShape,
   type NotFoundShape,
 } from "./project-pages";
+import { evidencePath } from "./proof-paths";
 
 const ORIGIN = ALLOWED_ORIGIN;
-const EVIDENCE_PATH = "/evidence/publish-proof.json";
+const EVIDENCE_PATH = evidencePath("publish-proof.json");
 const SCHEMA_VERSION = "6";
 const SEED_EMAIL = "dev@aboutme.invalid";
 const SEED_PASSWORD = "aboutme-dev-password-1";
@@ -208,7 +209,7 @@ test.afterEach(async ({}, info) => {
             ? "entry-points"
             : "showcase";
   await writeFile(
-    `/evidence/${journey}-diagnostic.json`,
+    evidencePath(`${journey}-diagnostic.json`),
     `${JSON.stringify({ marker })}\n`,
     { flag: "wx", mode: 0o600 },
   );

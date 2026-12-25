@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from './proof-runtime';
 import { deleteRecordedResume, loginAsDevelopmentUser } from './editor-fixtures';
 import { pinEnglish } from './harness-lib';
 import { proveListLoadAutosave } from './editor-autosave';

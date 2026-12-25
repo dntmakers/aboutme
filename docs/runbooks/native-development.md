@@ -4,8 +4,8 @@ Use the native stack for daily work. It runs Go, Nuxt, and Caddy as local
 processes against two logical databases in the one capped `aboutme-test-db`
 container. Agent execution follows
 [resource rules](../../instructions/resources.md): start a stack only for a
-named interaction check. The accepted
-[tooling transition](../design/local-tooling-simplification.md) remains pending;
+named interaction check. The
+[tooling transition](../design/local-tooling-simplification.md) is partly built;
 use existing commands until each replacement lands.
 
 ## Ports and state
@@ -27,9 +27,8 @@ ignored `.dev/` directory.
 ## Prerequisites
 
 Install the versions in [`.tool-versions`](../../.tool-versions), plus Podman
-and `curl`. Current Linux helpers require `ss` and `setsid`; portable
-session/listener helpers remain pending. Follow the
-[Mac setup](../../instructions/gotchas.md#macos-local-tooling) for installed
+and `curl`. The HTTPS harness needs `ss` on Linux and `lsof` on macOS. Follow
+the [Mac setup](../../instructions/gotchas.md#macos-local-tooling) for installed
 tools. In an inactive checkout, the primary prepares dependencies under the
 managed lock and current wrapper in
 [resources](../../instructions/resources.md). The underlying setup commands are:
@@ -45,10 +44,11 @@ On Linux, retain the existing host Chromium setup for native server rendering:
 (cd apps/web && node_modules/.bin/playwright install chromium)
 ```
 
-Use checkout-local dependencies; never create dependency or `.nuxt` links. The
-accepted native browser installer remains pending. Linux container browser setup
-is in [local HTTPS checks](local-uat.md). On macOS the server render queue
-remains disabled; installing a host browser does not enable it.
+Use checkout-local dependencies; never create dependency or `.nuxt` links. On
+macOS, `make dev-https-browser-install` installs the pinned HTTPS proof browsers
+under `.dev/native-proof/`. Linux container browser setup is in
+[local HTTPS checks](local-uat.md). On macOS the server render queue remains
+disabled; installing a host browser does not enable it.
 
 Provider credentials are optional in development. Export them before startup if
 an OAuth path is under test; the script does not read `.env` automatically.
@@ -143,13 +143,22 @@ only when their surface changes. The password proof additionally seeds and
 cleans three deterministic accounts and reads authentication mail from the
 loopback capture server.
 
-The current HTTPS browser runner is the Linux container path. Native macOS
-functional proofs become available only after runner integration and acceptance
-under the
-[native admission contract](../design/local-tooling-simplification.md#native-admission-and-account).
-Use clean owner-written/reviewed commits, disposable profiles, and explicit
-test-only environments. HTTPS exclusions produce partial evidence; native
-display harness PDFs still run. No local execution is authorized by this update.
+### Native macOS HTTPS proofs
+
+On macOS the `dev-https-*-check` targets run
+`deploy/dev-https-browser/run-native.sh`; Linux runs the container runner. No
+Mac run has accepted the native runner yet. Its contract is the
+[native runner](../design/local-tooling-native-runner.md).
+
+It needs an Apple silicon Mac, the Node version in `.tool-versions`, a clean
+reviewed commit and a running HTTPS stack. Each run opens Chrome for Testing
+once: import the two printed certificate files as trusted certificates, then
+quit the window. A successful run prints `PARTIAL`, and its evidence never
+replaces Linux CI. Native display harness PDFs still run.
+
+A run removes its own profile. If a CA is lost or exposed, stop the stack and
+remove `.dev/native-https/caddy` and `.dev/native-https/input` so the next start
+creates a new one.
 
 ## Inspect logs
 

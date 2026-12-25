@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from './proof-runtime';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { request as httpsRequest, type IncomingHttpHeaders } from 'node:https';
@@ -16,11 +17,12 @@ import {
   pinEnglish,
 } from './harness-lib';
 import { ALLOWED_ORIGIN } from './network-policy';
+import { evidencePath, inputPath } from './proof-paths';
 
 const ORIGIN = ALLOWED_ORIGIN;
-const EVIDENCE_PATH = '/evidence/mcp-proof.json';
-const CA_PATH = '/uat-input/caddy-root.crt';
-const CLIENT_NAME_PATH = '/uat-input/mcp-client-name';
+const EVIDENCE_PATH = evidencePath('mcp-proof.json');
+const CA_PATH = inputPath('caddy-root.crt');
+const CLIENT_NAME_PATH = inputPath('mcp-client-name');
 const REDIRECT_URI = 'http://127.0.0.1:20090/callback';
 const UAT_ACCOUNT = 'MCP Proof — mcp-proof@example.invalid';
 const ENTRY_TITLE = 'MCP UAT Entry';
