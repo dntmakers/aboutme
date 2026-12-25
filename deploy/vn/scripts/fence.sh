@@ -7,6 +7,7 @@ lockfile=$dir/fence.lock
 mutation_file=$dir/cutover-mutation.json
 floor_tag=v0.9.8
 floor_release=9008
+delivery_program=/opt/aboutme/deploy/current/aboutme-deploy
 
 say() { printf 'fence: %s\n' "$*" >&2; }
 die() {
@@ -40,10 +41,24 @@ load() {
   fi
 }
 
+load_delivery() {
+  delivery=$(jq -er 'if has("delivery") | not then "absent"
+    elif .delivery | type != "object" or (has("owner") | not) or .owner != null then "owned"
+    elif .delivery | (has("config_change") | not) or .config_change != null then "changing"
+    else "free" end' <<<"$doc") || die "could not read the delivery state"
+}
+
+refuse_delivery() {
+  load_delivery
+  case " $* " in
+    *" $delivery "*) die "a deployment or a configuration change holds the host, or the delivery state is unreadable; settle it with the deployment program" ;;
+  esac
+}
+
 store() {
   local tmp
   tmp=$(mktemp "$dir/.fence.XXXXXX")
-  if ! jq 'if type == "object" and (.minimum_release | type) == "number" then . else error("malformed") end' >"$tmp"; then
+  if ! jq -e 'if type == "object" and (.minimum_release | type) == "number" then . else error("malformed") end' >"$tmp"; then
     rm -f "$tmp"
     die "refusing to write a malformed document"
   fi
@@ -103,11 +118,15 @@ cmd_read() {
 cmd_lock() {
   local kind=$1 candidate oid ts
   case $kind in
-    deploy | rollback | activate | totp_reencrypt | account_delete | view_pass_rotate | cutover | notice_restore) ;;
+    deploy | rollback | activate | totp_reencrypt | account_delete | view_pass_rotate | cutover | notice_restore | notice_run) ;;
     *) die "unknown operation kind '$kind'" ;;
   esac
   candidate=$(candidate_of "$2")
   load
+  refuse_delivery owned changing
+  if [[ $delivery != absent && $kind =~ ^(deploy|rollback|activate)$ ]]; then
+    die "this host is enrolled for pull deployment; '$kind' belongs to the deployment program"
+  fi
   [[ -z $owner ]] || die "an operation already holds the lock ($(jq -r '.operation_kind + " since " + .operation_started_at' <<<"$doc"))"
   ((candidate >= minimum)) || die "$2 ($candidate) is below the minimum release $minimum"
   oid=$(head -c32 /dev/urandom | basenc --base64url | tr -d '=')
@@ -124,6 +143,7 @@ cmd_lock_for() {
   [[ $id =~ ^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$ ]] || die "invalid request id"
   candidate=$(candidate_of "$tag")
   load
+  refuse_delivery owned changing
   ((candidate >= minimum)) || die "release is below the floor"
   if [[ -n $owner ]]; then
     [[ $owner == "$id" && $(jq -r .operation_kind <<<"$doc") == "$kind" && $(jq -r .operation_tag <<<"$doc") == "$tag" ]] || die "another binding owns the fence"
@@ -183,9 +203,20 @@ cmd_raise() {
     die "$2 ($candidate) is above the tracked floor $floor_tag ($floor_release); install a fence.sh that tracks it first"
   owned_or_die "$1"
   ((candidate >= minimum)) || die "$2 ($candidate) is below the minimum release $minimum"
+  load_delivery
   jq --argjson r "$candidate" --arg t "$2" --arg s "$(now)" \
-    '.minimum_release = $r | .minimum_tag = $t | .updated_at = $s' <<<"$doc" | store
+    '.minimum_release = $r | .minimum_tag = $t | .updated_at = $s
+     | if try (.delivery.expectation | (.installed.minimum_tag | type) == "string" and (.revision | type) == "number" and .revision <= 9007199254740991) catch false
+       then if .delivery.expectation.revision == 9007199254740991 then error("the delivery revision is exhausted")
+         else .delivery.expectation |= (.installed.minimum_tag = $t | .revision += 1) end
+       else . end' <<<"$doc" | store
   say "raised the minimum to $2 ($candidate)"
+}
+
+refresh_delivery_status() {
+  [[ $delivery != absent ]] || return 0
+  { timeout -k 5 30 "$delivery_program" refresh-status; } </dev/null >/dev/null 2>&1 ||
+    say "the floor is raised, but the public deployment status was not refreshed"
 }
 
 mutation_kind_or_die() {
@@ -263,6 +294,7 @@ cmd_release() {
   if [[ -z $owner ]]; then
     return 0
   fi
+  refuse_delivery owned
   [[ $owner == "$1" ]] || die "the lock belongs to another operation; the manual clear owns it"
   [[ $(jq -r .operation_kind <<<"$doc") != notice_restore ]] || die "notice restore needs exact completion"
   if [[ $(jq -r '.operation_kind // empty' <<<"$doc") == cutover && ( -e $mutation_file || -L $mutation_file ) ]]; then
@@ -328,6 +360,7 @@ cmd_clear() {
   [[ ! -e $mutation_file && ! -L $mutation_file ]] || die "a cutover mutation marker remains; recover it first"
   load
   [[ $(jq -r '.operation_kind // empty' <<<"$doc") != notice_restore ]] || die "notice restore requires exact-owner recovery"
+  refuse_delivery owned changing
   [[ -n $owner ]] || {
     say "no lock to clear"
     return 0
@@ -415,6 +448,10 @@ cmd_check_current() {
   cmd_check "$number" "$1"
 }
 
+if [[ $#:${1-} == 1:floor ]]; then
+  printf '%s\n' "$floor_tag"
+  exit 0
+fi
 [[ $(id -u) == 0 ]] || die "run as root on the host"
 umask 022
 if [[ $dir == /var/lib/aboutme ]]; then
@@ -436,7 +473,11 @@ case "$#:${1-}" in
   3:checkpoint) with_lock -x cmd_checkpoint "$2" "$3" ;;
   4:mutation-start) with_lock -x cmd_mutation_start "$2" "$3" "$4" ;;
   3:mutation-clear) with_lock -x cmd_mutation_clear "$2" "$3" ;;
-  3:raise) with_lock -x cmd_raise "$2" "$3" ;;
+  3:raise)
+    with_lock -x cmd_raise "$2" "$3"
+    exec {fd}>&-
+    refresh_delivery_status
+    ;;
   2:release) with_lock -x cmd_release "$2" ;;
   3:notice-authority) with_lock -x cmd_notice_authority "$2" "$3" ;;
   2:notice-restore-release) with_lock -x cmd_notice_restore_release "$2" ;;
@@ -446,7 +487,7 @@ case "$#:${1-}" in
   4:recover-cutover) with_lock -x cmd_recover_cutover "$2" "$3" "$4" ;;
   4:recover-cutover-media) with_lock -x cmd_recover_cutover_media "$2" "$3" "$4" ;;
   *)
-    say "usage: fence.sh init | read | lock <kind> <tag> | rebind-for <kind> <old-tag> <new-tag> <id> | checkpoint <id> <tag> | mutation-start <id> <tag> <kind> | mutation-clear <id> <kind> | raise <id> <tag> | release <id> | check <release> <unit> | clear <reason> | recover-cutover <id> <kind> <reason> | recover-cutover-media <id> media-writer-stopped-and-result-inspected <reason>"
+    say "usage: fence.sh init | read | floor | lock <kind> <tag> | rebind-for <kind> <old-tag> <new-tag> <id> | checkpoint <id> <tag> | mutation-start <id> <tag> <kind> | mutation-clear <id> <kind> | raise <id> <tag> | release <id> | check <release> <unit> | clear <reason> | recover-cutover <id> <kind> <reason> | recover-cutover-media <id> media-writer-stopped-and-result-inspected <reason>"
     exit 2
     ;;
 esac

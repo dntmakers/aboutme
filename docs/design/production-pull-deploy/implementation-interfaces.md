@@ -154,8 +154,10 @@ updates `installed.minimum_tag` and increments the expectation revision in the
 same rename. This is the only change to `delivery` that Go does not write. When
 `delivery` is not an object, `raise` still raises the top-level floor and leaves
 `delivery` alone. After the lock is free it runs `aboutme-deploy refresh-status`
-if `delivery` exists, so notice runs also refresh public status. A failure there
-only leaves the old status, whose hash a later request cannot match.
+if `delivery` exists, so notice runs also refresh public status. It stops that
+program after 30 seconds. A failure there only leaves the old status, whose hash
+a later request cannot match. Raising to the floor already set still increments
+the revision, and `raise` refuses when the revision cannot grow.
 
 | Limit            | Read from                                                                                                        | Enforced                                                                |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |

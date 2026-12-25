@@ -237,6 +237,15 @@ script's other runs take a new kind, `notice_run`, instead of `deploy`, before
 and after enrollment. Notice activation raises the floor as today, through
 `fence.sh raise` with its own token.
 
+The shell reads `delivery` in three states. It is **held** when it is not an
+object, has an owner, or lacks the `owner` key; **changing** when
+`config_change` is set or its key is missing; and **free** otherwise. Held and
+changing refuse every kind, `lock-for` and `clear`; held also refuses `release`.
+A `delivery` that is not an object refuses `cutover` too, because the start
+guard treats it as owned and the site could not start again. The way out of an
+unreadable one is `enroll --replace`, which keeps a host operation's fields. The
+start guard treats a missing `owner` key as an owner.
+
 Key rotation code does not change and never writes `delivery`. It replaces flags
 and secrets under its own fence, so the enrolled baseline no longer matches and
 admission refuses. The operator then runs `config_begin` and `config_finish`.

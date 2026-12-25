@@ -259,12 +259,14 @@ fi
 "$fence" recover-cutover-media "$op" media-writer-stopped-and-result-inspected inspect
 "$fence" release "$op"
 
-deploy_op=$("$fence" lock deploy "$floor_tag")
-for unit in aboutme-server aboutme-web aboutme-caddy \
-  aboutme-job@media-deletion-sweep aboutme-db-setup aboutme-migrate; do
-  "$fence" check "$floor_release" "$unit"
+for kind in deploy notice_run; do
+  deploy_op=$("$fence" lock "$kind" "$floor_tag")
+  for unit in aboutme-server aboutme-web aboutme-caddy \
+    aboutme-job@media-deletion-sweep aboutme-db-setup aboutme-migrate; do
+    "$fence" check "$floor_release" "$unit"
+  done
+  "$fence" release "$deploy_op"
 done
-"$fence" release "$deploy_op"
 
 printf '{"state":"active"}\n' >"$work/fence/cutover-mutation.json"
 if "$fence" check "$floor_release" aboutme-server 2>/dev/null; then
