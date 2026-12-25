@@ -13,6 +13,7 @@ type Capabilities struct {
 	PasskeyEnrollment    bool     `json:"passkeyEnrollment"`
 	TotpEnrollment       bool     `json:"totpEnrollment"`
 	SignInToView         bool     `json:"signInToView"`
+	ChangeReview         bool     `json:"changeReview"`
 	GitHubEvidence       bool     `json:"githubEvidence"`
 }
 

@@ -206,7 +206,7 @@ func TestPublishRenameRecoveryRequiresExactRowClaimTombstoneAndResponse(t *testi
 	}
 	operation := hexDigest(operationHash(http.MethodPost, "publishResume", []string{"resume_id", created.ID.String()}))
 	hash := callerRequestHash(SessionCaller, docmigrate.CurrentVersion, strconv.FormatInt(created.Revision+1, 10), nil, []byte(`{"slug":"`+newSlug+`","live":true,"downloadEnabled":false,"seoGeoEnabled":false}`))
-	resolver := mutationRecovery{pool: h.pool, identity: mutationIdentity{UserID: h.userID, Operation: operation, Key: key, RequestHash: hash}, plan: publicstate.Plan{DiscoveryGeneration: &before.DiscoveryGeneration, Resumes: []publicstate.ResumeTarget{{ID: created.ID, ExpectedRevision: created.Revision + 1, Class: publicstate.Revoking}}}, publish: &publishRecoveryProof{ResumeID: created.ID, Effective: currentPublish{Slug: &newSlug, Live: true, Revision: created.Revision + 2}, OldSlug: &oldSlug, ReleasedAt: tombstone.ReleasedAt}}
+	resolver := mutationRecovery{pool: h.pool, identity: mutationIdentity{UserID: h.userID, Operation: operation, Key: key, RequestHash: hash}, plan: publicstate.Plan{DiscoveryGeneration: &before.DiscoveryGeneration, Resumes: []publicstate.ResumeTarget{{ID: created.ID, ExpectedRevision: created.Revision + 1, Class: publicstate.Revoking}}}, publish: &publishRecoveryProof{ResumeID: created.ID, Effective: currentPublish{Slug: &newSlug, Live: true, ReviewEnabled: true, Revision: created.Revision + 2}, OldSlug: &oldSlug, ReleasedAt: tombstone.ReleasedAt}}
 	if proof, err := resolver.Resolve(context.Background()); err != nil || proof.Disposition != publicstate.RecoveryCommitted {
 		t.Fatalf("rename recovery = %#v err=%v", proof, err)
 	}
@@ -248,7 +248,7 @@ func TestPublishRenameRecoveryRejectsMismatchedTombstoneReleasedAt(t *testing.T)
 	}
 	operation := hexDigest(operationHash(http.MethodPost, "publishResume", []string{"resume_id", created.ID.String()}))
 	hash := callerRequestHash(SessionCaller, docmigrate.CurrentVersion, strconv.FormatInt(created.Revision+1, 10), nil, []byte(`{"slug":"`+newSlug+`","live":true,"downloadEnabled":false,"seoGeoEnabled":false}`))
-	resolver := mutationRecovery{pool: h.pool, identity: mutationIdentity{UserID: h.userID, Operation: operation, Key: key, RequestHash: hash}, plan: publicstate.Plan{DiscoveryGeneration: &before.DiscoveryGeneration, Resumes: []publicstate.ResumeTarget{{ID: created.ID, ExpectedRevision: created.Revision + 1, Class: publicstate.Revoking}}}, publish: &publishRecoveryProof{ResumeID: created.ID, Effective: currentPublish{Slug: &newSlug, Live: true, Revision: created.Revision + 2}, OldSlug: &oldSlug, ReleasedAt: tombstone.ReleasedAt.Add(time.Microsecond)}}
+	resolver := mutationRecovery{pool: h.pool, identity: mutationIdentity{UserID: h.userID, Operation: operation, Key: key, RequestHash: hash}, plan: publicstate.Plan{DiscoveryGeneration: &before.DiscoveryGeneration, Resumes: []publicstate.ResumeTarget{{ID: created.ID, ExpectedRevision: created.Revision + 1, Class: publicstate.Revoking}}}, publish: &publishRecoveryProof{ResumeID: created.ID, Effective: currentPublish{Slug: &newSlug, Live: true, ReviewEnabled: true, Revision: created.Revision + 2}, OldSlug: &oldSlug, ReleasedAt: tombstone.ReleasedAt.Add(time.Microsecond)}}
 	if _, err := resolver.Resolve(context.Background()); err == nil {
 		t.Fatal("rename recovery accepted a tombstone with a mismatched released_at")
 	}
@@ -271,7 +271,7 @@ func TestPublishInitialClaimRecoveryRequiresExactClaimAndStoredResponse(t *testi
 	if claimed.status != http.StatusOK {
 		t.Fatalf("initial claim = %d %s", claimed.status, claimed.body)
 	}
-	resolver := publishRecoveryResolver(h, created.ID, created.Revision, before.DiscoveryGeneration, key, body, currentPublish{Slug: &slug, Live: true, DownloadEnabled: true, Revision: created.Revision + 1}, true)
+	resolver := publishRecoveryResolver(h, created.ID, created.Revision, before.DiscoveryGeneration, key, body, currentPublish{Slug: &slug, Live: true, ReviewEnabled: true, DownloadEnabled: true, Revision: created.Revision + 1}, true)
 	if proof, err := resolver.Resolve(context.Background()); err != nil || proof.Disposition != publicstate.RecoveryCommitted {
 		t.Fatalf("initial-claim recovery = %#v err=%v", proof, err)
 	}
@@ -300,7 +300,7 @@ func TestPublishFlagChangeRecoveryRequiresExactEffectiveRow(t *testing.T) {
 	if changed.status != http.StatusOK {
 		t.Fatalf("flag change = %d %s", changed.status, changed.body)
 	}
-	resolver := publishRecoveryResolver(h, created.ID, created.Revision+1, 0, key, body, currentPublish{Slug: &slug, Live: true, DownloadEnabled: false, Revision: created.Revision + 2}, false)
+	resolver := publishRecoveryResolver(h, created.ID, created.Revision+1, 0, key, body, currentPublish{Slug: &slug, Live: true, ReviewEnabled: true, DownloadEnabled: false, Revision: created.Revision + 2}, false)
 	if proof, err := resolver.Resolve(context.Background()); err != nil || proof.Disposition != publicstate.RecoveryCommitted {
 		t.Fatalf("flag-change recovery = %#v err=%v", proof, err)
 	}
@@ -325,10 +325,16 @@ func TestPublishRecoveryRejectsMismatchedSignInToView(t *testing.T) {
 	if published.status != http.StatusOK {
 		t.Fatalf("publish = %d %s", published.status, published.body)
 	}
-	matching := currentPublish{Slug: &slug, Live: true, DownloadEnabled: true, Revision: created.Revision + 1}
+	matching := currentPublish{Slug: &slug, Live: true, ReviewEnabled: true, DownloadEnabled: true, Revision: created.Revision + 1}
 	resolver := publishRecoveryResolver(h, created.ID, created.Revision, 0, key, body, matching, false)
 	if proof, resolveErr := resolver.Resolve(context.Background()); resolveErr != nil || proof.Disposition != publicstate.RecoveryCommitted {
 		t.Fatalf("matching recovery = %#v err=%v", proof, resolveErr)
+	}
+	otherReview := matching
+	otherReview.ReviewEnabled = false
+	otherResolver := publishRecoveryResolver(h, created.ID, created.Revision, 0, key, body, otherReview, false)
+	if _, resolveErr := otherResolver.Resolve(context.Background()); resolveErr == nil {
+		t.Fatal("recovery accepted another review setting")
 	}
 	mismatched := matching
 	mismatched.SignInToView = true

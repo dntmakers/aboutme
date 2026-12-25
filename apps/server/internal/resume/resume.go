@@ -27,6 +27,7 @@ type Resume struct {
 	FaviconEmoji *string
 
 	SignInToView  bool
+	ReviewEnabled bool
 	ViewPassEpoch int32
 
 	StoredSchemaVersion int32

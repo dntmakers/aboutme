@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"danny.vn/aboutme/apps/server/internal/auth"
+	"danny.vn/aboutme/apps/server/internal/proposal"
 	"danny.vn/aboutme/apps/server/internal/publicstate"
 	"danny.vn/aboutme/apps/server/internal/resume"
 	"danny.vn/aboutme/apps/server/internal/resume/docmigrate"
@@ -25,7 +26,8 @@ var productionErrorVocabulary = map[string]struct{}{
 	"media_busy": {}, "media_not_found": {},
 	"publish_invalid": {}, "slug_taken": {}, "reauth_required": {}, "public_state_busy": {},
 	"project_not_found": {}, "project_already_linked": {}, "scope_denied": {},
-	"entry_not_found": {},
+	"entry_not_found":  {},
+	"proposal_changed": {}, "proposal_stale": {}, "proposal_limit": {}, "owner_review_required": {},
 }
 
 var genericErrorVocabulary = map[string]struct{}{
@@ -161,6 +163,18 @@ func mapMutationError(err error) *clientError {
 	}
 	if errors.Is(err, resume.ErrProjectAlreadyLinked) {
 		return &clientError{Status: http.StatusConflict, Code: "project_already_linked", Message: "the resume already links this project"}
+	}
+	if errors.Is(err, proposal.ErrNotFound) {
+		return &clientError{Status: http.StatusNotFound, Code: "resume_not_found", Message: "resume not found"}
+	}
+	if errors.Is(err, proposal.ErrChanged) {
+		return &clientError{Status: http.StatusConflict, Code: "proposal_changed", Message: "the proposal changed since you last loaded it"}
+	}
+	if errors.Is(err, proposal.ErrStale) {
+		return &clientError{Status: http.StatusConflict, Code: "proposal_stale", Message: "the resume changed after this proposal"}
+	}
+	if errors.Is(err, proposal.ErrLimit) {
+		return &clientError{Status: http.StatusConflict, Code: "proposal_limit", Message: "the owner must decide pending changes first"}
 	}
 	if errors.Is(err, resume.ErrCapExceeded) {
 		return &clientError{Status: http.StatusConflict, Code: "resume_cap_exceeded", Message: "resume limit reached"}

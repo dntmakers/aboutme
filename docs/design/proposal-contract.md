@@ -181,14 +181,16 @@ version:
    `structure`): section removals and insertions, entry removals, entry
    insertions at the end of the section, fields, settings, customization
    containers and then paths, personal values, metadata, and the photo.
-2. For each section, take `entryOrder.result` when that part is open and no
-   `entry:{s}:*` object part of the section is moved. Otherwise take the stored
-   order without removed ids and with inserted ids at the end.
+2. For each section, take `entryOrder.result` when that part is open and names
+   exactly those entries of moved `entry:{s}:*` object parts that the section
+   now holds. Otherwise take the stored order without removed ids and with
+   inserted ids at the end.
 3. Place sections the same way from `structure` and the `section:{s}` parts; an
    inserted section goes to the column its `structure.result` names, or `main`.
 
-A part whose value the view took is **applied**. Moved parts are never applied,
-so the assistant always works from the owner's newer value.
+A part the view took is **applied**; moved parts never are. The view leaves out
+an open insertion or link that repeats an entry id or project link; accepting it
+answers `project_already_linked` or `document_invalid`.
 
 ## Merging a tool call
 
