@@ -237,6 +237,14 @@ export function useProjectList(
       createState.value = 'limit';
       return;
     }
+    const recheck = auth.recheckAccount?.();
+    if (recheck) {
+      createState.value = 'busy';
+      if (!(await recheck)) {
+        createState.value = 'session-lost';
+        return;
+      }
+    }
     const ownerId = auth.user.value?.id;
     if (ownerId === undefined) {
       createState.value = 'session-lost';

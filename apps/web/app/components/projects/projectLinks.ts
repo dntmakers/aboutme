@@ -160,6 +160,8 @@ export function createProjectLinker(
   return {
     resumes: () => resumes.list(),
     async link(ownerId, resumeId, projectId) {
+      const recheck = deps.auth.recheckAccount?.();
+      if (recheck && !(await recheck)) return failed('session-lost');
       if (
         deps.auth.authState.value !== 'authenticated'
         || deps.auth.user.value?.id !== ownerId

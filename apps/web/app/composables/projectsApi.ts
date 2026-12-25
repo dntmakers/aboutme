@@ -55,10 +55,12 @@ export interface ProjectsApi {
   ): Promise<ProjectResult<null>>;
 }
 
-export type ProjectAuth = Pick<
-  UseAuthReturn,
-  'user' | 'csrfToken' | 'authState' | 'identities' | 'refresh' | 'mutate'
->;
+type SenderMembers
+  = 'user' | 'csrfToken' | 'authState' | 'identities' | 'refresh' | 'mutate';
+
+export type ProjectAuth
+  = Pick<UseAuthReturn, SenderMembers>
+    & Partial<Pick<UseAuthReturn, 'recheckAccount'>>;
 
 interface RawResult {
   readonly data?: unknown;
@@ -215,6 +217,8 @@ export async function sendWithCsrf<
   ownerId: string,
   send: (csrfToken: string) => Promise<R>,
 ): Promise<R | typeof SESSION_LOST> {
+  const recheck = auth.recheckAccount?.();
+  if (recheck && !(await recheck)) return SESSION_LOST;
   const first = tokenFor(auth, ownerId);
   if (first === null) return SESSION_LOST;
   const result = await send(first);
@@ -342,6 +346,8 @@ export function createReleaseAction(deps: ReleaseActionDeps): ReleaseAction {
     current: ReleaseAttempt,
     afterSecondFactor = false,
   ): Promise<void> {
+    const recheck = deps.auth.recheckAccount?.();
+    if (recheck) await recheck;
     if (!sameOwner(current)) {
       attempt = null;
       state.value = { kind: 'session-lost' };
@@ -429,6 +435,11 @@ export function createReleaseAction(deps: ReleaseActionDeps): ReleaseAction {
   return {
     state,
     start: (kind, project, slug = project.slug) => guarded(async () => {
+      const recheck = deps.auth.recheckAccount?.();
+      if (recheck && !(await recheck)) {
+        state.value = { kind: 'session-lost' };
+        return;
+      }
       const ownerId = deps.auth.user.value?.id;
       if (
         ownerId === undefined

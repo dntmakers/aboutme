@@ -5,6 +5,7 @@ export const browser = {
   account: 'ada' as string | null,
   generation: 1,
   meFails: false,
+  reads: 0,
   beforeWrite: null as (() => void) | null,
   sent: [] as string[],
   accepted: [] as string[],
@@ -14,6 +15,7 @@ export function resetBrowser(): void {
   browser.account = 'ada';
   browser.generation = 1;
   browser.meFails = false;
+  browser.reads = 0;
   browser.beforeWrite = null;
   browser.sent = [];
   browser.accepted = [];
@@ -28,6 +30,7 @@ function currentToken(): string {
 
 export function serveMe(): void {
   registerEndpoint('/api/v1/me', { method: 'GET', handler: (event) => {
+    browser.reads += 1;
     if (browser.meFails) {
       setResponseStatus(event, 503);
       return { error: { code: 'unavailable', message: 'x' } };

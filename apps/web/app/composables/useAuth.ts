@@ -46,6 +46,7 @@ export interface UseAuthReturn {
   authState: ComputedRef<AuthState>;
   retryAfterMs: ComputedRef<number | null>;
   refresh: () => Promise<void>;
+  recheckAccount: () => Promise<boolean> | null;
   logout: () => Promise<void>;
   mutate: <T = void>(url: string, options: MutateOptions) => Promise<T>;
 }
@@ -86,6 +87,8 @@ export function takeAccountChangedNotice(): boolean {
     return false;
   }
 }
+
+let accountRead: Promise<void> | null = null;
 
 export function reloadForAccount(): void {
   reloadNuxtApp({ force: true });
@@ -274,13 +277,24 @@ export function useAuth(): UseAuthReturn {
     await refreshing;
   }
 
+  function recheckAccount(): Promise<boolean> | null {
+    account.observe(user.value?.id);
+    if (!account.changed.value) return null;
+    accountRead ??= refresh()
+      .catch(() => {})
+      .finally(() => {
+        accountRead = null;
+      });
+    return accountRead.then(() => !account.changed.value);
+  }
+
   async function mutate<T = void>(
     url: string,
     options: MutateOptions,
   ): Promise<T> {
     const { onStatus, ...request } = options;
-    account.observe(user.value?.id);
-    if (account.changed.value) {
+    const recheck = recheckAccount();
+    if (recheck !== null && !(await recheck)) {
       throw new SessionChangedError('account_changed');
     }
     const owner = account.pinned.value;
@@ -338,6 +352,7 @@ export function useAuth(): UseAuthReturn {
     authState,
     retryAfterMs,
     refresh,
+    recheckAccount,
     logout,
     mutate,
   };

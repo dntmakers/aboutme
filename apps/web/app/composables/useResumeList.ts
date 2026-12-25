@@ -239,6 +239,10 @@ export function useResumeList(deps: ResumeListDeps = {}): ResumeListController {
     if (options?.isCurrent?.() === false) {
       return { kind: 'blocked', intentId: '', reason: 'session-lost' };
     }
+    const recheck = auth.recheckAccount();
+    if (recheck !== null && !(await recheck)) {
+      return { kind: 'blocked', intentId: '', reason: 'session-lost' };
+    }
     const currentOwner = ownerId.value;
     if (authState.value !== 'authenticated' || currentOwner === null) {
       return { kind: 'blocked', intentId: '', reason: 'session-lost' };
@@ -405,10 +409,16 @@ export function useResumeList(deps: ResumeListDeps = {}): ResumeListController {
     if (!disposed.value) showRecord(id);
   };
 
-  const retry = (id: string): Promise<void> => {
+  const retry = async (id: string): Promise<void> => {
+    if (store.recordFor(id)?.sessionLost === true) {
+      await coordinator.resumeAfterAuth(id);
+      return;
+    }
+    const recheck = auth.recheckAccount();
+    if (recheck !== null && !(await recheck)) return;
     const held = store.recordFor(id)?.attempt;
-    if (held === null || held === undefined) return Promise.resolve();
-    return coordinator.retry(id, held.command.id);
+    if (held === null || held === undefined) return;
+    await coordinator.retry(id, held.command.id);
   };
 
   const unsettled = (): boolean => starting.value > 0

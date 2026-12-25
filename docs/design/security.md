@@ -106,12 +106,14 @@ sign-out there replaces the pin. A failed read keeps it. When any later read
 shows another account, the client sends no write and says that the browser is
 now signed in with another account and that nothing was saved. A page with no
 unsaved or held work reloads once. A page whose leave guard reports such work
-does not reload by itself: the notice offers a reload, and writes stay refused
-until a read shows the pinned account again, when the editor's session recovery
-sends the held work. With no pinned account it sends nothing. After
-`csrf_rejected` it reads `GET /me` and resends once, only for the pinned
-account; an ended session takes the path to sign-in. The assistant consent page
-names the account beside its decision.
+does not reload by itself: the notice offers a reload. While the change stands,
+a write first reads `GET /me` once, shared by writes started together. It is
+sent only if that read shows the pinned account again, which also clears the
+notice; another account, no account, or a failed read refuses it. The editor's
+session recovery sends its held work the same way. With no pinned account it
+sends nothing. After `csrf_rejected` it reads `GET /me` and resends once, only
+for the pinned account; an ended session takes the path to sign-in. The
+assistant consent page names the account beside its decision.
 
 Signing in as another account in the same browser replaces the session cookie
 but does not revoke the earlier session, which stays valid until it expires or
