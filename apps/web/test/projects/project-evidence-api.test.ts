@@ -17,13 +17,6 @@ const BASE = 'http://localhost/api/v1';
 const PROJECT = '0190f000-0000-7000-8000-0000000000c1';
 const EVIDENCE = EVIDENCE_IDS[0];
 
-class PlainHeadersRequest extends Request {
-  constructor(input: RequestInfo | URL, init?: RequestInit) {
-    const headers = Object.fromEntries(new Headers(init?.headers).entries());
-    super(input, { ...init, headers });
-  }
-}
-
 function respond(
   status: number,
   body?: unknown,
@@ -61,9 +54,7 @@ function recorder(...responses: Response[]) {
   });
   return {
     requests,
-    api: createProjectEvidenceApi({
-      baseUrl: BASE, fetch, Request: PlainHeadersRequest,
-    }),
+    api: createProjectEvidenceApi({ baseUrl: BASE, fetch }),
   };
 }
 

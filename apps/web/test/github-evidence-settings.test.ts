@@ -21,12 +21,6 @@ const net = vi.hoisted(() => ({
 
 vi.mock('../app/api/client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../app/api/client')>();
-  class PlainHeadersRequest extends Request {
-    constructor(input: RequestInfo | URL, init?: RequestInit) {
-      const headers = Object.fromEntries(new Headers(init?.headers).entries());
-      super(input, { ...init, headers });
-    }
-  }
   return {
     ...actual,
     createApiClient: (
@@ -34,7 +28,6 @@ vi.mock('../app/api/client', async (importOriginal) => {
     ) => actual.createApiClient({
       ...options,
       baseUrl: 'http://localhost/api/v1',
-      Request: PlainHeadersRequest,
       fetch: async (request: Request) => {
         net.requests.push(request.clone());
         if (net.handle === null) throw new TypeError('offline');
