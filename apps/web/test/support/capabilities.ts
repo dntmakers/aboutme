@@ -10,6 +10,7 @@ export interface CapabilityFlags {
   totpEnrollment?: boolean;
   signInToView?: boolean;
   githubEvidence?: boolean;
+  changeReview?: boolean;
 }
 
 export function registerCapabilities(
@@ -31,6 +32,7 @@ export function registerCapabilities(
         totpEnrollment: flags.totpEnrollment ?? false,
         signInToView: flags.signInToView ?? false,
         githubEvidence: flags.githubEvidence ?? false,
+        changeReview: flags.changeReview ?? false,
       },
     };
   });

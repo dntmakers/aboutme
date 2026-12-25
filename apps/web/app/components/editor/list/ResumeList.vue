@@ -15,6 +15,7 @@ import {
 import { twinTarget } from '../../../editor/languageTwin';
 import type { ResumeSummary } from '../../../editor/resumeApi';
 import type { ResumeCardSaveState } from '../../../composables/useResumeList';
+import ResumePendingMark from './ResumePendingMark.vue';
 import { languageTwinCopy } from '@/i18n/language-twin';
 import { resumeListCopy } from '@/i18n/resume-list';
 import { formatRelativeTime } from '../../../utils/relativeTime';
@@ -44,6 +45,11 @@ const locale = useRouteLocale();
 const copy = computed(() => resumeListCopy[locale.value]);
 const twinCopy = computed(() => languageTwinCopy[locale.value]);
 const atCap = computed(() => props.items.length >= 3);
+
+function pendingCount(item: ResumeSummary): number {
+  const count = (item as { pendingChangeCount?: unknown }).pendingChangeCount;
+  return typeof count === 'number' ? count : 0;
+}
 
 function twinMenu(lng: string): string {
   const target = twinTarget(lng);
@@ -134,6 +140,12 @@ watch(
             {{ copy.updated(formatRelativeTime(item.updatedAt, now, locale)) }}
           </time>
         </NuxtLink>
+        <ResumePendingMark
+          v-if="pendingCount(item) > 0"
+          :id="item.id"
+          :count="pendingCount(item)"
+          :title="item.title"
+        />
         <span
           class="relative z-10 mt-auto block px-6 pb-5"
           :class="{

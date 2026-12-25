@@ -14,6 +14,9 @@ The editor rail gains History (“Lịch sử”), a 44 px rail tool with the lu
 bottom of the vertical rail and the end of the horizontal one. Like Design or
 Photo, it opens its panel in the inspector and is pressed while open. Below 360
 px the horizontal rail's gap drops from 8 to 4 px, so six tools fit at 320 px.
+While change review is on,
+[Proposed changes](proposed-changes.md#entry-point-and-count) adds one more tool
+before History, with its own rule below 360 px.
 
 While History is open, errors, conflicts, the held-write banner, and the session
 banner stay above the panel. The top bar is unchanged: save state keeps

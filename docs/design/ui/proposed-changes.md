@@ -10,7 +10,7 @@ changes, staleness, lifetimes and refusals; the
 the editor's Proposed changes panel. Sibling pages own the rest:
 
 - [change cards](proposed-changes-cards.md): how each kind of change sets the
-  current value beside the proposed one, long content, and the source mark;
+  current value beside the proposed one, long content, and the source marks;
 - [copy](proposed-changes-copy.md): the panel's Vietnamese and English text;
 - [other screens](proposed-changes-surfaces.md): the counts in the resume list
   and the project library, the review setting, and the project editor's review;
@@ -99,7 +99,8 @@ px above the heading. Under the last group, 24 px down, the `retention` line in
 
 Each change is an `article` in a list, 12 px apart, in the contract's stable
 order: an update by the assistant never moves a card. A group renders 20 cards,
-then `moreCards(n)` for the next 20. Card parts, in order:
+then `moreCards(n)` for the next 20. A proposal holds at most 200 pending
+changes. Card parts, in order:
 
 1. the title, an h4 at 14/1.5 weight 700, `tabindex="-1"`, naming the place
    ([titles](proposed-changes-cards.md#titles)), with the `updatedTag` after it
@@ -107,10 +108,10 @@ then `moreCards(n)` for the next 20. Card parts, in order:
 2. the meta line, 12/1.5 muted, one line, truncated: the assistant name, “ · ”,
    the absolute time the change was last proposed in `<time datetime>`, and “ ·
    ” with the relative time while it is under 7 days old, in History's formats;
-3. the source row, when the change carries one
-   ([source](proposed-changes-cards.md#source));
-4. the parts, each with its heading and comparison
+3. the parts, each with its heading and comparison
    ([forms](proposed-changes-cards.md#forms));
+4. the new-content marks, when the change carries claims
+   ([source](proposed-changes-cards.md#source));
 5. notes and alerts for this card;
 6. the actions: Accept (main pill) and Reject (outline pill), 36 px high.
 
@@ -153,21 +154,21 @@ result. It stays until the next action or until the panel closes. Alerts on a
 card sit 12 px above its actions: failures are error banners, `changed`,
 `staleNow` and `revisionChanged` are info banners.
 
-| Outcome                      | What the person sees                                                                                                                                                                                                                                                                                |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| In flight                    | The pressed button reads `accepting`, `rejecting` or `dismissing`; every action button in the panel is disabled; the card or dialog is `aria-busy`; Escape and outside clicks are ignored in a dialog                                                                                               |
-| Accepted                     | The cards leave and the count drops. The editor takes the returned resume as accepted and current, as after a restore: title, forms and preview show the new values, and a template Undo offer is dropped. The banner reads `acceptedPublic` or `acceptedPrivate` with Open History                 |
-| Rejected                     | The cards leave; the banner reads `rejected`. The resume, its revision and save state do not change                                                                                                                                                                                                 |
-| Dismissed                    | The card leaves; the banner reads `dismissed`                                                                                                                                                                                                                                                       |
-| `409 proposal_changed`       | Nothing is saved. The panel reloads. Each card whose sequence moved carries the `updatedTag`; the card acted on shows `changed`. After Accept all or Reject all the dialog closes and the group shows `changedAll` under its heading. A card the assistant removed leaves, and the banner is `gone` |
-| `409 proposal_stale`         | Nothing is saved. The panel reloads; the card turns stale and shows `staleNow`. After Accept all the dialog closes and the group shows `staleAll(n)`; the next Accept all selects the changes still pending                                                                                         |
-| `412` revision mismatch      | The editor reconciles with the response's resume, as for any 412; the card or group shows `revisionChanged`; the list reloads; the next Accept uses the new revision and a new key                                                                                                                  |
-| `422 validation_failed`      | Nothing is saved. The card shows `invalid` and keeps Accept, since an edit elsewhere in the resume can clear the cause. After Accept all the dialog closes and the group shows `invalidAll`                                                                                                         |
-| Change or proposal missing   | The panel reloads and an error banner reads `gone`                                                                                                                                                                                                                                                  |
-| Network failure or no answer | The card or dialog shows `network`; the pressed button reads Try again and resends the same request                                                                                                                                                                                                 |
-| Rate limited or unavailable  | `busy`; the action buttons stay disabled until any `Retry-After` passes                                                                                                                                                                                                                             |
-| Session lost                 | An open dialog closes; the editor's sign-in dialog opens; nothing is resent on its own; the list reads again after sign-in                                                                                                                                                                          |
-| Any other code               | `failed`                                                                                                                                                                                                                                                                                            |
+| Outcome                      | What the person sees                                                                                                                                                                                                                                                                                      |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| In flight                    | The pressed button reads `accepting`, `rejecting` or `dismissing`; every action button in the panel is disabled; the card or dialog is `aria-busy`; Escape and outside clicks are ignored in a dialog                                                                                                     |
+| Accepted                     | The cards leave and the count drops. The editor takes the returned resume as accepted and current, as after a restore: title, forms and preview show the new values, and a template Undo offer is dropped. The banner reads `acceptedPublic` or `acceptedPrivate` with Open History                       |
+| Rejected                     | The cards leave; the banner reads `rejected`. The resume, its revision and save state do not change                                                                                                                                                                                                       |
+| Dismissed                    | The card leaves; the banner reads `dismissed`                                                                                                                                                                                                                                                             |
+| `409 proposal_changed`       | Nothing is saved. The panel reloads. Each card whose sequence moved carries the `updatedTag`; the card acted on shows `changed`. After Accept all or Reject all the dialog closes and the group shows `changedAll` under its heading. A card the assistant removed leaves, and the banner is `gone`       |
+| `409 proposal_stale`         | Nothing is saved. The panel reloads; the card turns stale and shows `staleNow`. After Accept all the dialog closes and the group shows `staleAll(n)`; the next Accept all selects the changes still pending                                                                                               |
+| `412` revision mismatch      | The editor reconciles with the response's resume, as for any 412; the card or group shows `revisionChanged`; the list reloads; the next Accept uses the new revision and a new key                                                                                                                        |
+| `422 document_invalid`       | Nothing is saved. The card shows `invalid` and keeps Accept, since an edit elsewhere in the resume can clear the cause. After Accept all the dialog closes and the group shows `invalidAll`. The answer's `details.issues` point into the resulting document, so the panel does not mark a part from them |
+| `404 resume_not_found`       | The proposal or resume is missing: the panel reloads and an error banner reads `gone`. A proposal that is closed, expired or already decided answers `409 proposal_changed` instead                                                                                                                       |
+| Network failure or no answer | The card or dialog shows `network`; the pressed button reads Try again and resends the same request                                                                                                                                                                                                       |
+| Rate limited or unavailable  | `busy`; the action buttons stay disabled until any `Retry-After` passes                                                                                                                                                                                                                                   |
+| Session lost                 | An open dialog closes; the editor's sign-in dialog opens; nothing is resent on its own; the list reads again after sign-in                                                                                                                                                                                |
+| Any other code               | `failed`                                                                                                                                                                                                                                                                                                  |
 
 Open History opens the History panel, whose top row is the version before the
 accept (`causeAccept`). When cards leave, focus moves to the next card's title
@@ -245,20 +246,23 @@ The [proposal contract](../proposal-contract.md) names these; this page needs
 them by meaning:
 
 - the review capability, and each resume's review setting;
-- per resume, the count of changes waiting for a decision, in the editor read
-  and on the owner stream frame's reload;
+- per resume, the count of changes waiting for a decision: the editor has no
+  count field and counts the proposal list, read again after a stream frame; the
+  resume list item carries `pendingChangeCount`;
 - per proposal: an identifier, the assistant's copied display name, whether its
   grant still exists, and when it expires;
 - per change: an identifier, its sequence number, when it was last proposed,
   whether it is pending or stale, and its parts in a stable order;
-- per part: which place it changes, its value before and its proposed value,
-  also for a stale change; a photo part needs only what it does;
-- for a link or refresh part: the project's identifier and name, when the pinned
-  revision was saved, and the project page content at that revision in the
-  language the page would use;
+- per part: which place it changes, `current`, the value stored now (not the
+  value before the proposal), and `proposed`, also for a stale change; a photo
+  part needs only what it does;
+- for a link or refresh part: the pinned project, with its identifier, when the
+  pinned revision was saved and its content in every language; the web picks the
+  language the project page would use;
 - accept and reject for a selection of one proposal's changes, with the answers
   in [After an action](#after-an-action); accept returns the saved resume;
-- later, per change: the source text, or a mark that none was given.
+- later, per change: the claims of
+  [proposal sources](../proposal-sources.md#attaching-a-source).
 
 ## Components
 
@@ -269,21 +273,23 @@ New files, each under the 700-line limit:
 | `components/editor/EditorRail.vue`                  | The rail, moved out of `EditorShell.vue`, with the badge and status |
 | `components/editor/proposals/ProposalsPanel.vue`    | Panel, banners, states, dialogs                                     |
 | `components/editor/proposals/ProposalGroup.vue`     | One assistant's heading, actions and card list                      |
-| `components/editor/proposals/ProposalCard.vue`      | Title, meta, source row, parts, alerts, actions                     |
+| `components/editor/proposals/ProposalCard.vue`      | Title, meta, parts, claims, alerts, actions                         |
 | `components/editor/proposals/ProposalPart.vue`      | Chooses the form for one part                                       |
 | `components/editor/proposals/ProposalValuePair.vue` | Current and Proposed blocks, collapse, marks                        |
 | `components/editor/proposals/ProposalRichText.vue`  | Sanitized rich text with block marks and inert links                |
+| `components/editor/proposals/ProposalRichPair.vue`  | A rich-text pair with its block marks, shared with the project card |
 | `components/editor/proposals/ProposalShortRow.vue`  | One-line values, swatches, enums                                    |
 | `components/editor/proposals/ProposalObject.vue`    | A whole entry or section as a field list                            |
 | `components/editor/proposals/ProposalOrder.vue`     | Entry order and section placement lists                             |
 | `components/editor/proposals/ProposalPhoto.vue`     | Crop and removal thumbnails                                         |
 | `components/editor/proposals/ProposalProject.vue`   | Pinned project page content and its notes                           |
-| `components/editor/proposals/ProposalSource.vue`    | The source row                                                      |
+| `components/editor/ProposalClaims.vue`              | The new-content marks, shared with the project card                 |
 | `components/editor/proposals/ProposalAllDialog.vue` | Accept all and Reject all confirmations                             |
 | `components/editor/proposals/proposalFormat.ts`     | Titles, labels and value text from parts                            |
 | `editor/proposalsApi.ts`                            | List, accept and reject requests and their closed outcomes          |
 | `editor/proposalsController.ts`                     | List, action, banner, focus and reload state                        |
 | `editor/proposalParts.ts`                           | Part places to the display model                                    |
+| `editor/proposals/types.ts`                         | The props the components take                                       |
 | `editor/proposalMarks.ts`                           | Word and block marks within their bounds                            |
 | `composables/useEditorProposals.ts`                 | Wires the controller to the shell, the count, and the deep link     |
 | `i18n/editor-proposals.ts`                          | The `editorProposals` catalog                                       |

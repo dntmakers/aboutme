@@ -74,6 +74,9 @@ Turning it off while changes wait:
    checked for staleness as always, so a direct write made meanwhile to the same
    place leaves its card stale.
 
+Turning review off or on needs no recent sign-in
+([proposal contract](../proposal-contract.md#flag-and-setting)).
+
 Unpublishing has the same effect as 1 and 2 while the resume stays unpublished,
 and the panel reads `unpublishedNote`.
 
@@ -99,8 +102,9 @@ is absent when none wait. It has the section heading `title` at 20/1.4 weight
      removed tags struck;
    - `languageAdded` with that language's fields as a field list,
      `languageRemoved`, and `defaultLanguage` as a short row. Fields that do not
-     differ are not shown. The address and the evidence are not part of a
-     proposal;
+     differ are not shown. The address (`projects.addressLabel`) is a short row
+     too, since an update can rename the project and move its public address.
+     The evidence is not part of a proposal;
 4. for a delete, `projects.deleteLinked(count)` when resumes link the project,
    then `deletePages`;
 5. the effect, weight 600: `publicEffect(n, titles)` naming the public resumes
@@ -108,6 +112,9 @@ is absent when none wait. It has the section heading `title` at 20/1.4 weight
    `several` when two or more cards show;
 6. Accept (main pill) and Reject (outline pill), or Dismiss alone on a stale
    card, which reads `stale` with the proposed values under `staleShow`.
+
+Deleting the project, by the owner or by an accepted proposal, closes its other
+proposals.
 
 The section reads its proposals with the page, after each of its own actions,
 and after every save of the form. Loading shows one 96 px skeleton card; a
@@ -120,23 +127,24 @@ saved. Accept sends the proposal with its sequence number, the project revision
 the page loaded, and a new idempotency key. Accepting a delete opens the page's
 Delete confirmation, with its reauthentication step
 ([project editor](projects.md#project-editor)); confirming there sends the
-accept.
+accept. Accepting an update that changes the address can answer
+`403 reauth_required` and uses the same step as changing the address.
 
-| Outcome                      | What the page does                                                                                                                                                      |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| In flight                    | The pressed button reads `accepting`, `rejecting` or `dismissing`; the section's buttons and Save are disabled                                                          |
-| Accepted update              | The form takes the returned project and its revision, the save state reads Saved, the card leaves, and a success `StatusBanner` reads `accepted` or `acceptedPublic(n)` |
-| Accepted delete              | The page returns to the list, which shows `deletedByAccept(name)` in a success `StatusBanner`                                                                           |
-| Rejected or dismissed        | The card leaves; a polite status reads `rejected` or `dismissed`; the project and the form do not change                                                                |
-| `409 proposal_changed`       | Nothing is saved; the section reloads; the card shows `changed` with the `updatedTag`                                                                                   |
-| `409 proposal_stale`         | Nothing is saved; the section reloads; the card turns stale and shows `staleNow`                                                                                        |
-| Project revision mismatch    | The page reloads the project as for any save, then the section; the card shows `staleNow` if the proposal no longer applies                                             |
-| `422 validation_failed`      | Nothing is saved; the card shows `invalid` and keeps both buttons                                                                                                       |
-| Proposal or project missing  | The section reloads and shows `gone`; a missing project shows the page's not-found panel                                                                                |
-| `reauth_required` on delete  | The Delete confirmation reauthenticates, with any second factor in a new tab, then repeats once                                                                         |
-| Network failure or no answer | The card shows `network`; the pressed button reads Try again and resends the same request                                                                               |
-| Rate limited or unavailable  | The card shows `busy`; nothing is retried automatically                                                                                                                 |
-| Session lost                 | The page's sign-in path; nothing is resent on its own                                                                                                                   |
+| Outcome                      | What the page does                                                                                                                                                                                         |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| In flight                    | The pressed button reads `accepting`, `rejecting` or `dismissing`; the section's buttons and Save are disabled                                                                                             |
+| Accepted update              | The form takes the returned project and its revision, the save state reads Saved, the card leaves, and a success `StatusBanner` reads `accepted` or `acceptedPublic(n)`                                    |
+| Accepted delete              | The page returns to the list, which shows `deletedByAccept(name)` in a success `StatusBanner`                                                                                                              |
+| Rejected or dismissed        | The card leaves; a polite status reads `rejected` or `dismissed`; the project and the form do not change                                                                                                   |
+| `409 proposal_changed`       | Nothing is saved; the section reloads; the card shows `changed` with the `updatedTag`                                                                                                                      |
+| `409 proposal_stale`         | Nothing is saved; the section reloads; the card turns stale and shows `staleNow`                                                                                                                           |
+| Project revision mismatch    | The page reloads the project as for any save, then the section; the card shows `staleNow` if the proposal no longer applies                                                                                |
+| `422 document_invalid`       | Nothing is saved; the card shows `invalid` and keeps both buttons. A project answer carries no issue paths                                                                                                 |
+| `404 project_not_found`      | The proposal or project is missing: the section reloads and shows `gone`; a missing project shows the page's not-found panel. A closed, expired or decided proposal answers `409 proposal_changed` instead |
+| `reauth_required`            | The Delete confirmation, or the change-address step for a rename, reauthenticates, with any second factor in a new tab, then repeats once                                                                  |
+| Network failure or no answer | The card shows `network`; the pressed button reads Try again and resends the same request                                                                                                                  |
+| Rate limited or unavailable  | The card shows `busy`; nothing is retried automatically                                                                                                                                                    |
+| Session lost                 | The page's sign-in path; nothing is resent on its own                                                                                                                                                      |
 
 After a card leaves, focus moves to the next card's first line, else the
 section's banner, else the page heading. Alerts on a card are `role="alert"`.
@@ -196,8 +204,8 @@ else in Settings changes.
 
 By meaning; the [proposal contract](../proposal-contract.md) names them:
 
-- each resume summary's count of changes waiting, and each library project's
-  count of proposals waiting;
+- each resume list item's `pendingChangeCount` and each project list item's
+  `pendingProposalCount`;
 - the resume's review setting in its metadata, and a publish write that takes
   it;
 - for a project: its waiting proposals, each with an identifier, the assistant's

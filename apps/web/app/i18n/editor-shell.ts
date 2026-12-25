@@ -29,6 +29,7 @@ export type EditorShellCopy = {
   readonly templates: string;
   readonly photo: string;
   readonly history: string;
+  readonly proposals: string;
   readonly resizePanel: string;
   readonly resume: string;
   readonly toggleOutline: string;
@@ -93,6 +94,7 @@ export const editorShellCopy: WorkspaceCopy<EditorShellCopy> = {
     templates: 'Mẫu',
     photo: 'Ảnh',
     history: 'Lịch sử',
+    proposals: 'Thay đổi được đề xuất',
     resizePanel: 'Đổi độ rộng khung chỉnh sửa',
     resume: 'CV',
     toggleOutline: 'Bật tắt dàn ý CV',
@@ -187,6 +189,7 @@ export const editorShellCopy: WorkspaceCopy<EditorShellCopy> = {
     templates: 'Templates',
     photo: 'Photo',
     history: 'History',
+    proposals: 'Proposed changes',
     resizePanel: 'Resize editor panel',
     resume: 'Resume',
     toggleOutline: 'Toggle resume outline',

@@ -30,6 +30,8 @@ export type ProjectsCopy = {
   readonly retry: string;
   readonly listLabel: string;
   readonly updated: (time: string) => string;
+  readonly pending: (count: number) => string;
+  readonly pendingName: (count: number, name: string) => string;
   readonly moreActions: (name: string) => string;
   readonly technologiesLabel: (name: string) => string;
   readonly languagesLabel: (name: string) => string;
@@ -163,6 +165,10 @@ export const projectsCopy: WorkspaceCopy<ProjectsCopy> = {
     retry: 'Thử lại',
     listLabel: 'Dự án của bạn',
     updated: (time) => `Cập nhật ${time}`,
+    pending: (count) =>
+      `${count > 99 ? '99+' : count} đề xuất chờ xem lại`,
+    pendingName: (count, name) =>
+      `${count > 99 ? '99+' : count} đề xuất chờ xem lại cho ${name}`,
     moreActions: (name) => `Thao tác khác cho ${name}`,
     technologiesLabel: (name) => `Công nghệ của ${name}`,
     languagesLabel: (name) => `Ngôn ngữ của ${name}`,
@@ -317,6 +323,12 @@ export const projectsCopy: WorkspaceCopy<ProjectsCopy> = {
     retry: 'Retry',
     listLabel: 'Your projects',
     updated: (time) => `Updated ${time}`,
+    pending: (count) => count === 1
+      ? '1 proposal to review'
+      : `${count > 99 ? '99+' : count} proposals to review`,
+    pendingName: (count, name) => count === 1
+      ? `1 proposal to review for ${name}`
+      : `${count > 99 ? '99+' : count} proposals to review for ${name}`,
     moreActions: (name) => `More actions for ${name}`,
     technologiesLabel: (name) => `Technologies of ${name}`,
     languagesLabel: (name) => `Languages of ${name}`,

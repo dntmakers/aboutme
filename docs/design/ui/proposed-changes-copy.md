@@ -78,8 +78,6 @@ screen, as [change review](../change-review.md) keeps the two apart in English.
 | `marksSkipped`                          | Nội dung quá dài nên chỗ khác nhau không được đánh dấu. Hãy đọc cả hai bản.              | This text is too long to mark the differences. Read both versions.                             |
 | `markSummary(a, r)`                     | Đề xuất thêm {a} từ và bỏ {r} từ.                                                        | The proposal adds {a} words and removes {r}.                                                   |
 | `blockSummary(c, a, r)`                 | Đề xuất sửa {c} đoạn, thêm {a} đoạn và bỏ {r} đoạn.                                      | The proposal changes {c} blocks, adds {a} and removes {r}.                                     |
-| `sourceLabel`, `noSource`               | Nguồn trợ lý nêu · Không nêu nguồn                                                       | Source the assistant gave · No source given                                                    |
-| `noSourceHelp`                          | Trợ lý không cho biết thông tin này lấy từ đâu. Hãy tự kiểm tra trước khi chấp nhận.     | The assistant didn't say where this comes from. Check it yourself before you accept.           |
 | `stale`                                 | Không còn áp dụng được: CV hoặc dự án liên quan đã thay đổi sau khi trợ lý đề xuất.      | No longer applies: the resume or a linked project changed after the assistant proposed this.   |
 | `staleShow`                             | Xem nội dung đã đề xuất                                                                  | Show what was proposed                                                                         |
 

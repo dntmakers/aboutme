@@ -137,23 +137,11 @@ Marks show where the proposed value differs. They are shapes, not colors:
 
 ## Source
 
-A later release lets an assistant name the source of a claim it adds, and marks
-a change that needs one and has none. The card keeps a row for it under the meta
-line. The row renders only when the change carries source data, so it stays
-absent until that release.
-
-- **Source given.** `sourceLabel` at 12 px weight 600 in `--muted-foreground`,
-  then the source text at 14/1.5 in a `bdi`, with a 2 px `--border` bar at its
-  start edge and 10 px padding from it. It clamps at three lines with
-  `showMore`.
-- **No source given.** A tag: a 24 px pill with a 1 px dashed `--control`
-  border, a 14 px `CircleHelp` icon and `noSource` at 12 px weight 600 in
-  `--foreground`. Under it, `noSourceHelp` in 12 px muted text. The tag is text,
-  not a control, and Accept stays enabled: the owner decides.
-- Accept all counts the selected changes with the tag in `acceptAllUnsourced`.
-
-The source text is the assistant's words. It renders as text, never as a link or
-HTML, and is never shown as checked or true.
+[Proposal sources](../proposal-sources.md#on-the-review-screen) owns the marks
+for added content that names no source: the block inside the card, its data, its
+copy and its accessibility. The card places it below the values and above the
+actions, only when the change carries claims. `acceptAllUnsourced` in the Accept
+all dialog counts the selected changes with a claim that has no source.
 
 ## Untrusted content
 
@@ -166,10 +154,9 @@ Everything on a card except its labels is an assistant's input
 - A link inside a block is not a link here: it renders as underlined text
   followed by its address in muted text, so the owner reads where it goes and a
   changed address counts as a change. Link fields show their address as text.
-- Display names, entry and section names, project names and source text render
-  as text in a `bdi`. No value picks a class, a URL, an icon outside the icon
-  list, or a color outside a validated hex value; an invalid value reads as its
-  raw text.
+- Display names, entry and section names, project names render as text in a
+  `bdi`. No value picks a class, a URL, an icon outside the icon list, or a
+  color outside a validated hex value; an invalid value reads as its raw text.
 - The card loads nothing a proposal names: no image, font or address.
 
 ## Decisions
@@ -187,5 +174,5 @@ Everything on a card except its labels is an assistant's input
    link text is the edit an owner is least likely to notice.
 5. A stale card keeps the proposed text, closed, so the owner can still copy a
    sentence by hand before dismissing it.
-6. The source row is specified with the card so the later release adds data and
-   no layout.
+6. The source marks live in the proposal sources design, so the card does not
+   state their data or copy twice.

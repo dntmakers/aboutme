@@ -1,15 +1,9 @@
 <script setup lang="ts">
 import {
   ChevronDown,
-  FileText,
-  History as HistoryIcon,
-  Image,
-  LayoutList,
-  Palette,
   PanelsTopLeft,
-  Sparkles,
 } from '@lucide/vue';
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import {
   Collapsible,
@@ -32,6 +26,8 @@ import { iconFor } from '../resume/icons';
 import type { ResumeEditorActions } from '../../composables/useResumeEditor';
 import { useEditorHistory } from '../../composables/useEditorHistory';
 import { useStamp } from '../../composables/useStamp';
+import { useCapabilities } from '../../composables/useCapabilities';
+import type { ProposalList } from '../../editor/proposals/types';
 import { linkedEntry, type EntryLocation } from '../../editor/projectLinks';
 import { canonicalPublicPath } from '../../editor/publishApi';
 import type { SaveState } from '../../editor/types';
@@ -47,6 +43,8 @@ import PhotoPanel from './photo/PhotoPanel.vue';
 import StructurePanel from './structure/StructurePanel.vue';
 import { defaultSectionNames } from './sectionTypes';
 import TemplatePanel from './templates/TemplatePanel.vue';
+import ProposalsPanel from './proposals/ProposalsPanel.vue';
+import EditorRail from './EditorRail.vue';
 import ConflictPanel from './ConflictPanel.vue';
 import HeldWriteAlert from './HeldWriteAlert.vue';
 import SealRing from './SealRing.vue';
@@ -72,7 +70,8 @@ type InspectorPanel
     | { readonly kind: 'customization' }
     | { readonly kind: 'templates' }
     | { readonly kind: 'photo' }
-    | { readonly kind: 'history' };
+    | { readonly kind: 'history' }
+    | { readonly kind: 'proposals' };
 
 const props = defineProps<{
   readonly actions: ResumeEditorActions;
@@ -82,9 +81,6 @@ const props = defineProps<{
 const { locale } = useLocale();
 const copy = computed(() => editorShellCopy[locale.value]);
 
-const railButtonClass
-  = 'size-11 rounded-full text-muted-foreground hover:text-foreground '
-    + 'aria-pressed:bg-foreground aria-pressed:text-background';
 const outlineRowClass
   = 'h-[38px] w-full justify-start gap-2.5 px-3 has-[>svg]:px-3 '
     + 'font-semibold aria-[current=page]:bg-accent '
@@ -185,7 +181,39 @@ function selectEntry(location: EntryLocation): void {
   selectedEntry.value = location.entryId;
 }
 
-const openedProject = useRoute().query.project;
+const route = useRoute();
+const { changeReview } = useCapabilities();
+const proposalList = ref<ProposalList>({ kind: 'loading' });
+const pendingCount = computed(() => proposalList.value.kind === 'ready'
+  ? proposalList.value.proposals
+      .reduce((sum, proposal) => sum + proposal.changes.length, 0)
+  : 0);
+const reviewState = computed(() => {
+  const metadata = props.record.accepted.metadata;
+  if (!metadata.live) return 'unpublished';
+  return 'reviewEnabled' in metadata && metadata.reviewEnabled === false
+    ? 'off'
+    : 'on';
+});
+let beforeProposals: InspectorPanel = { kind: 'personal' };
+function openProposals(): void {
+  if (inspector.value.kind !== 'proposals') {
+    beforeProposals = inspector.value;
+  }
+  inspector.value = { kind: 'proposals' };
+}
+let openedPanel = route.query.panel !== 'proposals';
+watch(changeReview, (enabled) => {
+  if (enabled && !openedPanel) {
+    openedPanel = true;
+    openProposals();
+  }
+  if (!enabled && inspector.value.kind === 'proposals') {
+    inspector.value = beforeProposals;
+  }
+}, { immediate: true });
+
+const openedProject = route.query.project;
 const opened = typeof openedProject === 'string'
   ? linkedEntry(document.value, openedProject)
   : undefined;
@@ -323,99 +351,20 @@ function openInspector(
       :actions="actions"
       :record="record"
       :photo-url="photoUrl"
+      :waiting-changes="pendingCount"
       @close="publishOpen = false"
       @focus-issue="focusIssue"
     />
 
-    <aside
-      class="editor-app-rail col-start-1 row-start-2 flex flex-col items-center
-        gap-2 max-[22.5rem]:gap-1 border-r border-border bg-background p-2
-        max-[72rem]:col-start-2
-        max-[72rem]:z-20 max-[72rem]:h-14 max-[72rem]:flex-row
-        max-[72rem]:border-b max-[72rem]:border-r-0 max-[72rem]:px-3
-        max-[72rem]:py-0 max-[42rem]:col-start-1
-        max-[72rem]:data-[narrow-active=false]:pointer-events-none
-        max-[72rem]:data-[narrow-active=false]:invisible
-        max-[72rem]:data-[narrow-active=false]:opacity-0"
-      :aria-label="copy.editorTools"
-      :data-narrow-active="narrowRegion === 'editor'"
-      data-region="app-rail"
-      role="toolbar"
-    >
-      <IconButton
-        :class="railButtonClass"
-        data-action="open-document"
-        :pressed="inspector.kind === 'personal' || inspector.kind === 'section'"
-        :label="copy.document"
-        @click="inspector = { kind: 'personal' }"
-      >
-        <FileText
-          :size="20"
-          aria-hidden="true"
-        />
-      </IconButton>
-      <IconButton
-        :class="railButtonClass"
-        data-action="open-structure"
-        :pressed="inspector.kind === 'structure'"
-        :label="copy.structure"
-        @click="inspector = { kind: 'structure' }"
-      >
-        <LayoutList
-          :size="20"
-          aria-hidden="true"
-        />
-      </IconButton>
-      <IconButton
-        :class="railButtonClass"
-        data-action="open-design"
-        :pressed="inspector.kind === 'customization'"
-        :label="copy.design"
-        @click="inspector = { kind: 'customization' }"
-      >
-        <Palette
-          :size="20"
-          aria-hidden="true"
-        />
-      </IconButton>
-      <IconButton
-        :class="railButtonClass"
-        data-action="open-templates"
-        :pressed="inspector.kind === 'templates'"
-        :label="copy.templates"
-        @click="inspector = { kind: 'templates' }"
-      >
-        <Sparkles
-          :size="20"
-          aria-hidden="true"
-        />
-      </IconButton>
-      <IconButton
-        :class="railButtonClass"
-        data-action="open-photo"
-        :pressed="inspector.kind === 'photo'"
-        :label="copy.photo"
-        @click="inspector = { kind: 'photo' }"
-      >
-        <Image
-          :size="20"
-          aria-hidden="true"
-        />
-      </IconButton>
-      <span class="flex-1" />
-      <IconButton
-        :class="railButtonClass"
-        data-action="open-history"
-        :pressed="inspector.kind === 'history'"
-        :label="copy.history"
-        @click="openHistory"
-      >
-        <HistoryIcon
-          :size="20"
-          aria-hidden="true"
-        />
-      </IconButton>
-    </aside>
+    <EditorRail
+      :active="inspector.kind"
+      :change-review="changeReview"
+      :narrow-active="narrowRegion === 'editor'"
+      :pending="pendingCount"
+      @open-history="openHistory"
+      @open-proposals="openProposals"
+      @select="inspector = { kind: $event }"
+    />
 
     <aside
       class="editor-outline col-start-2 row-start-2 flex min-w-0 flex-col
@@ -681,6 +630,13 @@ function openInspector(
         :record="record"
         :restore-blocked="restoreBlocked"
         @escape="escapeHistory"
+      />
+      <ProposalsPanel
+        v-else-if="inspector.kind === 'proposals'"
+        :list="proposalList"
+        :review="reviewState"
+        @open-history="openHistory"
+        @open-publish="publishOpen = true"
       />
     </aside>
 

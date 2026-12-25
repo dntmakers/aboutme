@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, provide, ref } from 'vue';
-import { guideCopy, mcpServerUrl } from '@/i18n/guide';
+import { useReviewCapability } from '@/composables/useReviewCapability';
+import { mcpServerUrl } from '@/i18n/guide';
+import { guideView } from '@/i18n/guide-review';
 import { pageTitle } from '@/i18n/meta';
 import GuideCanCannot from '@/components/guide/GuideCanCannot.vue';
 import GuideClaudeSteps from '@/components/guide/GuideClaudeSteps.vue';
@@ -10,7 +12,8 @@ import GuideTroubleshooting from '@/components/guide/GuideTroubleshooting.vue';
 import { verifyAnnounceKey } from '@/components/verify/verifyAnnounce';
 
 const { locale } = useLocale();
-const copy = computed(() => guideCopy[locale.value]);
+const { reviewing } = useReviewCapability();
+const copy = computed(() => guideView(locale.value, reviewing.value));
 
 useSiteSeo(() => ({
   path: '/guide/mcp',
@@ -107,7 +110,7 @@ provide(verifyAnnounceKey, (message: string) => {
         </li>
       </ul>
       <p class="mt-3 text-[13px] text-muted-foreground">
-        {{ copy.tryRequest.after }}
+        <GuideRichText :line="copy.tryRequest.after" />
       </p>
     </section>
 

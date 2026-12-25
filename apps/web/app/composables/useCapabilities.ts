@@ -26,6 +26,7 @@ export interface UseCapabilitiesReturn {
   totpEnrollment: ComputedRef<boolean>;
   signInToView: ComputedRef<boolean>;
   githubEvidence: ComputedRef<boolean>;
+  changeReview: ComputedRef<boolean>;
   resolved: ComputedRef<boolean>;
 }
 
@@ -56,6 +57,10 @@ export function useCapabilities(): UseCapabilitiesReturn {
   const githubEvidence = computed(
     () => data.value?.data?.githubEvidence === true,
   );
+  const changeReview = computed(
+    () => (data.value?.data as { changeReview?: unknown } | undefined)
+      ?.changeReview === true,
+  );
   const passwordRegistration = computed(
     () => data.value?.data?.passwordRegistration !== false,
   );
@@ -74,6 +79,7 @@ export function useCapabilities(): UseCapabilitiesReturn {
     totpEnrollment,
     signInToView,
     githubEvidence,
+    changeReview,
     resolved,
   };
 }

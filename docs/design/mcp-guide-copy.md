@@ -8,7 +8,9 @@ The Vietnamese and English text of the [MCP guide](mcp-guide.md), in page order.
 Vietnamese is the default. **Bold** marks a UI name set in weight 600; backticks
 mark inline code. Claude's UI names stay in English in both languages. `{url}`
 is `https://aboutme.vn/mcp`, built from the site origin. A slash separates a
-troubleshooting question from its answer.
+troubleshooting question from its answer. While change review is on,
+[review notices](ui/proposed-changes-notices.md#mcp-guide) replace some of these
+strings.
 
 ## Head
 

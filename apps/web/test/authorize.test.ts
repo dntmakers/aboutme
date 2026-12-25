@@ -8,6 +8,7 @@ import { flushPromises } from '@vue/test-utils';
 import { setResponseStatus } from 'h3';
 import AuthorizePage from '../app/pages/authorize.vue';
 import LoginPage from '../app/pages/login.vue';
+import { consentCopy } from '../app/i18n/consent';
 import { OAuthConsentFailure } from '../app/composables/useOAuthConsent';
 import { registerCapabilities } from './support/capabilities';
 import { setSiteLocale } from './support/locale';
@@ -16,6 +17,22 @@ beforeEach(() => setSiteLocale('en'));
 
 mockNuxtImport('navigateTo', () => vi.fn());
 registerCapabilities();
+
+const review = vi.hoisted(() => ({ on: false, settled: true }));
+vi.mock('../app/composables/useCapabilities', async (importOriginal) => {
+  const original = await importOriginal<
+    typeof import('../app/composables/useCapabilities')
+  >();
+  const { computed } = await import('vue');
+  return {
+    ...original,
+    useCapabilities: () => ({
+      ...original.useCapabilities(),
+      changeReview: computed(() => review.on),
+      resolved: computed(() => review.settled),
+    }),
+  };
+});
 
 const consentMocks = vi.hoisted(() => ({
   get: vi.fn(),
@@ -56,6 +73,8 @@ function routeWithRedirectURI(redirectURI: string, path = '/authorize') {
 }
 
 beforeEach(() => {
+  review.on = false;
+  review.settled = true;
   vi.mocked(navigateTo).mockClear();
   consentMocks.get.mockReset();
   consentMocks.decide.mockReset();
@@ -963,4 +982,48 @@ describe('login next preservation', () => {
       ).searchParams.get('next');
       expect(vi.mocked(navigateTo)).toHaveBeenLastCalledWith(expectedPath);
     });
+});
+
+describe('/authorize review notices', () => {
+  const scopes = async (requested: readonly string[]) => {
+    consentMocks.get.mockResolvedValue({
+      clientName: 'Resume agent', clientKind: 'dcr', clientHost: null,
+      scopes: requested,
+    });
+    const wrapper = await mountSuspended(AuthorizePage, { route: route() });
+    await flushPromises();
+    return wrapper;
+  };
+
+  it('keeps the earlier text while the flag is off', async () => {
+    const wrapper = await scopes(['resumes:write', 'projects:write']);
+    expect(wrapper.find('[data-testid="consent-review"]').exists())
+      .toBe(false);
+    expect(wrapper.get('[data-testid="consent-projects-public"]').text())
+      .toBe(consentCopy.en.projectsPublicAtOnce);
+  });
+
+  it('says what waits for review while the flag is on', async () => {
+    review.on = true;
+    const wrapper = await scopes(['resumes:write', 'projects:write']);
+    expect(wrapper.get('[data-testid="consent-review"]').text())
+      .toBe(consentCopy.en.reviewNote);
+    expect(wrapper.get('[data-testid="consent-projects-public"]').text())
+      .toBe(consentCopy.en.projectsReview);
+  });
+
+  it('adds no review note without resume writes', async () => {
+    review.on = true;
+    const wrapper = await scopes(['resumes:read']);
+    expect(wrapper.find('[data-testid="consent-review"]').exists())
+      .toBe(false);
+  });
+
+  it('holds the form until the capability has settled', async () => {
+    review.settled = false;
+    const wrapper = await scopes(['resumes:write']);
+    expect(wrapper.find('[data-testid="consent-form"]').exists())
+      .toBe(false);
+    expect(wrapper.text()).toContain(consentCopy.en.loading);
+  });
 });
