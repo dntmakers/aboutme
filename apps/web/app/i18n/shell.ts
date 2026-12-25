@@ -8,7 +8,7 @@ export type ShellCopy = {
   readonly openSource: string;
   readonly templates: string;
   readonly community: string;
-  readonly guideMcp: string;
+  readonly guide: string;
   readonly resumes: string;
   readonly projects: string;
   readonly skills: string;
@@ -35,7 +35,7 @@ export const shellCopy: Record<Locale, ShellCopy> = {
     openSource: 'Mã nguồn mở',
     templates: 'Thư viện',
     community: 'Cộng đồng',
-    guideMcp: 'Kết nối AI',
+    guide: 'Cẩm nang',
     resumes: 'CV',
     projects: 'Dự án',
     skills: 'Kỹ năng',
@@ -60,7 +60,7 @@ export const shellCopy: Record<Locale, ShellCopy> = {
     openSource: 'Open source',
     templates: 'Library',
     community: 'Community',
-    guideMcp: 'Connect AI',
+    guide: 'Guides',
     resumes: 'Resumes',
     projects: 'Projects',
     skills: 'Skills',

@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { ChevronLeft } from '@lucide/vue';
 import { computed, nextTick, provide, ref } from 'vue';
 import { guideCopy, mcpServerUrl } from '@/i18n/guide';
+import { knowledgeCopy } from '@/i18n/knowledge';
 import { pageTitle } from '@/i18n/meta';
 import GuideCanCannot from '@/components/guide/GuideCanCannot.vue';
 import GuideClaudeSteps from '@/components/guide/GuideClaudeSteps.vue';
@@ -8,6 +10,10 @@ import GuideCopyBlock from '@/components/guide/GuideCopyBlock.vue';
 import GuideRichText from '@/components/guide/GuideRichText.vue';
 import GuideTroubleshooting from '@/components/guide/GuideTroubleshooting.vue';
 import { verifyAnnounceKey } from '@/components/verify/verifyAnnounce';
+import { useLowercaseGuideAddress } from '@/knowledge/pageAddress';
+import { knowledgeIndexPath } from '../../knowledge/paths';
+
+useLowercaseGuideAddress();
 
 const { locale } = useLocale();
 const copy = computed(() => guideCopy[locale.value]);
@@ -42,6 +48,20 @@ provide(verifyAnnounceKey, (message: string) => {
     >
       {{ announcement }}
     </p>
+
+    <NuxtLink
+      class="inline-flex items-center gap-1 self-start text-sm
+        font-semibold underline-offset-4 hover:underline
+        focus-visible:underline pointer-coarse:min-h-11"
+      data-testid="guide-index-link"
+      :to="knowledgeIndexPath(locale)"
+    >
+      <ChevronLeft
+        aria-hidden="true"
+        class="size-4"
+      />
+      {{ knowledgeCopy[locale].indexLink }}
+    </NuxtLink>
 
     <header
       class="rounded-[var(--radius-panel)] bg-surface-blush px-6 py-8

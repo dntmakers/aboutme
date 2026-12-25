@@ -85,6 +85,7 @@ export default defineConfig({
         'showcase-baselines.spec.ts',
         'projects.spec.ts',
         'skill-evidence.spec.ts',
+        'knowledge.spec.ts',
       ],
   timeout: 20_000,
   updateSnapshots: 'none',

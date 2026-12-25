@@ -18,29 +18,29 @@ a 36 px circle, and its menu follows the
 
 It has the 24 px `AppLogo`, linked home, and a Library link for every visitor,
 then a Community link (“Cộng đồng”) to the [community showcase](showcase.md),
-then a link to the [MCP guide](../mcp-guide.md) (“Kết nối AI” or “Connect AI”)
-at `/guide/mcp`, public like the Library link. Below 64 rem the logo shows the
-mark alone, signed in or out. Below 64 rem the signed-out header is also
-compact, with VI and EN, so every link and both account buttons fit
-([Navigation](landing-and-library.md#navigation)). Signed-out navigation adds an
-Open source link to the GitHub repository from 72 rem, the theme toggle, a ghost
-Sign in button, and a primary create button. The create button reads Create your
-resume on the home page, the Library, template pages, the showcase, Terms,
-Privacy, and the MCP guide, and Create account elsewhere. On localized routes,
-both account buttons hide below 44 rem, where the page's own links take over.
-Signed-in navigation also shows Resumes, Settings, and an account menu. A
-Projects link (“Dự án”) follows Resumes, hides below 768 px, and is also in the
-account menu above Views ([projects workspace](projects.md#navigation)). A
-Tracks link (“Nhật ký”) follows Projects from 80 rem and is in the account menu
-between Projects and Views at every width
-([tracks workspace](tracks.md#navigation)). The account menu contains Settings,
-theme switching, and Log out. On signed-in screens below 640 px, the direct
-Library and Community links are hidden. The Settings link hides below 768 px and
-remains in the account menu. The guide link hides below 44 rem signed out and
-below 64 rem signed in, where the signed-in bar also carries Resumes, Views, and
-Settings. On localized routes, the shell adds the Vietnamese and English toggle.
-Below 640 px its visible labels shorten to VI and EN while their accessible
-names remain complete.
+then a link to the [Knowledge index](knowledge.md#navigation) (“Cẩm nang” or
+“Guides”) at `/guide` or `/guide/en`, public like the Library link. Below 64 rem
+the logo shows the mark alone, signed in or out. Below 64 rem the signed-out
+header is also compact, with VI and EN, so every link and both account buttons
+fit ([Navigation](landing-and-library.md#navigation)). Signed-out navigation
+adds an Open source link to the GitHub repository from 72 rem, the theme toggle,
+a ghost Sign in button, and a primary create button. The create button reads
+Create your resume on the home page, the Library, template pages, the showcase,
+Terms, Privacy, the Knowledge pages and the MCP guide, and Create account
+elsewhere. On localized routes, both account buttons hide below 44 rem, where
+the page's own links take over. Signed-in navigation also shows Resumes,
+Settings, and an account menu. A Projects link (“Dự án”) follows Resumes, hides
+below 768 px, and is also in the account menu above Views
+([projects workspace](projects.md#navigation)). A Tracks link (“Nhật ký”)
+follows Projects from 80 rem and is in the account menu between Projects and
+Views at every width ([tracks workspace](tracks.md#navigation)). The account
+menu contains Settings, theme switching, and Log out. On signed-in screens below
+640 px, the direct Library and Community links are hidden. The Settings link
+hides below 768 px and remains in the account menu. The guide link hides below
+44 rem signed out and below 64 rem signed in, where the signed-in bar also
+carries Resumes, Views, and Settings. On localized routes, the shell adds the
+Vietnamese and English toggle. Below 640 px its visible labels shorten to VI and
+EN while their accessible names remain complete.
 
 Public pages end with the home page's footer band: the Library, template pages,
 the showcase, the MCP guide, the legal pages, the verify page, the account

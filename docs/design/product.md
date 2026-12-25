@@ -85,8 +85,9 @@ The registry keys one row per literal top-level segment; finer paths dispatch
 inside the owning router. `packages/publicroots/public-roots.v12.json` holds the
 exact roots. `admin`, `people`, and `u` are reserved for future use with no
 handler ([ADR 0003](../adr/0003-public-namespace-and-no-operator-surface.md)).
-`guide` is reserved for the [MCP guide](mcp-guide.md) at `/guide/mcp` and any
-later page under `/guide/`. `showcase` dispatches to the Nuxt
+`guide` holds the public [Knowledge](knowledge.md) pages at `/guide`,
+`/guide/en` and one address per article and language, and the
+[MCP guide](mcp-guide.md) at `/guide/mcp`. `showcase` dispatches to the Nuxt
 [community showcase](showcase.md#route-and-navigation) page. The dotted and
 underscore-prefixed roots cannot pass the slug grammar but stay in the registry
 so dispatch and reservation parity remain exhaustive. Dynamic `/{slug}` and

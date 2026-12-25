@@ -29,6 +29,9 @@ the Projects pages (`/app/projects` and `/app/projects/{id}`), the Tracks page
 exactly. It excludes `/oauth/*`, the MCP endpoint (`/mcp`), API, and public
 resume routes. A new settings route joins only by an explicit change.
 
+The [Knowledge](knowledge.md#language) pages are content routes: the address,
+not the cookie, sets the language of the page and its chrome.
+
 Public resume chrome follows resume language: `Tải PDF` and
 `Tạo bằng aboutme.vn` for Vietnamese resumes, `Download PDF` and
 `Built with aboutme.vn` otherwise. Authentication and security emails are fixed

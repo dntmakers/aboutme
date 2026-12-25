@@ -44,6 +44,10 @@ describe('site footer routes', () => {
     '/templates/ats-plain',
     '/templates/engineer-compact',
     '/showcase',
+    '/guide',
+    '/guide/en',
+    '/guide/resume-language',
+    '/guide/en/resume-language',
     '/guide/mcp',
     '/terms',
     '/privacy',
@@ -70,7 +74,7 @@ describe('site footer routes', () => {
     '/app/import/linkedin',
     '/authorize',
     '/danny',
-    '/guide',
+    '/guide/keep-a-record',
     '/templates/a/b',
     '/templates/Bad_Id',
     '/terms-of-service',
@@ -105,6 +109,7 @@ describe('site footer placement', () => {
       ['landing-terms-link', '/terms', 'Điều khoản sử dụng'],
       ['landing-privacy-link', '/privacy', 'Chính sách quyền riêng tư'],
       ['landing-verify-link', '/verify', 'Kiểm chứng'],
+      ['landing-knowledge-link', '/guide', 'Cẩm nang'],
       ['landing-guide-link', '/guide/mcp', 'Kết nối AI'],
     ]);
     expect(footer.get('[data-testid="landing-license"]').text()).toBe(
@@ -116,7 +121,7 @@ describe('site footer placement', () => {
     const english = await mountApp('/privacy');
     const band = english.get('[data-testid="landing-footer"]');
     expect(band.findAll('a').map((link) => link.text())).toEqual([
-      'Terms of Service', 'Privacy Policy', 'Verify', 'Connect AI',
+      'Terms of Service', 'Privacy Policy', 'Verify', 'Guides', 'Connect AI',
     ]);
     expect(band.get('nav').attributes('aria-label')).toBe('aboutme.vn');
   });

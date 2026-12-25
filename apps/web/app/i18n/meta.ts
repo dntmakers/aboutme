@@ -1,3 +1,4 @@
+import { knowledgePaths } from '../knowledge/paths';
 import type { Locale } from './locale';
 import type { WorkspaceCopy } from './workspace';
 
@@ -14,6 +15,7 @@ const indexablePaths: ReadonlySet<string> = new Set([
   '/terms',
   '/verify',
   '/guide/mcp',
+  ...knowledgePaths,
 ]);
 
 const GALLERY_PATH = /^\/templates(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)?$/u;

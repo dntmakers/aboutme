@@ -34,21 +34,23 @@ follow the [Vietnam production design](vietnam-production.md#deploy) and the
 [production runbook](../runbooks/production.md#deploy). The
 [host logging contract](vietnam-production.md#logs-metrics-and-alarms) applies.
 
-`/guide` itself has no page and returns the normal not-found page. A later guide
-takes another path under `/guide/` without a registry change.
+`/guide` is the [Knowledge](knowledge.md) index, which shows this page as a
+card. The page links back to the index above its header block.
 
 ## Navigation
 
-- **Header.** A link labeled “Kết nối AI” or “Connect AI” sits directly after
-  Library in the shell navigation, with `aria-current="page"` on `/guide/mcp`.
-  Signed out, it shows from 44 rem, the width where the account buttons appear.
-  Signed in, it shows from 64 rem, because the signed-in bar also carries
-  Resumes, Views, and Settings. Below those widths it is hidden; phones reach
-  the page from the landing page. The header must not overflow at 704, 768, or
-  1024 px in either language, signed in or out.
+- **Header.** The page sits under the “Cẩm nang” / “Guides” link to the
+  Knowledge index ([navigation](ui/knowledge.md#navigation)), which carries
+  `aria-current="page"` on `/guide/mcp`. Signed out, it shows from 44 rem, the
+  width where the account buttons appear. Signed in, it shows from 64 rem,
+  because the signed-in bar also carries Resumes, Views, and Settings. Below
+  those widths it is hidden; phones reach the page from the landing page. The
+  header must not overflow at 704, 768, or 1024 px in either language, signed in
+  or out.
 - **Marketing CTA.** `/guide/mcp` joins the routes whose header button reads
   Create your resume.
-- **Landing footer.** A link with the same label follows Verify.
+- **Landing footer.** A “Kết nối AI” / “Connect AI” link follows the “Cẩm nang”
+  / “Guides” link after Verify.
 - **Landing card.** The “Dùng trợ lý AI của bạn” / “Bring your own AI” card ends
   with a text link, “Xem cách kết nối” / “See how to connect”, to the page.
 - **Settings.** The Connected agents section links the page from its empty state
