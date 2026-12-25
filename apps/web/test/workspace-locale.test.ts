@@ -45,6 +45,7 @@ describe('workspace locale', () => {
     '/app/views/resume-1',
     '/app/projects',
     '/app/projects/project-1',
+    '/app/skills',
     '/authorize',
     '/app/import/linkedin',
   ])('localizes %s', (path) => {

@@ -32,7 +32,7 @@ type updateResumeMetadataInput struct {
 }
 
 func registerLifecycleTools(server *mcp.Server, runtime *toolRuntime) {
-	mcp.AddTool(server, &mcp.Tool{Name: "create_resume", Description: "Create a private resume draft."},
+	mcp.AddTool(server, presented(&mcp.Tool{Name: "create_resume", Description: "Create a private resume draft."}),
 		func(ctx context.Context, _ *mcp.CallToolRequest, input createResumeInput) (*mcp.CallToolResult, mutationOutput, error) {
 			payload, err := json.Marshal(struct {
 				Title    *string        `json:"title,omitempty"`
@@ -52,7 +52,7 @@ func registerLifecycleTools(server *mcp.Server, runtime *toolRuntime) {
 			return nil, output, err
 		})
 
-	mcp.AddTool(server, &mcp.Tool{Name: "delete_resume", Description: "Delete a private or published resume using its current revision."},
+	mcp.AddTool(server, presented(&mcp.Tool{Name: "delete_resume", Description: "Delete a private or published resume using its current revision."}),
 		func(ctx context.Context, _ *mcp.CallToolRequest, input resumeMutationInput) (*mcp.CallToolResult, deleteResumeOutput, error) {
 			_, err := runtime.execute(ctx, oauthsrv.ScopeResumesWrite, resumeapi.AgentCall{
 				Operation: resumeapi.AgentDeleteResume, IdempotencyKey: input.IdempotencyKey,
@@ -64,7 +64,7 @@ func registerLifecycleTools(server *mcp.Server, runtime *toolRuntime) {
 			return nil, deleteResumeOutput{Revision: input.Revision, ID: input.ResumeID, Deleted: true}, nil
 		})
 
-	mcp.AddTool(server, &mcp.Tool{Name: "update_resume_metadata", Description: "Update resume title or language using revision compare-and-swap."},
+	mcp.AddTool(server, presented(&mcp.Tool{Name: "update_resume_metadata", Description: "Update resume title or language using revision compare-and-swap."}),
 		func(ctx context.Context, _ *mcp.CallToolRequest, input updateResumeMetadataInput) (*mcp.CallToolResult, mutationOutput, error) {
 			payload, err := json.Marshal(struct {
 				Title *string `json:"title,omitempty"`

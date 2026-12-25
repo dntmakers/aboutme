@@ -36,9 +36,12 @@ const EXPECTED_TOOLS = [
   'delete_photo',
   'delete_project',
   'delete_resume',
+  'get_guide',
   'get_photo',
   'get_project',
   'get_resume',
+  'get_resume_for_comparison',
+  'get_skill_evidence',
   'link_project',
   'list_projects',
   'list_resumes',
@@ -492,7 +495,7 @@ test('proves MCP agent access over trusted HTTPS', async ({
       .filter((name): name is string => typeof name === 'string')
       .sort();
     expect(names).toEqual([...EXPECTED_TOOLS]);
-    expect(tools).toHaveLength(22);
+    expect(tools).toHaveLength(24);
 
     stage('create-resume');
     const created = mutation(

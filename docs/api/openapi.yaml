@@ -132,6 +132,17 @@ tags:
       project revision for an existing project, and `Idempotency-Key` on
       every write. A resume links a project through `projectId` on a project
       entry; each project lists the ids of the caller's resumes that link it.
+  - name: skillEvidence
+    description: >-
+      The owner's private skill evidence view, using cookie sessions only: no
+      bearer token reaches it, and the MCP tool `get_skill_evidence` calls the
+      same handler in process. It is computed on each read from the caller's
+      saved resumes, project library and confirmed GitHub evidence, and
+      nothing is stored. A skill matches a project only when the normalized
+      skill name equals a normalized technology of that project; no model and
+      no text search is involved. The view carries no score, level or
+      ranking, and no public response carries any part of it. See
+      `docs/design/skill-evidence.md`.
   - name: media
     description: >-
       Resume photos. Objects are private and served only through Go after an
@@ -2945,6 +2956,81 @@ paths:
           $ref: "#/components/responses/ProjectEvidenceUpstream"
         "503":
           $ref: "#/components/responses/ProjectPublicStateBusy"
+  /skill-evidence:
+    get:
+      operationId: getSkillEvidence
+      tags: [skillEvidence]
+      summary: Read the caller's skill evidence view
+      description: >-
+        Lists each skill the caller's resumes show in a skill section and,
+        for each, the library projects whose technologies name it. `resumeId`
+        limits the view to one owned resume; a missing and a foreign id
+        answer the same `resume_not_found`. Any other query parameter, a
+        repeated one or a body answers `request_invalid`. One read-only
+        transaction reads the resumes, the library and its evidence, so the
+        view is consistent. Hidden entries, `level` and `infoHtml` are never
+        read. Reads share the resume read limiter. `HEAD` answers with the
+        same headers and no body. Every response uses Cache-Control
+        no-store, no-transform and carries no ETag.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/SkillEvidenceResumeID"
+      responses:
+        "200":
+          description: >-
+            The view, with every list in the order of its stored source.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SkillEvidenceResponse"
+              example:
+                data:
+                  aliasVersion: 1
+                  evidenceAvailable: true
+                  truncated: false
+                  projectCount: 4
+                  resumes:
+                    - id: 018f5b6a-9a3e-7c21-8b1e-000000000010
+                      title: Backend 2026
+                      lng: en
+                  projects:
+                    - id: 018f5b6a-9a3e-7c21-8b1e-000000000020
+                      name: Payments API
+                      confirmedEvidence: 2
+                      resumeIds:
+                        - 018f5b6a-9a3e-7c21-8b1e-000000000010
+                  skills:
+                    - key: postgresql
+                      name: PostgreSQL
+                      evidence: github
+                      listings:
+                        - resumeId: 018f5b6a-9a3e-7c21-8b1e-000000000010
+                          entryId: 018f5b6a-9a3e-7c21-8b1e-000000000030
+                          name: PostgreSQL
+                      matches:
+                        - projectId: 018f5b6a-9a3e-7c21-8b1e-000000000020
+                          technology: Postgres 16
+                    - key: kafka
+                      name: Kafka
+                      evidence: none
+                      listings:
+                        - resumeId: 018f5b6a-9a3e-7c21-8b1e-000000000010
+                          entryId: 018f5b6a-9a3e-7c21-8b1e-000000000031
+                          name: Kafka
+                      matches: []
+        "400":
+          $ref: "#/components/responses/SkillEvidenceBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "404":
+          $ref: "#/components/responses/ResumeNotFound"
+        "405":
+          $ref: "#/components/responses/SkillEvidenceMethodNotAllowed"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
   /resumes:
     get:
       operationId: listResumes
@@ -6448,6 +6534,34 @@ components:
             error:
               code: body_too_large
               message: request body exceeds the 16384 byte limit
+    SkillEvidenceBadRequest:
+      description: >-
+        `request_invalid`: `resumeId` is not a UUID or appears twice, another
+        query parameter is present, or the request carries a body.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: request_invalid
+              message: request is invalid
+    SkillEvidenceMethodNotAllowed:
+      description: "`method_not_allowed`: the route accepts only GET and HEAD."
+      headers:
+        Allow:
+          description: Methods this path serves.
+          schema:
+            type: string
+            const: GET, HEAD
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: method_not_allowed
+              message: method not allowed on this route
     ResumeRead:
       description: One owned resume, projected to the requested wire version.
       headers:
@@ -10306,6 +10420,175 @@ components:
                   $ref: "#/components/schemas/Revision"
                 project:
                   $ref: "#/components/schemas/Project"
+    SkillEvidenceState:
+      type: string
+      enum: [github, project, none]
+      description: >-
+        `github`: a matching library project holds at least one confirmed
+        GitHub evidence item. `project`: a library project matches and none
+        of the matching projects holds a confirmed item. `none`: no library
+        project matches. A state records what the owner wrote down; it is
+        not a level, a score or a confirmation of the skill.
+    SkillEvidenceResume:
+      type: object
+      additionalProperties: false
+      required: [id, title, lng]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          maxLength: 160
+          description: Owner-visible title. Not public.
+        lng:
+          type: string
+          maxLength: 35
+          description: Canonical BCP 47 tag of the resume, or `und`.
+    SkillEvidenceProject:
+      type: object
+      additionalProperties: false
+      required: [id, name, confirmedEvidence, resumeIds]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Library project id. Never public.
+        name:
+          type: string
+          maxLength: 120
+          description: The project's name in its default language.
+        confirmedEvidence:
+          type: integer
+          minimum: 0
+          maximum: 10
+          description: >-
+            Evidence items of this project that carry the confirmed mark now.
+            Always 0 while GitHub evidence is off.
+        resumeIds:
+          type: array
+          maxItems: 3
+          description: The resumes of this response that link the project.
+          items:
+            type: string
+            format: uuid
+    SkillEvidenceListing:
+      type: object
+      additionalProperties: false
+      required: [resumeId, entryId, name]
+      properties:
+        resumeId:
+          type: string
+          format: uuid
+        entryId:
+          type: string
+          format: uuid
+          description: The first visible skill entry of that resume that lists the skill.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+          description: The skill as that entry spells it.
+    SkillEvidenceMatch:
+      type: object
+      additionalProperties: false
+      required: [projectId, technology]
+      properties:
+        projectId:
+          type: string
+          format: uuid
+          description: An id present in `projects`.
+        technology:
+          type: string
+          minLength: 1
+          maxLength: 40
+          description: The project's first technology item that matched, as stored.
+    SkillEvidenceSkill:
+      type: object
+      additionalProperties: false
+      required: [key, name, evidence, listings, matches]
+      properties:
+        key:
+          type: string
+          minLength: 1
+          maxLength: 120
+          description: >-
+            The normalized skill name: lower case, alias applied, a trailing
+            version removed. Unique within the response.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+          description: The spelling of the skill's first listing.
+        evidence:
+          $ref: "#/components/schemas/SkillEvidenceState"
+        listings:
+          type: array
+          minItems: 1
+          maxItems: 3
+          description: One per resume that lists the skill, in resume order.
+          items:
+            $ref: "#/components/schemas/SkillEvidenceListing"
+        matches:
+          type: array
+          maxItems: 30
+          description: One per matching project, in library order. Empty for `none`.
+          items:
+            $ref: "#/components/schemas/SkillEvidenceMatch"
+    SkillEvidence:
+      type: object
+      additionalProperties: false
+      required:
+        - aliasVersion
+        - evidenceAvailable
+        - truncated
+        - projectCount
+        - resumes
+        - projects
+        - skills
+      properties:
+        aliasVersion:
+          type: integer
+          minimum: 1
+          description: Version of the committed alias file used for matching.
+        evidenceAvailable:
+          type: boolean
+          description: >-
+            Whether GitHub evidence is on. While false no evidence is read
+            and no skill has the state `github`.
+        truncated:
+          type: boolean
+          description: True when the resumes list more than 100 distinct skills.
+        projectCount:
+          type: integer
+          minimum: 0
+          maximum: 30
+          description: Size of the caller's project library.
+        resumes:
+          type: array
+          maxItems: 3
+          description: The resumes read, in creation order, with or without skills.
+          items:
+            $ref: "#/components/schemas/SkillEvidenceResume"
+        projects:
+          type: array
+          maxItems: 30
+          description: Each project that matches a returned skill, once, in library order.
+          items:
+            $ref: "#/components/schemas/SkillEvidenceProject"
+        skills:
+          type: array
+          maxItems: 100
+          description: Distinct listed skills in reading order.
+          items:
+            $ref: "#/components/schemas/SkillEvidenceSkill"
+    SkillEvidenceResponse:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          $ref: "#/components/schemas/SkillEvidence"
     ResumeCheckpointActor:
       oneOf:
         - type: object
@@ -12045,6 +12328,17 @@ components:
         type: string
         format: uuid
       example: 018f5b6a-9a3e-7c21-8b1e-000000000011
+    SkillEvidenceResumeID:
+      name: resumeId
+      in: query
+      required: false
+      description: >-
+        Limit the view to this owned resume. May appear once. A resume owned
+        by another account answers exactly like a missing one.
+      schema:
+        type: string
+        format: uuid
+      example: 018f5b6a-9a3e-7c21-8b1e-000000000010
     ResumeID:
       name: id
       in: path

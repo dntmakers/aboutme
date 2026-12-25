@@ -23,6 +23,7 @@ type ServerDependencies struct {
 	Bearer              *Bearer
 	Resumes             AgentExecutor
 	Projects            ProjectExecutor
+	SkillEvidence       SkillEvidenceExecutor
 	Rates               *RatePolicies
 	MaxRequestBodyBytes int64
 }
@@ -35,22 +36,26 @@ type requestAuthority struct {
 type requestAuthorityKey struct{}
 
 func NewServer(dependencies ServerDependencies) (http.Handler, error) {
-	if dependencies.Bearer == nil || isNil(dependencies.Resumes) || isNil(dependencies.Projects) || dependencies.Rates == nil ||
-		dependencies.MaxRequestBodyBytes <= 0 {
+	if dependencies.Bearer == nil || isNil(dependencies.Resumes) || isNil(dependencies.Projects) ||
+		isNil(dependencies.SkillEvidence) || dependencies.Rates == nil || dependencies.MaxRequestBodyBytes <= 0 {
 		return nil, errors.New("mcp server: invalid dependencies")
 	}
 	server := mcp.NewServer(serverImplementation(dependencies.Bearer.publicOrigin), &mcp.ServerOptions{
 		Instructions: serverInstructions,
 		// The MCP Go SDK defaults tools.listChanged to true; a subscriptions/listen on it holds the POST until the client leaves.
-		Capabilities: &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{}},
+		Capabilities: &mcp.ServerCapabilities{Prompts: &mcp.PromptCapabilities{}, Tools: &mcp.ToolCapabilities{}},
 	})
-	runtime := &toolRuntime{resumes: dependencies.Resumes, projects: dependencies.Projects}
+	runtime := &toolRuntime{resumes: dependencies.Resumes, projects: dependencies.Projects, skillEvidence: dependencies.SkillEvidence}
 	registerReadTools(server, runtime)
 	registerLifecycleTools(server, runtime)
 	registerContentTools(server, runtime)
 	registerPhotoTools(server, runtime)
 	registerProjectTools(server, runtime)
-	server.AddReceivingMiddleware(closeToolErrors)
+	registerGuideTool(server, runtime)
+	registerComparisonTool(server, runtime)
+	registerSkillEvidenceTool(server, runtime)
+	registerPrompts(server)
+	server.AddReceivingMiddleware(closeToolErrors, closePromptErrors)
 
 	streamable := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, &mcp.StreamableHTTPOptions{
 		Stateless:           true,
@@ -90,11 +95,15 @@ func NewServer(dependencies ServerDependencies) (http.Handler, error) {
 					writeMCPError(w, errInvalidRequest)
 					return
 				}
-				if jsonRPCMethod(body) == "tools/call" {
+				method := jsonRPCMethod(body)
+				if method == "tools/call" || method == methodGetPrompt {
 					if allowed, retry := dependencies.Rates.AdmitTool(principal); !allowed {
 						dependencies.Rates.writeToolRateError(w, retry)
 						return
 					}
+				}
+				if method == methodGetPrompt {
+					body = canonicalPromptRequest(body)
 				}
 				r.Body = io.NopCloser(bytes.NewReader(body))
 				r.ContentLength = int64(len(body))
@@ -120,13 +129,15 @@ func serverImplementation(publicOrigin string) *mcp.Implementation {
 }
 
 func jsonRPCMethod(body []byte) string {
-	var envelope struct {
-		Method string `json:"method"`
-	}
+	var envelope map[string]json.RawMessage
 	if err := json.Unmarshal(body, &envelope); err != nil {
 		return ""
 	}
-	return envelope.Method
+	var method string
+	if err := json.Unmarshal(envelope["method"], &method); err != nil {
+		return ""
+	}
+	return method
 }
 
 func closeToolErrors(next mcp.MethodHandler) mcp.MethodHandler {

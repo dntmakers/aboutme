@@ -122,7 +122,7 @@ func mustTestMCPRates(t *testing.T) *RatePolicies {
 func TestServer_InitializeResultCarriesBrandedServerInfo(t *testing.T) {
 	h := newBearerHarness(t, "resumes:read")
 	raw, _ := h.createToken(t, oauthsrv.TokenKindAccess)
-	handler, err := NewServer(ServerDependencies{Bearer: h.bearer, Resumes: &recordingAgentExecutor{}, Projects: &recordingProjectExecutor{}, Rates: mustTestMCPRates(t), MaxRequestBodyBytes: maxMCPRequestBytes})
+	handler, err := NewServer(ServerDependencies{Bearer: h.bearer, Resumes: &recordingAgentExecutor{}, Projects: &recordingProjectExecutor{}, SkillEvidence: &recordingSkillEvidence{}, Rates: mustTestMCPRates(t), MaxRequestBodyBytes: maxMCPRequestBytes})
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
 	}
@@ -156,7 +156,7 @@ func TestServer_GoSDKListsEveryResumeAndProjectToolAndCallsRead(t *testing.T) {
 			Body: []byte(`{"data":[{"id":"01890f47-7e8a-7b2a-8d70-9a1f2c3d4e5f","revision":"1"}]}`),
 		},
 	}}
-	handler, err := NewServer(ServerDependencies{Bearer: h.bearer, Resumes: executor, Projects: &recordingProjectExecutor{}, Rates: mustTestMCPRates(t), MaxRequestBodyBytes: maxMCPRequestBytes})
+	handler, err := NewServer(ServerDependencies{Bearer: h.bearer, Resumes: executor, Projects: &recordingProjectExecutor{}, SkillEvidence: &recordingSkillEvidence{}, Rates: mustTestMCPRates(t), MaxRequestBodyBytes: maxMCPRequestBytes})
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
 	}
@@ -178,7 +178,8 @@ func TestServer_GoSDKListsEveryResumeAndProjectToolAndCallsRead(t *testing.T) {
 	sort.Strings(names)
 	want := []string{
 		"create_project", "create_resume", "delete_entry", "delete_photo", "delete_project", "delete_resume",
-		"get_photo", "get_project", "get_resume", "link_project", "list_projects", "list_resumes",
+		"get_guide", "get_photo", "get_project", "get_resume", "get_resume_for_comparison", "get_skill_evidence",
+		"link_project", "list_projects", "list_resumes",
 		"refresh_project_entry", "update_customization", "update_personal_details", "update_photo_crop",
 		"update_project", "update_resume_metadata", "update_section", "update_structure",
 		"upload_photo", "upsert_entry",
@@ -200,7 +201,7 @@ func TestServer_GoSDKListsEveryResumeAndProjectToolAndCallsRead(t *testing.T) {
 func TestServer_MutatingToolSchemasRequireIdempotencyKey(t *testing.T) {
 	h := newBearerHarness(t, "resumes:read resumes:write")
 	raw, _ := h.createToken(t, oauthsrv.TokenKindAccess)
-	handler, err := NewServer(ServerDependencies{Bearer: h.bearer, Resumes: &recordingAgentExecutor{}, Projects: &recordingProjectExecutor{}, Rates: mustTestMCPRates(t), MaxRequestBodyBytes: maxMCPRequestBytes})
+	handler, err := NewServer(ServerDependencies{Bearer: h.bearer, Resumes: &recordingAgentExecutor{}, Projects: &recordingProjectExecutor{}, SkillEvidence: &recordingSkillEvidence{}, Rates: mustTestMCPRates(t), MaxRequestBodyBytes: maxMCPRequestBytes})
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
 	}
@@ -222,6 +223,7 @@ func TestServer_MutatingToolSchemasRequireIdempotencyKey(t *testing.T) {
 	reads := map[string]bool{
 		"list_resumes": true, "get_resume": true, "get_photo": true,
 		"list_projects": true, "get_project": true,
+		"get_guide": true, "get_resume_for_comparison": true, "get_skill_evidence": true,
 	}
 	for _, tool := range listed.Tools {
 		var schema struct {
@@ -268,7 +270,7 @@ func TestServer_MutatingToolsForwardIdempotencyKey(t *testing.T) {
 		responses[op] = canonical
 	}
 	executor := &recordingAgentExecutor{responses: responses}
-	handler, err := NewServer(ServerDependencies{Bearer: h.bearer, Resumes: executor, Projects: &recordingProjectExecutor{}, Rates: mustTestMCPRates(t), MaxRequestBodyBytes: maxMCPRequestBytes})
+	handler, err := NewServer(ServerDependencies{Bearer: h.bearer, Resumes: executor, Projects: &recordingProjectExecutor{}, SkillEvidence: &recordingSkillEvidence{}, Rates: mustTestMCPRates(t), MaxRequestBodyBytes: maxMCPRequestBytes})
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
 	}
@@ -336,7 +338,7 @@ func TestServer_DeleteToolsUseRetainedMutationResponseWithoutRead(t *testing.T) 
 		resumeapi.AgentDeletePhoto: canonical,
 		resumeapi.AgentGetResume:   canonical,
 	}}
-	handler, err := NewServer(ServerDependencies{Bearer: h.bearer, Resumes: executor, Projects: &recordingProjectExecutor{}, Rates: mustTestMCPRates(t), MaxRequestBodyBytes: maxMCPRequestBytes})
+	handler, err := NewServer(ServerDependencies{Bearer: h.bearer, Resumes: executor, Projects: &recordingProjectExecutor{}, SkillEvidence: &recordingSkillEvidence{}, Rates: mustTestMCPRates(t), MaxRequestBodyBytes: maxMCPRequestBytes})
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
 	}
@@ -378,7 +380,7 @@ func TestServer_WriteScopeDeniedBeforeResumeStateAndCookieCannotAuthenticate(t *
 	h := newBearerHarness(t, "resumes:read")
 	raw, _ := h.createToken(t, oauthsrv.TokenKindAccess)
 	executor := &recordingAgentExecutor{}
-	handler, err := NewServer(ServerDependencies{Bearer: h.bearer, Resumes: executor, Projects: &recordingProjectExecutor{}, Rates: mustTestMCPRates(t), MaxRequestBodyBytes: maxMCPRequestBytes})
+	handler, err := NewServer(ServerDependencies{Bearer: h.bearer, Resumes: executor, Projects: &recordingProjectExecutor{}, SkillEvidence: &recordingSkillEvidence{}, Rates: mustTestMCPRates(t), MaxRequestBodyBytes: maxMCPRequestBytes})
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
 	}
@@ -456,7 +458,7 @@ func TestServer_CreateUpsertGetChainsRevisionAndClosesStaleConflict(t *testing.T
 			Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Clock: h.clock.Now,
 			Coordinator: coordinator, RecoveryPool: h.pool,
 		})
-	handler, err := NewServer(ServerDependencies{Bearer: h.bearer, Resumes: resumes, Projects: &recordingProjectExecutor{}, Rates: mustTestMCPRates(t), MaxRequestBodyBytes: maxMCPRequestBytes})
+	handler, err := NewServer(ServerDependencies{Bearer: h.bearer, Resumes: resumes, Projects: &recordingProjectExecutor{}, SkillEvidence: &recordingSkillEvidence{}, Rates: mustTestMCPRates(t), MaxRequestBodyBytes: maxMCPRequestBytes})
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
 	}
@@ -496,6 +498,12 @@ func TestServer_CreateUpsertGetChainsRevisionAndClosesStaleConflict(t *testing.T
 	})
 	if err != nil || !crossUser.IsError || toolErrorText(crossUser) != "not_found" {
 		t.Fatalf("cross-user get = %#v, error = %v", crossUser, err)
+	}
+	crossComparison, err := session.CallTool(context.Background(), &mcp.CallToolParams{
+		Name: "get_resume_for_comparison", Arguments: map[string]any{"resume_id": otherResume.ID.String()},
+	})
+	if err != nil || !crossComparison.IsError || toolErrorText(crossComparison) != "not_found" {
+		t.Fatalf("cross-user comparison = %#v, error = %v", crossComparison, err)
 	}
 	invalidID, err := session.CallTool(context.Background(), &mcp.CallToolParams{
 		Name: "get_resume", Arguments: map[string]any{"resume_id": "not-a-uuid"},
@@ -785,7 +793,7 @@ func decodeStructuredState(t *testing.T, result *mcp.CallToolResult) map[string]
 func TestServer_RejectsBatchAndEnforcesFourMiBBoundary(t *testing.T) {
 	h := newBearerHarness(t, "resumes:read")
 	raw, _ := h.createToken(t, oauthsrv.TokenKindAccess)
-	handler, err := NewServer(ServerDependencies{Bearer: h.bearer, Resumes: &recordingAgentExecutor{}, Projects: &recordingProjectExecutor{}, Rates: mustTestMCPRates(t), MaxRequestBodyBytes: maxMCPRequestBytes})
+	handler, err := NewServer(ServerDependencies{Bearer: h.bearer, Resumes: &recordingAgentExecutor{}, Projects: &recordingProjectExecutor{}, SkillEvidence: &recordingSkillEvidence{}, Rates: mustTestMCPRates(t), MaxRequestBodyBytes: maxMCPRequestBytes})
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
 	}
@@ -839,7 +847,7 @@ func TestServer_JSONOnlyAcceptAndUnknownToolAreRejectedWithoutExecution(t *testi
 	h := newBearerHarness(t, "resumes:read resumes:write")
 	raw, _ := h.createToken(t, oauthsrv.TokenKindAccess)
 	executor := &recordingAgentExecutor{}
-	handler, err := NewServer(ServerDependencies{Bearer: h.bearer, Resumes: executor, Projects: &recordingProjectExecutor{}, Rates: mustTestMCPRates(t), MaxRequestBodyBytes: maxMCPRequestBytes})
+	handler, err := NewServer(ServerDependencies{Bearer: h.bearer, Resumes: executor, Projects: &recordingProjectExecutor{}, SkillEvidence: &recordingSkillEvidence{}, Rates: mustTestMCPRates(t), MaxRequestBodyBytes: maxMCPRequestBytes})
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
 	}
@@ -882,7 +890,7 @@ func TestServer_UploadPhotoRejectsDecodedBytesOverExistingCeiling(t *testing.T) 
 	h := newBearerHarness(t, "resumes:write")
 	raw, _ := h.createToken(t, oauthsrv.TokenKindAccess)
 	executor := &recordingAgentExecutor{}
-	handler, err := NewServer(ServerDependencies{Bearer: h.bearer, Resumes: executor, Projects: &recordingProjectExecutor{}, Rates: mustTestMCPRates(t), MaxRequestBodyBytes: maxMCPRequestBytes})
+	handler, err := NewServer(ServerDependencies{Bearer: h.bearer, Resumes: executor, Projects: &recordingProjectExecutor{}, SkillEvidence: &recordingSkillEvidence{}, Rates: mustTestMCPRates(t), MaxRequestBodyBytes: maxMCPRequestBytes})
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
 	}
@@ -907,7 +915,7 @@ func TestServer_UploadPhotoRejectsDecodedBytesOverExistingCeiling(t *testing.T) 
 func TestServer_SchemaFailuresUseClosedValidationError(t *testing.T) {
 	h := newBearerHarness(t, "resumes:read")
 	raw, _ := h.createToken(t, oauthsrv.TokenKindAccess)
-	handler, err := NewServer(ServerDependencies{Bearer: h.bearer, Resumes: &recordingAgentExecutor{}, Projects: &recordingProjectExecutor{}, Rates: mustTestMCPRates(t), MaxRequestBodyBytes: maxMCPRequestBytes})
+	handler, err := NewServer(ServerDependencies{Bearer: h.bearer, Resumes: &recordingAgentExecutor{}, Projects: &recordingProjectExecutor{}, SkillEvidence: &recordingSkillEvidence{}, Rates: mustTestMCPRates(t), MaxRequestBodyBytes: maxMCPRequestBytes})
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
 	}
@@ -936,7 +944,7 @@ func TestServer_ToolCallRateLimitReturnsClosedHTTPError(t *testing.T) {
 		t.Fatalf("NewRatePolicies: %v", err)
 	}
 	handler, err := NewServer(ServerDependencies{
-		Bearer: h.bearer, Resumes: &recordingAgentExecutor{}, Projects: &recordingProjectExecutor{}, Rates: rates,
+		Bearer: h.bearer, Resumes: &recordingAgentExecutor{}, Projects: &recordingProjectExecutor{}, SkillEvidence: &recordingSkillEvidence{}, Rates: rates,
 		MaxRequestBodyBytes: maxMCPRequestBytes,
 	})
 	if err != nil {
@@ -964,7 +972,7 @@ func TestServer_ToolCallRateLimitReturnsClosedHTTPError(t *testing.T) {
 func TestServer_UpdateSectionDescribesDrawableIconKeys(t *testing.T) {
 	h := newBearerHarness(t, "resumes:read resumes:write")
 	raw, _ := h.createToken(t, oauthsrv.TokenKindAccess)
-	handler, err := NewServer(ServerDependencies{Bearer: h.bearer, Resumes: &recordingAgentExecutor{}, Projects: &recordingProjectExecutor{}, Rates: mustTestMCPRates(t), MaxRequestBodyBytes: maxMCPRequestBytes})
+	handler, err := NewServer(ServerDependencies{Bearer: h.bearer, Resumes: &recordingAgentExecutor{}, Projects: &recordingProjectExecutor{}, SkillEvidence: &recordingSkillEvidence{}, Rates: mustTestMCPRates(t), MaxRequestBodyBytes: maxMCPRequestBytes})
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
 	}
@@ -1010,7 +1018,7 @@ func TestServer_UpdateSectionDescribesDrawableIconKeys(t *testing.T) {
 func TestServer_AcceptsPublicHostOnLoopbackListener(t *testing.T) {
 	h := newBearerHarness(t, "resumes:read resumes:write")
 	raw, _ := h.createToken(t, oauthsrv.TokenKindAccess)
-	handler, err := NewServer(ServerDependencies{Bearer: h.bearer, Resumes: &recordingAgentExecutor{}, Projects: &recordingProjectExecutor{}, Rates: mustTestMCPRates(t), MaxRequestBodyBytes: maxMCPRequestBytes})
+	handler, err := NewServer(ServerDependencies{Bearer: h.bearer, Resumes: &recordingAgentExecutor{}, Projects: &recordingProjectExecutor{}, SkillEvidence: &recordingSkillEvidence{}, Rates: mustTestMCPRates(t), MaxRequestBodyBytes: maxMCPRequestBytes})
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
 	}

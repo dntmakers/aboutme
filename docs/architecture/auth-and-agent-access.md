@@ -25,6 +25,10 @@ surface includes:
 - current-user lookup, logout, session listing, per-session revoke, and
   logout-everywhere;
 - owner-only resume list, create, read, metadata update, and delete;
+- an owner-only, session-cookie
+  [skill evidence view](../design/skill-evidence.md) computed on each read from
+  the saved resumes, the project library, and confirmed GitHub evidence, with
+  nothing stored;
 - owner-only personal-details, entry, section, structure, and customization
   mutations;
 - owner-only photo upload, read, crop, and delete over private media;

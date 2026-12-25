@@ -81,6 +81,7 @@ behavior that contract changes must keep.
 | `POST /resumes/{id}/publish`                                                                               | Slug, publish controls, showcase opt-in, title, and favicon       |
 | `GET /resumes/{id}/pdf`                                                                                    | Owner PDF                                                         |
 | `GET/POST /projects`, `GET/PUT/DELETE /projects/{id}`                                                      | Private project library; delete unlinks every linking resume      |
+| `GET /skill-evidence`                                                                                      | Private view of listed skills and the projects that use them      |
 | `GET /events`, `GET /live/{slug}`                                                                          | Authenticated and public SSE invalidation streams                 |
 | `GET /public/resumes/{slug}`, `GET /public/resumes/{slug}/photo`                                           | Live-gated public document and photo                              |
 | `GET /public/resumes/{slug}/pdf`                                                                           | Live and download-gated public PDF                                |

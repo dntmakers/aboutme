@@ -23,11 +23,11 @@ Localized routes are the homepage, authentication and recovery pages, legal
 pages, template gallery, the verify page (`/verify`), the MCP guide
 (`/guide/mcp`), the resume workspace (`/app/resumes`, `/app/new`, and the editor
 below `/app/resumes/`), the Views pages (`/app/views` and `/app/views/{id}`),
-the Projects pages (`/app/projects` and `/app/projects/{id}`),
-`/app/settings/sessions`, and `/authorize`. Route classification in
-`useRouteLocale()` names these paths exactly. It excludes `/oauth/*`, the MCP
-endpoint (`/mcp`), API, and public resume routes. A new settings route joins
-only by an explicit change.
+the Projects pages (`/app/projects` and `/app/projects/{id}`), the Skills page
+(`/app/skills`), `/app/settings/sessions`, and `/authorize`. Route
+classification in `useRouteLocale()` names these paths exactly. It excludes
+`/oauth/*`, the MCP endpoint (`/mcp`), API, and public resume routes. A new
+settings route joins only by an explicit change.
 
 Public resume chrome follows resume language: `Tải PDF` and
 `Tạo bằng aboutme.vn` for Vietnamese resumes, `Download PDF` and
@@ -65,8 +65,8 @@ agents, and GitHub evidence. On `/authorize` it covers the request explanation,
 permission labels, errors, and actions.
 
 The application shell shows the language control on the list, creation, Views,
-settings, and consent routes; the editor shows it in its own top bar. The
-control stays reachable and named at phone and desktop widths. Settings
+Skills, settings, and consent routes; the editor shows it in its own top bar.
+The control stays reachable and named at phone and desktop widths. Settings
 confirmation dialogs (unlink, agent revoke, and account deletion) carry a second
 `LocaleToggle` in the dialog header so it stays inside the focus trap; it does
 not close or recreate the dialog. Pointer activation keeps the prior input focus

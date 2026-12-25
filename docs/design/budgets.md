@@ -41,6 +41,22 @@ the [scaling contract](scaling/README.md) and
 | Project reads and writes              | Count against resume reads and writes per account and IP            | Resume route limiters, same instances                |
 | Project slug claims                   | Count against slug claim attempts per account                       | Slug route limiter, same instance                    |
 
+## Skill evidence
+
+| Budget                      | Limit                                                                    | Where enforced                              |
+| --------------------------- | ------------------------------------------------------------------------ | ------------------------------------------- |
+| Skill evidence reads        | Count against resume reads per account and IP                            | Resume route limiter, same instance         |
+| `get_skill_evidence` calls  | Count against `/mcp` tool calls per token and per user                   | OAuth and MCP rate policies                 |
+| Distinct skills in one view | ≤ 100; a later one sets `truncated`                                      | `internal/skillevidence`                    |
+| Skill term                  | Shown form and key ≤ 120 characters each; a longer term is dropped       | `internal/skillevidence`                    |
+| Skill evidence response     | ≤ 2,097,152 bytes, which the caps above guarantee; never cut             | Worst-case test in `internal/skillevidence` |
+| Queries per read            | ≤ 4, in one read-only transaction                                        | `internal/skillevidenceapi`                 |
+| Alias file                  | ≤ 500 keys and 2,000 variants, each 1 to 40 characters; checked at start | `internal/skillevidence`                    |
+| Career and interview guides | ≤ 16 KiB per guide and language, shared rules included                   | Guide registry test                         |
+
+The [skill evidence design](skill-evidence.md) owns the rules these bound. The
+view stores nothing, so it has no retention row.
+
 ## Runtime bounds
 
 | Budget                                                   | Target                                                                                                                                                            | Where enforced                                           |
@@ -206,6 +222,10 @@ the [scaling contract](scaling/README.md) and
 | Concurrent `/mcp` requests/user                          | ≤ 4                                                                                                                                                               | OAuth and MCP rate policies                              |
 | Live grants per user                                     | ≤ 10 (11th consent refused)                                                                                                                                       | Consent handler                                          |
 | `/mcp` request body                                      | ≤ 4,194,304 bytes                                                                                                                                                 | OAuth and MCP routes                                     |
+| Assistant guide text, per guide and language             | ≤ 16 KiB of UTF-8; `prompts/get` spends the tool call allowance                                                                                                   | MCP guide registry                                       |
+| Proposal source note                                     | 2 to 80 code points, ≤ 12 words, one line (planned)                                                                                                               | Claim package                                            |
+| Claims per proposal                                      | Counted in the proposal's 1 MiB and the account's 4 MiB (planned)                                                                                                 | Claim package and database constraint                    |
+| Known lines compared per tool call                       | ≤ 2,000 (planned)                                                                                                                                                 | Claim package                                            |
 | OAuth request bodies                                     | ≤ 4,096 bytes                                                                                                                                                     | OAuth and MCP routes                                     |
 | Idle-client GC                                           | 24 h idle; ≤ 200 rows/sweep                                                                                                                                       | OAuth server                                             |
 
