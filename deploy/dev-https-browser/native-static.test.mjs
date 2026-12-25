@@ -153,3 +153,15 @@ test('specs take run directories from one adapter', () => {
       new RegExp(`'ABOUTME_PROOF_${variable}_DIR', '${fallback}'`));
   }
 });
+
+test('the SDK spec checks the handoff paths the workflow runner sends', () => {
+  const runner = read('../../apps/server/cmd/mcp-workflow/browser.go');
+  const sent = (field) => new RegExp(`${field}:\\s+"([^"]+)"`).exec(runner)?.[1];
+  const spec = read('mcp-sdk.spec.ts');
+  const exported = (name) => new RegExp(`^export const ${name} = '([^']+)';`, 'm')
+    .exec(read('proof-paths.ts'))?.[1];
+  assert.equal(exported('REQUEST_CREDENTIAL_FILE'), sent('CredentialFile'));
+  assert.equal(exported('REQUEST_RESULT_FILE'), sent('ResultFile'));
+  assert.match(spec, /request\.credential_file !== REQUEST_CREDENTIAL_FILE/);
+  assert.match(spec, /request\.result_file !== REQUEST_RESULT_FILE/);
+});

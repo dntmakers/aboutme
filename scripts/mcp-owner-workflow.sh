@@ -88,6 +88,7 @@ take_lock() {
   local lock=$MAIN/.dev/mcp-workflow-launcher.lock
   [ ! -L "$lock" ] || fail 'the workflow lock is a symbolic link'
   exec {LOCK_FD}>>"$lock"
+  command -v flock >/dev/null || fail 'flock is required on PATH'
   flock -n "$LOCK_FD" || fail 'another workflow run holds the lock'
 }
 
@@ -134,10 +135,9 @@ sys.exit(1)
   done
 }
 
-validate_browser_state() {
+validate_browser_image() {
   local manifest=$STATE/browser-image.manifest
-  local -a lines=() entries=()
-  secure_dir "$STATE" || fail 'invalid native HTTPS state directory'
+  local -a lines=()
   secure_file "$manifest" || fail 'invalid browser image manifest'
   mapfile -t lines <"$manifest"
   [ "${#lines[@]}" -eq 2 ] && [[ ${lines[0]} =~ ^image_id=(sha256:[0-9a-f]{64})$ ]] ||
@@ -146,10 +146,16 @@ validate_browser_state() {
   [[ ${lines[1]} =~ ^source_sha256=([0-9a-f]{64})$ ]] || fail 'malformed browser image manifest'
   [ "$(image_source_hash)" = "${BASH_REMATCH[1]}" ] ||
     fail 'browser image sources changed after image build; rerun make dev-https-browser-image'
+}
+
+validate_browser_state() {
+  local -a entries=()
+  secure_dir "$STATE" || fail 'invalid native HTTPS state directory'
+  [ -n "$NATIVE" ] || validate_browser_image
   CA_INPUT=$STATE/input
   secure_dir "$CA_INPUT" || fail 'invalid CA input directory'
-  mapfile -t entries < <(find "$CA_INPUT" -mindepth 1 -maxdepth 1 -printf '%f\n')
-  [ "${#entries[@]}" -eq 1 ] && [ "${entries[0]}" = caddy-root.crt ] &&
+  mapfile -t entries < <(find "$CA_INPUT" -mindepth 1 -maxdepth 1)
+  [ "${#entries[@]}" -eq 1 ] && [ "${entries[0]}" = "$CA_INPUT/caddy-root.crt" ] &&
     secure_file "$CA_INPUT/caddy-root.crt" || fail 'CA input must contain one root'
 }
 
@@ -345,6 +351,10 @@ prepare_run_root() {
   BROWSER_EVIDENCE=$(mktemp -d "$STATE/mcp-sdk-browser.XXXXXX") && chmod 0700 "$BROWSER_EVIDENCE"
   BROWSER_LOG=$(mktemp "$STATE/mcp-sdk-browser-log.XXXXXX")
   RUNNER_LOG=$(mktemp "$STATE/mcp-sdk-runner-log.XXXXXX")
+  [ -n "$NATIVE" ] || name_browser_container
+}
+
+name_browser_container() {
   CONTAINER_NAME=aboutme-mcp-sdk-$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
   [[ $CONTAINER_NAME =~ ^aboutme-mcp-sdk-[0-9a-f]{32}$ ]] || fail 'cannot name the browser container'
 }
@@ -441,14 +451,27 @@ supply_candidate() {
 }
 
 stop_process() {
-  local pid=$1 waited=0
+  local pid=$1 waited=0 ticks=${2:-20}
   [ -n "$pid" ] || return 0
   kill -TERM "$pid" 2>/dev/null || return 0
-  while kill -0 "$pid" 2>/dev/null && ((waited < 20)); do
+  while kill -0 "$pid" 2>/dev/null && ((waited < ticks)); do
     sleep 0.5
     waited=$((waited + 1))
   done
   kill -KILL "$pid" 2>/dev/null || true
+}
+
+start_browser() {
+  if [ -n "$NATIVE" ]; then
+    start_native_browser
+    return
+  fi
+  local browser_ca_input=$CA_INPUT
+  [ "$MODE" != production ] || browser_ca_input=
+  "$CONTEXT/run.sh" "$BROWSER_IMAGE" "$browser_ca_input" "$STAGING" "$BROWSER_EVIDENCE" mcp-sdk \
+    "$MODE" "$RUN/browser" "$CREDENTIAL" "$CONTAINER_NAME" </dev/null >"$BROWSER_LOG" 2>&1 \
+    {ERR_FD}>&- {LOCK_FD}>&- &
+  BROWSER_PID=$!
 }
 
 run_joined() {
@@ -459,26 +482,25 @@ run_joined() {
   # mode trusts it; production keeps the system store, runner and browser.
   local -a trust=(env -u SSL_CERT_FILE -u SSL_CERT_DIR)
   [ "$MODE" != local ] || trust=(env "SSL_CERT_FILE=$CA_INPUT/caddy-root.crt" "SSL_CERT_DIR=$CA_INPUT")
+  if [ -n "$NATIVE" ]; then
+    start_browser
+    wait_native_ready "$deadline"
+  fi
   (cd "$REPO" && exec "${trust[@]}" "$RUNNER" "$MODE" "$RUN" "$RUN/browser") \
     </dev/null >/dev/null 2>"$RUNNER_LOG" {ERR_FD}>&- &
   RUNNER_PID=$!
-  local browser_ca_input=$CA_INPUT
-  [ "$MODE" != production ] || browser_ca_input=
-  "$CONTEXT/run.sh" "$BROWSER_IMAGE" "$browser_ca_input" "$STAGING" "$BROWSER_EVIDENCE" mcp-sdk \
-    "$MODE" "$RUN/browser" "$CREDENTIAL" "$CONTAINER_NAME" </dev/null >"$BROWSER_LOG" 2>&1 \
-    {ERR_FD}>&- {LOCK_FD}>&- &
-  BROWSER_PID=$!
+  [ -n "$NATIVE" ] || start_browser
   while [ -z "$RUNNER_STATUS" ] || [ -z "$BROWSER_STATUS" ]; do
     if [ -z "$RUNNER_STATUS" ] && ! kill -0 "$RUNNER_PID" 2>/dev/null; then
       if wait "$RUNNER_PID"; then RUNNER_STATUS=0; else RUNNER_STATUS=$?; fi
       RUNNER_PID= runner_done_at=$SECONDS
       if [ "$RUNNER_STATUS" -ne 0 ] && [ ! -e "$RUN/browser/browser-result.json" ]; then
         [ -z "$BROWSER_PID" ] || BROWSER_SIGNALLED=1
-        stop_process "$BROWSER_PID"
+        stop_process "$BROWSER_PID" "$BROWSER_STOP_TICKS"
       elif [ "$RUNNER_STATUS" -eq 0 ]; then
         OUTCOME=$(check_evidence) || OUTCOME=rejected
         if [ -n "$BROWSER_PID" ] && [ "$OUTCOME" != completed ] && [ "$OUTCOME" != rejected ]; then
-          BROWSER_STOPPED=1 && stop_process "$BROWSER_PID"
+          BROWSER_STOPPED=1 && stop_process "$BROWSER_PID" "$BROWSER_STOP_TICKS"
         fi
       fi
     fi
@@ -492,8 +514,8 @@ run_joined() {
       stage candidate && supply_candidate && supplied=1
     fi
     if ((SECONDS >= deadline)) ||
-      { [ -n "$runner_done_at" ] && ((SECONDS - runner_done_at >= STOP_GRACE_SECONDS)); }; then
-      stop_process "$RUNNER_PID" && stop_process "$BROWSER_PID"
+      { [ -n "$runner_done_at" ] && ((SECONDS - runner_done_at >= STOP_GRACE)); }; then
+      stop_process "$RUNNER_PID" && stop_process "$BROWSER_PID" "$BROWSER_STOP_TICKS"
     fi
     [ -n "$RUNNER_STATUS" ] && [ -n "$BROWSER_STATUS" ] || sleep 0.2
   done
@@ -592,7 +614,7 @@ cleanup() {
   local status=$? path
   trap - EXIT
   stop_process "${RUNNER_PID-}"
-  stop_process "${BROWSER_PID-}"
+  stop_process "${BROWSER_PID-}" "${BROWSER_STOP_TICKS-}"
   if [ -n "${CONTAINER_NAME-}" ] && ! podman rm -f --ignore "$CONTAINER_NAME" >/dev/null 2>&1; then
     printf '%s: %s\n' "$NAME" 'browser container cleanup failed' >&"$ERR_FD"
     status=1
@@ -624,9 +646,14 @@ main() {
   [ "$UID_NOW" -ne 0 ] || fail 'the workflow must not run as root'
   RUNNER_PID= BROWSER_PID= FIXTURE_SEEDED=0 STAGING= BROWSER_EVIDENCE= BROWSER_LOG= RUN= SCRATCH=
   REGISTRY_HEADERS= REGISTRY_RESPONSE= CONTAINER_NAME= RUNNER_LOG= IMAGE_REPOSITORY=
+  NATIVE= STOP_GRACE=$STOP_GRACE_SECONDS BROWSER_STOP_TICKS=20
   trap cleanup EXIT
   stage preflight
   resolve_paths
+  if [ "$MODE" = local ] && [ "$(uname -s)" = Darwin ]; then
+    # shellcheck source=deploy/dev-https-browser/mcp-native-handoff.sh
+    source "$CONTEXT/mcp-native-handoff.sh"
+  fi
   take_lock
   [ "$MODE" != local ] || take_local_check_lock
   validate_browser_state
@@ -652,7 +679,13 @@ main() {
     inspect_target
     stage cleanup
     fixture_cleanup || fail 'fixture cleanup failed'
-    FIXTURE_SEEDED=0 && write_attestation
+    FIXTURE_SEEDED=0
+    if [ -n "$NATIVE" ]; then
+      stage attestation-skipped
+      say 'PARTIAL: native macOS browser proof'
+    else
+      write_attestation
+    fi
   fi
   stage "$OUTCOME"
 }

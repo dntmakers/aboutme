@@ -7,10 +7,16 @@ which owns authority, the session contract, owner choices, and combined jobs.
 ## Native macOS browser runner
 
 The owner accepted the contract below on 2026-11-01. `run-native.sh`, its
-install target and static test are built. Runtime acceptance on a Mac has not
-run, and `scripts/mcp-owner-workflow.sh` still runs only the container browser.
-Keep `make dev-https` and `dev-https-*-check`; Darwin selects native execution
-and Linux keeps containers. Never fall back after failure. Before startup, add
+install target and static tests are built, and
+`scripts/mcp-owner-workflow.sh local` uses the runner on Darwin. An attended
+acceptance run on a Mac is still owed.
+
+The MCP workflow starts its runner only after the browser helper is ready, so
+the attended import does not spend the runner's browser wait. A native run
+prints `PARTIAL` and writes no attestation; a production proof needs the
+attestation of a container run on Linux. Keep `make dev-https` and
+`dev-https-*-check`; Darwin selects native execution and Linux keeps containers.
+Never fall back after failure. Before startup, add
 `make dev-https-browser-install` under the managed lock: run
 `pnpm --dir deploy/dev-https-browser install --frozen-lockfile --ignore-scripts`,
 then its local `node_modules/.bin/playwright install chromium webkit`. Use a

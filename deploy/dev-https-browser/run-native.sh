@@ -164,9 +164,12 @@ native_run() {
   if [ "$test_count" -gt 0 ]; then
     bash "$NATIVE_CONTEXT/native-certs.sh" "$RUN/probes" || fail 'cannot create probe certificates'
     install -m 0600 "$RUN/probes/probe-root.crt" "$RUN/input-probe-root.crt"
+    printf 'dev-https-browser: attended: %s\n' \
+      'in the Chrome window open Local certificates, Custom, Installed by you, Trusted Certificates' \
+      'choose Import for each file below, press Cmd+Shift+G to type a path, then quit the window' \
+      "$RUN/input/caddy-root.crt" "$RUN/input-probe-root.crt"
     bash "$REPO/scripts/run-owned.sh" --timeout 600 -- "${clean_env[@]}" \
-      "$node_bin" "$NATIVE_CONTEXT/native-trust.mjs" bootstrap "$RUN/profile" \
-      "$RUN/input/caddy-root.crt" "$RUN/input-probe-root.crt" ||
+      "$node_bin" "$NATIVE_CONTEXT/native-trust.mjs" bootstrap "$RUN/profile" ||
       fail 'Native browser CA trust unavailable'
     bash "$REPO/scripts/run-owned.sh" --timeout 180 -- "${clean_env[@]}" \
       "$node_bin" "$NATIVE_CONTEXT/native-trust.mjs" admit "$RUN/profile" \

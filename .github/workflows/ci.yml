@@ -106,6 +106,9 @@ jobs:
       - name: Production proof staging tests
         if: ${{ !cancelled() }}
         run: bash scripts/test/totp-production-proof-test.sh
+      - name: Native browser runner static tests
+        if: ${{ !cancelled() }}
+        run: bash deploy/dev-https-browser/native-static-test.sh
       - uses: ./.github/actions/setup-go
         with:
           light: "true"

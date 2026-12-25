@@ -13,6 +13,9 @@ export const MCP_CREDENTIAL_FILE = proofDir(
   'ABOUTME_PROOF_MCP_CREDENTIAL_FILE', '/mcp-credentials/login.env',
 );
 
+export const REQUEST_CREDENTIAL_FILE = '/mcp-credentials/login.env';
+export const REQUEST_RESULT_FILE = '/mcp-browser/browser-result.json';
+
 export function inputPath(name: string): string {
   return `${INPUT_DIR}/${name}`;
 }

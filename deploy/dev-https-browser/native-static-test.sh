@@ -25,7 +25,7 @@ expect_refusal() {
   [[ $output == *"$expected"* ]] || fail "wrong diagnostic, wanted: $expected"
 }
 
-for file in run-native.sh install-native.sh native-certs.sh native-static-test.sh run.sh; do
+for file in run-native.sh install-native.sh native-certs.sh native-static-test.sh mcp-native-handoff.sh run.sh; do
   bash -n "$SOURCE/$file" || fail "syntax: $file"
 done
 

@@ -156,6 +156,10 @@ once: import the two printed certificate files as trusted certificates, then
 quit the window. A successful run prints `PARTIAL`, and its evidence never
 replaces Linux CI. Native display harness PDFs still run.
 
+`scripts/mcp-owner-workflow.sh local` uses the same runner on macOS, prints the
+import steps itself, needs Homebrew `flock`, and writes no release attestation.
+Run the production proof from Linux.
+
 A run removes its own profile. If a CA is lost or exposed, stop the stack and
 remove `.dev/native-https/caddy` and `.dev/native-https/input` so the next start
 creates a new one.

@@ -14,6 +14,7 @@ QA owns proof specs and evidence. Devops owns `Dockerfile` and `run.sh`, the bro
 |`mcp.spec.ts`, `mcp-sdk.spec.ts`, `mcp-ts-sdk.spec.ts`|Agent transport and SDK proofs|
 |`spec-sources.txt`, `proof-shards.mjs`|Closed staged source set and shard membership|
 |`run-native.sh`, `install-native.sh`, `native-*.mjs`, `native-certs.sh`|Native macOS runner, browser install, trust admission, test IDs and partial evidence|
+|`mcp-native-handoff.sh`|Native browser start and ready wait for `scripts/mcp-owner-workflow.sh`|
 |`proof-paths.ts`, `proof-runtime.ts`|Run directories and the native browser fixture that specs share|
 |`native-static-test.sh`, `native-static.test.mjs`|Native runner regression tests without a browser|
 |`verify-evidence.mjs`, `check-shard-coverage.mjs`|Evidence schema and complete shard coverage|

@@ -5,19 +5,12 @@ import { createServer } from 'node:https';
 const LAUNCH = { channel: 'chromium', chromiumSandbox: true };
 const ADMISSION_MS = 30_000;
 
-async function bootstrap(profile, roots) {
+async function bootstrap(profile) {
   const context = await chromium.launchPersistentContext(profile, {
     ...LAUNCH, headless: false,
   });
   const page = context.pages()[0] ?? await context.newPage();
   await page.goto('chrome://certificate-manager');
-  process.stdout.write([
-    'Attended step: in the open window choose Local certificates, Custom,',
-    'Installed by you, Trusted Certificates, Import. Import these two files',
-    '(Cmd+Shift+G opens a path), then quit the window:',
-    ...roots.map((root) => `  ${root}`),
-    '',
-  ].join('\n'));
   await new Promise((done) => context.once('close', done));
 }
 
@@ -85,7 +78,7 @@ async function admit(profile, emptyProfile, probes, origin) {
 const [command, ...args] = process.argv.slice(2);
 try {
   if (command === 'bootstrap') {
-    await bootstrap(args[0], args.slice(1));
+    await bootstrap(args[0]);
   } else if (command === 'admit') {
     await admit(...args);
   } else {

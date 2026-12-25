@@ -14,8 +14,7 @@ that the item is still open. Delete a line when its work ships.
   carry it.
 
 - [Local tooling](../design/local-tooling-simplification.md#owner-choices-and-combined-jobs),
-  accepted 2026-11-01, still lacks: a native path in
-  `scripts/mcp-owner-workflow.sh`, the attended Mac acceptance of the runner
+  accepted 2026-11-01, still lacks: the attended Mac acceptance of the runner
   ([native development](../runbooks/native-development.md#native-macos-https-proofs)),
   and the `server-runtime-smoke` CI job (absent from
   `.github/workflows/ci.yml`). Preserve exact-commit release CI.
