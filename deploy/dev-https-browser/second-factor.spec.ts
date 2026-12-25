@@ -473,7 +473,7 @@ test('proves the passkey second factor over native HTTPS', async ({
     await gotoHydrated(page, '/app/settings/sessions');
     await page.locator('[data-testid^="passkey-remove-"]').last().click();
     await expect(page.getByRole('alertdialog')).toContainText(
-      'Every other device and connected agent will be signed out.',
+      'Every other device and connected AI assistant will be signed out.',
     );
     await page.locator('[data-action="passkey-remove-confirm"]').click();
     await expect(page.getByTestId('passkey-removed-success')).toBeVisible();

@@ -215,8 +215,14 @@ describe('proposed changes in the project editor', () => {
       '[data-action="project-new-address"]');
     expect(address.value).toBe('new-shop');
     expect(address.disabled).toBe(true);
+    expect(dialogText()).toContain(projectsCopy.en.proposalAddressTitle);
+    expect(dialogText()).not.toContain(projectsCopy.en.addressHint);
+    expect(document.activeElement?.getAttribute('data-action'))
+      .toBe('project-password');
     await typeInto('[data-action="project-password"]', 'secret');
-    await press('[data-action="project-password-reauth"]');
+    inDocument('[data-action="project-password"]').dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await settle();
 
     expect(reauthCalls).toHaveLength(1);
     expect(keys()).toHaveLength(2);
@@ -261,6 +267,19 @@ describe('proposed changes in the project editor', () => {
     await settle();
     expect(list.get('[data-testid="project-deleted-by-accept"]').text())
       .toContain(copy.deletedByAccept('Shop site'));
+  });
+
+  it('moves to the password a deletion asks for', async () => {
+    server.proposals = [item({ kind: 'delete', proposed: null })];
+    server.answers = [refused(403, 'reauth_required')];
+    await mountEditor();
+    await press(accept);
+    inDocument('[data-action="project-delete-submit"]').focus();
+    inDocument('[role="dialog"] form').dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }));
+    await settle();
+    expect(document.activeElement?.getAttribute('data-action'))
+      .toBe('project-password');
   });
 
   it('takes the newer project after a 412', async () => {

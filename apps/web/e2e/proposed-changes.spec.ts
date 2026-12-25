@@ -73,12 +73,13 @@ async function openPanel(
   locale: Locale,
   width: number,
   changeReview = true,
+  short = false,
 ): Promise<{ writes: Write[]; reads: () => number }> {
   const writes: Write[] = [];
   let reads = 0;
   let revision = 1;
   let changes = [
-    change('c1', 'headline', PROPOSED, [{
+    change('c1', 'headline', short ? 'Backend Engineer' : PROPOSED, [{
       field: 'headline', line: 'x'.repeat(200), reasons: ['achievement'],
       numbers: [], source: null,
     }]),
@@ -87,6 +88,7 @@ async function openPanel(
       source: { kind: 'owner_document', note: 'n'.repeat(80) },
     }]),
   ];
+  if (short) changes = changes.map((item) => ({ ...item, claims: [] }));
   const resume = () => ({
     id: 'resume-1', title: 'Fixture', lng: 'en', live: true,
     downloadEnabled: false, seoGeoEnabled: false, signInToView: false,
@@ -233,7 +235,7 @@ async function expectColumns(page: Page): Promise<void> {
 }
 
 for (const locale of ['vi', 'en'] as const) {
-  for (const width of [320, 390, 1440]) {
+  for (const width of [320, 390, 680, 1440]) {
     test(`the proposed changes panel at ${width}px in ${locale}`, async ({
       page,
     }) => {
@@ -274,6 +276,20 @@ for (const locale of ['vi', 'en'] as const) {
       expect(writes[0]!.key).not.toBe(writes[1]!.key);
     });
   }
+}
+
+for (const locale of ['vi', 'en'] as const) {
+  test(`the first change is whole on a phone in ${locale}`, async ({
+    page,
+  }) => {
+    await openPanel(page, locale, 390, true, true);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const accept = await card(page, 'c1')
+      .locator('[data-action="proposal-accept"]').boundingBox();
+    const tabs = await page.locator('[data-action="show-editor"]')
+      .boundingBox();
+    expect(accept!.y + accept!.height).toBeLessThan(tabs!.y);
+  });
 }
 
 test('Accept all asks first and returns focus on Escape', async ({ page }) => {

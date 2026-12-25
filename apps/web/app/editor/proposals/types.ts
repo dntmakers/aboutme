@@ -68,6 +68,7 @@ export type ProposalValue
     | { readonly type: 'level'; readonly level: number }
     | { readonly type: 'language'; readonly lng: string }
     | { readonly type: 'hidden'; readonly hidden: boolean }
+    | { readonly type: 'linked'; readonly linked: boolean }
     | { readonly type: 'icon'; readonly iconKey: string }
     | {
       readonly type: 'setting';
@@ -121,6 +122,8 @@ export interface ProjectPin {
   readonly sharedPublic: boolean;
 }
 
+export type ProposalItemKind = Schemas['ResumeProposalItem']['kind'];
+
 type Compared<K extends string, T> = {
   readonly kind: K;
   readonly current: T;
@@ -145,6 +148,7 @@ export type ProposalItem = {
   | Compared<'section', Section | null>
   | Compared<'entry', ProposalEntry | null>
   | Compared<'entryField' | 'customization', unknown>
+  | { readonly kind: 'unreadable'; readonly was: ProposalItemKind }
 );
 
 export type FieldPart
@@ -227,6 +231,7 @@ export type ProposalPart = ProposalPartBody & {
 export type ProposalChange
   = Omit<Schemas['ResumeProposalChange'], 'items'> & {
     readonly items: readonly ProposalItem[];
+    readonly unreadable?: boolean;
   };
 
 export type Proposal = Omit<Schemas['ResumeProposal'], 'changes'> & {
@@ -249,4 +254,5 @@ export interface ProposalContext {
   readonly publicLink: string | null;
   readonly photo: PhotoSource;
   readonly sharedProjectIds: ReadonlySet<string>;
+  readonly places: ReadonlyMap<string, ReadonlySet<string>>;
 }

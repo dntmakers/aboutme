@@ -229,6 +229,8 @@ describe('useProjectProposals', () => {
     expect(t.state.cards.value.p1).toMatchObject({
       alert: 'network', retry: 'accept',
     });
+    expect(t.state.focusRequest.value)
+      .toEqual({ kind: 'accept', proposalId: 'p1' });
     await t.state.accept('p1');
     expect(t.state.confirmation.value).toBeNull();
     expect(t.keys()[1]).toBe(t.keys()[0]);

@@ -41,6 +41,7 @@ import {
 import { projectLanguage } from '../../projects/projectFromEntry';
 import ProjectDuplicateDialog from './ProjectDuplicateDialog.vue';
 import ProjectEntryMenu from './ProjectEntryMenu.vue';
+import WaitingNotice from '../proposals/WaitingNotice.vue';
 import {
   useProjectEntryLinking,
   type EntryActionStatus,
@@ -475,6 +476,10 @@ function assertNever(value: never): never {
       @move-up="reorder(entry.id, -1)"
       @toggle-hidden="toggleHidden(entry.id, entry.isHidden)"
     >
+      <WaitingNotice
+        class="mb-4"
+        :entry-id="entry.id"
+      />
       <ProjectLinkNote
         v-if="entryLinks.has(entry.id)"
         class="mb-4"

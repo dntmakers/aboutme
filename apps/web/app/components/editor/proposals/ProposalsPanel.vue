@@ -16,12 +16,15 @@ import type {
 } from '../../../editor/proposalState';
 import { editorProposalsCopy } from '../../../i18n/editor-proposals';
 import { editorShellCopy } from '../../../i18n/editor-shell';
-import { proposalClaimsCopy } from '../../../i18n/proposal-claims';
 import StatusBanner from '../../app/StatusBanner.vue';
 import { formatAbsolute } from '../history/historyFormat';
 import InspectorPanel from '../InspectorPanel.vue';
 import ProposalAllDialog from './ProposalAllDialog.vue';
+import { resultText, type OpenablePlace } from './proposalFormat';
 import ProposalGroup from './ProposalGroup.vue';
+import ProposalResult from './ProposalResult.vue';
+
+defineOptions({ name: 'ProposalsPanel' });
 
 const props = withDefaults(
   defineProps<{
@@ -65,6 +68,7 @@ const emit = defineEmits<{
   'retry-load': [];
   'open-history': [];
   'open-publish': [];
+  'open-place': [place: OpenablePlace, changeId: string];
   'focus-handled': [];
 }>();
 
@@ -72,8 +76,8 @@ const { locale } = useLocale();
 const copy = computed(() => editorProposalsCopy[locale.value]);
 const shell = computed(() => editorShellCopy[locale.value]);
 const blockedId = 'proposals-accept-blocked';
+const offlineId = 'proposals-offline';
 const root = ref<HTMLElement | null>(null);
-const bannerRef = ref<InstanceType<typeof StatusBanner> | null>(null);
 const emptyHeading = ref<HTMLElement | null>(null);
 const clock = computed(() => props.now ?? new Date());
 const proposals = computed(
@@ -81,11 +85,6 @@ const proposals = computed(
 );
 const count = computed(() => proposals.value
   .reduce((sum, proposal) => sum + proposal.changes.length, 0));
-const unsourcedCount = computed(() => proposals.value
-  .flatMap((proposal) => proposal.changes)
-  .filter((change) => change.status === 'pending'
-    && change.claims.some((claim) => claim.source === null))
-  .length);
 const offline = computed(() => props.offlineSince !== null);
 const publicLink = computed(() => props.context?.publicLink ?? null);
 const emptyBody = computed(() => ({
@@ -93,22 +92,11 @@ const emptyBody = computed(() => ({
   unpublished: copy.value.emptyUnpublished,
   off: copy.value.emptyOff,
 })[props.review]);
-const bannerText = computed(() => {
-  const banner = props.banner;
-  if (banner === null) return '';
-  switch (banner.kind) {
-    case 'accepted':
-      return publicLink.value === null
-        ? copy.value.acceptedPrivate(banner.count)
-        : copy.value.acceptedPublic(banner.count, publicLink.value);
-    case 'rejected':
-      return copy.value.rejected(banner.count);
-    case 'dismissed':
-      return copy.value.dismissed;
-    default:
-      return copy.value.gone;
-  }
-});
+const bannerText = computed(() => props.banner === null
+  ? ''
+  : resultText(props.banner, publicLink.value, locale.value));
+const bannerGroup = computed(() => proposals.value
+  .find((proposal) => proposal.id === props.banner?.at?.proposalId)?.id);
 const speaking = ref<'news' | 'result' | null>(null);
 const statusText = computed(() => {
   if (speaking.value === 'result') return bannerText.value;
@@ -116,7 +104,8 @@ const statusText = computed(() => {
   if (speaking.value === null || value === null) return '';
   return value.kind === 'withdrawn'
     ? copy.value.withdrawn
-    : copy.value.arrived(value.count, value.name);
+    : copy.value.arrived(
+        value.count, value.name || copy.value.assistantUnnamed);
 });
 const dialogProposal = computed(() => proposals.value
   .find((proposal) => proposal.id === props.dialog?.proposalId));
@@ -133,8 +122,10 @@ watch(() => props.focusRequest, async (request) => {
   if (request === null) return;
   if (request.kind === 'banner') speaking.value = null;
   await nextTick();
-  if (request.kind === 'banner') bannerRef.value?.focus();
-  else if (request.kind === 'empty') emptyHeading.value?.focus();
+  if (request.kind === 'banner') {
+    root.value?.querySelector<HTMLElement>('[data-proposals-banner]')
+      ?.focus();
+  } else if (request.kind === 'empty') emptyHeading.value?.focus();
   else {
     const attribute = request.kind === 'card'
       ? 'data-change-title'
@@ -154,7 +145,6 @@ watch(() => props.focusRequest, async (request) => {
     class="@container"
   >
     <InspectorPanel
-      :description="copy.lead"
       :title="shell.proposals"
       title-id="proposals-title"
     >
@@ -164,15 +154,16 @@ watch(() => props.focusRequest, async (request) => {
       >
         <span
           :aria-label="copy.countName(count)"
-          class="text-sm text-muted-foreground"
+          class="shrink-0 text-sm whitespace-nowrap text-muted-foreground
+            max-[22.5rem]:text-xs"
           data-proposals-count
           role="img"
         >{{ copy.count(count) }}</span>
       </template>
 
       <p
-        v-if="context"
-        class="text-sm font-semibold"
+        v-if="context && (list.kind === 'loading' || count > 0)"
+        class="text-sm font-semibold [overflow-wrap:anywhere]"
         data-proposals-effect
       >
         {{ publicLink === null ? copy.privateNote
@@ -188,6 +179,7 @@ watch(() => props.focusRequest, async (request) => {
       </p>
       <StatusBanner
         v-if="offlineSince !== null && list.kind === 'ready'"
+        :id="offlineId"
         kind="info"
       >
         {{ copy.offline(formatAbsolute(offlineSince, locale, clock)) }}
@@ -198,27 +190,12 @@ watch(() => props.focusRequest, async (request) => {
       >
         {{ review === 'off' ? copy.reviewOffNote : copy.unpublishedNote }}
       </StatusBanner>
-      <StatusBanner
-        v-if="banner !== null"
-        ref="bannerRef"
-        :key="banner.id"
-        data-proposals-banner
-        :kind="banner.kind === 'gone' ? 'error' : 'success'"
-        :role="banner.kind === 'gone' ? 'alert' : 'group'"
-      >
-        {{ bannerText }}
-        <Button
-          v-if="banner.kind === 'accepted'"
-          class="ml-2"
-          data-action="proposal-open-history"
-          size="sm"
-          type="button"
-          variant="outline"
-          @click="emit('open-history')"
-        >
-          {{ copy.openHistory }}
-        </Button>
-      </StatusBanner>
+      <ProposalResult
+        v-if="banner !== null && bannerGroup === undefined"
+        :banner="banner"
+        :public-link="publicLink"
+        @open-history="emit('open-history')"
+      />
       <p
         aria-live="polite"
         class="sr-only"
@@ -246,7 +223,7 @@ watch(() => props.focusRequest, async (request) => {
       >
         {{ copy.loadFailed }}
         <Button
-          class="ml-2"
+          class="mt-2 flex w-fit"
           data-action="proposals-retry"
           size="sm"
           type="button"
@@ -283,14 +260,6 @@ watch(() => props.focusRequest, async (request) => {
         </Button>
       </section>
       <template v-else-if="context">
-        <p
-          v-if="unsourcedCount > 0"
-          class="text-sm"
-          data-claims-summary
-          role="status"
-        >
-          {{ proposalClaimsCopy[locale].summary(unsourcedCount) }}
-        </p>
         <div>
           <ProposalGroup
             v-for="proposal in proposals"
@@ -304,11 +273,17 @@ watch(() => props.focusRequest, async (request) => {
             :locked="locked"
             :now="clock"
             :offline="offline"
+            :offline-id="offlineId"
             :proposal="proposal"
+            :result="proposal.id === bannerGroup ? banner : null"
+            :reveal="focusRequest?.kind === 'card'
+              ? focusRequest.changeId : undefined"
             :state="groups[proposal.id]"
             @accept="(p, c) => emit('accept', p, c)"
             @accept-all="emit('accept-all', $event)"
             @dismiss="(p, c) => emit('dismiss', p, c)"
+            @open-history="emit('open-history')"
+            @open-place="(place, c) => emit('open-place', place, c)"
             @reject="(p, c) => emit('reject', p, c)"
             @reject-all="emit('reject-all', $event)"
           />

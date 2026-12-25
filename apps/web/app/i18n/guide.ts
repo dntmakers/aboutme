@@ -215,7 +215,7 @@ export const guideCopy: WorkspaceCopy<GuideCopy> = {
         scrollLabel: 'Lệnh đăng nhập máy chủ aboutme',
       },
       removeStep: [t('Để gỡ, chạy '), c('claude mcp remove aboutme'),
-        t(', rồi vào '), b('Cài đặt'), t(' > '), b('Tác nhân đã kết nối'),
+        t(', rồi vào '), b('Cài đặt'), t(' > '), b('Trợ lý AI đã kết nối'),
         t(' trên aboutme.vn để thu hồi quyền của Claude Code.')],
       copyCommandLabel: 'Sao chép lệnh',
       commandCopied: 'Đã sao chép lệnh.',
@@ -261,7 +261,7 @@ export const guideCopy: WorkspaceCopy<GuideCopy> = {
         a('Chính sách quyền riêng tư', '/privacy'), t('.')],
         [t('Thu hồi bất cứ lúc nào trong '),
           a('Cài đặt', settingsSessionsPath),
-          t(' > Tác nhân đã kết nối. Yêu cầu tiếp theo của trợ lý sẽ bị từ '
+          t(' > Trợ lý AI đã kết nối. Yêu cầu tiếp theo của trợ lý sẽ bị từ '
             + 'chối; các thay đổi đã lưu vẫn còn.')],
       ],
     },
@@ -292,7 +292,7 @@ export const guideCopy: WorkspaceCopy<GuideCopy> = {
             + 'nối lại từ trợ lý.'),
         },
         {
-          question: 'Trang báo bạn đã có 10 trợ lý được kết nối.',
+          question: 'Trang báo bạn đã có 10 trợ lý AI được kết nối.',
           answer: [t('Thu hồi một trợ lý cũ trong '),
             a('Cài đặt', settingsSessionsPath), t(', rồi kết nối lại.')],
         },
@@ -422,7 +422,7 @@ export const guideCopy: WorkspaceCopy<GuideCopy> = {
       },
       removeStep: [t('To remove it, run '), c('claude mcp remove aboutme'),
         t(', then revoke Claude Code\'s access in aboutme.vn '), b('Settings'),
-        t(' > '), b('Connected agents'), t('.')],
+        t(' > '), b('Connected AI assistants'), t('.')],
       copyCommandLabel: 'Copy command',
       commandCopied: 'Copied the command.',
       commandCopyFailed: 'Could not copy. Select the command and copy it '
@@ -467,7 +467,7 @@ export const guideCopy: WorkspaceCopy<GuideCopy> = {
           + 'chose, under that service\'s policy. See the '),
         a('Privacy Policy', '/privacy'), t('.')],
         [t('Revoke any time in '), a('Settings', settingsSessionsPath),
-          t(' > Connected agents. The assistant\'s next request is '
+          t(' > Connected AI assistants. The assistant\'s next request is '
             + 'refused; changes it already saved stay.')],
       ],
     },
@@ -498,7 +498,8 @@ export const guideCopy: WorkspaceCopy<GuideCopy> = {
             + 'the connection again from your assistant.'),
         },
         {
-          question: 'The page says you already have 10 connected agents.',
+          question: 'The page says you already have 10 connected AI '
+            + 'assistants.',
           answer: [t('Revoke an old one in '),
             a('Settings', settingsSessionsPath), t(', then connect '
               + 'again.')],

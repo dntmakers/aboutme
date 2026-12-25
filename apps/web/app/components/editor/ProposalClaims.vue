@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { CircleHelp } from '@lucide/vue';
 import { computed, nextTick, ref } from 'vue';
 
 import { Button } from '@/components/ui/button';
@@ -10,14 +9,18 @@ const SHOWN = 5;
 const LINE_LIMIT = 200;
 const NOTE_LIMIT = 80;
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   readonly claims: readonly ProposalClaim[];
   readonly headingId: string;
-}>();
+  readonly headingTag?: 'h4' | 'h5';
+}>(), { headingTag: 'h5' });
 const { locale } = useLocale();
 const copy = computed(() => proposalClaimsCopy[locale.value]);
 const all = ref(false);
 const list = ref<HTMLElement | null>(null);
+const unsourced = computed(
+  () => props.claims.some((claim) => claim.source === null),
+);
 const ordered = computed(() => [
   ...props.claims.filter((claim) => claim.source === null),
   ...props.claims.filter((claim) => claim.source !== null),
@@ -54,12 +57,20 @@ async function showAll(): Promise<void> {
     class="mt-1 grid min-w-0 gap-3 border-t border-hairline pt-3"
     data-proposal-claims
   >
-    <h4
+    <component
+      :is="headingTag"
       :id="headingId"
       class="text-sm leading-normal font-semibold text-foreground"
     >
       {{ copy.heading }}
-    </h4>
+    </component>
+    <p
+      v-if="unsourced"
+      class="-mt-2 text-sm leading-normal text-muted-foreground"
+      data-claims-check
+    >
+      {{ copy.check }}
+    </p>
     <ul
       ref="list"
       class="m-0 grid list-none gap-3 p-0"
@@ -77,14 +88,10 @@ async function showAll(): Promise<void> {
             font-semibold text-foreground"
         >
           <span
-            class="inline-flex items-center gap-1 rounded-full border
-              border-input px-2 py-0.5"
+            class="inline-flex items-center rounded-full border border-input
+              px-2 py-0.5"
             data-unsourced-chip
           >
-            <CircleHelp
-              :size="14"
-              aria-hidden="true"
-            />
             {{ copy.unsourced }}
           </span>
           <span
@@ -113,7 +120,8 @@ async function showAll(): Promise<void> {
     </ul>
     <Button
       v-if="!all && ordered.length > SHOWN"
-      class="justify-self-start"
+      class="h-auto min-h-9 justify-self-start px-0 text-left
+        whitespace-normal"
       data-action="proposal-claims-more"
       size="sm"
       type="button"

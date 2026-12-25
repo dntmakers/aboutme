@@ -25,7 +25,11 @@ defineExpose({ focus: (): void => root.value?.$el?.focus() });
   <Alert
     ref="root"
     :class="
-      cn(kind === 'success' && 'border-border text-foreground', props.class)
+      cn(
+        '[overflow-wrap:anywhere]',
+        kind === 'success' && 'border-border text-foreground',
+        props.class,
+      )
     "
     :data-testid="testid"
     :role="kind === 'error' ? 'alert' : 'status'"

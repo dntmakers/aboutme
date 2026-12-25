@@ -8,7 +8,10 @@ Narrow editor layouts, interaction and motion, and accessibility. Part of the
 At widths up to 72 rem, the editor tool rail becomes a horizontal bar, the
 outline and inspector share the lower workspace, the preview spans the available
 editor area, and the bottom Edit/Preview tab bar switches between the editor and
-preview. At widths up to 42 rem, the outline moves into a Sections sheet.
+preview. At widths up to 42 rem, the outline moves into a Sections sheet, whose
+button hides while Proposed changes is open. While assistant changes wait, these
+widths also show
+[their count in words](proposed-changes.md#entry-point-and-count).
 
 At widths up to 42 rem, the editor top bar grows to 96 px and splits into two
 rows. The first holds the logo mark alone, save state, and the language toggle;
@@ -40,6 +43,19 @@ focus rings, semantic buttons and links, toolbar and tab roles, and
 `aria-current`/`aria-selected` state where applicable. Dialogs, sheets, menus,
 and tabs are keyboard-operable. Save, photo, preview, publish, copy, and failure
 messages use status or alert announcements where needed.
+
+A dialog with a form keeps focus inside it from opening to closing:
+
+- it opens on its first control that is not disabled;
+- a step that asks the person to sign in again takes focus when it appears: the
+  password, the provider button, or the link;
+- Enter in the password sends it;
+- while a request disables every control, focus rests on the dialog. Afterwards
+  it returns to the control that had it, or to the first enabled one when that
+  control is gone.
+
+A control that is blocked but still focusable uses `aria-disabled`, looks
+disabled, and is described by the reason, which is also visible.
 
 The renderer names the person in an h1 by default. A renderer embed inside a
 chrome page whose heading owns the h1 passes `nameHeading: 'p'` in its render

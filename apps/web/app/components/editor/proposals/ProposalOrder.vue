@@ -37,23 +37,26 @@ const copy = computed(() => editorProposalsCopy[locale.value]);
       >
         {{ copy.empty }}
       </p>
-      <ol class="list-decimal pl-5">
+      <ol class="list-decimal pl-6">
         <li
           v-for="item in list.items"
           :key="item.id"
           class="[overflow-wrap:anywhere]"
           :data-mark="item.marked ? 'changed' : undefined"
         >
-          <span
+          <component
+            :is="item.marked && !item.note ? 'ins' : 'span'"
+            class="no-underline"
             :class="item.marked
-              ? '-ml-1 border-l-[3px] border-foreground pl-[9px]' : ''"
+              ? 'ml-1 block border-l-[3px] border-foreground pl-[9px]'
+              : ''"
           >
             <bdi>{{ namedEntry(item.name, locale) }}</bdi>
             <span
               v-if="item.note"
               class="text-muted-foreground"
             > · {{ item.note }}</span>
-          </span>
+          </component>
         </li>
       </ol>
     </div>

@@ -1794,6 +1794,20 @@ describe('PublishDialog browser tab fields', () => {
         : expect.not.objectContaining({ reviewEnabled: expect.anything() }));
     });
 
+    it('sends no review setting once the capability goes off', async () => {
+      changeReviewCapability.value = true;
+      const record = editorRecord({
+        live: true, slug: 'ada-lovelace', reviewEnabled: true,
+      });
+      const { actions } = actionsFor(record);
+      const wrapper = await mountDialog(record, actions);
+      await press(wrapper, reviewSwitch);
+      changeReviewCapability.value = false;
+      await press(wrapper, '[data-action="publish-submit"]');
+      const [sent] = vi.mocked(actions.publish.submit).mock.lastCall!;
+      expect(sent).not.toHaveProperty('reviewEnabled');
+    });
+
     it('keeps the stored choice when the resume goes offline', async () => {
       changeReviewCapability.value = true;
       const record = editorRecord({

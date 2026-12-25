@@ -53,14 +53,14 @@ export const languageTwinCopy: WorkspaceCopy<LanguageTwinCopy> = {
     zaloRemoved: 'Gợi ý Zalo đã được bỏ khỏi bản tiếng Anh.',
     headingsLeft: 'Một số tiêu đề mục không nằm trong danh sách chuẩn. '
       + 'Hãy đọc lại.',
-    agentReady: 'Tác nhân đã kết nối có thể viết lại câu. '
-      + 'Tác nhân không thể đăng CV này.',
-    agentAbsent: 'Sửa câu tại đây, hoặc kết nối một tác nhân '
+    agentReady: 'Trợ lý AI đã kết nối có thể viết lại câu. '
+      + 'Trợ lý không thể đăng CV này.',
+    agentAbsent: 'Sửa câu tại đây, hoặc kết nối một trợ lý AI '
       + 'rồi dán hướng dẫn.',
     copyInstructions: 'Sao chép hướng dẫn',
     copied: 'Đã sao chép',
     dismiss: 'Đã xem xong',
-    settings: 'Tác nhân đã kết nối',
+    settings: 'Trợ lý AI đã kết nối',
     agentPrompt: (title, language) =>
       `Viết lại CV "${title}" sang ${language}. `
       + 'Giữ chức danh và tên công nghệ bằng tiếng Anh. '
@@ -97,14 +97,14 @@ export const languageTwinCopy: WorkspaceCopy<LanguageTwinCopy> = {
     zaloRemoved: 'The Zalo hint was left off the English copy.',
     headingsLeft: 'Some section headings are outside the standard list. '
       + 'Read them again.',
-    agentReady: 'A connected agent can rewrite the sentences. '
+    agentReady: 'A connected AI assistant can rewrite the sentences. '
       + 'It cannot publish this copy.',
-    agentAbsent: 'Edit the sentences here, or connect an agent '
+    agentAbsent: 'Edit the sentences here, or connect an AI assistant '
       + 'and paste the instructions.',
     copyInstructions: 'Copy instructions',
     copied: 'Copied',
     dismiss: 'Done reviewing',
-    settings: 'Connected agents',
+    settings: 'Connected AI assistants',
     agentPrompt: (title, language) =>
       `Rewrite the resume "${title}" into ${language}. `
       + 'Keep English job titles and technology names. '

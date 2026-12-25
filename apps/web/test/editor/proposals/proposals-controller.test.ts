@@ -25,13 +25,21 @@ const target = { section: null, entry: null, field: null };
 function item(
   kind: 'entry' | 'entryOrder' | 'title' | 'details',
 ): ResumeProposalItem {
+  const section = { key: 'work', sectionType: 'work', displayName: '' };
+  const values = {
+    entry: { current: null, proposed: { id: 'one' } },
+    entryOrder: { current: [], proposed: [{ id: 'one', label: '' }] },
+    title: { current: 'Old', proposed: 'New' },
+    details: { current: null, proposed: [] },
+  }[kind];
   return {
     key: `part:${kind}`,
     kind,
     status: 'pending',
-    target,
-    current: null,
-    proposed: null,
+    target: kind === 'title' || kind === 'details'
+      ? target
+      : { ...target, section },
+    ...values,
   } as ResumeProposalItem;
 }
 
@@ -227,12 +235,121 @@ describe('proposals controller', () => {
     api.write.mockResolvedValueOnce({ kind: 'gone' });
     await controller.reject('p1', 'a');
     expect(controller.banner.value?.kind).toBe('gone');
-    api.write.mockResolvedValueOnce({ kind: 'project-linked' });
+    api.write.mockResolvedValueOnce({ kind: 'failed' });
     await controller.accept('p1', 'a');
     expect(controller.cards.value.a?.alert).toBe('failed');
     api.write.mockResolvedValueOnce({ kind: 'session-lost' });
     await controller.accept('p1', 'a');
     expect(store.markSessionLost).toHaveBeenCalledWith('resume-1');
+  });
+
+  it('names a project that another entry already links', async () => {
+    const { controller, api } = await opened();
+    api.write.mockResolvedValue({ kind: 'project-linked' });
+    await controller.accept('p1', 'a');
+    expect(controller.cards.value.a?.alert).toBe('projectLinked');
+    controller.openAcceptAll('p1');
+    await controller.confirmAll();
+    expect(controller.groups.value.p1?.alert)
+      .toEqual({ kind: 'projectLinkedAll' });
+  });
+
+  it('accepts the next card at once with the revision just saved',
+    async () => {
+      const { controller, api, server } = await opened();
+      let answerRead: () => void = () => {};
+      const answers: string[] = [];
+      api.write.mockImplementation(async (write) => {
+        answers.push(write.revision!);
+        server.revision = String(Number(write.revision) + 1);
+        server.proposals = answers.length === 1
+          ? [apiProposal('p1', [apiChange('b')])]
+          : [];
+        return {
+          kind: 'accepted',
+          resume: acceptedFixture({
+            revision: parseRevision(server.revision),
+          }),
+        };
+      });
+      const list = api.list.getMockImplementation()!;
+      api.list.mockImplementationOnce(async (id) => {
+        await new Promise<void>((done) => {
+          answerRead = done;
+        });
+        return list(id);
+      });
+      const first = controller.accept('p1', 'a');
+      await flushPromises();
+      expect(controller.busy.value).toBe(false);
+      const second = controller.accept('p1', 'b');
+      await flushPromises();
+      expect(answers).toEqual(['4', '5']);
+      answerRead();
+      await Promise.all([first, second]);
+      await flushPromises();
+      expect(controller.cards.value.b?.alert).toBeUndefined();
+      expect(controller.banner.value?.kind).toBe('accepted');
+      expect(controller.count.value).toBe(0);
+    });
+
+  it('sends the revision the editor holds when the list is older',
+    async () => {
+      const { controller, api, store } = await opened();
+      store.recordFor.mockReturnValue({
+        accepted: acceptedFixture({ revision: parseRevision('9') }),
+        conflicts: [],
+        sessionLost: false,
+      });
+      await controller.accept('p1', 'a');
+      expect(api.write.mock.calls[0]![0].revision).toBe('9');
+    });
+
+  it('puts the result where the decided card was', async () => {
+    const { controller, server } = await opened([apiProposal('p1', [
+      apiChange('a'), apiChange('b'), apiChange('c'),
+    ])]);
+    server.proposals = [apiProposal('p1', [apiChange('a'), apiChange('c')])];
+    await controller.reject('p1', 'b');
+    expect(controller.banner.value?.at)
+      .toEqual({ proposalId: 'p1', before: 'c' });
+    server.proposals = [apiProposal('p1', [apiChange('a')])];
+    await controller.reject('p1', 'c');
+    expect(controller.banner.value?.at)
+      .toEqual({ proposalId: 'p1', before: null });
+    server.proposals = [];
+    await controller.reject('p1', 'a');
+    expect(controller.banner.value?.at).toBeUndefined();
+  });
+
+  it('keeps the updated marks over a visit to the editor', async () => {
+    const { controller, server } = await opened();
+    server.proposals = [
+      apiProposal('p1', [apiChange('a', { sequence: 2 }), apiChange('b')]),
+    ];
+    await controller.reload();
+    controller.close({ keepMarks: true });
+    expect(controller.cards.value.a).toEqual({ updated: true });
+    controller.close();
+    expect(controller.cards.value.a).toBeUndefined();
+  });
+
+  it('marks a joined card with an id of its own as updated', async () => {
+    const order = item('entryOrder');
+    const { controller, server } = await opened([apiProposal('p1', [
+      apiChange('a', { sequence: 1, items: [item('entry')] }),
+      apiChange('b', { sequence: 2, items: [order] }),
+    ])]);
+    for (const sequence of [2, 3]) {
+      const id = `joined-${sequence}`;
+      server.proposals = [apiProposal('p1', [
+        apiChange(id, { sequence, items: [item('entry'), order] }),
+      ])];
+      controller.frame();
+      await flushPromises();
+      expect(controller.cards.value[id]?.updated).toBe(true);
+      expect(controller.announcement.value).toBeNull();
+    }
   });
 
   it('retries once after a rejected CSRF token', async () => {

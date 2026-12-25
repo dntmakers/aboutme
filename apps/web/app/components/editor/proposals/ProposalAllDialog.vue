@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeMount, ref, watch } from 'vue';
+import { computed, onBeforeMount, ref, useId, watch } from 'vue';
 
 import HeldWorkNotice from '@/components/app/HeldWorkNotice.vue';
 import {
@@ -31,6 +31,7 @@ const { locale } = useLocale();
 const copy = computed(() => editorProposalsCopy[locale.value]);
 const shell = computed(() => editorShellCopy[locale.value]);
 const cancelButton = ref<{ $el?: HTMLElement } | null>(null);
+const reasonId = `proposal-dialog-reason-${useId()}`;
 let opener: HTMLElement | null = null;
 let cancelled = false;
 
@@ -58,6 +59,10 @@ const confirmLabel = computed(() => {
   }
   if (props.dialog?.phase === 'network') return shell.value.tryAgain;
   return accepting.value ? copy.value.acceptAll : copy.value.rejectAll;
+});
+const reason = computed(() => {
+  if (props.offline) return copy.value.offlineBlocked;
+  return accepting.value && props.blocked ? copy.value.acceptBlocked : '';
 });
 const confirmDisabled = computed(() => busy.value
   || props.locked
@@ -105,7 +110,7 @@ function onCloseAutoFocus(event: Event): void {
   >
     <AlertDialogContent
       :aria-busy="busy || undefined"
-      class="max-w-[32rem] sm:max-w-[32rem]"
+      class="[overflow-wrap:anywhere] sm:max-w-[32rem]"
       @close-auto-focus="onCloseAutoFocus"
       @escape-key-down="guardBusy"
       @interact-outside="guardBusy"
@@ -143,6 +148,14 @@ function onCloseAutoFocus(event: Event): void {
       >
         {{ dialog.phase === 'network' ? copy.network : copy.busy }}
       </StatusBanner>
+      <p
+        :id="reasonId"
+        class="text-sm text-muted-foreground empty:hidden"
+        data-dialog-blocked
+        role="status"
+      >
+        {{ reason }}
+      </p>
       <AlertDialogFooter>
         <Button
           ref="cancelButton"
@@ -155,6 +168,7 @@ function onCloseAutoFocus(event: Event): void {
           {{ copy.cancel }}
         </Button>
         <Button
+          :aria-describedby="reason === '' ? undefined : reasonId"
           data-action="proposal-dialog-confirm"
           :disabled="confirmDisabled"
           type="button"

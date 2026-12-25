@@ -55,11 +55,57 @@ describe('project proposals', () => {
   it('shows changed fields and a proposed address', async () => {
     const wrapper = await mount();
     expect(wrapper.text()).toContain(copy.changedFields(2));
+    expect(wrapper.get('[data-project-changes]').classes())
+      .toContain('@container');
     expect(wrapper.get('[data-row="address"]').text()).toContain('store');
     expect(wrapper.text()).toContain(copy.privateEffect);
     await wrapper.get('[data-action="project-proposal-accept"]')
       .trigger('click');
     expect(wrapper.emitted('accept')).toEqual([['p1']]);
+  });
+
+  it('says when a proposal expires and that its assistant left', async () => {
+    const wrapper = await mount({
+      now: new Date('2026-12-20T10:00:00Z'),
+      list: {
+        kind: 'ready', revision: '7', publishedResumeIds: [], current,
+        proposals: [{
+          ...proposal, assistant: { name: 'Sample agent', connected: false },
+        }],
+      },
+    });
+    const shared = editorProposalsCopy.en;
+    expect(wrapper.get('[data-proposal-standing]').text())
+      .toBe(`${shared.expires(13)} · ${shared.disconnected}`);
+  });
+
+  it('lets the owner read a language before it is deleted', async () => {
+    const both = {
+      ...current,
+      technologies: ['Go', 'Vue'],
+      text: { ...current.text, vi: { name: 'Cửa hàng', role: 'Trưởng nhóm' } },
+    };
+    const wrapper = await mount({
+      list: {
+        kind: 'ready', revision: '7', publishedResumeIds: [], current: both,
+        proposals: [{
+          ...proposal, proposed: { ...current, technologies: ['Go', 'Nuxt'] },
+        }],
+      },
+    });
+    const removed = wrapper.get('[data-language-fields="languageRemoved"]');
+    expect(removed.element.tagName).toBe('DETAILS');
+    expect(removed.attributes('open')).toBeUndefined();
+    expect(removed.text()).toContain(copy.languageRemovedShow);
+    expect(removed.findAll('dd').map((field) => field.text()))
+      .toEqual(['Cửa hàng', 'Trưởng nhóm']);
+    const technologies = wrapper.get('[data-row="technologies"]');
+    expect(technologies.get('del').text()).toBe('Vue');
+    expect(technologies.get('ins').text()).toBe('Nuxt');
+    expect(technologies.get('ins').classes()).toContain('underline');
+    expect(technologies.html()).not.toContain('border-l-[3px]');
+    expect(technologies.get('[data-mark-summary]').text())
+      .toBe('The proposal adds 1 item and removes 1 item.');
   });
 
   it('blocks Accept while the form is unsaved', async () => {
@@ -70,6 +116,8 @@ describe('project proposals', () => {
       wrapper.get('[data-accept-blocked]').attributes('id'));
     await accept.trigger('click');
     expect(wrapper.emitted('accept')).toBeUndefined();
+    expect(wrapper.get('article [data-blocked-note]').text())
+      .toBe(copy.acceptBlockedDirty);
   });
 
   it('names the public resumes and what a deletion removes', async () => {
@@ -84,8 +132,8 @@ describe('project proposals', () => {
       publicTitles: ['My resume'],
       linkedCount: 1,
     });
-    expect(wrapper.text()).toContain(copy.deletePages);
-    expect(wrapper.text()).toContain(copy.publicEffect(1, ['My resume']));
+    expect(wrapper.text()).toContain(copy.deleteEffect(1, ['My resume']));
+    expect(wrapper.text()).not.toContain(copy.publicEffect(1, ['My resume']));
   });
 
   it('offers only Dismiss on a stale proposal', async () => {
@@ -146,6 +194,7 @@ describe('project proposals', () => {
     });
     expect(wrapper.findAll('[data-claim-line]').map((line) => line.text()))
       .toEqual(['Cut cost by 40%', 'Lead']);
+    expect(wrapper.find('[data-proposal-claims] h4').exists()).toBe(true);
     expect(wrapper.get('[data-action="project-proposal-accept"]')
       .attributes('aria-disabled')).toBeUndefined();
   });

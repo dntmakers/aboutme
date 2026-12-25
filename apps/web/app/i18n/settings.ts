@@ -64,8 +64,8 @@ export const settingsCopy: WorkspaceCopy<SettingsCopy> = {
     linkProvider: (provider) => `Liên kết ${provider}`,
     secondFactorEndsOtherSessions:
       'Thêm, thay, hoặc xóa passkey hay ứng dụng xác thực, hoặc tạo lại mã '
-      + 'khôi phục, sẽ đăng xuất mọi thiết bị và tác nhân đã kết nối khác. '
-      + 'Thiết bị này vẫn giữ đăng nhập.',
+      + 'khôi phục, sẽ đăng xuất mọi thiết bị khác và trợ lý AI '
+      + 'đã kết nối. Thiết bị này vẫn giữ đăng nhập.',
   },
   en: {
     title: 'Settings',
@@ -101,6 +101,6 @@ export const settingsCopy: WorkspaceCopy<SettingsCopy> = {
     secondFactorEndsOtherSessions:
       'Adding, replacing, or removing a passkey or authenticator app, or '
       + 'regenerating recovery codes, signs out every other device and '
-      + 'connected agent. This device stays signed in.',
+      + 'connected AI assistant. This device stays signed in.',
   },
 };

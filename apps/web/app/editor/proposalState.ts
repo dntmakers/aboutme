@@ -21,6 +21,7 @@ export type CardAlert
     | 'staleNow'
     | 'revisionChanged'
     | 'invalid'
+    | 'projectLinked'
     | 'network'
     | 'busy'
     | 'failed';
@@ -36,6 +37,7 @@ export type GroupAlert
   = | { readonly kind: 'changedAll' }
     | { readonly kind: 'staleAll'; readonly count: number }
     | { readonly kind: 'invalidAll' }
+    | { readonly kind: 'projectLinkedAll' }
     | { readonly kind: 'revisionChanged' }
     | { readonly kind: 'failed' };
 
@@ -49,7 +51,15 @@ export type ResultContent
     | { readonly kind: 'dismissed' }
     | { readonly kind: 'gone' };
 
-export type ResultBanner = { readonly id: number } & ResultContent;
+export interface ResultPlace {
+  readonly proposalId: string;
+  readonly before: string | null;
+}
+
+export type ResultBanner = {
+  readonly id: number;
+  readonly at?: ResultPlace;
+} & ResultContent;
 
 export type Announcement
   = | {
@@ -86,7 +96,7 @@ export type ProjectProposalListState
     };
 
 export type ProjectCardAlert
-  = | Exclude<CardAlert, 'revisionChanged'>
+  = | Exclude<CardAlert, 'revisionChanged' | 'projectLinked'>
     | 'slugTaken'
     | 'slugHeld';
 

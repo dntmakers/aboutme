@@ -9,6 +9,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { useCapabilities } from '@/composables/useCapabilities';
 import type { Locale } from '@/i18n/locale';
 import type { ProjectsCopy } from '@/i18n/projects';
 import { formatRelativeTime } from '@/utils/relativeTime';
@@ -31,6 +32,7 @@ const emit = defineEmits<{
 }>();
 
 const SHOWN_TECHNOLOGIES = 3;
+const { changeReview } = useCapabilities();
 
 function pendingCount(project: Project): number {
   return project.pendingProposalCount ?? 0;
@@ -97,12 +99,13 @@ function languageLabel(project: Project, key: string): string {
           {{ projectRole(project) }}
         </p>
         <NuxtLink
-          v-if="pendingCount(project) > 0"
+          v-if="changeReview && pendingCount(project) > 0"
           :aria-label="
             copy.pendingName(pendingCount(project), nameOf(project))
           "
-          class="relative z-10 mt-1 inline-flex items-center gap-1.5 text-xs
-            font-semibold text-link hover:underline focus-visible:underline"
+          class="relative z-10 flex min-h-8 w-fit items-center gap-1.5 text-sm
+            font-semibold text-link hover:underline focus-visible:underline
+            pointer-coarse:min-h-11"
           data-project-pending
           :to="
             `/app/projects/${encodeURIComponent(project.id)}`
@@ -110,8 +113,9 @@ function languageLabel(project: Project, key: string): string {
           "
         >
           <FileDiff
-            :size="14"
+            :size="16"
             aria-hidden="true"
+            class="shrink-0"
           />
           {{ copy.pending(pendingCount(project)) }}
         </NuxtLink>

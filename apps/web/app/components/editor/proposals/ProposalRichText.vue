@@ -50,6 +50,10 @@ const content = computed(() => {
   color: var(--muted-foreground);
 }
 
+.proposal-rich-text:has([data-mark]) {
+  padding-inline-start: 12px;
+}
+
 .proposal-rich-text :deep([data-mark]) {
   margin-inline-start: -12px;
   padding-inline-start: 9px;

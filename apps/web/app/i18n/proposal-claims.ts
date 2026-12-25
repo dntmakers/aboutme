@@ -4,7 +4,8 @@ import type { WorkspaceCopy } from './workspace';
 type ProposalClaimsCopy = {
   readonly heading: string;
   readonly unsourced: string;
-  readonly summary: (count: number) => string;
+  readonly check: string;
+  readonly count: (count: number) => string;
   readonly source: Readonly<Record<ProposalSource['kind'], {
     readonly before: string;
     readonly after: string;
@@ -15,9 +16,9 @@ type ProposalClaimsCopy = {
 export const proposalClaimsCopy: WorkspaceCopy<ProposalClaimsCopy> = {
   vi: {
     heading: 'Nội dung mới',
-    unsourced: 'Chưa có nguồn',
-    summary: (count) => `${count} thay đổi có nội dung mới chưa có nguồn. `
-      + 'Hãy kiểm tra trước khi chấp nhận.',
+    unsourced: 'Trợ lý chưa nêu nguồn',
+    check: 'Hãy kiểm tra xem có đúng với bạn không trước khi chấp nhận.',
+    count: (count) => `${count} thay đổi chưa nêu nguồn`,
     source: {
       owner_statement: {
         before: 'Nguồn trợ lý nêu: bạn nói trong cuộc trò chuyện', after: '',
@@ -34,12 +35,11 @@ export const proposalClaimsCopy: WorkspaceCopy<ProposalClaimsCopy> = {
   },
   en: {
     heading: 'New content',
-    unsourced: 'No source',
-    summary: (count) => (count === 1
-      ? '1 change adds content with no source. '
-      + 'Check them before you accept.'
-      : `${count} changes add content with no source. `
-        + 'Check them before you accept.'),
+    unsourced: 'No source named',
+    check: 'Check that it is true for you before you accept.',
+    count: (count) => (count === 1
+      ? '1 change with no source named'
+      : `${count} changes with no source named`),
     source: {
       owner_statement: {
         before: 'Source named by the assistant: you said it in the chat',

@@ -59,7 +59,7 @@ function measure(): void {
   markBelow.value = bodies.some((body) => {
     const top = body.getBoundingClientRect().top;
     return [...body.querySelectorAll('ins, del, [data-mark]')].some(
-      (mark) => mark.getBoundingClientRect().top - top >= COLLAPSED_PX,
+      (mark) => mark.getBoundingClientRect().bottom - top > COLLAPSED_PX,
     );
   });
 }
@@ -83,9 +83,9 @@ const blockClass
 </script>
 
 <template>
-  <div class="grid gap-2">
+  <div class="grid min-w-0 gap-2">
     <div
-      class="grid gap-2"
+      class="grid min-w-0 gap-2"
       :class="proposedOnly ? '' : '@min-[36rem]:grid-cols-2 @min-[36rem]:gap-3'"
     >
       <div
@@ -187,7 +187,8 @@ const blockClass
     <Button
       v-if="overflows"
       :aria-expanded="expanded"
-      class="justify-self-start"
+      class="h-auto min-h-9 justify-self-start px-0 text-left
+        whitespace-normal"
       data-action="proposal-show-more"
       size="sm"
       type="button"

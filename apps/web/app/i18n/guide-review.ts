@@ -41,9 +41,9 @@ const reviewText: Record<Locale, ReviewText> = {
     projects: 'Đọc và chỉnh sửa dự án trong thư viện, và gắn dự án vào CV. '
       + 'Thay đổi trên một dự án đang hiện trên CV có bật xem lại sẽ chờ bạn '
       + 'chấp nhận.',
-    ownProposals: 'Xem những thay đổi chính nó đã đề xuất và biết bạn chấp '
-      + 'nhận hay từ chối.',
-    cannotDecide: 'Tự chấp nhận thay đổi nó đề xuất, tắt chế độ xem lại, hay '
+    ownProposals: 'Xem những thay đổi do chính trợ lý đề xuất và biết bạn '
+      + 'chấp nhận hay từ chối.',
+    cannotDecide: 'Tự chấp nhận thay đổi của mình, tắt chế độ xem lại, hay '
       + 'xem và khôi phục lịch sử CV.',
     after: [
       t('Với CV đang công khai có bật xem lại, mở trình chỉnh sửa và chọn '),
@@ -54,7 +54,7 @@ const reviewText: Record<Locale, ReviewText> = {
     ],
     revoke: [
       t('Thu hồi bất cứ lúc nào trong '), settings('Cài đặt'),
-      t(' > Tác nhân đã kết nối. Yêu cầu tiếp theo của trợ lý sẽ bị từ chối; '
+      t(' > Trợ lý AI đã kết nối. Yêu cầu tiếp theo của trợ lý sẽ bị từ chối; '
         + 'các thay đổi đã lưu vẫn còn, còn các thay đổi đang chờ bạn xem lại '
         + 'sẽ bị hủy.'),
     ],
@@ -102,7 +102,7 @@ const reviewText: Record<Locale, ReviewText> = {
     ],
     revoke: [
       t('Revoke any time in '), settings('Settings'),
-      t(' > Connected agents. The assistant\'s next request is refused; '
+      t(' > Connected AI assistants. The assistant\'s next request is refused; '
         + 'changes it already saved stay, and changes still waiting for your '
         + 'review are discarded.'),
     ],

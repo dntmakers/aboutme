@@ -28,6 +28,7 @@ export const context: ProposalContext = {
   publicLink: 'aboutme.vn/sample',
   photo: { kind: 'unavailable' },
   sharedProjectIds: new Set(),
+  places: new Map([['work', new Set(['one'])]]),
 };
 
 const workSection = {

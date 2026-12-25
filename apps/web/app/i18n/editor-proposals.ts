@@ -2,7 +2,6 @@ import type { WorkspaceCopy } from './workspace';
 
 export type EditorProposalsCopy = {
   readonly toolName: (n: number) => string;
-  readonly lead: string;
   readonly count: (n: number) => string;
   readonly countName: (n: number) => string;
   readonly publicNote: (link: string) => string;
@@ -10,6 +9,7 @@ export type EditorProposalsCopy = {
   readonly reviewOffNote: string;
   readonly unpublishedNote: string;
   readonly acceptBlocked: string;
+  readonly offlineBlocked: string;
   readonly groupLabel: (name: string) => string;
   readonly assistantUnnamed: string;
   readonly groupCount: (n: number) => string;
@@ -40,6 +40,8 @@ export type EditorProposalsCopy = {
   readonly becomes: string;
   readonly empty: string;
   readonly default: string;
+  readonly projectIsLinked: string;
+  readonly projectNotLinked: string;
   readonly shown: string;
   readonly hidden: string;
   readonly newEntry: string;
@@ -59,6 +61,7 @@ export type EditorProposalsCopy = {
   readonly noCrop: string;
   readonly noPhoto: string;
   readonly photoUnavailable: string;
+  readonly photoLoadFailed: string;
   readonly photoDeleteNote: string;
   readonly projectLink: (project: string) => string;
   readonly projectRefresh: (project: string) => string;
@@ -77,9 +80,20 @@ export type EditorProposalsCopy = {
     added: number,
     removed: number,
   ) => string;
+  readonly itemSummary: (
+    added: number,
+    changed: number,
+    removed: number,
+  ) => string;
   readonly stale: string;
   readonly staleShow: string;
   readonly staleUnreadable: string;
+  readonly stalePartUnreadable: string;
+  readonly openEntry: string;
+  readonly openSection: string;
+  readonly entryWaiting: string;
+  readonly personalWaiting: string;
+  readonly showChange: string;
   readonly accept: string;
   readonly reject: string;
   readonly dismiss: string;
@@ -107,6 +121,8 @@ export type EditorProposalsCopy = {
   readonly revisionChanged: string;
   readonly invalid: string;
   readonly invalidAll: string;
+  readonly projectLinked: string;
+  readonly projectLinkedAll: string;
   readonly gone: string;
   readonly network: string;
   readonly busy: string;
@@ -117,24 +133,38 @@ function counted(n: number, one: string, many: string): string {
   return n === 1 ? `1 ${one}` : `${n} ${many}`;
 }
 
+function listed(
+  start: string,
+  parts: readonly (readonly [number, string])[],
+  and: string,
+  none: string,
+): string {
+  const said = parts.filter(([n]) => n > 0).map(([, text]) => text);
+  const last = said.pop();
+  if (last === undefined) return none;
+  return said.length === 0
+    ? `${start}${last}.`
+    : `${start}${said.join(', ')}${and}${last}.`;
+}
+
 export const editorProposalsCopy: WorkspaceCopy<EditorProposalsCopy> = {
   vi: {
     toolName: (n) => `Thay đổi được đề xuất, ${n} đang chờ`,
-    lead: 'Trợ lý AI đề xuất các thay đổi dưới đây. Chưa thay đổi nào được '
-      + 'lưu vào CV cho đến khi bạn chấp nhận.',
     count: (n) => `${n} đang chờ`,
     countName: (n) => `${n} thay đổi đang chờ bạn xem lại`,
     publicNote: (link) =>
-      'CV này đang công khai. Thay đổi bạn chấp nhận sẽ hiện ngay tại '
+      'Chỉ khi bạn chấp nhận, thay đổi mới vào CV và hiện ngay tại '
       + `${link}.`,
-    privateNote: 'CV này chưa công khai, nên chỉ bạn thấy thay đổi sau khi '
-      + 'chấp nhận.',
+    privateNote: 'Chỉ khi bạn chấp nhận, thay đổi mới vào CV. CV chưa công '
+      + 'khai, nên chỉ bạn thấy.',
     reviewOffNote: 'Bạn đã tắt xem lại cho CV này, nên trợ lý AI lưu thay '
       + 'đổi mới trực tiếp. Các thay đổi dưới đây vẫn chờ bạn quyết định.',
     unpublishedNote: 'CV này không còn công khai, nên trợ lý AI lưu thay đổi '
       + 'mới trực tiếp. Các thay đổi dưới đây vẫn chờ bạn quyết định.',
-    acceptBlocked: 'Hãy lưu hoặc giải quyết các thay đổi của bạn và chờ kiểm '
-      + 'tra phiên thành công trước khi chấp nhận.',
+    acceptBlocked: 'Chờ CV lưu xong rồi mới chấp nhận được. Nếu có thông báo '
+      + 'ở trên hoặc một ô bạn điền chưa xong, hãy xử lý trước.',
+    offlineBlocked: 'Bạn đang ngoại tuyến. Hãy kết nối lại để chấp nhận hoặc '
+      + 'từ chối.',
     groupLabel: (name) => `Thay đổi do ${name} đề xuất`,
     assistantUnnamed: 'Một trợ lý AI',
     groupCount: (n) => `${n} thay đổi`,
@@ -144,8 +174,8 @@ export const editorProposalsCopy: WorkspaceCopy<EditorProposalsCopy> = {
     acceptAll: 'Chấp nhận tất cả',
     rejectAll: 'Từ chối tất cả',
     moreCards: (n) => `Hiện thêm ${n} thay đổi`,
-    retention: 'Thay đổi bạn chưa quyết định sẽ tự hết hạn 14 ngày sau thay '
-      + 'đổi đầu tiên của trợ lý đó.',
+    retention: 'Thay đổi bạn chưa quyết định sẽ tự hết hạn sau 14 ngày, tính '
+      + 'từ lúc trợ lý bắt đầu đợt đề xuất này.',
     arrived: (n, name) => `${name} vừa đề xuất ${n} thay đổi mới.`,
     withdrawn: 'Trợ lý đã rút lại một thay đổi.',
     loading: 'Đang tải các thay đổi được đề xuất',
@@ -162,7 +192,7 @@ export const editorProposalsCopy: WorkspaceCopy<EditorProposalsCopy> = {
       + 'lý lưu thay đổi thẳng lên CV đang công khai.',
     openPublish: 'Mở cài đặt xuất bản',
     titleEntry: (section, entry) => `${section} › ${entry}`,
-    titleMetadata: 'Tiêu đề và ngôn ngữ CV',
+    titleMetadata: 'Tên và ngôn ngữ CV',
     titleSeveral: 'Nhiều phần của CV',
     entryUntitled: 'Mục chưa có tiêu đề',
     updatedTag: 'Vừa cập nhật',
@@ -171,6 +201,8 @@ export const editorProposalsCopy: WorkspaceCopy<EditorProposalsCopy> = {
     becomes: 'thành',
     empty: 'Trống',
     default: 'Mặc định',
+    projectIsLinked: 'Có gắn dự án',
+    projectNotLinked: 'Không gắn dự án',
     shown: 'Hiện',
     hidden: 'Ẩn',
     newEntry: 'Mục mới',
@@ -178,8 +210,9 @@ export const editorProposalsCopy: WorkspaceCopy<EditorProposalsCopy> = {
     deleteEntryNote: 'Mục này sẽ bị xóa khỏi CV.',
     newSection: 'Phần mới',
     deletedSection: 'Phần sẽ bị xóa',
-    deleteSectionNote: (n) =>
-      `Phần này và ${n} mục trong đó sẽ bị xóa khỏi CV.`,
+    deleteSectionNote: (n) => (n === 0
+      ? 'Phần này sẽ bị xóa khỏi CV.'
+      : `Phần này và ${n} mục trong đó sẽ bị xóa khỏi CV.`),
     sectionEntries: (n) => `${n} mục`,
     entryDetails: 'Xem chi tiết',
     placement: 'Vị trí các phần',
@@ -192,10 +225,12 @@ export const editorProposalsCopy: WorkspaceCopy<EditorProposalsCopy> = {
     noPhoto: 'Không có ảnh',
     photoUnavailable: 'Không tải được ảnh để so sánh. Nếu bạn chấp nhận, '
       + 'vùng cắt vẫn thay đổi.',
+    photoLoadFailed: 'Không tải được ảnh hiện tại.',
     photoDeleteNote: 'Ảnh sẽ bị gỡ khỏi CV. Muốn dùng ảnh khác, bạn tải lên '
       + 'trong mục Ảnh.',
-    projectLink: (project) => `Thêm dự án ${project} vào CV`,
-    projectRefresh: (project) => `Lấy lại nội dung từ dự án ${project}`,
+    projectLink: (project) => `Thêm dự án “${project}” vào CV`,
+    projectRefresh: (project) =>
+      `Lấy lại nội dung từ dự án “${project}”`,
     projectRefreshNote: 'Tiêu đề, phụ đề, liên kết, thời gian và mô tả của '
       + 'mục được thay bằng nội dung của dự án.',
     projectContent: 'Nội dung trang dự án',
@@ -212,10 +247,23 @@ export const editorProposalsCopy: WorkspaceCopy<EditorProposalsCopy> = {
       `Đề xuất thêm ${added} từ và bỏ ${removed} từ.`,
     blockSummary: (changed, added, removed) =>
       `Đề xuất sửa ${changed} đoạn, thêm ${added} đoạn và bỏ ${removed} đoạn.`,
+    itemSummary: (added, changed, removed) => listed('Đề xuất ', [
+      [added, `thêm ${added} mục`],
+      [changed, `sửa ${changed} mục`],
+      [removed, `bỏ ${removed} mục`],
+    ], ' và ', 'Đề xuất chỉ đổi thứ tự.'),
     stale: 'Không còn áp dụng được: CV hoặc dự án liên quan đã thay đổi sau '
       + 'khi trợ lý đề xuất.',
     staleShow: 'Xem nội dung đã đề xuất',
     staleUnreadable: 'Không còn đọc được nội dung đã đề xuất.',
+    stalePartUnreadable: 'Một phần nội dung đã đề xuất không còn đọc được.',
+    openEntry: 'Mở mục này',
+    openSection: 'Mở phần này',
+    entryWaiting: 'Mục này có thay đổi chờ xem lại. Nếu bạn sửa trước, thay '
+      + 'đổi đó có thể không còn áp dụng được.',
+    personalWaiting: 'Thông tin cá nhân có thay đổi chờ xem lại. Nếu bạn sửa '
+      + 'trước, thay đổi đó có thể không còn áp dụng được.',
+    showChange: 'Xem thay đổi',
     accept: 'Chấp nhận',
     reject: 'Từ chối',
     dismiss: 'Bỏ qua',
@@ -231,7 +279,8 @@ export const editorProposalsCopy: WorkspaceCopy<EditorProposalsCopy> = {
       'CV này chưa công khai, nên chỉ bạn thấy các thay đổi.',
     acceptAllStale: (n) =>
       `${n} thay đổi không còn áp dụng được sẽ ở lại để bạn bỏ qua.`,
-    acceptAllUnsourced: (n) => `${n} thay đổi trong số này không nêu nguồn.`,
+    acceptAllUnsourced: (n) =>
+      `${n} thay đổi trong số này thêm nội dung mà trợ lý chưa nêu nguồn.`,
     undoNote: 'CV hiện tại được lưu vào Lịch sử trước, nên bạn có thể khôi '
       + 'phục.',
     rejectAllTitle: (n, name) => `Từ chối ${n} thay đổi của ${name}?`,
@@ -257,11 +306,16 @@ export const editorProposalsCopy: WorkspaceCopy<EditorProposalsCopy> = {
       + 'Chọn Chấp nhận tất cả lần nữa để chấp nhận những thay đổi còn lại.',
     revisionChanged: 'CV vừa thay đổi ở nơi khác, và trình chỉnh sửa đã tải '
       + 'bản mới nhất. Hãy xem lại rồi chấp nhận lần nữa.',
-    invalid: 'Không thể chấp nhận thay đổi này vì CV sau thay đổi không đạt '
-      + 'các kiểm tra hiện tại. CV không thay đổi.',
-    invalidAll: 'Không thể chấp nhận tất cả cùng lúc vì CV sau các thay đổi '
-      + 'không đạt các kiểm tra hiện tại. Hãy chấp nhận từng thay đổi để biết '
-      + 'thay đổi nào bị chặn. CV không thay đổi.',
+    invalid: 'Chưa chấp nhận được thay đổi này: nếu áp dụng, CV sẽ thiếu '
+      + 'thông tin bắt buộc hoặc vượt giới hạn cho phép. CV không thay đổi.',
+    invalidAll: 'Chưa chấp nhận được tất cả cùng lúc: nếu áp dụng, CV sẽ '
+      + 'thiếu thông tin bắt buộc hoặc vượt giới hạn cho phép. Hãy chấp nhận '
+      + 'từng thay đổi để tìm thay đổi bị chặn. CV không thay đổi.',
+    projectLinked: 'Dự án này đã được gắn ở một mục khác trong CV. Hãy từ '
+      + 'chối thay đổi này, hoặc xóa mục kia trước.',
+    projectLinkedAll: 'Chưa có gì được chấp nhận vì một dự án đã được gắn ở '
+      + 'mục khác trong CV. Hãy chấp nhận từng thay đổi để tìm thay đổi bị '
+      + 'chặn.',
     gone: 'Thay đổi này không còn nữa. Có thể nó đã hết hạn, đã được xử lý ở '
       + 'thẻ khác, hoặc bạn đã thu hồi quyền của trợ lý.',
     network: 'Chưa xác nhận được vì lỗi kết nối. Hãy thử lại; thay đổi sẽ '
@@ -271,22 +325,22 @@ export const editorProposalsCopy: WorkspaceCopy<EditorProposalsCopy> = {
   },
   en: {
     toolName: (n) => `Proposed changes, ${n} waiting`,
-    lead: 'Your AI assistants proposed the changes below. None is saved to the '
-      + 'resume until you accept it.',
     count: (n) => `${n} waiting`,
     countName: (n) => (n === 1
       ? '1 change waiting for your review'
       : `${n} changes waiting for your review`),
     publicNote: (link) =>
-      `This resume is public. A change you accept shows at ${link} at once.`,
-    privateNote: 'This resume isn\'t public, so only you see a change after '
-      + 'you accept it.',
+      'Nothing changes until you accept. Accepted changes show at '
+      + `${link} at once.`,
+    privateNote: 'Nothing changes until you accept. This resume isn\'t '
+      + 'public, so only you see it.',
     reviewOffNote: 'Review is off for this resume, so assistants save new '
       + 'changes directly. The changes below still wait for your decision.',
     unpublishedNote: 'This resume is no longer public, so assistants save new '
       + 'changes directly. The changes below still wait for your decision.',
-    acceptBlocked: 'Save or resolve your own changes and wait for the session '
-      + 'check to succeed before accepting.',
+    acceptBlocked: 'You can accept once the resume is saved. If a notice '
+      + 'shows above, or you left a field half filled in, finish that first.',
+    offlineBlocked: 'You\'re offline. Reconnect to accept or reject.',
     groupLabel: (name) => `Changes proposed by ${name}`,
     assistantUnnamed: 'An AI assistant',
     groupCount: (n) => counted(n, 'change', 'changes'),
@@ -296,8 +350,8 @@ export const editorProposalsCopy: WorkspaceCopy<EditorProposalsCopy> = {
     acceptAll: 'Accept all',
     rejectAll: 'Reject all',
     moreCards: (n) => `Show ${counted(n, 'more change', 'more changes')}`,
-    retention: 'Changes you don\'t decide expire 14 days after that '
-      + 'assistant\'s first one.',
+    retention: 'Changes you haven\'t decided expire 14 days after the '
+      + 'assistant began this set of proposals.',
     arrived: (n, name) =>
       `${name} just proposed ${counted(n, 'new change', 'new changes')}.`,
     withdrawn: 'The assistant withdrew a change.',
@@ -324,6 +378,8 @@ export const editorProposalsCopy: WorkspaceCopy<EditorProposalsCopy> = {
     becomes: 'becomes',
     empty: 'Empty',
     default: 'Default',
+    projectIsLinked: 'Linked to a project',
+    projectNotLinked: 'Not linked to a project',
     shown: 'Shown',
     hidden: 'Hidden',
     newEntry: 'New entry',
@@ -331,9 +387,10 @@ export const editorProposalsCopy: WorkspaceCopy<EditorProposalsCopy> = {
     deleteEntryNote: 'This entry is deleted from the resume.',
     newSection: 'New section',
     deletedSection: 'Section to delete',
-    deleteSectionNote: (n) =>
-      `This section and its ${counted(n, 'entry is', 'entries are')} deleted `
-      + 'from the resume.',
+    deleteSectionNote: (n) => (n === 0
+      ? 'This section is deleted from the resume.'
+      : `This section and its ${counted(n, 'entry', 'entries')} are deleted `
+        + 'from the resume.'),
     sectionEntries: (n) => counted(n, 'entry', 'entries'),
     entryDetails: 'Show details',
     placement: 'Section placement',
@@ -346,10 +403,11 @@ export const editorProposalsCopy: WorkspaceCopy<EditorProposalsCopy> = {
     noPhoto: 'No photo',
     photoUnavailable: 'The photo couldn\'t be loaded to compare. The crop '
       + 'still changes if you accept.',
+    photoLoadFailed: 'The current photo couldn\'t be loaded.',
     photoDeleteNote: 'The photo is removed from the resume. To use another, '
       + 'upload it in Photo.',
-    projectLink: (project) => `Add the project ${project} to the resume`,
-    projectRefresh: (project) => `Refresh from the project ${project}`,
+    projectLink: (project) => `Add the project “${project}” to the resume`,
+    projectRefresh: (project) => `Refresh from the project “${project}”`,
     projectRefreshNote: 'The entry\'s title, subtitle, link, dates and '
       + 'description are replaced with the project\'s text.',
     projectContent: 'Project page content',
@@ -368,10 +426,23 @@ export const editorProposalsCopy: WorkspaceCopy<EditorProposalsCopy> = {
     blockSummary: (changed, added, removed) =>
       `The proposal changes ${counted(changed, 'block', 'blocks')}, adds `
       + `${added} and removes ${removed}.`,
+    itemSummary: (added, changed, removed) => listed('The proposal ', [
+      [added, `adds ${counted(added, 'item', 'items')}`],
+      [changed, `changes ${counted(changed, 'item', 'items')}`],
+      [removed, `removes ${counted(removed, 'item', 'items')}`],
+    ], ' and ', 'The proposal only changes the order.'),
     stale: 'No longer applies: the resume or a linked project changed after '
       + 'the assistant proposed this.',
     staleShow: 'Show what was proposed',
     staleUnreadable: 'What was proposed can no longer be read.',
+    stalePartUnreadable: 'Part of what was proposed can no longer be read.',
+    openEntry: 'Open this entry',
+    openSection: 'Open this section',
+    entryWaiting: 'This entry has a change waiting for your review. If you '
+      + 'edit it first, that change may no longer apply.',
+    personalWaiting: 'Your personal details have a change waiting for your '
+      + 'review. If you edit them first, that change may no longer apply.',
+    showChange: 'Show the change',
     accept: 'Accept',
     reject: 'Reject',
     dismiss: 'Dismiss',
@@ -390,7 +461,8 @@ export const editorProposalsCopy: WorkspaceCopy<EditorProposalsCopy> = {
       `${counted(n, 'change that no longer applies stays',
         'changes that no longer apply stay')} for you to dismiss.`,
     acceptAllUnsourced: (n) =>
-      `${n} of these changes ${n === 1 ? 'gives' : 'give'} no source.`,
+      `${n} of these changes ${n === 1 ? 'adds' : 'add'} content with no `
+      + 'source named.',
     undoNote: 'The current resume is saved to History first, so you can '
       + 'restore it.',
     rejectAllTitle: (n, name) =>
@@ -420,11 +492,16 @@ export const editorProposalsCopy: WorkspaceCopy<EditorProposalsCopy> = {
         + 'rest.',
     revisionChanged: 'The resume just changed elsewhere, and the editor now '
       + 'has the latest version. Check again, then accept.',
-    invalid: 'This change can\'t be accepted because the resume wouldn\'t pass '
-      + 'the current checks with it. Nothing changed.',
-    invalidAll: 'These can\'t all be accepted together because the resume '
-      + 'wouldn\'t pass the current checks. Accept them one by one to find the '
-      + 'one that is blocked. Nothing changed.',
+    invalid: 'This change can\'t be accepted: the resume would be missing a '
+      + 'required field or go over a limit. Your resume didn\'t change.',
+    invalidAll: 'These can\'t all be accepted together: the resume would be '
+      + 'missing a required field or go over a limit. Accept them one by one '
+      + 'to find the blocked change. Your resume didn\'t change.',
+    projectLinked: 'This project is already linked in another entry on this '
+      + 'resume. Reject this change, or delete the other entry first.',
+    projectLinkedAll: 'Nothing was accepted because one project is already '
+      + 'linked in another entry on this resume. Accept the changes one by one '
+      + 'to find the blocked one.',
     gone: 'This change is gone. It may have expired, been decided in another '
       + 'tab, or been withdrawn when you revoked the assistant.',
     network: 'We couldn\'t confirm this because of a connection problem. Try '

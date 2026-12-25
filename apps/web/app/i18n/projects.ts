@@ -97,6 +97,7 @@ export type ProjectsCopy = {
   readonly reload: string;
   readonly saveInvalid: string;
   readonly addressTitle: string;
+  readonly proposalAddressTitle: string;
   readonly newAddress: string;
   readonly addressHint: string;
   readonly addressNote: string;
@@ -239,6 +240,7 @@ export const projectsCopy: WorkspaceCopy<ProjectsCopy> = {
     saveInvalid:
       'Không thể lưu dự án này. Hãy kiểm tra các trường rồi thử lại.',
     addressTitle: 'Đổi địa chỉ',
+    proposalAddressTitle: 'Xác nhận chấp nhận đề xuất và đổi địa chỉ',
     newAddress: 'Địa chỉ mới',
     addressHint:
       'Từ 2 đến 40 ký tự: chữ thường không dấu, số và dấu gạch ngang đơn.',
@@ -401,6 +403,7 @@ export const projectsCopy: WorkspaceCopy<ProjectsCopy> = {
     saveInvalid:
       'This project could not be saved. Check the fields and try again.',
     addressTitle: 'Change address',
+    proposalAddressTitle: 'Confirm the proposal and the address change',
     newAddress: 'New address',
     addressHint:
       '2 to 40 characters: lowercase letters, digits and single hyphens.',

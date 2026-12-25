@@ -2,8 +2,8 @@
 
 Where reviewed changes appear outside the editor's
 [Proposed changes panel](proposed-changes.md): the resume list, the project
-library, the publish dialog's review setting, the project editor, and Connected
-agents. Each shows only
+library, the publish dialog's review setting, the project editor, and the
+connected AI assistants in Settings. Each shows only
 [while the review flag is on](proposed-changes.md#when-it-shows). The
 [change review design](../change-review.md#review) owns the rules.
 
@@ -14,11 +14,12 @@ A resume with changes waiting shows its count on its paper card
 the updated time and the state mark:
 
 - a link to `/app/resumes/{id}?panel=proposals`, which opens the editor on the
-  panel: a 14 px `FileDiff` icon and `resumeList.pending(n)` at 12/1.5 weight
-  600 in `--link`, 6 px between them, underlined on hover and focus. On the
-  paper surface `--link` is `#4336C9`, 8.05:1 on white in both themes;
-- 24 px side padding and 4 px above, as the card's text; it sits above the
-  card's own link, so the rest of the card still opens the editor as before;
+  panel: a 16 px `FileDiff` icon and `resumeList.pending(n)` at 14 px weight 600
+  in `--link`, 6 px between them, underlined on hover and focus. On the paper
+  surface `--link` is `#4336C9`, 8.05:1 on white in both themes;
+- at least 32 px high, 44 px under `pointer: coarse`, so a thumb does not fall
+  through to the card's own link. It sits above that link and is only as wide as
+  its text, so the rest of the card still opens the editor as before;
 - its name is `resumeList.pendingName(n, title)`. Above 99 it reads “99+”.
 
 The count is `pendingChangeCount`: stored changes, pending and stale together.
@@ -33,9 +34,9 @@ A card that is saving, or whose rename is held, keeps the link.
 A library project with proposals waiting shows its count in its row
 ([project list](projects.md#project-list)), under the role line:
 
-- a link to `/app/projects/{id}#project-proposals`: a 14 px `FileDiff` icon and
-  `projects.pending(n)` at 12/1.5 weight 600 in `--link`, underlined on hover
-  and focus, above the row's own link;
+- a link to `/app/projects/{id}#project-proposals`: a 16 px `FileDiff` icon and
+  `projects.pending(n)` at 14 px weight 600 in `--link`, underlined on hover and
+  focus, above the row's own link, with the resume card's target sizes;
 - its name is `projects.pendingName(n, name)`.
 
 Below 640 px it keeps its place in the stacked row, after the role. The header
@@ -52,9 +53,10 @@ main color.
 
 - It shows the stored setting, on for every resume until the owner turns it off.
 - Like PDF download, it is disabled until Public resume is on, and `needsPublic`
-  then follows its help text. Turning Public resume off never changes it, so a
-  resume published again keeps the owner's choice.
-- Its help text is `help`. It is sent with the dialog's primary action, only
+  then takes the place of its help text. Turning Public resume off never changes
+  it, so a resume published again keeps the owner's choice.
+- Its help text is `help`. While the review capability is off the dialog never
+  sends the setting. Otherwise it is sent with the dialog's primary action, only
   when it differs from the stored value, and saved with the other options.
   Nothing is sent when the switch moves.
 - When the owner moves it from on to off, a `--surface-mist` note with a 10 px
@@ -92,7 +94,8 @@ is absent when none wait. It has the section heading `title` at 20/1.4 weight
 [card forms](proposed-changes-cards.md#forms):
 
 1. the meta line: a 16 px `Bot` icon, the assistant's name and the time, as on a
-   resume card;
+   resume card, then `expires(days)` or `expiresToday` and, when the assistant's
+   grant no longer exists, “ · ” and `disconnected`;
 2. the lead: `leadUpdate(name)` or `leadDelete(name)`;
 3. for an update, `changedFields(n)`, then one part per field that differs
    between the saved project and the proposed one, in the form's order:
@@ -100,18 +103,20 @@ is absent when none wait. It has the section heading `title` at 20/1.4 weight
      text, each headed by its language when the project has more than one
      (“Tiếng Việt · Mô tả”);
    - Dates, Repository link and Demo link as short rows;
-   - Technologies as two tag lists, added tags with the changed-block bar and
-     removed tags struck;
+   - Technologies as two tag lists, added tags as `ins` with the changed-block
+     bar and removed tags as struck `del`, then a hidden `itemSummary`;
    - `languageAdded` with that language's fields as a field list,
-     `languageRemoved`, and `defaultLanguage` as a short row. Fields that do not
+     `languageRemoved` with the fields it deletes under the closed
+     `languageRemovedShow` disclosure, since a project keeps no history to read
+     them from later, and `defaultLanguage` as a short row. Fields that do not
      differ are not shown. The address (`projects.addressLabel`) is a short row
      too, since an update can rename the project and move its public address.
      The evidence is not part of a proposal;
-4. for a delete, `projects.deleteLinked(count)` when resumes link the project,
-   then `deletePages`;
+4. for a delete, `projects.deleteLinked(count)` when resumes link the project;
 5. the effect, weight 600: `publicEffect(n, titles)` naming the public resumes
-   that show the project, else `privateEffect`; then `noUndo` in muted text, and
-   `several` when two or more cards show;
+   that show the project, `deleteEffect(n, titles)` for a delete, whose pages
+   stop instead of changing, else `privateEffect`; then `noUndo` in muted text,
+   and `several` when two or more cards show;
 6. Accept (main pill) and Reject (outline pill), or Dismiss alone on a stale
    card, which reads `stale` with the proposed values under `staleShow`, or
    `staleUnreadable` when the server can no longer read the update.
@@ -130,12 +135,15 @@ never blocks the form.
 
 Accept is `aria-disabled`, described by `acceptBlockedDirty`, while the form has
 unsaved changes or a save is in flight, so the owner compares against what is
-saved. Accept sends the proposal with its sequence number, the project revision
-the page loaded, and a new idempotency key. Accepting a delete opens the page's
+saved. Pressing it then shows `acceptBlockedDirty` under the card's buttons.
+Accept sends the proposal with its sequence number, the project revision the
+page loaded, and a new idempotency key. Accepting a delete opens the page's
 Delete confirmation, with its reauthentication step
 ([project editor](projects.md#project-editor)); confirming there sends the
 accept. Accepting an update that changes the address can answer
-`403 reauth_required` and uses the same step as changing the address.
+`403 reauth_required` and uses the same step as changing the address. That
+dialog is titled `projects.proposalAddressTitle`, because confirming it applies
+the whole proposal, and shows the locked address without its format hint.
 
 | Outcome                      | What the page does                                                                                                                                                                                         |
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -154,13 +162,22 @@ accept. Accepting an update that changes the address can answer
 | Session lost                 | The page's sign-in path; nothing is resent on its own                                                                                                                                                      |
 
 After a card leaves, focus moves to the next card's first line, else the
-section's banner, else the page heading. Alerts on a card are `role="alert"`.
-Cards use the panel's card values: a 1 px `--border` edge, 10 px radius, 16 px
-padding, 12 px below 640 px, where Accept and Reject are 40 px high and share
-the row. In the 48 rem column Current and Proposed sit side by side from 640 px
-and stack below it. Nothing overflows from 320 px.
+section's banner, else the page heading. When the confirmation closes on a
+failure the card shows, focus moves to the card's Accept, or to its first line
+while Accept cannot be pressed. Alerts on a card are `role="alert"`. Cards use
+the panel's card values: a 1 px `--border` edge, 10 px radius, 16 px padding, 12
+px below 640 px, where Accept and Reject are 40 px high and share the row. In
+the 48 rem column Current and Proposed sit side by side from 640 px and stack
+below it. Nothing overflows from 320 px.
 
-## Connected agents
+## Connected AI assistants
+
+Settings lists each assistant with its permissions, the dates it was connected
+and last used in the browser's time zone, and one action. The visible label is
+short, so its accessible name is `revokeName(name)` or `withdrawName(name)`, and
+the confirmation names the assistant too. When the request fails, the dialog
+stays open and shows `actionFailed` above its buttons, where the person is
+looking.
 
 Revoking an assistant withdraws its waiting proposals
 ([lifetime](../change-review.md#lifetime)). The revoke dialog in Settings says
@@ -188,42 +205,54 @@ heading, because the button that opened the dialog is gone.
 `staleShow`, `staleUnreadable` and `updatedTag` from `editorProposals`, and the
 field labels of `projects`. English uses the singular for one.
 
-| Key                                     | Vietnamese                                                                                                                                                                                                              | English                                                                                                                                                                                                                        |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `resumeList.pending(n)`                 | {n} thay đổi chờ xem lại                                                                                                                                                                                                | {n} changes to review                                                                                                                                                                                                          |
-| `resumeList.pendingName(n, title)`      | {n} thay đổi chờ xem lại trong {title}                                                                                                                                                                                  | {n} changes to review in {title}                                                                                                                                                                                               |
-| `projects.pending(n)`                   | {n} đề xuất chờ xem lại                                                                                                                                                                                                 | {n} proposals to review                                                                                                                                                                                                        |
-| `projects.pendingName(n, name)`         | {n} đề xuất chờ xem lại cho {name}                                                                                                                                                                                      | {n} proposals to review for {name}                                                                                                                                                                                             |
-| `publish.review.label`                  | Xem lại thay đổi của trợ lý AI                                                                                                                                                                                          | Review assistant changes                                                                                                                                                                                                       |
-| `publish.review.help`                   | Khi CV này công khai, thay đổi của trợ lý AI chờ bạn chấp nhận rồi mới được lưu, nên trang công khai giữ nguyên cho đến lúc đó. Trợ lý cũng không tải ảnh lên hay xóa được CV này. Chỉnh sửa của bạn vẫn được lưu ngay. | While this resume is public, an AI assistant's changes wait until you accept them, so the public page stays as it is until then. An assistant also can't upload a photo to it or delete it. Your own edits still save at once. |
-| `publish.review.needsPublic`            | Chỉ có hiệu lực khi CV công khai. Với CV chưa công khai, trợ lý lưu thay đổi trực tiếp.                                                                                                                                 | Takes effect only while the resume is public. On an unpublished resume, assistants save changes directly.                                                                                                                      |
-| `publish.issue.disabled`                | Một tùy chọn vừa thay đổi hiện không dùng được. Tải lại trang rồi thử lại.                                                                                                                                              | An option you changed is not available right now. Reload the page and try again.                                                                                                                                               |
-| `publish.review.offWarning`             | Khi tắt, trợ lý AI lưu thay đổi thẳng lên CV đang công khai và người xem thấy ngay. Trợ lý cũng có thể đổi ảnh hoặc xóa CV này.                                                                                         | With this off, an AI assistant saves changes straight to the public resume, and visitors see them at once. An assistant can also replace the photo or delete this resume.                                                      |
-| `publish.review.offWaiting(n)`          | {n} thay đổi đang chờ vẫn ở lại để bạn xem. Chúng không tự được chấp nhận.                                                                                                                                              | {n} waiting changes stay for you to review. They are not accepted for you.                                                                                                                                                     |
-| `agentSettings.revokeDescriptionReview` | Thu hồi quyền truy cập của tác nhân đã kết nối này? Những thay đổi nó đã đề xuất và còn chờ bạn xem lại sẽ bị hủy.                                                                                                      | Revoke this connected agent's access? Changes it proposed that still wait for your review are discarded.                                                                                                                       |
-| `agentSettings.disconnected`            | Đã ngắt kết nối, còn thay đổi đang chờ                                                                                                                                                                                  | Disconnected, changes waiting                                                                                                                                                                                                  |
-| `agentSettings.withdraw`                | Hủy các thay đổi                                                                                                                                                                                                        | Withdraw changes                                                                                                                                                                                                               |
-| `agentSettings.withdrawTitle`           | Hủy các thay đổi đang chờ?                                                                                                                                                                                              | Withdraw the waiting changes?                                                                                                                                                                                                  |
-| `agentSettings.withdrawDescription`     | Tác nhân này đã tự ngắt kết nối. Những thay đổi nó đã đề xuất và còn chờ bạn xem lại sẽ bị hủy, và tác nhân sẽ không còn trong danh sách này.                                                                           | This agent disconnected itself. Changes it proposed that still wait for your review are discarded, and the agent leaves this list.                                                                                             |
-| `title`                                 | Thay đổi được đề xuất                                                                                                                                                                                                   | Proposed changes                                                                                                                                                                                                               |
-| `leadUpdate(name)`                      | {name} đề xuất sửa dự án này. Dự án giữ nguyên cho đến khi bạn chấp nhận.                                                                                                                                               | {name} proposed changes to this project. It stays as it is until you accept.                                                                                                                                                   |
-| `leadDelete(name)`                      | {name} đề xuất xóa dự án này. Dự án vẫn còn cho đến khi bạn chấp nhận.                                                                                                                                                  | {name} proposed deleting this project. It stays until you accept.                                                                                                                                                              |
-| `changedFields(n)`                      | {n} trường thay đổi                                                                                                                                                                                                     | {n} fields change                                                                                                                                                                                                              |
-| `languageAdded(language)`               | Thêm ngôn ngữ {language}                                                                                                                                                                                                | Add the language {language}                                                                                                                                                                                                    |
-| `languageRemoved(language)`             | Bỏ ngôn ngữ {language} cùng nội dung của nó                                                                                                                                                                             | Remove the language {language} and its text                                                                                                                                                                                    |
-| `defaultLanguage`                       | Ngôn ngữ mặc định                                                                                                                                                                                                       | Default language                                                                                                                                                                                                               |
-| `deletePages`                           | Các trang dự án công khai của nó sẽ ngừng hoạt động.                                                                                                                                                                    | Its public project pages stop working.                                                                                                                                                                                         |
-| `publicEffect(n, titles)`               | Dự án đang hiện trên {n} CV công khai ({titles}). Khi bạn chấp nhận, trang dự án ở các CV đó đổi ngay.                                                                                                                  | This project is shown on {n} public resumes ({titles}). When you accept, its page on them changes at once.                                                                                                                     |
-| `privateEffect`                         | Dự án chưa hiện trên CV công khai nào, nên chỉ bạn thấy thay đổi.                                                                                                                                                       | No public resume shows this project, so only you see the change.                                                                                                                                                               |
-| `noUndo`                                | Dự án không có lịch sử phiên bản, nên hãy đọc kỹ trước khi chấp nhận.                                                                                                                                                   | Projects keep no version history, so read this carefully before you accept.                                                                                                                                                    |
-| `several`                               | Chấp nhận một đề xuất sẽ làm các đề xuất khác cho dự án này không còn áp dụng được.                                                                                                                                     | Accepting one proposal makes the others for this project no longer apply.                                                                                                                                                      |
-| `acceptBlockedDirty`                    | Hãy lưu hoặc bỏ các thay đổi của bạn trước khi chấp nhận.                                                                                                                                                               | Save or discard your own changes before accepting.                                                                                                                                                                             |
-| `stale`, `staleNow`                     | Không còn áp dụng được: dự án đã thay đổi sau khi trợ lý đề xuất. · Chưa chấp nhận được: dự án đã thay đổi sau khi trợ lý đề xuất. Bạn có thể bỏ qua đề xuất này.                                                       | No longer applies: the project changed after the assistant proposed this. · Couldn't accept: the project changed after the assistant proposed this. You can dismiss it.                                                        |
-| `accepted`, `acceptedPublic(n)`         | Đã chấp nhận. Dự án đã được cập nhật. · Đã chấp nhận. Dự án đã được cập nhật, và {n} CV công khai đang hiển thị nội dung mới.                                                                                           | Accepted. The project is updated. · Accepted. The project is updated, and {n} public resumes now show it.                                                                                                                      |
-| `deletedByAccept(name)`                 | Đã xóa dự án {name} theo đề xuất bạn chấp nhận.                                                                                                                                                                         | Deleted the project {name}, as the proposal you accepted asked.                                                                                                                                                                |
-| `rejected`, `dismissed`                 | Đã từ chối đề xuất. Dự án không thay đổi. · Đã bỏ qua đề xuất không còn áp dụng được.                                                                                                                                   | Rejected the proposal. The project didn't change. · Dismissed the proposal that no longer applied.                                                                                                                             |
-| `invalid`                               | Không thể chấp nhận vì dự án sau thay đổi không đạt các kiểm tra hiện tại. Dự án không thay đổi.                                                                                                                        | This can't be accepted because the project wouldn't pass the current checks with it. Nothing changed.                                                                                                                          |
-| `loadFailed`                            | Không tải được các đề xuất cho dự án này.                                                                                                                                                                               | Couldn't load the proposals for this project.                                                                                                                                                                                  |
+| Key                                     | Vietnamese                                                                                                                                                               | English                                                                                                                                                                                        |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `resumeList.pending(n)`                 | {n} thay đổi chờ xem lại                                                                                                                                                 | {n} changes to review                                                                                                                                                                          |
+| `resumeList.pendingName(n, title)`      | {n} thay đổi chờ xem lại trong {title}                                                                                                                                   | {n} changes to review in {title}                                                                                                                                                               |
+| `projects.pending(n)`                   | {n} đề xuất chờ xem lại                                                                                                                                                  | {n} proposals to review                                                                                                                                                                        |
+| `projects.pendingName(n, name)`         | {n} đề xuất chờ xem lại cho {name}                                                                                                                                       | {n} proposals to review for {name}                                                                                                                                                             |
+| `publish.review.label`                  | Xem lại thay đổi của trợ lý AI                                                                                                                                           | Review assistant changes                                                                                                                                                                       |
+| `publish.review.help`                   | Thay đổi của trợ lý AI chờ bạn chấp nhận rồi mới lên trang công khai. Trợ lý cũng không tải ảnh lên hay xóa được CV này. Chỉnh sửa của bạn vẫn lưu ngay.                 | An AI assistant's changes reach the public page only after you accept them. Assistants also can't upload a photo or delete this resume. Your own edits still save at once.                     |
+| `publish.review.needsPublic`            | Chỉ áp dụng khi bật CV công khai. Với bản nháp, trợ lý AI lưu thay đổi trực tiếp.                                                                                        | Applies only while Public resume is on. On a draft, AI assistants save changes directly.                                                                                                       |
+| `publish.issue.disabled`                | Một tùy chọn vừa thay đổi hiện không dùng được. Tải lại trang rồi thử lại.                                                                                               | An option you changed is not available right now. Reload the page and try again.                                                                                                               |
+| `publish.review.offWarning`             | Khi tắt, trợ lý AI lưu thay đổi thẳng lên CV đang công khai và người xem thấy ngay. Trợ lý cũng có thể đổi ảnh hoặc xóa CV này.                                          | With this off, an AI assistant saves changes straight to the public resume, and visitors see them at once. An assistant can also replace the photo or delete this resume.                      |
+| `publish.review.offWaiting(n)`          | {n} thay đổi đang chờ vẫn ở lại để bạn xem. Chúng không tự được chấp nhận.                                                                                               | {n} waiting changes stay for you to review. They are not accepted for you.                                                                                                                     |
+| `agentSettings.title`                   | Trợ lý AI đã kết nối                                                                                                                                                     | Connected AI assistants                                                                                                                                                                        |
+| `agentSettings.loading`                 | Đang tải trợ lý AI đã kết nối…                                                                                                                                           | Loading connected AI assistants…                                                                                                                                                               |
+| `agentSettings.unavailable`             | Không tải được danh sách trợ lý AI đã kết nối. Hãy thử lại.                                                                                                              | Couldn't load your connected AI assistants. Try again.                                                                                                                                         |
+| `agentSettings.emptyTitle`              | Chưa có trợ lý AI nào được kết nối.                                                                                                                                      | No connected AI assistants.                                                                                                                                                                    |
+| `agentSettings.emptyDescription`        | Trợ lý AI kết nối qua MCP sau khi bạn cấp quyền.                                                                                                                         | An AI assistant connects through MCP after you approve access.                                                                                                                                 |
+| `agentSettings.neverUsed`               | Chưa từng dùng                                                                                                                                                           | Never used                                                                                                                                                                                     |
+| `agentSettings.revokeName(name)`        | Thu hồi quyền truy cập của {name}                                                                                                                                        | Revoke {name}'s access                                                                                                                                                                         |
+| `agentSettings.revokeDescription(name)` | Thu hồi quyền truy cập của {name}?                                                                                                                                       | Revoke {name}'s access?                                                                                                                                                                        |
+| `agentSettings.actionFailed`            | Chưa thực hiện được. Hãy thử lại.                                                                                                                                        | That didn't work. Try again.                                                                                                                                                                   |
+| `agentSettings.revokeDescriptionReview` | Thu hồi quyền truy cập của {name}? Các thay đổi trợ lý đã đề xuất và còn chờ bạn xem lại sẽ bị hủy.                                                                      | Revoke {name}'s access? Changes it proposed that still wait for your review are discarded.                                                                                                     |
+| `agentSettings.disconnected`            | Đã ngắt kết nối, còn thay đổi đang chờ                                                                                                                                   | Disconnected, changes waiting                                                                                                                                                                  |
+| `agentSettings.withdraw`                | Hủy các thay đổi                                                                                                                                                         | Withdraw changes                                                                                                                                                                               |
+| `agentSettings.withdrawName(name)`      | Hủy các thay đổi của {name}                                                                                                                                              | Withdraw changes from {name}                                                                                                                                                                   |
+| `agentSettings.withdrawTitle`           | Hủy các thay đổi đang chờ?                                                                                                                                               | Withdraw the waiting changes?                                                                                                                                                                  |
+| `agentSettings.withdrawDescription`     | {name} đã tự ngắt kết nối. Nếu muốn giữ thay đổi nào, hãy mở CV hoặc dự án để chấp nhận trước. Hủy ở đây sẽ bỏ mọi thay đổi còn chờ và đưa trợ lý ra khỏi danh sách này. | {name} disconnected itself. To keep a waiting change, open the resume or project and accept it first. Withdrawing here discards every waiting change and removes the assistant from this list. |
+| `title`                                 | Thay đổi được đề xuất                                                                                                                                                    | Proposed changes                                                                                                                                                                               |
+| `leadUpdate(name)`                      | {name} đề xuất sửa dự án này. Dự án giữ nguyên cho đến khi bạn chấp nhận.                                                                                                | {name} proposed changes to this project. It stays as it is until you accept.                                                                                                                   |
+| `leadDelete(name)`                      | {name} đề xuất xóa dự án này. Dự án vẫn còn cho đến khi bạn chấp nhận.                                                                                                   | {name} proposed deleting this project. It stays until you accept.                                                                                                                              |
+| `changedFields(n)`                      | {n} trường thay đổi                                                                                                                                                      | {n} fields change                                                                                                                                                                              |
+| `languageAdded(language)`               | Thêm ngôn ngữ {language}                                                                                                                                                 | Add the language {language}                                                                                                                                                                    |
+| `languageRemoved(language)`             | Bỏ ngôn ngữ {language} và toàn bộ nội dung bằng ngôn ngữ này                                                                                                             | Remove {language} and its text                                                                                                                                                                 |
+| `languageRemovedShow`                   | Xem nội dung sẽ bị xóa                                                                                                                                                   | Show the text to be deleted                                                                                                                                                                    |
+| `defaultLanguage`                       | Ngôn ngữ mặc định                                                                                                                                                        | Default language                                                                                                                                                                               |
+| `deleteEffect(n, titles)`               | Dự án đang hiện trên {n} CV công khai ({titles}). Khi bạn chấp nhận, trang dự án ở đó ngừng hoạt động ngay.                                                              | This project is shown on {n} public resumes ({titles}). When you accept, its pages there stop working at once.                                                                                 |
+| `publicEffect(n, titles)`               | Dự án đang hiện trên {n} CV công khai ({titles}). Khi bạn chấp nhận, trang dự án ở các CV đó đổi ngay.                                                                   | This project is shown on {n} public resumes ({titles}). When you accept, its page on them changes at once.                                                                                     |
+| `privateEffect`                         | Dự án chưa hiện trên CV công khai nào, nên chỉ bạn thấy thay đổi.                                                                                                        | No public resume shows this project, so only you see the change.                                                                                                                               |
+| `noUndo`                                | Dự án không có lịch sử phiên bản, nên hãy đọc kỹ trước khi chấp nhận.                                                                                                    | Projects keep no version history, so read this carefully before you accept.                                                                                                                    |
+| `several`                               | Chấp nhận một đề xuất sẽ làm các đề xuất khác cho dự án này không còn áp dụng được.                                                                                      | Accepting one proposal makes the others for this project no longer apply.                                                                                                                      |
+| `acceptBlockedDirty`                    | Hãy lưu hoặc bỏ các thay đổi của bạn trước khi chấp nhận.                                                                                                                | Save or discard your own changes before accepting.                                                                                                                                             |
+| `projects.proposalAddressTitle`         | Xác nhận chấp nhận đề xuất và đổi địa chỉ                                                                                                                                | Confirm the proposal and the address change                                                                                                                                                    |
+| `stale`, `staleNow`                     | Không còn áp dụng được: dự án đã thay đổi sau khi trợ lý đề xuất. · Chưa chấp nhận được: dự án đã thay đổi sau khi trợ lý đề xuất. Bạn có thể bỏ qua đề xuất này.        | No longer applies: the project changed after the assistant proposed this. · Couldn't accept: the project changed after the assistant proposed this. You can dismiss it.                        |
+| `accepted`, `acceptedPublic(n)`         | Đã chấp nhận. Dự án đã được cập nhật. · Đã chấp nhận. Dự án đã được cập nhật, và {n} CV công khai đang hiển thị nội dung mới.                                            | Accepted. The project is updated. · Accepted. The project is updated, and {n} public resumes now show it.                                                                                      |
+| `deletedByAccept(name)`                 | Đã xóa dự án “{name}” theo đề xuất bạn đã chấp nhận.                                                                                                                     | Accepted the proposal and deleted “{name}”.                                                                                                                                                    |
+| `rejected`, `dismissed`                 | Đã từ chối đề xuất. Dự án không thay đổi. · Đã bỏ qua đề xuất không còn áp dụng được.                                                                                    | Rejected the proposal. The project didn't change. · Dismissed the proposal that no longer applied.                                                                                             |
+| `invalid`                               | Chưa chấp nhận được đề xuất này: nếu áp dụng, dự án sẽ thiếu thông tin bắt buộc hoặc vượt giới hạn cho phép. Dự án không thay đổi.                                       | This proposal can't be accepted: the project would be missing a required field or go over a limit. The project didn't change.                                                                  |
+| `loadFailed`                            | Không tải được các đề xuất cho dự án này.                                                                                                                                | Couldn't load the proposals for this project.                                                                                                                                                  |
 
 ## Data these screens read
 
@@ -257,7 +286,7 @@ By meaning; the [proposal contract](../proposal-contract.md) names them:
 
 The project list's link is a few lines in `ProjectList.vue`. The cards reuse
 `ProposalValuePair`, `ProposalRichText`, `ProposalShortRow` and `ProposalObject`
-from the [panel's components](proposed-changes.md#components), so
+from the [panel's components](proposed-changes-layout.md#components), so
 `pages/app/projects/[id].vue` gains only the section's mount and a second
 release dialog, which confirms a proposed delete and reauthenticates a proposed
 address.
