@@ -105,7 +105,10 @@ check_sqlc() {
 
 check_gitleaks() {
   local actual
-  actual=$(go_module_version gitleaks github.com/zricethezav/gitleaks/v8)
+  require_command gitleaks
+  actual=v$(gitleaks version)
+  [[ $actual =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
+    actual=$(go_module_version gitleaks github.com/zricethezav/gitleaks/v8)
   assert_version gitleaks "v${expected[gitleaks]}" "$actual"
 }
 
