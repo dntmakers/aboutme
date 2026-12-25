@@ -45,6 +45,8 @@ PROOFS = {'account-delete':('serving',),'totp-rotate':('prepared','maintenance',
 reserved_slugs = {'.well-known','admin','api','app','authorize','forgot-password','guide','healthz','_nuxt','internal-render','llms.txt','login','mcp','oauth','people','print','privacy','readyz','register','reset-password','robots.txt','showcase','sitemap.xml','templates','terms','u','verify','verify-email'}
 def slug(x):
     return isinstance(x, str) and 4 <= len(x) <= 30 and re.fullmatch(SLUG, x) and x not in reserved_slugs
+def review_id(x):
+    return isinstance(x, str) and re.fullmatch(UUID, x) and x != '00000000-0000-0000-0000-000000000000'
 def identifier(x):
     return isinstance(x, str) and re.fullmatch(ID, x)
 def pairs(items):
@@ -85,18 +87,22 @@ def confirmed(text,request):
     if not isinstance(text,str): raise ValueError('confirmation')
     match=re.fullmatch(r'delete-account:('+ID+'):('+UUID+r'):('+SLUG+')',text)
     if match: return match[1] == request and bool(slug(match[3]))
+    match=re.fullmatch(r'delete-account:('+ID+'):'+UUID+':review:'+UUID,text)
+    if match: return match[1] == request
     match=re.fullmatch(r'rotate-totp:('+ID+'):'+TAG+':(a:b|b:a)',text) or re.fullmatch(r'end-all-view-passes:('+ID+'):'+TAG,text)
     return bool(match) and match[1] == request
 def envelope(x):
     if not isinstance(x,dict): raise ValueError('object')
     verb=x.get('verb')
-    keys={'plan':'verb kind','retire':'verb requestId','rebind':'verb requestId confirmation','recovery-copy':'verb requestId sha256','show':'verb kind slug','apply':'verb requestId confirmation','status':'verb requestId','resume':'verb requestId','verify':'verb requestId','abort':'verb requestId','proof':'verb requestId phase nonce result'}
+    keys={'plan':'verb kind','retire':'verb requestId','rebind':'verb requestId confirmation','recovery-copy':'verb requestId sha256','show':'verb kind slug','show-review':'verb kind reviewId','apply':'verb requestId confirmation','status':'verb requestId','resume':'verb requestId','verify':'verb requestId','abort':'verb requestId','proof':'verb requestId phase nonce result'}
     if not isinstance(verb,str) or verb not in keys: raise ValueError('verb')
     exact(x,keys[verb])
     if verb == 'plan':
         if x['kind'] not in ROTATIONS: raise ValueError('kind')
     elif verb == 'show':
         if x['kind'] != 'account-delete' or not slug(x['slug']): raise ValueError('target')
+    elif verb == 'show-review':
+        if x['kind'] != 'account-delete' or not review_id(x['reviewId']): raise ValueError('target')
     else:
         if not identifier(x['requestId']): raise ValueError('id')
     if verb == 'apply':
@@ -113,9 +119,11 @@ state_keys=public_keys+' createdAt planningDeadline flagsHash dbSecretId attempt
 STEPS={'staged':'prepared','quiescing':'maintenance','quiesced':'maintenance','switching':'switching','starting':'starting','switched':'serving',
     'reencrypting':'reencrypting','waiting':'waiting','archiving':'retiring','archived':'retiring','retired':'retired'}
 def account_action(x):
-    a=x['action']; exact(a,'userId reportedSlug shownSlugs returnedSlugs writeOutcome publicVerification physicalCleanup')
+    a=x['action']
+    target='reviewId' if isinstance(a,dict) and 'reviewId' in a else 'reportedSlug'
+    exact(a,'userId '+target+' shownSlugs returnedSlugs writeOutcome publicVerification physicalCleanup')
     if a['userId'] is not None and not re.fullmatch(UUID,a['userId']): raise ValueError('uuid')
-    if a['reportedSlug'] is not None and not slug(a['reportedSlug']): raise ValueError('slug')
+    if a[target] is not None and not (review_id(a[target]) if target == 'reviewId' else slug(a[target])): raise ValueError('target')
     for key in ('shownSlugs','returnedSlugs'):
         values=a[key]
         if values is None and key == 'returnedSlugs': continue
@@ -123,7 +131,9 @@ def account_action(x):
     if a['writeOutcome'] not in ('not_started','committed','not_found','mismatch','unknown','present','absent_after_unknown','evidence_expired'): raise ValueError('write')
     if a['publicVerification'] not in ('pending','passed','failed','limited','expired') or a['physicalCleanup'] not in ('pending','complete'): raise ValueError('verification')
     if x['confirmation'] is not None:
-        if x['confirmation'] != 'delete-account:'+x['requestId']+':'+str(a['userId'])+':'+str(a['reportedSlug']) or a['reportedSlug'] not in a['shownSlugs']: raise ValueError('binding')
+        named='review:'+str(a[target]) if target == 'reviewId' else str(a[target])
+        if x['confirmation'] != 'delete-account:'+x['requestId']+':'+str(a['userId'])+':'+named: raise ValueError('binding')
+        if target == 'reportedSlug' and a[target] not in a['shownSlugs']: raise ValueError('binding')
     if x['recoveryCopy'] is not None: raise ValueError('rotation')
 def rotation_action(x):
     a=x['action']
@@ -298,7 +308,8 @@ def marker_mode():
 def days(x): return 180 if x['kind'] == 'account-delete' else 30
 def expired(x): return x['kind'] == 'account-delete' and utc() >= parse(x['evidenceAt'])+datetime.timedelta(days=180)
 def erase(x):
-    x['action'].update(userId=None,reportedSlug=None,shownSlugs=[],returnedSlugs=[],writeOutcome='evidence_expired',publicVerification='expired')
+    target='reviewId' if 'reviewId' in x['action'] else 'reportedSlug'
+    x['action'].update({target:None},userId=None,shownSlugs=[],returnedSlugs=[],writeOutcome='evidence_expired',publicVerification='expired')
     x['confirmation']=None; x['challenge']=None; x['proofReceipt']=None
     return x
 
@@ -388,6 +399,13 @@ except (ValueError,TypeError,KeyError,OSError,OverflowError,RecursionError):
 PY
 }
 
+operation_review_lines_valid() {
+  local file=$1 review=$2
+  [[ -f $file && $(wc -c <"$file") -le 65536 && $(wc -l <"$file") -ge 1 && $(wc -l <"$file") -le 22 ]] || return 1
+  [[ $(LC_ALL=C tr -d '\n -~' <"$file" | wc -c) -eq 0 && $(tail -c 1 "$file" | wc -l) -eq 1 ]] || return 1
+  LC_ALL=C grep -qE "^review id=$review saved=[0-9]{4}(-[0-9]{2}){2}T([0-9]{2}:){2}[0-9]{2}Z name=\"([^\"\\]|\\\\.)*\"$" < <(head -n 1 "$file") || return 1
+  ! LC_ALL=C grep -qvE '^comment "([^"\\]|\\.)*"$' < <(tail -n +2 "$file")
+}
 operation_envelope() { operation_state envelope '' 3<<<"$1"; }
 operation_load() { state=$(operation_state load "$1"); }
 operation_save() { state=$(operation_state save "$id" 3<<<"$state"); }

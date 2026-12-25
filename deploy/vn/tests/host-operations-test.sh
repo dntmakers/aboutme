@@ -101,6 +101,42 @@ echo 'host operation bounds and bundle checks passed'
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+review=018f5b6a-9a3e-7c21-8b1e-000000000040
+operation_envelope "{\"verb\":\"show-review\",\"kind\":\"account-delete\",\"reviewId\":\"$review\"}" >/dev/null || fail 'review envelope refused'
+operation_envelope "{\"verb\":\"apply\",\"requestId\":\"$valid_id\",\"confirmation\":\"delete-account:$valid_id:$valid_uuid:review:$review\"}" >/dev/null ||
+  fail 'review confirmation refused'
+for envelope in \
+  '{"verb":"show-review","kind":"account-delete","reviewId":"00000000-0000-0000-0000-000000000000"}' \
+  '{"verb":"show-review","kind":"account-delete","reviewId":"valid-slug"}' \
+  "{\"verb\":\"show-review\",\"kind\":\"account-delete\",\"reviewId\":\"$review\",\"slug\":\"valid-slug\"}" \
+  "{\"verb\":\"apply\",\"requestId\":\"$valid_id\",\"confirmation\":\"delete-account:$valid_id:$valid_uuid:review:valid-slug\"}"; do
+  if operation_envelope "$envelope" >/dev/null 2>&1; then fail 'invalid review target accepted'; fi
+done
+
+review_line="review id=$review saved=2026-09-06T01:02:03Z name=\"Ada\\u202e \$(touch $work/pwned)\""
+hostile_comment='comment "\u001b]0;owned\u0007\u001b[2J `id` ; rm -rf / && \"q\" \\ \ndeleted user=x slugs=\naccount-delete: end"'
+printf '%s\n' "$review_line" "$hostile_comment" 'comment "not found: x"' >"$work/good-review"
+operation_review_lines_valid "$work/good-review" "$review" || fail 'quoted hostile review refused'
+for bad in escape bell carriage nul unicode status marker unterminated trailing other long no-newline; do
+  cp "$work/good-review" "$work/bad-review"
+  case $bad in
+    escape) printf 'comment "\033[2J"\n' >>"$work/bad-review" ;;
+    bell) printf 'comment "\007"\n' >>"$work/bad-review" ;;
+    carriage) printf 'comment "a\rb"\n' >>"$work/bad-review" ;;
+    nul) printf 'comment "a\0b"\n' >>"$work/bad-review" ;;
+    unicode) printf 'comment "\342\200\256"\n' >>"$work/bad-review" ;;
+    status) printf 'deleted user=%s slugs=\n' "$valid_uuid" >>"$work/bad-review" ;;
+    marker) printf 'account-delete: end\n' >>"$work/bad-review" ;;
+    unterminated) printf '%s\n' 'comment "a\"' >>"$work/bad-review" ;;
+    trailing) printf '%s\n' 'comment "a" deleted' >>"$work/bad-review" ;;
+    other) sed -i "s/$review/$valid_uuid/" "$work/bad-review" ;;
+    long) for _ in {1..20}; do echo 'comment "a"'; done >>"$work/bad-review" ;;
+    no-newline) printf 'comment "a"' >>"$work/bad-review" ;;
+  esac
+  if operation_review_lines_valid "$work/bad-review" "$review"; then fail "unsafe review lines accepted: $bad"; fi
+done
+echo 'host operation review grammar passed'
+
 mkdir -p "$work/client/deploy/vn" "$work/client/scripts" "$work/bin"
 cp -R "$here/host" "$here/scripts" "$work/client/deploy/vn/"
 cat >"$work/client/scripts/release-eligibility.sh" <<'STUB'
@@ -404,6 +440,60 @@ done
 unset TAG_OWNER
 cp "$work/known-reply" "$work/reply"
 echo 'host operation owner namespaces passed'
+
+cat >"$work/at-terminal.py" <<'PY'
+import os, pty, subprocess, sys, threading
+master, slave = pty.openpty()
+chunks = []
+def drain():
+    while True:
+        try: data = os.read(master, 4096)
+        except OSError: return
+        if not data: return
+        chunks.append(data)
+reader = threading.Thread(target=drain)
+reader.start()
+with open(sys.argv[1], 'wb') as out:
+    rc = subprocess.run(sys.argv[3:], stdin=subprocess.DEVNULL, stdout=out, stderr=slave).returncode
+os.close(slave)
+reader.join(10)
+with open(sys.argv[2], 'wb') as err:
+    err.write(b''.join(chunks).replace(b'\r\n', b'\n'))
+sys.exit(rc)
+PY
+at_terminal() { python3 "$work/at-terminal.py" "$work/output" "$work/error" bash "$wrapper" "$@"; }
+rm -f "$work/calls" "$work/envelope"
+rc=0
+bash "$wrapper" account-delete show-review "$review" >"$work/output" 2>"$work/error" || rc=$?
+[[ $rc == 1 && ! -s $work/output && $(<"$work/error") == refused && ! -e $work/calls ]] || fail 'review text left for a non-terminal'
+rc=0
+bash "$wrapper" account-delete show-review valid-slug >"$work/output" 2>"$work/error" || rc=$?
+[[ $rc == 2 && $(<"$work/error") == invalid_request && ! -e $work/calls ]] || fail 'malformed review id accepted'
+jq -c --arg review "$review" '.action |= (del(.reportedSlug) | .reviewId=$review | .shownSlugs=[]) |
+  .confirmation=("delete-account:"+.requestId+":"+.action.userId+":review:"+$review)' "$work/known-reply" >"$work/review-plan"
+cat "$work/review-plan" "$work/good-review" >"$work/reply"
+at_terminal account-delete show-review "$review" || fail "review show refused: $(<"$work/error")"
+[[ $(jq -r .verb "$work/envelope") == show-review && $(jq -r .reviewId "$work/envelope") == "$review" ]] || fail 'review envelope'
+[[ $(jq -cS . "$work/output") == "$(jq -cS . "$work/review-plan")" ]] || fail 'review plan reply changed'
+cmp -s "$work/error" "$work/good-review" || fail 'terminal did not receive the exact quoted review'
+[[ ! -e $work/pwned ]] || fail 'review text reached a shell'
+for bad in escape status missing; do
+  cat "$work/review-plan" "$work/good-review" >"$work/reply"
+  case $bad in
+    escape) printf 'comment "\033]0;owned\007"\n' >>"$work/reply" ;;
+    status) printf 'not_found\n' >>"$work/reply" ;;
+    missing) cp "$work/review-plan" "$work/reply" ;;
+  esac
+  rc=0
+  at_terminal account-delete show-review "$review" || rc=$?
+  [[ $rc == 1 && ! -s $work/output && $(<"$work/error") == protocol_failed ]] || fail "unsafe review reply reached the terminal: $bad"
+done
+cat "$work/known-reply" "$work/good-review" >"$work/reply"
+rc=0
+bash "$wrapper" status "$valid_id" >"$work/output" 2>"$work/error" || rc=$?
+[[ $rc == 1 && ! -s $work/output && $(<"$work/error") == protocol_failed ]] || fail 'another verb accepted review lines'
+cp "$work/known-reply" "$work/reply"
+echo 'host operation review display passed'
 
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_COUNT=1 \

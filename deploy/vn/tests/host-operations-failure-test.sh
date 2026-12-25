@@ -619,3 +619,7 @@ for tag in v0.7.8 v0.6.999 v0.0.0 '' v0.8 v0.8.29.1 v0.8.29-rc1 'v0.8.29 ' v08.2
   [[ -z $(live_verbs "$tag" 7008) ]] || fail "unsupported live release accepted: $tag"
 done
 echo 'host operation live release gate passed'
+printf 'CHANGE_REVIEW_ENABLED=true\n' >"$live_dir/flags.env"
+[[ -z $(live_verbs v0.10.7 10007) ]] || fail 'change review accepted below its floor'
+printf '#!/usr/bin/env bash\n[[ $1 == read ]] && echo %q\n' '{"minimum_release":10007}' >"$live_dir/fence.sh"
+[[ $(live_verbs v0.10.7 10007) == 'live show apply resume abort verify proof ' ]] || fail 'change review refused at its floor'

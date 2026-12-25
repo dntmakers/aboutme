@@ -23,6 +23,7 @@ source "$lib/image-prune.sh"
 fence_epoch=4002
 fence_epoch_totp=4007
 fence_epoch_signin=6026
+fence_epoch_review=10007
 
 say() { printf 'deploy-host: %s\n' "$*" >&2; }
 die() {
@@ -159,6 +160,20 @@ server_secrets() {
   printf '%s\n' "${lines[@]}"
 }
 
+native_app_check() {
+  jq -e '
+    def switch: . == null or . == "" or . == "true" or . == "false";
+    def build: . == null or . == "" or (test("^[0-9]+$") and (tonumber | . >= 1 and . <= 2147483647));
+    def certs: (. // "") | if . == "" then [] else split(",") | map(ascii_upcase) end;
+    (.NATIVE_APP_ENABLED | switch) and (.NATIVE_APP_DEV_REDIRECT | . == null or . == "" or . == "false")
+    and ((.NATIVE_APP_IOS_APP_ID // "") | . == "" or test("^[A-Z0-9]{10}\\.vn\\.aboutme\\.app$"))
+    and (.NATIVE_APP_ANDROID_CERT_SHA256 | certs | length <= 8 and length == (unique | length)
+      and all(.[]; test("^[0-9A-F]{2}(:[0-9A-F]{2}){31}$")))
+    and (.NATIVE_APP_MIN_BUILD_IOS | build) and (.NATIVE_APP_MIN_BUILD_ANDROID | build)
+    and (.NATIVE_APP_ENABLED != "true" or (.NATIVE_APP_IOS_APP_ID // "") != "" or (.NATIVE_APP_ANDROID_CERT_SHA256 | certs | length > 0))
+  ' <<<"$flags" >/dev/null || die "flags.env holds NATIVE_APP_* settings the server refuses"
+}
+
 flags_check() {
   local minimum
   minimum=$("$fence" read | jq -er .minimum_release) || die "could not read the release fence"
@@ -171,10 +186,20 @@ flags_check() {
     fi
   }
   # shellcheck disable=SC2034 # read through the indirect name in check_floor
-  local PASSKEY_ENROLLMENT_ENABLED_candidate=$1 TOTP_ENROLLMENT_ENABLED_candidate=$1 SIGN_IN_TO_VIEW_ENABLED_candidate=$1
+  local PASSKEY_ENROLLMENT_ENABLED_candidate=$1 TOTP_ENROLLMENT_ENABLED_candidate=$1 SIGN_IN_TO_VIEW_ENABLED_candidate=$1 CHANGE_REVIEW_ENABLED_candidate=$1
   check_floor PASSKEY_ENROLLMENT_ENABLED "$fence_epoch" v0.4.2
   check_floor TOTP_ENROLLMENT_ENABLED "$fence_epoch_totp" v0.4.7
   check_floor SIGN_IN_TO_VIEW_ENABLED "$fence_epoch_signin" v0.6.26
+  check_floor CHANGE_REVIEW_ENABLED "$fence_epoch_review" v0.10.7
+  native_app_check
+}
+
+write_web_env() {
+  local file=/etc/aboutme/web-flags.env
+  printf 'CHANGE_REVIEW_ENABLED=%s\n' "$(flag CHANGE_REVIEW_ENABLED)" >"$file.tmp"
+  chmod 0644 "$file.tmp"
+  sync "$file.tmp"
+  mv -f "$file.tmp" "$file"
 }
 
 write_release_json() {
@@ -201,6 +226,7 @@ render_all() {
   "$fence" check "$2" deploy-host-render >/dev/null || die "$1 ($2) is below the release fence"
   flags=$(flags_json)
   flags_check "$2"
+  write_web_env
   secrets_block=$(server_secrets)
   install -d -m 0755 "$units"
   install -m 0644 "$templates/aboutme.network" "$units/aboutme.network"

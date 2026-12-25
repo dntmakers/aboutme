@@ -70,7 +70,7 @@ repair_floors() {
   minimum=$("$lib/fence.sh" read 2>/dev/null | jq -er .minimum_release) || return 1
   number=$(jq -er .release_number <<<"$1") || return 1
   ((number >= minimum)) || return 1
-  for need in PASSKEY_ENROLLMENT_ENABLED:4002 TOTP_ENROLLMENT_ENABLED:4007 SIGN_IN_TO_VIEW_ENABLED:6026; do
+  for need in PASSKEY_ENROLLMENT_ENABLED:4002 TOTP_ENROLLMENT_ENABLED:4007 SIGN_IN_TO_VIEW_ENABLED:6026 CHANGE_REVIEW_ENABLED:10007; do
     ! grep -qx "${need%:*}=true" "$rotation_flags_file" || ((number >= ${need#*:} && minimum >= ${need#*:})) || return 1
   done
 }

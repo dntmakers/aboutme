@@ -484,6 +484,7 @@ start_server() {
     TOTP_ENROLLMENT_ENABLED=true \
     VIEW_PASS_KEY="$VIEW_PASS_KEY_B64" \
     SIGN_IN_TO_VIEW_ENABLED=true \
+    CHANGE_REVIEW_ENABLED=true \
     "$BIN_DIR/server"
   wait_http server "http://127.0.0.1:$SERVER_PORT/healthz" 30
   info "server ready on http://127.0.0.1:$SERVER_PORT"
@@ -500,6 +501,7 @@ start_web() {
   # pnpm's npm-installed launcher has no shebang, so run-owned.py's exec fails with ENOEXEC (pnpm package file `pnpm`).
   start_service web "$ROOT/apps/web" \
     env NUXT_PRINT_ORIGIN="http://$PRINT_LISTEN_ADDR" \
+    CHANGE_REVIEW_ENABLED=true \
     bash -c 'exec pnpm run dev --port "$1" --host 127.0.0.1' dev-native-web "$WEB_PORT"
   wait_http web "http://127.0.0.1:$WEB_PORT/" 240
   info "web ready on http://127.0.0.1:$WEB_PORT"

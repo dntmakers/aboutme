@@ -67,6 +67,7 @@ Every request envelope is one JSON object, no unknown fields or extra lines.
 | Verb                                            | Fields                                       |
 | ----------------------------------------------- | -------------------------------------------- |
 | `show`                                          | `kind:"account-delete"`, `slug`              |
+| `show-review`                                   | `kind:"account-delete"`, `reviewId` (UUID)   |
 | `plan`                                          | `kind:"totp-rotate"` or `"view-pass-rotate"` |
 | `apply`, `rebind`                               | `requestId`, `confirmation`                  |
 | `status`, `resume`, `verify`, `abort`, `retire` | `requestId`                                  |
@@ -74,9 +75,10 @@ Every request envelope is one JSON object, no unknown fields or extra lines.
 | `recovery-copy`                                 | `requestId`, `sha256` (64 lowercase hex)     |
 
 IDs, slug and confirmation use the main design's grammar. Proof result is
-`pass|fail`. The local `account-delete show` syntax maps to `verb:"show"`.
-Arguments of internal `run`/`prune` and `operation-copy` remain positional,
-contain no target/key value, and are never accepted as arbitrary envelope verbs.
+`pass|fail`. The local `account-delete show` syntax maps to `verb:"show"` and
+`show-review` to `verb:"show-review"`. Arguments of internal `run`/`prune` and
+`operation-copy` remain positional, contain no target/key value, and are never
+accepted as arbitrary envelope verbs.
 
 Successful wrapper output is exactly
 `{schemaVersion, requestId, kind, phase, outcome, release, expiresAt, confirmation, action, challenge, recoveryCopy}`.
@@ -98,7 +100,8 @@ exits 1.
   `writeOutcome`, `publicVerification`, `physicalCleanup`. UUID/slug are null
   after evidence expiry. Shown slugs are a sorted unique array of at most three
   valid slugs; returned slugs have the same shape or null for an unknown result.
-  `writeOutcome` is
+  A [deletion by review](vietnam-host-operations.md#deletion-by-review) has
+  `reviewId` in place of `reportedSlug`, null after expiry. `writeOutcome` is
   `not_started|committed|not_found|mismatch|unknown|present| absent_after_unknown|evidence_expired`
   (one literal, no newline). `publicVerification` is
   `pending|passed|failed|limited|expired`; `physicalCleanup` is
@@ -125,7 +128,7 @@ status object after their durable write.
 
 New server read-command usage diagnostics are exactly
 `usage: server totp-key-status`, `usage: server media-deletion-status`, and
-`usage: server account-delete {show <slug> | confirm <slug> <user-id> | status <user-id>}`,
+`usage: server account-delete {show <slug> | confirm <slug> <user-id> | show-review <review-id> | confirm-review <review-id> <user-id> | status <user-id>}`,
 with one trailing newline. Fixed failure diagnostics are respectively
 `totp-key-status failed`, `media-deletion-status failed`, and
 `account-delete status failed`. They include configuration/query/timeout/output

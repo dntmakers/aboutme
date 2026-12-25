@@ -5,15 +5,15 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 fail() { printf 'server unit: %s\n' "$*" >&2; exit 1; }
 host=$root/deploy/vn/scripts/deploy-host.sh
-helpers=(flags_json flag server_secrets flags_check render_unit render_all step_secrets_check
+helpers=(flags_json flag server_secrets native_app_check flags_check write_web_env render_unit render_all step_secrets_check
   cimd_env_mcp_flag cimd_effective_mcp_flag)
 {
   grep -E '^fence_epoch[a-z_]*=[0-9]+$' "$host"
   for helper in "${helpers[@]}"; do
     sed -n "/^$helper() {/,/^}/p" "$host"
   done
-} | sed "s|/etc/aboutme/flags.env|$work/flags.env|g" >"$work/deploy-functions"
-[[ $(grep -c '^fence_epoch' "$work/deploy-functions") == 3 ]] || fail 'the release fence epochs are missing'
+} | sed -e "s|/etc/aboutme/flags.env|$work/flags.env|g" -e "s|/etc/aboutme/web-flags.env|$work/web-flags.env|g" >"$work/deploy-functions"
+[[ $(grep -c '^fence_epoch' "$work/deploy-functions") == 4 ]] || fail 'the release fence epochs are missing'
 [[ $(grep -c '^[a-z_]*() {$' "$work/deploy-functions") == "${#helpers[@]}" ]] ||
   fail 'a deploy-host.sh helper is missing'
 sed -n '/^imported=(/,/)$/p; /^replaceable=(/,/)$/p; /^podman_names=(/,/)$/p
@@ -189,3 +189,64 @@ attempt "$work/sync.out" cmd_podman_sync
 for name in github-evidence-client-id github-evidence-client-secret; do
   grep -qxF "secret create $name $dir/$name" "$work/podman-calls" || fail "podman-sync did not create $name"
 done
+
+cp "$root/deploy/vn/host/env/flags.env.example" "$work/flags.env"
+flag_check() {
+  local floor_now=$1 candidate=$2
+  shift 2
+  # shellcheck disable=SC2034
+  flags=$(flags_json | jq -c 'reduce $ARGS.positional[] as $p (.; . + {($p|split("=")[0]): ($p|split("=")[1])})' --args "$@")
+  fence_stub() { printf '{"minimum_release":%s}\n' "$floor_now"; }
+  attempt "$work/flags.out" flags_check "$candidate"
+}
+flag_check 0 9000
+((status == 0)) || fail "the example flags were refused: $(cat "$work/flags.out")"
+flag_check 10007 10007 CHANGE_REVIEW_ENABLED=true
+((status == 0)) || fail "change review was refused at its floor: $(cat "$work/flags.out")"
+for floors in '10006 10007' '10007 10006'; do
+  # shellcheck disable=SC2086
+  flag_check $floors CHANGE_REVIEW_ENABLED=true
+  ((status != 0)) && grep -qF v0.10.7 "$work/flags.out" || fail "change review accepted below its floor: $floors"
+done
+cert=$(printf 'AB:%.0s' {1..31})CD
+flag_check 0 9000 NATIVE_APP_ENABLED=true NATIVE_APP_IOS_APP_ID=ABCDE12345.vn.aboutme.app
+((status == 0)) || fail "an iOS native app was refused: $(cat "$work/flags.out")"
+flag_check 0 9000 NATIVE_APP_ENABLED=true "NATIVE_APP_ANDROID_CERT_SHA256=$cert"
+((status == 0)) || fail "an Android native app was refused: $(cat "$work/flags.out")"
+for setting in NATIVE_APP_ENABLED=true NATIVE_APP_ENABLED=yes NATIVE_APP_DEV_REDIRECT=true NATIVE_APP_IOS_APP_ID=vn.aboutme.app \
+  NATIVE_APP_ANDROID_CERT_SHA256=AB:CD "NATIVE_APP_ANDROID_CERT_SHA256=$cert,$cert" NATIVE_APP_MIN_BUILD_IOS=0 \
+  NATIVE_APP_MIN_BUILD_ANDROID=2147483648; do
+  flag_check 0 9000 "$setting"
+  ((status != 0)) && grep -qF 'NATIVE_APP_' "$work/flags.out" || fail "native app setting accepted: $setting"
+done
+
+web_unit=$work/present/units/aboutme-web.container
+[[ $(grep '^EnvironmentFile=' "$web_unit") == $'EnvironmentFile=/etc/aboutme/web.env\nEnvironmentFile=/etc/aboutme/web-flags.env' ]] ||
+  fail 'the web unit must load only its own environment and the derived web flags'
+[[ $(grep -c '^Environment=' "$web_unit") == 2 ]] || fail 'the web unit gained an inline setting'
+use_secrets
+for value in absent false true; do
+  cp "$root/deploy/vn/host/env/flags.env.example" "$work/flags.env"
+  case $value in
+    absent) sed -i '/^CHANGE_REVIEW_ENABLED=/d' "$work/flags.env" ;;
+    true) sed -i 's/^CHANGE_REVIEW_ENABLED=.*/CHANGE_REVIEW_ENABLED=true/' "$work/flags.env" ;;
+  esac
+  rm -f "$work/web-flags.env"
+  fence_stub() { [[ $1 == check ]] || printf '{"minimum_release":10007}\n'; }
+  mkdir -p "$work/web-$value"
+  # shellcheck disable=SC2034
+  units=$work/web-$value/units
+  attempt "$work/web-$value/out" render_all v0.10.7 10007 "$server" "$web" "$caddy" "$caddy" v0.10.7 10007
+  ((status == 0)) || fail "render with change review $value failed: $(cat "$work/web-$value/out")"
+  want=false
+  [[ $value != true ]] || want=true
+  [[ $(<"$work/web-flags.env") == "CHANGE_REVIEW_ENABLED=$want" && $(stat -c %a "$work/web-flags.env") == 644 ]] ||
+    fail "the derived web flag does not match flags.env: $value"
+done
+rm "$work/web-flags.env"
+# shellcheck disable=SC2034
+units=$work/web-floor/units
+mkdir -p "$work/web-floor"
+fence_stub() { [[ $1 == check ]] || printf '{"minimum_release":0}\n'; }
+attempt "$work/web-floor/out" render_all v0.10.7 10007 "$server" "$web" "$caddy" "$caddy" v0.10.7 10007
+((status != 0)) && [[ ! -e $work/web-flags.env && ! -e $units ]] || fail 'a refused floor still wrote the web flag or a unit'

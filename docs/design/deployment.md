@@ -178,6 +178,12 @@ supplied as named Podman secrets only to the units that need them. An
 age-encrypted copy stays in `aboutme-infra`. Values never enter images, source,
 command lines, logs, or OpenTofu state.
 
+The web unit does not load `flags.env`. It loads `web.env` and `web-flags.env`,
+which the deployer writes from the checked flags file at each render and which
+holds only `CHANGE_REVIEW_ENABLED`. The web server reads it at start and shows
+the change review notice on the guide, Privacy and Terms pages only when the
+value is `true`, so a change needs a deploy.
+
 The TOTP key ring uses two host secret slots, selected in
 `/etc/aboutme/flags.env`; the [key-management design](totp-key-management.md)
 owns the application key-ring contract.

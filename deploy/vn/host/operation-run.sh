@@ -61,20 +61,20 @@ request_start() {
 }
 
 request_new() {
-  local slug=$1 now expiry deadline
+  local target=$1 key=${2:-reportedSlug} now expiry deadline
   state=''
   account_live || refuse
   id=$(head -c 32 /dev/urandom | basenc --base64url | tr -d '=\n')
   now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
   expiry=$(date -u -d '+15 minutes' +%Y-%m-%dT%H:%M:%SZ)
   deadline=$(date -u -d '+60 seconds' +%Y-%m-%dT%H:%M:%SZ)
-  state=$(jq -cn --arg id "$id" --arg slug "$slug" --arg now "$now" --arg expiry "$expiry" --arg deadline "$deadline" \
+  state=$(jq -cn --arg id "$id" --arg target "$target" --arg key "$key" --arg now "$now" --arg expiry "$expiry" --arg deadline "$deadline" \
     --argjson live "$live_release" --arg flags "$flags_hash" --arg secret "$db_secret_id" '
     {schemaVersion:1,requestId:$id,kind:"account-delete",phase:"planning",outcome:"pending",createdAt:$now,
      expiresAt:$expiry,confirmation:null,release:$live,planningDeadline:$deadline,flagsHash:$flags,dbSecretId:$secret,
      attemptCount:0,attempts:[],intent:"none",pendingVerb:"show",fenceHeld:false,reserved:true,closureQuiescent:true,evidenceAt:$now,
      challenge:null,recoveryCopy:null,proofReceipt:null,
-     action:{userId:null,reportedSlug:$slug,shownSlugs:[],returnedSlugs:null,writeOutcome:"not_started",publicVerification:"pending",physicalCleanup:"pending"}}')
+     action:{userId:null,($key):$target,shownSlugs:[],returnedSlugs:null,writeOutcome:"not_started",publicVerification:"pending",physicalCleanup:"pending"}}')
   request_plan
 }
 request_plan() {
@@ -96,7 +96,19 @@ request_plan() {
     [[ $(jq -r .action.writeOutcome <<<"$state") != not_found ]] || refuse not_found 4
     ! rotation_is || refuse
   fi
+  if ! rotation_is && account_by_review && [[ $(jq -r .phase <<<"$state") == planned ]]; then
+    request_review_deliver
+    return
+  fi
   operation_output "$id"
+}
+request_review_deliver() {
+  local file
+  file=$(account_review_file)
+  [[ -f $file && ! -L $file ]] && operation_review_lines_valid "$file" "$(account_reference)" || refuse
+  operation_output "$id"
+  cat "$file"
+  account_review_clear
 }
 
 request_challenge() {
@@ -173,7 +185,7 @@ request_existing() {
   case $verb in retire | rebind) refuse invalid_request 2 ;; esac
   phase=$(jq -r .phase <<<"$state") write=$(jq -r .action.writeOutcome <<<"$state")
   if [[ $verb == apply ]]; then
-    [[ $(jq -r .action.userId <<<"$state") != null && $confirmation == "delete-account:$id:$(jq -r .action.userId <<<"$state"):$(jq -r .action.reportedSlug <<<"$state")" ]] || refuse invalid_request 2
+    [[ $(jq -r .action.userId <<<"$state") != null && $confirmation == "delete-account:$id:$(jq -r .action.userId <<<"$state"):$(account_confirmation_target)" ]] || refuse invalid_request 2
     if [[ $phase != planned ]]; then
       [[ $(jq -r .pendingVerb <<<"$state") != show ]] || refuse
       operation_output "$id"; return
@@ -283,7 +295,7 @@ operation_effect() {
     show)
       account_show || rc=$?
       if ((rc != 0)); then
-        if [[ ${command_rc:-1} == 4 && -n ${command_output:-} && $(wc -c <"$command_output") -le 1024 && $(wc -l <"$command_output") == 2 && $(head -n1 "$command_output") == "not found: $(jq -r .action.reportedSlug <<<"$state")" && $(tail -n1 "$command_output") == 'account-delete: end' ]]; then
+        if [[ ${command_rc:-1} == 4 && -n ${command_output:-} && $(wc -c <"$command_output") -le 1024 && $(wc -l <"$command_output") == 2 && $(head -n1 "$command_output") == "not found: $(account_reference)" && $(tail -n1 "$command_output") == 'account-delete: end' ]]; then
           state=$(jq '.action.writeOutcome="not_found"' <<<"$state")
         fi
         state=$(jq '.phase="closed" | .outcome="refused" | .expiresAt=null | .confirmation=null' <<<"$state")
@@ -316,6 +328,9 @@ operation_prune() {
       exec {prune_fd}>"$path/.request.lock"
       flock -n "$prune_fd" || exit 0
       operation_load "$id" || exit 1
+      if [[ -e $operation_review_dir/$id.review || -e $operation_review_dir/$id.output ]] && request_unit_stopped; then
+        account_review_clear || exit 1
+      fi
       if [[ $(jq -r .phase <<<"$state") == planned && $(jq -r .reserved <<<"$state") == true && $(date -u +%s) -ge $(date -u -d "$(jq -r .expiresAt <<<"$state")" +%s) ]]; then
         [[ $(jq -r .fenceHeld <<<"$state") == false ]] || exit 0
         request_unit_stopped && account_attempts_stopped || exit 0
@@ -336,6 +351,7 @@ operation_main() {
       id=$(jq -r '.requestId // empty' <<<"$envelope")
       case $(jq -r .verb <<<"$envelope") in
         show) request_new "$(jq -r .slug <<<"$envelope")" ;;
+        show-review) request_new "$(jq -r .reviewId <<<"$envelope")" reviewId ;;
         plan) rotation_new "$(jq -r .kind <<<"$envelope")" ;;
         status) operation_output "$id" ;;
         apply | rebind) request_existing "$(jq -r .verb <<<"$envelope")" "$(jq -r .confirmation <<<"$envelope")" ;;

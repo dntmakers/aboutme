@@ -18,6 +18,11 @@ case "$#:${1:-}:${2:-}" in
     [[ $3 =~ ^[a-z0-9]+(-[a-z0-9]+)*$ && ${#3} -ge 4 && ${#3} -le 30 ]] || fail invalid_request 2
     envelope=$(jq -cn --arg slug "$3" '{verb:"show",kind:"account-delete",slug:$slug}')
     ;;
+  3:account-delete:show-review)
+    [[ $3 =~ ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ && $3 != 00000000-0000-0000-0000-000000000000 ]] || fail invalid_request 2
+    [[ -t 2 ]] || fail refused
+    envelope=$(jq -cn --arg review "$3" '{verb:"show-review",kind:"account-delete",reviewId:$review}')
+    ;;
   2:plan:totp-rotate | 2:plan:view-pass-rotate) envelope=$(jq -cn --arg kind "$2" '{verb:"plan",kind:$kind}') ;;
   4:apply:* | 4:rebind:*)
     valid_id "$2" && [[ $3 == --confirm && ${#4} -le 160 ]] || fail invalid_request 2
@@ -85,7 +90,9 @@ for component in server web caddy; do
   provenance_verify "$component" "$digest" "$tag" "$commit" >/dev/null 2>&1 || fail refused
 done
 host_request() {
-  local rc=0
+  local rc=0 limit=16384 review=''
+  review=$(jq -r 'select(.verb=="show-review") | .reviewId' <<<"$1")
+  [[ -z $review ]] || limit=81920
   printf '%s\n' "$1" | remote "sudo $lib/operation-run.sh request" >"$work/reply" 2>"$work/error" || rc=$?
   if ((rc != 0)); then
     case $rc in
@@ -104,8 +111,22 @@ host_request() {
       *) fail protocol_failed ;;
     esac
   fi
-  [[ $(wc -c <"$work/reply") -le 16384 ]] || fail protocol_failed
+  [[ $(wc -c <"$work/reply") -le $limit ]] || fail protocol_failed
+  if [[ -n $review ]]; then
+    tail -n +2 "$work/reply" >"$work/review"
+    head -n 1 "$work/reply" >"$work/first" && mv "$work/first" "$work/reply"
+    [[ $(wc -c <"$work/reply") -le 16384 ]] || fail protocol_failed
+  fi
   operation_state wire '' 3<"$work/reply" >"$work/state" 2>/dev/null || fail protocol_failed
+  [[ -z $review ]] || print_review "$review"
+}
+print_review() {
+  if jq -e --arg review "$1" '.phase=="planned" and .action.reviewId==$review' "$work/state" >/dev/null; then
+    operation_review_lines_valid "$work/review" "$1" || fail protocol_failed
+    cat "$work/review" >&2
+  else
+    [[ ! -s $work/review ]] && jq -e '.phase!="planned"' "$work/state" >/dev/null || fail protocol_failed
+  fi
 }
 save_recovery_copy() {
   local digest=$1 request=$2 directory name

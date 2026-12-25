@@ -260,7 +260,7 @@ step_app_up() {
   boundary app-up
 }
 STUB
-    sed -n "/^release_shape='/,/end'\$/p; /^flags_json() {/,/^}/p; /^server_secrets() {/,/^}/p; /^render_unit() {/,/^}/p; /^write_release_json() {/,/^}/p" \
+    sed -n "/^release_shape='/,/end'\$/p; /^flags_json() {/,/^}/p; /^server_secrets() {/,/^}/p; /^render_unit() {/,/^}/p; /^write_release_json() {/,/^}/p; /^write_web_env() {/,/^}/p" \
       "$here/scripts/deploy-host.sh" | sed "s|/etc/aboutme|\$FIXTURE/etc|g"
     cat <<'STUB'
 source "$lib/operation-reload.sh"

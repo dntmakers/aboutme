@@ -44,6 +44,7 @@ step_reload_live() {
   cimd_rollback_check "$number"
   flags=$(flags_json)
   flags_check "$number"
+  write_web_env
   secrets_block=$(server_secrets)
   if [[ $(jq -r .kind <<<"$saved") == totp-rotate ]]; then
     slots=$(jq -r '[.TOTP_ACTIVE_KEY_SLOT,(.TOTP_PREVIOUS_KEY_SLOT // "")]|join(":")' <<<"$flags")

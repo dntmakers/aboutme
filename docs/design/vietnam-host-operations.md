@@ -51,6 +51,7 @@ New `deploy/vn/scripts/operations.sh` uses `DEPLOY_HOST`, `SSH_PORT`,
 | Invocation                                    | Contract                                                                            |
 | --------------------------------------------- | ----------------------------------------------------------------------------------- |
 | `account-delete show <slug>`                  | Read owner and slugs; save a 15-minute deletion plan.                               |
+| `account-delete show-review <review-id>`      | Show a reported review; save the same plan for its writer's account.                |
 | `plan totp-rotate` or `plan view-pass-rotate` | Save a 15-minute plan with live release, slots, nonsecret key IDs, and effects.     |
 | `apply <id> --confirm <text>`                 | Accept that exact plan once; duplicate accepted requests return its state.          |
 | `status <id>`                                 | Read saved state; never start work.                                                 |
@@ -62,6 +63,7 @@ New `deploy/vn/scripts/operations.sh` uses `DEPLOY_HOST`, `SSH_PORT`,
 
 IDs are host-generated 32-byte random canonical base64url, 43 characters.
 Confirmation text is exactly `delete-account:<id>:<uuid>:<reported-slug>`,
+`delete-account:<id>:<uuid>:review:<review-id>`,
 `rotate-totp:<id>:<tag>:<active-slot>:<next-slot>`, or
 `end-all-view-passes:<id>:<tag>`. Display the complete text and consequences
 before apply. Reject extra arguments, invalid slug/UUID, expired or changed
@@ -105,6 +107,8 @@ stopped.
 | --------------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `server account-delete show <slug>`           | Yes     | Up to two minutes; `account user=<uuid> slugs=<sorted,csv>` then `account-delete: end`; 0 success, 2 usage, 4 absent, 1 failure. Read-only; retry safe.                                                                                       |
 | `server account-delete confirm <slug> <uuid>` | Yes     | Same limit; `deleted user=<uuid> slugs=<sorted,csv>` and end marker. 0 committed, 2 usage, 3 unknown, 4 slug absent, 5 owner mismatch, 1 failure. Never automatically retry a write.                                                          |
+| `server account-delete show-review <id>`      | Yes     | Same limit and exits as `show`; the [review lines](shared-review-contract.md#operator-command). Read-only; retry safe.                                                                                                                        |
+| `server account-delete confirm-review`        | Yes     | `<review-id> <uuid>`; output and exits as `confirm`, 4 review absent, 5 another account wrote it. Never automatically retry a write.                                                                                                          |
 | `server totp-key-reencrypt`                   | Yes     | No arguments; 0 success, 1 invalid arguments/configuration, job or output failure. JSON `job`, `success`, `result` uses existing `TOTPReencryptResult` fields. Batches commit separately; rerun moves only rows off active.                   |
 | `server account-delete status <uuid>`         | **New** | Canonical lowercase UUID; 0 emits `{"success":true,"state":"present"}` or `absent`; 2 usage, 1 failure. Select existence by user ID, not slug; no user fields returned.                                                                       |
 | `server media-deletion-status`                | **New** | No arguments; 0 emits `{"success":true,"pending":N}`; 2 usage, 1 failure. Count all `completed_at IS NULL`, including leased/delayed rows, through existing `GetMediaDeletionQueueState`.                                                     |
@@ -237,22 +241,50 @@ account absence permits physical cleanup `complete`; nonzero/error stays
 release may recheck cleanup. Existing backup retention applies; rollback never
 restores the account.
 
+## Deletion by review
+
+[Shared review](shared-review.md#reports-and-removal) adds one target: the
+account that wrote a reported review. `show-review <review-id>` saves the plan
+with the review ID in place of the reported slug, and `apply` runs
+`confirm-review`, which rechecks the writer under transaction locks. The writer
+may own no slug, so the shown list may be empty. The fence, state machine,
+recovery, verification and cleanup rules above apply unchanged.
+
+The operator reads the stored text before confirming. It never enters the plan,
+an audit file, the journal or CI:
+
+- The read container's output goes to `/run/aboutme-operations/` (tmpfs, root
+  0700), never to the data volume.
+- The request process sends the review lines after the plan's JSON line in the
+  same SSH reply, then removes the file. Daily retention removes one left by a
+  lost connection. `status` returns no text; a new `show-review` reads it again.
+- The wrapper requires a terminal on standard error, prints the lines there and
+  keeps standard output as the closed JSON. A run that redirects or pipes
+  standard error refuses before SSH, so stored text does not reach a captured
+  log or a session without a terminal.
+- Host and wrapper accept only printable ASCII lines of the documented forms, so
+  stored text cannot drive the terminal or imitate a status line.
+- This one step is bounded at 64 KiB and 24 lines. JSON escaping turns `<`, `>`
+  and `&` into six bytes, so the 8 KiB of comment text can reach 48 KiB; the
+  name, account line and framing add under 2 KiB. The 24 lines are the account
+  line, the review line, at most 21 comments and the end marker.
+
 ## Audit and threat boundaries
 
 Root-only account audit keeps action, outcome, UUID, reported/shown/returned
-slugs and UTC time for 180 days. Tie the report to that record by reported slug
-and time; store no email/report body. Other operation metadata and TOTP failure
-row IDs expire after 30 days. Measure each record from its event UTC time;
-status reads never extend retention. Daily retention removes expired personal
-fields even from unresolved requests; unresolved state keeps only nonpersonal
-recovery metadata. If target evidence expires, require a fresh show; never
-reconstruct or replay an old deletion. If an unresolved deletion reaches expiry,
-retain its attempt IDs and fence binding but erase its UUID/slugs. After proving
-all old attempts stopped, `abort` closes it `unverified` and releases the fence
-without claiming account absence or public verification. With no target
-evidence, resume/verify refuse; a new report/show/confirmation is needed for
-another action. Pruning never releases a fence itself. Root can alter this audit
-and host loss can lose it.
+slugs, the review ID of a deletion by review, and UTC time for 180 days. Tie the
+report to that record by reported slug and time; store no email/report body.
+Other operation metadata and TOTP failure row IDs expire after 30 days. Measure
+each record from its event UTC time; status reads never extend retention. Daily
+retention removes expired personal fields even from unresolved requests;
+unresolved state keeps only nonpersonal recovery metadata. If target evidence
+expires, require a fresh show; never reconstruct or replay an old deletion. If
+an unresolved deletion reaches expiry, retain its attempt IDs and fence binding
+but erase its UUID/slugs. After proving all old attempts stopped, `abort` closes
+it `unverified` and releases the fence without claiming account absence or
+public verification. With no target evidence, resume/verify refuse; a new
+report/show/confirmation is needed for another action. Pruning never releases a
+fence itself. Root can alter this audit and host loss can lose it.
 
 Reserve 2 MiB/request within 64 MiB before planning or accepting work. Count
 each reserved request once at 2 MiB, including its records and temporary writes;
