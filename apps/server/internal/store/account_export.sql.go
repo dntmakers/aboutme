@@ -121,7 +121,7 @@ func (q *Queries) ListAccountExportProviders(ctx context.Context, userID uuid.UU
 const listAccountExportResumes = `-- name: ListAccountExportResumes :many
 SELECT r.id, r.user_id, r.title, r.slug, r.live, r.download_enabled, r.seo_geo_enabled,
     r.schema_version, r.revision, r.lng, r.personal_details, r.content, r.customization,
-    r.created_at, r.updated_at, r.public_title, r.favicon_emoji, r.sign_in_to_view,
+    r.created_at, r.updated_at, r.public_title, r.favicon_emoji, r.sign_in_to_view, r.review_enabled,
     s.requested_at AS showcase_requested_at, s.role AS showcase_role
 FROM resumes r
 LEFT JOIN resume_showcase s ON s.resume_id = r.id
@@ -149,6 +149,7 @@ type ListAccountExportResumesRow struct {
 	PublicTitle         *string
 	FaviconEmoji        *string
 	SignInToView        bool
+	ReviewEnabled       bool
 	ShowcaseRequestedAt *time.Time
 	ShowcaseRole        *string
 }
@@ -181,6 +182,7 @@ func (q *Queries) ListAccountExportResumes(ctx context.Context, userID uuid.UUID
 			&i.PublicTitle,
 			&i.FaviconEmoji,
 			&i.SignInToView,
+			&i.ReviewEnabled,
 			&i.ShowcaseRequestedAt,
 			&i.ShowcaseRole,
 		); err != nil {

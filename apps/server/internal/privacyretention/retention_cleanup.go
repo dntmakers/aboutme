@@ -120,6 +120,10 @@ func (w *Worker) Retain(ctx context.Context) (result Result, returnErr error) {
 		return w.failed(result)
 	}
 
+	if err := retainResumeProposals(runCtx, q, now, &result); err != nil {
+		return w.failed(result)
+	}
+
 	if err := w.cleanupOAuth(runCtx, conn, q, now, &result); err != nil {
 		return w.failed(result)
 	}
@@ -263,6 +267,9 @@ func (w *Worker) loadRetentionBacklog(ctx context.Context, q *store.Queries, now
 		Cutoff: now.Add(-checkpointSweepAge), AcceptedVersions: docmigrate.AcceptedVersions(),
 	})
 	if err != nil {
+		return err
+	}
+	if err := loadResumeProposalsBacklog(ctx, q, now, result); err != nil {
 		return err
 	}
 	result.ResumeCheckpointsBacklog = checkpoints.Backlog

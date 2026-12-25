@@ -189,6 +189,7 @@ func registeredRoutes() []routeSpec {
 	var routes []routeSpec
 	routes = append(routes, resumeRoutes()...)
 	routes = append(routes, checkpointRoutes()...)
+	routes = append(routes, proposalRoutes()...)
 	routes = append(routes, entryRoutes()...)
 	routes = append(routes, projectLinkRoutes()...)
 	routes = append(routes, sectionRoutes()...)

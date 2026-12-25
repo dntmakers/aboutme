@@ -56,6 +56,8 @@ const (
 	operationPublish
 	operationCheckpointRestore
 	operationCheckpointDelete
+	operationProposalAccept
+	operationProposalReject
 )
 
 func (kind operationKind) build(service *Service) mutationOperation {
@@ -76,6 +78,10 @@ func (kind operationKind) build(service *Service) mutationOperation {
 		return checkpointRestoreMutation{service: service}
 	case operationCheckpointDelete:
 		return checkpointDeleteMutation{service: service}
+	case operationProposalAccept:
+		return proposalAcceptMutation{service: service}
+	case operationProposalReject:
+		return proposalRejectMutation{service: service}
 	case operationNone:
 		return nil
 	default:

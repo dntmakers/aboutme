@@ -317,6 +317,11 @@ func (s *Service) revokeAgentGrant(ctx context.Context, userID, grantID uuid.UUI
 	}); err != nil {
 		return err
 	}
+	if _, err := q.WithdrawResumeProposalsForGrant(ctx, store.WithdrawResumeProposalsForGrantParams{
+		UserID: userID, GrantID: grantID, Now: now,
+	}); err != nil {
+		return err
+	}
 	return tx.Commit(ctx)
 }
 

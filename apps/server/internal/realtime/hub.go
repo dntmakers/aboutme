@@ -44,6 +44,7 @@ type Change struct {
 	ResumeID  uuid.UUID `json:"resume_id"`
 	Revision  int64     `json:"revision"`
 	Deleted   bool      `json:"deleted"`
+	Proposals bool      `json:"-"`
 }
 
 type Hub struct {
@@ -137,13 +138,17 @@ func (h *Hub) Publish(c Change) {
 	if h.observe != nil {
 		h.observe(c)
 	}
+	h.deliver(c, matches)
+}
+
+func (h *Hub) deliver(c Change, wants func(Scope, Change) bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.closed || !h.available {
 		return
 	}
 	for _, s := range h.subs {
-		if !matches(s.scope, c) {
+		if !wants(s.scope, c) {
 			continue
 		}
 		if s.scope.ResumeID != uuid.Nil && c.Deleted {

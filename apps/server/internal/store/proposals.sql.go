@@ -85,6 +85,58 @@ func (q *Queries) DecideResumeProposalChanges(ctx context.Context, arg DecideRes
 	return result.RowsAffected(), nil
 }
 
+const deleteClosedResumeProposalsPage = `-- name: DeleteClosedResumeProposalsPage :execrows
+WITH doomed AS (
+    SELECT id FROM resume_proposals
+    WHERE closed_at IS NOT NULL AND closed_at <= $1::timestamptz
+    ORDER BY closed_at, id
+    LIMIT LEAST($2::int, 1000)
+    FOR UPDATE SKIP LOCKED
+)
+DELETE FROM resume_proposals AS p
+USING doomed
+WHERE p.id = doomed.id
+`
+
+type DeleteClosedResumeProposalsPageParams struct {
+	Cutoff    time.Time
+	LimitRows int32
+}
+
+func (q *Queries) DeleteClosedResumeProposalsPage(ctx context.Context, arg DeleteClosedResumeProposalsPageParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteClosedResumeProposalsPage, arg.Cutoff, arg.LimitRows)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteDecidedResumeProposalChangesPage = `-- name: DeleteDecidedResumeProposalChangesPage :execrows
+WITH doomed AS (
+    SELECT id FROM resume_proposal_changes
+    WHERE decided_at IS NOT NULL AND decided_at <= $1::timestamptz
+    ORDER BY decided_at, id
+    LIMIT LEAST($2::int, 1000)
+    FOR UPDATE SKIP LOCKED
+)
+DELETE FROM resume_proposal_changes AS c
+USING doomed
+WHERE c.id = doomed.id
+`
+
+type DeleteDecidedResumeProposalChangesPageParams struct {
+	Cutoff    time.Time
+	LimitRows int32
+}
+
+func (q *Queries) DeleteDecidedResumeProposalChangesPage(ctx context.Context, arg DeleteDecidedResumeProposalChangesPageParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteDecidedResumeProposalChangesPage, arg.Cutoff, arg.LimitRows)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteEmptyResumeProposal = `-- name: DeleteEmptyResumeProposal :execrows
 DELETE FROM resume_proposals AS p
 USING resumes AS r
@@ -321,6 +373,40 @@ func (q *Queries) GetResumeProposalForUpdate(ctx context.Context, arg GetResumeP
 		&i.ExpiresAt,
 		&i.ClosedAt,
 	)
+	return i, err
+}
+
+const getResumeProposalsBacklog = `-- name: GetResumeProposalsBacklog :one
+WITH due AS (
+    SELECT expires_at AS due_at FROM resume_proposals
+    WHERE state = 'pending' AND expires_at <= $1::timestamptz
+    UNION ALL
+    SELECT decided_at + ($1::timestamptz - $2::timestamptz) FROM resume_proposal_changes
+    WHERE decided_at IS NOT NULL AND decided_at <= $2::timestamptz
+    UNION ALL
+    SELECT closed_at + ($1::timestamptz - $2::timestamptz) FROM resume_proposals
+    WHERE closed_at IS NOT NULL AND closed_at <= $2::timestamptz
+)
+SELECT count(*)::bigint AS backlog,
+       COALESCE(floor(extract(epoch FROM greatest($1::timestamptz - min(due_at), interval '0 seconds'))), 0)::bigint
+           AS oldest_age_seconds
+FROM due
+`
+
+type GetResumeProposalsBacklogParams struct {
+	Now    time.Time
+	Cutoff time.Time
+}
+
+type GetResumeProposalsBacklogRow struct {
+	Backlog          int64
+	OldestAgeSeconds int64
+}
+
+func (q *Queries) GetResumeProposalsBacklog(ctx context.Context, arg GetResumeProposalsBacklogParams) (GetResumeProposalsBacklogRow, error) {
+	row := q.db.QueryRow(ctx, getResumeProposalsBacklog, arg.Now, arg.Cutoff)
+	var i GetResumeProposalsBacklogRow
+	err := row.Scan(&i.Backlog, &i.OldestAgeSeconds)
 	return i, err
 }
 
