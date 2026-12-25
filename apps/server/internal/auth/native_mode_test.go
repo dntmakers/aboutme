@@ -33,9 +33,7 @@ func TestNativeMode_AValidTokenWorksWithoutCSRFOrOrigin(t *testing.T) {
 
 	logout := nativeCall{method: http.MethodPost, path: auth.LogoutPath, body: "x", header: nativeBearer(pair.AccessToken)}
 	logout.header.Set("Content-Type", "text/plain")
-	if rec := e.do(t, logout); rec.Code != http.StatusUnsupportedMediaType {
-		t.Fatalf("logout with a text body = %d, want the media type rule kept", rec.Code)
-	}
+	requireNativeError(t, e.do(t, logout), http.StatusBadRequest, "request_invalid")
 	e.requireAccess(t, pair.AccessToken)
 }
 

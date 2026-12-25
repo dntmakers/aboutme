@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"time"
 
 	"github.com/google/uuid"
@@ -59,7 +60,7 @@ func (s *Store) CreateTx(ctx context.Context, q *store.Queries, owner uuid.UUID,
 	row, err := q.CreateTrackEntry(ctx, store.CreateTrackEntryParams{
 		UserID: owner, EntryDate: prepared.date, Kind: prepared.content.Kind, Title: prepared.content.Title,
 		Body: prepared.content.Body, Technologies: prepared.content.Technologies, Links: prepared.links,
-		ProjectID: prepared.content.ProjectID, Writer: writer, ByteSize: int32(prepared.size), WrittenAt: now,
+		ProjectID: prepared.content.ProjectID, Writer: writer, ByteSize: prepared.size, WrittenAt: now,
 	})
 	if err != nil {
 		return Entry{}, fmt.Errorf("track: create: %w", err)
@@ -94,7 +95,7 @@ func (s *Store) ReplaceTx(ctx context.Context, q *store.Queries, owner, id uuid.
 		ID: id, UserID: owner, ExpectedRevision: revision,
 		EntryDate: prepared.date, Kind: prepared.content.Kind, Title: prepared.content.Title,
 		Body: prepared.content.Body, Technologies: prepared.content.Technologies, Links: prepared.links,
-		ProjectID: prepared.content.ProjectID, Writer: writer, ByteSize: int32(prepared.size), WrittenAt: now,
+		ProjectID: prepared.content.ProjectID, Writer: writer, ByteSize: prepared.size, WrittenAt: now,
 	})
 	if err != nil {
 		return Entry{}, fmt.Errorf("track: replace: %w", err)
@@ -118,7 +119,7 @@ func (s *Store) DeleteTx(ctx context.Context, q *store.Queries, owner, id uuid.U
 
 func (s *Store) ListTx(ctx context.Context, q *store.Queries, owner uuid.UUID, filter Filter) (Page, error) {
 	params := store.ListTrackEntriesParams{
-		UserID: owner, ProjectID: filter.ProjectID, PageLimit: int32(filter.Limit + 1),
+		UserID: owner, ProjectID: filter.ProjectID, PageLimit: filter.Limit + 1,
 		Kind: optional(filter.Kind), Technology: optional(filter.Technology),
 		FromDate: optionalDate(filter.From), ToDate: optionalDate(filter.To),
 	}
@@ -133,7 +134,7 @@ func (s *Store) ListTx(ctx context.Context, q *store.Queries, owner uuid.UUID, f
 		return Page{}, fmt.Errorf("track: list: %w", err)
 	}
 	page := Page{Entries: []Entry{}, Technologies: []string{}}
-	more := len(rows) > filter.Limit
+	more := len(rows) > int(filter.Limit)
 	if more {
 		rows = rows[:filter.Limit]
 	}
@@ -176,13 +177,16 @@ type admitted struct {
 	content Content
 	date    pgtype.Date
 	links   json.RawMessage
-	size    int
+	size    int32
 }
 
 func (s *Store) admit(ctx context.Context, q *store.Queries, owner uuid.UUID, content Content, now time.Time) (admitted, error) {
 	prepared, size, err := Prepare(content, now)
 	if err != nil {
 		return admitted{}, err
+	}
+	if size < 0 || size > math.MaxInt32 {
+		return admitted{}, ErrInvalid
 	}
 	if prepared.ProjectID != nil {
 		owned, countErr := q.CountOwnedProjects(ctx, store.CountOwnedProjectsParams{UserID: owner, Ids: []uuid.UUID{*prepared.ProjectID}})
@@ -197,7 +201,7 @@ func (s *Store) admit(ctx context.Context, q *store.Queries, owner uuid.UUID, co
 	if err != nil {
 		return admitted{}, ErrInvalid
 	}
-	return admitted{content: prepared, date: optionalDate(prepared.Date), links: links, size: size}, nil
+	return admitted{content: prepared, date: optionalDate(prepared.Date), links: links, size: int32(size)}, nil
 }
 
 func optional(value string) *string {

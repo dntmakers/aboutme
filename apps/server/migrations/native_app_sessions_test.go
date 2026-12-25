@@ -166,11 +166,11 @@ func TestNativeSessionTokens_Constraints(t *testing.T) {
 	} {
 		row := defaultNativePair(second)
 		tc.mutate(&row)
-		err := withSavepoint(ctx, t, tx, func(sp pgx.Tx) error {
+		pairErr := withSavepoint(ctx, t, tx, func(sp pgx.Tx) error {
 			_, insertErr := insertNativePair(ctx, sp, row)
 			return insertErr
 		})
-		t.Run(name, func(t *testing.T) { requireConstraintViolation(t, err, tc.constraint) })
+		t.Run(name, func(t *testing.T) { requireConstraintViolation(t, pairErr, tc.constraint) })
 	}
 	err = withSavepoint(ctx, t, tx, func(sp pgx.Tx) error {
 		_, updateErr := sp.Exec(ctx, `UPDATE native_session_tokens SET replaces = id WHERE id = $1`, currentID)
@@ -181,9 +181,9 @@ func TestNativeSessionTokens_Constraints(t *testing.T) {
 	if _, err = tx.Exec(ctx, `DELETE FROM native_session_tokens WHERE id = $1`, currentID); err != nil {
 		t.Fatalf("delete a replaced pair: %v", err)
 	}
-	var detached int
-	if err = tx.QueryRow(ctx, `SELECT count(*) FROM native_session_tokens WHERE session_id = $1 AND access_digest IS NOT NULL AND replaces IS NULL`, first).Scan(&detached); err != nil || detached != 1 {
-		t.Fatalf("detached successors = %d (%v), want 1", detached, err)
+	var kept int
+	if err = tx.QueryRow(ctx, `SELECT count(*) FROM native_session_tokens WHERE session_id = $1 AND replaces = $2`, first, currentID).Scan(&kept); err != nil || kept != 1 {
+		t.Fatalf("successors that still name a deleted pair = %d (%v), want 1", kept, err)
 	}
 }
 

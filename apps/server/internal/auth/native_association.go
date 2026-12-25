@@ -58,7 +58,9 @@ func associationHandler(document any) http.Handler {
 		w.Header().Set("Cache-Control", nativeAssociationCacheControl)
 		w.WriteHeader(http.StatusOK)
 		if r.Method == http.MethodGet {
-			_, _ = w.Write(body)
+			if _, writeErr := w.Write(body); writeErr != nil {
+				return
+			}
 		}
 	})
 }
@@ -68,5 +70,7 @@ func handleNativeCallback(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Cache-Control", api.CacheControlNoStore)
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	w.WriteHeader(http.StatusBadRequest)
-	_, _ = io.WriteString(w, nativeCallbackText)
+	if _, writeErr := io.WriteString(w, nativeCallbackText); writeErr != nil {
+		return
+	}
 }

@@ -112,7 +112,11 @@ func (f *fixture) waitForWaiter(ctx context.Context, t *testing.T, holder store.
 		t.Fatal(err)
 	}
 	for {
-		if f.count(t, "SELECT count(*) FROM pg_stat_activity WHERE $1::int = ANY(pg_blocking_pids(pid))", pid) != 0 {
+		var waiting bool
+		if err := f.pool.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE $1::int = ANY(pg_blocking_pids(pid)))", pid).Scan(&waiting); err != nil {
+			t.Fatalf("nothing waited for the held transaction: %v", err)
+		}
+		if waiting {
 			return
 		}
 		select {

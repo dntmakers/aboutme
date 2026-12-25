@@ -280,6 +280,7 @@ func run() error {
 	if healthErr := secondFactor.TOTPHealth.Check(ctx); healthErr != nil {
 		logger.Error("totp key health check failed at startup", "err", "query failed")
 	}
+	nativeOffDone := app.EndNativeSessionsWhenOff(workerCtx, cfg, logger, sessionManager)
 	cardsDone := cards.Run(workerCtx, logger)
 	viewsCtx, stopViews := context.WithCancel(context.WithoutCancel(ctx))
 	defer stopViews()
@@ -308,7 +309,7 @@ func run() error {
 			cancelWorker()
 			stopViews()
 		},
-		joins:      []<-chan struct{}{workerDone, listenerDone, totpHealthDone, cardsDone, viewsDone},
+		joins:      []<-chan struct{}{workerDone, listenerDone, totpHealthDone, nativeOffDone, cardsDone, viewsDone},
 		flushViews: views.Counter.Flush,
 		closePool:  pool.Close,
 	})

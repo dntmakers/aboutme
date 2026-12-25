@@ -18,6 +18,7 @@ import (
 	"danny.vn/aboutme/apps/server/internal/auth"
 	"danny.vn/aboutme/apps/server/internal/project"
 	"danny.vn/aboutme/apps/server/internal/proposal"
+	"danny.vn/aboutme/apps/server/internal/publicstate"
 	"danny.vn/aboutme/apps/server/internal/resume"
 	"danny.vn/aboutme/apps/server/internal/store"
 )
@@ -128,11 +129,23 @@ func (h *proposalHarness) owner(t *testing.T, edit func(*schema.Resume)) {
 	t.Helper()
 	current := h.current(t)
 	edit(&current.Doc)
-	err := pgx.BeginFunc(h.ctx, h.pool, func(tx pgx.Tx) error {
-		_, err := h.resumes.SaveDocumentTx(h.ctx, h.queries.WithTx(tx), h.userID, h.resumeID, current.Doc, current.Revision, resume.CheckpointWrite{})
-		return err
+	fence, err := h.service.coordinator.Begin(h.ctx, publicstate.Plan{Resumes: []publicstate.ResumeTarget{{
+		ID: h.resumeID, ExpectedRevision: current.Revision, Class: publicstate.NonDraining,
+	}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = fence.Close(h.ctx, time.Now().Add(5*time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	err = pgx.BeginFunc(h.ctx, h.pool, func(tx pgx.Tx) error {
+		_, saveErr := h.resumes.SaveDocumentTx(h.ctx, h.queries.WithTx(tx), h.userID, h.resumeID, current.Doc, current.Revision, resume.CheckpointWrite{})
+		return saveErr
 	})
 	if err != nil {
+		t.Fatal(err)
+	}
+	if err = fence.Commit(publicstate.CommittedState{ResumeRevisions: map[uuid.UUID]int64{h.resumeID: current.Revision + 1}}); err != nil {
 		t.Fatal(err)
 	}
 }

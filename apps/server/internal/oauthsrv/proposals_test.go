@@ -27,6 +27,11 @@ func seedPendingProposal(t *testing.T, pool *store.Pool, userID, grantID uuid.UU
 		VALUES ($1, $2, 'Agent', 1, $3, $3, $4) RETURNING id`, resumeID, grantID, now, now.Add(time.Hour)).Scan(&proposalID); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := pool.Exec(ctx, `INSERT INTO resume_proposal_changes
+		(proposal_id, sequence, part_keys, parts, projects, schema_version, created_at, updated_at)
+		SELECT $1, n, ARRAY['metadata:title'], '[]', '[]', 6, $2, $2 FROM generate_series(1, 2) AS n`, proposalID, now); err != nil {
+		t.Fatal(err)
+	}
 	return proposalID
 }
 

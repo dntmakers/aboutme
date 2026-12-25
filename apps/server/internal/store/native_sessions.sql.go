@@ -373,6 +373,20 @@ func (q *Queries) GetNativeSessionTokensSuccessorForUpdate(ctx context.Context, 
 	return i, err
 }
 
+const hasUnrevokedNativeSession = `-- name: HasUnrevokedNativeSession :one
+SELECT EXISTS (
+    SELECT 1 FROM sessions
+    WHERE client = 'native' AND revoked_at IS NULL AND absolute_expires_at > $1::timestamptz
+)
+`
+
+func (q *Queries) HasUnrevokedNativeSession(ctx context.Context, now time.Time) (bool, error) {
+	row := q.db.QueryRow(ctx, hasUnrevokedNativeSession, now)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const markNativeSessionTokensUsed = `-- name: MarkNativeSessionTokensUsed :one
 UPDATE native_session_tokens
 SET used_at = COALESCE(used_at, $1::timestamptz)
@@ -440,6 +454,33 @@ func (q *Queries) RevokeLeastRecentNativeSessions(ctx context.Context, arg Revok
 		arg.IdleCutoff,
 		arg.Keep,
 	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const revokeNativeSessionsPage = `-- name: RevokeNativeSessionsPage :execrows
+UPDATE sessions
+SET revoked_at = $1::timestamptz
+WHERE id IN (
+    SELECT live.id FROM sessions AS live
+    WHERE live.client = 'native'
+      AND live.revoked_at IS NULL
+      AND live.absolute_expires_at > $1::timestamptz
+    ORDER BY live.absolute_expires_at, live.id
+    LIMIT $2
+    FOR UPDATE SKIP LOCKED
+)
+`
+
+type RevokeNativeSessionsPageParams struct {
+	Now       time.Time
+	LimitRows int32
+}
+
+func (q *Queries) RevokeNativeSessionsPage(ctx context.Context, arg RevokeNativeSessionsPageParams) (int64, error) {
+	result, err := q.db.Exec(ctx, revokeNativeSessionsPage, arg.Now, arg.LimitRows)
 	if err != nil {
 		return 0, err
 	}

@@ -86,7 +86,8 @@ to update; it does not block its requests.
 
 Set `NATIVE_APP_ENABLED=false` and deploy the same tag again. Native routes and
 both files answer `404`, and every app request is refused as signed out. Browser
-sessions are untouched. App sessions stay in the database, and an app that still
-holds its tokens works again if the feature returns within their life. To end
-them for good, the account's owner ends the device or logs out everywhere on the
-web.
+sessions are untouched. Off signs every app out: when the server starts, it
+revokes all app sessions and logs `native app access is off` with their number.
+If the feature returns, each person signs in again. Wait for that line before
+turning the feature back on; `ending native app sessions failed; retrying` means
+that some may remain, and the server tries again every minute.

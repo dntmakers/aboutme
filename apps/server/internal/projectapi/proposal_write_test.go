@@ -25,6 +25,17 @@ func TestProjectProposal_ProposingChangesNothingPublic(t *testing.T) {
 	requireFenceAt(t, h.harness, h.resume.ID, h.resume.Revision)
 }
 
+func dataField(t *testing.T, body []byte, name string) json.RawMessage {
+	t.Helper()
+	var envelope struct {
+		Data map[string]json.RawMessage `json:"data"`
+	}
+	if err := json.Unmarshal(body, &envelope); err != nil {
+		t.Fatalf("decode %s: %v", body, err)
+	}
+	return envelope.Data[name]
+}
+
 func TestProjectProposal_PathFollowsReviewUnderTheWrite(t *testing.T) {
 	setReview := func(h *reviewHarness, t *testing.T, on bool) {
 		h.set(t, `UPDATE resumes SET review_enabled = $2 WHERE id = $1`, h.resume.ID, on)
@@ -60,7 +71,7 @@ func TestProjectProposal_PathFollowsReviewUnderTheWrite(t *testing.T) {
 				if err := h.pool.QueryRow(t.Context(), `SELECT count(*) FROM project_proposals WHERE user_id = $1`, h.user.ID).Scan(&proposals); err != nil {
 					t.Fatal(err)
 				}
-				proposed := strings.Contains(string(response.Body), `"outcome":"proposed"`)
+				proposed := string(dataField(t, response.Body, "outcome")) == `"proposed"`
 				switch tc.outcome {
 				case "proposed":
 					if response.Status != http.StatusOK || !proposed || proposals != 1 {
@@ -198,7 +209,7 @@ func TestProjectProposal_FlagOffBehavesAsBefore(t *testing.T) {
 	h := newReviewHarness(t)
 	h.propose(t, namedBody("example", "Hidden"))
 	id, _ := h.only(t)
-	h.svc.links.(*watchedLinks).LinkedResumes = newHarnessLinksOff(t, h.harness)
+	h.links.LinkedResumes = newHarnessLinksOff(t, h.harness)
 	h.svc.changeReview = false
 	assertCode(t, h.request(t, http.MethodGet, h.path()+"/proposals", "", "", ""), http.StatusNotFound, "project_not_found")
 	for _, verb := range []string{verbAccept, verbReject} {

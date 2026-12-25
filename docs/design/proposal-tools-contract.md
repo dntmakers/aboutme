@@ -174,8 +174,10 @@ by the calling grant and account, and returns, newest first:
   `expired`, its undecided changes too, with `expires_at` as `decided_at`. It
   leaves the list 7 days after that time. The state then does not depend on when
   the sweep runs.
-- It returns keys and outcomes, never part values. The assistant reads its
-  proposed text with `get_resume`.
+- It returns keys and outcomes, never part values. The one exception is the
+  [`claims`](proposal-sources.md#what-it-adds-to-the-proposal-contract) of a
+  pending change, which quote lines the assistant itself proposed. It reads the
+  rest of its proposed text with `get_resume`.
 - With project proposals, an item with `kind` `project` has `project_id` in
   place of `resume_id` and one change with `parts` `["project"]` and `action`
   `update` or `delete`.

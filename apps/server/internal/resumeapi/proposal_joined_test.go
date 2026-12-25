@@ -96,7 +96,7 @@ func TestDecisionOnAJoinThatLostAMemberWritesNothing(t *testing.T) {
 			removed, inserted, link := uuid.NewString(), uuid.NewString(), library.ID.String()
 			setProjects := func(doc *schema.Resume, entries ...schema.ProjectEntry) {
 				section := doc.Content["project"]
-				section.ProjectEntries = entries
+				section.ProjectEntries = append([]schema.ProjectEntry{}, entries...)
 				doc.Content["project"] = section
 			}
 			title := func(value string) func(*schema.Resume) {
@@ -105,7 +105,7 @@ func TestDecisionOnAJoinThatLostAMemberWritesNothing(t *testing.T) {
 				}
 			}
 			h.owner(t, func(doc *schema.Resume) {
-				doc.Content["project"] = schema.NewProjectSection(nil, nil, []schema.ProjectEntry{{ID: removed, Title: stringPointer("Before")}})
+				*doc = withProjectSection(*doc, "project", schema.ProjectEntry{ID: removed, Title: stringPointer("Before")})
 			})
 			h.propose(t, func(s *proposal.Snapshot) {
 				setProjects(&s.Doc)
@@ -241,7 +241,7 @@ func TestListProposalsHidesLibraryProposalsWithoutTheirScope(t *testing.T) {
 	h := newToolHarness(t)
 	linked := createLinkProject(t, h.resumeAPITestHarness, h.userID, "scoped", linkProjectDocument("Library"))
 	if _, err := h.pool.Exec(h.ctx, `INSERT INTO project_proposals (user_id, grant_id, client_name, project_id, base_revision, kind, byte_size, created_at, updated_at, expires_at)
-		SELECT $1, $2, 'Resume agent', $3, 1, 'delete', 1, now(), now(), now() + interval '1 day'`, h.userID, h.grant, linked.ID); err != nil {
+		SELECT $1, $2, 'Resume agent', $3, 1, 'delete', 0, now(), now(), now() + interval '1 day'`, h.userID, h.grant, linked.ID); err != nil {
 		t.Fatal(err)
 	}
 	if listed := h.proposals(t).Proposals; len(listed) != 1 || listed[0].Kind != "project" || listed[0].ProjectID != linked.ID.String() || listed[0].State != "pending" {

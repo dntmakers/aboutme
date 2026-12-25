@@ -22,7 +22,7 @@ type Filter struct {
 	To         string
 	Text       string
 	After      *Cursor
-	Limit      int
+	Limit      int32
 }
 
 func (c Cursor) String() string {
@@ -94,9 +94,9 @@ func (f *Filter) set(name, value string) bool {
 		f.After = &cursor
 		return ok
 	case "limit":
-		limit, err := strconv.Atoi(value)
-		f.Limit = limit
-		return err == nil && strconv.Itoa(limit) == value && limit >= 1 && limit <= MaxPageSize
+		limit, err := strconv.ParseInt(value, 10, 32)
+		f.Limit = int32(limit)
+		return err == nil && strconv.FormatInt(limit, 10) == value && limit >= 1 && limit <= MaxPageSize
 	default:
 		return false
 	}

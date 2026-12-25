@@ -231,7 +231,7 @@ func insertReviewUser(ctx context.Context, t *testing.T, pool *store.Pool) uuid.
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		if _, err := pool.Exec(context.Background(), `DELETE FROM users WHERE id = $1`, id); err != nil {
+		if _, err := pool.Exec(context.WithoutCancel(ctx), `DELETE FROM users WHERE id = $1`, id); err != nil {
 			t.Error(err)
 		}
 	})

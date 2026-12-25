@@ -157,10 +157,12 @@ observer-test: ## Test the deployment transparency observer
 
 server-test-db: ## Run the DB-backed suites against live Postgres; missing TEST_DATABASE_URL fails when REQUIRE_TEST_DB=1
 	@printf '%s\n' 'server-test-db: go test live db-setup/roles/dev-seed/testutil/auth/store/user/resume/realtime/publicapi/project/showcase/server/mcp-uat-fixture/account/media-cleanup/privacy/privacy-notice/second-factor/oauth/mcp/mail/track/skill-evidence/shared-review packages'
-	@cd apps/server && REQUIRE_TEST_DB=1 TEST_DATABASE_URL=$${TEST_DATABASE_URL:-postgres://aboutme:aboutme_dev@127.0.0.1:20432/aboutme?sslmode=disable} \
-	  go test ./cmd/db-setup ./internal/dbroles ./cmd/dev-seed ./internal/testutil ./internal/auth/... ./internal/store/... ./internal/user/... ./internal/resume/... ./internal/realtimeapi/... ./internal/publicapi/... ./internal/project/... ./internal/projectapi/... -race -count=1 -v
-	@cd apps/server && REQUIRE_TEST_DB=1 TEST_DATABASE_URL=$${TEST_DATABASE_URL:-postgres://aboutme:aboutme_dev@127.0.0.1:20432/aboutme?sslmode=disable} \
-	  go test ./internal/showcase/... ./cmd/server ./internal/app ./cmd/mcp-uat-fixture ./internal/accountapi/... ./internal/mediacleanup/... ./internal/privacyretention/... ./internal/privacynotice/... ./internal/secondfactor/... ./internal/oauthsrv/... ./internal/mcpapi/... ./internal/accountemail/... ./internal/authmail/... ./internal/track/... ./internal/skillevidenceapi/... ./internal/trackapi/... ./internal/sharedreview/... ./internal/sharedreviewapi/... ./internal/githubevidence/... -p=1 -race -count=1 -v
+	@rc=0; \
+	(cd apps/server && REQUIRE_TEST_DB=1 TEST_DATABASE_URL=$${TEST_DATABASE_URL:-postgres://aboutme:aboutme_dev@127.0.0.1:20432/aboutme?sslmode=disable} \
+	  go test ./cmd/db-setup ./internal/dbroles ./cmd/dev-seed ./internal/testutil ./internal/auth/... ./internal/store/... ./internal/user/... ./internal/resume/... ./internal/realtimeapi/... ./internal/publicapi/... ./internal/project/... ./internal/projectapi/... -race -count=1 -v) || rc=1; \
+	(cd apps/server && REQUIRE_TEST_DB=1 TEST_DATABASE_URL=$${TEST_DATABASE_URL:-postgres://aboutme:aboutme_dev@127.0.0.1:20432/aboutme?sslmode=disable} \
+	  go test ./internal/showcase/... ./cmd/server ./internal/app ./cmd/mcp-uat-fixture ./internal/accountapi/... ./internal/mediacleanup/... ./internal/privacyretention/... ./internal/privacynotice/... ./internal/secondfactor/... ./internal/oauthsrv/... ./internal/mcpapi/... ./internal/accountemail/... ./internal/authmail/... ./internal/track/... ./internal/skillevidenceapi/... ./internal/trackapi/... ./internal/sharedreview/... ./internal/sharedreviewapi/... ./internal/githubevidence/... -p=1 -race -count=1 -v) || rc=1; \
+	exit $$rc
 
 .PHONY: idempotency-expiry-sweep media-deletion-sweep media-orphan-sweep media-orphan-sweep-dry-run privacy-retention-sweep
 idempotency-expiry-sweep media-deletion-sweep media-orphan-sweep privacy-retention-sweep: ## Run one bounded privacy job using runtime DATABASE_URL and media configuration

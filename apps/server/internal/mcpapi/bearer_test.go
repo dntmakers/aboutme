@@ -3,6 +3,7 @@ package mcpapi
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -80,7 +81,7 @@ func newBearerHarness(t *testing.T, scopes string) *bearerHarness {
 
 func (h *bearerHarness) createToken(t *testing.T, kind oauthsrv.TokenKind) (string, store.OAuthToken) {
 	t.Helper()
-	raw, digest, err := oauthsrv.NewToken(kind, bytes.NewReader(bytes.Repeat([]byte{kind[0]}, 32)))
+	raw, digest, err := oauthsrv.NewToken(kind, rand.Reader)
 	if err != nil {
 		t.Fatalf("NewToken: %v", err)
 	}

@@ -83,7 +83,9 @@ func TestNativeRevocation_AnotherAccountsSessionIsOutOfReach(t *testing.T) {
 func TestNativeRevocation_PasswordReset(t *testing.T) {
 	passwords := newPasswordEnv(t)
 	e := newNativeEnvWith(t, passwords.pool, passwords.clk, nil)
-	f := e.newRevocationFixture(t, e.newAccount(t))
+	account := e.newAccount(t)
+	passwords.setPassword(t, account.userID, testPassword)
+	f := e.newRevocationFixture(t, account)
 	token := passwords.createResetToken(t, f.account.userID)
 	if err := passwords.svc.ResetForTest(t.Context(), token.Raw, "a fresh password 123", "203.0.113.90"); err != nil {
 		t.Fatalf("reset: %v", err)

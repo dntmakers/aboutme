@@ -12,6 +12,8 @@ ALTER TABLE sessions
         END
     );
 
+CREATE INDEX sessions_native_expiry_idx ON sessions (absolute_expires_at, id) WHERE client = 'native';
+
 CREATE TABLE native_session_tokens (
     id uuid PRIMARY KEY DEFAULT uuidv7(),
     session_id uuid NOT NULL REFERENCES sessions (id) ON DELETE CASCADE,
@@ -22,7 +24,7 @@ CREATE TABLE native_session_tokens (
     access_expires_at timestamptz NOT NULL,
     used_at timestamptz,
     superseded_at timestamptz,
-    replaces uuid REFERENCES native_session_tokens (id) ON DELETE SET NULL,
+    replaces uuid,
     CONSTRAINT native_session_tokens_generation_key UNIQUE (session_id, generation),
     CONSTRAINT native_session_tokens_generation_check CHECK (generation BETWEEN 1 AND 10000),
     CONSTRAINT native_session_tokens_current_access_check CHECK (superseded_at IS NOT NULL OR access_digest IS NOT NULL),
@@ -83,6 +85,8 @@ DELETE FROM sessions WHERE client = 'native';
 
 DROP TABLE native_authorization_codes;
 DROP TABLE native_session_tokens;
+
+DROP INDEX sessions_native_expiry_idx;
 
 ALTER TABLE sessions
     DROP CONSTRAINT sessions_client_token_check,

@@ -546,7 +546,7 @@ func remainingOpenAPIMutations(t *testing.T, resumeID uuid.UUID) []remainingOpen
 	routes := registeredRoutes()
 	var mutations []remainingOpenAPIMutation
 	for path, item := range document.Paths {
-		if !strings.HasPrefix(path, "/resumes") {
+		if !resumeAPIPath(path) {
 			continue
 		}
 		operations := []struct {

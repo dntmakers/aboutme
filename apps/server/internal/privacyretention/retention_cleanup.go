@@ -11,7 +11,6 @@ import (
 	"danny.vn/aboutme/apps/server/internal/resume/docmigrate"
 	"danny.vn/aboutme/apps/server/internal/sharedreview"
 	"danny.vn/aboutme/apps/server/internal/store"
-	"danny.vn/aboutme/apps/server/internal/viewcount"
 )
 
 func (w *Worker) Retain(ctx context.Context) (result Result, returnErr error) {
@@ -42,7 +41,7 @@ func (w *Worker) Retain(ctx context.Context) (result Result, returnErr error) {
 	defer func() {
 		if unlockErr := w.unlockRetention(ctx, conn, q); unlockErr != nil {
 			result.Successes = 0
-			result.Failures = 1
+			result.Failures = max(result.Failures, 1)
 			if returnErr == nil {
 				returnErr = ErrSweepFailed
 			}
@@ -52,110 +51,32 @@ func (w *Worker) Retain(ctx context.Context) (result Result, returnErr error) {
 		w.hooks.afterRetentionLock()
 	}
 
-	now := w.now()
-	result.SessionMetadataRedacted, result.Pages, err = runPages(runCtx, result.Pages, func(ctx context.Context, limit int32) (int64, error) {
-		return q.RedactSessionMetadataPage(ctx, store.RedactSessionMetadataPageParams{Cutoff: now.Add(sessionRedactionLead), LimitRows: limit})
-	})
-	if err != nil {
-		return w.failed(result)
+	for _, step := range w.retentionSteps(conn, q, w.now(), &result) {
+		stepErr := step.run(runCtx)
+		if stepErr == nil {
+			continue
+		}
+		result.Failures++
+		w.logFailedStep(ctx, step.name, stepErr)
+		if runCtx.Err() != nil || conn.Conn().IsClosed() {
+			break
+		}
 	}
-	result.ExpiredSessionsDeleted, result.Pages, err = runPagesUntilEmpty(runCtx, result.Pages, func(ctx context.Context, limit int32) (int64, error) {
-		return q.DeleteExpiredSessionsPage(ctx, store.DeleteExpiredSessionsPageParams{Cutoff: now.Add(-sessionRetention), Now: now, LimitRows: limit})
-	})
-	if err != nil {
-		return w.failed(result)
-	}
-	result.LifecycleAuditDeleted, result.Pages, err = runPages(runCtx, result.Pages, func(ctx context.Context, limit int32) (int64, error) {
-		return q.DeleteLifecycleAuditPage(ctx, store.DeleteLifecycleAuditPageParams{Cutoff: now.Add(-auditRetention), LimitRows: limit})
-	})
-	if err != nil {
-		return w.failed(result)
-	}
-	result.CompletedMediaJobsDeleted, result.Pages, err = runPages(runCtx, result.Pages, func(ctx context.Context, limit int32) (int64, error) {
-		return q.DeleteCompletedMediaJobsPage(ctx, store.DeleteCompletedMediaJobsPageParams{Cutoff: now.Add(-auditRetention), LimitRows: limit})
-	})
-	if err != nil {
-		return w.failed(result)
-	}
-	result.AuthenticationSecurityEventsDeleted, result.Pages, err = runPages(runCtx, result.Pages, func(ctx context.Context, limit int32) (int64, error) {
-		return q.DeleteAuthenticationSecurityEventsPage(ctx, store.DeleteAuthenticationSecurityEventsPageParams{Cutoff: now.Add(-auditRetention), LimitRows: limit})
-	})
-	if err != nil {
-		return w.failed(result)
-	}
-	result.SlugTombstonesDeleted, result.Pages, err = runPages(runCtx, result.Pages, func(ctx context.Context, limit int32) (int64, error) {
-		return q.DeleteExpiredSlugTombstonesPage(ctx, store.DeleteExpiredSlugTombstonesPageParams{Cutoff: now.Add(-slugReservation), LimitRows: limit})
-	})
-	if err != nil {
-		return w.failed(result)
-	}
-
-	result.ProjectSlugHoldsDeleted, result.Pages, err = runPages(runCtx, result.Pages, func(ctx context.Context, limit int32) (int64, error) {
-		return q.DeleteExpiredProjectSlugHoldsPage(ctx, store.DeleteExpiredProjectSlugHoldsPageParams{Cutoff: now.Add(-slugReservation), LimitRows: limit})
-	})
-	if err != nil {
-		return w.failed(result)
-	}
-
-	viewCutoff := viewcount.Date(viewcount.Day(now).AddDate(0, 0, -viewCountDays))
-	result.ViewCountDaysDeleted, result.Pages, err = runPages(runCtx, result.Pages, func(ctx context.Context, limit int32) (int64, error) {
-		return q.DeleteOldResumeViewDaysPage(ctx, store.DeleteOldResumeViewDaysPageParams{Cutoff: viewCutoff, LimitRows: limit})
-	})
-	if err != nil {
-		return w.failed(result)
-	}
-	result.ShareSignalDaysDeleted, result.Pages, err = runPages(runCtx, result.Pages, func(ctx context.Context, limit int32) (int64, error) {
-		return q.DeleteOldResumeShareSignalDaysPage(ctx, store.DeleteOldResumeShareSignalDaysPageParams{Cutoff: viewCutoff, LimitRows: limit})
-	})
-	if err != nil {
-		return w.failed(result)
-	}
-
-	checkpointVersions := docmigrate.AcceptedVersions()
-	result.ResumeCheckpointsDeleted, result.Pages, err = runPages(runCtx, result.Pages, func(ctx context.Context, limit int32) (int64, error) {
-		return q.DeleteResumeCheckpointsPage(ctx, store.DeleteResumeCheckpointsPageParams{
-			Cutoff: now.Add(-checkpointSweepAge), AcceptedVersions: checkpointVersions, LimitRows: limit,
-		})
-	})
-	if err != nil {
-		return w.failed(result)
-	}
-
-	if err := retainResumeProposals(runCtx, q, now, &result); err != nil {
-		return w.failed(result)
-	}
-	if err := retainProjectProposals(runCtx, q, now, &result); err != nil {
-		return w.failed(result)
-	}
-
-	result.ResumeReviewsDeleted, result.Pages, err = runPages(runCtx, result.Pages, func(ctx context.Context, limit int32) (int64, error) {
-		return q.DeleteResumeReviewsPage(ctx, store.DeleteResumeReviewsPageParams{Cutoff: now.Add(-sharedreview.SweepAge), LimitRows: limit})
-	})
-	if err != nil {
-		return w.failed(result)
-	}
-
-	result.ReviewRemovalsDeleted, result.Pages, err = runPages(runCtx, result.Pages, func(ctx context.Context, limit int32) (int64, error) {
-		return q.DeleteReviewRemovalsPage(ctx, store.DeleteReviewRemovalsPageParams{Cutoff: sharedreview.RemovedAfter(now), LimitRows: limit})
-	})
-	if err != nil {
-		return w.failed(result)
-	}
-
-	if err := w.cleanupOAuth(runCtx, conn, q, now, &result); err != nil {
-		return w.failed(result)
-	}
-	if err := w.loadRetentionBacklog(runCtx, q, now, &result); err != nil {
-		return w.failed(result)
+	if result.Failures > 0 {
+		return result, ErrSweepFailed
 	}
 	result.Successes = 1
 	return result, nil
 }
 
 func runPages(ctx context.Context, pages int64, run func(context.Context, int32) (int64, error)) (total, updatedPages int64, err error) {
+	return runPagesOf(ctx, pages, pageSize, maxRowsPerRun, run)
+}
+
+func runPagesOf(ctx context.Context, pages int64, size int32, maxRows int64, run func(context.Context, int32) (int64, error)) (total, updatedPages int64, err error) {
 	updatedPages = pages
-	for total < maxRowsPerRun {
-		count, runErr := run(ctx, pageSize)
+	for total < maxRows {
+		count, runErr := run(ctx, size)
 		if runErr != nil {
 			return total, updatedPages, runErr
 		}
@@ -164,7 +85,7 @@ func runPages(ctx context.Context, pages int64, run func(context.Context, int32)
 		}
 		total += count
 		updatedPages++
-		if count < int64(pageSize) {
+		if count < int64(size) {
 			return total, updatedPages, nil
 		}
 	}
@@ -191,27 +112,7 @@ func runPagesUntilEmpty(ctx context.Context, pages int64, run func(context.Conte
 	return total, updatedPages, nil
 }
 
-func (w *Worker) cleanupOAuth(ctx context.Context, conn *pgxpool.Conn, q *store.Queries, now time.Time, result *Result) (returnErr error) {
-	var err error
-	result.OAuthTransactionsDeleted, err = q.DeleteExpiredOAuthTransactions(ctx, store.DeleteExpiredOAuthTransactionsParams{
-		Cutoff: now, MaxRows: oauthCleanupBatch,
-	})
-	if err != nil {
-		return err
-	}
-	result.OAuthAuthorizationCodesDeleted, err = q.DeleteExpiredOAuthAuthorizationCodes(ctx, store.DeleteExpiredOAuthAuthorizationCodesParams{
-		Cutoff: now, LimitRows: oauthCleanupBatch,
-	})
-	if err != nil {
-		return err
-	}
-	result.OAuthTokensDeleted, err = q.DeleteTerminalOAuthTokens(ctx, store.DeleteTerminalOAuthTokensParams{
-		Cutoff: now, LimitRows: oauthCleanupBatch,
-	})
-	if err != nil {
-		return err
-	}
-
+func deleteIdleOAuthClients(ctx context.Context, conn *pgxpool.Conn, now time.Time, result *Result) (returnErr error) {
 	tx, err := conn.Begin(ctx)
 	if err != nil {
 		return err
@@ -238,10 +139,7 @@ func (w *Worker) cleanupOAuth(ctx context.Context, conn *pgxpool.Conn, q *store.
 			return err
 		}
 	}
-	if err := tx.Commit(ctx); err != nil {
-		return err
-	}
-	return nil
+	return tx.Commit(ctx)
 }
 
 func (w *Worker) loadRetentionBacklog(ctx context.Context, q *store.Queries, now time.Time, result *Result) error {
@@ -287,10 +185,10 @@ func (w *Worker) loadRetentionBacklog(ctx context.Context, q *store.Queries, now
 	if err != nil {
 		return err
 	}
-	if err := loadResumeProposalsBacklog(ctx, q, now, result); err != nil {
+	if err = loadResumeProposalsBacklog(ctx, q, now, result); err != nil {
 		return err
 	}
-	if err := loadProjectProposalsBacklog(ctx, q, now, result); err != nil {
+	if err = loadProjectProposalsBacklog(ctx, q, now, result); err != nil {
 		return err
 	}
 	reviews, err := q.GetResumeReviewsBacklog(ctx, now.Add(-sharedreview.SweepAge))
@@ -320,9 +218,4 @@ func (w *Worker) loadRetentionBacklog(ctx context.Context, q *store.Queries, now
 	result.SlugTombstonesBacklog = tombstones.Backlog
 	result.SlugTombstonesOldestSeconds = tombstones.OldestAgeSeconds
 	return nil
-}
-
-func (w *Worker) failed(result Result) (Result, error) {
-	result.Failures = 1
-	return result, ErrSweepFailed
 }
