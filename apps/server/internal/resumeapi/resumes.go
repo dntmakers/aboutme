@@ -12,6 +12,7 @@ import (
 
 	schema "danny.vn/aboutme/packages/schema/gen/go"
 
+	"danny.vn/aboutme/apps/server/internal/api"
 	"danny.vn/aboutme/apps/server/internal/resume"
 	"danny.vn/aboutme/apps/server/internal/store"
 )
@@ -145,6 +146,20 @@ func (s *Service) handleGetResume(w http.ResponseWriter, r *http.Request) {
 	row, getErr := reader.Get(r.Context(), userID, id)
 	if getErr != nil {
 		writeResumeError(w, mapMutationError(getErr))
+		return
+	}
+	headers := resumeHeaders(row, version)
+	matched, matchErr := strongIfNoneMatch(r.Header.Values("If-None-Match"), headers["ETag"])
+	if matchErr != nil {
+		writeResumeError(w, matchErr)
+		return
+	}
+	if matched {
+		for name, value := range headers {
+			w.Header().Set(name, value)
+		}
+		w.Header().Set("Cache-Control", api.CacheControlNoStore)
+		w.WriteHeader(http.StatusNotModified)
 		return
 	}
 	response, responseErr := s.makeResumeResponse(row, row.Doc, version, http.StatusOK, false)

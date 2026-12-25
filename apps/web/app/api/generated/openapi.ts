@@ -1107,6 +1107,8 @@ export interface paths {
          * @description Returns one owned resume and its whole document, projected to the requested wire version. A read never writes: a stored document below the current version is projected in memory and the row keeps its revision and `updated_at` (ADR 0004).
          *
          *     Another account's resume id is indistinguishable from a missing one: both are `404 resume_not_found`, so the API is not an existence oracle.
+         *
+         *     The strong `ETag` is the revision, which every change to the returned representation advances. `If-None-Match` accepts one well-formed strong tag: the current revision is `304` with no body, a different tag is `200`.
          */
         get: operations["getResume"];
         put?: never;
@@ -7989,7 +7991,7 @@ export interface components {
          */
         SchemaVersionHeader: string;
         /**
-         * @description Conditional representation read. Owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
+         * @description Conditional representation read. Owner resume, owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
          *
          *     Singleton header: a repeated field line, a comma-folded list, a weak tag, or `*` is `400 request_invalid`. This route deliberately does not implement multi-tag negotiation.
          * @example "p-3f2a91c8"
@@ -11525,6 +11527,13 @@ export interface operations {
                  * @example 2
                  */
                 "X-Resume-Schema-Version"?: components["parameters"]["SchemaVersionHeader"];
+                /**
+                 * @description Conditional representation read. Owner resume, owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
+                 *
+                 *     Singleton header: a repeated field line, a comma-folded list, a weak tag, or `*` is `400 request_invalid`. This route deliberately does not implement multi-tag negotiation.
+                 * @example "p-3f2a91c8"
+                 */
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
             };
             path: {
                 /**
@@ -11538,6 +11547,15 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["ResumeRead"];
+            /** @description The caller's `If-None-Match` matches the current revision. Zero bytes and no `Content-Type`. */
+            304: {
+                headers: {
+                    ETag: components["headers"]["ParentETag"];
+                    "X-Resume-Schema-Version": components["headers"]["EmittedSchemaVersion"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             400: components["responses"]["ResumeReadBadRequest"];
             401: components["responses"]["ResumeUnauthorized"];
             404: components["responses"]["ResumeNotFound"];
@@ -12790,7 +12808,7 @@ export interface operations {
             query?: never;
             header?: {
                 /**
-                 * @description Conditional representation read. Owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
+                 * @description Conditional representation read. Owner resume, owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
                  *
                  *     Singleton header: a repeated field line, a comma-folded list, a weak tag, or `*` is `400 request_invalid`. This route deliberately does not implement multi-tag negotiation.
                  * @example "p-3f2a91c8"
@@ -13706,7 +13724,7 @@ export interface operations {
             query?: never;
             header?: {
                 /**
-                 * @description Conditional representation read. Owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
+                 * @description Conditional representation read. Owner resume, owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
                  *
                  *     Singleton header: a repeated field line, a comma-folded list, a weak tag, or `*` is `400 request_invalid`. This route deliberately does not implement multi-tag negotiation.
                  * @example "p-3f2a91c8"
@@ -13737,7 +13755,7 @@ export interface operations {
             query?: never;
             header?: {
                 /**
-                 * @description Conditional representation read. Owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
+                 * @description Conditional representation read. Owner resume, owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
                  *
                  *     Singleton header: a repeated field line, a comma-folded list, a weak tag, or `*` is `400 request_invalid`. This route deliberately does not implement multi-tag negotiation.
                  * @example "p-3f2a91c8"
@@ -13768,7 +13786,7 @@ export interface operations {
             query?: never;
             header?: {
                 /**
-                 * @description Conditional representation read. Owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
+                 * @description Conditional representation read. Owner resume, owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
                  *
                  *     Singleton header: a repeated field line, a comma-folded list, a weak tag, or `*` is `400 request_invalid`. This route deliberately does not implement multi-tag negotiation.
                  * @example "p-3f2a91c8"
@@ -13799,7 +13817,7 @@ export interface operations {
             query?: never;
             header?: {
                 /**
-                 * @description Conditional representation read. Owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
+                 * @description Conditional representation read. Owner resume, owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
                  *
                  *     Singleton header: a repeated field line, a comma-folded list, a weak tag, or `*` is `400 request_invalid`. This route deliberately does not implement multi-tag negotiation.
                  * @example "p-3f2a91c8"
@@ -13830,7 +13848,7 @@ export interface operations {
             query?: never;
             header?: {
                 /**
-                 * @description Conditional representation read. Owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
+                 * @description Conditional representation read. Owner resume, owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
                  *
                  *     Singleton header: a repeated field line, a comma-folded list, a weak tag, or `*` is `400 request_invalid`. This route deliberately does not implement multi-tag negotiation.
                  * @example "p-3f2a91c8"
@@ -13862,7 +13880,7 @@ export interface operations {
             query?: never;
             header?: {
                 /**
-                 * @description Conditional representation read. Owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
+                 * @description Conditional representation read. Owner resume, owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
                  *
                  *     Singleton header: a repeated field line, a comma-folded list, a weak tag, or `*` is `400 request_invalid`. This route deliberately does not implement multi-tag negotiation.
                  * @example "p-3f2a91c8"
@@ -13894,7 +13912,7 @@ export interface operations {
             query?: never;
             header?: {
                 /**
-                 * @description Conditional representation read. Owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
+                 * @description Conditional representation read. Owner resume, owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
                  *
                  *     Singleton header: a repeated field line, a comma-folded list, a weak tag, or `*` is `400 request_invalid`. This route deliberately does not implement multi-tag negotiation.
                  * @example "p-3f2a91c8"
@@ -13926,7 +13944,7 @@ export interface operations {
             query?: never;
             header?: {
                 /**
-                 * @description Conditional representation read. Owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
+                 * @description Conditional representation read. Owner resume, owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
                  *
                  *     Singleton header: a repeated field line, a comma-folded list, a weak tag, or `*` is `400 request_invalid`. This route deliberately does not implement multi-tag negotiation.
                  * @example "p-3f2a91c8"
@@ -13958,7 +13976,7 @@ export interface operations {
             query?: never;
             header?: {
                 /**
-                 * @description Conditional representation read. Owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
+                 * @description Conditional representation read. Owner resume, owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
                  *
                  *     Singleton header: a repeated field line, a comma-folded list, a weak tag, or `*` is `400 request_invalid`. This route deliberately does not implement multi-tag negotiation.
                  * @example "p-3f2a91c8"
@@ -13995,7 +14013,7 @@ export interface operations {
             query?: never;
             header?: {
                 /**
-                 * @description Conditional representation read. Owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
+                 * @description Conditional representation read. Owner resume, owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
                  *
                  *     Singleton header: a repeated field line, a comma-folded list, a weak tag, or `*` is `400 request_invalid`. This route deliberately does not implement multi-tag negotiation.
                  * @example "p-3f2a91c8"

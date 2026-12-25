@@ -88,6 +88,7 @@ function assertPortableExport(value: unknown, resumeID: string): void {
     "exportVersion",
     "exportedAt",
     "projects",
+    "removedReviews",
     "resumes",
     "reviewBlocks",
     "tracks",

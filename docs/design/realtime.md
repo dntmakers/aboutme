@@ -59,6 +59,10 @@ its first load.
 | 2    | Conditional ETag polling every 30 seconds     | Repeated SSE failure or buffering proxy   |
 | 3    | Full page reload                              | Client cannot render the document version |
 
+The polling read sends `If-None-Match` with the revision it holds. The server
+answers `304` with no body while the resume is at that revision, because every
+change to the returned resume advances it.
+
 Three consecutive transport errors, or 60 seconds without a delivered frame,
 switch the client to polling; a delivered heartbeat restores streaming. The
 client refetches the public or preview document and renders in place without

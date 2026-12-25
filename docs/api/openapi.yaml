@@ -3981,12 +3981,27 @@ paths:
         Another account's resume id is indistinguishable from a missing one:
         both are `404 resume_not_found`, so the API is not an existence
         oracle.
+
+
+        The strong `ETag` is the revision, which every change to the returned
+        representation advances. `If-None-Match` accepts one well-formed
+        strong tag: the current revision is `304` with no body, a different
+        tag is `200`.
       parameters:
         - $ref: "#/components/parameters/ResumeID"
         - $ref: "#/components/parameters/SchemaVersionHeader"
+        - $ref: "#/components/parameters/IfNoneMatch"
       responses:
         "200":
           $ref: "#/components/responses/ResumeRead"
+        "304":
+          description: The caller's `If-None-Match` matches the current
+            revision. Zero bytes and no `Content-Type`.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ParentETag"
+            X-Resume-Schema-Version:
+              $ref: "#/components/headers/EmittedSchemaVersion"
         "400":
           $ref: "#/components/responses/ResumeReadBadRequest"
         "401":
@@ -16099,9 +16114,9 @@ components:
       in: header
       required: false
       description: >-
-        Conditional representation read. Owner photo and public routes accept
-        exactly one well-formed strong entity tag: an exact match returns
-        `304` with no body, while a different tag returns `200` and the
+        Conditional representation read. Owner resume, owner photo and public
+        routes accept exactly one well-formed strong entity tag: an exact
+        match returns `304` with no body, while a different tag returns `200` and the
         selected bytes.
 
 

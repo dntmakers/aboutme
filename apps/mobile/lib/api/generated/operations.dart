@@ -307,7 +307,7 @@ const getResume = Operation<void, Resume>(
   method: ApiMethod.get,
   path: '/resumes/{id}',
   auth: ApiAuth.nativeBearer,
-  parameters: [ApiParameter('id', ApiParameterLocation.path, required: true), ApiParameter('X-Resume-Schema-Version', ApiParameterLocation.header, required: false)],
+  parameters: [ApiParameter('id', ApiParameterLocation.path, required: true), ApiParameter('X-Resume-Schema-Version', ApiParameterLocation.header, required: false), ApiParameter('If-None-Match', ApiParameterLocation.header, required: false)],
   successStatuses: [200],
   responseMediaTypes: ['application/json'],
   decodeResponse: _decodeGetResume,

@@ -1,10 +1,20 @@
 # Roadmap: v0.9 to v1.x
 
-Status: in progress. Accepted by the owner on 2026-11-10 and amended on 2026-11-15 with the [decisions](#owner-decisions) below. v0.8 and v0.9 are closed; v0.10 is in progress.
+Status: in progress. Accepted by the owner on 2026-11-10 and amended on 2026-11-15 with the [decisions](#owner-decisions) below. v0.8 and v0.9 are closed; v0.10 is in progress. The rest of v0.10, v0.11, v0.12 and the four v1.x features are [built and await their hosted proof](#built-awaiting-hosted-proof).
 
 Direction (owner, 2026-11-09): create a resume, then prove your skills, then improve your career. Each minor version below has one vision. Each patch release ships one feature (AGENTS.md "Small releases"). A feature starts only after its named design or ADR is written and accepted.
 
 Direction (owner, 2026-11-15): build it for the owner's own use first. After v1.0, aboutme grows into a place that helps junior developers and new graduates build a career: their resume, their knowledge, and their record of progress.
+
+## Built, awaiting hosted proof
+
+The code, designs and tests below exist. None has a recorded hosted run or a release; [traceability](traceability/README.md) names each missing proof.
+
+- v0.10 features 2 to 5: proposed changes, the review screen, the per-resume setting and `list_proposals`.
+- v0.11 features 1 to 3: the review guide, job post comparison and proposal sources. Feature 4 needs a person to run the [client proofs](../design/assistant-client-proofs.md) and decide on directory submission.
+- v0.12: the skill evidence view, `get_skill_evidence` and both prompts.
+- v1.x: the mobile app and its sign-in, Knowledge, tracks and shared review. The [mobile delivery](../design/mobile-delivery.md) steps that need store accounts are open.
+- Third-party licences in every release image.
 
 ## Fixed rules
 
@@ -19,7 +29,7 @@ These hold for every version and are not reopened by this plan.
 ## Facts that shape the order
 
 - A live resume has no separate published snapshot. Public reads select the same row that saves write (`GetPublicRealtimeResume` in `apps/server/sql/queries.sql`), and open pages refresh in place (`docs/design/realtime.md:24-25`). An MCP write to a published resume is public on the next request, with no owner review; an already open page follows within its refresh interval (`docs/design/realtime.md:18-25`).
-- No accept or reject of agent edits exists: none of the 30 MCP tools proposes or restores ([owner workflow](../design/mcp-owner-workflow.md)), and `revision` is only a compare-and-swap counter. The owner can restore an earlier version since v0.10.0.
+- With change review on, an assistant write to a published resume waits as a proposal that the owner accepts or rejects ([change review](../design/change-review.md)); with it off, the write is public at once. `revision` is a compare-and-swap counter. The owner can restore an earlier version since v0.10.0.
 - Projects live once in an account library, each resume chooses which it shows, and each chosen project of a published resume has a public page ([projects contract](../design/projects-contract.md)). An assistant's edit to a library project reaches every live resume that shows it at once.
 - GitHub sign-in is built but off in production, with scope `user:email`; its client reads only the profile and email, and provider tokens are discarded after sign-in. Project evidence uses a separate connection ([ADR 0030](../adr/0030-github-evidence.md)) (`githubScopes` in `apps/server/internal/auth/github.go`, [sign-in security](../design/security-sign-in.md#oauth-transaction), [product](../design/product.md)).
 - Only Claude Code is proven as an MCP client in production; ChatGPT is not named (`docs/design/mcp-guide.md:145-164`).
@@ -67,12 +77,6 @@ Done when: a developer with two resumes can write a project once, show it on one
 Before code for 9 and 10: the owner picks a direction from mockups; an amendment to [ADR 0020](../adr/0020-application-visual-identity.md) for any identity rule the direction changes; a design for the public web layout that keeps every public representation under ADR 0010 revocation and ADR 0022 viewer privacy. Claude subagents do UI design and frontend work ([workflow](../../instructions/workflow.md#models-and-ownership)).
 
 Before code for the rest: an amendment to ADR 0003 for project routes; a design and ADR for the account project library (a new aggregate beside the resume document, its per-language text, limits, export and deletion, and how existing project entries migrate); a design for project pages, viewer entry points and their print mapping that covers every public representation (page, Markdown, JSON, previews, indexing) under ADR 0010 revocation and ADR 0022 viewer privacy; a schema version for project detail (ADR 0004); a design and ADR for GitHub connection and evidence that decide account binding, token lifetime, storage and revocation, what "confirmed" means per item type, snapshot behavior when the upstream item is deleted or made private, retention and removal.
-
-## Foundation work
-
-These run beside the features, ship as their own patch releases, and add nothing a user sees.
-
-- Carry [third-party licences](../design/third-party-licences.md) in every release image.
 
 ## v0.10: changes you approve
 
@@ -131,14 +135,13 @@ No features. The owner decides when to cut the first candidate; that commit reco
 
 ## v1.x: a place to build a career
 
-Vision (owner, 2026-11-15): after v1.0, aboutme helps a junior developer or new graduate build a career, not only write a resume. Nothing here is designed or ordered yet; each item needs its design and decisions before code.
+Vision (owner, 2026-11-15): after v1.0, aboutme helps a junior developer or new graduate build a career, not only write a resume. The four items are designed and built.
 
-- Mobile app: the Flutter app, deferred until web v1 (`docs/design/product.md:39`), starts here.
-- Knowledge: information and guidance for developers starting out, beginning from the [Vietnam tech resume guide](../design/vietnam-tech-resumes.md).
-- Tracks: a private record of what a person learns and does over time, like a diary, that can feed projects, evidence and the resume.
-- Shared review: signed-in people can read and review another person's resume when its owner allows it. Review is on by default for a resume with open access, and the owner can turn it off.
+- [Mobile app](../design/mobile-app.md): the Flutter app for iOS and Android.
+- [Knowledge](../design/knowledge.md): information and guidance for developers starting out, beginning from the [Vietnam tech resume guide](../design/vietnam-tech-resumes.md).
+- [Tracks](../design/tracks.md): a private record of what a person learns and does over time, like a diary, that can feed projects, evidence and the resume.
+- [Shared review](../design/shared-review.md): signed-in people can read and review another person's resume when its owner allows it. Review is on by default for a resume with open access, and the owner can turn it off.
 
-Before code: an amendment to ADR 0003 for whatever a reviewer sees of the owner and of other reviewers; a design for review that covers who may review, moderation, reporting and removal, abuse limits, what a review stores and for how long, and the privacy notice; a decision on whether tracks are ever public; and the mobile contract against the frozen v1 API.
 
 ## Later
 

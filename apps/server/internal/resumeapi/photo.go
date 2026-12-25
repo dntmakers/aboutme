@@ -44,7 +44,7 @@ func (s *Service) handleGetResumePhoto(w http.ResponseWriter, r *http.Request) {
 		writeResumeError(w, err)
 		return
 	}
-	match, matchErr := photoIfNoneMatch(r.Header.Values("If-None-Match"), "")
+	match, matchErr := strongIfNoneMatch(r.Header.Values("If-None-Match"), "")
 	_ = match
 	if matchErr != nil {
 		writeResumeError(w, matchErr)
@@ -77,7 +77,7 @@ func (s *Service) handleGetResumePhoto(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	etag := photoObjectETag(photo.Key)
-	matched, matchErr := photoIfNoneMatch(r.Header.Values("If-None-Match"), etag)
+	matched, matchErr := strongIfNoneMatch(r.Header.Values("If-None-Match"), etag)
 	if matchErr != nil {
 		writeResumeError(w, matchErr)
 		return
@@ -263,7 +263,7 @@ func photoObjectETag(key string) string {
 	return `"` + hex.EncodeToString(digest[:]) + `"`
 }
 
-func photoIfNoneMatch(values []string, current string) (bool, *clientError) {
+func strongIfNoneMatch(values []string, current string) (bool, *clientError) {
 	if len(values) == 0 {
 		return false, nil
 	}

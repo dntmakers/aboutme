@@ -286,7 +286,7 @@ func TestPhotoIfNoneMatchIsSingletonStrongTag(t *testing.T) {
 		{[]string{`"a"`, `"b"`}, false, true},
 		{[]string{"unquoted"}, false, true},
 	} {
-		match, err := photoIfNoneMatch(test.values, current)
+		match, err := strongIfNoneMatch(test.values, current)
 		if match != test.match || (err != nil) != test.bad {
 			t.Errorf("values=%q => match=%v err=%v", test.values, match, err)
 		}

@@ -119,6 +119,8 @@ FIXTURES = {
     "knowledge.spec.ts": "knowledge",
     "tracks.spec.ts": "tracks",
     "shared-review.spec.ts": "shared-review",
+    "entry-points.spec.ts": "entry-points",
+    "project-pages.spec.ts": "project-pages",
 }
 REVIEWS = {
     "public-modern-sidebar-vi-dark-390": "resume-screen.spec.ts",

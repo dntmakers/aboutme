@@ -108,6 +108,11 @@ const SUCCESS: Record<string, Success[]> = {
       mediaTypes: ["application/json"],
       headers: ["ETag", "X-Resume-Schema-Version"],
     },
+    {
+      status: "304",
+      mediaTypes: [],
+      headers: ["ETag", "X-Resume-Schema-Version"],
+    },
   ],
   updateResumeMetadata: [
     {
@@ -537,6 +542,9 @@ describe("resume surface", () => {
       } else {
         expect(refs, `${id} (${method} ${path})`).toContain(wanted);
       }
+      if (id === "getResume") {
+        expect(refs).toContain("#/components/parameters/IfNoneMatch");
+      }
     }
   });
 
@@ -694,6 +702,9 @@ describe("resume surface", () => {
         expect(refs).toContain("#/components/parameters/IfNoneMatch");
       } else {
         expect(refs, `${id} (${method} ${path})`).toContain(wanted);
+      }
+      if (id === "getResume") {
+        expect(refs).toContain("#/components/parameters/IfNoneMatch");
       }
     }
   });

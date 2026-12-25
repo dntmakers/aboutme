@@ -1123,9 +1123,18 @@ test('the MCP guide page renders through Caddy in both '
   );
 });
 
-test('/guide with no further path is not found', async ({ page }) => {
-  const response = await page.goto(`${ORIGIN}/guide`);
-  expect(response?.status()).toBe(404);
+test('the guides index is served in both languages and an unknown '
+  + 'article is not found', async ({ page }) => {
+  for (const [path, heading] of [
+    ['/guide', 'Cẩm nang cho người mới vào nghề'],
+    ['/guide/en', 'Guides for starting out in tech'],
+  ]) {
+    const response = await page.goto(`${ORIGIN}${path}`);
+    expect(response?.status()).toBe(200);
+    await expect(page.locator('[data-page-title]')).toHaveText(heading!);
+  }
+  const unknown = await page.goto(`${ORIGIN}/guide/no-such-article`);
+  expect(unknown?.status()).toBe(404);
   await expect(page.getByTestId('error-page')).toBeVisible();
 });
 
