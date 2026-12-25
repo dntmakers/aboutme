@@ -22,7 +22,7 @@ fixture_scripts() {
   for name in "$source"/operation-*.sh; do
     # shellcheck disable=SC2016
     sed -e 's|/usr/local/lib/aboutme|$FIXTURE/lib|g' -e 's|/etc/systemd/system|$FIXTURE/systemd|g' -e 's|/etc/aboutme|$FIXTURE/etc|g' \
-      -e 's|/srv/data/host-operations|$FIXTURE/records|g' -e 's|/var/lib/aboutme/release.json|$FIXTURE/release.json|g' \
+      -e '/ConditionPathExists/!s|/srv/data/host-operations|$FIXTURE/records|g' -e 's|/etc/containers/systemd|$FIXTURE/quadlets|g' -e 's|/var/lib/aboutme/release.json|$FIXTURE/release.json|g' \
       -e 's|/run/aboutme/|$FIXTURE/run/|g' -e 's|/proc/sys/kernel/random/boot_id|$FIXTURE/boot|g' \
       -e "s|python3 -c 'import time; print(int(time.monotonic()))'|cat \"\$FIXTURE/monotonic\"|" \
       -e "s/st_uid != 0/st_uid != $uid/g" -e "s/EUID == 0/EUID == $uid/g" -e "s/== 0:\([0-9]\)/== $uid:\1/g" -e "s/== 0 &&/== $uid \&\&/g" \
@@ -32,7 +32,20 @@ fixture_scripts() {
   cat >>"$target/operation-state.sh" <<'STUB'
 operation_initialize() { operations_dir=$FIXTURE/records; }
 operation_state() {
-  operation_state_real "$@" || return
+  local record
+  if [[ $1 == save && -e $FIXTURE/fail-save ]]; then
+    record=$(cat <&3)
+    if jq -e "$(<"$FIXTURE/fail-save")" <<<"$record" >/dev/null; then
+      echo protocol_failed >&2
+      return 1
+    fi
+    operation_state_real "$@" 3<<<"$record" || return
+  else
+    operation_state_real "$@" || return
+  fi
+  if [[ $1 == new && -e $FIXTURE/race-owner ]]; then
+    "$FIXTURE/lib/fence.sh" lock-for totp_reencrypt v0.10.9 "$(<"$FIXTURE/race-owner")" >/dev/null || return
+  fi
   case $1 in new | save | marker-write | marker-clear) boundary "$1" ;; esac
 }
 STUB
@@ -51,13 +64,20 @@ fixture_bin() {
   cat >"$bin/boundary" <<'STUB'
 #!/usr/bin/env bash
 [[ -n ${FIXTURE_UNIT:-} && -e $FIXTURE/crash ]] || exit 0
+[[ ! -e $FIXTURE/crash-side || $FIXTURE_UNIT == "$(<"$FIXTURE/crash-side")" ]] || exit 0
 printf '%s\n' "$1" >>"$FIXTURE/boundaries"
 (($(wc -l <"$FIXTURE/boundaries") != $(<"$FIXTURE/crash"))) || kill -9 0
 STUB
   cat >"$bin/mv" <<'STUB'
 #!/usr/bin/env bash
+owner() { jq -c 'del(.operation_checked_at)' "$FIXTURE/fence.json"; }
+if [[ ${!#} == "$FIXTURE/fence.json" ]]; then before=$(owner); fi
 PATH=$BASE_PATH mv "$@" || exit
-case ${!#} in */flags.env) boundary flags ;; */export-*.age) boundary export ;; "$FIXTURE"/lib/* | "$FIXTURE"/systemd/*) boundary installed ;; esac
+if [[ ${!#} == "$FIXTURE/fence.json" && -e $FIXTURE/drift-on-lock ]]; then
+  rm "$FIXTURE/drift-on-lock"
+  echo MCP_ENABLED=true >>"$FIXTURE/etc/flags.env"
+fi
+case ${!#} in "$FIXTURE/fence.json") [[ $before == "$(owner)" ]] || boundary fence ;; */flags.env) boundary flags ;; */export-*.age) boundary export ;; "$FIXTURE"/lib/* | "$FIXTURE"/systemd/*) boundary installed ;; esac
 STUB
   cat >"$bin/age" <<'STUB'
 #!/usr/bin/env bash
@@ -70,6 +90,7 @@ STUB
 cat >/dev/null
 cat "$FIXTURE/backends"
 STUB
+  printf '#!/usr/bin/env bash\nexit 0\n' >"$bin/mountpoint"
   cat >"$bin/systemctl" <<'STUB'
 #!/usr/bin/env bash
 printf 'systemctl %s\n' "$*" >>"$FIXTURE/argv"
@@ -82,7 +103,7 @@ case $1 in
     echo Job=
     ;;
   start)
-    [[ $unit == aboutme-operation@* ]] || exit 1
+    [[ $unit == aboutme-operation@* && ! -e $FIXTURE/start-broken ]] || exit 1
     touch "$FIXTURE/units/$unit"
     python3 -c 'import subprocess,sys; d=subprocess.DEVNULL; subprocess.Popen(sys.argv[1:],close_fds=True,start_new_session=True,stdin=d,stdout=d,stderr=d)' unit-run "$unit"
     ;;
@@ -102,6 +123,7 @@ set -euo pipefail
 printf 'podman %s\n' "$*" >>"$FIXTURE/argv"
 secrets=$FIXTURE/podman containers=$FIXTURE/containers
 case "$1 ${2:-}" in
+  'ps -a') ls "$containers" ;;
   'secret inspect') cat "$secrets/$5.id" 2>/dev/null ;;
   'secret exists') [[ -e $secrets/$3.id ]] ;;
   'secret rm')
@@ -187,47 +209,29 @@ STUB
 
 fixture_host_tools() {
   local lib=$1
-  cat >"$lib/fence.sh" <<'STUB'
-#!/usr/bin/env bash
-set -euo pipefail
-file=$FIXTURE/fence.json
-store() { cat >"$file.tmp"; PATH=$BASE_PATH mv -f "$file.tmp" "$file"; boundary "fence"; }
-owner() { jq -r '.operation_id // ""' "$file"; }
-marker() { [[ -e $FIXTURE/records/key-change.json || -L $FIXTURE/records/key-change.json ]]; }
-case $1 in
-  read) cat "$file" ;;
-  lock-for)
-    if [[ -n $(owner) ]]; then
-      jq -e --arg k "$2" --arg t "$3" --arg i "$4" '.operation_id==$i and .operation_kind==$k and .operation_tag==$t' "$file" >/dev/null
-      exit
-    fi
-    printf 'fence-lock\n' >>"$FIXTURE/order"
-    jq -c --arg k "$2" --arg t "$3" --arg i "$4" '.operation_id=$i | .operation_kind=$k | .operation_tag=$t' "$file" | store
-    ;;
-  checkpoint) jq -e --arg i "$2" --arg t "$3" '.operation_id==$i and .operation_tag==$t' "$file" >/dev/null ;;
-  rebind-for)
-    marker && jq -e --arg k "$2" --arg t "$3" --arg i "$5" '.operation_id==$i and .operation_kind==$k and .operation_tag==$t' "$file" >/dev/null
-    jq -c --arg t "$4" '.operation_tag=$t' "$file" | store
-    ;;
-  release)
-    ! marker && [[ $(owner) == "$2" ]]
-    jq -c '{minimum_release}' "$file" | store
-    ;;
-  check) ! marker ;;
-  *) exit 1 ;;
-esac
-STUB
-  cat >"$lib/deploy-safety.sh" <<'STUB'
+  # shellcheck disable=SC2016
+  sed -e 's|^dir=.*|dir=$FIXTURE|' -e 's|/srv/data/host-operations|$FIXTURE/records|g' -e 's|/usr/local/lib/aboutme|$FIXTURE/lib|g' \
+    -e 's|/var/lib/aboutme/release.json|$FIXTURE/release.json|g' -e "s/^\[\[ \$(id -u) == 0 \]\]/[[ \$(id -u) == $uid ]]/" \
+    -e 's/^umask 022$/&\nnotice_safe_file() { [[ -f $1 \&\& ! -L $1 ]]; }/' "$here/scripts/fence.sh" >"$lib/fence.sh"
+  {
+    cat <<'STUB'
 #!/usr/bin/env bash
 aboutme_stop_jobs() {
   if [[ -e $FIXTURE/workload-held ]]; then printf 'nested-drain\n' >>"$FIXTURE/order"; else printf 'drain\n' >>"$FIXTURE/order"; fi
   rm -f "$FIXTURE/units/timers"; boundary drain
 }
 aboutme_assert_jobs_stopped() { [[ ! -e $FIXTURE/units/timers ]]; }
-aboutme_edge_start() { touch "$FIXTURE/units/$1"; boundary edge-start; }
+aboutme_edge_start() {
+  [[ ! -e $FIXTURE/run/crowdsec-retention-failed ]] || return 1
+  "$FIXTURE/lib/fence.sh" check "$(jq .maintenance_number "$FIXTURE/release.json")" "$1" >/dev/null 2>&1 || return 1
+  touch "$FIXTURE/units/$1"; boundary edge-start
+}
 aboutme_edge_transition() { "$@"; }
 aboutme_stop_edge() { rm -f "${@/#/$FIXTURE/units/}"; boundary edge-stop; }
 STUB
+    # shellcheck disable=SC2016
+    sed -n '/^aboutme_assert_operation_release() {/,/^}/p' "$here/scripts/deploy-safety.sh" | sed 's|/usr/local/lib/aboutme|$FIXTURE/lib|g'
+  } >"$lib/deploy-safety.sh"
   cat >"$lib/workload-lock.sh" <<'STUB'
 #!/usr/bin/env bash
 shift
@@ -254,7 +258,8 @@ cimd_rollback_check() { ! active aboutme-server || die 'server active'; }
 flags_check() { :; }
 flag() { echo false; }
 step_app_up() {
-  "$fence" check 0 aboutme-server || die 'marker blocks start'
+  "$fence" check "$(jq -r .release_number "$release_json")" aboutme-server || die 'marker blocks start'
+  [[ ! -e $FIXTURE/run/crowdsec-retention-failed ]] || die 'retention denies the edge'
   [[ $(jq -r .server_image "$release_json") != "$(cat "$FIXTURE/broken-image" 2>/dev/null)" ]] || die 'image does not start'
   for unit in aboutme-web aboutme-server aboutme-caddy; do cat "$release_json" >"$FIXTURE/units/$unit"; done
   boundary app-up
@@ -289,8 +294,9 @@ fixture_new() {
   fixture_host_tools "$FIXTURE/lib"
   fixture_bin "$FIXTURE/bin"
   cp -R "$here/host/quadlet" "$FIXTURE/quadlet"
-  release_doc v0.10.6 10006 a >"$FIXTURE/release.json"
-  printf '{"minimum_release":9008}\n' >"$FIXTURE/fence.json"
+  cp "$FIXTURE/quadlet/aboutme-caddy.container.in" "$FIXTURE/quadlets/aboutme-caddy.container"
+  release_doc v0.10.9 10009 a >"$FIXTURE/release.json"
+  fixture_floor v0.9.8 9008
   printf 'TOTP_ENROLLMENT_ENABLED=true\nTOTP_ACTIVE_KEY_SLOT=a\nTOTP_PREVIOUS_KEY_SLOT=\nSIGN_IN_TO_VIEW_ENABLED=true\n' >"$FIXTURE/etc/flags.env"
   printf '{"ageRecipient":"%s"}\n' "$recipient" >"$FIXTURE/etc/operations.json"
   chmod 0600 "$FIXTURE/etc/operations.json"
@@ -311,6 +317,54 @@ fixture_new() {
   : >"$FIXTURE/argv"
   : >"$FIXTURE/order"
   : >"$FIXTURE/commands"
+}
+
+fixture_floor() { printf '{"minimum_release":%s,"minimum_tag":"%s"}\n' "$2" "$1" >"$FIXTURE/fence.json"; }
+
+fixture_retention() {
+  local unit
+  while read -r unit; do
+    "$FIXTURE/lib/fence.sh" check-current "$unit" >/dev/null 2>&1 || {
+      touch "$FIXTURE/run/crowdsec-retention-failed"
+      rm -f "$FIXTURE/units/aboutme-caddy" "$FIXTURE/units/aboutme-maintenance"
+    }
+  done < <(sed -n 's/^ExecStartPre=.*fence.sh check-current \(.*crowdsec.*\)$/\1/p' "$here"/host/etc/systemd/system/*.service \
+    "$here"/host/etc/systemd/system/*.d/*.conf | grep -vxF aboutme-crowdsec-vacuum.service)
+}
+
+fixture_caddy_condition() {
+  local line path
+  while read -r line; do
+    path=$FIXTURE/records/${line##*/}
+    case $line in
+      'ConditionPathExists=!'*) [[ ! -e $path ]] || return 1 ;;
+      'ConditionPathIsSymbolicLink=!'*) [[ ! -L $path ]] || return 1 ;;
+    esac
+  done <"$FIXTURE/quadlets/aboutme-caddy.container"
+}
+
+fixture_boot() {
+  local unit number
+  rm -f "$FIXTURE"/units/* "$FIXTURE/run/crowdsec-retention-failed" "$FIXTURE/workload-held"
+  printf '018f5b6a-9a3e-7c21-8b1e-0000000000ff\n' >"$FIXTURE/boot"
+  echo 5 >"$FIXTURE/monotonic"
+  touch "$FIXTURE/units/timers"
+  fixture_retention
+  number=$(jq -r .release_number "$FIXTURE/release.json")
+  for unit in aboutme-web aboutme-server aboutme-caddy; do
+    [[ $unit != aboutme-caddy ]] || fixture_caddy_condition || continue
+    if "$FIXTURE/lib/fence.sh" check "$number" "$unit" >/dev/null 2>&1; then
+      cat "$FIXTURE/release.json" >"$FIXTURE/units/$unit"
+    elif [[ $unit == aboutme-caddy ]]; then
+      touch "$FIXTURE/run/crowdsec-retention-failed"
+    fi
+  done
+}
+
+install_release() {
+  local unit
+  release_doc "$1" "$2" "$3" >"$FIXTURE/release.json"
+  for unit in aboutme-web aboutme-server aboutme-caddy; do cat "$FIXTURE/release.json" >"$FIXTURE/units/$unit"; done
 }
 
 fixture_copy() {
@@ -336,6 +390,14 @@ request() {
   wait_unit
 }
 confirm() { ask "$(jq -cn --arg verb "$1" --arg id "$id" --arg text "$2" '{verb:$verb,requestId:$id,confirmation:$text}')" >"$FIXTURE/reply" || return; wait_unit; }
+request_crash() {
+  local body
+  body=$(jq -cn --arg verb "$1" --arg id "$id" --arg text "${2:-}" '{verb:$verb,requestId:$id}+(if $text=="" then {} else {confirmation:$text} end)')
+  echo request >"$FIXTURE/crash-side"
+  FIXTURE_UNIT=request setsid --wait bash "$FIXTURE/lib/operation-run.sh" request <<<"$body" >"$FIXTURE/reply" 2>"$FIXTURE/error" || true
+  wait_unit
+  rm "$FIXTURE/crash-side"
+}
 saved() { jq -r "$1" "$FIXTURE/records/$id/state.json"; }
 edit_saved() { jq -c "$1" "$FIXTURE/records/$id/state.json" >"$FIXTURE/edited" && cat "$FIXTURE/edited" >"$FIXTURE/records/$id/state.json"; }
 prove() {

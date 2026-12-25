@@ -186,6 +186,12 @@ rotation_ring() {
     '{active:{slot:$slot,keyId:$key},previous:{slot:$other,keyId:$old}}'
 }
 
+rotation_staged() {
+  local name=totp-key
+  [[ $(rotation_kind) == totp-rotate ]] || name=view-key
+  [[ $(rotation_custody staged "$id" "$name") == "$(rotation_get .action.stagedKeyId)" ]]
+}
+
 rotation_expected_ring() {
   jq -cS 'if .kind=="totp-rotate" then .action |
       {active:{slot:.activeSlot,keyId:.activeKeyId},previous:(if .previousSlot==null then null else {slot:.previousSlot,keyId:.previousKeyId} end)}
@@ -219,6 +225,14 @@ rotation_configured() {
 
 rotation_live() {
   rotation_marker_absent && account_live && rotation_floors "$(rotation_kind)" "$(rotation_tag)" && rotation_configured
+}
+
+rotation_serving() {
+  local saved=$state rc=0
+  state=''
+  account_live || rc=1
+  state=$saved
+  return "$rc"
 }
 
 rotation_saved() {
@@ -345,7 +359,8 @@ rotation_clock() {
 }
 
 rotation_regressed() {
-  rotation_set '.rotation.zeroFirst=false | .rotation.zeroSecond=false | .rotation.proofs.serving=false | .challenge=null | .proofReceipt=null' &&
+  rotation_set '.rotation.zeroFirst=false | .rotation.zeroSecond=false | .rotation.proofs.serving=false | .rotation.proofs.maintenance=false |
+    .rotation.purpose="switch" | .recoveryCopy=null | .challenge=null | .proofReceipt=null' &&
     rotation_step reencrypting
 }
 

@@ -134,6 +134,10 @@ key. Require readiness and external serving proofs; retain both keys on failure.
   All eight operation helpers are required, so installed helpers never mix
   versions. Fence, deploy, workload-lock and job scripts and the operation unit
   are optional.
+- `apply` is the only entry. The step that runs under the workload lock is not a
+  command, and it checks the plan, bundle hashes, saved step, and fence owner
+  again. The new release number must be at least the saved one, because an older
+  image can lack support for the state the rotation already wrote.
 - The helper checks floors and the plan before it creates a marker or changes a
   file. It then saves the intent, installs the files, checks their hashes, and
   binds the image.

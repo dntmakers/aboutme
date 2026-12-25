@@ -1,7 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-declare lib id operations_dir state envelope live_release flags_hash db_secret_id rotation_secrets rotation_flags_file
+declare lib id operations_dir state envelope live_release flags_hash db_secret_id rotation_secrets rotation_flags_file rotation_release_file
+
+rotation_installed_supported() {
+  local tag
+  tag=$(jq -er .release_tag "$rotation_release_file") || return 1
+  operation_rotation_supported "$tag"
+}
 
 rotation_is() { [[ $(rotation_get .kind) != account-delete ]]; }
 
@@ -28,11 +34,7 @@ rotation_challenge() {
 }
 
 rotation_closed() {
-  local outcome=$1
-  if [[ $outcome != suspended ]]; then
-    rotation_intent discard && rotation_custody discard "$id" || return 1
-  fi
-  rotation_save_with --arg outcome "$outcome" '.phase="closed" | .outcome=$outcome | .confirmation=null | .expiresAt=null |
+  rotation_save_with --arg outcome "$1" '.phase="closed" | .outcome=$outcome | .confirmation=null | .expiresAt=null |
     .challenge=null | .proofReceipt=null | .intent="none" |
     if $outcome=="aborted" then .action.stagedKeyId=null | .recoveryCopy=null else . end'
 }
@@ -46,19 +48,21 @@ rotation_finish() {
       fi
       ;;
     planning) rotation_save_with '.phase="closed" | .outcome="refused" | .confirmation=null | .expiresAt=null' || return 1 ;;
-    closed) ;;
+    closed) [[ $(rotation_get .outcome) == suspended ]] || rotation_custody discard "$id" || return 1 ;;
     *) return 0 ;;
   esac
   request_release
 }
 
 rotation_unresolved() {
-  local path other record
+  local path other record now
+  now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
   for path in "$operations_dir"/*; do
     [[ -d $path && ! -L $path ]] || continue
     other=${path##*/}
     record=$(operation_state load "$other") || return 0
-    ! jq -e '.kind!="account-delete" and ((.phase!="closed" and .phase!="planned") or .outcome=="suspended")' <<<"$record" >/dev/null || return 0
+    ! jq -e --arg now "$now" '.kind!="account-delete" and (.outcome=="suspended" or
+      (.phase!="closed" and .phase!="planned" and (.phase!="planning" or .planningDeadline>$now)))' <<<"$record" >/dev/null || return 0
   done
   return 1
 }
@@ -67,6 +71,8 @@ rotation_new() {
   local kind=$1 ring a b old=null now expiry deadline
   state=''
   account_live || refuse
+  [[ $("$lib/fence.sh" read 2>/dev/null | jq -r '.operation_id // "none"') == none ]] || refuse
+  grep -qxF 'ConditionPathExists=!/srv/data/host-operations/key-change.json' /etc/containers/systemd/aboutme-caddy.container || refuse
   rotation_marker_absent && rotation_floors "$kind" "$(jq -r .release_tag <<<"$live_release")" || refuse
   rotation_recipient >/dev/null && command -v age >/dev/null || refuse
   if rotation_unresolved; then refuse; fi
@@ -113,6 +119,11 @@ rotation_apply() {
   [[ $(date -u +%s) -lt $(date -u -d "$(rotation_get .expiresAt)" +%s) ]] || refuse
   request_unit_stopped && account_attempts_stopped && rotation_live || refuse
   if rotation_unresolved; then refuse; fi
+  request_fence || refuse
+  if ! rotation_live; then
+    rotation_finish || true
+    refuse
+  fi
   rotation_save_with '.phase="accepted" | .expiresAt=null | .confirmation=null' || refuse
   rotation_dispatch apply
 }
@@ -121,6 +132,10 @@ rotation_reacquire() {
   rotation_live || refuse
   [[ $("$lib/fence.sh" read 2>/dev/null | jq -r '.operation_id // "none"') == none ]] || refuse
   request_fence || refuse
+  if ! rotation_live; then
+    rotation_finish || true
+    refuse
+  fi
   rotation_set '.outcome="pending" | .recoveryCopy=null | .rotation.purpose="switch" | .rotation.activeWrites=false |
     .rotation.zeroFirst=false | .rotation.zeroSecond=false | .rotation.proofs={prepared:true,maintenance:false,serving:false,retired:false}' || refuse
   rotation_step reencrypting || refuse
@@ -151,13 +166,18 @@ rotation_rebind() {
 }
 
 rotation_complete() {
-  rotation_live && rotation_closed "$1" && request_release || refuse
+  rotation_live && rotation_closed "$1" && rotation_finish || refuse
   operation_output "$id"
 }
 
 rotation_resume() {
   local verb=$1 step due
   step=$(rotation_get .rotation.step) due=$(rotation_due)
+  case $step in
+    staged | quiescing | quiesced | switching)
+      [[ $(rotation_get .rotation.activeWrites) == true || $(rotation_get .rotation.purpose) == retire ]] || rotation_staged || refuse
+      ;;
+  esac
   if [[ $step == staged || $step == archived ]] && [[ $(rotation_get .recoveryCopy.received) != true ]]; then
     operation_output "$id"
     return
@@ -210,7 +230,9 @@ rotation_abort() {
       rotation_complete suspended
       ;;
     *)
-      [[ $active == false || $kind:$step == view-pass-rotate:switching || $kind:$step == view-pass-rotate:starting ]] || refuse
+      if [[ $active == true ]] || ! rotation_marker_absent; then
+        [[ $kind:$step == view-pass-rotate:switching || $kind:$step == view-pass-rotate:starting ]] || refuse
+      fi
       rotation_dispatch abort
       ;;
   esac
@@ -232,7 +254,7 @@ rotation_request() {
     operation_output "$id"
     return
   fi
-  request_unit_stopped && account_attempts_stopped || refuse
+  rotation_installed_supported && request_unit_stopped && account_attempts_stopped || refuse
   if [[ $(rotation_get .phase) == planning || $(rotation_get .phase) == planned ]]; then
     [[ $verb == resume || $verb == abort ]] || refuse
     [[ $verb == resume ]] || rotation_save_with '.pendingVerb="abort"' || refuse
@@ -264,6 +286,7 @@ rotation_request() {
 
 rotation_proof() {
   local result nonce existing due
+  rotation_installed_supported || refuse
   due=$(rotation_due) nonce=$(jq -r .nonce <<<"$envelope") result=$(jq -r .result <<<"$envelope")
   [[ -n $due && $(jq -r .phase <<<"$envelope") == "$due" && $(rotation_get .challenge.phase) == "$due" &&
     $(rotation_get .challenge.nonce) == "$nonce" && $(rotation_get .fenceHeld) == true &&
@@ -298,7 +321,7 @@ rotation_export_stream() {
 rotation_drain() {
   case $(rotation_get .rotation.step) in
     quiescing | quiesced | switching | starting) ;;
-    *) [[ $(rotation_get .pendingVerb) == abort ]] && ! account_live || return 0 ;;
+    *) [[ $(rotation_get .pendingVerb) == abort ]] && ! rotation_serving || return 0 ;;
   esac
   rotation_intent quiesce || return 1
   # shellcheck source=deploy/vn/scripts/deploy-safety.sh
@@ -341,7 +364,11 @@ rotation_quiet() {
 
 rotation_quiesce() {
   if [[ $(rotation_get .rotation.purpose) == retire ]] && account_live; then
-    rotation_status && rotation_zero || return 1
+    rotation_status || return 1
+    if ! rotation_zero; then
+      rotation_intent restore && rotation_host maintenance-down && rotation_host timers-start && rotation_regressed
+      return
+    fi
   fi
   rotation_saved && rotation_intent quiesce && rotation_quiet || return 1
   rotation_step quiesced
@@ -389,8 +416,15 @@ rotation_written() {
 
 rotation_switch() {
   local next slot secret
+  if [[ $(rotation_get .rotation.activeWrites) == false ]] && rotation_marker_absent; then
+    if ! rotation_stopped; then
+      rotation_save_with '.rotation.proofs.maintenance=false' && rotation_quiesce
+      return
+    fi
+    [[ $(rotation_get .rotation.purpose) == retire ]] || rotation_staged || return 1
+  fi
   rotation_saved && rotation_quiet || return 1
-  rotation_save_with '.rotation.activeWrites=true' && rotation_marker || return 1
+  rotation_marker && rotation_save_with '.rotation.activeWrites=true' || return 1
   if rotation_written; then
     rotation_step starting
     return
@@ -436,11 +470,9 @@ rotation_start() {
 }
 
 rotation_restore() {
-  rotation_marker_absent && rotation_saved || return 1
-  if ! account_live; then
-    rotation_intent restore && rotation_quiet && rotation_host app-up && rotation_host maintenance-down || return 1
-  fi
-  rotation_intent timers && rotation_host timers-start && rotation_live || return 1
+  rotation_marker_absent && rotation_intent restore || return 1
+  if ! rotation_serving; then rotation_quiet && rotation_host app-up || return 1; fi
+  rotation_host maintenance-down && rotation_intent timers && rotation_host timers-start && rotation_serving || return 1
   if [[ $(rotation_get .kind) == totp-rotate && $(rotation_get .action.previousSlot) != null ]]; then
     rotation_closed suspended
   else
@@ -452,7 +484,7 @@ rotation_effect() {
   local verb step rc=0
   verb=$(rotation_get .pendingVerb) step=$(rotation_get .rotation.step)
   request_fence && account_attempts_stopped || return 1
-  if [[ $verb == abort && $(rotation_get .rotation.activeWrites) == false ]]; then
+  if [[ $verb == abort && $(rotation_get .rotation.activeWrites) == false ]] && rotation_marker_absent; then
     rotation_restore || return 1
   else
     case $verb:$step in
@@ -464,7 +496,10 @@ rotation_effect() {
         ;;
       apply:plan | resume:plan) [[ $(rotation_get .phase) == accepted ]] && rotation_prepare || return 1 ;;
       resume:quiescing) rotation_quiesce || return 1 ;;
-      resume:switching | abort:switching) rotation_switch && rotation_start || return 1 ;;
+      resume:switching | abort:switching)
+        rotation_switch || return 1
+        [[ $(rotation_get .rotation.step) != starting ]] || rotation_start || return 1
+        ;;
       resume:starting | abort:starting) rotation_start || return 1 ;;
       resume:reencrypting) rotation_reencrypt || return 1 ;;
       resume:waiting) rotation_snapshot || return 1 ;;

@@ -75,3 +75,25 @@ Check
 readiness and ordinary public reads. Do not toggle publish state to simplify the
 proof. Lost/expired witness, changed epoch/ID, provider challenge or ambiguous
 state follows the main design's `unverified` outcome, never a false pass.
+
+## Decided proof execution
+
+These rules settle points the contract above leaves open.
+
+- `host-operations-proof.sh <id> <slug>` proves a rotation. The slug is a
+  published resume: the ordinary public read for TOTP, the witness for
+  view-pass. It becomes `slugs` and, for view-pass, `witnessSlug`.
+- The wrapper reads `status` and asks `verify` for a missing challenge. A person
+  runs `resume` and `retire`, so the proof process never causes an effect.
+- One browser runs for the whole request, because the witness lives only in its
+  memory. After the request closes, the wrapper sends the phase `finish`. The
+  browser then cleans up and replies; the wrapper does not forward that reply.
+- The wrapper never asks for a new challenge after a failed or expired one in
+  the same phase. Only the person's `resume` or `verify` does, so no proof is
+  repeated into a pass on its own.
+- The browser stops waiting after 45 minutes and then cleans up. The container
+  limit stays 60 minutes.
+- `--replacement-witness` sets `replacementWitness` in `request.json` and
+  applies to TOTP only. It lets a new browser enroll after the switch. Without
+  it, a `serving` or `retired` proof fails unless this browser enrolled before
+  the switch.

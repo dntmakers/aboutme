@@ -526,7 +526,7 @@ run)
     before_index=$(($# - 2))
     [ "${!previous_index}" = mcp-sdk ] && [ "${!before_index}" = "$FAKE_EXPECTED_IMAGE_ID" ]
     ;;
-  transport | editor | public | password-auth | mcp | entry | publish | exports | privacy | sample-start | linkedin | linkedin-import | second-factor | second-factor-disabled | mcp-sdk | mcp-ts-sdk)
+  transport | editor | public | password-auth | mcp | entry | publish | exports | privacy | sample-start | linkedin | linkedin-import | second-factor | second-factor-disabled | mcp-sdk | mcp-ts-sdk | hostops-prod-totp | hostops-prod-view-pass)
     previous_index=$(($# - 1))
     [ "${!previous_index}" = "$FAKE_EXPECTED_IMAGE_ID" ]
     ;;
@@ -871,9 +871,49 @@ if output=$(FAKE_INSPECT_MODE=good "$CONTEXT/run.sh" \
   "$IMAGE_ID" "$INPUT" "$SPEC_INPUT" "$INVALID_MODE_EVIDENCE" invalid 2>&1); then
   fail 'invalid host mode was accepted'
 fi
-grep -Fq 'mode must be auth, transport, editor, public, password-auth, mcp, entry, publish, exports, privacy, sample-start, linkedin, linkedin-import, second-factor, second-factor-disabled, totp, totp-disabled, totp-prod-flag-off, totp-prod-enabled, totp-prod-cleanup, mcp-sdk, or mcp-ts-sdk' <<<"$output" ||
+grep -Fq 'mode must be auth, transport, editor, public, password-auth, mcp, entry, publish, exports, privacy, sample-start, linkedin, linkedin-import, second-factor, second-factor-disabled, totp, totp-disabled, totp-prod-flag-off, totp-prod-enabled, totp-prod-cleanup, hostops-prod-totp, hostops-prod-view-pass, mcp-sdk, or mcp-ts-sdk' <<<"$output" ||
   fail 'invalid host mode returned the wrong diagnostic'
 [ ! -s "$CALL_LOG" ] || fail 'invalid host mode reached Podman'
+
+readonly HOSTOPS_INPUT=$WORK/hostops-input
+install -d -m 0700 "$HOSTOPS_INPUT"
+printf 'synthetic=1\n' >"$HOSTOPS_INPUT/account.env"
+printf '{}\n' >"$HOSTOPS_INPUT/request.json"
+chmod 0600 "$HOSTOPS_INPUT"/*
+for mode in hostops-prod-totp hostops-prod-view-pass; do
+  install -d -m 0700 "$WORK/$mode-evidence" "$WORK/$mode-control" "$WORK/$mode-reply"
+  : >"$CALL_LOG"
+  FAKE_INSPECT_MODE=good "$CONTEXT/run.sh" "$IMAGE_ID" "$HOSTOPS_INPUT" "$SPEC_INPUT" \
+    "$WORK/$mode-evidence" "$mode" "$WORK/$mode-control" "$WORK/$mode-reply"
+  tr '\0' '\n' <"$CALL_LOG" >"$READABLE_LOG"
+  grep -Fxq -- "--mount=type=bind,src=$CANONICAL_WORK/$mode-control,dst=/uat-control,ro=true" "$READABLE_LOG" ||
+    fail "$mode control mount is not read-only"
+  grep -Fxq -- "--mount=type=bind,src=$CANONICAL_WORK/$mode-reply,dst=/uat-reply,rw=true" "$READABLE_LOG" ||
+    fail "$mode reply mount is missing"
+  [ "$(grep -Ec '^--mount=type=bind,.*dst=/' "$READABLE_LOG")" -eq 5 ] ||
+    fail "$mode has an unexpected bind mount count"
+  grep -Fxq -- '--memory=2g' "$READABLE_LOG" && grep -Fxq -- '--cpus=2' "$READABLE_LOG" ||
+    fail "$mode resource caps are missing"
+done
+hostops_refused() {
+  local name=$1 expected=$2 output
+  shift 2
+  : >"$CALL_LOG"
+  if output=$(FAKE_INSPECT_MODE=good "$CONTEXT/run.sh" "$IMAGE_ID" "$@" 2>&1); then
+    fail "$name was accepted"
+  fi
+  grep -Fq "$expected" <<<"$output" || wrong_diagnostic "$name" "$expected" "$output"
+  [ ! -s "$CALL_LOG" ] || fail "$name reached Podman"
+}
+install -d -m 0700 "$WORK/refused-evidence" "$WORK/refused-control" "$WORK/refused-reply"
+readonly HOSTOPS_ARGS=("$HOSTOPS_INPUT" "$SPEC_INPUT" "$WORK/refused-evidence" hostops-prod-totp)
+hostops_refused 'missing channel' 'require a control directory and a reply directory' "${HOSTOPS_ARGS[@]}"
+: >"$WORK/refused-reply/result.json"
+hostops_refused 'stale reply' 'proof channel directories must start empty' \
+  "${HOSTOPS_ARGS[@]}" "$WORK/refused-control" "$WORK/refused-reply"
+rm "$WORK/refused-reply/result.json" "$HOSTOPS_INPUT/request.json"
+hostops_refused 'missing request' 'exactly the account file and the proof request' \
+  "${HOSTOPS_ARGS[@]}" "$WORK/refused-control" "$WORK/refused-reply"
 
 for source in "$SOURCE"/*.sh "$SOURCE"/*.ts "$SOURCE"/*.mjs "$SOURCE"/Dockerfile; do
   if grep -nE '[[:blank:]]+$' "$source"; then
@@ -1982,7 +2022,7 @@ if output=$(FAKE_BROWSER_MODE=good PATH="$INSIDE_BIN:$PATH" \
   "$INSIDE_RUN" --inside invalid 2>&1); then
   fail 'invalid inside mode was accepted'
 fi
-grep -Fq 'mode must be auth, transport, editor, public, password-auth, mcp, entry, publish, exports, privacy, sample-start, linkedin, linkedin-import, second-factor, second-factor-disabled, totp, totp-disabled, totp-prod-flag-off, totp-prod-enabled, totp-prod-cleanup, mcp-sdk, or mcp-ts-sdk' <<<"$output" ||
+grep -Fq 'mode must be auth, transport, editor, public, password-auth, mcp, entry, publish, exports, privacy, sample-start, linkedin, linkedin-import, second-factor, second-factor-disabled, totp, totp-disabled, totp-prod-flag-off, totp-prod-enabled, totp-prod-cleanup, hostops-prod-totp, hostops-prod-view-pass, mcp-sdk, or mcp-ts-sdk' <<<"$output" ||
   fail 'invalid inside mode returned the wrong diagnostic'
 [ ! -s "$BROWSER_LOG" ] || fail 'invalid inside mode reached the browser'
 

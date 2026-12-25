@@ -10,8 +10,8 @@ valid_uuid=018f5b6a-9a3e-7c21-8b1e-000000000030
 key_a=tk1_t0FlWyjQnyTqF7sRwJ3dpg
 key_b=tk1_IGfWZJe_8w6pkQMZQQ96Bg
 operation_id_valid "$valid_id" || fail id
-for tag in v0.10.6 v0.11.0 v1.0.0; do operation_rotation_supported "$tag" || fail "rotation release refused: $tag"; done
-for tag in v0.10.5 v0.9.999 v0.7.9 '' v0.10.6-rc1; do
+for tag in v0.10.9 v0.11.0 v1.0.0; do operation_rotation_supported "$tag" || fail "rotation release refused: $tag"; done
+for tag in v0.10.6 v0.10.8 v0.10.5 v0.9.999 v0.7.9 '' v0.10.9-rc1; do
   if operation_rotation_supported "$tag"; then fail "rotation release accepted: $tag"; fi
 done
 for id in '' ../escape "${valid_id}A" AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB; do
@@ -20,9 +20,9 @@ done
 for envelope in \
   '{"verb":"show","kind":"account-delete","slug":"valid-slug"}' \
   "{\"verb\":\"apply\",\"requestId\":\"$valid_id\",\"confirmation\":\"delete-account:$valid_id:$valid_uuid:valid-slug\"}" \
-  "{\"verb\":\"apply\",\"requestId\":\"$valid_id\",\"confirmation\":\"rotate-totp:$valid_id:v0.10.6:a:b\"}" \
-  "{\"verb\":\"apply\",\"requestId\":\"$valid_id\",\"confirmation\":\"end-all-view-passes:$valid_id:v0.10.6\"}" \
-  "{\"verb\":\"rebind\",\"requestId\":\"$valid_id\",\"confirmation\":\"resume-totp:$valid_id:v0.10.6:$key_a:$key_b\"}" \
+  "{\"verb\":\"apply\",\"requestId\":\"$valid_id\",\"confirmation\":\"rotate-totp:$valid_id:v0.10.9:a:b\"}" \
+  "{\"verb\":\"apply\",\"requestId\":\"$valid_id\",\"confirmation\":\"end-all-view-passes:$valid_id:v0.10.9\"}" \
+  "{\"verb\":\"rebind\",\"requestId\":\"$valid_id\",\"confirmation\":\"resume-totp:$valid_id:v0.10.9:$key_a:$key_b\"}" \
   "{\"verb\":\"recovery-copy\",\"requestId\":\"$valid_id\",\"sha256\":\"$(printf '%064d' 0)\"}" \
   "{\"verb\":\"proof\",\"requestId\":\"$valid_id\",\"phase\":\"maintenance\",\"nonce\":\"$valid_id\",\"result\":\"pass\"}" \
   '{"verb":"plan","kind":"totp-rotate"}' \
@@ -37,10 +37,10 @@ for envelope in \
   '{"verb":"show","verb":"status","kind":"account-delete","slug":"valid-slug"}' \
   '{"verb":"plan","kind":"account-delete"}' \
   '{"verb":"plan","kind":"totp-rotate","slot":"b"}' \
-  "{\"verb\":\"apply\",\"requestId\":\"$valid_id\",\"confirmation\":\"rotate-totp:$valid_id:v0.10.6:a:a\"}" \
+  "{\"verb\":\"apply\",\"requestId\":\"$valid_id\",\"confirmation\":\"rotate-totp:$valid_id:v0.10.9:a:a\"}" \
   "{\"verb\":\"apply\",\"requestId\":\"$valid_id\",\"confirmation\":\"end-all-view-passes:$valid_id:latest\"}" \
-  "{\"verb\":\"apply\",\"requestId\":\"$valid_id\",\"confirmation\":\"resume-totp:$valid_id:v0.10.6:$key_a:$key_b\"}" \
-  "{\"verb\":\"rebind\",\"requestId\":\"$valid_id\",\"confirmation\":\"resume-totp:$valid_id:v0.10.6:$key_a:$key_a\"}" \
+  "{\"verb\":\"apply\",\"requestId\":\"$valid_id\",\"confirmation\":\"resume-totp:$valid_id:v0.10.9:$key_a:$key_b\"}" \
+  "{\"verb\":\"rebind\",\"requestId\":\"$valid_id\",\"confirmation\":\"resume-totp:$valid_id:v0.10.9:$key_a:$key_a\"}" \
   "{\"verb\":\"recovery-copy\",\"requestId\":\"$valid_id\",\"sha256\":\"abc\"}" \
   "{\"verb\":\"proof\",\"requestId\":\"$valid_id\",\"phase\":\"closed\",\"nonce\":\"$valid_id\",\"result\":\"pass\"}" \
   "{\"verb\":\"run\",\"requestId\":\"$valid_id\"}" \
@@ -280,17 +280,19 @@ bash "$wrapper" status "$valid_id" >"$work/output" 2>"$work/error" || rc=$?
 [[ $rc == 1 && ! -s $work/output && $(<"$work/error") == protocol_failed ]] || fail 'open reply accepted'
 cp "$work/known-reply" "$work/reply"
 for args in 'plan totp-rotate' 'plan view-pass-rotate' "retire $valid_id"; do
-  release_fixture v0.10.5 10005
-  rm -f "$work/envelope"
   read -r -a words <<<"$args"
-  rc=0
-  bash "$wrapper" "${words[@]}" >"$work/output" 2>"$work/error" || rc=$?
-  [[ $rc == 1 && $(<"$work/error") == refused && ! -e $work/envelope ]] || fail "rotation dispatched to an unsupported release: $args"
-  release_fixture v0.10.6 10006
+  for old in v0.10.5:10005 v0.10.6:10006 v0.10.8:10008; do
+    release_fixture "${old%:*}" "${old#*:}"
+    rm -f "$work/envelope"
+    rc=0
+    bash "$wrapper" "${words[@]}" >"$work/output" 2>"$work/error" || rc=$?
+    [[ $rc == 1 && $(<"$work/error") == refused && ! -e $work/envelope ]] || fail "rotation dispatched to ${old%:*}: $args"
+  done
+  release_fixture v0.10.9 10009
   bash "$wrapper" "${words[@]}" >/dev/null 2>&1 || fail "rotation refused on a supported release: $args"
   [[ $(jq -r .verb "$work/envelope") == "${words[0]}" ]] || fail "rotation envelope: $args"
 done
-for args in 'plan account-delete' 'plan' "rebind $valid_id" "retire $valid_id extra" "apply $valid_id --confirm rotate-totp:$valid_id:v0.10.6:b:b"; do
+for args in 'plan account-delete' 'plan' "rebind $valid_id" "retire $valid_id extra" "apply $valid_id --confirm rotate-totp:$valid_id:v0.10.9:b:b"; do
   read -r -a words <<<"$args"
   rc=0
   bash "$wrapper" "${words[@]}" >"$work/output" 2>"$work/error" || rc=$?
@@ -300,7 +302,7 @@ release_fixture v0.8.29 8029
 echo 'host operation release gate and post-SSH checks passed'
 
 (
-  release_fixture v0.10.6 10006
+  release_fixture v0.10.9 10009
   printf 'synthetic ciphertext' >"$work/ciphertext"
   digest=$(sha256sum "$work/ciphertext" | cut -d' ' -f1)
   rotation_reply() {
@@ -514,3 +516,5 @@ for discovery in prefix sitemap llms escaped malformed; do
   [[ $(jq -r .result "$work/proof-receipt") == "$expected" ]] || fail "discovery URL equality: $discovery"
 done
 echo 'host operation install states and exact discovery URLs passed'
+
+bash "$here/tests/host-operations-rotation-proof-test.sh"

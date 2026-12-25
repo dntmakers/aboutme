@@ -28,6 +28,8 @@ second-factor.spec.ts
 totp.spec.ts
 totp-fixture.ts
 totp-production.spec.ts
+host-operations-production.spec.ts
+host-operations-channel.ts
 production.config.ts
 editor-fixtures.ts
 network-policy.ts

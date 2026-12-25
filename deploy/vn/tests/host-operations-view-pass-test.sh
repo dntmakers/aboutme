@@ -8,14 +8,14 @@ old_text=$(<"$FIXTURE/etc/secrets/view-pass-key") old_secret=$(<"$FIXTURE/podman
 flags_before=$(sha256sum <"$FIXTURE/etc/flags.env")
 (
   fixture_copy floor
-  printf '{"minimum_release":4007}\n' >"$FIXTURE/fence.json"
+  fixture_floor v0.4.7 4007
   if plan view-pass-rotate; then fail 'plan accepted below the view-pass floor'; fi
 )
 plan view-pass-rotate || fail "plan refused: $(cat "$FIXTURE/error" "$FIXTURE/unit-errors" 2>/dev/null)"
 [[ $(saved .action.oldSecretId):$(saved .action.newSecretId):$(saved .action.witnessVerified) == "$old_secret:null:false" ]] || fail 'plan fields'
-confirmation="end-all-view-passes:$id:v0.10.6"
+confirmation="end-all-view-passes:$id:v0.10.9"
 [[ $(saved .confirmation) == "$confirmation" ]] || fail 'confirmation text'
-if confirm apply "rotate-totp:$id:v0.10.6:a:b"; then fail 'wrong action confirmed'; fi
+if confirm apply "rotate-totp:$id:v0.10.9:a:b"; then fail 'wrong action confirmed'; fi
 confirm apply "$confirmation" || fail 'apply refused'
 [[ $(saved .rotation.step):$(saved .action.stagedKeyId) == "staged:vp1_$id" ]] || fail 'staging state'
 if ask "$(jq -cn --arg id "$id" '{verb:"retire",requestId:$id}')" >/dev/null; then fail 'view-pass rotation retired'; fi
@@ -57,14 +57,23 @@ replaced() {
   [[ $(sha256sum <"$FIXTURE/etc/flags.env") == "$flags_before" && $(jq .minimum_release "$FIXTURE/fence.json") == 9008 ]] || return 1
   [[ -e $FIXTURE/units/aboutme-server && ! -e $FIXTURE/units/aboutme-maintenance && ! -s $FIXTURE/commands ]]
 }
-crash_each replace resume_unit replaced
+# shellcheck disable=SC2329
+replaced_after_boot() {
+  fixture_boot
+  [[ ! -e $FIXTURE/run/crowdsec-retention-failed ]] || return 1
+  [[ ! -e $FIXTURE/records/key-change.json || ! -e $FIXTURE/units/aboutme-server ]] || return 1
+  advance switched
+  fixture_retention
+  replaced
+}
+crash_each replace resume_unit replaced_after_boot
 echo 'view-pass replacement crash boundaries passed'
 
 (
   fixture_copy forward-origin
   # shellcheck disable=SC2329
   forward_abort() {
-    if [[ $(saved .rotation.activeWrites) == false ]]; then return 0; fi
+    if [[ $(saved .rotation.activeWrites) == false && ! -e $FIXTURE/records/key-change.json ]]; then return 0; fi
     [[ $(saved .phase) == closed ]] || request abort || return 1
     [[ $(saved .phase) == closed ]] || request abort || return 1
     request abort || return 1
@@ -77,6 +86,33 @@ echo 'view-pass abort never restores the old key'
 
 request resume || fail 'replacement refused'
 replaced || fail 'replacement incomplete'
+(
+  fixture_copy closing-origin
+  ready_proof serving
+  for verb in resume abort; do
+    (
+      fixture_copy "closing-save-$verb"
+      echo '.phase=="closed"' >"$FIXTURE/fail-save"
+      if request "$verb"; then fail "$verb closed without a saved outcome"; fi
+      [[ $(saved .phase) == serving && $(fence_owner) == "$id" && -e $FIXTURE/etc/secrets/staging/$id/view-key ]] || fail 'failed closing save discarded staging'
+      rm "$FIXTURE/fail-save"
+      request "$verb" || fail "$verb refused after a failed closing save"
+      want=complete
+      [[ $verb == resume ]] || want=unverified
+      [[ $(saved .phase):$(saved .outcome) == "closed:$want" && $(fence_owner) == none && ! -e $FIXTURE/etc/secrets/staging/$id ]] || fail "$verb after a failed closing save"
+    )
+  done
+  # shellcheck disable=SC2329
+  closing_crash() { request_crash resume; }
+  # shellcheck disable=SC2329
+  closed_once() {
+    request resume || return 1
+    [[ $(saved .phase):$(saved .outcome):$(saved .action.witnessVerified) == closed:complete:true && $(fence_owner) == none ]] || return 1
+    [[ ! -e $FIXTURE/etc/secrets/staging/$id && $(<"$FIXTURE/etc/secrets/view-pass-key") == "$new_text" ]]
+  }
+  crash_each closing closing_crash closed_once
+) || fail 'closing cases'
+echo 'view-pass closing cases passed'
 for case in old-secret drifted-key; do
   (
     fixture_copy "$case"

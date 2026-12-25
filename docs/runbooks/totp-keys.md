@@ -22,11 +22,9 @@ fix forward with a capable tag.
 
 ## Key rotation
 
-Status: the host commands need a live release of v0.10.6 or later and the
-matching host bundle. **Do not start a rotation yet.** The browser proof modes
-in the [proof design](../design/vietnam-host-operations-proofs.md) are not
-available, so a rotation stops at its first proof, before maintenance. `abort`
-then discards the staged key.
+Status: the host commands need a live release of v0.10.9 or later and the
+matching host bundle. Before the first rotation, complete every item and approve
+the step list in [key rotation proofs](key-rotation-proofs.md).
 
 A rotation has two short maintenance windows. Existing authenticator codes work
 before and after each window. Read the
@@ -57,7 +55,7 @@ that the rotation finished. Read `status` until the phase changes, then run
 
 | `status` shows                   | Do next                                                                                                             |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `prepared`                       | `resume` saves the encrypted recovery copy and asks for the `prepared` proof. Run the proof, then `resume`.         |
+| `prepared`                       | `resume` saves the encrypted recovery copy and asks for the `prepared` proof. After it passes, `resume`.            |
 | `maintenance`                    | Users see 503. `resume` asks for the `maintenance` proof. Run it within five minutes, then `resume`.                |
 | `serving`                        | The new key is active and the old key is readable. `resume` starts re-encryption.                                   |
 | `reencrypting`                   | `resume` runs the next pass. Repeat until both off-active counts are 0.                                             |

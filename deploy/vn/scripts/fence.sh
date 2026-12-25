@@ -278,7 +278,12 @@ cmd_check() {
   load
   mountpoint -q /srv/data || die "the data mount is missing"
   if [[ -e /srv/data/host-operations/key-change.json || -L /srv/data/host-operations/key-change.json ]]; then
-    case $unit in aboutme-maintenance | postgresql@18-main | postgresql@18-main.service) ;; *) die "a key-change marker blocks starts" ;; esac
+    case $unit in
+      aboutme-maintenance | postgresql@18-main | postgresql@18-main.service) ;;
+      aboutme-crowdsec-retention-startup.service | aboutme-crowdsec-retention.service) ;;
+      crowdsec.service | crowdsec-firewall-bouncer.service) ;;
+      *) die "a key-change marker blocks starts" ;;
+    esac
   fi
   if ((release < minimum)); then
     echo "aboutme-fence-refused unit=$unit release=$release minimum=$minimum"
