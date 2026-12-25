@@ -106,6 +106,12 @@ provide(verifyAnnounceKey, (message: string) => {
           {{ example }}
         </li>
       </ul>
+      <p
+        class="mt-3 text-[13px] text-muted-foreground"
+        data-testid="guide-try-note"
+      >
+        {{ copy.tryRequest.note }}
+      </p>
       <p class="mt-3 text-[13px] text-muted-foreground">
         {{ copy.tryRequest.after }}
       </p>

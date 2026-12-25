@@ -87,6 +87,7 @@ export interface GuideCopy {
   readonly tryRequest: {
     readonly heading: string;
     readonly examples: readonly string[];
+    readonly note: string;
     readonly after: string;
   };
   readonly privacy: {
@@ -147,6 +148,9 @@ export const guideCopy: WorkspaceCopy<GuideCopy> = {
         'Đọc và chỉnh sửa dự án trong thư viện, và gắn dự án vào CV. Thay '
         + 'đổi trên một dự án đang hiện trên CV đã xuất bản sẽ công khai '
         + 'ngay.',
+        'Đánh giá một CV hoặc so sánh CV với tin tuyển dụng theo hướng '
+        + 'dẫn của aboutme.vn. Tin tuyển dụng ở lại trong cuộc trò chuyện '
+        + 'với trợ lý; aboutme.vn không nhận nội dung đó.',
       ],
       cannotHeading: 'Không được phép',
       cannot: [
@@ -218,7 +222,12 @@ export const guideCopy: WorkspaceCopy<GuideCopy> = {
         + 'công ty, ngày tháng và số liệu.',
         'Viết lại các gạch đầu dòng ở công việc gần nhất để nêu kết quả '
         + 'trước, nhưng không thêm điều tôi chưa làm.',
+        'Đánh giá CV “Backend 2026” của tôi theo hướng dẫn của aboutme.',
+        'So sánh CV “Backend 2026” của tôi với tin tuyển dụng này theo '
+        + 'hướng dẫn của aboutme: (dán tin vào đây)',
       ],
+      note: 'Kết quả là gợi ý, không phải điểm số. Hãy kiểm tra từng ý '
+        + 'trước khi dùng.',
       after: 'Mở CV trong trình chỉnh sửa để xem lại thay đổi. Thay đổi trên '
         + 'CV đã xuất bản sẽ công khai ngay; với CV chưa xuất bản, hãy tự '
         + 'xuất bản khi bạn sẵn sàng.',
@@ -332,6 +341,9 @@ export const guideCopy: WorkspaceCopy<GuideCopy> = {
         'Read and edit the projects in your library and link them to your '
         + 'resumes. A change to a project shown on a published resume is '
         + 'public at once.',
+        'Review a resume, or compare it with a job post, using '
+        + 'aboutme.vn\'s guide. The job post stays in your chat with the '
+        + 'assistant; aboutme.vn does not receive it.',
       ],
       cannotHeading: 'Cannot',
       cannot: [
@@ -404,7 +416,12 @@ export const guideCopy: WorkspaceCopy<GuideCopy> = {
         + 'names, dates, and numbers exactly.',
         'Rewrite the bullets in my latest job to lead with results, '
         + 'without adding anything I did not do.',
+        'Review my resume “Backend 2026” with the aboutme guide.',
+        'Compare my resume “Backend 2026” with this job post using the '
+        + 'aboutme guide: (paste the post here)',
       ],
+      note: 'The result is advice, not a score. Check each point before '
+        + 'you use it.',
       after: 'Open the resume in the editor to review the changes. Changes '
         + 'to a published resume are public at once; publish an unpublished '
         + 'one yourself when you are ready.',

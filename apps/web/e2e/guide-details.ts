@@ -49,6 +49,9 @@ export const GUIDE_DETAILS = {
       + 'công ty, ngày tháng và số liệu.',
       'Viết lại các gạch đầu dòng ở công việc gần nhất để nêu kết quả '
       + 'trước, nhưng không thêm điều tôi chưa làm.',
+      'Đánh giá CV “Backend 2026” của tôi theo hướng dẫn của aboutme.',
+      'So sánh CV “Backend 2026” của tôi với tin tuyển dụng này theo '
+      + 'hướng dẫn của aboutme: (dán tin vào đây)',
     ],
     privacy: [
       'Bạn duyệt từng kết nối trên aboutme.vn. Trang cấp quyền ghi tên '
@@ -111,6 +114,9 @@ export const GUIDE_DETAILS = {
       + 'names, dates, and numbers exactly.',
       'Rewrite the bullets in my latest job to lead with results, '
       + 'without adding anything I did not do.',
+      'Review my resume “Backend 2026” with the aboutme guide.',
+      'Compare my resume “Backend 2026” with this job post using the '
+      + 'aboutme guide: (paste the post here)',
     ],
     privacy: [
       'You approve each connection on aboutme.vn. The approval page names '
@@ -178,11 +184,11 @@ export async function expectGuideInstructions(
 
 export async function expectGuideLists(page: Page): Promise<void> {
   for (const [selector, count] of [
-    ['[data-testid="guide-can"] ul', 6],
+    ['[data-testid="guide-can"] ul', 7],
     ['[data-testid="guide-cannot"] ul', 5],
     ['[data-testid="guide-claude"] ol:first-of-type', 6],
     ['[data-testid="guide-claude"] ol:last-of-type', 3],
-    ['[data-testid="guide-try-request"] ul', 3],
+    ['[data-testid="guide-try-request"] ul', 5],
     ['[data-testid="guide-privacy"] ul', 5],
   ] as const) {
     const list = page.locator(selector);
@@ -203,7 +209,7 @@ export async function expectGuideInstructionIcons(
   for (const [id, icon, color, count] of [
     ['guide-can', '.lucide-check', theme === 'light'
       ? 'rgb(67, 54, 201)'
-      : 'rgb(181, 155, 219)', 6],
+      : 'rgb(181, 155, 219)', 7],
     ['guide-cannot', '.lucide-minus', theme === 'light'
       ? 'rgb(85, 81, 125)'
       : 'rgb(163, 149, 159)', 5],
