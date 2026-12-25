@@ -66,7 +66,7 @@ func marshalPayload(value any) ([]byte, error) {
 }
 
 func registerContentTools(server *mcp.Server, runtime *toolRuntime) {
-	mcp.AddTool(server, &mcp.Tool{Name: "upsert_entry", Description: "Insert or replace one entry using revision compare-and-swap."},
+	mcp.AddTool(server, presented(&mcp.Tool{Name: "upsert_entry", Description: "Insert or replace one entry using revision compare-and-swap."}),
 		func(ctx context.Context, _ *mcp.CallToolRequest, input entryInput) (*mcp.CallToolResult, mutationOutput, error) {
 			payload, err := marshalPayload(map[string]any{"entry": input.Entry})
 			if err != nil {
@@ -84,7 +84,7 @@ func registerContentTools(server *mcp.Server, runtime *toolRuntime) {
 			return nil, output, err
 		})
 
-	mcp.AddTool(server, &mcp.Tool{Name: "delete_entry", Description: "Delete one entry using revision compare-and-swap."},
+	mcp.AddTool(server, presented(&mcp.Tool{Name: "delete_entry", Description: "Delete one entry using revision compare-and-swap."}),
 		func(ctx context.Context, _ *mcp.CallToolRequest, input deleteEntryInput) (*mcp.CallToolResult, mutationOutput, error) {
 			response, err := runtime.execute(ctx, oauthsrv.ScopeResumesWrite, resumeapi.AgentCall{
 				Operation: resumeapi.AgentDeleteEntry, IdempotencyKey: input.IdempotencyKey,
@@ -98,7 +98,7 @@ func registerContentTools(server *mcp.Server, runtime *toolRuntime) {
 			return nil, output, err
 		})
 
-	mcp.AddTool(server, &mcp.Tool{Name: "update_section", Description: "Update section metadata or entry order using revision compare-and-swap."},
+	mcp.AddTool(server, presented(&mcp.Tool{Name: "update_section", Description: "Update section metadata or entry order using revision compare-and-swap."}),
 		func(ctx context.Context, request *mcp.CallToolRequest, input updateSectionInput) (*mcp.CallToolResult, mutationOutput, error) {
 			var arguments map[string]json.RawMessage
 			if err := json.Unmarshal(request.Params.Arguments, &arguments); err != nil {
@@ -130,7 +130,7 @@ func registerContentTools(server *mcp.Server, runtime *toolRuntime) {
 			return nil, output, err
 		})
 
-	mcp.AddTool(server, &mcp.Tool{Name: "update_structure", Description: "Apply ordered section structure commands using revision compare-and-swap."},
+	mcp.AddTool(server, presented(&mcp.Tool{Name: "update_structure", Description: "Apply ordered section structure commands using revision compare-and-swap."}),
 		func(ctx context.Context, _ *mcp.CallToolRequest, input updateStructureInput) (*mcp.CallToolResult, mutationOutput, error) {
 			payload, err := marshalPayload(map[string]any{"commands": input.Commands})
 			if err != nil {
@@ -147,7 +147,7 @@ func registerContentTools(server *mcp.Server, runtime *toolRuntime) {
 			return nil, output, err
 		})
 
-	mcp.AddTool(server, &mcp.Tool{Name: "update_personal_details", Description: "Replace personal details while preserving server-owned photo data."},
+	mcp.AddTool(server, presented(&mcp.Tool{Name: "update_personal_details", Description: "Replace personal details while preserving server-owned photo data."}),
 		func(ctx context.Context, _ *mcp.CallToolRequest, input updatePersonalDetailsInput) (*mcp.CallToolResult, mutationOutput, error) {
 			payload, err := marshalPayload(input.PersonalDetails)
 			if err != nil {
@@ -164,7 +164,7 @@ func registerContentTools(server *mcp.Server, runtime *toolRuntime) {
 			return nil, output, err
 		})
 
-	mcp.AddTool(server, &mcp.Tool{Name: "update_customization", Description: "Apply bounded customization deltas using revision compare-and-swap."},
+	mcp.AddTool(server, presented(&mcp.Tool{Name: "update_customization", Description: "Apply bounded customization deltas using revision compare-and-swap."}),
 		func(ctx context.Context, _ *mcp.CallToolRequest, input updateCustomizationInput) (*mcp.CallToolResult, mutationOutput, error) {
 			payload, err := marshalPayload(map[string]any{"deltas": input.Deltas})
 			if err != nil {

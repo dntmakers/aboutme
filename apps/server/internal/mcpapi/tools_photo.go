@@ -34,7 +34,7 @@ type updatePhotoCropInput struct {
 }
 
 func registerPhotoTools(server *mcp.Server, runtime *toolRuntime) {
-	mcp.AddTool(server, &mcp.Tool{Name: "get_photo", Description: "Read the private resume photo as base64 with its normalized content type."},
+	mcp.AddTool(server, presented(&mcp.Tool{Name: "get_photo", Description: "Read the private resume photo as base64 with its normalized content type."}),
 		func(ctx context.Context, _ *mcp.CallToolRequest, input resumeIDInput) (*mcp.CallToolResult, photoOutput, error) {
 			response, err := runtime.execute(ctx, oauthsrv.ScopeResumesRead, resumeapi.AgentCall{
 				Operation: resumeapi.AgentGetPhoto, ResumeID: input.ResumeID,
@@ -49,7 +49,7 @@ func registerPhotoTools(server *mcp.Server, runtime *toolRuntime) {
 			return nil, photoOutput{ContentType: contentType, DataBase64: base64.StdEncoding.EncodeToString(response.Body)}, nil
 		})
 
-	mcp.AddTool(server, &mcp.Tool{Name: "upload_photo", Description: "Normalize and store a base64-encoded JPEG, PNG, or WebP photo."},
+	mcp.AddTool(server, presented(&mcp.Tool{Name: "upload_photo", Description: "Normalize and store a base64-encoded JPEG, PNG, or WebP photo."}),
 		func(ctx context.Context, _ *mcp.CallToolRequest, input uploadPhotoInput) (*mcp.CallToolResult, mutationOutput, error) {
 			if _, err := runtime.require(ctx, oauthsrv.ScopeResumesWrite); err != nil {
 				return nil, mutationOutput{}, err
@@ -75,7 +75,7 @@ func registerPhotoTools(server *mcp.Server, runtime *toolRuntime) {
 			return nil, output, err
 		})
 
-	mcp.AddTool(server, &mcp.Tool{Name: "update_photo_crop", Description: "Set or clear the normalized photo crop using revision compare-and-swap."},
+	mcp.AddTool(server, presented(&mcp.Tool{Name: "update_photo_crop", Description: "Set or clear the normalized photo crop using revision compare-and-swap."}),
 		func(ctx context.Context, _ *mcp.CallToolRequest, input updatePhotoCropInput) (*mcp.CallToolResult, mutationOutput, error) {
 			payload, err := json.Marshal(map[string]any{"crop": input.Crop})
 			if err != nil {
@@ -92,7 +92,7 @@ func registerPhotoTools(server *mcp.Server, runtime *toolRuntime) {
 			return nil, output, err
 		})
 
-	mcp.AddTool(server, &mcp.Tool{Name: "delete_photo", Description: "Delete the private resume photo using revision compare-and-swap."},
+	mcp.AddTool(server, presented(&mcp.Tool{Name: "delete_photo", Description: "Delete the private resume photo using revision compare-and-swap."}),
 		func(ctx context.Context, _ *mcp.CallToolRequest, input resumeMutationInput) (*mcp.CallToolResult, mutationOutput, error) {
 			response, err := runtime.execute(ctx, oauthsrv.ScopeResumesWrite, resumeapi.AgentCall{
 				Operation: resumeapi.AgentDeletePhoto, IdempotencyKey: input.IdempotencyKey,

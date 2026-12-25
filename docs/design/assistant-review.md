@@ -1,7 +1,8 @@
 # Review with your own AI
 
-Status: designed 2026-12-25 and decided as written below; not implemented. It
-designs roadmap version
+Status: designed 2026-12-25 and decided as written below. The guides, prompts,
+`get_guide`, the comparison tool and the tool annotations are implemented; the
+evidence rule, the web guide copy and the client proofs are not. It designs roadmap version
 [v0.11](../plans/roadmap.md#v011-review-with-your-own-ai) on top of the
 [MCP decision](../adr/0018-mcp-agent-access.md) and
 [assistant proposals](change-review.md#proposals-and-parts).
@@ -58,9 +59,8 @@ write resume text in the resume's language
 and language, named `{block}.{language}.md`: `rules.vi.md`, `rules.en.md`,
 `rubric.vi.md` and so on. Each file ends with one newline. A guide is its blocks
 in table order, joined by one empty line. Nothing is substituted, trimmed or
-added. [Guide text](assistant-review-text.md) gives the exact text of each file.
-When the files land they become the source, and that page's text blocks are
-replaced by links to them.
+added. The files are the source; [guide text](assistant-review-text.md) links
+them.
 
 ### Prompts
 

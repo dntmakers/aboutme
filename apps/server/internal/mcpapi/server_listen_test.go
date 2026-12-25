@@ -46,6 +46,11 @@ type mcpExchange struct {
 
 func newStaticMCPHandler(t *testing.T) (http.Handler, string) {
 	t.Helper()
+	return newStaticMCPHandlerFor(t, "resumes:read resumes:write", &recordingAgentExecutor{})
+}
+
+func newStaticMCPHandlerFor(t *testing.T, scopes string, resumes AgentExecutor) (http.Handler, string) {
+	t.Helper()
 	now := time.Date(2026, 11, 19, 4, 0, 0, 0, time.UTC)
 	userID := uuid.MustParse("018f5b6a-9a3e-7c21-8b1e-0000000000a0")
 	grantID := uuid.MustParse("018f5b6a-9a3e-7c21-8b1e-0000000000a1")
@@ -55,7 +60,7 @@ func newStaticMCPHandler(t *testing.T) (http.Handler, string) {
 			ID: uuid.MustParse("018f5b6a-9a3e-7c21-8b1e-0000000000a3"), Kind: string(oauthsrv.TokenKindAccess),
 			ClientID: clientID, UserID: userID, GrantID: grantID, ExpiresAt: now.Add(time.Hour), FamilyExpiresAt: now.Add(time.Hour),
 		},
-		OAuthGrant: store.OAuthGrant{ID: grantID, UserID: userID, ClientID: clientID, Scopes: "resumes:read resumes:write"},
+		OAuthGrant: store.OAuthGrant{ID: grantID, UserID: userID, ClientID: clientID, Scopes: scopes},
 		User:       store.User{ID: userID},
 	}}
 	bearer, err := NewBearer(BearerDependencies{Queries: queries, Clock: func() time.Time { return now }, PublicOrigin: bearerPublicOrigin})
@@ -67,7 +72,7 @@ func newStaticMCPHandler(t *testing.T) (http.Handler, string) {
 		t.Fatalf("NewToken: %v", err)
 	}
 	handler, err := NewServer(ServerDependencies{
-		Bearer: bearer, Resumes: &recordingAgentExecutor{}, Projects: &recordingProjectExecutor{}, Rates: mustTestMCPRates(t),
+		Bearer: bearer, Resumes: resumes, Projects: &recordingProjectExecutor{}, Rates: mustTestMCPRates(t),
 		MaxRequestBodyBytes: maxMCPRequestBytes,
 	})
 	if err != nil {
@@ -184,12 +189,15 @@ func TestServer_ClientMessagesAreNeverHeldOpen(t *testing.T) {
 		legacy("legacy logging/setLevel", `{"jsonrpc":"2.0","id":3,"method":"logging/setLevel","params":{"level":"info"}}`),
 		legacy("legacy resources/list", `{"jsonrpc":"2.0","id":4,"method":"resources/list"}`),
 		legacy("legacy prompts/list", `{"jsonrpc":"2.0","id":5,"method":"prompts/list"}`),
+		legacy("legacy prompts/get", `{"jsonrpc":"2.0","id":7,"method":"prompts/get","params":{"name":"compare_job_post"}}`),
 		legacy("legacy tools/call", `{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"list_resumes","arguments":{}}}`),
 		legacy("legacy notifications/cancelled", `{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":6}}`), //nolint:misspell // MCP method name.
 		legacy("legacy notifications/roots/list_changed", `{"jsonrpc":"2.0","method":"notifications/roots/list_changed"}`),
 		legacy("legacy client response", `{"jsonrpc":"2.0","id":"server-1","result":{"roots":[]}}`),
 		modernExchange("server/discover", 10, "server/discover", "", ""),
 		modernExchange("tools/list", 11, "tools/list", "", ""),
+		modernExchange("prompts/list", 15, "prompts/list", "", ""),
+		modernExchange("prompts/get", 16, "prompts/get", "review_resume", `"name":"review_resume","arguments":{"language":"en"}`),
 		everySubscription(12),
 		modernExchange("subscriptions/listen empty", 13, "subscriptions/listen", "", `"notifications":{}`),
 		modernExchange("tools/call", 14, "tools/call", "list_resumes", `"name":"list_resumes","arguments":{}`),
@@ -230,7 +238,8 @@ func TestServer_DiscoveryAdvertisesNoToolListChanges(t *testing.T) {
 			var response struct {
 				Result struct {
 					Capabilities struct {
-						Tools map[string]any `json:"tools"`
+						Tools   map[string]any `json:"tools"`
+						Prompts map[string]any `json:"prompts"`
 					} `json:"capabilities"`
 				} `json:"result"`
 			}
@@ -243,6 +252,13 @@ func TestServer_DiscoveryAdvertisesNoToolListChanges(t *testing.T) {
 			}
 			if listChanged, ok := tools["listChanged"]; ok {
 				t.Fatalf("tools capability advertises listChanged=%v", listChanged)
+			}
+			prompts := response.Result.Capabilities.Prompts
+			if prompts == nil {
+				t.Fatalf("capabilities omit prompts: %s", served.recorder.Body.String())
+			}
+			if listChanged, ok := prompts["listChanged"]; ok {
+				t.Fatalf("prompts capability advertises listChanged=%v", listChanged)
 			}
 		})
 	}
