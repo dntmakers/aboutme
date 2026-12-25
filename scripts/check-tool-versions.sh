@@ -11,7 +11,7 @@ MANIFEST=$ROOT/.tool-versions
 
 declare -A expected=()
 readonly -a known=(
-  nodejs pnpm golang sqlc gitleaks golangci-lint govulncheck caddy
+  nodejs pnpm golang sqlc gitleaks golangci-lint govulncheck caddy flutter
 )
 
 die() {
@@ -210,6 +210,15 @@ assert_all_install_pins() {
   done
 }
 
+check_flutter() {
+  local actual
+  require_command flutter
+  actual=$(flutter --suppress-analytics --version </dev/null)
+  actual=$(first_line "$actual")
+  actual=${actual#Flutter }
+  assert_version flutter "${expected[flutter]}" "${actual%% *}"
+}
+
 check_repository_contract() {
   assert_file_line node apps/web/.nvmrc "${expected[nodejs]}"
   assert_file_text pnpm package.json "\"packageManager\": \"pnpm@${expected[pnpm]}\""
@@ -237,6 +246,7 @@ check_repository_contract() {
     docker.io/library/caddy: "${expected[caddy]}"
 
   assert_ci_yaml_values node node-version "${expected[nodejs]}"
+  assert_ci_yaml_values flutter FLUTTER_VERSION "${expected[flutter]}"
   assert_ci_yaml_values go go-version "${expected[golang]}"
   assert_ci_text golangci-lint \
     "golangci-lint-${expected[golangci-lint]}-linux-amd64.tar.gz"
@@ -258,6 +268,7 @@ select_tools() {
   ci) printf '%s\n' nodejs pnpm golang sqlc golangci-lint govulncheck caddy ;;
   scan) printf '%s\n' gitleaks ;;
   dev) printf '%s\n' nodejs pnpm golang caddy ;;
+  mobile) printf '%s\n' nodejs flutter ;;
   *) printf '%s\n' "$@" ;;
   esac
 }

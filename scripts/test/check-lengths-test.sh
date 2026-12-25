@@ -84,6 +84,16 @@ fresh_repo
 lines_file deploy/observer/internal/foo/foo.go 701
 expect_fail 'code outside apps/server at 701' deploy/observer/internal/foo/foo.go 701 700
 
+for source in apps/mobile/lib/foo.dart apps/mobile/android/Foo.kt apps/mobile/ios/Foo.swift; do
+  fresh_repo
+  lines_file "$source" 701
+  expect_fail "$source at 701" "$source" 701 700
+done
+
+fresh_repo
+lines_file apps/mobile/lib/foo_test.dart 800
+expect_pass 'Dart tests'
+
 fresh_repo
 lines_file docs/foo.md 400
 expect_pass 'Markdown at 400'

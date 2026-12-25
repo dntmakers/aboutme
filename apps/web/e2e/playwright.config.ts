@@ -86,6 +86,7 @@ export default defineConfig({
         'projects.spec.ts',
         'skill-evidence.spec.ts',
         'knowledge.spec.ts',
+        'tracks.spec.ts',
       ],
   timeout: 20_000,
   updateSnapshots: 'none',

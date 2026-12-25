@@ -9,7 +9,7 @@ CODE_MAX=700
 SERVER_CODE_MAX=400
 
 generated='^(apps/web/app/api/generated/|packages/schema/gen/)|generated\.[a-z]+$'
-tests='(_test\.(go|sh)|[-.]test\.sh|\.test\.[cm]?[jt]s|\.spec\.[cm]?[jt]s)$|(^|/)(test|tests|testdata)/'
+tests='(_test\.(go|sh|dart)|[-.]test\.sh|\.test\.[cm]?[jt]s|\.spec\.[cm]?[jt]s)$|(^|/)(test|tests|testdata)/'
 server_go='^apps/server/.*\.go$'
 
 violations=0
@@ -27,7 +27,7 @@ check() {
 }
 
 code=$(
-  git ls-files -- '*.go' '*.ts' '*.vue' '*.mjs' '*.js' '*.sh' |
+  git ls-files -- '*.go' '*.ts' '*.vue' '*.mjs' '*.js' '*.sh' '*.dart' '*.kt' '*.swift' |
     grep -Ev "$generated" | grep -Ev "$tests" || true
 )
 

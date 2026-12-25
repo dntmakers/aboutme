@@ -6,7 +6,7 @@
 
 ## Sources and outputs
 
-`openapi.yaml` feeds `apps/web/scripts/openapi-gen.sh`, which writes `apps/web/app/api/generated/`. `apps/web/scripts/api-drift-check.sh` compares fresh output without mutating the checkout. `apps/web/app/api/client.ts` is the handwritten typed-client factory.
+`openapi.yaml` feeds `apps/web/scripts/openapi-gen.sh`, which writes `apps/web/app/api/generated/`. `apps/web/scripts/api-drift-check.sh` compares fresh output without mutating the checkout. `apps/web/app/api/client.ts` is the handwritten typed-client factory. `apps/mobile/scripts/api-gen.sh` writes the Dart client to `apps/mobile/lib/api/generated/` from the contract and the resume schema; [mobile delivery](../design/mobile-delivery.md#api-client) owns it.
 
 The contract source belongs to the backend lane; generated client output belongs to the frontend lane. A contract brief must explicitly include both paths and their affected tests. Coordinate the output owner before changing the contract.
 

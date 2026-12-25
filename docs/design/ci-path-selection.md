@@ -72,14 +72,16 @@ still fail preflight. Publish only selection and mutations, never raw paths.
 `prose` runs `preflight`, all three contracts jobs (`contracts`, `operational`,
 and every `dev-https-static` shard), and `ci`. It omits exactly `macos-tooling`,
 `vn-infra`, `server`, `server-integration`, `server-resumeapi`, `web`,
-`web-e2e`, `dev-https-proofs`, and `server-runtime-smoke`. Each retains
-`needs: [preflight]`, except `server-runtime-smoke`, which needs
+`web-e2e`, `mobile`, `dev-https-proofs`, and `server-runtime-smoke`. Each
+retains `needs: [preflight]`, except `server-runtime-smoke`, which needs
 `[preflight, server, web]`. Each runs unless event is `pull_request` and
 selection is `prose`; `web-e2e` also skips for `no-web`. The other jobs run for
 `no-web`. Ordinary success dependency handling stays. No web/server job is
 needed for `prose`: the contracts jobs already run docs lint, link tests/checks
 using `base_sha`, lengths, full-history gitleaks, schema/API checks, operational
 tests, the dev-https static suite, and npm audits. Keep all those steps.
+`mobile` runs for `no-web`, because contract and schema changes can break the
+app; its limits are in [mobile delivery](mobile-delivery.md#ci).
 
 The [runtime smoke](local-tooling-simplification.md#production-runtime-coverage)
 uses the `server` and `web` build artifacts of its own run and commit. A smoke

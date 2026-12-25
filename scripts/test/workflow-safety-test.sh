@@ -847,14 +847,14 @@ grep -Fq '      - dev-https-proofs' <<<"$CI_JOB" ||
 
 assert_skip_permissions() {
   grep -Fq '$selection == "prose" and $event == "pull_request"' <<<"$1" &&
-    grep -Fq '(.key | IN("macos-tooling", "vn-infra", "server", "server-integration", "server-resumeapi", "web", "web-e2e", "dev-https-proofs", "server-runtime-smoke"))' <<<"$1" &&
+    grep -Fq '(.key | IN("macos-tooling", "vn-infra", "server", "server-integration", "server-resumeapi", "web", "web-e2e", "mobile", "dev-https-proofs", "server-runtime-smoke"))' <<<"$1" &&
     grep -Fq '$selection == "no-web" and ($event == "pull_request" or $event == "push") and .key == "web-e2e"' <<<"$1" ||
     fail "ci gate does not enforce named selection skips"
   [ "$(grep -Fc '.value.result == "skipped"' <<<"$1")" -eq 1 ] ||
     fail "ci gate accepts a skipped result in more than one place"
 }
 assert_skip_permissions "$CI_JOB"
-for pattern in '$selection == "prose" and $event == "pull_request"' '(.key | IN("macos-tooling", "vn-infra", "server", "server-integration", "server-resumeapi", "web", "web-e2e", "dev-https-proofs", "server-runtime-smoke"))' '$selection == "no-web" and ($event == "pull_request" or $event == "push") and .key == "web-e2e"'; do
+for pattern in '$selection == "prose" and $event == "pull_request"' '(.key | IN("macos-tooling", "vn-infra", "server", "server-integration", "server-resumeapi", "web", "web-e2e", "mobile", "dev-https-proofs", "server-runtime-smoke"))' '$selection == "no-web" and ($event == "pull_request" or $event == "push") and .key == "web-e2e"'; do
   expect_guard_drift assert_skip_permissions "$(grep -Fv "$pattern" <<<"$CI_JOB")" \
     'ci gate does not enforce named selection skips'
 done
