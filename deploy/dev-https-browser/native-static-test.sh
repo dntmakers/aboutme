@@ -25,7 +25,7 @@ expect_refusal() {
   [[ $output == *"$expected"* ]] || fail "wrong diagnostic, wanted: $expected"
 }
 
-for file in run-native.sh install-native.sh native-certs.sh native-static-test.sh mcp-native-handoff.sh run.sh; do
+for file in run-native.sh install-native.sh native-certs.sh native-static-test.sh mcp-native-handoff.sh proof-modes.sh run.sh; do
   bash -n "$SOURCE/$file" || fail "syntax: $file"
 done
 
@@ -79,6 +79,10 @@ expect_refusal 'mode must be auth' \
   bash "$SOURCE/run-native.sh" "$WORK/input" "$WORK/spec" "$WORK/evidence" nonsense
 expect_refusal 'production proofs run only in the container runner' \
   bash "$SOURCE/run-native.sh" "$WORK/input" "$WORK/spec" "$WORK/evidence" totp-prod-cleanup
+expect_refusal 'production proofs run only in the container runner' \
+  bash "$SOURCE/run-native.sh" "$WORK/input" "$WORK/spec" "$WORK/evidence" hostops-prod-totp
+expect_refusal 'production proofs run only in the container runner' \
+  bash "$SOURCE/run-native.sh" "$WORK/input" "$WORK/spec" "$WORK/evidence" hostops-prod-view-pass
 expect_refusal 'refuses production mcp-sdk' \
   bash "$SOURCE/run-native.sh" "$WORK/input" "$WORK/spec" "$WORK/evidence" mcp-sdk production
 mkdir "$WORK/bin"

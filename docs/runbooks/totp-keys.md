@@ -22,25 +22,71 @@ fix forward with a capable tag.
 
 ## Key rotation
 
-Status: **open host procedure**. Neither the Vietnam deployer nor
-`host/job-run.sh` provides a reviewed TOTP re-encryption path. Do not improvise
-a host command to rotate keys with stored credentials.
+Status: the host commands need a live release of v0.10.9 or later and the
+matching host bundle. Before the first rotation, complete every item and approve
+the step list in [key rotation proofs](key-rotation-proofs.md).
 
-A reviewed host procedure must preserve these safeguards:
+A rotation has two short maintenance windows. Existing authenticator codes work
+before and after each window. Read the
+[rules](../design/vietnam-host-operations-keys.md) before you start.
 
-- Start only when no previous slot is configured and no credential or enrollment
-  row is sealed under another key. Never overwrite a key still needed by a row.
-- Make the new key readable before making it active. Keep the old key readable
-  while re-encryption runs under the operation lock at the exact live release.
-- Require zero credential and enrollment rows off the active key. Repeat the
-  check at least ten minutes after switching the active key, so older pending
-  enrollments have expired or been rewritten, before retiring the previous key.
-- Stop on a decrypt failure with the previous key still configured. The account
-  owner can prove a passkey or recovery code and replace or remove TOTP. An
-  operator must not delete or rewrite a credential
-  ([ADR 0003](../adr/0003-public-namespace-and-no-operator-surface.md)).
-- A restore that needs a retired key fails closed for TOTP. Keep required keys
-  available for the recovery window.
+Prepare:
+
+- Install the reviewed bundle, then write the age recipient to
+  `/etc/aboutme/operations.json` (root, mode 0600). Never put the age identity
+  on the host.
+- Set `ABOUTME_INFRA_DIR` to the owner's private `aboutme-infra` directory,
+  outside the checkout.
+- Confirm that no previous slot is configured. The plan refuses if one is, or if
+  any credential or enrollment row uses another key.
+
+```sh
+export DEPLOY_HOST=<host> ABOUTME_INFRA_DIR=<private-directory>
+bash deploy/vn/scripts/operations.sh plan totp-rotate
+bash deploy/vn/scripts/operations.sh apply <id> --confirm 'rotate-totp:<id>:<tag>:<active-slot>:<next-slot>'
+bash deploy/vn/scripts/operations.sh status <id>
+bash deploy/vn/scripts/operations.sh resume <id>
+```
+
+Copy the confirmation from the plan. It expires after 15 minutes. Each command
+prints one JSON object; an exit code of 0 means the command was accepted, not
+that the rotation finished. Read `status` until the phase changes, then run
+`resume`. Repeat until the table's last row:
+
+| `status` shows                   | Do next                                                                                                             |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `prepared`                       | `resume` saves the encrypted recovery copy and asks for the `prepared` proof. After it passes, `resume`.            |
+| `maintenance`                    | Users see 503. `resume` asks for the `maintenance` proof. Run it within five minutes, then `resume`.                |
+| `serving`                        | The new key is active and the old key is readable. `resume` starts re-encryption.                                   |
+| `reencrypting`                   | `resume` runs the next pass. Repeat until both off-active counts are 0.                                             |
+| `waiting`                        | Run the `serving` proof. At least ten minutes after the switch, `resume` takes the second count. Then run `retire`. |
+| `retiring`                       | `retire` saves the second recovery copy and opens the second window. Continue with `resume` and the proofs.         |
+| `retired`                        | Run the `retired` proof, then `resume`.                                                                             |
+| `closed` with outcome `complete` | Finished. Keep the encrypted copies and `/etc/aboutme/secrets/archive` for at least the 30-day backup window.       |
+
+If a command loses its connection, read `status` and run `resume`. Never edit
+the flags, the secrets, or `/srv/data/host-operations`, and never clear the
+fence by hand. If a challenge expired, `verify` issues a new one.
+
+`abort` before the first key change returns to the old key. After the new ring
+serves, `abort` closes the request `suspended` and keeps both keys. It refuses
+between those points; run `resume`.
+
+A decrypt failure stops at `reencrypting` with both keys configured. `abort` to
+suspend, and let the account owner prove a passkey or recovery code and replace
+or remove TOTP. An operator never deletes or rewrites a credential
+([ADR 0003](../adr/0003-public-namespace-and-no-operator-surface.md)). Then
+`resume` the same request. If a new release was deployed while it was suspended,
+bind it first:
+
+```sh
+bash deploy/vn/scripts/operations.sh rebind <id> --confirm 'resume-totp:<id>:<new-tag>:<active-key-id>:<previous-key-id>'
+```
+
+A rotation that cannot start its release uses
+[quiescent repair](production.md#repair-a-rotation-that-cannot-serve). A restore
+that needs a retired key follows
+[key recovery](production.md#restore-rotation-keys).
 
 ## TOTP unavailable
 

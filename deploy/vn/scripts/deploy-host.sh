@@ -23,6 +23,7 @@ source "$lib/image-prune.sh"
 fence_epoch=4002
 fence_epoch_totp=4007
 fence_epoch_signin=6026
+fence_epoch_review=10007
 
 say() { printf 'deploy-host: %s\n' "$*" >&2; }
 die() {
@@ -159,10 +160,33 @@ server_secrets() {
   printf '%s\n' "${lines[@]}"
 }
 
+native_app_check() {
+  jq -e '
+    def switch: . == null or . == "" or . == "true" or . == "false";
+    def build: . == null or . == "" or (test("^[0-9]+$") and (tonumber | . >= 1 and . <= 2147483647));
+    def certs: (. // "") | if . == "" then [] else split(",") | map(ascii_upcase) end;
+    (.NATIVE_APP_ENABLED | switch) and (.NATIVE_APP_DEV_REDIRECT | . == null or . == "" or . == "false")
+    and ((.NATIVE_APP_IOS_APP_ID // "") | . == "" or test("^[A-Z0-9]{10}\\.vn\\.aboutme\\.app$"))
+    and (.NATIVE_APP_ANDROID_CERT_SHA256 | certs | length <= 8 and length == (unique | length)
+      and all(.[]; test("^[0-9A-F]{2}(:[0-9A-F]{2}){31}$")))
+    and (.NATIVE_APP_MIN_BUILD_IOS | build) and (.NATIVE_APP_MIN_BUILD_ANDROID | build)
+    and (.NATIVE_APP_ENABLED != "true" or (.NATIVE_APP_IOS_APP_ID // "") != "" or (.NATIVE_APP_ANDROID_CERT_SHA256 | certs | length > 0))
+  ' <<<"$flags" >/dev/null || die "flags.env holds NATIVE_APP_* settings the server refuses"
+}
+
+flags_values_check() {
+  local name
+  name=$(jq -r 'first(to_entries[] | select((.key | endswith("_ENABLED")) and .key != "PROVIDER_LOGIN_ENABLED"
+    and .value != "" and .value != "true" and .value != "false") | .key) // empty' <<<"$flags")
+  [[ -z $name ]] || die "flags.env $name must be true, false, or empty"
+  native_app_check
+}
+
 flags_check() {
   local minimum
   minimum=$("$fence" read | jq -er .minimum_release) || die "could not read the release fence"
   check_floor() {
+    if [[ -n ${restoring:-} ]] && (($1_candidate < $2)); then return 0; fi
     if [[ $(flag "$1") == true ]] && ((minimum < $2)); then
       die "flags.env turns $1 on while the release fence is below $3; run deploy.sh --activate first"
     fi
@@ -171,10 +195,28 @@ flags_check() {
     fi
   }
   # shellcheck disable=SC2034 # read through the indirect name in check_floor
-  local PASSKEY_ENROLLMENT_ENABLED_candidate=$1 TOTP_ENROLLMENT_ENABLED_candidate=$1 SIGN_IN_TO_VIEW_ENABLED_candidate=$1
+  local PASSKEY_ENROLLMENT_ENABLED_candidate=$1 TOTP_ENROLLMENT_ENABLED_candidate=$1 SIGN_IN_TO_VIEW_ENABLED_candidate=$1 CHANGE_REVIEW_ENABLED_candidate=$1
   check_floor PASSKEY_ENROLLMENT_ENABLED "$fence_epoch" v0.4.2
   check_floor TOTP_ENROLLMENT_ENABLED "$fence_epoch_totp" v0.4.7
   check_floor SIGN_IN_TO_VIEW_ENABLED "$fence_epoch_signin" v0.6.26
+  check_floor CHANGE_REVIEW_ENABLED "$fence_epoch_review" v0.10.7
+  [[ -n ${restoring:-} ]] || flags_values_check
+}
+
+flags_preflight() {
+  flags=$(flags_json)
+  flags_check "$1"
+  secrets_block=$(server_secrets)
+}
+
+write_web_env() {
+  local file=/etc/aboutme/web-flags.env
+  local value=false
+  [[ $(flag CHANGE_REVIEW_ENABLED) != true ]] || value=true
+  printf 'CHANGE_REVIEW_ENABLED=%s\n' "$value" >"$file.tmp"
+  chmod 0644 "$file.tmp"
+  sync "$file.tmp"
+  mv -f "$file.tmp" "$file"
 }
 
 write_release_json() {
@@ -201,6 +243,7 @@ render_all() {
   "$fence" check "$2" deploy-host-render >/dev/null || die "$1 ($2) is below the release fence"
   flags=$(flags_json)
   flags_check "$2"
+  write_web_env
   secrets_block=$(server_secrets)
   install -d -m 0755 "$units"
   install -m 0644 "$templates/aboutme.network" "$units/aboutme.network"
@@ -362,7 +405,7 @@ step_render() {
 }
 
 step_restore_previous() {
-  local p
+  local p restoring=1
   if (($#)); then
     p=$(jq -ce "$release_shape" <<<"$1" 2>/dev/null) || die "saved release is malformed"
     [[ $(release_number "$(jq -r .release_tag <<<"$p")") == "$(jq -r .release_number <<<"$p")" &&
@@ -380,9 +423,8 @@ step_restore_previous() {
 }
 
 step_secrets_check() {
-  local name block missing=0
-  flags=$(flags_json)
-  block=$(server_secrets)
+  local name missing=0
+  flags_preflight "$(release_number "$tag")"
   while read -r name; do
     [[ $name =~ ^[a-z0-9-]+$ ]] || die "malformed secret name in a template"
     if ! podman secret exists "$name"; then
@@ -391,7 +433,7 @@ step_secrets_check() {
     fi
   done < <({
     cat "$templates"/*.container.in
-    printf '%s\n' "$block"
+    printf '%s\n' "$secrets_block"
   } | sed -n 's/^Secret=\([^,]*\),.*/\1/p' | sort -u)
   ((!missing)) || die "create the missing secrets with secrets.sh, then rerun"
   say "every referenced secret exists"
@@ -418,9 +460,23 @@ step_oneshot() {
   say "$1 done"
 }
 
+flags_file_hash() {
+  sha256sum /etc/aboutme/flags.env | cut -d' ' -f1
+}
+
+record_served_flags() {
+  local file=$state/flags.served.sha256
+  printf '%s\n' "$1" >"$file.tmp"
+  chmod 0644 "$file.tmp"
+  sync "$file.tmp"
+  mv -f "$file.tmp" "$file"
+  sync "$state"
+}
+
 step_app_up() {
   checkpoint
-  local installed
+  local installed served
+  served=$(flags_file_hash)
   installed=$(release_read "$release_json")
   cimd_rollback_check "$(jq -r .release_number <<<"$installed")" "$units/aboutme-server.container"
   systemctl restart aboutme-web
@@ -432,6 +488,7 @@ step_app_up() {
   sleep 3
   active aboutme-caddy || die "aboutme-caddy did not stay up"
   (($(caddy_listeners 443) >= 1)) || die "no Caddy listens on 443"
+  record_served_flags "$served"
   say "app up"
 }
 
@@ -600,6 +657,11 @@ case "$step:$#" in
   migrate:0) step_oneshot aboutme-migrate ;;
   migration-state:0) step_migration_state ;;
   app-up:0) step_app_up ;;
+  reload-live:0)
+    # shellcheck source=../host/operation-reload.sh
+    source "$lib/operation-reload.sh"
+    step_reload_live
+    ;;
   maintenance-down:0) step_maintenance_down ;;
   db-bootstrap:0) step_db_bootstrap ;;
   prune-images:0) step_prune_images ;;

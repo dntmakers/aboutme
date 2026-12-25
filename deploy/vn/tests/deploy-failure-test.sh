@@ -181,6 +181,7 @@ if [[ $args == *' /usr/local/lib/aboutme/deploy-host.sh '* ]]; then
   fi
   if [[ $args == *' running-release '* ]]; then printf '1001\n'; fi
   if [[ ${MIGRATION_CASE:-} == migrate-fails && $args == *' migrate '* ]]; then exit 1; fi
+  if [[ ${FAIL_SECRETS_CHECK:-0} == 1 && $args == *' secrets-check'* ]]; then exit 1; fi
   if [[ ${FAIL_RENDER:-0} == 1 && $args == *' render '* ]]; then exit 255; fi
   if [[ ${FAIL_CIMD:-} == render && $args == *' render '* ]] ||
      [[ ${FAIL_CIMD:-} == render && $args == *' restore-previous '* ]] ||
@@ -408,6 +409,19 @@ done
 unset DOCUMENT_CASE
 grep -q 'document versions unchanged' "$work/migration-unchanged.out"
 [[ $(grep -c 'document versions ' "$work/migration-unchanged.out") == 1 ]]
+
+: >"$work/host.log"
+: >"$work/ssh.log"
+if FAIL_SECRETS_CHECK=1 "$repo_root/deploy/vn/scripts/deploy.sh" v0.1.1 >"$work/refused-settings.out" 2>&1; then
+  echo "deploy passed refused settings" >&2
+  exit 1
+fi
+if ! grep -q ' secrets-check' "$work/host.log" ||
+   grep -qE ' (backup|timers-stop|maintenance-up|app-down|render|restore-previous)' "$work/host.log"; then
+  echo "refused settings stopped or changed something" >&2
+  exit 1
+fi
+grep -q '/fence.sh release ' "$work/ssh.log" || { echo "refused settings kept the operation lock" >&2; exit 1; }
 
 export SSH_PORT=23000 EXPECTED_SSH_PORT=23000
 : >"$work/host.log"

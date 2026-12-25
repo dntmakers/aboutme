@@ -18,6 +18,10 @@ email. A minor or doubtful report does not justify it. The self-delete path
 removes the account, resumes, sessions, grants, and showcase entries together,
 enqueues physical media deletion, and reserves its slugs for 180 days.
 
+Also use it for a disposable proof account whose temporary second factor cannot
+be removed, identified by its `ABOUTME_TEST_IDENTITY=disposable-proof-account`
+marker and the proof's failure evidence.
+
 ## Run it
 
 Use a clean, current reviewed `main` checkout. Set `DEPLOY_HOST`; `SSH_PORT`
@@ -114,16 +118,57 @@ slug list. Do not invent a version or recover deleted content from backups.
 Responses admitted before commit may finish; live streams close on deletion
 notification under [ADR 0010](../adr/0010-public-artifact-revocation.md).
 
+## Delete a review's writer
+
+Use this only for a serious breach in a review that its owner reported, or a
+legal order that covers the writer's account.
+[Shared review](../design/shared-review.md#reports-and-removal) defines the
+breach. The report's subject is `Report feedback: <review-id>`. Judge only the
+stored text, never text pasted in the email. No command deletes one review.
+
+The live release must include shared review; on an older one the plan closes
+with `outcome:"refused"`. Run from a terminal: `show-review` refuses when
+standard error is redirected or piped. Do not record or paste the text it
+prints.
+
+```sh
+export DEPLOY_HOST=<host>
+bash deploy/vn/scripts/operations.sh account-delete show-review <review-id>
+```
+
+It prints on standard error the `review` line (ID, save time and typed name) and
+one `comment` line per comment, each name and comment as a JSON string. Standard
+output holds the plan JSON with the writer's `userId`, every slug in
+`shownSlugs` (possibly none) and the confirmation. Exit 4 means the review no
+longer exists, so nothing can be proved and nothing is deleted.
+
+Every printed row starts with a vertical bar; treat all of it as stored text.
+Use a terminal at least 74 columns wide. The plan JSON appears only after the
+wrapper has recorded that the text was printed. If the command fails instead,
+run `show-review` again: the unrecorded plan cannot be applied.
+
+```sh
+id='<requestId>'
+bash deploy/vn/scripts/operations.sh apply "$id" \
+  --confirm 'delete-account:<requestId>:<user-id>:review:<review-id>'
+```
+
+This deletes the writer's account, every review it wrote and every resume it
+owns. Then follow [steps](#steps) 4 to 6. A mismatch closes the request without
+deletion. If the plan expired or the review text did not appear, run
+`show-review` again. Reply to the owner within 2 working days.
+
 ## Audit and failures
 
 The root-only audit lives under `/srv/data/host-operations/`, directories 0700
 and files 0600. For 180 days it retains action, outcome, UUID, reported, shown,
-and returned slugs, and event UTC time. Tie a report to that record by reported
-slug and time. Store no report body, email, name, or headline. The daily
-retention unit erases expired personal evidence even from unresolved requests;
-status does not extend retention. Attempt metadata expires after 30 days once
-quiescent. Root can alter the record, and host loss can lose it. Server journald
-and CI are not the audit store.
+and returned slugs, the review ID of a deletion by review, and event UTC time.
+Tie a report to that record by reported slug or review ID, and time. Store no
+report body, email, name, or headline. The daily retention unit erases expired
+personal evidence even from unresolved requests; status does not extend
+retention. Attempt metadata expires after 30 days once quiescent. Root can alter
+the record, and host loss can lose it. Server journald and CI are not the audit
+store.
 
 After lost SSH, use status for the saved request ID. If show lost its reply
 before returning an ID, inspect root-only request directory names and closed

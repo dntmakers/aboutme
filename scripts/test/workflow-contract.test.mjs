@@ -819,6 +819,10 @@ docker() {
             probe=status code=1 output='account-delete status failed' ;;
           'media-deletion-status extra')
             probe=queue code=2 output='usage: server media-deletion-status' ;;
+          'totp-key-status extra')
+            probe=key-usage code=2 output='usage: server totp-key-status' ;;
+          'totp-key-status')
+            probe=key-status code=1 output='totp-key-status failed' ;;
           'totp-key-reencrypt extra')
             probe=reencrypt code=1 output='usage: server totp-key-reencrypt' ;;
           *) return 125 ;;
@@ -845,7 +849,7 @@ docker() {
     for (const name of ["caddy", "server", "web"]) {
       const stages = name === "web"
         ? ["none", "build", "smoke", "web-get", "web-render-status", "web-render-body", "licences", "scan"]
-        : ["none", "build", "smoke", "licences", "scan", "probe-usage", "probe-status", "probe-queue", "probe-reencrypt", "probe-output", "probe-timeout", "contents"];
+        : ["none", "build", "smoke", "licences", "scan", "probe-usage", "probe-status", "probe-queue", "probe-key-usage", "probe-key-status", "probe-reencrypt", "probe-output", "probe-timeout", "contents"];
       for (const arch of ["arm64", "amd64"]) {
         for (const stage of stages) {
           rmSync(trace, { force: true });
@@ -883,7 +887,7 @@ docker() {
             assert.ok(commands.includes("report"), "report must run");
             assert.ok(commands.indexOf("scan-image") < commands.indexOf("push"));
             assert.deepEqual(commands.filter((command) => command.startsWith("probe ")),
-              name === "server" ? ["probe usage", "probe status", "probe queue", "probe reencrypt"] : [],
+              name === "server" ? ["probe usage", "probe status", "probe queue", "probe key-usage", "probe key-status", "probe reencrypt"] : [],
               `${name}/${arch}/${stage}: server-only dispatch probes`);
             assert.equal(commands.includes("contents"), name === "server", `${name}/${arch}/${stage}: server-only contents check`);
           }

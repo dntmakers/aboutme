@@ -24,10 +24,10 @@ Android needs two digests, both shown in Play Console for Play App Signing: the
 app signing certificate, which signs what the store delivers, and the upload
 certificate, which signs a build installed directly.
 
-The server refuses to start when a value is malformed, when the feature is on
-with neither platform set, or when the development redirect is on for the
-production origin. The deploy then fails its readiness check; follow
-[Failed deploy](deploy.md#failed-deploy).
+The deploy checks `flags.env` before any downtime. It stops when a value is
+malformed, the feature is on with neither platform set, or the development
+redirect is on. The server refuses the same values at start, except that it
+accepts the development redirect on a loopback origin.
 
 ## Turn on
 

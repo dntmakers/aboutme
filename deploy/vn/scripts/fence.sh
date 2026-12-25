@@ -136,14 +136,26 @@ cmd_lock_for() {
   printf '%s\n' "$id"
 }
 
+cmd_rebind_for() {
+  local kind=$1 old=$2 new=$3 id=$4 candidate current
+  case $kind in totp_reencrypt | view_pass_rotate) ;; *) die "unsupported bound operation" ;; esac
+  candidate=$(candidate_of "$new")
+  owned_or_die "$id"
+  [[ -f /srv/data/host-operations/key-change.json && ! -L /srv/data/host-operations/key-change.json ]] || die "a rebind needs the key-change marker"
+  current=$(jq -r .operation_tag <<<"$doc")
+  [[ $(jq -r .operation_kind <<<"$doc") == "$kind" && ( $current == "$old" || $current == "$new" ) ]] || die "another binding owns the fence"
+  ((candidate >= minimum)) || die "release is below the floor"
+  jq --arg tag "$new" --arg ts "$(now)" '.operation_tag=$tag | .operation_checked_at=$ts' <<<"$doc" | store
+}
+
 operation_release_guard() {
   [[ ! -e /srv/data/host-operations/key-change.json && ! -L /srv/data/host-operations/key-change.json ]] || die "a key-change marker remains"
-  if [[ $(jq -r '.operation_kind // empty' <<<"$doc") == account_delete ]]; then
+  if jq -e '.operation_kind=="account_delete" or ((.operation_kind=="totp_reencrypt" or .operation_kind=="view_pass_rotate") and has("operation_tag"))' <<<"$doc" >/dev/null; then
     local safety=${FENCE_SAFETY_LIB:-/usr/local/lib/aboutme/deploy-safety.sh}
     [[ -r $safety && ! -L $safety ]] || die "operation safety helper is missing"
     # shellcheck disable=SC1090
     source "$safety"
-    aboutme_assert_operation_release "$owner" || die "the account operation remains unresolved or active"
+    aboutme_assert_operation_release "$owner" || die "the host operation remains unresolved or active"
   fi
 }
 
@@ -265,7 +277,14 @@ cmd_check() {
   [[ $release =~ ^[0-9]+$ ]] || die "release '$release' is not a number"
   load
   mountpoint -q /srv/data || die "the data mount is missing"
-  [[ ! -e /srv/data/host-operations/key-change.json && ! -L /srv/data/host-operations/key-change.json ]] || die "a key-change marker blocks starts"
+  if [[ -e /srv/data/host-operations/key-change.json || -L /srv/data/host-operations/key-change.json ]]; then
+    case $unit in
+      aboutme-maintenance | postgresql@18-main | postgresql@18-main.service) ;;
+      aboutme-crowdsec-retention-startup.service | aboutme-crowdsec-retention.service) ;;
+      crowdsec.service | crowdsec-firewall-bouncer.service) ;;
+      *) die "a key-change marker blocks starts" ;;
+    esac
+  fi
   if ((release < minimum)); then
     echo "aboutme-fence-refused unit=$unit release=$release minimum=$minimum"
     exit 1
@@ -413,6 +432,7 @@ case "$#:${1-}" in
   1:read) with_lock -s cmd_read ;;
   3:lock) with_bundle_lock cmd_lock "$2" "$3" ;;
   4:lock-for) with_lock -x cmd_lock_for "$2" "$3" "$4" ;;
+  5:rebind-for) with_lock -x cmd_rebind_for "$2" "$3" "$4" "$5" ;;
   3:checkpoint) with_lock -x cmd_checkpoint "$2" "$3" ;;
   4:mutation-start) with_lock -x cmd_mutation_start "$2" "$3" "$4" ;;
   3:mutation-clear) with_lock -x cmd_mutation_clear "$2" "$3" ;;
@@ -426,7 +446,7 @@ case "$#:${1-}" in
   4:recover-cutover) with_lock -x cmd_recover_cutover "$2" "$3" "$4" ;;
   4:recover-cutover-media) with_lock -x cmd_recover_cutover_media "$2" "$3" "$4" ;;
   *)
-    say "usage: fence.sh init | read | lock <kind> <tag> | checkpoint <id> <tag> | mutation-start <id> <tag> <kind> | mutation-clear <id> <kind> | raise <id> <tag> | release <id> | check <release> <unit> | clear <reason> | recover-cutover <id> <kind> <reason> | recover-cutover-media <id> media-writer-stopped-and-result-inspected <reason>"
+    say "usage: fence.sh init | read | lock <kind> <tag> | rebind-for <kind> <old-tag> <new-tag> <id> | checkpoint <id> <tag> | mutation-start <id> <tag> <kind> | mutation-clear <id> <kind> | raise <id> <tag> | release <id> | check <release> <unit> | clear <reason> | recover-cutover <id> <kind> <reason> | recover-cutover-media <id> media-writer-stopped-and-result-inspected <reason>"
     exit 2
     ;;
 esac

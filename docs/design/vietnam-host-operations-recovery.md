@@ -122,3 +122,41 @@ serving, not adoption of the archived floor. Start a fresh ten-minute wait when
 the restored ring becomes active; reboot restarts it. Prove normal
 re-encryption, both zero snapshots and TOTP sign-in before retiring the previous
 key. Require readiness and external serving proofs; retain both keys on failure.
+
+## Decided repair and restore rules
+
+- `operation-repair.sh apply <id> <bundle-directory>` accepts only the
+  `quiescing`, `quiesced`, `switching`, and `starting` steps. Earlier and later
+  steps serve and use ordinary resume, abort, or `rebind`.
+- The bundle is a flat, root-owned 0700 directory. Stdin carries exactly
+  `{files, reason, release}`: the reviewed file names with their SHA-256
+  digests, a reason of at most 200 characters, and a new release record or null.
+  All eight operation helpers are required, so installed helpers never mix
+  versions. Fence, deploy, workload-lock and job scripts and the operation unit
+  are optional.
+- `apply` is the only entry. The step that runs under the workload lock is not a
+  command, and it checks the plan, bundle hashes, saved step, and fence owner
+  again. The new release number must be at least the saved one, because an older
+  image can lack support for the state the rotation already wrote.
+- The helper checks floors and the plan before it creates a marker or changes a
+  file. It then saves the intent, installs the files, checks their hashes, and
+  binds the image.
+- `fence.sh rebind-for <kind> <old-tag> <new-tag> <id>` changes only the bound
+  tag of the same owner while the marker exists. It accepts the old or the new
+  tag, so an interrupted binding can finish. It never lowers the floor.
+- Repair returns the request to `quiesced` and requires a new maintenance proof.
+  It counts as an active write, so abort cannot discard the staged key.
+- The installed release record stays until `reload-live` replaces it. It is the
+  intent's old record.
+- `operation-repair.sh verify <id>` records `verified` only after the installed
+  hashes, live digests, ring, and the serving or retirement proof match. A
+  view-pass rotation must close first.
+- Pull a new image with the normal deploy command before repair. Repair has no
+  network step.
+- `operation-archive.sh unpack <empty-directory>` accepts an archive only when
+  repacking its validated contents gives the same bytes. This rejects trailing
+  data, links, odd headers and reordered entries with one rule. It writes TOTP
+  keys and the manifest, never a view key.
+- `operation-archive.sh ring <directory>` reads the distinct key IDs of all
+  restored rows from stdin and prints the slots to install. It refuses an ID
+  outside the manifest's union.
