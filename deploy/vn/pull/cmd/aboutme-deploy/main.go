@@ -22,6 +22,11 @@ type command struct {
 func commands() []command {
 	return []command{
 		{"version", runVersion},
+		{"enroll", onHost(runEnroll)},
+		{"unenroll", onHost(runUnenroll)},
+		{"hold", onHost(runHold)},
+		{"refresh-status", onHost(runRefreshStatus)},
+		{"admin", onHost(runAdmin)},
 	}
 }
 
