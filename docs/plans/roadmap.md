@@ -73,7 +73,6 @@ Before code for the rest: an amendment to ADR 0003 for project routes; a design 
 These run beside the features, ship as their own patch releases, and add nothing a user sees.
 
 - Carry [third-party licences](../design/third-party-licences.md) in every release image.
-- Small removals: the [approval probe](../design/production-pull-deploy/README.md#release-order-and-owner-decisions).
 
 ## v0.10: changes you approve
 

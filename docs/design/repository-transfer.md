@@ -122,9 +122,8 @@ signers and require verifiable provenance.
    - Where they are: the AGPL source link, navigation, landing and JSON-LD,
      `llms.txt`, the verify page, Telegram runbook links, the issue template,
      README, SECURITY, `instructions/verification.md`, the runbooks
-     (`deploy.md`, `approval-probe.md`), the deployment transparency and
-     production pull deployment designs, and the verify page's command owner
-     when no document is available.
+     (`deploy.md`), the deployment transparency and production pull deployment
+     designs, and the verify page's command owner when no document is available.
    - `CLAUDE.md`'s commands and notification filter change on transfer day.
 
 ## Changes by component
@@ -132,14 +131,13 @@ signers and require verifiable provenance.
 | Component                                                                                        | Change                                                                                                                                                                                                                      |
 | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `release-images.yml`, `release-check.yml`                                                        | Decision 6; the release-notes verify command from `github.repository`                                                                                                                                                       |
-| `approval-probe.yml`, `vmonitor-renew.yml`                                                       | Guards on `github.repository_id`                                                                                                                                                                                            |
+| `vmonitor-renew.yml`                                                                             | Guards on `github.repository_id`                                                                                                                                                                                            |
 | `deploy.sh`, `operations.sh`, `provenance.sh`                                                    | Owner from the tagged commit; `provenance.sh` adds the repository ID and owner-consistency checks to `gh attestation verify`'s JSON                                                                                         |
 | `deploy-host.sh`, `operation-state.sh`, `operation-run.sh`, `crowdsec-privacy-notice*.sh`        | Decision 3, with a test of a rollback record: `dannyota` app images and a `dntmakers` maintenance image                                                                                                                     |
 | `deployment-document.sh`, observer `verify`, `document`, `platform`, `leakscan`, `fetch`, schema | Decision 4; the leak scan allows both owners' prefixes; the registry fallback reads both namespaces                                                                                                                         |
 | Web `deploymentDocument.ts`, `verifyView.ts`, `VerifyChain.vue`                                  | Decode decision 4; the copy-paste verify command takes each image's owner for `oci://`, `--repo` and `--signer-workflow`, and adds `--bundle-from-oci` for `dannyota`                                                       |
 | `release-eligibility.sh`, `security-scan.sh`, `mcp-owner-workflow.sh`                            | Repository from `scripts/lib/repository.sh`, or as decision 5 says                                                                                                                                                          |
 | `deployment-document-check.sh`                                                                   | Each image's owner for `oci://`, `--repo` and `--signer-workflow`, `--bundle-from-oci` for `dannyota`, and the repository ID from `gh`'s JSON                                                                               |
-| `approval-probe.sh`                                                                              | Requests `https://api.github.com/repositories/1318874703/actions/runs/<id>` and drops the `full_name` pin; the repository ID is already pinned                                                                              |
 | Tests                                                                                            | Every verifier accepts both owners under the repository ID, and rejects another ID and a signer owner that differs from the namespace. Host records reject mixed app owners; the observer reports them with `release: null` |
 
 Unchanged:
@@ -167,12 +165,10 @@ Unchanged:
       - Packages allows members to create public packages.
    2. Transfer the repository. Switch `CLAUDE.md`'s commands the same day.
    3. Check what survived:
-      - the 5 rulesets, the 3 environments with their secrets, variable and
-        `approval-probe` reviewer;
+      - the 5 rulesets and the environments with their secrets, variable and
+        reviewers;
       - the repository's Actions settings: the allowed-actions list, SHA pinning
         and the read-only default token;
-      - the repository, workflow and environment IDs pinned in
-        `scripts/approval-probe.json`;
       - private vulnerability reporting, vulnerability alerts, Dependabot,
         CodeQL and app installations;
       - the last release's attestations, listed under both names.

@@ -37,91 +37,34 @@ const pinnedUse = (uses, action, label) => {
 };
 
 const repositoryId = "1318874703";
-const repositoryGuard = `github.repository_id == ${repositoryId} && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'`;
 const renewalGuard = `github.repository_id == ${repositoryId} && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule')`;
 
 function guardAdmits(condition, github) {
-  assert.ok([repositoryGuard, renewalGuard].includes(condition));
+  assert.equal(condition, renewalGuard);
   assert.match(condition, /^[\w.' =&/()|-]+$/, "guard uses only comparisons");
   return Function("github", `return ${condition}`)(github);
 }
 
-function checkApprovalProbe(workflow) {
-  const condition = repositoryGuard;
-  const job = (name, stepName, text) => ({
-    name, if: condition, "runs-on": "ubuntu-24.04", "timeout-minutes": 2,
-    permissions: {}, steps: [{ name: stepName, run: `echo '${text}'` }],
-  });
-  assert.deepEqual(workflow, {
-    name: "Approval probe", on: { workflow_dispatch: null }, permissions: {},
-    concurrency: { group: "approval-probe", "cancel-in-progress": false },
-    jobs: {
-      "prepare-request": job("Prepare request", "Prepare harmless request", "Harmless approval probe request prepared."),
-      "record-approval": {
-        ...job("Record approval", "Record harmless approval", "Harmless approval probe approved."),
-        needs: ["prepare-request"], environment: "approval-probe",
-      },
-    },
-  }, "approval probe must retain the harmless main-only gated contract");
-}
-
-test("approval probe has only fixed echoes and a main-only environment gate", () => {
-  checkApprovalProbe(readWorkflow("approval-probe"));
-});
-
-test("run guards admit the repository under both names and nothing else", () => {
-  const guards = [
-    ...Object.values(readWorkflow("approval-probe").jobs).map((job) => [job.if, repositoryGuard, false]),
-    [readWorkflow("vmonitor-renew").jobs.renew.if, renewalGuard, true],
-  ];
+test("the renewal guard admits the repository under both names and nothing else", () => {
+  const condition = readWorkflow("vmonitor-renew").jobs.renew.if;
   const dispatch = { ref: "refs/heads/main", event_name: "workflow_dispatch" };
-  for (const [condition, expected, scheduled] of guards) {
-    assert.equal(condition, expected);
-    for (const repository of ["dannyota/aboutme", "dntmakers/aboutme"]) {
-      assert.equal(guardAdmits(condition, { ...dispatch, repository, repository_id: repositoryId }), true, repository);
-      assert.equal(guardAdmits(condition, { ...dispatch, repository, repository_id: repositoryId, event_name: "schedule" }), scheduled, repository);
-    }
-    for (const github of [
-      { ...dispatch, repository: "fork/aboutme", repository_id: "999", event_name: "schedule" },
-      { ...dispatch, repository: "dannyota/aboutme", repository_id: repositoryId, ref: "refs/heads/topic", event_name: "schedule" },
-      { ...dispatch, repository: "dannyota/aboutme", repository_id: "1" },
-      { ...dispatch, repository: "fork/aboutme", repository_id: "999" },
-      { ...dispatch, repository: "dntmakers/aboutme", repository_id: `${repositoryId}0` },
-      { ...dispatch, repository: "dannyota/aboutme", repository_id: repositoryId, ref: "refs/heads/topic" },
-      { ...dispatch, repository: "dannyota/aboutme", repository_id: repositoryId, event_name: "push" },
-    ]) {
-      assert.equal(guardAdmits(condition, github), false, JSON.stringify(github));
+  for (const repository of ["dannyota/aboutme", "dntmakers/aboutme"]) {
+    for (const event_name of ["workflow_dispatch", "schedule"]) {
+      assert.equal(guardAdmits(condition, { ...dispatch, repository, repository_id: repositoryId, event_name }), true, repository);
     }
   }
-  for (const name of ["approval-probe", "vmonitor-renew"]) {
-    assert.doesNotMatch(read(`.github/workflows/${name}.yml`), /dannyota|dntmakers|github\.repository ==/, `${name}: no repository name pin`);
-  }
-});
-
-test("approval probe rejects trigger, authority, gate, and execution drift", () => {
-  for (const mutate of [
-    (workflow) => { workflow.on.push = null; },
-    (workflow) => { workflow.permissions = { contents: "read" }; },
-    (workflow) => { workflow.env = { TOKEN: "${{ secrets.GITHUB_TOKEN }}" }; },
-    (workflow) => { workflow.concurrency["cancel-in-progress"] = true; },
-    (workflow) => { workflow.jobs["prepare-request"].environment = "approval-probe"; },
-    (workflow) => { workflow.jobs["record-approval"].if = workflow.jobs["record-approval"].if.replace(`github.repository_id == ${repositoryId}`, "github.repository == 'dannyota/aboutme'"); },
-    (workflow) => { delete workflow.jobs["record-approval"].environment; },
-    (workflow) => { workflow.jobs["record-approval"].environment = "production"; },
-    (workflow) => { delete workflow.jobs["record-approval"].needs; },
-    ...["prepare-request", "record-approval"].flatMap((name) => [
-      (workflow) => { delete workflow.jobs[name].if; },
-      (workflow) => { workflow.jobs[name].permissions = { contents: "write" }; },
-      (workflow) => { workflow.jobs[name]["timeout-minutes"] = 30; },
-      (workflow) => { workflow.jobs[name].steps[0].run = "echo '${{ github.actor }}'"; },
-      (workflow) => { workflow.jobs[name].steps.push({ uses: "actions/checkout@main" }); },
-      (workflow) => { workflow.jobs[name].steps[0].env = { TOKEN: "${{ github.token }}" }; },
-    ]),
+  for (const github of [
+    { ...dispatch, repository: "fork/aboutme", repository_id: "999", event_name: "schedule" },
+    { ...dispatch, repository: "dannyota/aboutme", repository_id: repositoryId, ref: "refs/heads/topic", event_name: "schedule" },
+    { ...dispatch, repository: "dannyota/aboutme", repository_id: "1" },
+    { ...dispatch, repository: "fork/aboutme", repository_id: "999" },
+    { ...dispatch, repository: "dntmakers/aboutme", repository_id: `${repositoryId}0` },
+    { ...dispatch, repository: "dannyota/aboutme", repository_id: repositoryId, ref: "refs/heads/topic" },
+    { ...dispatch, repository: "dannyota/aboutme", repository_id: repositoryId, event_name: "push" },
   ]) {
-    const workflow = readWorkflow("approval-probe");
-    mutate(workflow);
-    assert.throws(() => checkApprovalProbe(workflow), /harmless main-only gated contract/);
+    assert.equal(guardAdmits(condition, github), false, JSON.stringify(github));
   }
+  assert.doesNotMatch(read(".github/workflows/vmonitor-renew.yml"), /dannyota|dntmakers|github\.repository ==/, "vmonitor-renew: no repository name pin");
 });
 
 const proseJobs = ["macos-tooling", "vn-infra", "server", "server-integration", "server-resumeapi", "web", "web-e2e", "dev-https-proofs", "server-runtime-smoke"];
@@ -2417,7 +2360,7 @@ test("renewal workflow keeps its trusted dispatch and credential boundary", () =
     (w) => { w.on.push = null; },
     (w) => { w.jobs.renew.steps[4].env.ACTION = "${{ inputs.action }}"; },
     (w) => { w.jobs.renew.steps[4].env.ACTION = "renew"; },
-    (w) => { w.jobs.renew.if = repositoryGuard; },
+    (w) => { w.jobs.renew.if = w.jobs.renew.if.replace(" || github.event_name == 'schedule'", ""); },
     (w) => { w.on.workflow_dispatch.inputs.action.options.push("other"); },
     (w) => { w.jobs.renew.if = "always()"; },
     (w) => { w.jobs.renew.if = w.jobs.renew.if.replace(`github.repository_id == ${repositoryId}`, "github.repository == 'dannyota/aboutme'"); },
