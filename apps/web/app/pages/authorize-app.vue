@@ -44,6 +44,13 @@ const request = ref<NativeAuthorizeRequest | null>(null);
 const view = ref<NativeAuthorizationView | null>(null);
 const pending = ref(false);
 const signOutFailed = ref(false);
+const accountChanged = ref(false);
+const shown = ref<{
+  readonly userId: string;
+  readonly name: string | null;
+  readonly email: string;
+  readonly csrfToken: string;
+} | null>(null);
 const errorSummary = ref<InstanceType<typeof StatusBanner> | null>(null);
 
 const errorText = computed(() => {
@@ -76,11 +83,20 @@ async function fail(failure: unknown): Promise<void> {
     await navigateTo(loginPath());
     return;
   }
-  await showError(kind === 'invalid-request' ? 'invalid' : kind);
+  if (kind === 'invalid-request') await showError('invalid');
+  else if (kind === 'csrf-rejected') await showError('unavailable');
+  else await showError(kind);
+}
+
+async function startOver(): Promise<void> {
+  await load();
+  accountChanged.value = true;
 }
 
 async function load(): Promise<void> {
   state.value = 'loading';
+  accountChanged.value = false;
+  shown.value = null;
   request.value = parseNativeAuthorizeQuery(
     route.query,
     window.location.origin,
@@ -96,10 +112,18 @@ async function load(): Promise<void> {
       return;
     }
     await auth.refresh();
-    if (auth.authState.value !== 'authenticated') {
+    const user = auth.user.value;
+    const csrfToken = auth.csrfToken.value;
+    if (user === null || csrfToken === null) {
       await showError('unavailable');
       return;
     }
+    shown.value = {
+      userId: user.id,
+      name: user.name,
+      email: user.email,
+      csrfToken,
+    };
     view.value = result;
     state.value = 'ready';
   } catch (failure) {
@@ -108,22 +132,34 @@ async function load(): Promise<void> {
 }
 
 async function decide(decision: NativeDecision): Promise<void> {
-  if (pending.value || request.value === null) return;
+  const account = shown.value;
+  if (pending.value || request.value === null || account === null) return;
   pending.value = true;
   signOutFailed.value = false;
-  const shownUserId = auth.user.value?.id;
+  accountChanged.value = false;
   try {
     await auth.refresh();
-    if (auth.user.value?.id !== shownUserId) {
+    if (auth.user.value?.id !== account.userId) {
       pending.value = false;
-      await load();
+      await startOver();
       return;
     }
-    const result = await authorization.decide(request.value, decision);
+    const result = await authorization.decide(
+      request.value,
+      decision,
+      account.csrfToken,
+    );
     state.value = 'returning';
     await navigateTo(result.redirectTo, { external: true });
   } catch (failure) {
     pending.value = false;
+    if (
+      failure instanceof NativeAuthorizationFailure
+      && failure.kind === 'csrf-rejected'
+    ) {
+      await startOver();
+      return;
+    }
     await fail(failure);
   }
 }
@@ -196,12 +232,19 @@ onMounted(() => {
       {{ copy.retry }}
     </Button>
     <form
-      v-if="state === 'ready' && view && auth.user.value"
+      v-if="state === 'ready' && view && shown"
       class="mt-4 grid gap-6"
       data-testid="authorize-app-form"
       novalidate
       @submit.prevent="decide('approve')"
     >
+      <StatusBanner
+        v-if="accountChanged"
+        kind="info"
+        testid="authorize-app-changed"
+      >
+        {{ copy.changed }}
+      </StatusBanner>
       <p class="text-base text-muted-foreground">
         {{ copy.lead[view.purpose] }}
       </p>
@@ -213,10 +256,10 @@ onMounted(() => {
           {{ copy.account }}
         </dt>
         <dd class="mt-1 font-medium">
-          <bdi>{{ auth.user.value.name }}</bdi>
+          <bdi>{{ shown.name }}</bdi>
         </dd>
         <dd class="text-sm text-muted-foreground">
-          {{ auth.user.value.email }}
+          {{ shown.email }}
         </dd>
       </dl>
       <StatusBanner
@@ -229,14 +272,14 @@ onMounted(() => {
       <div class="flex flex-wrap gap-2">
         <Button
           data-decision="approve"
-          :disabled="pending || !auth.csrfToken.value"
+          :disabled="pending"
           type="submit"
         >
           {{ pending ? copy.working : copy.approve }}
         </Button>
         <Button
           data-testid="authorize-app-other-account"
-          :disabled="pending || !auth.csrfToken.value"
+          :disabled="pending"
           type="button"
           variant="outline"
           @click="useAnotherAccount"
@@ -245,7 +288,7 @@ onMounted(() => {
         </Button>
         <Button
           data-decision="deny"
-          :disabled="pending || !auth.csrfToken.value"
+          :disabled="pending"
           type="button"
           variant="ghost"
           @click="decide('deny')"

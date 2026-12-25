@@ -3,7 +3,6 @@ import type {
   NativePlatform,
   NativePurpose,
 } from '../utils/nativeApp';
-import { useAuth } from './useAuth';
 
 export interface NativeAuthorizationView {
   readonly platform: NativePlatform;
@@ -15,7 +14,7 @@ export type NativeDecision = 'approve' | 'deny';
 
 export type NativeAuthorizationError
   = 'session-required' | 'reauth-required' | 'invalid-request'
-    | 'off' | 'rate-limited' | 'unavailable';
+    | 'csrf-rejected' | 'off' | 'rate-limited' | 'unavailable';
 
 export class NativeAuthorizationFailure extends Error {
   readonly kind: NativeAuthorizationError;
@@ -40,6 +39,8 @@ function mapError(error: unknown): NativeAuthorizationFailure {
   if (status === 401 && code === 'session_required') kind = 'session-required';
   else if (status === 403 && code === 'reauth_required') {
     kind = 'reauth-required';
+  } else if (status === 403 && code === 'csrf_rejected') {
+    kind = 'csrf-rejected';
   } else if (status === 400 && code === 'native_request_invalid') {
     kind = 'invalid-request';
   } else if (status === 404 && code === 'not_found') kind = 'off';
@@ -59,12 +60,11 @@ export interface UseNativeAuthorization {
   decide(
     request: NativeAuthorizeRequest,
     decision: NativeDecision,
+    csrfToken: string,
   ): Promise<{ readonly redirectTo: string }>;
 }
 
 export function useNativeAuthorization(): UseNativeAuthorization {
-  const auth = useAuth();
-
   async function get(
     request: NativeAuthorizeRequest,
   ): Promise<NativeAuthorizationView> {
@@ -97,11 +97,18 @@ export function useNativeAuthorization(): UseNativeAuthorization {
   async function decide(
     request: NativeAuthorizeRequest,
     decision: NativeDecision,
+    csrfToken: string,
   ): Promise<{ readonly redirectTo: string }> {
     let response: unknown;
     try {
-      response = await auth.mutate<unknown>(ENDPOINT, {
+      response = await $fetch<unknown>(ENDPOINT, {
         method: 'POST',
+        credentials: 'include',
+        retry: 0,
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': csrfToken,
+        },
         body: {
           clientId: request.client_id,
           redirectUri: request.redirect_uri,

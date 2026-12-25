@@ -157,7 +157,9 @@ describe('/authorize/app', () => {
     await flushPromises();
 
     expect(mocks.decide).toHaveBeenCalledWith(
-      expect.objectContaining({ platform: 'android' }), 'approve',
+      expect.objectContaining({ platform: 'android' }),
+      'approve',
+      'test-csrf-token',
     );
     expect(vi.mocked(navigateTo)).toHaveBeenCalledWith(
       `${origin}/oauth/native/callback?code=x`, { external: true },
@@ -181,7 +183,9 @@ describe('/authorize/app', () => {
     await wrapper.get('[data-decision="deny"]').trigger('click');
     await flushPromises();
 
-    expect(mocks.decide).toHaveBeenCalledWith(expect.anything(), 'deny');
+    expect(mocks.decide).toHaveBeenCalledWith(
+      expect.anything(), 'deny', 'test-csrf-token',
+    );
   });
 
   it('shows an error and never redirects for a bad query', async () => {

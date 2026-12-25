@@ -17,6 +17,7 @@ type NativeAuthorizeCopy = {
   readonly rateLimited: string;
   readonly unavailable: string;
   readonly signOutFailed: string;
+  readonly changed: string;
 };
 
 export const nativeAuthorizeCopy: WorkspaceCopy<NativeAuthorizeCopy> = {
@@ -40,6 +41,8 @@ export const nativeAuthorizeCopy: WorkspaceCopy<NativeAuthorizeCopy> = {
     rateLimited: 'Bạn thử quá nhiều lần. Hãy thử lại sau.',
     unavailable: 'Không thể tiếp tục đăng nhập. Hãy thử lại.',
     signOutFailed: 'Không thể đăng xuất tài khoản này. Hãy thử lại.',
+    changed: 'Phiên đăng nhập đã thay đổi. '
+      + 'Hãy kiểm tra tài khoản rồi chọn lại.',
   },
   en: {
     title: 'Continue to the aboutme app',
@@ -61,5 +64,6 @@ export const nativeAuthorizeCopy: WorkspaceCopy<NativeAuthorizeCopy> = {
     rateLimited: 'Too many attempts. Try again later.',
     unavailable: 'Unable to continue signing in. Please try again.',
     signOutFailed: 'Could not sign this account out. Try again.',
+    changed: 'Your sign-in changed. Check the account, then choose again.',
   },
 };

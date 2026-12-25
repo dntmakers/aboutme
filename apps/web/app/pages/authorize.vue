@@ -30,6 +30,13 @@ const state = ref<PageState>('loading');
 const view = ref<OAuthConsentView | null>(null);
 const errorSummary = ref<HTMLElement | null>(null);
 const pending = ref(false);
+const auth = useAuth();
+const shown = ref<{
+  readonly userId: string;
+  readonly email: string;
+  readonly csrfToken: string;
+} | null>(null);
+const accountChanged = ref(false);
 
 function queryString(value: unknown): string | null {
   return typeof value === 'string' && value !== '' ? value : null;
@@ -126,8 +133,22 @@ async function load(): Promise<void> {
     await focusError();
     return;
   }
+  state.value = 'loading';
+  accountChanged.value = false;
+  shown.value = null;
+  view.value = null;
   try {
-    view.value = await consent.get(authorizeQuery);
+    const consentView = await consent.get(authorizeQuery);
+    await auth.refresh();
+    const user = auth.user.value;
+    const csrfToken = auth.csrfToken.value;
+    if (user === null || csrfToken === null) {
+      state.value = 'unavailable';
+      await focusError();
+      return;
+    }
+    shown.value = { userId: user.id, email: user.email, csrfToken };
+    view.value = consentView;
     state.value = 'ready';
   } catch (failure) {
     if (
@@ -153,12 +174,28 @@ function failureState(kind: OAuthConsentFailure['kind']): PageState {
   return 'unavailable';
 }
 
+async function startOver(): Promise<void> {
+  await load();
+  accountChanged.value = true;
+}
+
 async function submit(decision: OAuthConsentDecision): Promise<void> {
-  if (pending.value || authorizeQuery === null) return;
+  const account = shown.value;
+  if (pending.value || authorizeQuery === null || account === null) return;
   pending.value = true;
   state.value = 'ready';
+  accountChanged.value = false;
   try {
-    const result = await consent.decide(authorizeQuery, decision);
+    await auth.refresh();
+    if (auth.user.value?.id !== account.userId) {
+      await startOver();
+      return;
+    }
+    const result = await consent.decide(
+      authorizeQuery,
+      decision,
+      account.csrfToken,
+    );
     await navigateTo(result.redirectTo, { external: true });
   } catch (failure) {
     if (
@@ -166,6 +203,13 @@ async function submit(decision: OAuthConsentDecision): Promise<void> {
       && failure.kind === 'session-required'
     ) {
       loginForSession();
+      return;
+    }
+    if (
+      failure instanceof OAuthConsentFailure
+      && failure.kind === 'csrf-rejected'
+    ) {
+      await startOver();
       return;
     }
     state.value = failure instanceof OAuthConsentFailure
@@ -296,6 +340,13 @@ onMounted(() => {
       novalidate
       @submit.prevent="submit('approve')"
     >
+      <StatusBanner
+        v-if="accountChanged && shown"
+        kind="info"
+        testid="consent-account-changed"
+      >
+        {{ copy.accountChanged(shown.email) }}
+      </StatusBanner>
       <dl
         :aria-label="copy.requestedPermissions"
         class="divide-y divide-hairline border-y border-hairline"

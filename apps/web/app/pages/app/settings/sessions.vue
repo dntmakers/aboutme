@@ -64,7 +64,7 @@ interface SessionInfo {
   ua: string | null;
   ip: string | null;
   current: boolean;
-  client?: 'browser' | 'native';
+  client: 'browser' | 'native';
 }
 
 interface SessionsEnvelope {
