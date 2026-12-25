@@ -3,6 +3,10 @@
 
 import 'auth.dart';
 import 'json.dart';
+import 'oauth_agent_access.dart';
+import 'projects.dart';
+import 'resumes.dart';
+import 'views.dart';
 
 enum ApiMethod {
   get('GET'),
@@ -64,6 +68,146 @@ class Operation<B, R> {
   );
 }
 
+const clearResumeCheckpoints = Operation<void, void>(
+  id: 'clearResumeCheckpoints',
+  method: ApiMethod.delete,
+  path: '/resumes/{id}/checkpoints',
+  auth: ApiAuth.nativeBearer,
+  parameters: [ApiParameter('id', ApiParameterLocation.path, required: true), ApiParameter('Idempotency-Key', ApiParameterLocation.header, required: true)],
+  successStatuses: [204],
+  responseMediaTypes: [],
+);
+
+const createProject = Operation<CreateProjectRequest, Project>(
+  id: 'createProject',
+  method: ApiMethod.post,
+  path: '/projects',
+  auth: ApiAuth.nativeBearer,
+  parameters: [ApiParameter('Idempotency-Key', ApiParameterLocation.header, required: true)],
+  successStatuses: [201],
+  responseMediaTypes: ['application/json'],
+  requestMediaType: 'application/json',
+  encodeRequest: _encodeCreateProject,
+  decodeResponse: _decodeCreateProject,
+);
+
+const createResume = Operation<CreateResumeRequest, Resume>(
+  id: 'createResume',
+  method: ApiMethod.post,
+  path: '/resumes',
+  auth: ApiAuth.nativeBearer,
+  parameters: [ApiParameter('Idempotency-Key', ApiParameterLocation.header, required: true), ApiParameter('X-Resume-Schema-Version', ApiParameterLocation.header, required: false)],
+  successStatuses: [201],
+  responseMediaTypes: ['application/json'],
+  requestMediaType: 'application/json',
+  encodeRequest: _encodeCreateResume,
+  decodeResponse: _decodeCreateResume,
+);
+
+const deleteAccount = Operation<void, void>(
+  id: 'deleteAccount',
+  method: ApiMethod.delete,
+  path: '/me',
+  auth: ApiAuth.nativeBearer,
+  parameters: [],
+  successStatuses: [204],
+  responseMediaTypes: [],
+);
+
+const deleteProject = Operation<void, ProjectDeleteResponseData>(
+  id: 'deleteProject',
+  method: ApiMethod.delete,
+  path: '/projects/{id}',
+  auth: ApiAuth.nativeBearer,
+  parameters: [ApiParameter('id', ApiParameterLocation.path, required: true), ApiParameter('If-Match', ApiParameterLocation.header, required: true), ApiParameter('Idempotency-Key', ApiParameterLocation.header, required: true)],
+  successStatuses: [200],
+  responseMediaTypes: ['application/json'],
+  decodeResponse: _decodeDeleteProject,
+);
+
+const deleteResume = Operation<void, void>(
+  id: 'deleteResume',
+  method: ApiMethod.delete,
+  path: '/resumes/{id}',
+  auth: ApiAuth.nativeBearer,
+  parameters: [ApiParameter('id', ApiParameterLocation.path, required: true), ApiParameter('If-Match', ApiParameterLocation.header, required: true), ApiParameter('Idempotency-Key', ApiParameterLocation.header, required: true), ApiParameter('X-Resume-Schema-Version', ApiParameterLocation.header, required: false)],
+  successStatuses: [204],
+  responseMediaTypes: [],
+);
+
+const deleteResumeCheckpoint = Operation<void, void>(
+  id: 'deleteResumeCheckpoint',
+  method: ApiMethod.delete,
+  path: '/resumes/{id}/checkpoints/{checkpointId}',
+  auth: ApiAuth.nativeBearer,
+  parameters: [ApiParameter('id', ApiParameterLocation.path, required: true), ApiParameter('checkpointId', ApiParameterLocation.path, required: true), ApiParameter('Idempotency-Key', ApiParameterLocation.header, required: true)],
+  successStatuses: [204],
+  responseMediaTypes: [],
+);
+
+const deleteResumeEntry = Operation<void, void>(
+  id: 'deleteResumeEntry',
+  method: ApiMethod.delete,
+  path: '/resumes/{id}/entries/{sectionKey}/{entryId}',
+  auth: ApiAuth.nativeBearer,
+  parameters: [ApiParameter('id', ApiParameterLocation.path, required: true), ApiParameter('sectionKey', ApiParameterLocation.path, required: true), ApiParameter('entryId', ApiParameterLocation.path, required: true), ApiParameter('If-Match', ApiParameterLocation.header, required: true), ApiParameter('Idempotency-Key', ApiParameterLocation.header, required: true), ApiParameter('X-Resume-Schema-Version', ApiParameterLocation.header, required: false)],
+  successStatuses: [204],
+  responseMediaTypes: [],
+);
+
+const deleteResumePhoto = Operation<void, void>(
+  id: 'deleteResumePhoto',
+  method: ApiMethod.delete,
+  path: '/resumes/{id}/photo',
+  auth: ApiAuth.nativeBearer,
+  parameters: [ApiParameter('id', ApiParameterLocation.path, required: true), ApiParameter('If-Match', ApiParameterLocation.header, required: true), ApiParameter('Idempotency-Key', ApiParameterLocation.header, required: true), ApiParameter('X-Resume-Schema-Version', ApiParameterLocation.header, required: false)],
+  successStatuses: [204],
+  responseMediaTypes: [],
+);
+
+const deleteSession = Operation<void, void>(
+  id: 'deleteSession',
+  method: ApiMethod.delete,
+  path: '/sessions/{id}',
+  auth: ApiAuth.nativeBearer,
+  parameters: [ApiParameter('id', ApiParameterLocation.path, required: true)],
+  successStatuses: [204],
+  responseMediaTypes: [],
+);
+
+const deleteSessions = Operation<void, void>(
+  id: 'deleteSessions',
+  method: ApiMethod.delete,
+  path: '/sessions',
+  auth: ApiAuth.nativeBearer,
+  parameters: [],
+  successStatuses: [204],
+  responseMediaTypes: [],
+);
+
+const downloadResumePdf = Operation<void, List<int>>(
+  id: 'downloadResumePDF',
+  method: ApiMethod.get,
+  path: '/resumes/{id}/pdf',
+  auth: ApiAuth.nativeBearer,
+  parameters: [ApiParameter('id', ApiParameterLocation.path, required: true)],
+  successStatuses: [200],
+  responseMediaTypes: ['application/pdf'],
+);
+
+const exchangeNativeCode = Operation<NativeCodeRequest, NativeTokens>(
+  id: 'exchangeNativeCode',
+  method: ApiMethod.post,
+  path: '/auth/native/token',
+  auth: ApiAuth.none,
+  parameters: [],
+  successStatuses: [200],
+  responseMediaTypes: ['application/json'],
+  requestMediaType: 'application/json',
+  encodeRequest: _encodeExchangeNativeCode,
+  decodeResponse: _decodeExchangeNativeCode,
+);
+
 const getCapabilities = Operation<void, Capabilities>(
   id: 'getCapabilities',
   method: ApiMethod.get,
@@ -75,5 +219,467 @@ const getCapabilities = Operation<void, Capabilities>(
   decodeResponse: _decodeGetCapabilities,
 );
 
+const getMe = Operation<void, GetMeData>(
+  id: 'getMe',
+  method: ApiMethod.get,
+  path: '/me',
+  auth: ApiAuth.nativeBearer,
+  parameters: [],
+  successStatuses: [200],
+  responseMediaTypes: ['application/json'],
+  decodeResponse: _decodeGetMe,
+);
+
+const getOwnerEvents = Operation<void, List<int>>(
+  id: 'getOwnerEvents',
+  method: ApiMethod.get,
+  path: '/events',
+  auth: ApiAuth.nativeBearer,
+  parameters: [],
+  successStatuses: [200],
+  responseMediaTypes: ['text/event-stream'],
+);
+
+const getProject = Operation<void, Project>(
+  id: 'getProject',
+  method: ApiMethod.get,
+  path: '/projects/{id}',
+  auth: ApiAuth.nativeBearer,
+  parameters: [ApiParameter('id', ApiParameterLocation.path, required: true)],
+  successStatuses: [200],
+  responseMediaTypes: ['application/json'],
+  decodeResponse: _decodeGetProject,
+);
+
+const getResume = Operation<void, Resume>(
+  id: 'getResume',
+  method: ApiMethod.get,
+  path: '/resumes/{id}',
+  auth: ApiAuth.nativeBearer,
+  parameters: [ApiParameter('id', ApiParameterLocation.path, required: true), ApiParameter('X-Resume-Schema-Version', ApiParameterLocation.header, required: false)],
+  successStatuses: [200],
+  responseMediaTypes: ['application/json'],
+  decodeResponse: _decodeGetResume,
+);
+
+const getResumeCheckpoint = Operation<void, ResumeCheckpoint>(
+  id: 'getResumeCheckpoint',
+  method: ApiMethod.get,
+  path: '/resumes/{id}/checkpoints/{checkpointId}',
+  auth: ApiAuth.nativeBearer,
+  parameters: [ApiParameter('id', ApiParameterLocation.path, required: true), ApiParameter('checkpointId', ApiParameterLocation.path, required: true)],
+  successStatuses: [200],
+  responseMediaTypes: ['application/json'],
+  decodeResponse: _decodeGetResumeCheckpoint,
+);
+
+const getResumePhoto = Operation<void, List<int>>(
+  id: 'getResumePhoto',
+  method: ApiMethod.get,
+  path: '/resumes/{id}/photo',
+  auth: ApiAuth.nativeBearer,
+  parameters: [ApiParameter('id', ApiParameterLocation.path, required: true), ApiParameter('If-None-Match', ApiParameterLocation.header, required: false)],
+  successStatuses: [200],
+  responseMediaTypes: ['image/jpeg', 'image/png'],
+);
+
+const getResumeViewCounts = Operation<void, ResumeViewCountsResponseData>(
+  id: 'getResumeViewCounts',
+  method: ApiMethod.get,
+  path: '/views/{id}',
+  auth: ApiAuth.nativeBearer,
+  parameters: [ApiParameter('id', ApiParameterLocation.path, required: true)],
+  successStatuses: [200],
+  responseMediaTypes: ['application/json'],
+  decodeResponse: _decodeGetResumeViewCounts,
+);
+
+const getSessions = Operation<void, List<SessionDevice>>(
+  id: 'getSessions',
+  method: ApiMethod.get,
+  path: '/sessions',
+  auth: ApiAuth.nativeBearer,
+  parameters: [],
+  successStatuses: [200],
+  responseMediaTypes: ['application/json'],
+  decodeResponse: _decodeGetSessions,
+);
+
+const headResumePdf = Operation<void, List<int>>(
+  id: 'headResumePDF',
+  method: ApiMethod.head,
+  path: '/resumes/{id}/pdf',
+  auth: ApiAuth.nativeBearer,
+  parameters: [ApiParameter('id', ApiParameterLocation.path, required: true)],
+  successStatuses: [200],
+  responseMediaTypes: ['application/pdf'],
+);
+
+const linkResumeProject = Operation<ProjectLinkRequest, Resume>(
+  id: 'linkResumeProject',
+  method: ApiMethod.post,
+  path: '/resumes/{id}/project-links',
+  auth: ApiAuth.nativeBearer,
+  parameters: [ApiParameter('id', ApiParameterLocation.path, required: true), ApiParameter('If-Match', ApiParameterLocation.header, required: true), ApiParameter('Idempotency-Key', ApiParameterLocation.header, required: true), ApiParameter('X-Resume-Schema-Version', ApiParameterLocation.header, required: false)],
+  successStatuses: [200],
+  responseMediaTypes: ['application/json'],
+  requestMediaType: 'application/json',
+  encodeRequest: _encodeLinkResumeProject,
+  decodeResponse: _decodeLinkResumeProject,
+);
+
+const listAgentGrants = Operation<void, OAuthAgentGrantsResponseData>(
+  id: 'listAgentGrants',
+  method: ApiMethod.get,
+  path: '/me/agents',
+  auth: ApiAuth.nativeBearer,
+  parameters: [],
+  successStatuses: [200],
+  responseMediaTypes: ['application/json'],
+  decodeResponse: _decodeListAgentGrants,
+);
+
+const listProjects = Operation<void, ProjectListResponseData>(
+  id: 'listProjects',
+  method: ApiMethod.get,
+  path: '/projects',
+  auth: ApiAuth.nativeBearer,
+  parameters: [],
+  successStatuses: [200],
+  responseMediaTypes: ['application/json'],
+  decodeResponse: _decodeListProjects,
+);
+
+const listResumeCheckpoints = Operation<void, List<ResumeCheckpointSummary>>(
+  id: 'listResumeCheckpoints',
+  method: ApiMethod.get,
+  path: '/resumes/{id}/checkpoints',
+  auth: ApiAuth.nativeBearer,
+  parameters: [ApiParameter('id', ApiParameterLocation.path, required: true)],
+  successStatuses: [200],
+  responseMediaTypes: ['application/json'],
+  decodeResponse: _decodeListResumeCheckpoints,
+);
+
+const listResumeViewCounts = Operation<void, ViewSummaryResponseData>(
+  id: 'listResumeViewCounts',
+  method: ApiMethod.get,
+  path: '/views',
+  auth: ApiAuth.nativeBearer,
+  parameters: [],
+  successStatuses: [200],
+  responseMediaTypes: ['application/json'],
+  decodeResponse: _decodeListResumeViewCounts,
+);
+
+const listResumes = Operation<void, List<ResumeSummary>>(
+  id: 'listResumes',
+  method: ApiMethod.get,
+  path: '/resumes',
+  auth: ApiAuth.nativeBearer,
+  parameters: [ApiParameter('X-Resume-Schema-Version', ApiParameterLocation.header, required: false)],
+  successStatuses: [200],
+  responseMediaTypes: ['application/json'],
+  decodeResponse: _decodeListResumes,
+);
+
+const postAuthLogout = Operation<void, void>(
+  id: 'postAuthLogout',
+  method: ApiMethod.post,
+  path: '/auth/logout',
+  auth: ApiAuth.nativeBearer,
+  parameters: [],
+  successStatuses: [204],
+  responseMediaTypes: [],
+);
+
+const publishResume = Operation<PublishResumeRequest, Resume>(
+  id: 'publishResume',
+  method: ApiMethod.post,
+  path: '/resumes/{id}/publish',
+  auth: ApiAuth.nativeBearer,
+  parameters: [ApiParameter('id', ApiParameterLocation.path, required: true), ApiParameter('If-Match', ApiParameterLocation.header, required: true), ApiParameter('Idempotency-Key', ApiParameterLocation.header, required: true), ApiParameter('X-Resume-Schema-Version', ApiParameterLocation.header, required: false)],
+  successStatuses: [200],
+  responseMediaTypes: ['application/json'],
+  requestMediaType: 'application/json',
+  encodeRequest: _encodePublishResume,
+  decodeResponse: _decodePublishResume,
+);
+
+const reauthNativeSession = Operation<NativeCodeRequest, void>(
+  id: 'reauthNativeSession',
+  method: ApiMethod.post,
+  path: '/auth/native/reauth',
+  auth: ApiAuth.nativeBearer,
+  parameters: [],
+  successStatuses: [204],
+  responseMediaTypes: [],
+  requestMediaType: 'application/json',
+  encodeRequest: _encodeReauthNativeSession,
+);
+
+const refreshNativeSession = Operation<NativeRefreshRequest, NativeTokens>(
+  id: 'refreshNativeSession',
+  method: ApiMethod.post,
+  path: '/auth/native/refresh',
+  auth: ApiAuth.none,
+  parameters: [],
+  successStatuses: [200],
+  responseMediaTypes: ['application/json'],
+  requestMediaType: 'application/json',
+  encodeRequest: _encodeRefreshNativeSession,
+  decodeResponse: _decodeRefreshNativeSession,
+);
+
+const refreshResumeProjectEntry = Operation<void, Resume>(
+  id: 'refreshResumeProjectEntry',
+  method: ApiMethod.post,
+  path: '/resumes/{id}/entries/{entryId}/project-refresh',
+  auth: ApiAuth.nativeBearer,
+  parameters: [ApiParameter('id', ApiParameterLocation.path, required: true), ApiParameter('entryId', ApiParameterLocation.path, required: true), ApiParameter('If-Match', ApiParameterLocation.header, required: true), ApiParameter('Idempotency-Key', ApiParameterLocation.header, required: true), ApiParameter('X-Resume-Schema-Version', ApiParameterLocation.header, required: false)],
+  successStatuses: [200],
+  responseMediaTypes: ['application/json'],
+  decodeResponse: _decodeRefreshResumeProjectEntry,
+);
+
+const replaceProject = Operation<ReplaceProjectRequest, ProjectReplaceResponseData>(
+  id: 'replaceProject',
+  method: ApiMethod.put,
+  path: '/projects/{id}',
+  auth: ApiAuth.nativeBearer,
+  parameters: [ApiParameter('id', ApiParameterLocation.path, required: true), ApiParameter('If-Match', ApiParameterLocation.header, required: true), ApiParameter('Idempotency-Key', ApiParameterLocation.header, required: true)],
+  successStatuses: [200],
+  responseMediaTypes: ['application/json'],
+  requestMediaType: 'application/json',
+  encodeRequest: _encodeReplaceProject,
+  decodeResponse: _decodeReplaceProject,
+);
+
+const restoreResumeCheckpoint = Operation<void, Resume>(
+  id: 'restoreResumeCheckpoint',
+  method: ApiMethod.post,
+  path: '/resumes/{id}/checkpoints/{checkpointId}/restore',
+  auth: ApiAuth.nativeBearer,
+  parameters: [ApiParameter('id', ApiParameterLocation.path, required: true), ApiParameter('checkpointId', ApiParameterLocation.path, required: true), ApiParameter('If-Match', ApiParameterLocation.header, required: true), ApiParameter('Idempotency-Key', ApiParameterLocation.header, required: true), ApiParameter('X-Resume-Schema-Version', ApiParameterLocation.header, required: false)],
+  successStatuses: [200],
+  responseMediaTypes: ['application/json'],
+  decodeResponse: _decodeRestoreResumeCheckpoint,
+);
+
+const revokeAgentGrant = Operation<void, void>(
+  id: 'revokeAgentGrant',
+  method: ApiMethod.delete,
+  path: '/me/agents/{grantId}',
+  auth: ApiAuth.nativeBearer,
+  parameters: [ApiParameter('grantId', ApiParameterLocation.path, required: true)],
+  successStatuses: [204],
+  responseMediaTypes: [],
+);
+
+const updateResumeMetadata = Operation<UpdateResumeMetadataRequest, Resume>(
+  id: 'updateResumeMetadata',
+  method: ApiMethod.patch,
+  path: '/resumes/{id}',
+  auth: ApiAuth.nativeBearer,
+  parameters: [ApiParameter('id', ApiParameterLocation.path, required: true), ApiParameter('If-Match', ApiParameterLocation.header, required: true), ApiParameter('Idempotency-Key', ApiParameterLocation.header, required: true), ApiParameter('X-Resume-Schema-Version', ApiParameterLocation.header, required: false)],
+  successStatuses: [200],
+  responseMediaTypes: ['application/json'],
+  requestMediaType: 'application/json',
+  encodeRequest: _encodeUpdateResumeMetadata,
+  decodeResponse: _decodeUpdateResumeMetadata,
+);
+
+const updateResumePersonalDetails = Operation<PersonalDetailsPatch, Resume>(
+  id: 'updateResumePersonalDetails',
+  method: ApiMethod.patch,
+  path: '/resumes/{id}/personal-details',
+  auth: ApiAuth.nativeBearer,
+  parameters: [ApiParameter('id', ApiParameterLocation.path, required: true), ApiParameter('If-Match', ApiParameterLocation.header, required: true), ApiParameter('Idempotency-Key', ApiParameterLocation.header, required: true), ApiParameter('X-Resume-Schema-Version', ApiParameterLocation.header, required: false)],
+  successStatuses: [200],
+  responseMediaTypes: ['application/json'],
+  requestMediaType: 'application/json',
+  encodeRequest: _encodeUpdateResumePersonalDetails,
+  decodeResponse: _decodeUpdateResumePersonalDetails,
+);
+
+const updateResumePhotoCrop = Operation<PhotoCropPatch, Resume>(
+  id: 'updateResumePhotoCrop',
+  method: ApiMethod.patch,
+  path: '/resumes/{id}/photo',
+  auth: ApiAuth.nativeBearer,
+  parameters: [ApiParameter('id', ApiParameterLocation.path, required: true), ApiParameter('If-Match', ApiParameterLocation.header, required: true), ApiParameter('Idempotency-Key', ApiParameterLocation.header, required: true), ApiParameter('X-Resume-Schema-Version', ApiParameterLocation.header, required: false)],
+  successStatuses: [200],
+  responseMediaTypes: ['application/json'],
+  requestMediaType: 'application/json',
+  encodeRequest: _encodeUpdateResumePhotoCrop,
+  decodeResponse: _decodeUpdateResumePhotoCrop,
+);
+
+const updateResumeSection = Operation<SectionPatch, Resume>(
+  id: 'updateResumeSection',
+  method: ApiMethod.patch,
+  path: '/resumes/{id}/sections/{sectionKey}',
+  auth: ApiAuth.nativeBearer,
+  parameters: [ApiParameter('id', ApiParameterLocation.path, required: true), ApiParameter('sectionKey', ApiParameterLocation.path, required: true), ApiParameter('If-Match', ApiParameterLocation.header, required: true), ApiParameter('Idempotency-Key', ApiParameterLocation.header, required: true), ApiParameter('X-Resume-Schema-Version', ApiParameterLocation.header, required: false)],
+  successStatuses: [200],
+  responseMediaTypes: ['application/json'],
+  requestMediaType: 'application/json',
+  encodeRequest: _encodeUpdateResumeSection,
+  decodeResponse: _decodeUpdateResumeSection,
+);
+
+const updateResumeStructure = Operation<UpdateResumeStructureRequest, Resume>(
+  id: 'updateResumeStructure',
+  method: ApiMethod.patch,
+  path: '/resumes/{id}/structure',
+  auth: ApiAuth.nativeBearer,
+  parameters: [ApiParameter('id', ApiParameterLocation.path, required: true), ApiParameter('If-Match', ApiParameterLocation.header, required: true), ApiParameter('Idempotency-Key', ApiParameterLocation.header, required: true), ApiParameter('X-Resume-Schema-Version', ApiParameterLocation.header, required: false)],
+  successStatuses: [200],
+  responseMediaTypes: ['application/json'],
+  requestMediaType: 'application/json',
+  encodeRequest: _encodeUpdateResumeStructure,
+  decodeResponse: _decodeUpdateResumeStructure,
+);
+
+const uploadResumePhoto = Operation<UploadResumePhotoRequest, Resume>(
+  id: 'uploadResumePhoto',
+  method: ApiMethod.post,
+  path: '/resumes/{id}/photo',
+  auth: ApiAuth.nativeBearer,
+  parameters: [ApiParameter('id', ApiParameterLocation.path, required: true), ApiParameter('If-Match', ApiParameterLocation.header, required: true), ApiParameter('Idempotency-Key', ApiParameterLocation.header, required: true), ApiParameter('X-Resume-Schema-Version', ApiParameterLocation.header, required: false)],
+  successStatuses: [200],
+  responseMediaTypes: ['application/json'],
+  requestMediaType: 'multipart/form-data',
+  encodeRequest: _encodeUploadResumePhoto,
+  decodeResponse: _decodeUploadResumePhoto,
+);
+
+const upsertResumeEntry = Operation<EntryUpsert, Resume>(
+  id: 'upsertResumeEntry',
+  method: ApiMethod.patch,
+  path: '/resumes/{id}/entries/{sectionKey}',
+  auth: ApiAuth.nativeBearer,
+  parameters: [ApiParameter('id', ApiParameterLocation.path, required: true), ApiParameter('sectionKey', ApiParameterLocation.path, required: true), ApiParameter('If-Match', ApiParameterLocation.header, required: true), ApiParameter('Idempotency-Key', ApiParameterLocation.header, required: true), ApiParameter('X-Resume-Schema-Version', ApiParameterLocation.header, required: false)],
+  successStatuses: [200],
+  responseMediaTypes: ['application/json'],
+  requestMediaType: 'application/json',
+  encodeRequest: _encodeUpsertResumeEntry,
+  decodeResponse: _decodeUpsertResumeEntry,
+);
+
+Object? _encodeCreateProject(CreateProjectRequest body) => body.toJson();
+
+Project _decodeCreateProject(Object? json) =>
+    Project.fromJson(asObject(json, 'response')['data']);
+
+Object? _encodeCreateResume(CreateResumeRequest body) => body.toJson();
+
+Resume _decodeCreateResume(Object? json) =>
+    Resume.fromJson(asObject(json, 'response')['data']);
+
+ProjectDeleteResponseData _decodeDeleteProject(Object? json) =>
+    ProjectDeleteResponseData.fromJson(asObject(json, 'response')['data']);
+
+Object? _encodeExchangeNativeCode(NativeCodeRequest body) => body.toJson();
+
+NativeTokens _decodeExchangeNativeCode(Object? json) =>
+    NativeTokens.fromJson(asObject(json, 'response')['data']);
+
 Capabilities _decodeGetCapabilities(Object? json) =>
     Capabilities.fromJson(asObject(json, 'response')['data']);
+
+GetMeData _decodeGetMe(Object? json) =>
+    GetMeData.fromJson(asObject(json, 'response')['data']);
+
+Project _decodeGetProject(Object? json) =>
+    Project.fromJson(asObject(json, 'response')['data']);
+
+Resume _decodeGetResume(Object? json) =>
+    Resume.fromJson(asObject(json, 'response')['data']);
+
+ResumeCheckpoint _decodeGetResumeCheckpoint(Object? json) =>
+    ResumeCheckpoint.fromJson(asObject(json, 'response')['data']);
+
+ResumeViewCountsResponseData _decodeGetResumeViewCounts(Object? json) =>
+    ResumeViewCountsResponseData.fromJson(asObject(json, 'response')['data']);
+
+List<SessionDevice> _decodeGetSessions(Object? json) =>
+    asList(asObject(json, 'response')['data'], 'getSessions', (item) => SessionDevice.fromJson(item));
+
+Object? _encodeLinkResumeProject(ProjectLinkRequest body) => body.toJson();
+
+Resume _decodeLinkResumeProject(Object? json) =>
+    Resume.fromJson(asObject(json, 'response')['data']);
+
+OAuthAgentGrantsResponseData _decodeListAgentGrants(Object? json) =>
+    OAuthAgentGrantsResponseData.fromJson(asObject(json, 'response')['data']);
+
+ProjectListResponseData _decodeListProjects(Object? json) =>
+    ProjectListResponseData.fromJson(asObject(json, 'response')['data']);
+
+List<ResumeCheckpointSummary> _decodeListResumeCheckpoints(Object? json) =>
+    asList(asObject(json, 'response')['data'], 'listResumeCheckpoints', (item) => ResumeCheckpointSummary.fromJson(item));
+
+ViewSummaryResponseData _decodeListResumeViewCounts(Object? json) =>
+    ViewSummaryResponseData.fromJson(asObject(json, 'response')['data']);
+
+List<ResumeSummary> _decodeListResumes(Object? json) =>
+    asList(asObject(json, 'response')['data'], 'listResumes', (item) => ResumeSummary.fromJson(item));
+
+Object? _encodePublishResume(PublishResumeRequest body) => body.toJson();
+
+Resume _decodePublishResume(Object? json) =>
+    Resume.fromJson(asObject(json, 'response')['data']);
+
+Object? _encodeReauthNativeSession(NativeCodeRequest body) => body.toJson();
+
+Object? _encodeRefreshNativeSession(NativeRefreshRequest body) => body.toJson();
+
+NativeTokens _decodeRefreshNativeSession(Object? json) =>
+    NativeTokens.fromJson(asObject(json, 'response')['data']);
+
+Resume _decodeRefreshResumeProjectEntry(Object? json) =>
+    Resume.fromJson(asObject(json, 'response')['data']);
+
+Object? _encodeReplaceProject(ReplaceProjectRequest body) => body.toJson();
+
+ProjectReplaceResponseData _decodeReplaceProject(Object? json) =>
+    ProjectReplaceResponseData.fromJson(asObject(json, 'response')['data']);
+
+Resume _decodeRestoreResumeCheckpoint(Object? json) =>
+    Resume.fromJson(asObject(json, 'response')['data']);
+
+Object? _encodeUpdateResumeMetadata(UpdateResumeMetadataRequest body) => body.toJson();
+
+Resume _decodeUpdateResumeMetadata(Object? json) =>
+    Resume.fromJson(asObject(json, 'response')['data']);
+
+Object? _encodeUpdateResumePersonalDetails(PersonalDetailsPatch body) => body.toJson();
+
+Resume _decodeUpdateResumePersonalDetails(Object? json) =>
+    Resume.fromJson(asObject(json, 'response')['data']);
+
+Object? _encodeUpdateResumePhotoCrop(PhotoCropPatch body) => body.toJson();
+
+Resume _decodeUpdateResumePhotoCrop(Object? json) =>
+    Resume.fromJson(asObject(json, 'response')['data']);
+
+Object? _encodeUpdateResumeSection(SectionPatch body) => body.toJson();
+
+Resume _decodeUpdateResumeSection(Object? json) =>
+    Resume.fromJson(asObject(json, 'response')['data']);
+
+Object? _encodeUpdateResumeStructure(UpdateResumeStructureRequest body) => body.toJson();
+
+Resume _decodeUpdateResumeStructure(Object? json) =>
+    Resume.fromJson(asObject(json, 'response')['data']);
+
+Object? _encodeUploadResumePhoto(UploadResumePhotoRequest body) => body.toParts();
+
+Resume _decodeUploadResumePhoto(Object? json) =>
+    Resume.fromJson(asObject(json, 'response')['data']);
+
+Object? _encodeUpsertResumeEntry(EntryUpsert body) => body.toJson();
+
+Resume _decodeUpsertResumeEntry(Object? json) =>
+    Resume.fromJson(asObject(json, 'response')['data']);

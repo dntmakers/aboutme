@@ -10,7 +10,7 @@ const json = (path) => JSON.parse(read(path));
 
 export const loadInputs = () => ({
   contract: parse(read('docs/api/openapi.yaml'), { maxAliasCount: -1 }),
-  selection: json('apps/mobile/scripts/openapi-dart/operations.json'),
+  unauthenticated: json('apps/mobile/scripts/openapi-dart/operations.json'),
   schema: json('packages/schema/resume.schema.json'),
   allowlist: json('packages/schema/validation/sanitizer-allowlist.v1.json'),
   version: json('packages/schema/released-versions.json').currentVersion,

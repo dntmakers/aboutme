@@ -73,7 +73,9 @@ export class Source {
       return this.component(this.target(schema.$ref, location));
     }
     if (schema.anyOf) return this.anyOf(schema, name, location);
-    if (schema.oneOf) return this.union(schema, name, location);
+    if (schema.oneOf) {
+      return schema.oneOf.some(isNullSchema) ? this.nullableBranch('oneOf', schema, name, location) : this.union(schema, name, location);
+    }
     if (schema.allOf) {
       const external = this.external(schema.allOf);
       if (external) return external;
@@ -159,13 +161,18 @@ export class Source {
     return { kind: 'ref', name, nullable };
   }
 
+  nullableBranch(keyword, schema, name, location) {
+    const branches = schema[keyword];
+    branches.forEach((branch, i) => checkKeywords(branch, `${location}/${keyword}/${i}`));
+    const rest = branches.filter((branch) => !isNullSchema(branch));
+    if (rest.length !== 1 || branches.length !== 2) refuse(location, `unsupported ${keyword}`);
+    return { ...this.type(rest[0], name, `${location}/${keyword}`), nullable: true };
+  }
+
   anyOf(schema, name, location) {
     const branches = schema.anyOf;
     branches.forEach((branch, i) => checkKeywords(branch, `${location}/anyOf/${i}`));
-    const rest = branches.filter((branch) => !isNullSchema(branch));
-    if (rest.length === 1 && rest.length < branches.length) {
-      return { ...this.type(rest[0], name, `${location}/anyOf`), nullable: true };
-    }
+    if (branches.some(isNullSchema)) return this.nullableBranch('anyOf', schema, name, location);
     const onlyConstrains = branches.every((branch) => Object.keys(branch).every((key) => key === 'const' || key === 'format' || key === 'pattern'));
     if (schema.type && onlyConstrains) {
       const { anyOf: _, ...base } = schema;

@@ -23,26 +23,30 @@ const authentication = (contract, operation) => {
   return bearer ? 'nativeBearer' : undefined;
 };
 
-const select = (contract, selection) => {
+const listsBearer = (operation) => (operation.security ?? []).some((requirement) => Object.hasOwn(requirement, 'nativeBearer'));
+
+const select = (contract, unauthenticated) => {
   const all = new Map();
   for (const [path, item] of Object.entries(contract.paths ?? {})) {
     for (const method of methods) {
       if (item[method]) all.set(item[method].operationId, { path, method, item, operation: item[method] });
     }
   }
-  if (!Array.isArray(selection)) refuse('operations.json', 'is not a list of operation IDs');
+  if (!Array.isArray(unauthenticated)) refuse('operations.json', 'is not a list of operation IDs');
   const chosen = new Set();
-  for (const id of selection) {
+  for (const id of unauthenticated) {
     const location = `operations.json/${id}`;
     if (chosen.has(id)) refuse(location, 'listed twice');
     chosen.add(id);
     const found = all.get(id);
     if (!found) refuse(location, 'no such operation in the contract');
-    if (!authentication(contract, found.operation)) refuse(location, 'the operation needs authentication and does not list nativeBearer');
+    if (listsBearer(found.operation)) refuse(location, 'the operation lists nativeBearer and is generated without being listed');
+    if (authentication(contract, found.operation) !== 'none') refuse(location, 'the operation needs authentication and does not list nativeBearer');
   }
   for (const [id, { operation }] of all) {
-    const listsBearer = (operation.security ?? []).some((requirement) => Object.hasOwn(requirement, 'nativeBearer'));
-    if (listsBearer && !chosen.has(id)) refuse(`#/paths/${id}`, `${id} lists nativeBearer and is missing from operations.json`);
+    if (!listsBearer(operation)) continue;
+    if (!authentication(contract, operation)) refuse(`#/paths/${id}`, 'nativeBearer must be its own security requirement');
+    chosen.add(id);
   }
   return [...chosen].sort().map((id) => ({ id, ...all.get(id), auth: authentication(contract, all.get(id).operation) }));
 };
@@ -61,7 +65,7 @@ const parametersOf = (contract, { id, path, item, operation }) => {
   return parameters;
 };
 
-export function buildContract({ contract, selection, documentSource }) {
+export function buildContract({ contract, unauthenticated, documentSource }) {
   const declarations = documentSource.declarations;
   const document = () => documentSource.root();
   document.external = true;
@@ -77,7 +81,7 @@ export function buildContract({ contract, selection, documentSource }) {
   source.bindings.ResumeDocument = document;
   source.bindings.ResumeCheckpointDocument = checkpointDocument(source, documentSource, schemas);
 
-  const operations = select(contract, selection).map((entry) => {
+  const operations = select(contract, unauthenticated).map((entry) => {
     const { id, operation, method, path, auth } = entry;
     const name = pascal(id);
     const built = {

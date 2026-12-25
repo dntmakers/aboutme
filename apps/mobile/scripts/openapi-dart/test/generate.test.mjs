@@ -80,8 +80,8 @@ const contract = (schemas = {}, operation = {}) => ({
   },
 });
 
-const run = (source = contract(), selection = ['writeThing'], overrides = {}) =>
-  generate({ contract: source, selection, schema: schema(), allowlist, version: 2, sample: {}, ...overrides });
+const run = (source = contract(), unauthenticated = [], overrides = {}) =>
+  generate({ contract: source, unauthenticated, schema: schema(), allowlist, version: 2, sample: {}, ...overrides });
 
 const thing = (properties, required = [], more = {}) => run(contract({ Thing: { type: 'object', properties, required, ...more.schema }, ...more.schemas })).get('things.dart');
 
@@ -118,9 +118,10 @@ test('scalars, lists, maps and nullable references', () => {
       byName: { type: 'object', additionalProperties: { $ref: '#/components/schemas/Part' } },
       loose: { type: 'object' },
       part: { anyOf: [{ $ref: '#/components/schemas/Part' }, { type: 'null' }] },
+      other: { oneOf: [{ type: 'object', properties: { y: { type: 'integer' } } }, { type: 'null' }] },
       revision: { $ref: '#/components/schemas/Revision' },
     },
-    ['count', 'ratio', 'on', 'link', 'tags', 'byName', 'loose', 'part', 'revision'],
+    ['count', 'ratio', 'on', 'link', 'tags', 'byName', 'loose', 'part', 'other', 'revision'],
     {
       schemas: {
         Part: { type: 'object', properties: { x: { type: 'string' } } },
@@ -137,6 +138,7 @@ test('scalars, lists, maps and nullable references', () => {
     'final Map<String, Part> byName;',
     'final Map<String, Object?> loose;',
     'final Part? part;',
+    'final ThingOther? other;',
     'final String revision;',
   ]) {
     assert.ok(out.includes(line), line);
@@ -228,6 +230,7 @@ test('an unsupported keyword, type or composition stops with its location', () =
   refuses(() => thing({ a: { type: 'array' } }), /array without items/);
   refuses(() => thing({ a: { anyOf: [{ type: 'string' }, { type: 'integer' }] } }), /unsupported anyOf/);
   refuses(() => thing({ a: { oneOf: [{ type: 'string' }, { type: 'integer' }] } }), /constant tag/);
+  refuses(() => thing({ a: { oneOf: [{ type: 'string' }, { type: 'integer' }, { type: 'null' }] } }), /unsupported oneOf/);
   refuses(() => thing({ a: { type: 'string', format: 'uuid', else: {} } }), /unsupported keyword else/);
 });
 
@@ -249,17 +252,39 @@ test('name collisions stop generation', () => {
   refuses(() => thing({ a: { $ref: '#/components/schemas/List' } }, [], { schemas: { List: { type: 'object', properties: {} } } }), /collides with a Dart or client type/);
 });
 
-test('the operation list, the contract and native access agree', () => {
-  refuses(() => run(contract(), ['writeThing', 'missing']), /operations\.json\/missing: no such operation/);
-  refuses(() => run(contract(), ['writeThing', 'writeThing']), /listed twice/);
-  refuses(() => run(contract({}, { security: [{ sessionCookie: [] }] })), /does not list nativeBearer/);
-  refuses(() => run(contract(), []), /writeThing lists nativeBearer and is missing from operations\.json/);
-  assert.match(run(contract({}, { security: [] })).get('operations.dart'), /auth: ApiAuth\.none,/);
+test('every nativeBearer operation is generated and the list adds only unauthenticated ones', () => {
+  const open = contract({}, { security: [] });
+  assert.match(run().get('operations.dart'), /const writeThing = /);
+  assert.match(run(open, ['writeThing']).get('operations.dart'), /auth: ApiAuth\.none,/);
+  assert.doesNotMatch(run(open).get('operations.dart'), /const writeThing = /);
+  refuses(() => run(contract(), ['missing']), /operations\.json\/missing: no such operation/);
+  refuses(() => run(open, ['writeThing', 'writeThing']), /listed twice/);
+  refuses(() => run(contract(), ['writeThing']), /generated without being listed/);
+  refuses(() => run(contract({}, { security: [{ sessionCookie: [] }] }), ['writeThing']), /does not list nativeBearer/);
+  refuses(() => run(contract({}, { security: [{ sessionCookie: [], nativeBearer: [] }] })), /its own security requirement/);
+});
+
+test('the contract and the server list agree on every operation the contract has', () => {
+  const root = new URL('../../../../../', import.meta.url);
+  const source = readFileSync(new URL('apps/server/internal/auth/native_operations.go', root), 'utf8');
+  const literal = source.slice(source.indexOf('var nativeOperations'), source.indexOf('func NativeOperations'));
+  const server = new Set([...literal.matchAll(/"(\w+)":/g)].map(([, id]) => id));
+  assert.ok(server.has('getMe'));
+  const operations = Object.values(loadInputs().contract.paths)
+    .flatMap((item) => Object.values(item))
+    .filter((operation) => operation.operationId);
+  const bearer = operations
+    .filter((operation) => (operation.security ?? []).some((entry) => Object.hasOwn(entry, 'nativeBearer')))
+    .map((operation) => operation.operationId)
+    .sort();
+  assert.deepEqual(bearer, operations.map((operation) => operation.operationId).filter((id) => server.has(id)).sort());
+  const generated = generate(loadInputs()).get('operations.dart');
+  for (const id of bearer) assert.ok(generated.includes(`  id: '${id}',`), id);
 });
 
 test('a schema version or allowlist that disagrees with the document stops generation', () => {
-  refuses(() => run(contract(), ['writeThing'], { version: 3 }), /not the current version 3/);
-  refuses(() => run(contract(), ['writeThing'], { allowlist: { ...allowlist, version: 2 } }), /does not match allowlist version 2/);
+  refuses(() => run(contract(), [], { version: 3 }), /not the current version 3/);
+  refuses(() => run(contract(), [], { allowlist: { ...allowlist, version: 2 } }), /does not match allowlist version 2/);
 });
 
 test('writing removes stale generated files and keeps the rest', () => {

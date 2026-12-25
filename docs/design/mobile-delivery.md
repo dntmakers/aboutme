@@ -33,13 +33,16 @@ Whoever changes the contract can regenerate without Flutter.
   `sanitizer-allowlist.v1.json`, the current version in
   `released-versions.json`, `operations.json`, and the `minimal.json` fixture
   that stands in for the opaque document inside contract examples.
-- **Input selection.** `operations.json` lists the operation IDs the app calls.
-  Each must exist and must either list `nativeBearer` or need no authentication.
-  An operation with `nativeBearer` that is missing from the file fails too, so
-  the file, the contract and
-  [the allowed list](mobile-auth.md#what-a-native-session-may-do) agree. Only
-  schemas those operations reach are emitted, error bodies included, because a
-  `412` carries the winning revision and document.
+- **Input selection.** The generator takes every operation that lists
+  `nativeBearer`, so a newly listed operation needs no edit. `operations.json`
+  adds the operations the app calls without authentication; an entry that needs
+  authentication, lists `nativeBearer`, is repeated or does not exist fails. The
+  generator test also requires that the contract's `nativeBearer` operations
+  equal the
+  [server's allowed list](mobile-auth.md#what-a-native-session-may-do),
+  `native_operations.go`, for every operation the contract has. Only schemas the
+  selected operations reach are emitted, error bodies included, because a `412`
+  carries the winning revision and document.
 - **Output**, in `apps/mobile/lib/api/generated/`: `operations.dart`; one file
   per tag for models, with `shared.dart` for models more than one tag reaches;
   `resume_document.dart` from the current resume schema, with the schema

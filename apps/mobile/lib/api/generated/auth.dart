@@ -4,7 +4,7 @@
 import 'json.dart';
 
 class Capabilities {
-  const Capabilities({required this.providerLogin, required this.providers, required this.agentAccess, required this.passwordRegistration, required this.passkeyEnrollment, required this.totpEnrollment, required this.signInToView, required this.githubEvidence});
+  const Capabilities({required this.providerLogin, required this.providers, required this.agentAccess, required this.passwordRegistration, required this.passkeyEnrollment, required this.totpEnrollment, required this.signInToView, required this.githubEvidence, required this.nativeApp});
 
   factory Capabilities.fromJson(Object? json) {
     final map = asObject(json, 'Capabilities');
@@ -17,6 +17,7 @@ class Capabilities {
       totpEnrollment: asBool(map['totpEnrollment'], 'Capabilities.totpEnrollment'),
       signInToView: asBool(map['signInToView'], 'Capabilities.signInToView'),
       githubEvidence: asBool(map['githubEvidence'], 'Capabilities.githubEvidence'),
+      nativeApp: map['nativeApp'] == null ? null : NativeAppCapability.fromJson(map['nativeApp']),
     );
   }
 
@@ -28,6 +29,7 @@ class Capabilities {
   final bool totpEnrollment;
   final bool signInToView;
   final bool githubEvidence;
+  final NativeAppCapability? nativeApp;
 
   Map<String, Object?> toJson() => {
     'providerLogin': providerLogin,
@@ -38,6 +40,7 @@ class Capabilities {
     'totpEnrollment': totpEnrollment,
     'signInToView': signInToView,
     'githubEvidence': githubEvidence,
+    'nativeApp': nativeApp?.toJson(),
   };
 }
 
@@ -60,4 +63,269 @@ enum CapabilitiesProvidersItem {
   final String? _wire;
 
   String toJson() => _wire ?? (throw StateError('CapabilitiesProvidersItem.unknown cannot be sent'));
+}
+
+class GetMeData {
+  const GetMeData({required this.user, required this.csrfToken, required this.identities});
+
+  factory GetMeData.fromJson(Object? json) {
+    final map = asObject(json, 'GetMeData');
+    return GetMeData(
+      user: User.fromJson(map['user']),
+      csrfToken: asString(map['csrfToken'], 'GetMeData.csrfToken'),
+      identities: asList(map['identities'], 'GetMeData.identities', (item) => Identity.fromJson(item)),
+    );
+  }
+
+  final User user;
+  final String csrfToken;
+  final List<Identity> identities;
+
+  Map<String, Object?> toJson() => {
+    'user': user.toJson(),
+    'csrfToken': csrfToken,
+    'identities': identities.map((item) => item.toJson()).toList(),
+  };
+}
+
+class Identity {
+  const Identity({required this.id, required this.provider, required this.createdAt});
+
+  factory Identity.fromJson(Object? json) {
+    final map = asObject(json, 'Identity');
+    return Identity(
+      id: asString(map['id'], 'Identity.id'),
+      provider: IdentityProvider.fromJson(map['provider']),
+      createdAt: asString(map['createdAt'], 'Identity.createdAt'),
+    );
+  }
+
+  final String id;
+  final IdentityProvider provider;
+  final String createdAt;
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'provider': provider.toJson(),
+    'createdAt': createdAt,
+  };
+}
+
+enum IdentityProvider {
+  google('google'),
+  github('github'),
+  linkedin('linkedin'),
+  unknown(null);
+
+  const IdentityProvider(this._wire);
+
+  static IdentityProvider fromJson(Object? json) => switch (json) {
+    'google' => google,
+    'github' => github,
+    'linkedin' => linkedin,
+    String() => unknown,
+    _ => throw const FormatException('IdentityProvider has an unexpected value'),
+  };
+
+  final String? _wire;
+
+  String toJson() => _wire ?? (throw StateError('IdentityProvider.unknown cannot be sent'));
+}
+
+class NativeAppCapability {
+  const NativeAppCapability({required this.minimumBuild});
+
+  factory NativeAppCapability.fromJson(Object? json) {
+    final map = asObject(json, 'NativeAppCapability');
+    return NativeAppCapability(
+      minimumBuild: NativeAppCapabilityMinimumBuild.fromJson(map['minimumBuild']),
+    );
+  }
+
+  final NativeAppCapabilityMinimumBuild minimumBuild;
+
+  Map<String, Object?> toJson() => {
+    'minimumBuild': minimumBuild.toJson(),
+  };
+}
+
+class NativeAppCapabilityMinimumBuild {
+  const NativeAppCapabilityMinimumBuild({required this.ios, required this.android});
+
+  factory NativeAppCapabilityMinimumBuild.fromJson(Object? json) {
+    final map = asObject(json, 'NativeAppCapabilityMinimumBuild');
+    return NativeAppCapabilityMinimumBuild(
+      ios: asInt(map['ios'], 'NativeAppCapabilityMinimumBuild.ios'),
+      android: asInt(map['android'], 'NativeAppCapabilityMinimumBuild.android'),
+    );
+  }
+
+  final int ios;
+  final int android;
+
+  Map<String, Object?> toJson() => {
+    'ios': ios,
+    'android': android,
+  };
+}
+
+class NativeCodeRequest {
+  const NativeCodeRequest({required this.clientId, required this.code, required this.codeVerifier, required this.redirectUri});
+
+  factory NativeCodeRequest.fromJson(Object? json) {
+    final map = asObject(json, 'NativeCodeRequest');
+    return NativeCodeRequest(
+      clientId: asString(map['clientId'], 'NativeCodeRequest.clientId'),
+      code: asString(map['code'], 'NativeCodeRequest.code'),
+      codeVerifier: asString(map['codeVerifier'], 'NativeCodeRequest.codeVerifier'),
+      redirectUri: asString(map['redirectUri'], 'NativeCodeRequest.redirectUri'),
+    );
+  }
+
+  final String clientId;
+  final String code;
+  final String codeVerifier;
+  final String redirectUri;
+
+  Map<String, Object?> toJson() => {
+    'clientId': clientId,
+    'code': code,
+    'codeVerifier': codeVerifier,
+    'redirectUri': redirectUri,
+  };
+}
+
+class NativeRefreshRequest {
+  const NativeRefreshRequest({required this.clientId, required this.refreshToken});
+
+  factory NativeRefreshRequest.fromJson(Object? json) {
+    final map = asObject(json, 'NativeRefreshRequest');
+    return NativeRefreshRequest(
+      clientId: asString(map['clientId'], 'NativeRefreshRequest.clientId'),
+      refreshToken: asString(map['refreshToken'], 'NativeRefreshRequest.refreshToken'),
+    );
+  }
+
+  final String clientId;
+  final String refreshToken;
+
+  Map<String, Object?> toJson() => {
+    'clientId': clientId,
+    'refreshToken': refreshToken,
+  };
+}
+
+class NativeTokens {
+  const NativeTokens({required this.accessToken, required this.accessExpiresAt, required this.refreshToken, required this.sessionId, required this.userId, required this.sessionExpiresAt});
+
+  factory NativeTokens.fromJson(Object? json) {
+    final map = asObject(json, 'NativeTokens');
+    return NativeTokens(
+      accessToken: asString(map['accessToken'], 'NativeTokens.accessToken'),
+      accessExpiresAt: asString(map['accessExpiresAt'], 'NativeTokens.accessExpiresAt'),
+      refreshToken: asString(map['refreshToken'], 'NativeTokens.refreshToken'),
+      sessionId: asString(map['sessionId'], 'NativeTokens.sessionId'),
+      userId: asString(map['userId'], 'NativeTokens.userId'),
+      sessionExpiresAt: asString(map['sessionExpiresAt'], 'NativeTokens.sessionExpiresAt'),
+    );
+  }
+
+  final String accessToken;
+  final String accessExpiresAt;
+  final String refreshToken;
+  final String sessionId;
+  final String userId;
+  final String sessionExpiresAt;
+
+  Map<String, Object?> toJson() => {
+    'accessToken': accessToken,
+    'accessExpiresAt': accessExpiresAt,
+    'refreshToken': refreshToken,
+    'sessionId': sessionId,
+    'userId': userId,
+    'sessionExpiresAt': sessionExpiresAt,
+  };
+}
+
+class SessionDevice {
+  const SessionDevice({required this.id, required this.createdAt, required this.lastSeenAt, required this.ua, required this.ip, required this.client, required this.current});
+
+  factory SessionDevice.fromJson(Object? json) {
+    final map = asObject(json, 'SessionDevice');
+    return SessionDevice(
+      id: asString(map['id'], 'SessionDevice.id'),
+      createdAt: asString(map['createdAt'], 'SessionDevice.createdAt'),
+      lastSeenAt: asString(map['lastSeenAt'], 'SessionDevice.lastSeenAt'),
+      ua: map['ua'] == null ? null : asString(map['ua'], 'SessionDevice.ua'),
+      ip: map['ip'] == null ? null : asString(map['ip'], 'SessionDevice.ip'),
+      client: SessionDeviceClient.fromJson(map['client']),
+      current: asBool(map['current'], 'SessionDevice.current'),
+    );
+  }
+
+  final String id;
+  final String createdAt;
+  final String lastSeenAt;
+  final String? ua;
+  final String? ip;
+  final SessionDeviceClient client;
+  final bool current;
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'createdAt': createdAt,
+    'lastSeenAt': lastSeenAt,
+    'ua': ua,
+    'ip': ip,
+    'client': client.toJson(),
+    'current': current,
+  };
+}
+
+enum SessionDeviceClient {
+  browser('browser'),
+  native('native'),
+  unknown(null);
+
+  const SessionDeviceClient(this._wire);
+
+  static SessionDeviceClient fromJson(Object? json) => switch (json) {
+    'browser' => browser,
+    'native' => native,
+    String() => unknown,
+    _ => throw const FormatException('SessionDeviceClient has an unexpected value'),
+  };
+
+  final String? _wire;
+
+  String toJson() => _wire ?? (throw StateError('SessionDeviceClient.unknown cannot be sent'));
+}
+
+class User {
+  const User({required this.id, required this.email, required this.name, required this.avatarKey, required this.hasPassword});
+
+  factory User.fromJson(Object? json) {
+    final map = asObject(json, 'User');
+    return User(
+      id: asString(map['id'], 'User.id'),
+      email: asString(map['email'], 'User.email'),
+      name: asString(map['name'], 'User.name'),
+      avatarKey: map['avatarKey'] == null ? null : asString(map['avatarKey'], 'User.avatarKey'),
+      hasPassword: asBool(map['hasPassword'], 'User.hasPassword'),
+    );
+  }
+
+  final String id;
+  final String email;
+  final String name;
+  final String? avatarKey;
+  final bool hasPassword;
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'email': email,
+    'name': name,
+    'avatarKey': avatarKey,
+    'hasPassword': hasPassword,
+  };
 }

@@ -55,11 +55,11 @@ const roundTripValue = (type, source) => {
   return source;
 };
 
-export function generate({ contract, selection, schema, allowlist, version, sample }) {
+export function generate({ contract, unauthenticated, schema, allowlist, version, sample }) {
   const declarations = new Declarations();
   const document = documentSource({ declarations, schema });
   document.root();
-  const { operations, componentExamples } = buildContract({ contract, selection, documentSource: document });
+  const { operations, componentExamples } = buildContract({ contract, unauthenticated, documentSource: document });
 
   const requestTypes = operations.filter((operation) => operation.request).map((operation) => operation.request.type);
   const responseTypes = operations.flatMap((operation) => [...(operation.response ? [operation.response] : []), ...operation.errors]);

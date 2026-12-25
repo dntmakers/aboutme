@@ -2,12 +2,1701 @@
 // dart format off
 
 import 'auth.dart';
+import 'oauth_agent_access.dart';
+import 'resumes.dart';
+import 'shared.dart';
+import 'views.dart';
 
 final contractExamples =
     <({String name, Object? json, Object? Function(Object?) roundTrip})>[
   (
+    name: 'clearResumeCheckpoints response 401',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'session_required', 'message': 'a valid session is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'clearResumeCheckpoints response 403',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'csrf_rejected', 'message': 'CSRF validation failed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'clearResumeCheckpoints response 404',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'resume_not_found', 'message': 'resume not found'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'clearResumeCheckpoints response 405',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'method_not_allowed', 'message': 'method not allowed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'clearResumeCheckpoints response 409',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'idempotency_key_reuse', 'message': 'this idempotency key was used with a different request'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'clearResumeCheckpoints response 429',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'rate_limited', 'message': 'too many requests; retry later'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'clearResumeCheckpoints response 500',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'internal_error', 'message': 'internal server error'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'createProject response 401',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'session_required', 'message': 'a valid session is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'createProject response 403',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'csrf_rejected', 'message': 'CSRF validation failed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'createProject response 413',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'body_too_large', 'message': 'request body exceeds the maximum size'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'createProject response 429',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'rate_limited', 'message': 'too many requests; retry later'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'createProject response 500',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'internal_error', 'message': 'internal server error'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'createResume request',
+    json: <String, Object?>{'title': 'Backend engineer', 'lng': 'en'},
+    roundTrip: (json) => CreateResumeRequest.fromJson(json).toJson(),
+  ),
+  (
+    name: 'createResume response 201',
+    json: <String, Object?>{'data': <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'lng': 'en', 'revision': '1', 'live': false, 'slug': null, 'downloadEnabled': false, 'seoGeoEnabled': false, 'publicTitle': null, 'faviconEmoji': null, 'signInToView': false, 'showcase': null, 'schemaVersion': 6, 'createdAt': '2026-08-12T09:00:00Z', 'updatedAt': '2026-08-12T09:00:00Z', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}},
+    roundTrip: (json) => {'data': Resume.fromJson((json as Map<String, Object?>)['data']).toJson()},
+  ),
+  (
+    name: 'createResume response 400',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'precondition_not_supported', 'message': 'resume creation has no prior revision to match'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'createResume response 401',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'session_required', 'message': 'a valid session is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'createResume response 403',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'csrf_rejected', 'message': 'CSRF validation failed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'createResume response 405',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'method_not_allowed', 'message': 'method not allowed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'createResume response 409',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'resume_cap_exceeded', 'message': 'this account already has the maximum number of resumes'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'createResume response 413',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'body_too_large', 'message': 'request body exceeds the maximum size'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'createResume response 422',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'document_invalid', 'message': 'the resulting document is invalid', 'details': <String, Object?>{'issues': <Object?>[<String, Object?>{'path': 'content.experience.entries[0].title', 'code': 'too_long', 'message': 'value exceeds the field\'s maximum length'}]}}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'createResume response 429',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'rate_limited', 'message': 'too many requests; retry later'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'createResume response 500',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'internal_error', 'message': 'internal server error'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteAccount response 400',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'request_invalid', 'message': 'invalid account request'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteAccount response 401',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'session_required', 'message': 'a valid session is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteAccount response 403',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'reauth_required', 'message': 'recent reauthentication is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteAccount response 405',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'method_not_allowed', 'message': 'method not allowed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteAccount response 409',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'account_changed', 'message': 'account changed; try again'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteAccount response 429',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'rate_limited', 'message': 'too many requests; retry later'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteAccount response 500',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'internal_error', 'message': 'internal server error'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteAccount response 503',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'account_unavailable', 'message': 'account operation unavailable; try again'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteProject response 401',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'session_required', 'message': 'a valid session is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteProject response 403',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'reauth_required', 'message': 'recent reauthentication is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteProject response 413',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'body_too_large', 'message': 'request body exceeds the maximum size'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteProject response 428',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'precondition_required', 'message': 'this mutation requires an If-Match header'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteProject response 429',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'rate_limited', 'message': 'too many requests; retry later'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteProject response 500',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'internal_error', 'message': 'internal server error'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteProject response 503',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'public_state_busy', 'message': 'public state is busy'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteResume response 400',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'idempotency_key_required', 'message': 'every mutation requires an Idempotency-Key header'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteResume response 401',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'session_required', 'message': 'a valid session is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteResume response 403',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'csrf_rejected', 'message': 'CSRF validation failed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteResume response 404',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'resume_not_found', 'message': 'resume not found'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteResume response 405',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'method_not_allowed', 'message': 'method not allowed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteResume response 409',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'idempotency_key_reuse', 'message': 'this idempotency key was used with a different request'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteResume response 412',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'revision_mismatch', 'message': 'the resume was modified since you last loaded it', 'details': <String, Object?>{'revision': '44', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteResume response 413',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'body_too_large', 'message': 'request body exceeds the maximum size'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteResume response 428',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'precondition_required', 'message': 'this mutation requires an If-Match header'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteResume response 429',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'rate_limited', 'message': 'too many requests; retry later'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteResume response 500',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'internal_error', 'message': 'internal server error'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteResumeCheckpoint response 401',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'session_required', 'message': 'a valid session is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteResumeCheckpoint response 403',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'csrf_rejected', 'message': 'CSRF validation failed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteResumeCheckpoint response 404',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'resume_not_found', 'message': 'resume not found'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteResumeCheckpoint response 405',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'method_not_allowed', 'message': 'method not allowed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteResumeCheckpoint response 409',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'idempotency_key_reuse', 'message': 'this idempotency key was used with a different request'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteResumeCheckpoint response 429',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'rate_limited', 'message': 'too many requests; retry later'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteResumeCheckpoint response 500',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'internal_error', 'message': 'internal server error'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteResumeEntry response 400',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'idempotency_key_required', 'message': 'every mutation requires an Idempotency-Key header'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteResumeEntry response 401',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'session_required', 'message': 'a valid session is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteResumeEntry response 403',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'csrf_rejected', 'message': 'CSRF validation failed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteResumeEntry response 404',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'resume_not_found', 'message': 'resume not found'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteResumeEntry response 405',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'method_not_allowed', 'message': 'method not allowed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteResumeEntry response 409',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'idempotency_key_reuse', 'message': 'this idempotency key was used with a different request'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteResumeEntry response 412',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'revision_mismatch', 'message': 'the resume was modified since you last loaded it', 'details': <String, Object?>{'revision': '44', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteResumeEntry response 413',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'body_too_large', 'message': 'request body exceeds the maximum size'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteResumeEntry response 428',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'precondition_required', 'message': 'this mutation requires an If-Match header'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteResumeEntry response 429',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'rate_limited', 'message': 'too many requests; retry later'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteResumeEntry response 500',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'internal_error', 'message': 'internal server error'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteResumePhoto response 400',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'idempotency_key_required', 'message': 'every mutation requires an Idempotency-Key header'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteResumePhoto response 401',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'session_required', 'message': 'a valid session is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteResumePhoto response 403',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'csrf_rejected', 'message': 'CSRF validation failed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteResumePhoto response 404',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'media_not_found', 'message': 'this resume has no photo'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteResumePhoto response 405',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'method_not_allowed', 'message': 'method not allowed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteResumePhoto response 409',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'idempotency_key_reuse', 'message': 'this idempotency key was used with a different request'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteResumePhoto response 412',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'revision_mismatch', 'message': 'the resume was modified since you last loaded it', 'details': <String, Object?>{'revision': '44', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteResumePhoto response 413',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'body_too_large', 'message': 'request body exceeds the maximum size'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteResumePhoto response 428',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'precondition_required', 'message': 'this mutation requires an If-Match header'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteResumePhoto response 429',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'rate_limited', 'message': 'too many requests; retry later'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteResumePhoto response 500',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'internal_error', 'message': 'internal server error'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteSession response 403',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'csrf_rejected', 'message': 'CSRF validation failed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteSession response 404',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'not_found', 'message': 'no such session'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'deleteSessions response 403',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'csrf_rejected', 'message': 'CSRF validation failed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'downloadResumePDF response 401',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'session_required', 'message': 'a valid session is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'downloadResumePDF response 404',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'resume_not_found', 'message': 'resume not found'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'downloadResumePDF response 405',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'method_not_allowed', 'message': 'method not allowed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'downloadResumePDF response 429',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'rate_limited', 'message': 'too many requests; retry later'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'downloadResumePDF response 503',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'internal_error', 'message': 'PDF export is temporarily unavailable'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'exchangeNativeCode response 200',
+    json: <String, Object?>{'data': <String, Object?>{'accessToken': 'amna_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8', 'accessExpiresAt': '2026-12-25T12:15:00Z', 'refreshToken': 'amnr_HxwdHhsaGRgXFhUUExIREA8ODQwLCgkIBwYFBAMCAQA', 'sessionId': '018f5b6a-9a3e-7c21-8b1e-000000000002', 'userId': '018f5b6a-9a3e-7c21-8b1e-000000000001', 'sessionExpiresAt': '2027-03-25T12:00:00Z'}},
+    roundTrip: (json) => {'data': NativeTokens.fromJson((json as Map<String, Object?>)['data']).toJson()},
+  ),
+  (
+    name: 'exchangeNativeCode response 400',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'native_code_invalid', 'message': 'the sign-in code is invalid or expired'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'exchangeNativeCode response 404',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'not_found', 'message': 'resource not found'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'exchangeNativeCode response 413',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'body_too_large', 'message': 'request body is too large'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'exchangeNativeCode response 415',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'media_type_unsupported', 'message': 'Content-Type must be application/json'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'exchangeNativeCode response 429',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'rate_limited', 'message': 'too many requests; retry later'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'exchangeNativeCode response 503',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'authentication_unavailable', 'message': 'authentication is temporarily unavailable'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
     name: 'getCapabilities response 200',
-    json: <String, Object?>{'data': <String, Object?>{'providerLogin': true, 'providers': <Object?>['google'], 'agentAccess': false, 'passwordRegistration': true, 'passkeyEnrollment': false, 'totpEnrollment': false, 'signInToView': false, 'githubEvidence': false}},
+    json: <String, Object?>{'data': <String, Object?>{'providerLogin': true, 'providers': <Object?>['google'], 'agentAccess': false, 'passwordRegistration': true, 'passkeyEnrollment': false, 'totpEnrollment': false, 'signInToView': false, 'githubEvidence': false, 'nativeApp': <String, Object?>{'minimumBuild': <String, Object?>{'ios': 1, 'android': 1}}}},
     roundTrip: (json) => {'data': Capabilities.fromJson((json as Map<String, Object?>)['data']).toJson()},
+  ),
+  (
+    name: 'getMe response 200',
+    json: <String, Object?>{'data': <String, Object?>{'user': <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000001', 'email': 'ada@example.com', 'name': 'Ada Lovelace', 'avatarKey': null, 'hasPassword': false}, 'csrfToken': 'kQ2f9Z3sV1n8LhTt7v0wYb-example', 'identities': <Object?>[<String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'provider': 'google', 'createdAt': '2026-09-18T12:00:00Z'}]}},
+    roundTrip: (json) => {'data': GetMeData.fromJson((json as Map<String, Object?>)['data']).toJson()},
+  ),
+  (
+    name: 'getMe response 401',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'session_required', 'message': 'a valid session is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'getProject response 401',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'session_required', 'message': 'a valid session is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'getProject response 429',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'rate_limited', 'message': 'too many requests; retry later'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'getProject response 500',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'internal_error', 'message': 'internal server error'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'getResume response 200',
+    json: <String, Object?>{'data': <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'lng': 'en', 'revision': '42', 'live': true, 'slug': 'ada-lovelace', 'downloadEnabled': true, 'seoGeoEnabled': true, 'publicTitle': 'Danny from aboutme.vn', 'faviconEmoji': '🚀', 'signInToView': false, 'showcase': null, 'schemaVersion': 6, 'createdAt': '2026-08-01T09:00:00Z', 'updatedAt': '2026-08-11T18:20:00Z', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}},
+    roundTrip: (json) => {'data': Resume.fromJson((json as Map<String, Object?>)['data']).toJson()},
+  ),
+  (
+    name: 'getResume response 400',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'request_invalid', 'message': 'resume id is not a UUID'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'getResume response 401',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'session_required', 'message': 'a valid session is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'getResume response 404',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'resume_not_found', 'message': 'resume not found'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'getResume response 405',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'method_not_allowed', 'message': 'method not allowed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'getResume response 429',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'rate_limited', 'message': 'too many requests; retry later'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'getResume response 500',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'internal_error', 'message': 'internal server error'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'getResumeCheckpoint response 401',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'session_required', 'message': 'a valid session is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'getResumeCheckpoint response 404',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'resume_not_found', 'message': 'resume not found'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'getResumeCheckpoint response 405',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'method_not_allowed', 'message': 'method not allowed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'getResumeCheckpoint response 429',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'rate_limited', 'message': 'too many requests; retry later'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'getResumeCheckpoint response 500',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'internal_error', 'message': 'internal server error'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'getResumePhoto response 400',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'request_invalid', 'message': 'If-None-Match must be one well-formed strong tag'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'getResumePhoto response 401',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'session_required', 'message': 'a valid session is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'getResumePhoto response 404',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'media_not_found', 'message': 'this resume has no photo'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'getResumePhoto response 405',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'method_not_allowed', 'message': 'method not allowed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'getResumePhoto response 429',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'rate_limited', 'message': 'too many requests; retry later'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'getResumePhoto response 500',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'internal_error', 'message': 'internal server error'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'getResumeViewCounts response 200',
+    json: <String, Object?>{'data': <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'slug': 'ada-lovelace', 'live': true, 'today': '2026-09-26', 'days': <Object?>[<String, Object?>{'date': '2026-09-26', 'real': 2, 'bot': 1, 'datacenter': 3, 'anomaly': 0, 'invalid': 1, 'crawler': 4}], 'months': <Object?>[<String, Object?>{'month': '2026-09', 'real': 12, 'filtered': 31}], 'previews': <Object?>[<String, Object?>{'platform': 'zalo', 'fetches': 3}]}},
+    roundTrip: (json) => {'data': ResumeViewCountsResponseData.fromJson((json as Map<String, Object?>)['data']).toJson()},
+  ),
+  (
+    name: 'getResumeViewCounts response 401',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'session_required', 'message': 'a valid session is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'getResumeViewCounts response 404',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'resume_not_found', 'message': 'resume not found'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'getResumeViewCounts response 429',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'rate_limited', 'message': 'too many requests; retry later'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'getResumeViewCounts response 500',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'internal_error', 'message': 'internal server error'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'getSessions response 200',
+    json: <String, Object?>{'data': <Object?>[<String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000002', 'createdAt': '2026-08-01T12:00:00Z', 'lastSeenAt': '2026-08-02T09:30:00Z', 'ua': 'Mozilla/5.0 (Macintosh; ...)', 'ip': '203.0.113.7', 'client': 'browser', 'current': true}]},
+    roundTrip: (json) => {'data': [for (final item in (json as Map<String, Object?>)['data'] as List<Object?>) SessionDevice.fromJson(item).toJson()]},
+  ),
+  (
+    name: 'headResumePDF response 401',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'session_required', 'message': 'a valid session is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'headResumePDF response 404',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'resume_not_found', 'message': 'resume not found'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'headResumePDF response 405',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'method_not_allowed', 'message': 'method not allowed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'headResumePDF response 429',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'rate_limited', 'message': 'too many requests; retry later'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'headResumePDF response 503',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'internal_error', 'message': 'PDF export is temporarily unavailable'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'linkResumeProject response 200',
+    json: <String, Object?>{'data': <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'lng': 'en', 'revision': '43', 'live': true, 'slug': 'ada-lovelace', 'downloadEnabled': true, 'seoGeoEnabled': true, 'publicTitle': 'Danny from aboutme.vn', 'faviconEmoji': '🚀', 'signInToView': false, 'showcase': null, 'schemaVersion': 6, 'createdAt': '2026-08-01T09:00:00Z', 'updatedAt': '2026-08-12T09:05:00Z', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}},
+    roundTrip: (json) => {'data': Resume.fromJson((json as Map<String, Object?>)['data']).toJson()},
+  ),
+  (
+    name: 'linkResumeProject response 400',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'idempotency_key_required', 'message': 'every mutation requires an Idempotency-Key header'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'linkResumeProject response 401',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'session_required', 'message': 'a valid session is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'linkResumeProject response 403',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'csrf_rejected', 'message': 'CSRF validation failed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'linkResumeProject response 404',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'entry_not_found', 'message': 'entry not found'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'linkResumeProject response 405',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'method_not_allowed', 'message': 'method not allowed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'linkResumeProject response 409',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'project_already_linked', 'message': 'the resume already links this project'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'linkResumeProject response 412',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'revision_mismatch', 'message': 'the resume was modified since you last loaded it', 'details': <String, Object?>{'revision': '44', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'linkResumeProject response 413',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'body_too_large', 'message': 'request body exceeds the maximum size'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'linkResumeProject response 422',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'document_invalid', 'message': 'the resulting document is invalid', 'details': <String, Object?>{'issues': <Object?>[<String, Object?>{'path': 'content.experience.entries[0].title', 'code': 'too_long', 'message': 'value exceeds the field\'s maximum length'}]}}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'linkResumeProject response 428',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'precondition_required', 'message': 'this mutation requires an If-Match header'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'linkResumeProject response 429',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'rate_limited', 'message': 'too many requests; retry later'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'linkResumeProject response 500',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'internal_error', 'message': 'internal server error'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'listAgentGrants response 200',
+    json: <String, Object?>{'data': <String, Object?>{'grants': <Object?>[<String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000030', 'clientName': 'Resume assistant', 'clientKind': 'dcr', 'clientHost': null, 'scopes': <Object?>['resumes:read', 'resumes:write'], 'createdAt': '2026-09-01T09:00:00Z', 'lastUsedAt': null}]}},
+    roundTrip: (json) => {'data': OAuthAgentGrantsResponseData.fromJson((json as Map<String, Object?>)['data']).toJson()},
+  ),
+  (
+    name: 'listAgentGrants response 401',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'session_required', 'message': 'a valid session is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'listProjects response 401',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'session_required', 'message': 'a valid session is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'listProjects response 429',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'rate_limited', 'message': 'too many requests; retry later'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'listProjects response 500',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'internal_error', 'message': 'internal server error'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'listResumeCheckpoints response 401',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'session_required', 'message': 'a valid session is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'listResumeCheckpoints response 404',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'resume_not_found', 'message': 'resume not found'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'listResumeCheckpoints response 405',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'method_not_allowed', 'message': 'method not allowed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'listResumeCheckpoints response 429',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'rate_limited', 'message': 'too many requests; retry later'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'listResumeCheckpoints response 500',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'internal_error', 'message': 'internal server error'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'listResumeViewCounts response 200',
+    json: <String, Object?>{'data': <String, Object?>{'today': '2026-09-26', 'resumes': <Object?>[<String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'slug': 'ada-lovelace', 'live': true, 'last7': <String, Object?>{'real': 4, 'filtered': 9}, 'last30': <String, Object?>{'real': 12, 'filtered': 31}, 'last90': <String, Object?>{'real': 20, 'filtered': 55}}]}},
+    roundTrip: (json) => {'data': ViewSummaryResponseData.fromJson((json as Map<String, Object?>)['data']).toJson()},
+  ),
+  (
+    name: 'listResumeViewCounts response 401',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'session_required', 'message': 'a valid session is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'listResumeViewCounts response 429',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'rate_limited', 'message': 'too many requests; retry later'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'listResumeViewCounts response 500',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'internal_error', 'message': 'internal server error'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'listResumes response 200',
+    json: <String, Object?>{'data': <Object?>[<String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'lng': 'en', 'revision': '42', 'live': true, 'slug': 'ada-lovelace', 'downloadEnabled': true, 'seoGeoEnabled': true, 'publicTitle': 'Danny from aboutme.vn', 'faviconEmoji': '🚀', 'signInToView': false, 'showcase': null, 'schemaVersion': 6, 'createdAt': '2026-08-01T09:00:00Z', 'updatedAt': '2026-08-11T18:20:00Z'}]},
+    roundTrip: (json) => {'data': [for (final item in (json as Map<String, Object?>)['data'] as List<Object?>) ResumeSummary.fromJson(item).toJson()]},
+  ),
+  (
+    name: 'listResumes response 400',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'unsupported_schema_version', 'message': 'requested resume schema version is not accepted', 'details': <String, Object?>{'acceptedVersions': <Object?>[1, 2, 3, 4, 5, 6]}}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'listResumes response 401',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'session_required', 'message': 'a valid session is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'listResumes response 405',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'method_not_allowed', 'message': 'method not allowed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'listResumes response 429',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'rate_limited', 'message': 'too many requests; retry later'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'listResumes response 500',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'internal_error', 'message': 'internal server error'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'postAuthLogout response 403',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'csrf_rejected', 'message': 'CSRF validation failed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'publishResume request',
+    json: <String, Object?>{'slug': 'ada-lovelace', 'live': true, 'downloadEnabled': true, 'seoGeoEnabled': false},
+    roundTrip: (json) => PublishResumeRequest.fromJson(json).toJson(),
+  ),
+  (
+    name: 'publishResume response 200',
+    json: <String, Object?>{'data': <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'lng': 'en', 'revision': '43', 'live': true, 'slug': 'ada-lovelace', 'downloadEnabled': true, 'seoGeoEnabled': true, 'publicTitle': 'Danny from aboutme.vn', 'faviconEmoji': '🚀', 'signInToView': false, 'showcase': null, 'schemaVersion': 6, 'createdAt': '2026-08-01T09:00:00Z', 'updatedAt': '2026-08-12T09:05:00Z', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}},
+    roundTrip: (json) => {'data': Resume.fromJson((json as Map<String, Object?>)['data']).toJson()},
+  ),
+  (
+    name: 'publishResume response 400',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'idempotency_key_required', 'message': 'every mutation requires an Idempotency-Key header'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'publishResume response 401',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'session_required', 'message': 'a valid session is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'publishResume response 403',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'reauth_required', 'message': 'recent reauthentication is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'publishResume response 404',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'resume_not_found', 'message': 'resume not found'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'publishResume response 405',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'method_not_allowed', 'message': 'method not allowed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'publishResume response 409',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'slug_taken', 'message': 'that slug is not available'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'publishResume response 412',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'revision_mismatch', 'message': 'the resume was modified since you last loaded it', 'details': <String, Object?>{'revision': '44', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'publishResume response 413',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'body_too_large', 'message': 'request body exceeds the maximum size'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'publishResume response 422',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'publish_invalid', 'message': 'resume cannot be published', 'details': <String, Object?>{'issues': <Object?>[<String, Object?>{'path': 'personalDetails.fullName', 'code': 'required', 'message': 'full name is required for publication'}]}}},
+    roundTrip: (json) => PublishError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'publishResume response 428',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'precondition_required', 'message': 'this mutation requires an If-Match header'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'publishResume response 429',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'rate_limited', 'message': 'too many requests; retry later'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'publishResume response 500',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'internal_error', 'message': 'internal server error'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'publishResume response 503',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'public_state_busy', 'message': 'public state is busy; retry shortly'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'reauthNativeSession response 400',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'native_code_invalid', 'message': 'the sign-in code is invalid or expired'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'reauthNativeSession response 401',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'session_required', 'message': 'a valid session is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'reauthNativeSession response 404',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'not_found', 'message': 'resource not found'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'reauthNativeSession response 413',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'body_too_large', 'message': 'request body is too large'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'reauthNativeSession response 415',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'media_type_unsupported', 'message': 'Content-Type must be application/json'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'reauthNativeSession response 429',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'rate_limited', 'message': 'too many requests; retry later'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'reauthNativeSession response 500',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'internal_error', 'message': 'internal server error'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'reauthNativeSession response 503',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'authentication_unavailable', 'message': 'authentication is temporarily unavailable'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'refreshNativeSession response 200',
+    json: <String, Object?>{'data': <String, Object?>{'accessToken': 'amna_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8', 'accessExpiresAt': '2026-12-25T12:15:00Z', 'refreshToken': 'amnr_HxwdHhsaGRgXFhUUExIREA8ODQwLCgkIBwYFBAMCAQA', 'sessionId': '018f5b6a-9a3e-7c21-8b1e-000000000002', 'userId': '018f5b6a-9a3e-7c21-8b1e-000000000001', 'sessionExpiresAt': '2027-03-25T12:00:00Z'}},
+    roundTrip: (json) => {'data': NativeTokens.fromJson((json as Map<String, Object?>)['data']).toJson()},
+  ),
+  (
+    name: 'refreshNativeSession response 400',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'native_request_invalid', 'message': 'the app request is invalid'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'refreshNativeSession response 401',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'native_session_ended', 'message': 'this session has ended; sign in again'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'refreshNativeSession response 404',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'not_found', 'message': 'resource not found'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'refreshNativeSession response 413',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'body_too_large', 'message': 'request body is too large'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'refreshNativeSession response 415',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'media_type_unsupported', 'message': 'Content-Type must be application/json'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'refreshNativeSession response 429',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'rate_limited', 'message': 'too many requests; retry later'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'refreshNativeSession response 503',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'authentication_unavailable', 'message': 'authentication is temporarily unavailable'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'refreshResumeProjectEntry response 200',
+    json: <String, Object?>{'data': <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'lng': 'en', 'revision': '43', 'live': true, 'slug': 'ada-lovelace', 'downloadEnabled': true, 'seoGeoEnabled': true, 'publicTitle': 'Danny from aboutme.vn', 'faviconEmoji': '🚀', 'signInToView': false, 'showcase': null, 'schemaVersion': 6, 'createdAt': '2026-08-01T09:00:00Z', 'updatedAt': '2026-08-12T09:05:00Z', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}},
+    roundTrip: (json) => {'data': Resume.fromJson((json as Map<String, Object?>)['data']).toJson()},
+  ),
+  (
+    name: 'refreshResumeProjectEntry response 400',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'idempotency_key_required', 'message': 'every mutation requires an Idempotency-Key header'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'refreshResumeProjectEntry response 401',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'session_required', 'message': 'a valid session is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'refreshResumeProjectEntry response 403',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'csrf_rejected', 'message': 'CSRF validation failed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'refreshResumeProjectEntry response 404',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'project_not_found', 'message': 'project not found'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'refreshResumeProjectEntry response 405',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'method_not_allowed', 'message': 'method not allowed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'refreshResumeProjectEntry response 409',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'idempotency_key_reuse', 'message': 'this idempotency key was used with a different request'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'refreshResumeProjectEntry response 412',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'revision_mismatch', 'message': 'the resume was modified since you last loaded it', 'details': <String, Object?>{'revision': '44', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'refreshResumeProjectEntry response 413',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'body_too_large', 'message': 'request body exceeds the maximum size'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'refreshResumeProjectEntry response 422',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'document_invalid', 'message': 'the resulting document is invalid', 'details': <String, Object?>{'issues': <Object?>[<String, Object?>{'path': 'content.experience.entries[0].title', 'code': 'too_long', 'message': 'value exceeds the field\'s maximum length'}]}}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'refreshResumeProjectEntry response 428',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'precondition_required', 'message': 'this mutation requires an If-Match header'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'refreshResumeProjectEntry response 429',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'rate_limited', 'message': 'too many requests; retry later'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'refreshResumeProjectEntry response 500',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'internal_error', 'message': 'internal server error'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'replaceProject response 401',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'session_required', 'message': 'a valid session is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'replaceProject response 403',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'reauth_required', 'message': 'recent reauthentication is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'replaceProject response 413',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'body_too_large', 'message': 'request body exceeds the maximum size'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'replaceProject response 428',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'precondition_required', 'message': 'this mutation requires an If-Match header'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'replaceProject response 429',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'rate_limited', 'message': 'too many requests; retry later'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'replaceProject response 500',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'internal_error', 'message': 'internal server error'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'replaceProject response 503',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'public_state_busy', 'message': 'public state is busy'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'restoreResumeCheckpoint response 200',
+    json: <String, Object?>{'data': <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'lng': 'en', 'revision': '43', 'live': true, 'slug': 'ada-lovelace', 'downloadEnabled': true, 'seoGeoEnabled': true, 'publicTitle': 'Danny from aboutme.vn', 'faviconEmoji': '🚀', 'signInToView': false, 'showcase': null, 'schemaVersion': 6, 'createdAt': '2026-08-01T09:00:00Z', 'updatedAt': '2026-08-12T09:05:00Z', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}},
+    roundTrip: (json) => {'data': Resume.fromJson((json as Map<String, Object?>)['data']).toJson()},
+  ),
+  (
+    name: 'restoreResumeCheckpoint response 400',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'idempotency_key_required', 'message': 'every mutation requires an Idempotency-Key header'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'restoreResumeCheckpoint response 401',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'session_required', 'message': 'a valid session is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'restoreResumeCheckpoint response 403',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'csrf_rejected', 'message': 'CSRF validation failed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'restoreResumeCheckpoint response 404',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'resume_not_found', 'message': 'resume not found'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'restoreResumeCheckpoint response 405',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'method_not_allowed', 'message': 'method not allowed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'restoreResumeCheckpoint response 409',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'idempotency_key_reuse', 'message': 'this idempotency key was used with a different request'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'restoreResumeCheckpoint response 412',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'revision_mismatch', 'message': 'the resume was modified since you last loaded it', 'details': <String, Object?>{'revision': '44', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'restoreResumeCheckpoint response 422',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'document_invalid', 'message': 'the resulting document is invalid', 'details': <String, Object?>{'issues': <Object?>[<String, Object?>{'path': 'content.experience.entries[0].title', 'code': 'too_long', 'message': 'value exceeds the field\'s maximum length'}]}}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'restoreResumeCheckpoint response 428',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'precondition_required', 'message': 'this mutation requires an If-Match header'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'restoreResumeCheckpoint response 429',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'rate_limited', 'message': 'too many requests; retry later'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'restoreResumeCheckpoint response 500',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'internal_error', 'message': 'internal server error'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'restoreResumeCheckpoint response 503',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'public_state_busy', 'message': 'public state is busy; retry shortly'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'revokeAgentGrant response 401',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'session_required', 'message': 'a valid session is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'revokeAgentGrant response 403',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'csrf_rejected', 'message': 'CSRF validation failed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'revokeAgentGrant response 404',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'not_found', 'message': 'no such agent grant'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumeMetadata request',
+    json: <String, Object?>{'title': 'Staff backend engineer'},
+    roundTrip: (json) => UpdateResumeMetadataRequest.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumeMetadata response 200',
+    json: <String, Object?>{'data': <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'lng': 'en', 'revision': '43', 'live': true, 'slug': 'ada-lovelace', 'downloadEnabled': true, 'seoGeoEnabled': true, 'publicTitle': 'Danny from aboutme.vn', 'faviconEmoji': '🚀', 'signInToView': false, 'showcase': null, 'schemaVersion': 6, 'createdAt': '2026-08-01T09:00:00Z', 'updatedAt': '2026-08-12T09:05:00Z', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}},
+    roundTrip: (json) => {'data': Resume.fromJson((json as Map<String, Object?>)['data']).toJson()},
+  ),
+  (
+    name: 'updateResumeMetadata response 400',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'idempotency_key_required', 'message': 'every mutation requires an Idempotency-Key header'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumeMetadata response 401',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'session_required', 'message': 'a valid session is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumeMetadata response 403',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'csrf_rejected', 'message': 'CSRF validation failed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumeMetadata response 404',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'resume_not_found', 'message': 'resume not found'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumeMetadata response 405',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'method_not_allowed', 'message': 'method not allowed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumeMetadata response 409',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'idempotency_key_reuse', 'message': 'this idempotency key was used with a different request'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumeMetadata response 412',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'revision_mismatch', 'message': 'the resume was modified since you last loaded it', 'details': <String, Object?>{'revision': '44', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumeMetadata response 413',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'body_too_large', 'message': 'request body exceeds the maximum size'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumeMetadata response 422',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'document_invalid', 'message': 'the resulting document is invalid', 'details': <String, Object?>{'issues': <Object?>[<String, Object?>{'path': 'content.experience.entries[0].title', 'code': 'too_long', 'message': 'value exceeds the field\'s maximum length'}]}}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumeMetadata response 428',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'precondition_required', 'message': 'this mutation requires an If-Match header'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumeMetadata response 429',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'rate_limited', 'message': 'too many requests; retry later'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumeMetadata response 500',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'internal_error', 'message': 'internal server error'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumePersonalDetails request',
+    json: <String, Object?>{'fullName': 'Ada Lovelace', 'headline': 'Backend engineer'},
+    roundTrip: (json) => PersonalDetailsPatch.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumePersonalDetails response 200',
+    json: <String, Object?>{'data': <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'lng': 'en', 'revision': '43', 'live': true, 'slug': 'ada-lovelace', 'downloadEnabled': true, 'seoGeoEnabled': true, 'publicTitle': 'Danny from aboutme.vn', 'faviconEmoji': '🚀', 'signInToView': false, 'showcase': null, 'schemaVersion': 6, 'createdAt': '2026-08-01T09:00:00Z', 'updatedAt': '2026-08-12T09:05:00Z', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}},
+    roundTrip: (json) => {'data': Resume.fromJson((json as Map<String, Object?>)['data']).toJson()},
+  ),
+  (
+    name: 'updateResumePersonalDetails response 400',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'idempotency_key_required', 'message': 'every mutation requires an Idempotency-Key header'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumePersonalDetails response 401',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'session_required', 'message': 'a valid session is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumePersonalDetails response 403',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'csrf_rejected', 'message': 'CSRF validation failed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumePersonalDetails response 404',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'resume_not_found', 'message': 'resume not found'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumePersonalDetails response 405',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'method_not_allowed', 'message': 'method not allowed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumePersonalDetails response 409',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'idempotency_key_reuse', 'message': 'this idempotency key was used with a different request'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumePersonalDetails response 412',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'revision_mismatch', 'message': 'the resume was modified since you last loaded it', 'details': <String, Object?>{'revision': '44', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumePersonalDetails response 413',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'body_too_large', 'message': 'request body exceeds the maximum size'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumePersonalDetails response 422',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'document_invalid', 'message': 'the resulting document is invalid', 'details': <String, Object?>{'issues': <Object?>[<String, Object?>{'path': 'content.experience.entries[0].title', 'code': 'too_long', 'message': 'value exceeds the field\'s maximum length'}]}}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumePersonalDetails response 428',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'precondition_required', 'message': 'this mutation requires an If-Match header'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumePersonalDetails response 429',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'rate_limited', 'message': 'too many requests; retry later'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumePersonalDetails response 500',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'internal_error', 'message': 'internal server error'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumePhotoCrop request',
+    json: <String, Object?>{'crop': <String, Object?>{'x': 0.1, 'y': 0.05, 'width': 0.8, 'height': 0.8}},
+    roundTrip: (json) => PhotoCropPatch.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumePhotoCrop response 200',
+    json: <String, Object?>{'data': <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'lng': 'en', 'revision': '43', 'live': true, 'slug': 'ada-lovelace', 'downloadEnabled': true, 'seoGeoEnabled': true, 'publicTitle': 'Danny from aboutme.vn', 'faviconEmoji': '🚀', 'signInToView': false, 'showcase': null, 'schemaVersion': 6, 'createdAt': '2026-08-01T09:00:00Z', 'updatedAt': '2026-08-12T09:05:00Z', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}},
+    roundTrip: (json) => {'data': Resume.fromJson((json as Map<String, Object?>)['data']).toJson()},
+  ),
+  (
+    name: 'updateResumePhotoCrop response 400',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'idempotency_key_required', 'message': 'every mutation requires an Idempotency-Key header'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumePhotoCrop response 401',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'session_required', 'message': 'a valid session is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumePhotoCrop response 403',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'csrf_rejected', 'message': 'CSRF validation failed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumePhotoCrop response 404',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'media_not_found', 'message': 'this resume has no photo'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumePhotoCrop response 405',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'method_not_allowed', 'message': 'method not allowed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumePhotoCrop response 409',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'idempotency_key_reuse', 'message': 'this idempotency key was used with a different request'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumePhotoCrop response 412',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'revision_mismatch', 'message': 'the resume was modified since you last loaded it', 'details': <String, Object?>{'revision': '44', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumePhotoCrop response 413',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'body_too_large', 'message': 'request body exceeds the maximum size'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumePhotoCrop response 422',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'document_invalid', 'message': 'the resulting document is invalid', 'details': <String, Object?>{'issues': <Object?>[<String, Object?>{'path': 'content.experience.entries[0].title', 'code': 'too_long', 'message': 'value exceeds the field\'s maximum length'}]}}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumePhotoCrop response 428',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'precondition_required', 'message': 'this mutation requires an If-Match header'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumePhotoCrop response 429',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'rate_limited', 'message': 'too many requests; retry later'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumePhotoCrop response 500',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'internal_error', 'message': 'internal server error'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumeSection request',
+    json: <String, Object?>{'displayName': 'Experience', 'iconKey': 'briefcase'},
+    roundTrip: (json) => SectionPatch.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumeSection response 200',
+    json: <String, Object?>{'data': <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'lng': 'en', 'revision': '43', 'live': true, 'slug': 'ada-lovelace', 'downloadEnabled': true, 'seoGeoEnabled': true, 'publicTitle': 'Danny from aboutme.vn', 'faviconEmoji': '🚀', 'signInToView': false, 'showcase': null, 'schemaVersion': 6, 'createdAt': '2026-08-01T09:00:00Z', 'updatedAt': '2026-08-12T09:05:00Z', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}},
+    roundTrip: (json) => {'data': Resume.fromJson((json as Map<String, Object?>)['data']).toJson()},
+  ),
+  (
+    name: 'updateResumeSection response 400',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'idempotency_key_required', 'message': 'every mutation requires an Idempotency-Key header'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumeSection response 401',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'session_required', 'message': 'a valid session is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumeSection response 403',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'csrf_rejected', 'message': 'CSRF validation failed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumeSection response 404',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'resume_not_found', 'message': 'resume not found'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumeSection response 405',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'method_not_allowed', 'message': 'method not allowed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumeSection response 409',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'idempotency_key_reuse', 'message': 'this idempotency key was used with a different request'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumeSection response 412',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'revision_mismatch', 'message': 'the resume was modified since you last loaded it', 'details': <String, Object?>{'revision': '44', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumeSection response 413',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'body_too_large', 'message': 'request body exceeds the maximum size'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumeSection response 422',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'document_invalid', 'message': 'the resulting document is invalid', 'details': <String, Object?>{'issues': <Object?>[<String, Object?>{'path': 'content.experience.entries[0].title', 'code': 'too_long', 'message': 'value exceeds the field\'s maximum length'}]}}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumeSection response 428',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'precondition_required', 'message': 'this mutation requires an If-Match header'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumeSection response 429',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'rate_limited', 'message': 'too many requests; retry later'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumeSection response 500',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'internal_error', 'message': 'internal server error'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumeStructure request',
+    json: <String, Object?>{'commands': <Object?>[<String, Object?>{'op': 'createSection', 'key': 'projects', 'sectionType': 'project', 'column': 'main', 'index': 0}, <String, Object?>{'op': 'moveSection', 'key': 'projects', 'column': 'sidebar', 'index': 0}]},
+    roundTrip: (json) => UpdateResumeStructureRequest.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumeStructure response 200',
+    json: <String, Object?>{'data': <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'lng': 'en', 'revision': '43', 'live': true, 'slug': 'ada-lovelace', 'downloadEnabled': true, 'seoGeoEnabled': true, 'publicTitle': 'Danny from aboutme.vn', 'faviconEmoji': '🚀', 'signInToView': false, 'showcase': null, 'schemaVersion': 6, 'createdAt': '2026-08-01T09:00:00Z', 'updatedAt': '2026-08-12T09:05:00Z', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}},
+    roundTrip: (json) => {'data': Resume.fromJson((json as Map<String, Object?>)['data']).toJson()},
+  ),
+  (
+    name: 'updateResumeStructure response 400',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'idempotency_key_required', 'message': 'every mutation requires an Idempotency-Key header'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumeStructure response 401',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'session_required', 'message': 'a valid session is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumeStructure response 403',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'csrf_rejected', 'message': 'CSRF validation failed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumeStructure response 404',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'resume_not_found', 'message': 'resume not found'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumeStructure response 405',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'method_not_allowed', 'message': 'method not allowed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumeStructure response 409',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'idempotency_key_reuse', 'message': 'this idempotency key was used with a different request'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumeStructure response 412',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'revision_mismatch', 'message': 'the resume was modified since you last loaded it', 'details': <String, Object?>{'revision': '44', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumeStructure response 413',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'body_too_large', 'message': 'request body exceeds the maximum size'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumeStructure response 422',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'document_invalid', 'message': 'the resulting document is invalid', 'details': <String, Object?>{'issues': <Object?>[<String, Object?>{'path': 'content.experience.entries[0].title', 'code': 'too_long', 'message': 'value exceeds the field\'s maximum length'}]}}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumeStructure response 428',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'precondition_required', 'message': 'this mutation requires an If-Match header'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumeStructure response 429',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'rate_limited', 'message': 'too many requests; retry later'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'updateResumeStructure response 500',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'internal_error', 'message': 'internal server error'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'uploadResumePhoto response 200',
+    json: <String, Object?>{'data': <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'lng': 'en', 'revision': '43', 'live': true, 'slug': 'ada-lovelace', 'downloadEnabled': true, 'seoGeoEnabled': true, 'publicTitle': 'Danny from aboutme.vn', 'faviconEmoji': '🚀', 'signInToView': false, 'showcase': null, 'schemaVersion': 6, 'createdAt': '2026-08-01T09:00:00Z', 'updatedAt': '2026-08-12T09:05:00Z', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}},
+    roundTrip: (json) => {'data': Resume.fromJson((json as Map<String, Object?>)['data']).toJson()},
+  ),
+  (
+    name: 'uploadResumePhoto response 400',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'idempotency_key_required', 'message': 'every mutation requires an Idempotency-Key header'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'uploadResumePhoto response 401',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'session_required', 'message': 'a valid session is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'uploadResumePhoto response 403',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'csrf_rejected', 'message': 'CSRF validation failed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'uploadResumePhoto response 404',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'resume_not_found', 'message': 'resume not found'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'uploadResumePhoto response 405',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'method_not_allowed', 'message': 'method not allowed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'uploadResumePhoto response 409',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'idempotency_key_reuse', 'message': 'this idempotency key was used with a different request'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'uploadResumePhoto response 412',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'revision_mismatch', 'message': 'the resume was modified since you last loaded it', 'details': <String, Object?>{'revision': '44', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'uploadResumePhoto response 413',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'media_too_large', 'message': 'the uploaded image exceeds the maximum size'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'uploadResumePhoto response 415',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'media_type_unsupported', 'message': 'only JPEG, PNG, or WebP images are accepted'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'uploadResumePhoto response 422',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'media_invalid', 'message': 'the image could not be decoded and normalized', 'details': <String, Object?>{'reason': 'malformed'}}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'uploadResumePhoto response 428',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'precondition_required', 'message': 'this mutation requires an If-Match header'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'uploadResumePhoto response 429',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'rate_limited', 'message': 'too many requests; retry later'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'uploadResumePhoto response 500',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'internal_error', 'message': 'internal server error'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'uploadResumePhoto response 503',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'media_busy', 'message': 'media processing is busy; retry shortly'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'upsertResumeEntry request',
+    json: <String, Object?>{'entry': <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-0000000000a1', 'title': 'Staff engineer'}},
+    roundTrip: (json) => EntryUpsert.fromJson(json).toJson(),
+  ),
+  (
+    name: 'upsertResumeEntry response 200',
+    json: <String, Object?>{'data': <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'lng': 'en', 'revision': '43', 'live': true, 'slug': 'ada-lovelace', 'downloadEnabled': true, 'seoGeoEnabled': true, 'publicTitle': 'Danny from aboutme.vn', 'faviconEmoji': '🚀', 'signInToView': false, 'showcase': null, 'schemaVersion': 6, 'createdAt': '2026-08-01T09:00:00Z', 'updatedAt': '2026-08-12T09:05:00Z', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}},
+    roundTrip: (json) => {'data': Resume.fromJson((json as Map<String, Object?>)['data']).toJson()},
+  ),
+  (
+    name: 'upsertResumeEntry response 400',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'idempotency_key_required', 'message': 'every mutation requires an Idempotency-Key header'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'upsertResumeEntry response 401',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'session_required', 'message': 'a valid session is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'upsertResumeEntry response 403',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'csrf_rejected', 'message': 'CSRF validation failed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'upsertResumeEntry response 404',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'project_not_found', 'message': 'project not found'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'upsertResumeEntry response 405',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'method_not_allowed', 'message': 'method not allowed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'upsertResumeEntry response 409',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'project_already_linked', 'message': 'the resume already links this project'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'upsertResumeEntry response 412',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'revision_mismatch', 'message': 'the resume was modified since you last loaded it', 'details': <String, Object?>{'revision': '44', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'upsertResumeEntry response 413',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'body_too_large', 'message': 'request body exceeds the maximum size'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'upsertResumeEntry response 422',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'document_invalid', 'message': 'the resulting document is invalid', 'details': <String, Object?>{'issues': <Object?>[<String, Object?>{'path': 'content.experience.entries[0].title', 'code': 'too_long', 'message': 'value exceeds the field\'s maximum length'}]}}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'upsertResumeEntry response 428',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'precondition_required', 'message': 'this mutation requires an If-Match header'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'upsertResumeEntry response 429',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'rate_limited', 'message': 'too many requests; retry later'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'upsertResumeEntry response 500',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'internal_error', 'message': 'internal server error'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'schema User',
+    json: <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000001', 'email': 'ada@example.com', 'name': 'Ada Lovelace', 'avatarKey': null, 'hasPassword': false},
+    roundTrip: (json) => User.fromJson(json).toJson(),
+  ),
+  (
+    name: 'schema Identity',
+    json: <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'provider': 'google', 'createdAt': '2026-09-18T12:00:00Z'},
+    roundTrip: (json) => Identity.fromJson(json).toJson(),
+  ),
+  (
+    name: 'schema SessionDevice',
+    json: <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000002', 'createdAt': '2026-08-01T12:00:00Z', 'lastSeenAt': '2026-08-02T09:30:00Z', 'ua': 'Mozilla/5.0 (Macintosh; ...)', 'ip': '203.0.113.7', 'client': 'browser', 'current': true},
+    roundTrip: (json) => SessionDevice.fromJson(json).toJson(),
+  ),
+  (
+    name: 'schema ResumeSummary',
+    json: <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'lng': 'en', 'revision': '42', 'live': true, 'slug': 'ada-lovelace', 'downloadEnabled': true, 'seoGeoEnabled': true, 'publicTitle': 'Danny from aboutme.vn', 'faviconEmoji': '🚀', 'signInToView': false, 'showcase': <String, Object?>{'state': 'listed', 'role': 'backend'}, 'schemaVersion': 6, 'createdAt': '2026-08-01T09:00:00Z', 'updatedAt': '2026-08-11T18:20:00Z'},
+    roundTrip: (json) => ResumeSummary.fromJson(json).toJson(),
+  ),
+  (
+    name: 'schema ProjectLinkRequest',
+    json: <String, Object?>{'projectId': '018f5b6a-9a3e-7c21-8b1e-0000000000c1'},
+    roundTrip: (json) => ProjectLinkRequest.fromJson(json).toJson(),
+  ),
+  (
+    name: 'schema EntryUpsert',
+    json: <String, Object?>{'entry': <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-0000000000a1', 'title': 'Staff engineer'}},
+    roundTrip: (json) => EntryUpsert.fromJson(json).toJson(),
+  ),
+  (
+    name: 'schema SectionPatch',
+    json: <String, Object?>{'displayName': 'Experience', 'iconKey': 'briefcase'},
+    roundTrip: (json) => SectionPatch.fromJson(json).toJson(),
+  ),
+  (
+    name: 'schema StructureCommand',
+    json: <String, Object?>{'op': 'moveSection', 'key': 'skills', 'column': 'sidebar', 'index': 1},
+    roundTrip: (json) => StructureCommand.fromJson(json).toJson(),
+  ),
+  (
+    name: 'schema PersonalDetailsPatch',
+    json: <String, Object?>{'fullName': 'Ada Lovelace', 'headline': 'Backend engineer'},
+    roundTrip: (json) => PersonalDetailsPatch.fromJson(json).toJson(),
+  ),
+  (
+    name: 'schema PhotoCropPatch',
+    json: <String, Object?>{'crop': <String, Object?>{'x': 0.1, 'y': 0.05, 'width': 0.8, 'height': 0.8}},
+    roundTrip: (json) => PhotoCropPatch.fromJson(json).toJson(),
   ),
 ];
