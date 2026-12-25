@@ -135,30 +135,114 @@ func jsonText(t *testing.T, value any) string {
 	return string(encoded)
 }
 
-func TestNativeSession_SignsInAndManagesAResume(t *testing.T) {
-	n := newNativeRouter(t)
-	browser := n.cookieHeader(t, n.newUser(t))
-	verifier, state := nativeText(t), nativeText(t)
+func (n *nativeRouter) approveNative(t *testing.T, browser http.Header, purpose string) map[string]string {
+	t.Helper()
+	verifier := nativeText(t)
 	challenge := sha256.Sum256([]byte(verifier))
-	redirect := nativeRouterOrigin + "/oauth/native/callback"
+	redirect := nativeRouterOrigin + auth.NativeCallbackPath
 	var approved struct {
 		RedirectTo string `json:"redirectTo"`
 	}
 	dataOf(t, n.do(t, http.MethodPost, auth.NativeAuthorizationPath, jsonText(t, map[string]string{
 		"clientId": auth.NativeClientID, "redirectUri": redirect, "responseType": "code",
 		"codeChallenge": base64.RawURLEncoding.EncodeToString(challenge[:]), "codeChallengeMethod": "S256",
-		"state": state, "platform": "ios", "purpose": "sign_in", "decision": "approve",
+		"state": nativeText(t), "platform": "ios", "purpose": purpose, "decision": "approve",
 	}), browser), http.StatusOK, &approved)
 	callback, err := url.Parse(approved.RedirectTo)
 	if err != nil {
 		t.Fatal(err)
 	}
+	return map[string]string{
+		"clientId": auth.NativeClientID, "code": callback.Query().Get("code"), "codeVerifier": verifier, "redirectUri": redirect,
+	}
+}
+
+func TestNativeOperations_EveryNameHasARouteInBearerMode(t *testing.T) {
+	n := newNativeRouter(t)
+	contract := map[string]contractOperation{}
+	for _, operation := range contractOperations(t) {
+		contract[operation.ID] = operation
+	}
+	for _, name := range testutil.NativeOperations(t) {
+		t.Run(name, func(t *testing.T) {
+			operation, present := contract[name]
+			if !present {
+				t.Fatal("the native operation list names it, docs/api/openapi.yaml does not")
+			}
+			rec := n.do(t, operation.Method, operation.url(), "", bearerHeader("invalid"))
+			if rec.Code != http.StatusUnauthorized || rec.Header().Get("WWW-Authenticate") != "Bearer" {
+				t.Fatalf("%s %s with an invalid token = %d, WWW-Authenticate %q, want 401 and Bearer: its route does not select bearer mode",
+					operation.Method, operation.Path, rec.Code, rec.Header().Get("WWW-Authenticate"))
+			}
+		})
+	}
+}
+
+func TestNativeSession_AccountDeletionNeedsRecentProofs(t *testing.T) {
+	n := newNativeRouter(t)
+	remove := func(t *testing.T, session testutil.NativeSession) *httptest.ResponseRecorder {
+		t.Helper()
+		return n.do(t, http.MethodDelete, auth.MePath, "", bearerHeader(session.AccessToken))
+	}
+	requireRefused := func(t *testing.T, session testutil.NativeSession) {
+		t.Helper()
+		if rec := remove(t, session); rec.Code != http.StatusForbidden || errorCode(t, rec) != "reauth_required" {
+			t.Fatalf("DELETE /me = %d %q, want 403 reauth_required", rec.Code, errorCode(t, rec))
+		}
+		if rec := n.do(t, http.MethodGet, auth.MePath, "", bearerHeader(session.AccessToken)); rec.Code != http.StatusOK {
+			t.Fatalf("GET /me after the refusal = %d, want the account and session kept", rec.Code)
+		}
+	}
+	exec := func(t *testing.T, query string, args ...any) {
+		t.Helper()
+		if _, err := n.pool.Exec(t.Context(), query, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, tc := range map[string]struct {
+		enrolled bool
+		age      string
+	}{
+		"old sign-in":                               {age: "20 minutes"},
+		"recent sign-in without a factor proof":     {enrolled: true, age: "0 minutes"},
+		"old sign-in without a recent factor proof": {enrolled: true, age: "20 minutes"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			userID, session := n.newNativeSession(t)
+			exec(t, `UPDATE sessions SET reauthenticated_at = now() - $2::text::interval WHERE id = $1`, session.ID, tc.age)
+			browser := n.cookieHeader(t, userID)
+			if tc.enrolled {
+				if _, err := n.q.CreateSecondFactorPolicy(t.Context(), store.CreateSecondFactorPolicyParams{
+					UserID: userID, WebauthnUserHandle: []byte(nativeText(t))[:32], EnabledAt: time.Now(),
+				}); err != nil {
+					t.Fatal(err)
+				}
+				exec(t, `UPDATE sessions SET second_factor_verified_at = now() WHERE user_id = $1 AND client = 'browser'`, userID)
+			}
+			requireRefused(t, session)
+
+			proof := jsonText(t, n.approveNative(t, browser, "reauth"))
+			if rec := n.do(t, http.MethodPost, auth.NativeReauthPath, proof, bearerHeader(session.AccessToken)); rec.Code != http.StatusNoContent {
+				t.Fatalf("reauth = %d (%s)", rec.Code, rec.Body)
+			}
+			if rec := remove(t, session); rec.Code != http.StatusNoContent {
+				t.Fatalf("DELETE /me after reauth = %d (%s), want 204", rec.Code, rec.Body)
+			}
+			var accounts int
+			if err := n.pool.QueryRow(t.Context(), `SELECT count(*) FROM users WHERE id = $1`, userID).Scan(&accounts); err != nil || accounts != 0 {
+				t.Fatalf("accounts after deletion = %d (%v), want 0", accounts, err)
+			}
+		})
+	}
+}
+
+func TestNativeSession_SignsInAndManagesAResume(t *testing.T) {
+	n := newNativeRouter(t)
+	attempt := n.approveNative(t, n.cookieHeader(t, n.newUser(t)), "sign_in")
 	var tokens struct {
 		AccessToken string `json:"accessToken"`
 	}
-	dataOf(t, n.do(t, http.MethodPost, auth.NativeTokenPath, jsonText(t, map[string]string{
-		"clientId": auth.NativeClientID, "code": callback.Query().Get("code"), "codeVerifier": verifier, "redirectUri": redirect,
-	}), nil), http.StatusOK, &tokens)
+	dataOf(t, n.do(t, http.MethodPost, auth.NativeTokenPath, jsonText(t, attempt), nil), http.StatusOK, &tokens)
 
 	write := func() http.Header {
 		header := bearerHeader(tokens.AccessToken)

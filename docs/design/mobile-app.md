@@ -262,10 +262,10 @@ attribution SDK, and a test fails on a denied name in `pubspec.lock`.
 
 ## Platforms
 
-| Platform | Minimum           | Reason                                                                                                                                                                                                                  |
-| -------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| iOS      | 17.4              | The first version whose system sign-in accepts an [`https` callback](<https://developer.apple.com/documentation/authenticationservices/aswebauthenticationsession/callback/https(host:path:)>) tied to the app's domain |
-| Android  | 12 (API level 31) | From this version a web link opens an app only when the domain [approves that app](https://developer.android.com/about/versions/12/behavior-changes-all#web-intent-resolution)                                          |
+| Platform | Minimum           | Reason                                                                                                                                                                                                                         |
+| -------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| iOS      | 17.4              | The first version whose system sign-in accepts an [`https` callback](<https://developer.apple.com/documentation/authenticationservices/aswebauthenticationsession/callback/https(host:path:)>) tied to the app's domain        |
+| Android  | 12 (API level 31) | From this version a web link opens an app only when the domain verified it or the person associated it in settings ([web intents](https://developer.android.com/about/versions/12/behavior-changes-all#web-intent-resolution)) |
 
 Both are above what
 [Flutter 3.50 supports](https://docs.flutter.dev/reference/supported-platforms)

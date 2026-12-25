@@ -38,6 +38,7 @@ func insertNativeSession(ctx context.Context, t *testing.T, db sqlExecer, userID
 
 type nativePairRow struct {
 	sessionID    uuid.UUID
+	generation   int
 	access       []byte
 	refresh      []byte
 	lifetime     time.Duration
@@ -47,16 +48,16 @@ type nativePairRow struct {
 }
 
 func defaultNativePair(sessionID uuid.UUID) nativePairRow {
-	return nativePairRow{sessionID: sessionID, access: nativeDigest(), refresh: nativeDigest(), lifetime: 15 * time.Minute}
+	return nativePairRow{sessionID: sessionID, generation: 1, access: nativeDigest(), refresh: nativeDigest(), lifetime: 15 * time.Minute}
 }
 
 func insertNativePair(ctx context.Context, db sqlExecer, row nativePairRow) (uuid.UUID, error) {
 	var id uuid.UUID
 	created := time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)
 	err := db.QueryRow(ctx, `INSERT INTO native_session_tokens
-			(session_id, access_digest, refresh_digest, created_at, access_expires_at, used_at, superseded_at, replaces)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
-		row.sessionID, row.access, row.refresh, created, created.Add(row.lifetime), row.usedAt, row.supersededAt, row.replaces).Scan(&id)
+			(session_id, generation, access_digest, refresh_digest, created_at, access_expires_at, used_at, superseded_at, replaces)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+		row.sessionID, row.generation, row.access, row.refresh, created, created.Add(row.lifetime), row.usedAt, row.supersededAt, row.replaces).Scan(&id)
 	return id, err
 }
 
@@ -133,20 +134,31 @@ func TestNativeSessionTokens_Constraints(t *testing.T) {
 	}
 	at := time.Date(2026, 12, 25, 12, 1, 0, 0, time.UTC)
 	successor := defaultNativePair(first)
-	successor.usedAt, successor.supersededAt, successor.replaces = &at, &at, &currentID
+	successor.generation, successor.usedAt, successor.supersededAt, successor.replaces = 2, &at, &at, &currentID
 	if _, err = insertNativePair(ctx, tx, successor); err != nil {
 		t.Fatalf("insert superseded pair: %v", err)
+	}
+	for _, generation := range []int{3, 10000} {
+		cleared := defaultNativePair(first)
+		cleared.generation, cleared.access, cleared.usedAt, cleared.supersededAt = generation, nil, &at, &at
+		if _, err = insertNativePair(ctx, tx, cleared); err != nil {
+			t.Fatalf("insert a superseded pair without an access digest: %v", err)
+		}
 	}
 
 	for name, tc := range map[string]struct {
 		mutate     func(*nativePairRow)
 		constraint string
 	}{
-		"second current pair":     {func(r *nativePairRow) { r.sessionID = first }, "native_session_tokens_current_key"},
+		"second current pair":     {func(r *nativePairRow) { r.sessionID, r.generation = first, 4 }, "native_session_tokens_current_key"},
 		"repeated access digest":  {func(r *nativePairRow) { r.access = current.access }, "native_session_tokens_access_digest_key"},
 		"repeated refresh digest": {func(r *nativePairRow) { r.refresh = current.refresh }, "native_session_tokens_refresh_digest_key"},
 		"short access digest":     {func(r *nativePairRow) { r.access = r.access[:31] }, "native_session_tokens_access_digest_length_check"},
 		"long refresh digest":     {func(r *nativePairRow) { r.refresh = append(r.refresh, 0) }, "native_session_tokens_refresh_digest_length_check"},
+		"repeated generation":     {func(r *nativePairRow) { r.sessionID = first }, "native_session_tokens_generation_key"},
+		"no generation":           {func(r *nativePairRow) { r.generation = 0 }, "native_session_tokens_generation_check"},
+		"past the pair limit":     {func(r *nativePairRow) { r.generation = 10001 }, "native_session_tokens_generation_check"},
+		"current without access":  {func(r *nativePairRow) { r.access = nil }, "native_session_tokens_current_access_check"},
 		"access too long":         {func(r *nativePairRow) { r.lifetime += time.Microsecond }, "native_session_tokens_access_lifetime_check"},
 		"access without a life":   {func(r *nativePairRow) { r.lifetime = 0 }, "native_session_tokens_access_lifetime_check"},
 		"superseded but not used": {func(r *nativePairRow) { r.supersededAt = &at }, "native_session_tokens_superseded_used_check"},
@@ -170,7 +182,7 @@ func TestNativeSessionTokens_Constraints(t *testing.T) {
 		t.Fatalf("delete a replaced pair: %v", err)
 	}
 	var detached int
-	if err = tx.QueryRow(ctx, `SELECT count(*) FROM native_session_tokens WHERE session_id = $1 AND replaces IS NULL`, first).Scan(&detached); err != nil || detached != 1 {
+	if err = tx.QueryRow(ctx, `SELECT count(*) FROM native_session_tokens WHERE session_id = $1 AND access_digest IS NOT NULL AND replaces IS NULL`, first).Scan(&detached); err != nil || detached != 1 {
 		t.Fatalf("detached successors = %d (%v), want 1", detached, err)
 	}
 }

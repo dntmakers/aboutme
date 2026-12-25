@@ -121,6 +121,7 @@ type NativeAuthorizationCode struct {
 type NativeSessionToken struct {
 	ID              uuid.UUID
 	SessionID       uuid.UUID
+	Generation      int32
 	AccessDigest    []byte
 	RefreshDigest   []byte
 	CreatedAt       time.Time

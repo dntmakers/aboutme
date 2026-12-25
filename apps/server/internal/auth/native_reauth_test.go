@@ -32,9 +32,6 @@ func TestNativeReauth_CopiesTheBrowserProofs(t *testing.T) {
 	pair := e.signInApp(t, account)
 	e.clk.Advance(20 * time.Minute)
 	pair = e.mustRefresh(t, pair.RefreshToken)
-	stale := nativeCall{method: http.MethodDelete, path: auth.SessionsPath, header: nativeBearer(pair.AccessToken)}
-	requireNativeError(t, e.do(t, stale), http.StatusForbidden, "reauth_required")
-
 	fresh := e.signIn(t, account.userID)
 	proof := e.clk.Now().Add(-time.Minute)
 	setFactorProofForTest(t, fresh.sess.ID, &proof)

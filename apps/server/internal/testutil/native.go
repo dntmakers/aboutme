@@ -36,7 +36,7 @@ func IssueNativeSession(t *testing.T, q *store.Queries, userID uuid.UUID, pairCr
 	access, accessDigest := nativeTestToken(t, "amna_")
 	refresh, refreshDigest := nativeTestToken(t, "amnr_")
 	if err = q.CreateNativeSessionTokens(t.Context(), store.CreateNativeSessionTokensParams{
-		SessionID: sess.ID, AccessDigest: accessDigest, RefreshDigest: refreshDigest,
+		SessionID: sess.ID, Generation: 1, AccessDigest: accessDigest, RefreshDigest: refreshDigest,
 		CreatedAt: pairCreatedAt, AccessExpiresAt: pairCreatedAt.Add(NativeAccessLifetime),
 	}); err != nil {
 		t.Fatalf("create native tokens: %v", err)

@@ -32,7 +32,7 @@ a row in `oauth_clients`, dynamic registration cannot create it, and
 
 | Setting                          | Value                                                                                                                        |
 | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `NATIVE_APP_ENABLED`             | Default `false`. Off: native routes, both association files and bearer access answer `404` or `401`                          |
+| `NATIVE_APP_ENABLED`             | Default `false`. Off: native routes and both association files answer `404`, and every request is in cookie mode             |
 | `NATIVE_APP_IOS_APP_ID`          | `<team ID>.vn.aboutme.app`; blank refuses `platform=ios`                                                                     |
 | `NATIVE_APP_ANDROID_CERT_SHA256` | One to 8 comma-separated signing certificate digests, as colon-separated hexadecimal bytes; blank refuses `platform=android` |
 | `NATIVE_APP_MIN_BUILD_IOS`       | Default `1`; the smallest supported build number                                                                             |
@@ -74,7 +74,10 @@ This design has both.
   A current Chrome returns the link to the app through
   [Auth Tab](https://developer.chrome.com/docs/android/custom-tabs/guide-auth-tab)
   after the same check; another browser uses a Custom Tab and the verified link.
-  From Android 12 an unverified app does not receive the link.
+  The app needs [Android 12](mobile-app.md#platforms), from which a web link
+  opens only in an app the domain verified or the person associated in system
+  settings. [Residual risks](mobile-auth-threats.md#residual-risks) covers older
+  versions.
 - Neither file claims any other path, so no public page ever opens the app. Go
   serves both as `application/json` without a redirect,
   `Cache-Control: public, max-age=3600`, and `404` while the platform is unset.
@@ -138,11 +141,18 @@ guard, which would send a bad link to sign-in. The page:
    the session, so a bad link never leads to sign-in. Without a session, or
    without a recent sign-in and factor proof, it goes to `/login` with itself as
    `next`.
-2. Shows the account's name and email, the text "Continue to the aboutme app",
+2. Refuses with an error page when `navigator.userAgentData` reports the
+   platform `Android` with a `platformVersion` whose major number is below 12,
+   whatever `platform` says, since an app chooses that parameter itself. It
+   proceeds when the browser gives no version. The `User-Agent` text cannot
+   serve: Chrome
+   [always writes Android 10](https://developer.chrome.com/docs/privacy-security/user-agent-client-hints)
+   there.
+3. Shows the account's name and email, the text "Continue to the aboutme app",
    Continue, Use another account, and Cancel. Continue is always pressed by the
    person; the page never approves by itself. Use another account signs the
    browser session out and opens `/login` with this page as `next`.
-3. Sends `POST /auth/native/authorization` and follows the returned address.
+4. Sends `POST /auth/native/authorization` and follows the returned address.
    Cancel returns `error=access_denied` with `state` and `iss`; it grants
    nothing, so it needs no recent proof. An approval is only for the account on
    screen: the page reads `GET /me` before showing it and again before sending,
@@ -196,33 +206,15 @@ access token records that the pair is in use.
 
 ### Rotation and reuse
 
-[RFC 9700 section 2.2.2](https://www.rfc-editor.org/rfc/rfc9700.html#section-2.2.2)
-requires rotation or sender constraint for public clients. Refresh tokens rotate
-on every use. A phone loses responses often, so an old refresh token is treated
-by what happened to its successor, as
-[ADR 0015](../adr/0015-accounts-passwords-and-sessions.md) does for cookies:
-
-| Presented refresh token                                    | Result                                                                       |
-| ---------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Belongs to the current pair                                | New pair; this pair is superseded                                            |
-| Superseded, and its direct successor was never used        | The successor is deleted and a new one issued: its delivery was never proven |
-| Superseded, and its successor was used, or is itself older | Reuse. The session is revoked and `401 native_session_ended` returned        |
-| Unknown, malformed, or its session is not live             | `401 native_session_ended`                                                   |
-
-A successor counts as used when either of its tokens is presented. The refresh
-locks the user, then the session, so two refreshes serialize. It updates
-`last_seen_at` and deletes superseded pairs older than 7 days, at most 200 at a
-time and never the presented one, whose new pair may still be lost. The
-superseded pair's access token keeps its own short life.
-
-The app follows three rules so that an honest client never looks like a thief:
-one refresh runs at a time; a new pair is written to the keystore before either
-token is used; and a refresh without an answer is repeated with the same token.
-It refreshes when under a minute remains, and once after a `401`.
+Refresh tokens rotate on every use.
+[Refresh token rotation](mobile-auth-rotation.md) says how a repeat after a lost
+answer differs from a stolen token, which ends the session, and what the server
+keeps to tell them apart.
 
 ## Authentication mode
 
-One request has one mode, chosen before any credential is read:
+While the feature is on, one request has one mode, chosen before any credential
+is read. While it is off, every request is in cookie mode.
 
 - **No `Authorization` header.** Cookie mode, exactly as today.
 - **Any `Authorization` header, on an operation in the native list.** Bearer
@@ -253,7 +245,8 @@ A native session has no scopes. The person using it is the owner, and a scope
 list on a first-party client would grant everything or break the app. The limit
 is a closed operation list instead. An operation accepts bearer mode only when
 OpenAPI lists `nativeBearer` for it. The server keeps the list by `operationId`
-in one table, and tests compare it with OpenAPI: a name either side lacks fails.
+in one function. Tests compare it with OpenAPI and call each operation on the
+full router: a name that OpenAPI or the router lacks fails.
 
 | Area     | Allowed operations                                                                                                                                                                                                                                                                                                                                                                                        |
 | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -295,7 +288,9 @@ approved it.
   name a native row "aboutme app" with its platform, from the recorded
   `User-Agent`.
 - An account has at most 10 live native sessions. An eleventh sign-in revokes
-  the one seen least recently, in the exchange transaction.
+  the one seen least recently, in the exchange transaction. A native session
+  records when it was last seen to the minute, so one in use outlives an idle
+  one.
 - Sign out calls `POST /auth/logout`, then deletes the tokens and local data
   whatever the answer. The browser may still be signed in; the app says so and
   links the device list.
@@ -357,10 +352,13 @@ Migration 00026 only adds, so it raises no schema floor
 - `sessions.client`, text, not null, default `browser`, `browser` or `native`.
 - `sessions.token_hash` becomes nullable, with a check: a browser row has one; a
   native row has none, and no `rotated_from` or `rotation_grace_until`.
-- `native_session_tokens`: `id`, `session_id` (cascade), `access_digest` and
+- `native_session_tokens`: `id`, `session_id` (cascade), `generation` (the
+  pair's number in its session, unique, 1 to 10,000), `access_digest` and
   `refresh_digest` (32 bytes, each unique), `created_at`, `access_expires_at`,
-  `used_at`, `superseded_at`, `replaces` (self reference, set null). A partial
-  unique index allows one current pair per session.
+  `used_at`, `superseded_at`, `replaces` (self reference, set null). Only a
+  superseded pair may lack `access_digest`. A discarded pair is superseded and
+  no pair replaces it. A partial unique index allows one current pair per
+  session.
 - `native_authorization_codes`: `code_digest` (32 bytes, primary key), `user_id`
   and `approved_by` session (cascade), `purpose`, `platform`, `code_challenge`,
   `redirect_uri`, `auth_epoch`, `reauthenticated_at`,
@@ -369,8 +367,8 @@ Migration 00026 only adds, so it raises no schema floor
 
 Every foreign key has an index, and the application role gets row access only.
 An approval deletes at most 200 codes that expired over a day ago, and the daily
-session sweep deletes the rest with their sessions. The account export lists no
-sessions, so it holds nothing of a native one.
+session sweep deletes the rest, and every pair, with their sessions. The account
+export lists no sessions, so it holds nothing of a native one.
 
 A server release from before this migration runs against it: it lists and
 revokes native rows, never authenticates one, and rolling back signs no browser
@@ -379,22 +377,22 @@ signs app users out and loses nothing else.
 
 ## Tests
 
-- **Store:** each check constraint, one current pair, cascade on session and
-  account deletion, up and down with native rows present.
-- **Exchange:** every binding wrong in turn, expiry, a second use, an approving
-  session revoked between approval and exchange, an epoch change between them,
-  and the eleventh session.
-- **Rotation:** each row of the table, two concurrent refreshes, a lost response
-  repeated three times, and a stolen token used first by either side.
+- **Store:** each check constraint, one current pair, cascades, up and down.
+- **Exchange:** every binding wrong in turn, expiry, a second use, revocation or
+  an epoch change before it, and the eleventh session.
+- **Rotation:** each row of the table, concurrent refreshes, both orders of the
+  first-use race, a response lost three times, the pair bound, and a stolen
+  token used first by either side, days before the owner returns included.
 - **Mode:** every operation in OpenAPI called with a valid native token and no
   cookie: allowed ones work, all others answer as for no session. Header with
-  cookie is refused, a malformed header never falls back, and every existing
-  CSRF test passes unchanged.
+  cookie is refused, a malformed header never falls back, every existing CSRF
+  test passes unchanged, and with the feature off a header changes nothing.
 - **Separation:** native tokens at `/mcp` and `/oauth/*`, assistant tokens at
   native operations.
+- **Proof:** a refused account deletion works after reauth, with and without a
+  second factor.
 - **Revocation:** log out everywhere, password reset and change, factor change
-  and account deletion each end a native session, its stream and its pending
-  code.
-- **Browser proof:** sign-in, second factor, cancel, use another account,
-  invalid parameters without a redirect, and the iOS login variant, in both
-  languages.
+  and account deletion each end a native session, its stream and pending code.
+- **Browser proof:** sign-in, second factor, cancel, use another account, an
+  Android version below 12, invalid parameters without a redirect, and the iOS
+  login variant, in both languages.

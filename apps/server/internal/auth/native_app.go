@@ -31,15 +31,18 @@ const (
 
 	nativePurposeSignIn = "sign_in"
 	nativePurposeReauth = "reauth"
+
+	nativeSessionClient = "native"
 )
 
 const (
-	nativeAccessLifetime      = 15 * time.Minute
-	nativeSessionLimit        = 10
-	nativeCodeRetention       = 24 * time.Hour
-	nativeSupersededRetention = 7 * 24 * time.Hour
-	nativeCleanupBatch        = 200
-	nativeMaxBodyBytes        = 4096
+	nativeAccessLifetime   = 15 * time.Minute
+	nativeSessionLimit     = 10
+	nativeCodeRetention    = 24 * time.Hour
+	nativeSessionPairLimit = 10000
+	nativeLastSeenThrottle = time.Minute
+	nativeCleanupBatch     = 200
+	nativeMaxBodyBytes     = 4096
 )
 
 const (

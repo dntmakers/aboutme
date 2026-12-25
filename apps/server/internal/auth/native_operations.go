@@ -1,81 +1,34 @@
 package auth
 
 import (
-	"maps"
 	"net/http"
-	"slices"
 
 	"danny.vn/aboutme/apps/server/internal/api"
 )
 
-var nativeOperations = map[string]struct{}{
-	"getMe":            {},
-	"deleteAccount":    {},
-	"postAuthLogout":   {},
-	"getSessions":      {},
-	"deleteSessions":   {},
-	"deleteSession":    {},
-	"listAgentGrants":  {},
-	"revokeAgentGrant": {},
-
-	"reauthNativeSession": {},
-
-	"listResumes":                 {},
-	"createResume":                {},
-	"getResume":                   {},
-	"updateResumeMetadata":        {},
-	"deleteResume":                {},
-	"publishResume":               {},
-	"upsertResumeEntry":           {},
-	"deleteResumeEntry":           {},
-	"updateResumeSection":         {},
-	"updateResumeStructure":       {},
-	"updateResumePersonalDetails": {},
-	"downloadResumePDF":           {},
-	"headResumePDF":               {},
-	"uploadResumePhoto":           {},
-	"getResumePhoto":              {},
-	"updateResumePhotoCrop":       {},
-	"deleteResumePhoto":           {},
-	"linkResumeProject":           {},
-	"refreshResumeProjectEntry":   {},
-
-	"listResumeCheckpoints":   {},
-	"getResumeCheckpoint":     {},
-	"restoreResumeCheckpoint": {},
-	"deleteResumeCheckpoint":  {},
-	"clearResumeCheckpoints":  {},
-
-	"listProjects":   {},
-	"createProject":  {},
-	"getProject":     {},
-	"replaceProject": {},
-	"deleteProject":  {},
-
-	"listTrackEntries":  {},
-	"createTrackEntry":  {},
-	"getTrackEntry":     {},
-	"replaceTrackEntry": {},
-	"deleteTrackEntry":  {},
-
-	"listResumeProposals":   {},
-	"acceptResumeProposal":  {},
-	"rejectResumeProposal":  {},
-	"listProjectProposals":  {},
-	"acceptProjectProposal": {},
-	"rejectProjectProposal": {},
-
-	"getOwnerEvents":       {},
-	"listResumeViewCounts": {},
-	"getResumeViewCounts":  {},
-}
-
-func NativeOperations() []string {
-	return slices.Sorted(maps.Keys(nativeOperations))
+func isNativeOperation(operation string) bool {
+	switch operation {
+	case "getMe", "deleteAccount", "postAuthLogout", "getSessions", "deleteSessions", "deleteSession",
+		"listAgentGrants", "revokeAgentGrant", "reauthNativeSession",
+		"listResumes", "createResume", "getResume", "updateResumeMetadata", "deleteResume", "publishResume",
+		"upsertResumeEntry", "deleteResumeEntry", "updateResumeSection", "updateResumeStructure",
+		"updateResumePersonalDetails", "downloadResumePDF", "headResumePDF", "uploadResumePhoto", "getResumePhoto",
+		"updateResumePhotoCrop", "deleteResumePhoto", "linkResumeProject", "refreshResumeProjectEntry",
+		"listResumeCheckpoints", "getResumeCheckpoint", "restoreResumeCheckpoint", "deleteResumeCheckpoint",
+		"clearResumeCheckpoints",
+		"listProjects", "createProject", "getProject", "replaceProject", "deleteProject",
+		"listTrackEntries", "createTrackEntry", "getTrackEntry", "replaceTrackEntry", "deleteTrackEntry",
+		"listResumeProposals", "acceptResumeProposal", "rejectResumeProposal", "listProjectProposals",
+		"acceptProjectProposal", "rejectProjectProposal",
+		"getOwnerEvents", "listResumeViewCounts", "getResumeViewCounts":
+		return true
+	default:
+		return false
+	}
 }
 
 func RequireOperationSession(m *SessionManager, operation string) api.Middleware {
-	if _, listed := nativeOperations[operation]; !listed {
+	if !m.nativeAccess || !isNativeOperation(operation) {
 		return RequireSession(m)
 	}
 	return func(next http.Handler) http.Handler {

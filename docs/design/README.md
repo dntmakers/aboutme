@@ -98,6 +98,7 @@ Current behavior lives in code, deployment configuration, and
 | Other   | [Mobile app](mobile-app.md)                                            | Screens, navigation, modules, scope, preview, dependencies, and platforms           |
 | Other   | [Mobile saving and offline](mobile-sync.md)                            | Queue journal, offline use, foreground realtime, and local storage                  |
 | Other   | [Mobile sign-in](mobile-auth.md)                                       | Native sessions: redirect, codes, token rotation, operations, and HTTP contract     |
+| Other   | [Refresh token rotation](mobile-auth-rotation.md)                      | Lost answers, reuse detection, retained digests, and the bound on pairs             |
 | Other   | [Mobile sign-in threats](mobile-auth-threats.md)                       | Attacker traces, invariants, and residual risks                                     |
 | Other   | [Mobile delivery](mobile-delivery.md)                                  | Dart client generator, CI, versions, stores, and owner steps                        |
 | Other   | [Community showcase](showcase.md)                                      | Showcase product scope, decisions, and approvals                                    |

@@ -22,6 +22,7 @@ not run. A runbook can support setup while leaving key rotation open.
 | [Deployment observer](observer.md)                    | Supported                           | Operate the Vietnam host reporter and observer                             |
 | [Privacy and media cleanup](privacy.md)               | Supported                           | Four host lifecycle jobs                                                   |
 | [Account delete](account-delete.md)                   | Open host procedure                 | Required checks for operator deletion after an abuse report                |
+| [Mobile app sign-in](mobile-app-sign-in.md)           | Supported                           | Turn sign-in for the iOS and Android app on or off, and check it           |
 | [Authenticator-app keys](totp-keys.md)                | Supported setup; open host rotation | Bootstrap and enrollment; rotation safeguards pending a reviewed procedure |
 | [Sign in to view](sign-in-to-view.md)                 | Supported setup; open host rotation | Bootstrap and enablement; key rotation pending a reviewed procedure        |
 

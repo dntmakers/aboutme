@@ -8,6 +8,7 @@ import (
 	"maps"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -214,6 +215,13 @@ func (o contractOperation) url() string {
 		"{id}", uuid.NewString(), "{entryId}", uuid.NewString(), "{checkpointId}", uuid.NewString(),
 		"{grantId}", uuid.NewString(), "{identityId}", uuid.NewString(), "{evidenceId}", uuid.NewString(), "{proposalId}", uuid.NewString(),
 	).Replace(o.Path)
+	if o.ID == "getNativeAuthorization" {
+		replaced += "?" + url.Values{
+			"client_id": {auth.NativeClientID}, "redirect_uri": {nativeRouterOrigin + auth.NativeCallbackPath}, "response_type": {"code"},
+			"code_challenge": {strings.Repeat("A", 43)}, "code_challenge_method": {"S256"}, "state": {strings.Repeat("A", 43)},
+			"platform": {"ios"}, "purpose": {"sign_in"},
+		}.Encode()
+	}
 	if len(o.Servers) != 0 {
 		return replaced
 	}

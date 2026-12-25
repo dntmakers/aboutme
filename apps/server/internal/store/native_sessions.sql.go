@@ -13,6 +13,25 @@ import (
 	"github.com/google/uuid"
 )
 
+const clearExpiredNativeAccessDigests = `-- name: ClearExpiredNativeAccessDigests :exec
+UPDATE native_session_tokens
+SET access_digest = NULL
+WHERE session_id = $1
+  AND superseded_at IS NOT NULL
+  AND access_digest IS NOT NULL
+  AND access_expires_at <= $2::timestamptz
+`
+
+type ClearExpiredNativeAccessDigestsParams struct {
+	SessionID uuid.UUID
+	Now       time.Time
+}
+
+func (q *Queries) ClearExpiredNativeAccessDigests(ctx context.Context, arg ClearExpiredNativeAccessDigestsParams) error {
+	_, err := q.db.Exec(ctx, clearExpiredNativeAccessDigests, arg.SessionID, arg.Now)
+	return err
+}
+
 const consumeNativeAuthorizationCode = `-- name: ConsumeNativeAuthorizationCode :exec
 UPDATE native_authorization_codes
 SET consumed_at = $1::timestamptz
@@ -130,15 +149,17 @@ func (q *Queries) CreateNativeSession(ctx context.Context, arg CreateNativeSessi
 }
 
 const createNativeSessionTokens = `-- name: CreateNativeSessionTokens :exec
-INSERT INTO native_session_tokens (session_id, access_digest, refresh_digest, created_at, access_expires_at, replaces)
-VALUES (
+INSERT INTO native_session_tokens (
+    session_id, generation, access_digest, refresh_digest, created_at, access_expires_at, replaces
+) VALUES (
     $1, $2, $3, $4,
-    $5, $6
+    $5, $6, $7
 )
 `
 
 type CreateNativeSessionTokensParams struct {
 	SessionID       uuid.UUID
+	Generation      int32
 	AccessDigest    []byte
 	RefreshDigest   []byte
 	CreatedAt       time.Time
@@ -149,6 +170,7 @@ type CreateNativeSessionTokensParams struct {
 func (q *Queries) CreateNativeSessionTokens(ctx context.Context, arg CreateNativeSessionTokensParams) error {
 	_, err := q.db.Exec(ctx, createNativeSessionTokens,
 		arg.SessionID,
+		arg.Generation,
 		arg.AccessDigest,
 		arg.RefreshDigest,
 		arg.CreatedAt,
@@ -176,47 +198,6 @@ type DeleteExpiredNativeAuthorizationCodesParams struct {
 
 func (q *Queries) DeleteExpiredNativeAuthorizationCodes(ctx context.Context, arg DeleteExpiredNativeAuthorizationCodesParams) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteExpiredNativeAuthorizationCodes, arg.Cutoff, arg.MaxRows)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const deleteNativeSessionTokens = `-- name: DeleteNativeSessionTokens :exec
-DELETE FROM native_session_tokens WHERE id = $1
-`
-
-func (q *Queries) DeleteNativeSessionTokens(ctx context.Context, id uuid.UUID) error {
-	_, err := q.db.Exec(ctx, deleteNativeSessionTokens, id)
-	return err
-}
-
-const deleteSupersededNativeSessionTokens = `-- name: DeleteSupersededNativeSessionTokens :execrows
-DELETE FROM native_session_tokens
-WHERE id IN (
-    SELECT old.id FROM native_session_tokens AS old
-    WHERE old.session_id = $1
-      AND old.id <> $2
-      AND old.superseded_at < $3::timestamptz
-    ORDER BY old.superseded_at
-    LIMIT $4
-)
-`
-
-type DeleteSupersededNativeSessionTokensParams struct {
-	SessionID   uuid.UUID
-	PresentedID uuid.UUID
-	Cutoff      time.Time
-	MaxRows     int32
-}
-
-func (q *Queries) DeleteSupersededNativeSessionTokens(ctx context.Context, arg DeleteSupersededNativeSessionTokensParams) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteSupersededNativeSessionTokens,
-		arg.SessionID,
-		arg.PresentedID,
-		arg.Cutoff,
-		arg.MaxRows,
-	)
 	if err != nil {
 		return 0, err
 	}
@@ -295,7 +276,7 @@ func (q *Queries) GetNativeRefreshOwner(ctx context.Context, refreshDigest []byt
 }
 
 const getNativeSessionByAccessDigest = `-- name: GetNativeSessionByAccessDigest :one
-SELECT tokens.id, tokens.session_id, tokens.access_digest, tokens.refresh_digest, tokens.created_at, tokens.access_expires_at, tokens.used_at, tokens.superseded_at, tokens.replaces, sessions.id, sessions.user_id, sessions.token_hash, sessions.csrf_secret, sessions.created_at, sessions.last_seen_at, sessions.reauthenticated_at, sessions.absolute_expires_at, sessions.rotation_grace_until, sessions.revoked_at, sessions.ua, sessions.ip, sessions.rotated_from, sessions.auth_epoch, sessions.second_factor_verified_at, sessions.client
+SELECT tokens.id, tokens.session_id, tokens.generation, tokens.access_digest, tokens.refresh_digest, tokens.created_at, tokens.access_expires_at, tokens.used_at, tokens.superseded_at, tokens.replaces, sessions.id, sessions.user_id, sessions.token_hash, sessions.csrf_secret, sessions.created_at, sessions.last_seen_at, sessions.reauthenticated_at, sessions.absolute_expires_at, sessions.rotation_grace_until, sessions.revoked_at, sessions.ua, sessions.ip, sessions.rotated_from, sessions.auth_epoch, sessions.second_factor_verified_at, sessions.client
 FROM native_session_tokens AS tokens
 JOIN sessions ON sessions.id = tokens.session_id
 JOIN users ON users.id = sessions.user_id AND users.auth_epoch = sessions.auth_epoch
@@ -313,6 +294,7 @@ func (q *Queries) GetNativeSessionByAccessDigest(ctx context.Context, accessDige
 	err := row.Scan(
 		&i.NativeSessionToken.ID,
 		&i.NativeSessionToken.SessionID,
+		&i.NativeSessionToken.Generation,
 		&i.NativeSessionToken.AccessDigest,
 		&i.NativeSessionToken.RefreshDigest,
 		&i.NativeSessionToken.CreatedAt,
@@ -341,7 +323,7 @@ func (q *Queries) GetNativeSessionByAccessDigest(ctx context.Context, accessDige
 }
 
 const getNativeSessionTokensForUpdate = `-- name: GetNativeSessionTokensForUpdate :one
-SELECT id, session_id, access_digest, refresh_digest, created_at, access_expires_at, used_at, superseded_at, replaces FROM native_session_tokens
+SELECT id, session_id, generation, access_digest, refresh_digest, created_at, access_expires_at, used_at, superseded_at, replaces FROM native_session_tokens
 WHERE refresh_digest = $1 AND session_id = $2
 FOR UPDATE
 `
@@ -357,6 +339,7 @@ func (q *Queries) GetNativeSessionTokensForUpdate(ctx context.Context, arg GetNa
 	err := row.Scan(
 		&i.ID,
 		&i.SessionID,
+		&i.Generation,
 		&i.AccessDigest,
 		&i.RefreshDigest,
 		&i.CreatedAt,
@@ -369,7 +352,7 @@ func (q *Queries) GetNativeSessionTokensForUpdate(ctx context.Context, arg GetNa
 }
 
 const getNativeSessionTokensSuccessorForUpdate = `-- name: GetNativeSessionTokensSuccessorForUpdate :one
-SELECT id, session_id, access_digest, refresh_digest, created_at, access_expires_at, used_at, superseded_at, replaces FROM native_session_tokens WHERE replaces = $1::uuid FOR UPDATE
+SELECT id, session_id, generation, access_digest, refresh_digest, created_at, access_expires_at, used_at, superseded_at, replaces FROM native_session_tokens WHERE replaces = $1::uuid FOR UPDATE
 `
 
 func (q *Queries) GetNativeSessionTokensSuccessorForUpdate(ctx context.Context, id uuid.UUID) (NativeSessionToken, error) {
@@ -378,6 +361,7 @@ func (q *Queries) GetNativeSessionTokensSuccessorForUpdate(ctx context.Context, 
 	err := row.Scan(
 		&i.ID,
 		&i.SessionID,
+		&i.Generation,
 		&i.AccessDigest,
 		&i.RefreshDigest,
 		&i.CreatedAt,
@@ -392,7 +376,7 @@ func (q *Queries) GetNativeSessionTokensSuccessorForUpdate(ctx context.Context, 
 const markNativeSessionTokensUsed = `-- name: MarkNativeSessionTokensUsed :one
 UPDATE native_session_tokens
 SET used_at = COALESCE(used_at, $1::timestamptz)
-WHERE id = $2
+WHERE id = $2 AND access_digest IS NOT NULL
 RETURNING id
 `
 
@@ -406,6 +390,25 @@ func (q *Queries) MarkNativeSessionTokensUsed(ctx context.Context, arg MarkNativ
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const retireNativeSessionTokens = `-- name: RetireNativeSessionTokens :exec
+UPDATE native_session_tokens
+SET used_at = $1::timestamptz,
+    superseded_at = $1::timestamptz,
+    access_digest = NULL,
+    replaces = NULL
+WHERE id = $2 AND superseded_at IS NULL AND used_at IS NULL
+`
+
+type RetireNativeSessionTokensParams struct {
+	Now time.Time
+	ID  uuid.UUID
+}
+
+func (q *Queries) RetireNativeSessionTokens(ctx context.Context, arg RetireNativeSessionTokensParams) error {
+	_, err := q.db.Exec(ctx, retireNativeSessionTokens, arg.Now, arg.ID)
+	return err
 }
 
 const revokeLeastRecentNativeSessions = `-- name: RevokeLeastRecentNativeSessions :execrows

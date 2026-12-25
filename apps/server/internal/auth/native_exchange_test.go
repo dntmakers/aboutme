@@ -204,6 +204,26 @@ func TestNativeExchange_EleventhSessionEndsTheLeastRecentOne(t *testing.T) {
 	}
 }
 
+func TestNativeAccess_RecordsTheLastUseToTheMinute(t *testing.T) {
+	e := newNativeEnv(t)
+	pair := e.signInApp(t, e.newAccount(t))
+	issued := e.clk.Now()
+	for _, step := range []struct {
+		advance time.Duration
+		want    time.Time
+	}{
+		{time.Minute - time.Microsecond, issued},
+		{time.Microsecond, issued.Add(time.Minute)},
+		{30 * time.Second, issued.Add(time.Minute)},
+	} {
+		e.clk.Advance(step.advance)
+		e.requireAccess(t, pair.AccessToken)
+		if got := e.sessionRow(t, pair).LastSeenAt; !got.Equal(step.want) {
+			t.Fatalf("last_seen_at = %v after %v, want %v", got, e.clk.Now().Sub(issued), step.want)
+		}
+	}
+}
+
 func TestNativeUnauthenticatedOperations_RefuseMalformedBodies(t *testing.T) {
 	e := newNativeEnv(t)
 	flow := newNativeFlow(t, "sign_in")

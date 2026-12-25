@@ -76,7 +76,7 @@ WHERE tokens.access_digest = sqlc.arg(access_digest) AND sessions.client = 'nati
 -- name: MarkNativeSessionTokensUsed :one
 UPDATE native_session_tokens
 SET used_at = COALESCE(used_at, sqlc.arg(used_at)::timestamptz)
-WHERE id = sqlc.arg(id)
+WHERE id = sqlc.arg(id) AND access_digest IS NOT NULL
 RETURNING id;
 
 -- name: GetNativeRefreshOwner :one
@@ -94,10 +94,11 @@ FOR UPDATE;
 SELECT * FROM native_session_tokens WHERE replaces = sqlc.arg(id)::uuid FOR UPDATE;
 
 -- name: CreateNativeSessionTokens :exec
-INSERT INTO native_session_tokens (session_id, access_digest, refresh_digest, created_at, access_expires_at, replaces)
-VALUES (
-    sqlc.arg(session_id), sqlc.arg(access_digest), sqlc.arg(refresh_digest), sqlc.arg(created_at),
-    sqlc.arg(access_expires_at), sqlc.arg(replaces)
+INSERT INTO native_session_tokens (
+    session_id, generation, access_digest, refresh_digest, created_at, access_expires_at, replaces
+) VALUES (
+    sqlc.arg(session_id), sqlc.arg(generation), sqlc.arg(access_digest), sqlc.arg(refresh_digest),
+    sqlc.arg(created_at), sqlc.arg(access_expires_at), sqlc.arg(replaces)
 );
 
 -- name: SupersedeNativeSessionTokens :exec
@@ -106,16 +107,18 @@ SET used_at = COALESCE(used_at, sqlc.arg(now)::timestamptz),
     superseded_at = sqlc.arg(now)::timestamptz
 WHERE id = sqlc.arg(id) AND superseded_at IS NULL;
 
--- name: DeleteNativeSessionTokens :exec
-DELETE FROM native_session_tokens WHERE id = sqlc.arg(id);
+-- name: RetireNativeSessionTokens :exec
+UPDATE native_session_tokens
+SET used_at = sqlc.arg(now)::timestamptz,
+    superseded_at = sqlc.arg(now)::timestamptz,
+    access_digest = NULL,
+    replaces = NULL
+WHERE id = sqlc.arg(id) AND superseded_at IS NULL AND used_at IS NULL;
 
--- name: DeleteSupersededNativeSessionTokens :execrows
-DELETE FROM native_session_tokens
-WHERE id IN (
-    SELECT old.id FROM native_session_tokens AS old
-    WHERE old.session_id = sqlc.arg(session_id)
-      AND old.id <> sqlc.arg(presented_id)
-      AND old.superseded_at < sqlc.arg(cutoff)::timestamptz
-    ORDER BY old.superseded_at
-    LIMIT sqlc.arg(max_rows)
-);
+-- name: ClearExpiredNativeAccessDigests :exec
+UPDATE native_session_tokens
+SET access_digest = NULL
+WHERE session_id = sqlc.arg(session_id)
+  AND superseded_at IS NOT NULL
+  AND access_digest IS NOT NULL
+  AND access_expires_at <= sqlc.arg(now)::timestamptz;

@@ -40,6 +40,7 @@ type Querier interface {
 	// Sent/terminal jobs are retained for seven days of audit, then removed in a
 	// bounded page, oldest outcome first.
 	CleanupFinishedAuthEmailJobs(ctx context.Context, arg CleanupFinishedAuthEmailJobsParams) (int64, error)
+	ClearExpiredNativeAccessDigests(ctx context.Context, arg ClearExpiredNativeAccessDigestsParams) error
 	ClearGitHubConnection(ctx context.Context, userID uuid.UUID) (int64, error)
 	ClearResumeCheckpoints(ctx context.Context, arg ClearResumeCheckpointsParams) error
 	CompleteClaimedMediaDeletion(ctx context.Context, arg CompleteClaimedMediaDeletionParams) (bool, error)
@@ -123,7 +124,6 @@ type Querier interface {
 	DeleteExpiredWebAuthnCeremonies(ctx context.Context, limitRows int32) (int64, error)
 	DeleteIdentityForUser(ctx context.Context, arg DeleteIdentityForUserParams) (int64, error)
 	DeleteLifecycleAuditPage(ctx context.Context, arg DeleteLifecycleAuditPageParams) (int64, error)
-	DeleteNativeSessionTokens(ctx context.Context, id uuid.UUID) error
 	DeleteOAuthClient(ctx context.Context, id uuid.UUID) (int64, error)
 	DeleteOAuthClients(ctx context.Context, ids []uuid.UUID) (int64, error)
 	DeleteOldResumeShareSignalDaysPage(ctx context.Context, arg DeleteOldResumeShareSignalDaysPageParams) (int64, error)
@@ -142,7 +142,6 @@ type Querier interface {
 	DeleteResumeShowcase(ctx context.Context, resumeID uuid.UUID) (int64, error)
 	DeleteSecondFactorPolicyForUser(ctx context.Context, userID uuid.UUID) (int64, error)
 	DeleteSecondFactorRecoveryCodesForUser(ctx context.Context, userID uuid.UUID) (int64, error)
-	DeleteSupersededNativeSessionTokens(ctx context.Context, arg DeleteSupersededNativeSessionTokensParams) (int64, error)
 	DeleteTOTPCredentialForUser(ctx context.Context, userID uuid.UUID) (TotpCredential, error)
 	DeleteTOTPEnrollmentByID(ctx context.Context, id uuid.UUID) (int64, error)
 	DeleteTOTPEnrollmentForUser(ctx context.Context, userID uuid.UUID) (int64, error)
@@ -393,6 +392,7 @@ type Querier interface {
 	RequeueExpiredAuthEmailLeases(ctx context.Context, arg RequeueExpiredAuthEmailLeasesParams) (int64, error)
 	ResetTOTPCredentialFailureBudget(ctx context.Context, arg ResetTOTPCredentialFailureBudgetParams) (TotpCredential, error)
 	ResumeCheckpointOwnerExists(ctx context.Context, arg ResumeCheckpointOwnerExistsParams) (bool, error)
+	RetireNativeSessionTokens(ctx context.Context, arg RetireNativeSessionTokensParams) error
 	RetirePrivacyNoticeCampaign(ctx context.Context, arg RetirePrivacyNoticeCampaignParams) (int64, error)
 	RevokeAllSessions(ctx context.Context, arg RevokeAllSessionsParams) (int64, error)
 	RevokeLeastRecentNativeSessions(ctx context.Context, arg RevokeLeastRecentNativeSessionsParams) (int64, error)

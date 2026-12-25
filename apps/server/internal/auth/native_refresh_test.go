@@ -51,6 +51,14 @@ func TestNativeRefresh_CurrentTokenRotatesThePair(t *testing.T) {
 	e.requireAccess(t, second.AccessToken)
 }
 
+func (e *nativeEnv) requireLiveNativeSession(t *testing.T, sessionID uuid.UUID) {
+	t.Helper()
+	row, err := e.q.GetSessionByID(t.Context(), sessionID)
+	if err != nil || auth.RequireLiveSession(row, e.clk.Now()) != nil {
+		t.Fatalf("native session revoked at %v (%v), want it live", row.RevokedAt, err)
+	}
+}
+
 func TestNativeRefresh_LostResponseIsRepeatedSafely(t *testing.T) {
 	e := newNativeEnv(t)
 	first := e.signInApp(t, e.newAccount(t))
@@ -61,12 +69,37 @@ func TestNativeRefresh_LostResponseIsRepeatedSafely(t *testing.T) {
 	received := e.mustRefresh(t, first.RefreshToken)
 	for _, pair := range lost {
 		e.requireNoAccess(t, pair.AccessToken)
-		e.requireRefusedRefresh(t, pair.RefreshToken)
 	}
 	e.requireCurrentPairs(t, first.SessionID, 1)
 	e.requireAccess(t, received.AccessToken)
 	next := e.mustRefresh(t, received.RefreshToken)
 	e.requireAccess(t, next.AccessToken)
+}
+
+func TestNativeRefresh_AnyRetiredTokenEndsTheSession(t *testing.T) {
+	e := newNativeEnv(t)
+	for name, retired := range map[string]func(t *testing.T, first nativePair) (token string, latest nativePair){
+		"a pair discarded by a repeat": func(t *testing.T, first nativePair) (string, nativePair) {
+			discarded := e.mustRefresh(t, first.RefreshToken)
+			return discarded.RefreshToken, e.mustRefresh(t, first.RefreshToken)
+		},
+		"a discarded pair after its replacement was used": func(t *testing.T, first nativePair) (string, nativePair) {
+			discarded := e.mustRefresh(t, first.RefreshToken)
+			latest := e.mustRefresh(t, first.RefreshToken)
+			e.requireAccess(t, latest.AccessToken)
+			return discarded.RefreshToken, latest
+		},
+		"a pair two rotations old": func(t *testing.T, first nativePair) (string, nativePair) {
+			return first.RefreshToken, e.mustRefresh(t, e.mustRefresh(t, first.RefreshToken).RefreshToken)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			token, latest := retired(t, e.signInApp(t, e.newAccount(t)))
+			e.requireLiveNativeSession(t, latest.SessionID)
+			e.requireRefusedRefresh(t, token)
+			e.requireSessionEnded(t, latest)
+		})
+	}
 }
 
 func TestNativeRefresh_ReuseAfterTheSuccessorWasUsedEndsTheSession(t *testing.T) {
@@ -104,8 +137,30 @@ func TestNativeRefresh_StolenToken(t *testing.T) {
 		thief := e.mustRefresh(t, owner.RefreshToken)
 		next := e.mustRefresh(t, owner.RefreshToken)
 		e.requireNoAccess(t, thief.AccessToken)
-		e.requireRefusedRefresh(t, thief.RefreshToken)
 		e.requireAccess(t, next.AccessToken)
+		e.requireRefusedRefresh(t, thief.RefreshToken)
+		e.requireSessionEnded(t, next)
+	})
+	t.Run("the thief keeps refreshing for days before the owner returns", func(t *testing.T) {
+		owner := e.signInApp(t, e.newAccount(t))
+		thief := e.mustRefresh(t, owner.RefreshToken)
+		for range 9 {
+			e.requireAccess(t, thief.AccessToken)
+			e.clk.Advance(24 * time.Hour)
+			thief = e.mustRefresh(t, thief.RefreshToken)
+		}
+		e.requireAccess(t, thief.AccessToken)
+		e.requireRefusedRefresh(t, owner.RefreshToken)
+		e.requireSessionEnded(t, thief)
+	})
+	t.Run("the thief displaces the owner's unused pair", func(t *testing.T) {
+		stolen := e.signInApp(t, e.newAccount(t))
+		owner := e.mustRefresh(t, stolen.RefreshToken)
+		thief := e.mustRefresh(t, stolen.RefreshToken)
+		e.requireAccess(t, thief.AccessToken)
+		e.requireNoAccess(t, owner.AccessToken)
+		e.requireRefusedRefresh(t, owner.RefreshToken)
+		e.requireSessionEnded(t, thief)
 	})
 	t.Run("the owner refreshes first", func(t *testing.T) {
 		owner := e.signInApp(t, e.newAccount(t))
@@ -159,7 +214,8 @@ func TestNativeRefresh_ConcurrentUseLeavesOneUsablePair(t *testing.T) {
 		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != http.StatusOK {
 			t.Fatalf("concurrent refresh = %d (%s), want 200", rec.Code, rec.Body)
 		}
-		if n := e.count(t, `SELECT count(*) FROM native_session_tokens WHERE refresh_digest = $1`, sessionTokenHash(body.Data.RefreshToken)); n == 1 {
+		if n := e.count(t, `SELECT count(*) FROM native_session_tokens WHERE superseded_at IS NULL AND refresh_digest = $1`,
+			sessionTokenHash(body.Data.RefreshToken)); n == 1 {
 			usable++
 			e.requireAccess(t, body.Data.AccessToken)
 		}
@@ -168,6 +224,7 @@ func TestNativeRefresh_ConcurrentUseLeavesOneUsablePair(t *testing.T) {
 		t.Fatalf("usable pairs = %d, want 1", usable)
 	}
 	e.requireCurrentPairs(t, first.SessionID, 1)
+	e.requireLiveNativeSession(t, first.SessionID)
 }
 
 func TestNativeRefresh_LimitsEachSession(t *testing.T) {
@@ -186,6 +243,18 @@ func TestNativeRefresh_LimitsEachSession(t *testing.T) {
 	e.requireAccess(t, limited.AccessToken)
 	e.clk.Advance(time.Minute + time.Second)
 	e.mustRefresh(t, limited.RefreshToken)
+}
+
+func TestNativeRefresh_TheLimitNeverDelaysReuseDetection(t *testing.T) {
+	e := newNativeEnv(t)
+	owner := e.signInApp(t, e.newAccount(t))
+	thief := owner
+	for range 10 {
+		thief = e.mustRefresh(t, thief.RefreshToken)
+	}
+	requireNativeError(t, e.refresh(t, thief.RefreshToken), http.StatusTooManyRequests, "rate_limited")
+	e.requireRefusedRefresh(t, owner.RefreshToken)
+	e.requireSessionEnded(t, thief)
 }
 
 func TestNativeAccess_EndsAtItsExpiryAndNeverOutlivesTheSession(t *testing.T) {
@@ -220,27 +289,42 @@ func TestNativeAccess_FirstRequestRecordsUse(t *testing.T) {
 	}
 }
 
-func TestNativeRefresh_DeletesOldSupersededPairsInBatches(t *testing.T) {
+func TestNativeRefresh_KeepsOnlyWhatReuseDetectionNeeds(t *testing.T) {
 	e := newNativeEnv(t)
-	pair := e.signInApp(t, e.newAccount(t))
-	old := e.clk.Now().Add(-8 * 24 * time.Hour)
-	e.exec(t, `INSERT INTO native_session_tokens
-			(session_id, access_digest, refresh_digest, created_at, access_expires_at, used_at, superseded_at)
-		SELECT $1, sha256(convert_to(gen_random_uuid()::text, 'UTF8')), sha256(convert_to(gen_random_uuid()::text, 'UTF8')),
-			$2::timestamptz, $2::timestamptz + interval '15 minutes', $2::timestamptz, $2::timestamptz
-		FROM generate_series(1, 205)`, pair.SessionID, old)
-	const remaining = `SELECT count(*) FROM native_session_tokens WHERE session_id = $1 AND superseded_at = $2`
-	pair = e.mustRefresh(t, pair.RefreshToken)
-	if n := e.count(t, remaining, pair.SessionID, old); n != 5 {
-		t.Fatalf("old pairs after one refresh = %d, want 5", n)
+	first := e.signInApp(t, e.newAccount(t))
+	e.mustRefresh(t, first.RefreshToken)
+	current := e.mustRefresh(t, first.RefreshToken)
+	const rows = `SELECT count(*) FROM native_session_tokens WHERE session_id = $1`
+	const withAccess = rows + ` AND access_digest IS NOT NULL`
+	if all, access := e.count(t, rows, first.SessionID), e.count(t, withAccess, first.SessionID); all != 3 || access != 2 {
+		t.Fatalf("pairs = %d with %d access digests, want 3 with 2: the discarded pair opens nothing", all, access)
 	}
-	e.mustRefresh(t, pair.RefreshToken)
-	if n := e.count(t, remaining, pair.SessionID, old); n != 0 {
-		t.Fatalf("old pairs after two refreshes = %d, want 0", n)
+	e.requireAccess(t, first.AccessToken)
+	e.clk.Advance(15 * time.Minute)
+	e.mustRefresh(t, current.RefreshToken)
+	if all, access := e.count(t, rows, first.SessionID), e.count(t, withAccess, first.SessionID); all != 4 || access != 1 {
+		t.Fatalf("pairs = %d with %d access digests, want 4 with 1", all, access)
 	}
 }
 
-func TestNativeRefresh_LostResponseCanBeRepeatedAfterTheCleanupAge(t *testing.T) {
+func TestNativeRefresh_BoundsTheRetainedPairs(t *testing.T) {
+	e := newNativeEnv(t)
+	const setGeneration = `UPDATE native_session_tokens SET generation = $2 WHERE session_id = $1 AND superseded_at IS NULL`
+	const last = `SELECT generation FROM native_session_tokens WHERE session_id = $1 AND superseded_at IS NULL`
+
+	first := e.signInApp(t, e.newAccount(t))
+	e.exec(t, setGeneration, first.SessionID, 9998)
+	e.mustRefresh(t, first.RefreshToken)
+	pair := e.mustRefresh(t, first.RefreshToken)
+	if generation := e.count(t, last, pair.SessionID); generation != 10000 {
+		t.Fatalf("generation = %d, want 10000: a repeat counts too", generation)
+	}
+	e.requireAccess(t, pair.AccessToken)
+	e.requireRefusedRefresh(t, pair.RefreshToken)
+	e.requireSessionEnded(t, pair)
+}
+
+func TestNativeRefresh_LostResponseCanBeRepeatedDaysLater(t *testing.T) {
 	e := newNativeEnv(t)
 	first := e.signInApp(t, e.newAccount(t))
 	e.mustRefresh(t, first.RefreshToken)

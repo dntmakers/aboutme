@@ -48,7 +48,7 @@ attribute.
 
 | Control           | Rule                                                                                                                     |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Idle expiry       | 30 days; `last_seen_at` updates at most once per hour                                                                    |
+| Idle expiry       | 30 days; `last_seen_at` updates at most once per hour, or per minute for a native session                                |
 | Absolute expiry   | 90 days                                                                                                                  |
 | Rotation          | After 24 hours; one admitted winner and at most one successor per predecessor                                            |
 | Rotation delivery | Successor use sets the predecessor deadline to `min(existing deadline, now + 60 seconds)`; it never extends it           |

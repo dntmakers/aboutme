@@ -25,9 +25,6 @@ func (s *Service) refreshNative(ctx context.Context, rawToken string) (nativeTok
 	if err != nil {
 		return nativeTokens{}, fmt.Errorf("read native refresh owner: %w", err)
 	}
-	if allowed, retryAfter := s.native.refreshes.Admit(s.sessionMgr.now(), owner.SessionID.String()); !allowed {
-		return nativeTokens{}, &nativeRateLimitedError{retryAfterSeconds: retryAfter}
-	}
 
 	var issued nativeTokens
 	ended := false
@@ -56,20 +53,26 @@ func (s *Service) refreshNative(ctx context.Context, rawToken string) (nativeTok
 		if subtle.ConstantTimeCompare(presented.RefreshDigest, digest) != 1 {
 			return ErrSessionInvalid
 		}
-		reused, readErr := makeNativePairReplaceable(ctx, qtx, presented, now)
+		latest, reused, readErr := lockLatestNativePair(ctx, qtx, presented)
 		if readErr != nil {
 			return readErr
 		}
-		if reused {
+		if reused || latest.Generation >= nativeSessionPairLimit {
 			ended = true
 			return s.endNativeSession(ctx, qtx, user.ID, sess.ID, now)
 		}
+		if allowed, retryAfter := s.native.refreshes.Admit(now, sess.ID.String()); !allowed {
+			return &nativeRateLimitedError{retryAfterSeconds: retryAfter}
+		}
+		if replaceErr := replaceNativePair(ctx, qtx, presented, latest, now); replaceErr != nil {
+			return replaceErr
+		}
 		var issueErr error
-		issued, issueErr = issueNativePair(ctx, qtx, sess, &presented.ID, now)
+		issued, issueErr = issueNativePair(ctx, qtx, sess, nativePairOrigin{generation: latest.Generation + 1, replaces: &presented.ID}, now)
 		if issueErr != nil {
 			return issueErr
 		}
-		return finishNativeRefresh(ctx, qtx, sess.ID, presented.ID, now)
+		return finishNativeRefresh(ctx, qtx, sess.ID, now)
 	})
 	if errors.Is(err, ErrSessionInvalid) || (err == nil && ended) {
 		return nativeTokens{}, errNativeSessionEnded
@@ -80,30 +83,39 @@ func (s *Service) refreshNative(ctx context.Context, rawToken string) (nativeTok
 	return issued, nil
 }
 
-func makeNativePairReplaceable(ctx context.Context, qtx *store.Queries, presented store.NativeSessionToken, now time.Time) (reused bool, err error) {
+func lockLatestNativePair(ctx context.Context, qtx *store.Queries, presented store.NativeSessionToken) (latest store.NativeSessionToken, reused bool, err error) {
 	if presented.SupersededAt == nil {
-		if err = qtx.SupersedeNativeSessionTokens(ctx, store.SupersedeNativeSessionTokensParams{ID: presented.ID, Now: now}); err != nil {
-			return false, fmt.Errorf("supersede native tokens: %w", err)
-		}
-		return false, nil
+		return presented, false, nil
 	}
 	successor, err := qtx.GetNativeSessionTokensSuccessorForUpdate(ctx, presented.ID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return true, nil
+		return store.NativeSessionToken{}, true, nil
 	}
 	if err != nil {
-		return false, fmt.Errorf("lock native successor: %w", err)
+		return store.NativeSessionToken{}, false, fmt.Errorf("lock native successor: %w", err)
 	}
-	if successor.UsedAt != nil {
-		return true, nil
-	}
-	if err = qtx.DeleteNativeSessionTokens(ctx, successor.ID); err != nil {
-		return false, fmt.Errorf("delete unused native successor: %w", err)
-	}
-	return false, nil
+	return successor, successor.UsedAt != nil, nil
 }
 
-func issueNativePair(ctx context.Context, qtx *store.Queries, sess store.Session, replaces *uuid.UUID, now time.Time) (nativeTokens, error) {
+func replaceNativePair(ctx context.Context, qtx *store.Queries, presented, latest store.NativeSessionToken, now time.Time) error {
+	if latest.ID == presented.ID {
+		if err := qtx.SupersedeNativeSessionTokens(ctx, store.SupersedeNativeSessionTokensParams{ID: presented.ID, Now: now}); err != nil {
+			return fmt.Errorf("supersede native tokens: %w", err)
+		}
+		return nil
+	}
+	if err := qtx.RetireNativeSessionTokens(ctx, store.RetireNativeSessionTokensParams{ID: latest.ID, Now: now}); err != nil {
+		return fmt.Errorf("retire unused native successor: %w", err)
+	}
+	return nil
+}
+
+type nativePairOrigin struct {
+	generation int32
+	replaces   *uuid.UUID
+}
+
+func issueNativePair(ctx context.Context, qtx *store.Queries, sess store.Session, origin nativePairOrigin, now time.Time) (nativeTokens, error) {
 	access, accessDigest, err := newNativeSecret(nativeAccessPrefix)
 	if err != nil {
 		return nativeTokens{}, err
@@ -117,8 +129,8 @@ func issueNativePair(ctx context.Context, qtx *store.Queries, sess store.Session
 		accessExpiresAt = sess.AbsoluteExpiresAt
 	}
 	if err = qtx.CreateNativeSessionTokens(ctx, store.CreateNativeSessionTokensParams{
-		SessionID: sess.ID, AccessDigest: accessDigest, RefreshDigest: refreshDigest,
-		CreatedAt: now, AccessExpiresAt: accessExpiresAt, Replaces: replaces,
+		SessionID: sess.ID, Generation: origin.generation, AccessDigest: accessDigest, RefreshDigest: refreshDigest,
+		CreatedAt: now, AccessExpiresAt: accessExpiresAt, Replaces: origin.replaces,
 	}); err != nil {
 		return nativeTokens{}, fmt.Errorf("create native tokens: %w", err)
 	}
@@ -128,14 +140,12 @@ func issueNativePair(ctx context.Context, qtx *store.Queries, sess store.Session
 	}, nil
 }
 
-func finishNativeRefresh(ctx context.Context, qtx *store.Queries, sessionID, presentedID uuid.UUID, now time.Time) error {
+func finishNativeRefresh(ctx context.Context, qtx *store.Queries, sessionID uuid.UUID, now time.Time) error {
 	if err := qtx.TouchLastSeenAt(ctx, store.TouchLastSeenAtParams{ID: sessionID, LastSeenAt: now}); err != nil {
 		return fmt.Errorf("touch native session: %w", err)
 	}
-	if _, err := qtx.DeleteSupersededNativeSessionTokens(ctx, store.DeleteSupersededNativeSessionTokensParams{
-		SessionID: sessionID, PresentedID: presentedID, Cutoff: now.Add(-nativeSupersededRetention), MaxRows: nativeCleanupBatch,
-	}); err != nil {
-		return fmt.Errorf("delete superseded native tokens: %w", err)
+	if err := qtx.ClearExpiredNativeAccessDigests(ctx, store.ClearExpiredNativeAccessDigestsParams{SessionID: sessionID, Now: now}); err != nil {
+		return fmt.Errorf("clear expired native access digests: %w", err)
 	}
 	return nil
 }

@@ -202,7 +202,7 @@ func (s *Service) issueNativeSession(ctx context.Context, qtx *store.Queries, us
 	}); err != nil {
 		return nativeTokens{}, fmt.Errorf("record native code session: %w", err)
 	}
-	return issueNativePair(ctx, qtx, sess, nil, use.now)
+	return issueNativePair(ctx, qtx, sess, nativePairOrigin{generation: 1}, use.now)
 }
 
 func (s *Service) reauthNative(ctx context.Context, caller store.Session, attempt nativeCodeAttempt) error {

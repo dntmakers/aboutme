@@ -15,13 +15,17 @@ ALTER TABLE sessions
 CREATE TABLE native_session_tokens (
     id uuid PRIMARY KEY DEFAULT uuidv7(),
     session_id uuid NOT NULL REFERENCES sessions (id) ON DELETE CASCADE,
-    access_digest bytea NOT NULL,
+    generation integer NOT NULL,
+    access_digest bytea,
     refresh_digest bytea NOT NULL,
     created_at timestamptz NOT NULL,
     access_expires_at timestamptz NOT NULL,
     used_at timestamptz,
     superseded_at timestamptz,
     replaces uuid REFERENCES native_session_tokens (id) ON DELETE SET NULL,
+    CONSTRAINT native_session_tokens_generation_key UNIQUE (session_id, generation),
+    CONSTRAINT native_session_tokens_generation_check CHECK (generation BETWEEN 1 AND 10000),
+    CONSTRAINT native_session_tokens_current_access_check CHECK (superseded_at IS NOT NULL OR access_digest IS NOT NULL),
     CONSTRAINT native_session_tokens_access_digest_key UNIQUE (access_digest),
     CONSTRAINT native_session_tokens_refresh_digest_key UNIQUE (refresh_digest),
     CONSTRAINT native_session_tokens_access_digest_length_check CHECK (octet_length(access_digest) = 32),
@@ -35,7 +39,8 @@ CREATE TABLE native_session_tokens (
 
 CREATE UNIQUE INDEX native_session_tokens_current_key ON native_session_tokens (session_id) WHERE superseded_at IS NULL;
 CREATE UNIQUE INDEX native_session_tokens_replaces_key ON native_session_tokens (replaces) WHERE replaces IS NOT NULL;
-CREATE INDEX native_session_tokens_session_superseded_idx ON native_session_tokens (session_id, superseded_at);
+CREATE INDEX native_session_tokens_superseded_access_idx ON native_session_tokens (session_id)
+    WHERE superseded_at IS NOT NULL AND access_digest IS NOT NULL;
 
 CREATE TABLE native_authorization_codes (
     code_digest bytea PRIMARY KEY,
