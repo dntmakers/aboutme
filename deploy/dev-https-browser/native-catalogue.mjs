@@ -32,7 +32,7 @@ export const NATIVE_MODES = Object.freeze({
   ]),
   public: mode('public', [
     run('public.guide-locales', 'the MCP guide page renders through Caddy in both languages'),
-    run('public.guide-missing', '/guide with no further path is not found'),
+    run('public.guide-missing', 'the guides index is served in both languages and an unknown article is not found'),
     run('public.mcp-challenge', 'POST /mcp without a token returns 401 with the metadata challenge'),
   ], [
     linux('public.view-gate', 'proves sign in to view gates a resume, admits a pass holder, and opens again when switched off'),

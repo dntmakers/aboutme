@@ -54,6 +54,7 @@ async function mountPage(route = '/app/tracks') {
 afterEach(() => {
   for (const wrapper of mounted.splice(0)) wrapper.unmount();
   vi.useRealTimers();
+  vi.unstubAllEnvs();
 });
 
 async function blur(selector: string): Promise<void> {
@@ -351,25 +352,29 @@ describe('entry dialog', () => {
       .toHaveLength(41);
   });
 
-  it('names the latest date and follows the clock', async () => {
-    vi.useFakeTimers({
-      now: new Date(2026, 11, 25, 23, 50), toFake: ['Date'],
-    });
-    const wrapper = await mountPage();
-    vi.setSystemTime(new Date(2026, 11, 26, 0, 10));
-    await wrapper.get('[data-testid="new-entry"]').trigger('click');
-    await flushPromises();
+  it.each(['UTC', 'Asia/Ho_Chi_Minh', 'America/Los_Angeles'])(
+    'names the latest date and follows the clock in %s',
+    async (zone) => {
+      vi.stubEnv('TZ', zone);
+      vi.useFakeTimers({
+        now: new Date(2026, 11, 25, 23, 50), toFake: ['Date'],
+      });
+      const wrapper = await mountPage();
+      vi.setSystemTime(new Date(2026, 11, 26, 0, 10));
+      await wrapper.get('[data-testid="new-entry"]').trigger('click');
+      await flushPromises();
 
-    const date = inDocument<HTMLInputElement>('#track-date');
-    expect(date.value).toBe('2026-12-26');
-    expect(date.max).toBe('2026-12-27');
-    vi.useRealTimers();
-    await typeInto('#track-date', '2026-12-28');
-    expect(shownErrors()).toEqual([]);
-    await blur('#track-date');
-    expect(shownErrors())
-      .toEqual(['Choose a date from Jan 1, 1970 to Dec 27, 2026.']);
-  });
+      const date = inDocument<HTMLInputElement>('#track-date');
+      expect(date.value).toBe('2026-12-26');
+      expect(date.max).toBe('2026-12-27');
+      // Vue ignores an event stamped no later than its listener (runtime-dom).
+      vi.setSystemTime(new Date(2026, 11, 26, 0, 11));
+      await typeInto('#track-date', '2026-12-28');
+      expect(shownErrors()).toEqual([]);
+      await blur('#track-date');
+      expect(shownErrors())
+        .toEqual(['Choose a date from Jan 1, 1970 to Dec 27, 2026.']);
+    });
 
   it('locks every field while it saves', async () => {
     await openNew();
