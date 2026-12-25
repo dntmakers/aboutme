@@ -131,6 +131,8 @@ Current behavior lives in code, deployment configuration, and
 | Other   | [UI: Knowledge pages](ui/knowledge.md)                                 | Knowledge index and article layout and copy                                         |
 | Other   | [UI: Tracks workspace](ui/tracks.md)                                   | Tracks page, entry and project dialogs, and copy                                    |
 | Other   | [UI: responsive and accessibility](ui/responsive-and-accessibility.md) | Narrow editor layouts, motion, and accessibility                                    |
+| Other   | [UI: mobile app](ui/mobile-app.md)                                     | Flutter app navigation, theme, type, accessibility; screens and components pages    |
+| Other   | [UI: mobile app copy](ui/mobile-app-copy.md)                           | Every Flutter app string in Vietnamese and English, keyed for ARB files             |
 
 ## Accepted tooling transition
 
