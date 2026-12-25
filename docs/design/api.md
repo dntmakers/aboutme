@@ -49,55 +49,58 @@ behavior that contract changes must keep.
 
 ## Endpoint groups
 
-| Endpoint group                                                                                             | Purpose                                                           |
-| ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `GET /auth/{provider}/start`, `GET /auth/{provider}/callback`                                              | Login start and callback                                          |
-| `POST /auth/{provider}/start`                                                                              | Authenticated provider link or recent reauthentication start      |
-| `POST /auth/logout`, `GET /me`                                                                             | Logout and current identity/CSRF state                            |
-| `GET /capabilities`                                                                                        | Unauthenticated read of optional surfaces and the sign-up switch  |
-| `POST /auth/password/register`, `POST /auth/password/verify`                                               | Email-and-password registration and single-use verification       |
-| `POST /auth/password/login`, `POST /auth/password/reauth`                                                  | Password login and recent reauthentication                        |
-| `POST /auth/password/forgot`, `POST /auth/password/reset`                                                  | Password reset request and single-use token consumption           |
-| `PUT /me/password`                                                                                         | Add or replace the account password credential                    |
-| `GET /auth/second-factor`                                                                                  | Read a pending login or reauthentication                          |
-| `POST /auth/second-factor/passkey/options`                                                                 | Start a pending passkey assertion                                 |
-| `POST /auth/second-factor/passkey/verify`, `POST .../recovery/verify`                                      | Complete a pending authentication                                 |
-| `POST /auth/second-factor/totp/verify`                                                                     | Complete a pending authentication with an authenticator code      |
-| `GET /me/second-factor`                                                                                    | Read passkeys, TOTP state, and recovery-code count                |
-| `POST /me/second-factor/passkeys/options`, `POST .../passkeys`                                             | Start and complete passkey registration                           |
-| `DELETE /me/second-factor/passkeys/{id}`                                                                   | Remove an owned passkey                                           |
-| `POST/PUT /me/second-factor/totp/enrollment`                                                               | Start and prove TOTP enrollment or replacement                    |
-| `DELETE /me/second-factor/totp`                                                                            | Remove the active TOTP credential                                 |
-| `POST /me/second-factor/recovery-codes`                                                                    | Replace all recovery codes and return them once                   |
-| `GET /sessions`, `DELETE /sessions/{id}`, `DELETE /sessions`                                               | Device list, per-session revoke, and logout-everywhere            |
-| `GET/POST /resumes`, `GET/PATCH/DELETE /resumes/{id}`                                                      | Resume list, create, read, metadata update, and delete            |
-| `PATCH /resumes/{id}/entries/{sectionKey}`, `DELETE .../{entryId}`                                         | Entry upsert and delete                                           |
-| `POST /resumes/{id}/project-links`, `POST .../{entryId}/project-refresh`                                   | Link a library project as a prefilled entry, and refresh one      |
-| `PATCH /resumes/{id}/sections/{sectionKey}`                                                                | Section display metadata and entry order                          |
-| `PATCH /resumes/{id}/structure`                                                                            | Atomic section create, delete, move, or reorder                   |
-| `PATCH /resumes/{id}/personal-details`, `PATCH .../customization`                                          | Personal details and allowlisted customization deltas             |
-| `POST/GET/PATCH/DELETE /resumes/{id}/photo`                                                                | Owner-only photo upload, read, crop, replace, and delete          |
-| `GET/DELETE /resumes/{id}/checkpoints`, `GET/DELETE .../{checkpointId}`, `POST .../{checkpointId}/restore` | Owner-only resume history: list, read, delete, clear, and restore |
-| `POST /resumes/{id}/publish`                                                                               | Slug, publish controls, showcase opt-in, title, and favicon       |
-| `GET /resumes/{id}/pdf`                                                                                    | Owner PDF                                                         |
-| `GET/POST /projects`, `GET/PUT/DELETE /projects/{id}`                                                      | Private project library; delete unlinks every linking resume      |
-| `GET /events`, `GET /live/{slug}`                                                                          | Authenticated and public SSE invalidation streams                 |
-| `GET /public/resumes/{slug}`, `GET /public/resumes/{slug}/photo`                                           | Live-gated public document and photo                              |
-| `GET /public/resumes/{slug}/pdf`                                                                           | Live and download-gated public PDF                                |
-| `GET /public/resumes/{slug}/og/{version}.png`, `.../og.png`                                                | Live-gated stored preview card and its `og.png` alias; ADR 0014   |
-| `GET /public/showcase`                                                                                     | Uncached listing of opted-in showcase resumes; ADR 0028           |
-| `GET /oauth/consent`, `POST /oauth/consent`                                                                | Agent consent read and the approve/deny decision                  |
-| `GET /me/agents`, `DELETE /me/agents/{grantId}`                                                            | Connected-agent list and grant revocation                         |
-| `GET /me/export`, `DELETE /me`                                                                             | Data export and recent-reauthenticated account deletion           |
-| `DELETE /me/identities/{identityId}`                                                                       | Recent-reauthenticated provider unlink                            |
+| Endpoint group                                                                                             | Purpose                                                                     |
+| ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `GET /auth/{provider}/start`, `GET /auth/{provider}/callback`                                              | Login start and callback                                                    |
+| `POST /auth/{provider}/start`                                                                              | Authenticated provider link or recent reauthentication start                |
+| `POST /auth/logout`, `GET /me`                                                                             | Logout and current identity/CSRF state                                      |
+| `GET /capabilities`                                                                                        | Unauthenticated read of optional surfaces and the sign-up switch            |
+| `POST /auth/password/register`, `POST /auth/password/verify`                                               | Email-and-password registration and single-use verification                 |
+| `POST /auth/password/login`, `POST /auth/password/reauth`                                                  | Password login and recent reauthentication                                  |
+| `POST /auth/password/forgot`, `POST /auth/password/reset`                                                  | Password reset request and single-use token consumption                     |
+| `PUT /me/password`                                                                                         | Add or replace the account password credential                              |
+| `GET /auth/second-factor`                                                                                  | Read a pending login or reauthentication                                    |
+| `POST /auth/second-factor/passkey/options`                                                                 | Start a pending passkey assertion                                           |
+| `POST /auth/second-factor/passkey/verify`, `POST .../recovery/verify`                                      | Complete a pending authentication                                           |
+| `POST /auth/second-factor/totp/verify`                                                                     | Complete a pending authentication with an authenticator code                |
+| `GET /me/second-factor`                                                                                    | Read passkeys, TOTP state, and recovery-code count                          |
+| `POST /me/second-factor/passkeys/options`, `POST .../passkeys`                                             | Start and complete passkey registration                                     |
+| `DELETE /me/second-factor/passkeys/{id}`                                                                   | Remove an owned passkey                                                     |
+| `POST/PUT /me/second-factor/totp/enrollment`                                                               | Start and prove TOTP enrollment or replacement                              |
+| `DELETE /me/second-factor/totp`                                                                            | Remove the active TOTP credential                                           |
+| `POST /me/second-factor/recovery-codes`                                                                    | Replace all recovery codes and return them once                             |
+| `GET /sessions`, `DELETE /sessions/{id}`, `DELETE /sessions`                                               | Device list, per-session revoke, and logout-everywhere                      |
+| `GET/POST /resumes`, `GET/PATCH/DELETE /resumes/{id}`                                                      | Resume list, create, read, metadata update, and delete                      |
+| `PATCH /resumes/{id}/entries/{sectionKey}`, `DELETE .../{entryId}`                                         | Entry upsert and delete                                                     |
+| `POST /resumes/{id}/project-links`, `POST .../{entryId}/project-refresh`                                   | Link a library project as a prefilled entry, and refresh one                |
+| `PATCH /resumes/{id}/sections/{sectionKey}`                                                                | Section display metadata and entry order                                    |
+| `PATCH /resumes/{id}/structure`                                                                            | Atomic section create, delete, move, or reorder                             |
+| `PATCH /resumes/{id}/personal-details`, `PATCH .../customization`                                          | Personal details and allowlisted customization deltas                       |
+| `POST/GET/PATCH/DELETE /resumes/{id}/photo`                                                                | Owner-only photo upload, read, crop, replace, and delete                    |
+| `GET/DELETE /resumes/{id}/checkpoints`, `GET/DELETE .../{checkpointId}`, `POST .../{checkpointId}/restore` | Owner-only resume history: list, read, delete, clear, and restore           |
+| `GET /resumes/{id}/proposals`, `POST .../{proposalId}/accept`, `POST .../{proposalId}/reject`              | Owner-only review of assistant proposals: list, accept, and reject          |
+| `POST /resumes/{id}/publish`                                                                               | Slug, publish controls, review setting, showcase opt-in, title, and favicon |
+| `GET /resumes/{id}/pdf`                                                                                    | Owner PDF                                                                   |
+| `GET/POST /projects`, `GET/PUT/DELETE /projects/{id}`                                                      | Private project library; delete unlinks every linking resume                |
+| `GET /projects/{id}/proposals`, `POST .../{proposalId}/accept`, `POST .../{proposalId}/reject`             | Owner-only review of assistant edits to a library project                   |
+| `GET /events`, `GET /live/{slug}`                                                                          | Authenticated and public SSE invalidation streams                           |
+| `GET /public/resumes/{slug}`, `GET /public/resumes/{slug}/photo`                                           | Live-gated public document and photo                                        |
+| `GET /public/resumes/{slug}/pdf`                                                                           | Live and download-gated public PDF                                          |
+| `GET /public/resumes/{slug}/og/{version}.png`, `.../og.png`                                                | Live-gated stored preview card and its `og.png` alias; ADR 0014             |
+| `GET /public/showcase`                                                                                     | Uncached listing of opted-in showcase resumes; ADR 0028                     |
+| `GET /oauth/consent`, `POST /oauth/consent`                                                                | Agent consent read and the approve/deny decision                            |
+| `GET /me/agents`, `DELETE /me/agents/{grantId}`                                                            | Connected-agent list and grant revocation                                   |
+| `GET /me/export`, `DELETE /me`                                                                             | Data export and recent-reauthenticated account deletion                     |
+| `DELETE /me/identities/{identityId}`                                                                       | Recent-reauthenticated provider unlink                                      |
 
 Provider start and callback operations are registered only when
 `PROVIDER_LOGIN_ENABLED` enables that provider; the OpenAPI description on each
 says so. The capabilities read is `security: []`, returns the required
 `providerLogin`, `providers`, `agentAccess`, `passwordRegistration`,
-`passkeyEnrollment`, and `totpEnrollment` fields, and uses
-`Cache-Control: no-store, no-transform`. `POST /auth/password/register` is
-registered only when `PASSWORD_REGISTRATION_ENABLED` is not `false`.
+`passkeyEnrollment`, `totpEnrollment`, `signInToView`, `githubEvidence`, and
+`changeReview` fields, and uses `Cache-Control: no-store, no-transform`.
+`POST /auth/password/register` is registered only when
+`PASSWORD_REGISTRATION_ENABLED` is not `false`.
 
 Password routes use strict JSON with a 4,096-byte body cap and the exact
 `application/json` media type. Registration and forgot-password return an
@@ -186,10 +189,12 @@ redirects to. The OAuth error vocabulary is closed and carries one fixed generic
 sentence, never dependency or input detail. The MCP tool error vocabulary is
 separately closed: `validation_failed`, `revision_conflict`, `not_found`,
 `payload_too_large`, `scope_denied`, `rate_limited`, `limit_reached`,
-`slug_unavailable`, and `agent_access_unavailable`. Tool arguments passed
-through to REST, including each `update_structure` `commands` item and each
-`update_customization` `deltas` item, use the exact REST names; a case variant
-returns `validation_failed` without the field path.
+`slug_unavailable`, `agent_access_unavailable`, and, with
+[change review](proposal-tools-contract.md#errors) on, `owner_review_required`
+and `proposal_limit`. Tool arguments passed through to REST, including each
+`update_structure` `commands` item and each `update_customization` `deltas`
+item, use the exact REST names; a case variant returns `validation_failed`
+without the field path.
 
 **These routes are not in the OpenAPI contract.** The named RFCs and the MCP
 specification define them. OpenAPI holds only the session-authenticated consent
@@ -217,7 +222,10 @@ closed deletion marker because no row remains. A lost race returns
 `revision_conflict` and instructs the agent to re-read. A write grant delegates
 delete authority, including deletion of a published resume through the existing
 public revocation fence, drain, tombstone, and cleanup path. There is no
-standalone publish, unpublish, or public-read tool.
+standalone publish, unpublish, or public-read tool. While review is effective
+for a resume, the same handlers store a proposal instead of saving, and
+`delete_resume` and `upload_photo` are refused
+([proposal tools contract](proposal-tools-contract.md#seam)).
 [ADR 0018](../adr/0018-mcp-agent-access.md) records the protocol choice. The
 `initialize` result's `serverInfo` carries a display title, the public website
 URL, and the versioned seal icons
@@ -243,6 +251,9 @@ malformed is `400`, and stale is `412` with the current revision and document in
 revision: it rejects `If-Match` and relies on its idempotency key. Deleting one
 or all of a resume's checkpoints changes no resume column, so those two routes
 take no `If-Match` ([history contract](resume-history-contract.md#routes)).
+Rejecting a proposal changes no resume or project either and takes none.
+Accepting one requires it
+([proposal contract](proposal-contract.md#owner-routes)).
 
 Granular endpoints read the complete aggregate, apply the change, sanitize rich
 text, validate the current document, and persist the complete aggregate with

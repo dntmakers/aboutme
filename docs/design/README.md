@@ -95,6 +95,9 @@ Current behavior lives in code, deployment configuration, and
 | Other   | [GitHub evidence picker](github-evidence-picker.md)                    | Attaching evidence to a project, GitHub reads, API, storage, project page           |
 | Other   | [Change review](change-review.md)                                      | Checkpoints, restore, the review setting, and assistant proposals the owner reviews |
 | Other   | [Resume history contract](resume-history-contract.md)                  | Checkpoint storage, session rule, routes, restore, export, retention and copy       |
+| Other   | [Proposal contract](proposal-contract.md)                              | Proposal storage, part keys, merge, accept, reject, lifetime, export and limits     |
+| Other   | [Proposal tools contract](proposal-tools-contract.md)                  | MCP behavior and results under review, server seam, copy, files and tests           |
+| Other   | [Project proposal contract](project-proposal-contract.md)              | Review of assistant edits to library projects                                       |
 | Other   | [Community showcase](showcase.md)                                      | Showcase product scope, decisions, and approvals                                    |
 | Other   | [Showcase contract](showcase-contract.md)                              | Listing fields, filters, delivery, revocation, and compatibility                    |
 | Other   | [Showcase copy](showcase-copy.md)                                      | Approved bilingual interface and legal text                                         |

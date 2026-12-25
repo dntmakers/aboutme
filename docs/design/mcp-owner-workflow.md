@@ -21,7 +21,10 @@ The exact tool registry has 22 tools: `list_resumes`, `get_resume`,
 [projects contract](projects-contract.md#agents): `list_projects`,
 `get_project`, `create_project`, `update_project`, `delete_project`,
 `link_project`, and `refresh_project_entry`. The runner checks the whole
-registry but calls no project tool.
+registry but calls no project tool. With the
+[change review](proposal-tools-contract.md#results) flag on, the registry also
+has `list_proposals`; the runner accepts exactly these 22 tools, or these and
+that one. Its one target is unpublished, so its writes always save.
 
 ## OAuth server contract
 

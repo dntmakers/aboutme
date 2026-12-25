@@ -45,7 +45,9 @@ Password, session, CSRF, provider-subject, OAuth, idempotency, storage-key and
 cleanup state are excluded. Account avatar storage has no v1 portable-media
 contract and is not resolved through the resume-photo backend. Version 3 adds
 each resume's checkpoints
-([history contract](resume-history-contract.md#export)).
+([history contract](resume-history-contract.md#export)). Version 4 adds each
+resume's review setting and its pending assistant proposals, and each project's
+([proposal contract](proposal-contract.md#export)).
 
 Export and deletion are cookie-only account operations. They accept no body,
 query, resume-schema, conditional, or idempotency input. Export emits the

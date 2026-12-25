@@ -1,8 +1,11 @@
 # Changes you review
 
 Status: Accepted by the owner (2026-11-21) after an independent review, with the
-decisions below. History (release 1) shipped in v0.10.0; review of assistant
-writes is next. It designs roadmap version
+decisions below. History (release 1) shipped in v0.10.0. The contracts for
+release 2 ([proposals](proposal-contract.md),
+[tools](proposal-tools-contract.md)) and release 3
+([project proposals](project-proposal-contract.md)) are accepted and not
+implemented yet. It designs roadmap version
 [v0.10](../plans/roadmap.md#v010-changes-you-approve) and is recorded in
 [ADR 0031](../adr/0031-reviewed-assistant-changes.md).
 
@@ -200,7 +203,7 @@ pending. For each of its parts the stored value is set to `result`; parts
 already equal to `result` stay. The document is validated once and saved with a
 new revision, a pre-accept checkpoint, and one notification. A stale selected
 change answers `409 proposal_stale`; an invalid result answers
-`422 validation_failed`; either way nothing is saved. A stale change can only be
+`422 document_invalid`; either way nothing is saved. A stale change can only be
 dismissed.
 
 Accepted and rejected parts leave the proposal. When none remain it is decided.
@@ -350,4 +353,8 @@ Each part is one patch release with its own migration
 The OpenAPI paths and shapes, table columns and indexes, the exact part keys per
 operation, the owner frame shape, and the MCP result schema are written as
 contract changes with each release, from this design: the
-[resume history contract](resume-history-contract.md) for v0.10.0.
+[resume history contract](resume-history-contract.md) for v0.10.0, the
+[proposal contract](proposal-contract.md) and
+[proposal tools contract](proposal-tools-contract.md) for the review of resume
+writes, and the [project proposal contract](project-proposal-contract.md) for
+the review of library project edits.

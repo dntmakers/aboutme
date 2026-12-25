@@ -36,19 +36,19 @@ rows are never split by number range.
 | `AC-MEDIA`  | 9    | [ac-media.md](./ac-media.md)   |
 | `AC-PUB`    | 10   | [ac-pub.md](./ac-pub.md)       |
 | `AC-SEC`    | 9    | [ac-sec.md](./ac-sec.md)       |
-| `AC-RT`     | 2    | [ac-rt.md](./ac-rt.md)         |
+| `AC-RT`     | 3    | [ac-rt.md](./ac-rt.md)         |
 | `AC-PDF`    | 6    | [ac-pdf.md](./ac-pdf.md)       |
-| `AC-PRIV`   | 7    | [ac-priv.md](./ac-priv.md)     |
+| `AC-PRIV`   | 8    | [ac-priv.md](./ac-priv.md)     |
 | `AC-OPS`    | 24   | [ac-ops.md](./ac-ops.md)       |
 | `AC-INF`    | 14   | [ac-inf.md](./ac-inf.md)       |
 | `AC-API`    | 2    | [ac-api.md](./ac-api.md)       |
 | `AC-REN`    | 9    | [ac-ren.md](./ac-ren.md)       |
 | `AC-FONT`   | 1    | [ac-font.md](./ac-font.md)     |
 | `AC-EDITOR` | 18   | [ac-editor.md](./ac-editor.md) |
-| `AC-MCP`    | 15   | [ac-mcp.md](./ac-mcp.md)       |
+| `AC-MCP`    | 20   | [ac-mcp.md](./ac-mcp.md)       |
 | `AC-UI`     | 14   | [ac-ui.md](./ac-ui.md)         |
 | `AC-VIEW`   | 10   | [ac-view.md](./ac-view.md)     |
 | `AC-SHOW`   | 15   | [ac-showcase.md](./ac-showcase.md) |
-| `AC-PROJ`   | 20   | [ac-proj.md](./ac-proj.md) |
+| `AC-PROJ`   | 22   | [ac-proj.md](./ac-proj.md) |
 
-Total: 233 rows across 20 prefixes.
+Total: 242 rows across 20 prefixes.
