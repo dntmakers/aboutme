@@ -20,6 +20,7 @@ describe("GET /capabilities", () => {
     expect(schema.required.sort()).toEqual([
       "agentAccess",
       "githubEvidence",
+      "nativeApp",
       "passkeyEnrollment",
       "passwordRegistration",
       "providerLogin",
@@ -43,6 +44,24 @@ describe("GET /capabilities", () => {
     const ok = op.responses["200"].content["application/json"].schema;
     const data = ok.allOf.find((part: any) => part.properties?.data);
     expect(data.properties.data.$ref).toBe("#/components/schemas/Capabilities");
+  });
+
+  it("returns null or the smallest supported app builds for nativeApp", () => {
+    const { Capabilities, NativeAppCapability } = doc.components.schemas;
+    expect(Capabilities.properties.nativeApp.oneOf).toEqual([
+      { $ref: "#/components/schemas/NativeAppCapability" },
+      { type: "null" },
+    ]);
+    expect(NativeAppCapability.additionalProperties).toBe(false);
+    expect(NativeAppCapability.required).toEqual(["minimumBuild"]);
+    const builds = NativeAppCapability.properties.minimumBuild;
+    expect(builds.additionalProperties).toBe(false);
+    expect(builds.required).toEqual(["ios", "android"]);
+    expect(builds.properties.ios).toMatchObject({ type: "integer", minimum: 1 });
+    expect(builds.properties.android).toMatchObject({
+      type: "integer",
+      minimum: 1,
+    });
   });
 
   it("documents no-store caching", () => {

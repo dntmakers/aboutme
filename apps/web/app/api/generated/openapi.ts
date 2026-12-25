@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * Observe revision changes for the signed-in account
-         * @description Use EventSource. Each revision event contains version 1, resume_id, decimal-string revision, and deleted. No document content is sent. A heartbeat with version 1 is flushed immediately and every 25 seconds. Initial connection and every reconnect require an unconditional resume refetch. Last-Event-ID is not a replay cursor. A deleted event uses the last stored revision plus one, clamped at the int64 ceiling; the deleted flag always triggers a refetch even at an equal revision. Sessions are rechecked before every revision and heartbeat; expiry, revocation, dependency failure, listener loss, or slow consumption closes the stream. Limits are 20 connections per account, 100 per canonical IP, and 2,000 per server task, with at least 25% file descriptor headroom. Unsupported methods return 405.
+         * @description Use EventSource. Each revision event contains version 1, resume_id, decimal-string revision, and deleted. No document content is sent. A heartbeat with version 1 is flushed immediately and every 25 seconds. Initial connection and every reconnect require an unconditional resume refetch. Last-Event-ID is not a replay cursor. A deleted event uses the last stored revision plus one, clamped at the int64 ceiling; the deleted flag always triggers a refetch even at an equal revision. Sessions are rechecked before every revision and heartbeat; expiry, revocation, dependency failure, listener loss, or slow consumption closes the stream. A stream opened with a native access token also closes when that token expires. Limits are 20 connections per account, 100 per canonical IP, and 2,000 per server task, with at least 25% file descriptor headroom. Unsupported methods return 405.
          */
         get: operations["getOwnerEvents"];
         put?: never;
@@ -339,13 +339,15 @@ export interface paths {
          * @description Returns the authenticated caller's own user record, a fresh CSRF token, and which OAuth providers they have a linked identity for. Identities are ordered by `(created_at, id)`, oldest first, so clients have a stable default reauthentication provider even when timestamps are equal.
          *
          *     The CSRF token is returned **only** here, in the response body — never in a header, cookie, URL, or log line. A client must echo it back on the `X-CSRF-Token` header for every mutating cookie-authenticated request (see the `csrfToken` security scheme).
+         *
+         *     A native session also receives `csrfToken`, because the field is required. It opens nothing: no cookie can reach that session, and bearer requests need no CSRF token.
          */
         get: operations["getMe"];
         put?: never;
         post?: never;
         /**
          * Delete the caller’s account and revoke access
-         * @description Requires a live cookie session, exact Origin/CSRF and reauthentication within 15 minutes, rechecked under the account lock. Takes the global discovery fence then every owned resume fence in UUID order, drains active public delivery within one five-second deadline, and atomically deletes account state, retains slug tombstones, queues exact private-media removal and records lifecycle audit. A concurrent new resume retries the complete plan at most three times, then returns account_changed. Media removal targets 24 hours; backups expire on the 30-day schedule. No body, query, schema, conditional or idempotency input is accepted. Separate 5/minute account-and-client-IP limit. A successful response clears the session and OAuth transaction cookies. An ambiguous database commit is independently resolved before success; unresolved public admission stays closed.
+         * @description Requires a live session, exact Origin/CSRF for a cookie request, and reauthentication within 15 minutes, rechecked under the account lock. Takes the global discovery fence then every owned resume fence in UUID order, drains active public delivery within one five-second deadline, and atomically deletes account state, retains slug tombstones, queues exact private-media removal and records lifecycle audit. A concurrent new resume retries the complete plan at most three times, then returns account_changed. Media removal targets 24 hours; backups expire on the 30-day schedule. No body, query, schema, conditional or idempotency input is accepted. Separate 5/minute account-and-client-IP limit. A successful response clears the session and OAuth transaction cookies; a response to a native bearer request sets no cookie and no Clear-Site-Data. An ambiguous database commit is independently resolved before success; unresolved public admission stays closed.
          */
         delete: operations["deleteAccount"];
         options?: never;
@@ -412,7 +414,7 @@ export interface paths {
         };
         /**
          * Which optional sign-in and agent surfaces this deployment enables
-         * @description Unauthenticated read of the configuration the web needs before it renders a sign-in or settings page: `providerLogin` and `providers` (`PROVIDER_LOGIN_ENABLED`), `agentAccess` (`MCP_ENABLED`), `passwordRegistration` (`PASSWORD_REGISTRATION_ENABLED`), `passkeyEnrollment` (`PASSKEY_ENROLLMENT_ENABLED`), `totpEnrollment` (`TOTP_ENROLLMENT_ENABLED`), `signInToView` (`SIGN_IN_TO_VIEW_ENABLED`), and `githubEvidence` (`GITHUB_EVIDENCE_CLIENT_ID` and `GITHUB_EVIDENCE_CLIENT_SECRET` both set). The response is `Cache-Control: no-store` so a configuration change is visible on the next request. It reveals no other configuration.
+         * @description Unauthenticated read of the configuration the web needs before it renders a sign-in or settings page: `providerLogin` and `providers` (`PROVIDER_LOGIN_ENABLED`), `agentAccess` (`MCP_ENABLED`), `passwordRegistration` (`PASSWORD_REGISTRATION_ENABLED`), `passkeyEnrollment` (`PASSKEY_ENROLLMENT_ENABLED`), `totpEnrollment` (`TOTP_ENROLLMENT_ENABLED`), `signInToView` (`SIGN_IN_TO_VIEW_ENABLED`), `githubEvidence` (`GITHUB_EVIDENCE_CLIENT_ID` and `GITHUB_EVIDENCE_CLIENT_SECRET` both set), and `nativeApp` (`NATIVE_APP_ENABLED`, with `NATIVE_APP_MIN_BUILD_IOS` and `NATIVE_APP_MIN_BUILD_ANDROID`). The response is `Cache-Control: no-store` so a configuration change is visible on the next request. It reveals no other configuration.
          */
         get: operations["getCapabilities"];
         put?: never;
@@ -434,7 +436,7 @@ export interface paths {
         put?: never;
         /**
          * Log out (revoke the current session)
-         * @description Revokes the caller's own current session, clears the `__Host-session` cookie, and sets `Clear-Site-Data: "cookies", "storage"` so the browser drops any cached credential-derived state too.
+         * @description Revokes the caller's own current session, clears the `__Host-session` cookie, and sets `Clear-Site-Data: "cookies", "storage"` so the browser drops any cached credential-derived state too. A native bearer request revokes its own session and gets neither the cookie change nor `Clear-Site-Data`.
          */
         post: operations["postAuthLogout"];
         delete?: never;
@@ -452,14 +454,14 @@ export interface paths {
         };
         /**
          * List the caller's own live sessions (device list)
-         * @description Every LIVE session belonging to the caller. A session is excluded the moment ANY of these become true: it is explicitly revoked; it is idle-expired (no activity for 30 days); it is absolute-expired (90 days since it was first issued, regardless of activity); or it is a grace-dead rotation predecessor (a superseded session row whose rotation grace window has already elapsed but isn't itself marked revoked).
+         * @description Every LIVE session belonging to the caller. A session is excluded the moment ANY of these become true: it is explicitly revoked; it is idle-expired (no activity for 30 days); it is absolute-expired (90 days since it was first issued, regardless of activity); or it is a grace-dead rotation predecessor (a superseded session row whose rotation grace window has already elapsed but isn't itself marked revoked). `client` tells a browser session from a session of the mobile app.
          */
         get: operations["getSessions"];
         put?: never;
         post?: never;
         /**
          * Log out everywhere (revoke every live session)
-         * @description Revokes every one of the caller's own live sessions, clears the current `__Host-session` cookie, and sets `Clear-Site-Data: "cookies", "storage"`. Needs only a live current-epoch session and no recent reauthentication, because ending sessions only reduces access.
+         * @description Revokes every one of the caller's own live sessions, clears the current `__Host-session` cookie, and sets `Clear-Site-Data: "cookies", "storage"`. Needs only a live current-epoch session and no recent reauthentication, because ending sessions only reduces access. A response to a native bearer request sets no cookie and no `Clear-Site-Data`.
          */
         delete: operations["deleteSessions"];
         options?: never;
@@ -489,11 +491,95 @@ export interface paths {
          *
          *     Also revokes the target's own rotation LINEAGE partner(s), if any: the session it was itself rotated from, and the session (if still live) that was rotated from it. This applies to any target, not only the caller's current session — a caller who sees both halves of a still-open rotation pair in their own device list must not be able to leave the other half live by revoking just one of the two rows.
          *
-         *     Clears the caller's own `__Host-session` cookie and sets `Clear-Site-Data` whenever the caller's OWN current session dies as part of this request — whether `id` named it directly, OR a DIFFERENT id was named and the caller's current session turned out to be THAT target's lineage partner (predecessor or successor). Revoking a session unrelated to the caller's own current one leaves both response artifacts, and the current session itself, untouched.
+         *     Clears the caller's own `__Host-session` cookie and sets `Clear-Site-Data` whenever the caller's OWN current session dies as part of this request — whether `id` named it directly, OR a DIFFERENT id was named and the caller's current session turned out to be THAT target's lineage partner (predecessor or successor). Revoking a session unrelated to the caller's own current one leaves both response artifacts, and the current session itself, untouched. A response to a native bearer request never carries either artifact.
          *
          *     An `id` that doesn't exist, belongs to a DIFFERENT user, is already revoked, is idle-expired, is absolute-expired, or is a grace-dead rotation predecessor all return the same `404` under the no-oracle contract — never a distinct `403` that would confirm the id exists for someone else, or a distinct `410`/`400` that would confirm it once existed but is merely dead.
          */
         delete: operations["deleteSession"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/native/authorization": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check a mobile app authorization request
+         * @description Validates the query that the mobile app opened `/authorize/app` with and tells the page whether the person must sign in again before approving. The query is checked before the session, so an invalid request is `400` with or without one. Every parameter is required exactly once; an unknown parameter, the page's own `lang` included, is `400`. Creates nothing. No answer is ever a redirect.
+         */
+        get: operations["getNativeAuthorization"];
+        put?: never;
+        /**
+         * Approve or cancel a mobile app authorization request
+         * @description Records the person's choice. `approve` needs a sign-in within 15 minutes and, for an enrolled account, a factor proof in the same window; it issues a single-use code that lives 60 seconds. `deny` issues none. Both answer with the address the page must open next. Limited to 30 per minute per account and client IP together, in one budget with the provider link and reauthentication starts.
+         */
+        post: operations["decideNativeAuthorization"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/native/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Exchange a mobile app code for a native session
+         * @description Creates a native session from a `sign_in` code and returns its first token pair. Any attempt that names a known code uses it up, and presenting a used code again ends the session it created. Every failed code gives the same `400 native_code_invalid`. An account has at most 10 live native sessions; one more ends the one seen least recently. Reads no cookie and sets none. Limited to 120 per minute per client IP together with refresh and reauth.
+         */
+        post: operations["exchangeNativeCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/native/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replace a native session's token pair
+         * @description Returns a new pair and supersedes the presented one. A refresh token works once, except that the same token may be sent again while the pair it produced was never used, because its answer was lost. Any other reuse ends the session. Reads no cookie and sets none. Limited to 120 per minute per client IP together with exchange and reauth, and to 10 per minute per session.
+         */
+        post: operations["refreshNativeSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/native/reauth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Renew a native session's recent sign-in
+         * @description Copies the sign-in and factor times of the browser session that approved a `reauth` code to the calling native session. The code must belong to the same account. Every failed code gives the same `400 native_code_invalid` and changes nothing on the session. Limited to 120 per minute per client IP together with exchange and refresh.
+         */
+        post: operations["reauthNativeSession"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1860,6 +1946,104 @@ export interface components {
         OAuthAgentGrantScope: "resumes:read" | "resumes:write" | "projects:read" | "projects:write";
         /** @description DCR UUID or exact CIMD HTTPS URL. CIMD uses a lowercase ASCII DNS host, a nonempty path, no userinfo, port, query, fragment, backslash or dot segments. Canonical-host and local-name exclusions and address checks follow docs/design/mcp-cimd-fetch.md. Identity is byte for byte. */
         OAuthPublicClientID: string & (unknown | unknown);
+        /**
+         * @description Names the app. It is public and authenticates nothing.
+         * @constant
+         */
+        NativeClientID: "vn.aboutme.app";
+        /** @enum {string} */
+        NativePlatform: "ios" | "android";
+        /**
+         * @description `sign_in` creates a native session; `reauth` renews the recent sign-in of an existing one.
+         * @enum {string}
+         */
+        NativePurpose: "sign_in" | "reauth";
+        /**
+         * Format: uri
+         * @description Exactly `<PUBLIC_ORIGIN>/oauth/native/callback`. A loopback deployment with `NATIVE_APP_DEV_REDIRECT` on also accepts `vn.aboutme.app.dev:/oauth/native/callback`.
+         * @example https://aboutme.vn/oauth/native/callback
+         */
+        NativeRedirectURI: string;
+        /** @description 32 bytes in base64url without padding. */
+        NativeSecretText: string;
+        NativeAuthorizationResponse: {
+            data: {
+                platform: components["schemas"]["NativePlatform"];
+                purpose: components["schemas"]["NativePurpose"];
+                /** @description The browser session lacks a sign-in, or an enrolled account's factor proof, within the last 15 minutes. */
+                reauthRequired: boolean;
+            };
+        };
+        /** @description Strict JSON copy of the validated query and the person's decision. Unknown and duplicate fields are rejected. */
+        NativeAuthorizationDecisionRequest: {
+            clientId: components["schemas"]["NativeClientID"];
+            redirectUri: components["schemas"]["NativeRedirectURI"];
+            /** @constant */
+            responseType: "code";
+            codeChallenge: components["schemas"]["NativeSecretText"];
+            /** @constant */
+            codeChallengeMethod: "S256";
+            state: components["schemas"]["NativeSecretText"];
+            platform: components["schemas"]["NativePlatform"];
+            purpose: components["schemas"]["NativePurpose"];
+            /** @enum {string} */
+            decision: "approve" | "deny";
+        };
+        NativeAuthorizationDecisionResponse: {
+            data: {
+                /**
+                 * Format: uri
+                 * @description The app callback address with `state` and `iss`, and either `code` or `error=access_denied`. The app rejects an answer whose `state` or `iss` differs from its own.
+                 */
+                redirectTo: string;
+            };
+        };
+        /** @description Strict JSON. Unknown and duplicate fields are rejected. */
+        NativeCodeRequest: {
+            clientId: components["schemas"]["NativeClientID"];
+            /**
+             * @description `amnc_` and 43 base64url characters. Any other text is `native_code_invalid`.
+             * @example amnc_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+             */
+            code: string;
+            /**
+             * @description RFC 7636 verifier.
+             * @example dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk
+             */
+            codeVerifier: string;
+            redirectUri: components["schemas"]["NativeRedirectURI"];
+        };
+        /** @description Strict JSON. Unknown and duplicate fields are rejected. */
+        NativeRefreshRequest: {
+            clientId: components["schemas"]["NativeClientID"];
+            /**
+             * @description `amnr_` and 43 base64url characters. Any other text is `native_session_ended`.
+             * @example amnr_HxwdHhsaGRgXFhUUExIREA8ODQwLCgkIBwYFBAMCAQA
+             */
+            refreshToken: string;
+        };
+        NativeTokensResponse: {
+            data: components["schemas"]["NativeTokens"];
+        };
+        NativeTokens: {
+            accessToken: string;
+            /**
+             * Format: date-time
+             * @description 15 minutes after issue, and never past `sessionExpiresAt`.
+             */
+            accessExpiresAt: string;
+            /** @description Works once. */
+            refreshToken: string;
+            /** Format: uuid */
+            sessionId: string;
+            /** Format: uuid */
+            userId: string;
+            /**
+             * Format: date-time
+             * @description The session's absolute end. 30 days without a request end it sooner.
+             */
+            sessionExpiresAt: string;
+        };
         /** @description Strict JSON representation of the validated authorization request and the user's decision. Unknown and duplicate fields are rejected. */
         OAuthConsentDecisionRequest: {
             client_id: components["schemas"]["OAuthPublicClientID"];
@@ -2149,6 +2333,14 @@ export interface components {
             signInToView: boolean;
             /** @description The `/github-evidence` routes are registered: both `GITHUB_EVIDENCE_CLIENT_ID` and `GITHUB_EVIDENCE_CLIENT_SECRET` are set. Independent of `providers` and `PROVIDER_LOGIN_ENABLED`. */
             githubEvidence: boolean;
+            /** @description Mobile app sign-in (`NATIVE_APP_ENABLED`): `null` when off, else the smallest app build this deployment supports on each platform. An older build asks the person to update. */
+            nativeApp: components["schemas"]["NativeAppCapability"] | null;
+        };
+        NativeAppCapability: {
+            minimumBuild: {
+                ios: number;
+                android: number;
+            };
         };
         /**
          * @description One linked OAuth provider identity. `GET /me` exposes the link's own id, its provider, and when it was linked — never the provider's own subject/user id, an internal correlation key with no reason to ever reach a client. `id` is the value `DELETE /me/identities/{identityId}` takes.
@@ -2177,6 +2369,7 @@ export interface components {
          *       "lastSeenAt": "2026-08-02T09:30:00Z",
          *       "ua": "Mozilla/5.0 (Macintosh; ...)",
          *       "ip": "203.0.113.7",
+         *       "client": "browser",
          *       "current": true
          *     }
          */
@@ -2197,6 +2390,11 @@ export interface components {
             ua: string | null;
             /** @description The client IP recorded when this session was issued, or `null` if none could be determined. */
             ip: string | null;
+            /**
+             * @description `native` for a session of the aboutme mobile app.
+             * @enum {string}
+             */
+            client: "browser" | "native";
             /** @description `true` for exactly the one session the request itself is authenticated with. */
             current: boolean;
         };
@@ -4247,7 +4445,7 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description Missing or invalid `__Host-session` cookie (`session_required`). */
+        /** @description No live session in the request's authentication mode (`session_required`). A bearer request also gets `WWW-Authenticate: Bearer`. */
         ResumeUnauthorized: {
             headers: {
                 [name: string]: unknown;
@@ -5434,6 +5632,78 @@ export interface components {
                  *     }
                  */
                 "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `native_request_invalid`: a parameter or body field is missing, repeated, unknown or malformed. */
+        NativeRequestInvalid: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "native_request_invalid",
+                 *         "message": "the app request is invalid"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `native_request_invalid` for a body that is not the documented shape, or `native_code_invalid` for any code that does not work, without saying why. */
+        NativeCodeInvalid: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "native_code_invalid",
+                 *         "message": "the sign-in code is invalid or expired"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `not_found`: mobile app sign-in, or the requested platform, is off on this deployment. */
+        NativeNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "not_found",
+                 *         "message": "resource not found"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description The session's new token pair. */
+        NativeTokensIssued: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "data": {
+                 *         "accessToken": "amna_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+                 *         "accessExpiresAt": "2026-12-25T12:15:00Z",
+                 *         "refreshToken": "amnr_HxwdHhsaGRgXFhUUExIREA8ODQwLCgkIBwYFBAMCAQA",
+                 *         "sessionId": "018f5b6a-9a3e-7c21-8b1e-000000000002",
+                 *         "userId": "018f5b6a-9a3e-7c21-8b1e-000000000001",
+                 *         "sessionExpiresAt": "2027-03-25T12:00:00Z"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["NativeTokensResponse"];
             };
         };
         /** @description The generic `202` acceptance used by registration and forgot-password. Byte-identical for every account state and reveals no email ownership. */
@@ -7415,7 +7685,13 @@ export interface operations {
                      *         "passkeyEnrollment": false,
                      *         "totpEnrollment": false,
                      *         "signInToView": false,
-                     *         "githubEvidence": false
+                     *         "githubEvidence": false,
+                     *         "nativeApp": {
+                     *           "minimumBuild": {
+                     *             "ios": 1,
+                     *             "android": 1
+                     *           }
+                     *         }
                      *       }
                      *     }
                      */
@@ -7496,6 +7772,7 @@ export interface operations {
                      *           "lastSeenAt": "2026-08-02T09:30:00Z",
                      *           "ua": "Mozilla/5.0 (Macintosh; ...)",
                      *           "ip": "203.0.113.7",
+                     *           "client": "browser",
                      *           "current": true
                      *         }
                      *       ]
@@ -7630,6 +7907,212 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+        };
+    };
+    getNativeAuthorization: {
+        parameters: {
+            query: {
+                client_id: components["schemas"]["NativeClientID"];
+                /** @description Exactly the deployment's app callback address. */
+                redirect_uri: components["schemas"]["NativeRedirectURI"];
+                response_type: "code";
+                /** @description RFC 7636 S256 challenge. */
+                code_challenge: components["schemas"]["NativeSecretText"];
+                code_challenge_method: "S256";
+                /** @description 32 random bytes in base64url, created by the app. */
+                state: components["schemas"]["NativeSecretText"];
+                platform: components["schemas"]["NativePlatform"];
+                purpose: components["schemas"]["NativePurpose"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request is valid. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": {
+                     *         "platform": "ios",
+                     *         "purpose": "sign_in",
+                     *         "reauthRequired": false
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["NativeAuthorizationResponse"];
+                };
+            };
+            400: components["responses"]["NativeRequestInvalid"];
+            401: components["responses"]["ResumeUnauthorized"];
+            404: components["responses"]["NativeNotFound"];
+            500: components["responses"]["ResumeInternalError"];
+            503: components["responses"]["PasswordUnavailable"];
+        };
+    };
+    decideNativeAuthorization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "clientId": "vn.aboutme.app",
+                 *       "redirectUri": "https://aboutme.vn/oauth/native/callback",
+                 *       "responseType": "code",
+                 *       "codeChallenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+                 *       "codeChallengeMethod": "S256",
+                 *       "state": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+                 *       "platform": "ios",
+                 *       "purpose": "sign_in",
+                 *       "decision": "approve"
+                 *     }
+                 */
+                "application/json": components["schemas"]["NativeAuthorizationDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description The next address. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": {
+                     *         "redirectTo": "https://aboutme.vn/oauth/native/callback?error=access_denied&iss=https%3A%2F%2Faboutme.vn&state=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["NativeAuthorizationDecisionResponse"];
+                };
+            };
+            400: components["responses"]["NativeRequestInvalid"];
+            401: components["responses"]["ResumeUnauthorized"];
+            /** @description `csrf_rejected` for a missing or wrong CSRF token or Origin, or `reauth_required` when an approval lacks a recent sign-in or factor proof. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "reauth_required",
+                     *         "message": "recent reauthentication required"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            404: components["responses"]["NativeNotFound"];
+            413: components["responses"]["PasswordBodyTooLarge"];
+            415: components["responses"]["PasswordMediaTypeUnsupported"];
+            429: components["responses"]["PasswordRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+            503: components["responses"]["PasswordUnavailable"];
+        };
+    };
+    exchangeNativeCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NativeCodeRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["NativeTokensIssued"];
+            400: components["responses"]["NativeCodeInvalid"];
+            404: components["responses"]["NativeNotFound"];
+            413: components["responses"]["PasswordBodyTooLarge"];
+            415: components["responses"]["PasswordMediaTypeUnsupported"];
+            429: components["responses"]["PasswordRateLimited"];
+            503: components["responses"]["PasswordUnavailable"];
+        };
+    };
+    refreshNativeSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NativeRefreshRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["NativeTokensIssued"];
+            400: components["responses"]["NativeRequestInvalid"];
+            /** @description `native_session_ended`: the session cannot continue. The app returns to sign-in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "native_session_ended",
+                     *         "message": "this session has ended; sign in again"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            404: components["responses"]["NativeNotFound"];
+            413: components["responses"]["PasswordBodyTooLarge"];
+            415: components["responses"]["PasswordMediaTypeUnsupported"];
+            429: components["responses"]["PasswordRateLimited"];
+            503: components["responses"]["PasswordUnavailable"];
+        };
+    };
+    reauthNativeSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NativeCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description Renewed. No response body. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["NativeCodeInvalid"];
+            401: components["responses"]["ResumeUnauthorized"];
+            404: components["responses"]["NativeNotFound"];
+            413: components["responses"]["PasswordBodyTooLarge"];
+            415: components["responses"]["PasswordMediaTypeUnsupported"];
+            429: components["responses"]["PasswordRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+            503: components["responses"]["PasswordUnavailable"];
         };
     };
     getGitHubEvidence: {

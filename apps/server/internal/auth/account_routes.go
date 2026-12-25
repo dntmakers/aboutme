@@ -13,7 +13,7 @@ func (s *Service) SetAccountDeleteHandler(handler http.Handler) {
 func (s *Service) handleAccount(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
-		s.sessionChain(s.handleMe).ServeHTTP(w, r)
+		s.operationChain("getMe", s.handleMe).ServeHTTP(w, r)
 	case http.MethodDelete:
 		if s.accountDeleteHandler == nil {
 			api.WriteError(w, http.StatusServiceUnavailable, "account_unavailable", "account operation is unavailable")

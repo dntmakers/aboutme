@@ -81,14 +81,22 @@ func (s *Service) dispatch(w http.ResponseWriter, r *http.Request) {
 	var handler http.Handler
 	switch r.Method {
 	case http.MethodGet, http.MethodHead:
-		handler = auth.RequireSession(s.sessions)(s.readLimit(http.HandlerFunc(s.read)))
+		operation := "listProjects"
+		if item {
+			operation = "getProject"
+		}
+		handler = auth.RequireOperationSession(s.sessions, operation)(s.readLimit(http.HandlerFunc(s.read)))
 	case http.MethodPost:
 		if !item {
-			handler = auth.RequireSession(s.sessions)(auth.RequireCSRF(s.origin)(s.writeLimit(http.HandlerFunc(s.mutate))))
+			handler = auth.RequireOperationSession(s.sessions, "createProject")(auth.RequireCSRF(s.origin)(s.writeLimit(http.HandlerFunc(s.mutate))))
 		}
 	case http.MethodPut, http.MethodDelete:
 		if item {
-			handler = auth.RequireSession(s.sessions)(auth.RequireCSRF(s.origin)(s.writeLimit(http.HandlerFunc(s.mutate))))
+			operation := "replaceProject"
+			if r.Method == http.MethodDelete {
+				operation = "deleteProject"
+			}
+			handler = auth.RequireOperationSession(s.sessions, operation)(auth.RequireCSRF(s.origin)(s.writeLimit(http.HandlerFunc(s.mutate))))
 		}
 	}
 	if handler == nil {

@@ -69,7 +69,7 @@ func (s *Service) ConsentHTTPHandler(sessions *auth.SessionManager) http.Handler
 }
 
 func (s *Service) AgentGrantsHTTPHandler(sessions *auth.SessionManager) http.Handler {
-	get := auth.RequireSession(sessions)(http.HandlerFunc(s.handleAgentGrants))
+	get := auth.RequireOperationSession(sessions, "listAgentGrants")(http.HandlerFunc(s.handleAgentGrants))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet || r.Method == http.MethodHead {
 			get.ServeHTTP(w, r)
@@ -81,7 +81,7 @@ func (s *Service) AgentGrantsHTTPHandler(sessions *auth.SessionManager) http.Han
 }
 
 func (s *Service) AgentGrantHTTPHandler(sessions *auth.SessionManager) http.Handler {
-	remove := auth.RequireSession(sessions)(auth.RequireExactJSONCSRF(s.publicOrigin)(http.HandlerFunc(s.handleRevokeAgentGrant)))
+	remove := auth.RequireOperationSession(sessions, "revokeAgentGrant")(auth.RequireExactJSONCSRF(s.publicOrigin)(http.HandlerFunc(s.handleRevokeAgentGrant)))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodDelete {
 			remove.ServeHTTP(w, r)

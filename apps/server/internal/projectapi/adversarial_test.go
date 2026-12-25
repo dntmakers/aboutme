@@ -156,7 +156,7 @@ func TestProjects_HostileRequestsWriteNothing(t *testing.T) {
 	r.Header.Set("Authorization", "Bearer token")
 	rec := httptest.NewRecorder()
 	h.mux.ServeHTTP(rec, r)
-	assertCode(t, rec, 400, "request_invalid")
+	assertCode(t, rec, 401, "session_required")
 }
 
 func TestProjects_SlugReleaseNeedsRecentReauthentication(t *testing.T) {

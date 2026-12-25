@@ -47,6 +47,7 @@ type Querier interface {
 	CompletePrivacyNoticePurge(ctx context.Context, contentSha256 []byte) (int64, error)
 	ConsumeExpiredSlugTombstone(ctx context.Context, arg ConsumeExpiredSlugTombstoneParams) (uuid.UUID, error)
 	ConsumeLiveWebAuthnCeremoniesForBinding(ctx context.Context, arg ConsumeLiveWebAuthnCeremoniesForBindingParams) (int64, error)
+	ConsumeNativeAuthorizationCode(ctx context.Context, arg ConsumeNativeAuthorizationCodeParams) error
 	ConsumeOAuthAuthorizationCode(ctx context.Context, arg ConsumeOAuthAuthorizationCodeParams) (OAuthAuthorizationCode, error)
 	ConsumeOAuthTransaction(ctx context.Context, arg ConsumeOAuthTransactionParams) (OAuthTransaction, error)
 	ConsumeOldestLivePendingAuthentication(ctx context.Context, arg ConsumeOldestLivePendingAuthenticationParams) (PendingAuthentication, error)
@@ -70,6 +71,9 @@ type Querier interface {
 	CreateAuthEmailJob(ctx context.Context, arg CreateAuthEmailJobParams) (AuthEmailJob, error)
 	CreateIdempotencyRecord(ctx context.Context, arg CreateIdempotencyRecordParams) (CreateIdempotencyRecordRow, error)
 	CreateIdentity(ctx context.Context, arg CreateIdentityParams) (Identity, error)
+	CreateNativeAuthorizationCode(ctx context.Context, arg CreateNativeAuthorizationCodeParams) error
+	CreateNativeSession(ctx context.Context, arg CreateNativeSessionParams) (Session, error)
+	CreateNativeSessionTokens(ctx context.Context, arg CreateNativeSessionTokensParams) error
 	CreateOAuthAuthorizationCode(ctx context.Context, arg CreateOAuthAuthorizationCodeParams) (OAuthAuthorizationCode, error)
 	CreateOAuthClient(ctx context.Context, arg CreateOAuthClientParams) (OAuthClient, error)
 	CreateOAuthToken(ctx context.Context, arg CreateOAuthTokenParams) (OAuthToken, error)
@@ -95,6 +99,7 @@ type Querier interface {
 	DeleteExpiredIdempotencyRecordForKey(ctx context.Context, arg DeleteExpiredIdempotencyRecordForKeyParams) (DeleteExpiredIdempotencyRecordForKeyRow, error)
 	DeleteExpiredIdempotencyRecordsForUser(ctx context.Context, arg DeleteExpiredIdempotencyRecordsForUserParams) (DeleteExpiredIdempotencyRecordsForUserRow, error)
 	DeleteExpiredIdempotencyRecordsGlobal(ctx context.Context, arg DeleteExpiredIdempotencyRecordsGlobalParams) ([]DeleteExpiredIdempotencyRecordsGlobalRow, error)
+	DeleteExpiredNativeAuthorizationCodes(ctx context.Context, arg DeleteExpiredNativeAuthorizationCodesParams) (int64, error)
 	DeleteExpiredOAuthAuthorizationCodes(ctx context.Context, arg DeleteExpiredOAuthAuthorizationCodesParams) (int64, error)
 	// OAuth start is unauthenticated and writes one row per request. Each start
 	// therefore clears a bounded batch of expired rows before creating its own.
@@ -118,6 +123,7 @@ type Querier interface {
 	DeleteExpiredWebAuthnCeremonies(ctx context.Context, limitRows int32) (int64, error)
 	DeleteIdentityForUser(ctx context.Context, arg DeleteIdentityForUserParams) (int64, error)
 	DeleteLifecycleAuditPage(ctx context.Context, arg DeleteLifecycleAuditPageParams) (int64, error)
+	DeleteNativeSessionTokens(ctx context.Context, id uuid.UUID) error
 	DeleteOAuthClient(ctx context.Context, id uuid.UUID) (int64, error)
 	DeleteOAuthClients(ctx context.Context, ids []uuid.UUID) (int64, error)
 	DeleteOldResumeShareSignalDaysPage(ctx context.Context, arg DeleteOldResumeShareSignalDaysPageParams) (int64, error)
@@ -136,6 +142,7 @@ type Querier interface {
 	DeleteResumeShowcase(ctx context.Context, resumeID uuid.UUID) (int64, error)
 	DeleteSecondFactorPolicyForUser(ctx context.Context, userID uuid.UUID) (int64, error)
 	DeleteSecondFactorRecoveryCodesForUser(ctx context.Context, userID uuid.UUID) (int64, error)
+	DeleteSupersededNativeSessionTokens(ctx context.Context, arg DeleteSupersededNativeSessionTokensParams) (int64, error)
 	DeleteTOTPCredentialForUser(ctx context.Context, userID uuid.UUID) (TotpCredential, error)
 	DeleteTOTPEnrollmentByID(ctx context.Context, id uuid.UUID) (int64, error)
 	DeleteTOTPEnrollmentForUser(ctx context.Context, userID uuid.UUID) (int64, error)
@@ -177,6 +184,12 @@ type Querier interface {
 	GetMediaDeletionJobByObjectKey(ctx context.Context, arg GetMediaDeletionJobByObjectKeyParams) (MediaDeletionJob, error)
 	GetMediaDeletionQueueState(ctx context.Context, arg GetMediaDeletionQueueStateParams) (GetMediaDeletionQueueStateRow, error)
 	GetMediaOrphanSweepCursor(ctx context.Context) (string, error)
+	GetNativeAuthorizationCode(ctx context.Context, codeDigest []byte) (NativeAuthorizationCode, error)
+	GetNativeAuthorizationCodeForUpdate(ctx context.Context, codeDigest []byte) (NativeAuthorizationCode, error)
+	GetNativeRefreshOwner(ctx context.Context, refreshDigest []byte) (GetNativeRefreshOwnerRow, error)
+	GetNativeSessionByAccessDigest(ctx context.Context, accessDigest []byte) (GetNativeSessionByAccessDigestRow, error)
+	GetNativeSessionTokensForUpdate(ctx context.Context, arg GetNativeSessionTokensForUpdateParams) (NativeSessionToken, error)
+	GetNativeSessionTokensSuccessorForUpdate(ctx context.Context, id uuid.UUID) (NativeSessionToken, error)
 	GetOAuthAuthorizationCodeByDigest(ctx context.Context, codeDigest []byte) (OAuthAuthorizationCode, error)
 	GetOAuthAuthorizationCodeByDigestForUpdate(ctx context.Context, codeDigest []byte) (OAuthAuthorizationCode, error)
 	GetOAuthClient(ctx context.Context, id uuid.UUID) (OAuthClient, error)
@@ -342,6 +355,7 @@ type Querier interface {
 	MarkAuthEmailJobTerminal(ctx context.Context, arg MarkAuthEmailJobTerminalParams) (int64, error)
 	MarkClaimedMediaDeletionOverdue(ctx context.Context, arg MarkClaimedMediaDeletionOverdueParams) (bool, error)
 	MarkMediaDeletionOverduePage(ctx context.Context, arg MarkMediaDeletionOverduePageParams) (int64, error)
+	MarkNativeSessionTokensUsed(ctx context.Context, arg MarkNativeSessionTokensUsedParams) (uuid.UUID, error)
 	MediaObjectHasLiveReference(ctx context.Context, objectKey string) (bool, error)
 	NormalizeIdempotencyResponse(ctx context.Context, arg NormalizeIdempotencyResponseParams) (NormalizeIdempotencyResponseRow, error)
 	PrivacyNoticeAbortProof(ctx context.Context) (PrivacyNoticeAbortProofRow, error)
@@ -381,6 +395,7 @@ type Querier interface {
 	ResumeCheckpointOwnerExists(ctx context.Context, arg ResumeCheckpointOwnerExistsParams) (bool, error)
 	RetirePrivacyNoticeCampaign(ctx context.Context, arg RetirePrivacyNoticeCampaignParams) (int64, error)
 	RevokeAllSessions(ctx context.Context, arg RevokeAllSessionsParams) (int64, error)
+	RevokeLeastRecentNativeSessions(ctx context.Context, arg RevokeLeastRecentNativeSessionsParams) (int64, error)
 	RevokeOAuthGrant(ctx context.Context, arg RevokeOAuthGrantParams) (int64, error)
 	// The settings-page revocation. Ownership is part of the predicate, so a
 	// missing, already-revoked, and differently owned grant all return
@@ -393,7 +408,10 @@ type Querier interface {
 	RewriteProjectEvidence(ctx context.Context, arg RewriteProjectEvidenceParams) (ProjectEvidence, error)
 	SaveMediaOrphanSweepCursor(ctx context.Context, arg SaveMediaOrphanSweepCursorParams) (int64, error)
 	SealPrivacyNoticeCampaign(ctx context.Context, contentSha256 []byte) (int64, error)
+	SetNativeAuthorizationCodeSession(ctx context.Context, arg SetNativeAuthorizationCodeSessionParams) error
+	SetNativeSessionProofs(ctx context.Context, arg SetNativeSessionProofsParams) (Session, error)
 	StartSessionRotationGrace(ctx context.Context, arg StartSessionRotationGraceParams) error
+	SupersedeNativeSessionTokens(ctx context.Context, arg SupersedeNativeSessionTokensParams) error
 	SupersedeOAuthToken(ctx context.Context, arg SupersedeOAuthTokenParams) (OAuthToken, error)
 	TouchLastSeenAt(ctx context.Context, arg TouchLastSeenAtParams) error
 	TouchOAuthClientLastUsed(ctx context.Context, arg TouchOAuthClientLastUsedParams) (int64, error)

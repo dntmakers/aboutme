@@ -39,6 +39,7 @@ record.
 | [0029](../adr/0029-account-project-library.md)                  | Accepted | Private account project library; selection in the resume; project pages under the resume                                            | [Projects](projects.md), [projects contract](projects-contract.md)                                                          |
 | [0030](../adr/0030-github-evidence.md)                          | Accepted | GitHub evidence connection with no scope and no stored token; checked snapshots                                                     | [GitHub evidence](github-evidence.md)                                                                                       |
 | [0031](../adr/0031-reviewed-assistant-changes.md)               | Accepted | Resume checkpoints and restore; assistant writes to published resumes become proposals the owner reviews                            | [Change review](change-review.md)                                                                                           |
+| [0034](../adr/0034-native-app-sessions.md)                      | Accepted | Native app sessions: system browser, PKCE and a claimed link; rotating bearer tokens on a closed operation list                     | [Mobile sign-in](mobile-auth.md), [threats](mobile-auth-threats.md), [mobile app](mobile-app.md)                            |
 
 The [historical AWS production decision](../adr/history/aws-production.md)
 records the undeployed AWS reference.

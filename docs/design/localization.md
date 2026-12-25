@@ -24,10 +24,10 @@ pages, template gallery, the verify page (`/verify`), the MCP guide
 (`/guide/mcp`), the resume workspace (`/app/resumes`, `/app/new`, and the editor
 below `/app/resumes/`), the Views pages (`/app/views` and `/app/views/{id}`),
 the Projects pages (`/app/projects` and `/app/projects/{id}`),
-`/app/settings/sessions`, and `/authorize`. Route classification in
-`useRouteLocale()` names these paths exactly. It excludes `/oauth/*`, the MCP
-endpoint (`/mcp`), API, and public resume routes. A new settings route joins
-only by an explicit change.
+`/app/settings/sessions`, `/authorize`, and the mobile app's approval page
+(`/authorize/app`). Route classification in `useRouteLocale()` names these paths
+exactly. It excludes `/oauth/*`, the MCP endpoint (`/mcp`), API, and public
+resume routes. A new settings route joins only by an explicit change.
 
 Public resume chrome follows resume language: `Tải PDF` and
 `Tạo bằng aboutme.vn` for Vietnamese resumes, `Download PDF` and

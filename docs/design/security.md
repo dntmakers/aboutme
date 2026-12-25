@@ -95,10 +95,17 @@ canonicalize internationalized domain names or equivalent IPv6 spellings.
 Operators must configure the exact browser-serialized origin; an equivalent-
 looking but differently serialized host fails the exact CSRF comparison.
 
-A route chooses its authentication mode once. CSRF is required when that mode is
-cookie, and the presence of an arbitrary `Authorization` header never bypasses
-it. The agent token routes below choose bearer instead and never parse a cookie;
-the deferred mobile client will make the same one-time choice.
+A request has one authentication mode, chosen before any credential is read.
+CSRF is required when that mode is cookie, and an `Authorization` header never
+relaxes it for a request that a cookie authenticates. The agent token routes
+below use bearer only and never parse a cookie.
+
+The [mobile app](mobile-auth.md#authentication-mode) has a closed list of
+operations that accept its bearer token. On those, any `Authorization` header
+selects bearer mode: the cookie is never a fallback, a session cookie beside the
+header is refused with `401`, and the CSRF token and Origin check do not apply,
+because a browser never attaches this credential by itself. On every other
+cookie operation the header is ignored and the rules above apply.
 
 ## Agent authorization and the bearer world
 
