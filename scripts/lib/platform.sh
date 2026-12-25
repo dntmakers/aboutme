@@ -294,11 +294,11 @@ platform_validate_anchor() {
 }
 
 platform_signal_group() {
-  local signal=$1 pgid=$2 expected=$3 own
+  local signal=$1 pgid=$2 expected=$3 row own
   case $signal in TERM | KILL) ;; *) return 1 ;; esac
   [[ $pgid =~ ^[1-9][0-9]*$ ]] && [ "$pgid" -gt 1 ] || return 1
-  own=$(ps -o pgid= -p "$BASHPID" 2>/dev/null) || return 1
-  own=${own//[[:space:]]/}
+  row=$(platform_process_snapshot "$BASHPID") || return
+  read -r _ _ own _ <<<"$row"
   [[ $own =~ ^[1-9][0-9]*$ ]] && [ "$own" != "$pgid" ] || return 1
   platform_validate_anchor "$pgid" "$expected" || return 1
   kill -"$signal" -- "-$pgid"

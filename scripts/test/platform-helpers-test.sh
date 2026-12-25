@@ -296,7 +296,72 @@ EOF
   wait_for_file '[ -e "$run/session.failed" ]'
 )
 
-stall_cases=(port_ss_stderr port_ss_stall port_lsof_stall status_ps status_listener startup supervisor
+wait_setup() {
+  stall_setup
+  source scripts/lib/dev-https-lifecycle.sh
+  service_pid() { printf '%s' "$$"; }
+  session_startup_health() { :; }
+  notify_proofs() { :; }
+  curl() { return 1; }
+  EXPORTED_ROOT=$work/stall/root
+}
+wait_listeners() {
+  eval "validate_service_listeners() {
+    echo sample >>\"\$work/stall/samples\"
+    [ \"\$(wc -l <\"\$work/stall/samples\")\" -ge $1 ] || return 0
+    return $2
+  }"
+  rm -f "$work/stall/samples"
+}
+stall_wait_http() (
+  wait_setup
+  wait_listeners 1 3
+  expect_status 1 wait_http web unused 5
+  expect_unlatched
+  wait_listeners 2 3
+  expect_status 1 wait_http web unused 5
+  expect_unlatched
+  wait_listeners 1 2
+  expect_status 1 wait_http web unused 5
+  [ -e "$RUN_DIR/session.failed" ]
+  rm "$RUN_DIR"/session.failed*
+  wait_listeners 2 2
+  expect_status 1 wait_http web unused 5
+  [ -e "$RUN_DIR/session.failed" ]
+)
+stall_wait_https() (
+  wait_setup
+  wait_listeners 1 3
+  expect_status 1 wait_https unused 5
+  expect_unlatched
+  wait_listeners 1 2
+  expect_status 1 wait_https unused 5
+  [ -e "$RUN_DIR/session.failed" ]
+)
+stall_start_session() (
+  stall_setup
+  write_service_env() { :; }
+  generate_caddyfile() { :; }
+  detach() { :; }
+  validate_session_anchor() {
+    echo attempt >>"$work/stall/attempts"
+    return 3
+  }
+  CADDYFILE_GEN=$work/stall/caddy LOG_DIR=$work/stall BASH_BIN=$BASH
+  expect_status 3 start_session
+  [ "$(wc -l <"$work/stall/attempts")" -eq 1 ]
+)
+stall_signal_group() (
+  stall_setup
+  stub ps 'exec sleep 20'
+  platform_validate_anchor() { :; }
+  kill() { echo "signalled $*" >&2; }
+  expect_status 3 platform_signal_group TERM 999999 ignored
+  expect_error "$stall_message: ps did not answer within 1 seconds"
+  reject_error signalled
+)
+
+stall_cases=(wait_http wait_https start_session signal_group port_ss_stderr port_ss_stall port_lsof_stall status_ps status_listener startup supervisor
   port_ss_failed port_lsof_stderr port_lsof_code port_ss_listening port_lsof_listening
   port_ss_free port_lsof_free ss lsof slow_ss slow_lsof port_absent port_present service_listeners snapshot group
   slow_snapshot anchor child exited_child status preflight stop missing_anchor)

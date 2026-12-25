@@ -173,7 +173,10 @@ no_call eslint
 check "$REPO" 2 STUB_OWNED_STATUS=125
 has_line 'refused: watchdog could not start'
 no_call gofmt
-for code in 123 124 126 127 130 137; do
+check "$REPO" 2 STUB_OWNED_STATUS=126
+has_line 'wrapper error, not a check failure'
+! grep -Fq 'FAIL:' "$WORK/out" || fail 'a wrapper error was reported as a failed check'
+for code in 123 124 127 130 137; do
   check "$REPO" 1 STUB_OWNED_STATUS=$code
   has_line 'FAIL: watchdog stopped'
 done

@@ -27,7 +27,6 @@ write_service_env() {
     ;;
   server)
     local passkey_enrollment totp_enrollment dev_https_view_pass_key
-    # The throwaway viewer-pass key belongs only to this development harness.
     dev_https_view_pass_key=$(printf '%s' "aboutme-dev-only-view-pass-key32" | base64 -w0 | tr '+/' '-_' | tr -d '=')
     passkey_enrollment=$(passkey_enrollment_flag) || return 1
     totp_enrollment=$(totp_enrollment_flag) || return 1
@@ -180,9 +179,6 @@ start_mock() {
   CURRENT_SERVICE=
 }
 
-# wait_mail_capture treats a bound loopback listener as readiness: the capture
-# server authenticates every route, so an HTTP probe cannot be used without
-# putting the bearer secret on a command line.
 wait_mail_capture() {
   local name=$1 timeout=$3 pid deadline status
   pid=$(service_pid "$name") || return 1

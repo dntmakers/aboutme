@@ -147,18 +147,20 @@ def main(observe=None):
         nonlocal reason
         try:
             sample()
+            return True
         except (OSError, ValueError, subprocess.SubprocessError) as error:
             report("cleanup observation failed", error)
             reason = reason or 126
+            return False
 
     def send(sig):
         nonlocal reason, group_open, signaled, own
-        check()
+        sampled = check()
         if not signaled:
             own, signaled = child.poll(), True
         if group_open:
             try:
-                os.killpg(child.pid, sig)
+                os.killpg(child.pid, sig if sampled or child.returncode is None else 0)
             except ProcessLookupError:
                 group_open = False
         try:

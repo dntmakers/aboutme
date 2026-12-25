@@ -59,9 +59,11 @@ exit. Before/after readiness probes, verify every listener belongs to its
 service's live child tree and recorded group/session. Inspect liveness and
 listeners every second thereafter; latch any loss or inspection failure and
 abort active proofs. A probe that stalls is a tooling error: it fails the check
-and latches nothing. Unknown/foreign ownership fails even with HTTP 200.
-Readiness cannot clear a latch; completion rechecks health. Sampling may miss
-shorter listener substitutions. Partial startup uses the same cleanup.
+and latches nothing. Mail capture is ready once its loopback listener is bound:
+every route needs its bearer secret, and an HTTP probe would put that secret on
+a command line. Unknown/foreign ownership fails even with HTTP 200. Readiness
+cannot clear a latch; completion rechecks health. Sampling may miss shorter
+listener substitutions. Partial startup uses the same cleanup.
 
 `scripts/lib/platform.sh` owns these helpers beside `detach` and stat/hash:
 
