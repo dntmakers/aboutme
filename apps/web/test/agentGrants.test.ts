@@ -28,6 +28,7 @@ const grant = {
   id: '018f5b6a-9a3e-7c21-8b1e-000000000030',
   clientName: 'Resume assistant',
   clientKind: 'dcr', clientHost: null,
+  connected: true,
   scopes: ['resumes:read', 'resumes:write'],
   createdAt: '2026-09-01T09:00:00Z',
   lastUsedAt: null,
@@ -86,6 +87,31 @@ describe('useAgentGrants', () => {
       expect(wrapper.vm.grants).toEqual([grant]);
     },
   );
+
+  it('lists ten connected and ten disconnected grants', async () => {
+    const grants = Array.from({ length: 20 }, (_, index) => ({
+      ...grant, id: `grant-${index}`, connected: index < 10,
+    }));
+    registerEndpoint('/api/v1/me/agents', {
+      method: 'GET',
+      handler: () => ({ data: { grants } }),
+    });
+    const wrapper = await mountSuspended(Probe);
+    await wrapper.vm.refresh();
+    expect(wrapper.vm.grants).toEqual(grants);
+  });
+
+  it.each([undefined, null, 'false'])(
+    'rejects a grant whose connected state is %j', async (connected) => {
+      registerEndpoint('/api/v1/me/agents', {
+        method: 'GET',
+        handler: () => ({ data: { grants: [{ ...grant, connected }] } }),
+      });
+      const wrapper = await mountSuspended(Probe);
+      await expect(wrapper.vm.refresh()).rejects.toMatchObject({
+        kind: 'unavailable',
+      });
+    });
 
   it('accepts a grant that also holds the project scopes', async () => {
     const projectScopeGrant = {

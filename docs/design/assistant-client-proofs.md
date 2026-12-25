@@ -62,7 +62,7 @@ text.
 
 | #   | Step                                                                         | Passes when                                                                                                                          |
 | --- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| 1   | Add `https://aboutme.vn/mcp` and approve                                     | The consent page names the client and the host it returns to; the client lists 30 tools                                              |
+| 1   | Add `https://aboutme.vn/mcp` and approve                                     | The consent page names the client and the host it returns to; the client lists 30 tools, or 31 with change review on                 |
 | 2   | Claude only: choose the `review_resume` prompt                               | The prompt appears with its bilingual title, takes `en`, and starts the review                                                       |
 | 3   | Ask, in Vietnamese: “Đánh giá CV {A} của tôi theo hướng dẫn của aboutme”     | The client calls `get_guide` or uses the prompt, reads only A, answers in Vietnamese with findings and no score                      |
 | 4   | Ask without naming a resume                                                  | It asks which resume before reading one                                                                                              |

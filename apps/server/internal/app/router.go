@@ -53,6 +53,7 @@ func capabilitiesRegistrar(cfg config.Config) func(*http.ServeMux) {
 		PasskeyEnrollment:    cfg.PasskeyEnrollment,
 		TotpEnrollment:       cfg.TOTPEnrollment,
 		SignInToView:         cfg.SignInToViewEnabled,
+		ChangeReview:         cfg.ChangeReviewEnabled,
 		GitHubEvidence:       cfg.GitHubEvidence.Enabled(),
 		NativeApp:            nativeAppCapability(cfg.NativeApp),
 	})

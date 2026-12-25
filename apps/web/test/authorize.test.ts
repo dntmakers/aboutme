@@ -4,13 +4,14 @@ import {
   mountSuspended,
   registerEndpoint,
 } from '@nuxt/test-utils/runtime';
-import { flushPromises } from '@vue/test-utils';
 import { setResponseStatus } from 'h3';
 import AuthorizePage from '../app/pages/authorize.vue';
 import LoginPage from '../app/pages/login.vue';
+import { consentCopy } from '../app/i18n/consent';
 import { OAuthConsentFailure } from '../app/composables/useOAuthConsent';
 import { registerCapabilities } from './support/capabilities';
 import { setSiteLocale } from './support/locale';
+import { settle } from './support/settle';
 
 beforeEach(() => setSiteLocale('en'));
 
@@ -29,6 +30,22 @@ registerEndpoint('/api/v1/me', () => ({
     identities: [],
   },
 }));
+
+const review = vi.hoisted(() => ({ on: false, settled: true }));
+vi.mock('../app/composables/useCapabilities', async (importOriginal) => {
+  const original = await importOriginal<
+    typeof import('../app/composables/useCapabilities')
+  >();
+  const { computed } = await import('vue');
+  return {
+    ...original,
+    useCapabilities: () => ({
+      ...original.useCapabilities(),
+      changeReview: computed(() => review.on),
+      resolved: computed(() => review.settled),
+    }),
+  };
+});
 
 const consentMocks = vi.hoisted(() => ({
   get: vi.fn(),
@@ -69,6 +86,8 @@ function routeWithRedirectURI(redirectURI: string, path = '/authorize') {
 }
 
 beforeEach(() => {
+  review.on = false;
+  review.settled = true;
   vi.mocked(navigateTo).mockClear();
   consentMocks.get.mockReset();
   consentMocks.decide.mockReset();
@@ -85,7 +104,7 @@ describe('/authorize identity', () => {
   it('shows one bordered card with hairline scope rows and pill actions',
     async () => {
       const wrapper = await mountSuspended(AuthorizePage, { route: route() });
-      await flushPromises();
+      await settle();
       const card = wrapper.get('[data-testid="authorize-page"]');
       for (const name of [
         'max-w-[32rem]', 'rounded-[var(--radius-card)]', 'border',
@@ -128,7 +147,7 @@ describe('/authorize', () => {
           state: '&'.repeat(512),
         })}`,
       });
-      await flushPromises();
+      await settle();
       expect(new TextEncoder().encode(useRoute().fullPath).byteLength)
         .toBeGreaterThan(2048);
       expect(consentMocks.get).toHaveBeenCalledWith({
@@ -137,7 +156,7 @@ describe('/authorize', () => {
         state: '&'.repeat(512),
       });
       await wrapper.get('[data-testid="consent-form"]').trigger('submit');
-      await flushPromises();
+      await settle();
       expect(wrapper.get('[data-testid="consent-error"]').text()).toBe(
         language === 'vi'
           ? 'Hãy đăng nhập lại, sau đó bắt đầu lại yêu cầu cấp quyền '
@@ -152,7 +171,7 @@ describe('/authorize', () => {
         ? 'Đăng nhập lại'
         : 'Sign in again');
       await action.trigger('click');
-      await flushPromises();
+      await settle();
       expect(vi.mocked(navigateTo)).toHaveBeenCalledTimes(1);
       expect(vi.mocked(navigateTo)).toHaveBeenCalledWith('/login');
       expect(consentMocks.decide).toHaveBeenCalledTimes(1);
@@ -171,7 +190,7 @@ describe('/authorize', () => {
       const wrapper = await mountSuspended(AuthorizePage, {
         route: routeWithRedirectURI('http://localhost:20095/callback'),
       });
-      await flushPromises();
+      await settle();
       expect(wrapper.get('[data-page-title]').text()).toBe(
         language === 'vi'
           ? `${host} muốn truy cập CV của bạn.`
@@ -202,7 +221,7 @@ describe('/authorize', () => {
     const wrapper = await mountSuspended(AuthorizePage, {
       route: '/authorize?client_id=only-one-field',
     });
-    await flushPromises();
+    await settle();
 
     const main = wrapper.get('[data-testid="authorize-page"]');
     expect(main.find('[data-slot="card"]').exists()).toBe(false);
@@ -221,7 +240,7 @@ describe('/authorize', () => {
       scopes: ['resumes:read', 'resumes:write'],
     });
     const wrapper = await mountSuspended(AuthorizePage, { route: route() });
-    await flushPromises();
+    await settle();
     expect(wrapper.get('[data-testid="consent-client-name"]').text()).toBe(
       '<img src=x onerror=alert(1)>',
     );
@@ -248,7 +267,7 @@ describe('/authorize', () => {
         scopes: ['resumes:read', 'resumes:write'],
       });
       const wrapper = await mountSuspended(AuthorizePage, { route: route() });
-      await flushPromises();
+      await settle();
 
       expect(wrapper.get('[data-page-title]').text()).toContain(
         'Cho phép Resume agent chỉnh sửa CV của bạn?',
@@ -278,7 +297,7 @@ describe('/authorize', () => {
         scopes: ['resumes:read', 'projects:read'],
       });
       const wrapper = await mountSuspended(AuthorizePage, { route: route() });
-      await flushPromises();
+      await settle();
       expect(wrapper.get('[data-page-title]').text()).toBe(headline);
       expect(wrapper.find('[data-testid="consent-projects-public"]').exists())
         .toBe(false);
@@ -315,7 +334,7 @@ describe('/authorize', () => {
         scopes: [...scopes],
       });
       const wrapper = await mountSuspended(AuthorizePage, { route: route() });
-      await flushPromises();
+      await settle();
       expect(wrapper.get('[data-page-title]').text()).toBe(headline);
       const line = wrapper.get('[data-testid="consent-client-name"]')
         .element.parentElement?.textContent?.replace(/\s+/g, ' ').trim();
@@ -350,7 +369,7 @@ describe('/authorize', () => {
         ],
       });
       const wrapper = await mountSuspended(AuthorizePage, { route: route() });
-      await flushPromises();
+      await settle();
       const scopes = wrapper.get('[data-testid="consent-scopes"]');
       expect(scopes.findAll('dt').map((term) => term.text())).toEqual(names);
       expect(scopes.text()).toContain(readDescription);
@@ -367,7 +386,7 @@ describe('/authorize', () => {
         ...query, scope: 'projects:write resumes:read projects:read',
       })}`,
     });
-    await flushPromises();
+    await settle();
     expect(sorted.find('[data-testid="consent-form"]').exists()).toBe(true);
     expect(consentMocks.get).toHaveBeenLastCalledWith({
       ...query, scope: 'resumes:read projects:read projects:write',
@@ -379,7 +398,7 @@ describe('/authorize', () => {
         ...query, scope: 'projects:read projects:read',
       })}`,
     });
-    await flushPromises();
+    await settle();
     expect(repeated.get('[data-testid="consent-error"]').text())
       .toContain('invalid');
     expect(consentMocks.get).not.toHaveBeenCalled();
@@ -391,11 +410,11 @@ describe('/authorize', () => {
     async () => {
       setSiteLocale('vi');
       const wrapper = await mountSuspended(AuthorizePage, { route: route() });
-      await flushPromises();
+      await settle();
       expect(consentMocks.get).toHaveBeenCalledTimes(1);
 
       useLocale().setLocale('en');
-      await flushPromises();
+      await settle();
 
       expect(wrapper.get('[data-page-title]').text()).toContain(
         'Allow Resume agent to edit your resumes?',
@@ -417,13 +436,13 @@ describe('/authorize', () => {
         },
       );
       const wrapper = await mountSuspended(AuthorizePage, { route: route() });
-      await flushPromises();
+      await settle();
       if (decision === 'approve') {
         await wrapper.get('[data-testid="consent-form"]').trigger('submit');
       } else {
         await wrapper.get('[data-decision="deny"]').trigger('click');
       }
-      await flushPromises();
+      await settle();
       expect(body).toEqual({ ...query, decision });
     },
   );
@@ -434,9 +453,9 @@ describe('/authorize', () => {
       const redirectTo = 'https://agent.example/callback?code=a%2Fb&state=x';
       consentMocks.decide.mockResolvedValue({ redirectTo });
       const wrapper = await mountSuspended(AuthorizePage, { route: route() });
-      await flushPromises();
+      await settle();
       await wrapper.get('[data-testid="consent-form"]').trigger('submit');
-      await flushPromises();
+      await settle();
       expect(vi.mocked(navigateTo)).toHaveBeenCalledWith(redirectTo, {
         external: true,
       });
@@ -448,7 +467,7 @@ describe('/authorize', () => {
     const wrapper = await mountSuspended(AuthorizePage, {
       route: '/authorize?client_id=only-one-field',
     });
-    await flushPromises();
+    await settle();
     expect(wrapper.get('[data-testid="consent-error"]').text()).toContain(
       'invalid',
     );
@@ -467,7 +486,7 @@ describe('/authorize', () => {
           : 'unavailable'),
       );
       const wrapper = await mountSuspended(AuthorizePage, { route: route() });
-      await flushPromises();
+      await settle();
       const error = wrapper.get('[data-testid="consent-error"]');
       expect(error.text().toLowerCase()).toContain(word);
       expect(error.text()).not.toContain('do not show this');
@@ -483,7 +502,7 @@ describe('/authorize', () => {
       await mountSuspended(AuthorizePage, {
         route: route('/authorize?x=1'),
       });
-      await flushPromises();
+      await settle();
       const currentPath = useRoute().fullPath;
       expect(vi.mocked(navigateTo)).toHaveBeenCalledWith(
         `/login?next=${encodeURIComponent(currentPath)}`,
@@ -502,10 +521,10 @@ describe('/authorize', () => {
         const wrapper = await mountSuspended(AuthorizePage, {
           route: route('/authorize?x=1'),
         });
-        await flushPromises();
+        await settle();
         if (operation === 'approve') {
           await wrapper.get('[data-testid="consent-form"]').trigger('submit');
-          await flushPromises();
+          await settle();
         }
 
         const banner = wrapper.get('[data-testid="consent-error"]');
@@ -540,7 +559,7 @@ describe('/authorize', () => {
         new OAuthConsentFailure('invalid-request'),
       );
       const invalid = await mountSuspended(AuthorizePage, { route: route() });
-      await flushPromises();
+      await settle();
       expect(invalid.get('[data-testid="consent-error"]').text()).toBe(
         language === 'vi'
           ? 'Yêu cầu cấp quyền này đã hết hạn hoặc không hợp lệ. '
@@ -558,7 +577,7 @@ describe('/authorize', () => {
       const unavailable = await mountSuspended(AuthorizePage, {
         route: route(),
       });
-      await flushPromises();
+      await settle();
       expect(unavailable.get('[data-testid="consent-error"]').text()).toBe(
         language === 'vi'
           ? 'Không thể tải yêu cầu cấp quyền. Hãy thử lại.'
@@ -582,7 +601,7 @@ describe('/authorize', () => {
         release = () => resolve({ redirectTo: 'https://agent.example' });
       }));
       const wrapper = await mountSuspended(AuthorizePage, { route: route() });
-      await flushPromises();
+      await settle();
       const firstSubmit = first === 'approve'
         ? wrapper.get('[data-testid="consent-form"]').trigger('submit')
         : wrapper.get('[data-decision="deny"]').trigger('click');
@@ -590,10 +609,10 @@ describe('/authorize', () => {
         ? wrapper.get('[data-testid="consent-form"]').trigger('submit')
         : wrapper.get('[data-decision="deny"]').trigger('click');
       await Promise.all([firstSubmit, secondSubmit]);
-      await flushPromises();
+      await settle();
       expect(calls).toBe(1);
       release();
-      await flushPromises();
+      await settle();
     });
 
   it(
@@ -604,9 +623,9 @@ describe('/authorize', () => {
       );
       const path = route('/authorize?x=1');
       const wrapper = await mountSuspended(AuthorizePage, { route: path });
-      await flushPromises();
+      await settle();
       await wrapper.get('[data-testid="consent-form"]').trigger('submit');
-      await flushPromises();
+      await settle();
       const target = vi.mocked(navigateTo).mock.calls[0]?.[0] as string;
       const currentPath = useRoute().fullPath;
       expect(target).toBe(`/login?next=${encodeURIComponent(currentPath)}`);
@@ -642,7 +661,7 @@ describe('consent return-to line', () => {
       const wrapper = await mountSuspended(AuthorizePage, {
         route: routeWithRedirectURI(redirectURI),
       });
-      await flushPromises();
+      await settle();
       expect(wrapper.get('[data-testid="consent-return-to"]').text()).toBe(
         expected,
       );
@@ -663,7 +682,7 @@ describe('consent return-to line', () => {
     const wrapper = await mountSuspended(AuthorizePage, {
       route: routeWithRedirectURI(redirectURI),
     });
-    await flushPromises();
+    await settle();
     const host = new URL(redirectURI).hostname;
     expect(wrapper.get('[data-testid="consent-return-to"]').text()).toBe(
       locale === 'en'
@@ -677,7 +696,7 @@ describe('consent return-to line', () => {
     const wrapper = await mountSuspended(AuthorizePage, {
       route: routeWithRedirectURI('not-a-url'),
     });
-    await flushPromises();
+    await settle();
     expect(wrapper.find('[data-testid="consent-return-to"]').exists()).toBe(
       false,
     );
@@ -690,7 +709,7 @@ describe('consent return-to line', () => {
       const wrapper = await mountSuspended(AuthorizePage, {
         route: routeWithRedirectURI('myapp://callback'),
       });
-      await flushPromises();
+      await settle();
       expect(
         wrapper.find('[data-testid="consent-return-to"]').exists(),
       ).toBe(false);
@@ -705,7 +724,7 @@ describe('consent return-to line', () => {
           'https://good.example/<script>evil</script>',
         ),
       });
-      await flushPromises();
+      await settle();
       const line = wrapper.get('[data-testid="consent-return-to"]');
       expect(line.text()).toBe(
         'After you approve, you return to good.example.',
@@ -724,9 +743,9 @@ describe('grant limit banner', () => {
         new OAuthConsentFailure('agent-limit'),
       );
       const wrapper = await mountSuspended(AuthorizePage, { route: route() });
-      await flushPromises();
+      await settle();
       await wrapper.get('[data-testid="consent-form"]').trigger('submit');
-      await flushPromises();
+      await settle();
 
       const banner = wrapper.get('[data-testid="consent-error"]');
       const link = banner.get('[data-testid="consent-settings-link"]');
@@ -761,10 +780,10 @@ describe('login next preservation', () => {
         new OAuthConsentFailure('reauth-required'),
       );
       const consent = await mountSuspended(AuthorizePage, { route: route() });
-      await flushPromises();
+      await settle();
       const originalPath = useRoute().fullPath;
       await consent.get('[data-testid="consent-form"]').trigger('submit');
-      await flushPromises();
+      await settle();
       await consent.get('[data-testid="consent-sign-in-again"]')
         .trigger('click');
       const loginTarget = vi.mocked(navigateTo).mock.calls[0]?.[0] as string;
@@ -782,7 +801,7 @@ describe('login next preservation', () => {
       await login.get('[autocomplete="current-password"]')
         .setValue('correct horse battery staple');
       await login.get('[data-testid="login-form"]').trigger('submit');
-      await flushPromises();
+      await settle();
       expect(vi.mocked(navigateTo)).toHaveBeenLastCalledWith(originalPath);
       login.unmount();
 
@@ -798,7 +817,7 @@ describe('login next preservation', () => {
       const resumed = await mountSuspended(AuthorizePage, {
         route: originalPath,
       });
-      await flushPromises();
+      await settle();
       expect(consentMocks.get).toHaveBeenLastCalledWith(query);
       expect(consentMocks.decide).toHaveBeenCalledTimes(1);
       if (expired) {
@@ -809,7 +828,7 @@ describe('login next preservation', () => {
           .toBe(false);
       } else {
         await resumed.get('[data-testid="consent-form"]').trigger('submit');
-        await flushPromises();
+        await settle();
         expect(consentMocks.decide).toHaveBeenLastCalledWith(
           query, 'approve', 'csrf-token',
         );
@@ -834,7 +853,7 @@ describe('login next preservation', () => {
         ? '/login'
         : `/login?next=${encodeURIComponent(next)}`;
       const wrapper = await mountSuspended(LoginPage, { route: path });
-      await flushPromises();
+      await settle();
       expect(wrapper.get('[href="/api/v1/auth/google/start"]').exists())
         .toBe(true);
       expect(wrapper.get('[href="/api/v1/auth/github/start"]').exists())
@@ -845,7 +864,7 @@ describe('login next preservation', () => {
     const arrayWrapper = await mountSuspended(LoginPage, {
       route: '/login?next=%2Fone&next=%2Ftwo',
     });
-    await flushPromises();
+    await settle();
     expect(arrayWrapper.get('[href="/api/v1/auth/google/start"]').exists())
       .toBe(true);
   });
@@ -862,7 +881,7 @@ describe('login next preservation', () => {
       const wrapper = await mountSuspended(LoginPage, {
         route: `/login?next=${encodeURIComponent(next)}`,
       });
-      await flushPromises();
+      await settle();
       const hrefs = wrapper
         .findAll('[href]')
         .map((link) => link.attributes('href'));
@@ -884,7 +903,7 @@ describe('login next preservation', () => {
       const wrapper = await mountSuspended(LoginPage, {
         route: `/login?next=${encodeURIComponent(next)}`,
       });
-      await flushPromises();
+      await settle();
       const hrefs = wrapper
         .findAll('[href]')
         .map((link) => link.attributes('href'));
@@ -901,7 +920,7 @@ describe('login next preservation', () => {
     const wrapper = await mountSuspended(LoginPage, {
       route: `/login?next=${encodeURIComponent(next)}`,
     });
-    await flushPromises();
+    await settle();
     const hrefs = wrapper
       .findAll('[href]')
       .map((link) => link.attributes('href'));
@@ -918,7 +937,7 @@ describe('login next preservation', () => {
       const wrapper = await mountSuspended(LoginPage, {
         route: `/login?next=${encodeURIComponent(next)}`,
       });
-      await flushPromises();
+      await settle();
       expect(wrapper.get('[href="/api/v1/auth/google/start"]').exists())
         .toBe(true);
       expect(wrapper.get('[href="/register"]').exists()).toBe(true);
@@ -943,7 +962,7 @@ describe('login next preservation', () => {
     await wrapper.get('[autocomplete="current-password"]')
       .setValue('correct horse battery staple');
     await wrapper.get('[data-testid="login-form"]').trigger('submit');
-    await flushPromises();
+    await settle();
     expect(vi.mocked(navigateTo)).toHaveBeenCalledWith(next);
   });
 
@@ -954,7 +973,7 @@ describe('login next preservation', () => {
       );
       const authorizePath = route('/authorize?x=1');
       await mountSuspended(AuthorizePage, { route: authorizePath });
-      await flushPromises();
+      await settle();
       const loginTarget = vi.mocked(navigateTo).mock.calls[0]?.[0] as string;
       expect(loginTarget).toMatch(/^\/login\?next=/);
 
@@ -972,11 +991,55 @@ describe('login next preservation', () => {
       await login.get('[autocomplete="current-password"]')
         .setValue('correct horse battery staple');
       await login.get('[data-testid="login-form"]').trigger('submit');
-      await flushPromises();
+      await settle();
       const expectedPath = new URL(
         loginTarget,
         'http://localhost',
       ).searchParams.get('next');
       expect(vi.mocked(navigateTo)).toHaveBeenLastCalledWith(expectedPath);
     });
+});
+
+describe('/authorize review notices', () => {
+  const scopes = async (requested: readonly string[]) => {
+    consentMocks.get.mockResolvedValue({
+      clientName: 'Resume agent', clientKind: 'dcr', clientHost: null,
+      scopes: requested,
+    });
+    const wrapper = await mountSuspended(AuthorizePage, { route: route() });
+    await settle();
+    return wrapper;
+  };
+
+  it('keeps the earlier text while the flag is off', async () => {
+    const wrapper = await scopes(['resumes:write', 'projects:write']);
+    expect(wrapper.find('[data-testid="consent-review"]').exists())
+      .toBe(false);
+    expect(wrapper.get('[data-testid="consent-projects-public"]').text())
+      .toBe(consentCopy.en.projectsPublicAtOnce);
+  });
+
+  it('says what waits for review while the flag is on', async () => {
+    review.on = true;
+    const wrapper = await scopes(['resumes:write', 'projects:write']);
+    expect(wrapper.get('[data-testid="consent-review"]').text())
+      .toBe(consentCopy.en.reviewNote);
+    expect(wrapper.get('[data-testid="consent-projects-public"]').text())
+      .toBe(consentCopy.en.projectsReview);
+  });
+
+  it('adds no review note without resume writes', async () => {
+    review.on = true;
+    const wrapper = await scopes(['resumes:read']);
+    expect(wrapper.find('[data-testid="consent-review"]').exists())
+      .toBe(false);
+  });
+
+  it('holds the form until the capability has settled', async () => {
+    review.settled = false;
+    const wrapper = await scopes(['resumes:write']);
+    expect(wrapper.find('[data-testid="consent-form"]').exists())
+      .toBe(false);
+    expect(wrapper.text()).toContain(consentCopy.en.loading);
+  });
 });

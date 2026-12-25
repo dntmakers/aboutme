@@ -27,3 +27,17 @@ export function ownerRevisionDecision(
     ? 'ignore'
     : 'accept';
 }
+
+export function ownerProposalDecision(
+  value: unknown,
+  kind: 'resume_id' | 'project_id',
+  id: string,
+): RevisionDecision {
+  if (typeof value !== 'object' || value === null) return 'unknown';
+  const event = value as Record<string, unknown>;
+  const { resume_id: resume, project_id: project } = event;
+  if ((typeof resume === 'string') === (typeof project === 'string')) {
+    return 'unknown';
+  }
+  return event[kind] === id ? 'accept' : 'ignore';
+}

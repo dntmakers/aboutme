@@ -171,7 +171,7 @@ describe('guide copy blocks', () => {
   it('set example requests on a muted panel with no rule', async () => {
     const wrapper = await mountGuide();
     const examples = wrapper.findAll('[data-testid="guide-try-request"] li');
-    expect(examples).toHaveLength(5);
+    expect(examples).toHaveLength(7);
     for (const example of examples) {
       expectClasses(example.classes(), ['rounded-[10px]', 'bg-muted']);
       expect(joined(example.classes())).not.toMatch(
@@ -182,7 +182,9 @@ describe('guide copy blocks', () => {
 
   it('underline links inside sentences', async () => {
     const wrapper = await mountGuide();
-    const links = wrapper.findAll('[data-testid="guide-mcp-page"] a');
+    const links = wrapper.findAll(
+      '[data-testid="guide-mcp-page"] a:not([data-testid="guide-index-link"])',
+    );
     expect(links.length).toBeGreaterThan(3);
     for (const link of links) {
       expectClasses(link.classes(), [

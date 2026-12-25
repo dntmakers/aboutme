@@ -27,6 +27,7 @@ type ServerDependencies struct {
 	Tracks              TrackExecutor
 	Rates               *RatePolicies
 	MaxRequestBodyBytes int64
+	ChangeReviewEnabled bool
 }
 
 type requestAuthority struct {
@@ -42,13 +43,14 @@ func NewServer(dependencies ServerDependencies) (http.Handler, error) {
 		return nil, errors.New("mcp server: invalid dependencies")
 	}
 	server := mcp.NewServer(serverImplementation(dependencies.Bearer.publicOrigin), &mcp.ServerOptions{
-		Instructions: serverInstructions,
+		Instructions: serverInstructions(dependencies.ChangeReviewEnabled),
 		// The MCP Go SDK defaults tools.listChanged to true; a subscriptions/listen on it holds the POST until the client leaves.
 		Capabilities: &mcp.ServerCapabilities{Prompts: &mcp.PromptCapabilities{}, Tools: &mcp.ToolCapabilities{}},
 	})
 	runtime := &toolRuntime{
 		resumes: dependencies.Resumes, projects: dependencies.Projects,
 		skillEvidence: dependencies.SkillEvidence, tracks: dependencies.Tracks,
+		changeReview: dependencies.ChangeReviewEnabled,
 	}
 	registerReadTools(server, runtime)
 	registerLifecycleTools(server, runtime)
@@ -59,7 +61,10 @@ func NewServer(dependencies ServerDependencies) (http.Handler, error) {
 	registerComparisonTool(server, runtime)
 	registerSkillEvidenceTool(server, runtime)
 	registerTrackTools(server, runtime)
-	registerPrompts(server)
+	if runtime.changeReview {
+		registerProposalTools(server, runtime)
+	}
+	registerPrompts(server, runtime.changeReview)
 	server.AddReceivingMiddleware(closeToolErrors, closePromptErrors)
 
 	streamable := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, &mcp.StreamableHTTPOptions{
@@ -176,7 +181,8 @@ func closeToolErrors(next mcp.MethodHandler) mcp.MethodHandler {
 func closedToolCode(code string) bool {
 	switch code {
 	case "validation_failed", "revision_conflict", "not_found", "payload_too_large", "scope_denied",
-		"rate_limited", "limit_reached", "slug_unavailable", "agent_access_unavailable":
+		"rate_limited", "limit_reached", "slug_unavailable", "agent_access_unavailable",
+		"owner_review_required", "proposal_limit":
 		return true
 	default:
 		return false

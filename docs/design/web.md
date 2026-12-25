@@ -6,17 +6,17 @@ produces the same document everywhere.
 
 ## Application surfaces
 
-| Surface            | Route class                                                                        | Rendering model                                              |
-| ------------------ | ---------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| Landing and auth   | `/`, `/login`, `/register`, `/verify-email`, `/forgot-password`, `/reset-password` | Nuxt SSR                                                     |
-| Legal              | `/privacy`, `/terms`                                                               | Nuxt SSR; static, no data fetch                              |
-| Knowledge          | `/guide`, `/guide/en`, `/guide/{article}`, `/guide/en/{article}`                   | Nuxt SSR; static, no data fetch                              |
-| Agent consent      | `/authorize`                                                                       | Nuxt page; session required, decision posted client-side     |
-| Account and editor | `/app/**`                                                                          | Client application; authenticated requests never run in SSR  |
-| LinkedIn import    | `/app/import/linkedin`                                                             | Client only (`ssr: false`); the only route that loads pdf.js |
-| Public resume      | `/{slug}`                                                                          | Nuxt SSR followed by client hydration and live refetch       |
-| Print              | `/print/**`                                                                        | Internal Nuxt route gated by one Go-issued render capability |
-| Unknown SSR paths  | Catch-all after existing Nuxt pages; client-rendering rules still apply            | Existing error page; HTTP 404                                |
+| Surface             | Route class                                                                        | Rendering model                                              |
+| ------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Landing and auth    | `/`, `/login`, `/register`, `/verify-email`, `/forgot-password`, `/reset-password` | Nuxt SSR                                                     |
+| Legal and MCP guide | `/privacy`, `/terms`, `/guide/mcp`                                                 | Nuxt SSR; one browser read of the public capabilities        |
+| Knowledge           | `/guide`, `/guide/en`, `/guide/{article}`, `/guide/en/{article}`                   | Nuxt SSR; static, no data fetch                              |
+| Agent consent       | `/authorize`                                                                       | Nuxt page; session required, decision posted client-side     |
+| Account and editor  | `/app/**`                                                                          | Client application; authenticated requests never run in SSR  |
+| LinkedIn import     | `/app/import/linkedin`                                                             | Client only (`ssr: false`); the only route that loads pdf.js |
+| Public resume       | `/{slug}`                                                                          | Nuxt SSR followed by client hydration and live refetch       |
+| Print               | `/print/**`                                                                        | Internal Nuxt route gated by one Go-issued render capability |
+| Unknown SSR paths   | Catch-all after existing Nuxt pages; client-rendering rules still apply            | Existing error page; HTTP 404                                |
 
 The error page never shows an error's message or stack. Hydration diagnostics on
 the public resume carry no URL, response body, or resume data.

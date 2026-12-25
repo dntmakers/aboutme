@@ -54,6 +54,7 @@ type Dependencies struct {
 	TrustedProxies api.TrustedProxies
 	Clock          func() time.Time
 	ViewPassKey    []byte
+	ChangeReview   bool
 }
 
 type Service struct {
@@ -249,7 +250,10 @@ func (s *Service) stream(ctx context.Context, w http.ResponseWriter, r *http.Req
 				return
 			default:
 			}
-			frame, err := revisionFrame(change, owner)
+			if change.Proposals && (!owner || !s.dependencies.ChangeReview) {
+				continue
+			}
+			frame, err := changeFrame(change, owner)
 			if err != nil || !writeFrame(frame) {
 				return
 			}
@@ -262,6 +266,31 @@ func (s *Service) stream(ctx context.Context, w http.ResponseWriter, r *http.Req
 			}
 		}
 	}
+}
+
+func changeFrame(change realtime.Change, owner bool) (string, error) {
+	if change.Proposals {
+		return proposalFrame(change)
+	}
+	return revisionFrame(change, owner)
+}
+
+func proposalFrame(change realtime.Change) (string, error) {
+	frame := struct {
+		Version   int        `json:"version"`
+		ResumeID  *uuid.UUID `json:"resume_id,omitempty"`
+		ProjectID *uuid.UUID `json:"project_id,omitempty"`
+	}{Version: 1}
+	if change.ProjectID != uuid.Nil {
+		frame.ProjectID = &change.ProjectID
+	} else {
+		frame.ResumeID = &change.ResumeID
+	}
+	encoded, err := json.Marshal(frame)
+	if err != nil {
+		return "", fmt.Errorf("realtimeapi: encode proposal frame: %w", err)
+	}
+	return "event: proposals\ndata: " + string(encoded) + "\n\n", nil
 }
 
 func revisionFrame(change realtime.Change, owner bool) (string, error) {

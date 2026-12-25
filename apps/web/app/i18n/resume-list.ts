@@ -8,6 +8,8 @@ export type ResumeListCopy = {
   readonly create: string;
   readonly listLabel: string;
   readonly updated: (time: string) => string;
+  readonly pending: (count: number) => string;
+  readonly pendingName: (count: number, title: string) => string;
   readonly moreActions: (title: string) => string;
   readonly rename: (title: string) => string;
   readonly delete: (title: string) => string;
@@ -52,6 +54,10 @@ export const resumeListCopy: WorkspaceCopy<ResumeListCopy> = {
     create: 'Tạo CV',
     listLabel: 'CV của bạn',
     updated: (time) => `Cập nhật ${time}`,
+    pending: (count) =>
+      `${count > 99 ? '99+' : count} thay đổi chờ xem lại`,
+    pendingName: (count, title) =>
+      `${count > 99 ? '99+' : count} thay đổi chờ xem lại trong ${title}`,
     moreActions: (title) => `Thao tác khác cho ${title}`,
     rename: (title) => `Đổi tên ${title}`,
     delete: (title) => `Xóa ${title}`,
@@ -96,6 +102,12 @@ export const resumeListCopy: WorkspaceCopy<ResumeListCopy> = {
     create: 'Create resume',
     listLabel: 'Your resumes',
     updated: (time) => `Updated ${time}`,
+    pending: (count) => count === 1
+      ? '1 change to review'
+      : `${count > 99 ? '99+' : count} changes to review`,
+    pendingName: (count, title) => count === 1
+      ? `1 change to review in ${title}`
+      : `${count > 99 ? '99+' : count} changes to review in ${title}`,
     moreActions: (title) => `More actions for ${title}`,
     rename: (title) => `Rename ${title}`,
     delete: (title) => `Delete ${title}`,

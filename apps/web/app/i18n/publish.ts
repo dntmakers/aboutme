@@ -22,7 +22,8 @@ type PublishIssueCode
     | 'invalid_format'
     | 'reserved'
     | 'required'
-    | 'visible_entry_required';
+    | 'visible_entry_required'
+    | 'disabled';
 
 type PublishFailureCode
   = | 'provider_disabled'
@@ -122,6 +123,13 @@ export type PublishCopy = {
   readonly copyFailed: string;
   readonly page: PublishPageCopy;
   readonly preview: PublishPreviewCopy;
+  readonly review: {
+    readonly label: string;
+    readonly help: string;
+    readonly needsPublic: string;
+    readonly offWarning: string;
+    readonly offWaiting: (count: number) => string;
+  };
 };
 
 export const publishCopy: WorkspaceCopy<PublishCopy> = {
@@ -206,6 +214,9 @@ export const publishCopy: WorkspaceCopy<PublishCopy> = {
       reserved: 'Đường dẫn này đã được dành riêng.',
       required: 'Thiếu trường bắt buộc.',
       visible_entry_required: 'Thêm một mục CV hiển thị trước khi xuất bản.',
+      disabled:
+        'Một tùy chọn vừa thay đổi hiện không dùng được. '
+        + 'Tải lại trang rồi thử lại.',
     },
     invalid: 'Không thể xuất bản CV.',
     slugTaken: 'Đường dẫn công khai này đã được dùng. Chọn đường dẫn khác.',
@@ -252,6 +263,19 @@ export const publishCopy: WorkspaceCopy<PublishCopy> = {
         invalid_emoji: 'Nhập đúng một biểu tượng cảm xúc.',
         generic: 'Kiểm tra biểu tượng thẻ.',
       },
+    },
+    review: {
+      label: 'Xem lại thay đổi của trợ lý AI',
+      help: 'Khi CV này công khai, thay đổi của trợ lý AI chờ bạn chấp nhận '
+        + 'rồi mới được lưu, nên trang công khai giữ nguyên cho đến lúc đó. '
+        + 'Trợ lý cũng không tải ảnh lên hay xóa được CV này. Chỉnh sửa của '
+        + 'bạn vẫn được lưu ngay.',
+      needsPublic: 'Chỉ có hiệu lực khi CV công khai. Với CV chưa công khai, '
+        + 'trợ lý lưu thay đổi trực tiếp.',
+      offWarning: 'Khi tắt, trợ lý AI lưu thay đổi thẳng lên CV đang công khai '
+        + 'và người xem thấy ngay. Trợ lý cũng có thể đổi ảnh hoặc xóa CV này.',
+      offWaiting: (count) => `${count} thay đổi đang chờ vẫn ở lại để bạn xem. `
+        + 'Chúng không tự được chấp nhận.',
     },
     preview: {
       heading: 'Xem trước khi chia sẻ CV',
@@ -343,6 +367,9 @@ export const publishCopy: WorkspaceCopy<PublishCopy> = {
       reserved: 'That slug is reserved.',
       required: 'A required field is missing.',
       visible_entry_required: 'Add a visible resume entry before publishing.',
+      disabled:
+        'An option you changed is not available right now. '
+        + 'Reload the page and try again.',
     },
     invalid: 'The resume cannot be published.',
     slugTaken: 'That public slug is already in use. Choose another slug.',
@@ -389,6 +416,23 @@ export const publishCopy: WorkspaceCopy<PublishCopy> = {
         invalid_emoji: 'Enter exactly one emoji.',
         generic: 'Check the tab icon.',
       },
+    },
+    review: {
+      label: 'Review assistant changes',
+      help: 'While this resume is public, an AI assistant\'s changes wait '
+        + 'until you accept them, so the public page stays as it is until '
+        + 'then. An assistant also can\'t upload a photo to it or delete it. '
+        + 'Your own edits still save at once.',
+      needsPublic: 'Takes effect only while the resume is public. On an '
+        + 'unpublished resume, assistants save changes directly.',
+      offWarning: 'With this off, an AI assistant saves changes straight to '
+        + 'the public resume, and visitors see them at once. An assistant can '
+        + 'also replace the photo or delete this resume.',
+      offWaiting: (count) => count === 1
+        ? '1 waiting change stays for you to review. It is not accepted '
+        + 'for you.'
+        : `${count} waiting changes stay for you to review. They are not `
+          + 'accepted for you.',
     },
     preview: {
       heading: 'Preview when your resume is shared',

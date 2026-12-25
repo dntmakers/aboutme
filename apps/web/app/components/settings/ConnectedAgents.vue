@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, ref } from 'vue';
 import ConfirmDialog from '../app/ConfirmDialog.vue';
 import EmptyState from '../app/EmptyState.vue';
 import LoadingState from '../app/LoadingState.vue';
@@ -13,17 +13,34 @@ import {
   useAgentGrants,
 } from '../../composables/agentGrants';
 import { useAuth } from '../../composables/useAuth';
+import { useCapabilities } from '../../composables/useCapabilities';
 import { agentSettingsCopy } from '../../i18n/agent-settings';
 
 const { grants, refresh, revoke } = useAgentGrants();
 const { csrfToken } = useAuth();
+const { changeReview } = useCapabilities();
 
 const loading = ref(true);
 const unavailable = ref(false);
 const selected = ref<AgentGrant | null>(null);
+const withdrawing = ref(false);
 const revokePending = ref(false);
+const heading = ref<HTMLElement | null>(null);
 const { locale } = useLocale();
 const copy = computed(() => agentSettingsCopy[locale.value]);
+const dialog = computed(() => withdrawing.value
+  ? {
+      title: copy.value.withdrawTitle,
+      description: copy.value.withdrawDescription,
+      confirm: copy.value.withdraw,
+    }
+  : {
+      title: copy.value.revokeTitle,
+      description: changeReview.value
+        ? copy.value.revokeDescriptionReview
+        : copy.value.revokeDescription,
+      confirm: copy.value.revokeConfirm,
+    });
 
 function formatTime(value: string): string {
   return new Intl.DateTimeFormat(locale.value === 'vi' ? 'vi-VN' : 'en-US', {
@@ -59,6 +76,7 @@ onMounted(() => {
 });
 
 function openConfirmation(grant: AgentGrant): void {
+  withdrawing.value = !grant.connected;
   selected.value = grant;
 }
 
@@ -75,6 +93,7 @@ async function confirmRevoke(): Promise<void> {
     await revoke(grant.id);
     closeAfterAction();
     await refreshAfterAction();
+    await focusHeadingWithout(grant.id);
   } catch (error) {
     const failure = failureKind(error);
     if (failure?.kind === 'session-required') {
@@ -85,6 +104,7 @@ async function confirmRevoke(): Promise<void> {
     if (failure?.kind === 'not-found') {
       closeAfterAction();
       await refreshAfterAction();
+      await focusHeadingWithout(grant.id);
       return;
     }
     unavailable.value = true;
@@ -96,6 +116,12 @@ async function confirmRevoke(): Promise<void> {
 
 function closeAfterAction(): void {
   selected.value = null;
+}
+
+async function focusHeadingWithout(id: string): Promise<void> {
+  if (grants.value.some((grant) => grant.id === id)) return;
+  await nextTick();
+  heading.value?.focus();
 }
 
 async function refreshAfterAction(): Promise<void> {
@@ -119,7 +145,9 @@ async function refreshAfterAction(): Promise<void> {
   >
     <h2
       id="agents-title"
+      ref="heading"
       class="text-lg font-bold"
+      tabindex="-1"
     >
       {{ copy.title }}
     </h2>
@@ -182,6 +210,13 @@ async function refreshAfterAction(): Promise<void> {
               >{{ copy.clientHost(grant.clientHost) }}</bdi>
             </template>
           </h3>
+          <p
+            v-if="!grant.connected"
+            class="text-sm font-semibold"
+            data-testid="agent-disconnected"
+          >
+            {{ copy.disconnected }}
+          </p>
           <div class="flex flex-wrap gap-2">
             <Badge
               v-for="scope in grant.scopes"
@@ -211,7 +246,7 @@ async function refreshAfterAction(): Promise<void> {
             variant="destructive"
             @click="openConfirmation(grant)"
           >
-            {{ copy.revoke }}
+            {{ grant.connected ? copy.revoke : copy.withdraw }}
           </Button>
         </div>
       </div>
@@ -226,9 +261,9 @@ async function refreshAfterAction(): Promise<void> {
 
     <ConfirmDialog
       :open="selected !== null"
-      :title="copy.revokeTitle"
-      :description="copy.revokeDescription"
-      :confirm-label="copy.revokeConfirm"
+      :title="dialog.title"
+      :description="dialog.description"
+      :confirm-label="dialog.confirm"
       :cancel-label="copy.cancel"
       destructive
       :busy="revokePending"

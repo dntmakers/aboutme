@@ -15,6 +15,11 @@ const (
 )
 
 const (
+	sharedRules     = "rules"
+	sourceRuleStart = "7. "
+)
+
+const (
 	ReviewResume      = "review_resume"
 	CompareJobPost    = "compare_job_post"
 	PlanCareerPath    = "plan_career_path"
@@ -39,25 +44,25 @@ func All() []Guide {
 			Name:        ReviewResume,
 			Title:       "Đánh giá CV / Review a resume",
 			Description: "Đánh giá một CV theo cấu trúc, bằng chứng, độ dài và ngôn ngữ. / Review one resume for structure, evidence, length and language.",
-			blocks:      []string{"rules", "review_resume", "rubric"},
+			blocks:      []string{sharedRules, "review_resume", "rubric"},
 		},
 		{
 			Name:        CompareJobPost,
 			Title:       "So sánh CV với tin tuyển dụng / Compare with a job post",
 			Description: "So sánh một CV với tin tuyển dụng bạn dán vào cuộc trò chuyện. / Compare one resume with a job post you paste in the chat.",
-			blocks:      []string{"rules", "compare_job_post"},
+			blocks:      []string{sharedRules, "compare_job_post"},
 		},
 		{
 			Name:        PlanCareerPath,
 			Title:       "Lập lộ trình nghề nghiệp / Plan a career path",
 			Description: "Gợi ý khoảng trống kỹ năng và bước tiếp theo cho một vị trí, dựa trên bằng chứng của bạn. / Suggest skill gaps and next steps for a target role from your own evidence.",
-			blocks:      []string{"rules", "plan_career_path"},
+			blocks:      []string{sharedRules, "plan_career_path"},
 		},
 		{
 			Name:        PracticeInterview,
 			Title:       "Luyện phỏng vấn / Practice for an interview",
 			Description: "Luyện phỏng vấn bằng câu hỏi lấy từ CV, dự án và tin tuyển dụng bạn dán vào cuộc trò chuyện. / Practice interview questions drawn from your resume, projects and a job post you paste in the chat.",
-			blocks:      []string{"rules", "practice_interview"},
+			blocks:      []string{sharedRules, "practice_interview"},
 		},
 	}
 }
@@ -82,7 +87,7 @@ func Lookup(name string) (Guide, bool) {
 	return Guide{}, false
 }
 
-func Text(name, language string) (string, error) {
+func Text(name, language string, sources bool) (string, error) {
 	guide, ok := Lookup(name)
 	if !ok || !slices.Contains(Languages(), language) {
 		return "", ErrUnknown
@@ -93,7 +98,18 @@ func Text(name, language string) (string, error) {
 		if err != nil {
 			return "", fmt.Errorf("assistant guide %s: %w", block, err)
 		}
+		if block == sharedRules && !sources {
+			content = withoutSourceRule(content)
+		}
 		blocks[i] = content
 	}
 	return string(bytes.Join(blocks, []byte("\n"))), nil
+}
+
+func withoutSourceRule(rules []byte) []byte {
+	kept, _, found := bytes.Cut(rules, []byte("\n"+sourceRuleStart))
+	if !found {
+		return rules
+	}
+	return append(bytes.Clone(kept), '\n')
 }

@@ -366,6 +366,7 @@ func (s *Service) handleUpsertResumeEntry(w http.ResponseWriter, r *http.Request
 		Prepare:             s.prepareEntryMutation,
 		Run:                 aggregateOperation{service: s},
 		Transition:          s.nonDrainingTransition,
+		Review:              reviewProposes,
 	})
 }
 func (s *Service) handleDeleteResumeEntry(w http.ResponseWriter, r *http.Request) {
@@ -381,5 +382,6 @@ func (s *Service) handleDeleteResumeEntry(w http.ResponseWriter, r *http.Request
 		Prepare:             s.prepareEntryMutation,
 		Run:                 aggregateOperation{service: s},
 		Transition:          s.nonDrainingTransition,
+		Review:              reviewProposes,
 	})
 }

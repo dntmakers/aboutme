@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { NuxtLink } from '#components';
 import { Button } from '@/components/ui/button';
 import {
   localeNames,
@@ -23,6 +22,7 @@ withDefaults(defineProps<{
 });
 
 const { locale, setLocale } = useLocale();
+const NuxtLink = resolveComponent('NuxtLink');
 
 const localeClass = cn(
   'h-[30px] rounded-full px-2 text-[13px] font-semibold',

@@ -13,7 +13,7 @@ import (
 )
 
 const getLiveResumeByID = `-- name: GetLiveResumeByID :one
-SELECT id, user_id, title, slug, live, download_enabled, seo_geo_enabled, schema_version, revision, lng, personal_details, content, customization, created_at, updated_at, public_title, favicon_emoji, sign_in_to_view, view_pass_epoch, session_actor, session_started_at, session_last_write_at FROM resumes
+SELECT id, user_id, title, slug, live, download_enabled, seo_geo_enabled, schema_version, revision, lng, personal_details, content, customization, created_at, updated_at, public_title, favicon_emoji, sign_in_to_view, view_pass_epoch, session_actor, session_started_at, session_last_write_at, review_enabled FROM resumes
 WHERE id = $1 AND live = true
 `
 
@@ -43,6 +43,7 @@ func (q *Queries) GetLiveResumeByID(ctx context.Context, id uuid.UUID) (Resume, 
 		&i.SessionActor,
 		&i.SessionStartedAt,
 		&i.SessionLastWriteAt,
+		&i.ReviewEnabled,
 	)
 	return i, err
 }
@@ -98,7 +99,7 @@ func (q *Queries) ListLiveResumePreviewCardVersions(ctx context.Context) ([]List
 }
 
 const lockResumeForPreviewCard = `-- name: LockResumeForPreviewCard :one
-SELECT id, user_id, title, slug, live, download_enabled, seo_geo_enabled, schema_version, revision, lng, personal_details, content, customization, created_at, updated_at, public_title, favicon_emoji, sign_in_to_view, view_pass_epoch, session_actor, session_started_at, session_last_write_at FROM resumes
+SELECT id, user_id, title, slug, live, download_enabled, seo_geo_enabled, schema_version, revision, lng, personal_details, content, customization, created_at, updated_at, public_title, favicon_emoji, sign_in_to_view, view_pass_epoch, session_actor, session_started_at, session_last_write_at, review_enabled FROM resumes
 WHERE id = $1
 FOR SHARE
 `
@@ -129,6 +130,7 @@ func (q *Queries) LockResumeForPreviewCard(ctx context.Context, id uuid.UUID) (R
 		&i.SessionActor,
 		&i.SessionStartedAt,
 		&i.SessionLastWriteAt,
+		&i.ReviewEnabled,
 	)
 	return i, err
 }

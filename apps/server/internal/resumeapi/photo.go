@@ -160,6 +160,7 @@ func (s *Service) handleUpdateResumePhotoCrop(w http.ResponseWriter, r *http.Req
 		},
 		Run:        aggregateOperation{service: s},
 		Transition: s.nonDrainingTransition,
+		Review:     reviewProposes,
 	}
 	s.executeMutation(w, r, spec)
 }
@@ -214,6 +215,7 @@ func (s *Service) handleDeleteResumePhoto(w http.ResponseWriter, r *http.Request
 		},
 		Run:        aggregateOperation{service: s},
 		Transition: s.nonDrainingTransition,
+		Review:     reviewProposes,
 	}
 	s.executeMutation(w, r, spec)
 }

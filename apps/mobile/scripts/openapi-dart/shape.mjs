@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util';
+
 import { enumMember, fieldName, pascal, refuse, takenTypeNames } from './names.mjs';
 
 const annotations = ['description', 'title', 'example', 'examples', 'default', 'deprecated', '$comment'];
@@ -207,6 +209,28 @@ export class Source {
     return this.properties.get(location);
   }
 
+  mergeBranches(branches, location) {
+    const names = new Set();
+    branches.forEach((branch, i) => {
+      checkKeywords(branch, `${location}/${i}`);
+      if (branch.type !== 'object' || !branch.properties || branch.allOf || branch.anyOf || branch.oneOf || branch.$ref !== undefined || branch.additionalProperties) {
+        refuse(`${location}/${i}`, 'a composed oneOf branch is not a plain object');
+      }
+      for (const [key, property] of Object.entries(branch.properties)) {
+        checkKeywords(property, `${location}/${i}/properties/${key}`);
+        names.add(key);
+      }
+    });
+    const properties = Object.fromEntries([...names].map((key) => {
+      const declared = branches.map((branch) => branch.properties[key]).filter(Boolean);
+      if (declared.every((property) => isDeepStrictEqual(property, declared[0]))) return [key, declared[0]];
+      const words = declared.flatMap((property) => property.enum ?? [property.const]);
+      return [key, words.every((word) => typeof word === 'string') ? { type: 'string', enum: [...new Set(words)] } : {}];
+    }));
+    const required = [...names].filter((key) => branches.every((branch) => branch.required?.includes(key)));
+    return { type: 'object', properties, required };
+  }
+
   flatten(schema, location, merged) {
     checkKeywords(schema, location);
     if (schema.$ref !== undefined) {
@@ -216,7 +240,11 @@ export class Source {
       if (declaration && declaration.kind === 'object' && !declaration.envelope) merged.implements.add(type.name);
       this.flatten(this.schemas[key], `${this.prefix}${key}`, merged);
     }
-    if (schema.anyOf || schema.oneOf) refuse(location, 'anyOf or oneOf inside an object composition');
+    if (schema.anyOf) refuse(location, 'anyOf inside an object composition');
+    if (schema.oneOf) {
+      if (Object.keys(schema).some((key) => key !== 'oneOf' && shaping.has(key))) refuse(location, 'oneOf with a shaping sibling');
+      return this.flatten(this.mergeBranches(schema.oneOf, `${location}/oneOf`), location, merged);
+    }
     const types = [schema.type ?? 'object'].flat().filter((type) => type !== 'null');
     if (types.join() !== 'object') refuse(location, `composition of type ${schema.type}`);
     if (schema.additionalProperties && schema.properties) refuse(location, 'open object with properties');

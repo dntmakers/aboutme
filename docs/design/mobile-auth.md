@@ -220,6 +220,8 @@ is read. While it is off, every request is in cookie mode.
 - **Any `Authorization` header, on an operation in the native list.** Bearer
   mode. The cookie is never used as a fallback. A session cookie sent beside the
   header is refused with `401`.
+- **An assistant token, on the six proposal operations.** `404`, by the
+  [proposal rule](proposal-contract.md#owner-routes), feature on or off.
 - **Any `Authorization` header, on any other cookie operation.** The header is
   ignored and cookie rules, CSRF included, apply. A native token therefore opens
   nothing there.
@@ -388,7 +390,7 @@ signs app users out and loses nothing else.
   cookie is refused, a malformed header never falls back, every existing CSRF
   test passes unchanged, and with the feature off a header changes nothing.
 - **Separation:** native tokens at `/mcp` and `/oauth/*`, assistant tokens at
-  native operations.
+  native operations, `404` on the proposal ones.
 - **Proof:** a refused account deletion works after reauth, with and without a
   second factor.
 - **Revocation:** log out everywhere, password reset and change, factor change

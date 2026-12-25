@@ -29,6 +29,7 @@ func toolPresentationFor(name string) (toolPresentation, bool) {
 		"get_skill_evidence":        {"Get skill evidence", effectRead},
 		"list_track_entries":        {"List track entries", effectRead},
 		"get_track_entry":           {"Get a track entry", effectRead},
+		"list_proposals":            {"List proposals", effectRead},
 		"create_resume":             {"Create a resume", effectCreate},
 		"create_project":            {"Create a project", effectCreate},
 		"create_track_entry":        {"Create a track entry", effectCreate},

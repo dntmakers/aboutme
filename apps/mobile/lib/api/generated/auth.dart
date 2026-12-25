@@ -4,7 +4,7 @@
 import 'json.dart';
 
 class Capabilities {
-  const Capabilities({required this.providerLogin, required this.providers, required this.agentAccess, required this.passwordRegistration, required this.passkeyEnrollment, required this.totpEnrollment, required this.signInToView, required this.githubEvidence, required this.tracks, required this.nativeApp});
+  const Capabilities({required this.providerLogin, required this.providers, required this.agentAccess, required this.passwordRegistration, required this.passkeyEnrollment, required this.totpEnrollment, required this.signInToView, required this.githubEvidence, required this.changeReview, required this.tracks, required this.nativeApp});
 
   factory Capabilities.fromJson(Object? json) {
     final map = asObject(json, 'Capabilities');
@@ -17,6 +17,7 @@ class Capabilities {
       totpEnrollment: asBool(map['totpEnrollment'], 'Capabilities.totpEnrollment'),
       signInToView: asBool(map['signInToView'], 'Capabilities.signInToView'),
       githubEvidence: asBool(map['githubEvidence'], 'Capabilities.githubEvidence'),
+      changeReview: asBool(map['changeReview'], 'Capabilities.changeReview'),
       tracks: asBool(map['tracks'], 'Capabilities.tracks'),
       nativeApp: map['nativeApp'] == null ? null : NativeAppCapability.fromJson(map['nativeApp']),
     );
@@ -30,6 +31,7 @@ class Capabilities {
   final bool totpEnrollment;
   final bool signInToView;
   final bool githubEvidence;
+  final bool changeReview;
   final bool tracks;
   final NativeAppCapability? nativeApp;
 
@@ -42,6 +44,7 @@ class Capabilities {
     'totpEnrollment': totpEnrollment,
     'signInToView': signInToView,
     'githubEvidence': githubEvidence,
+    'changeReview': changeReview,
     'tracks': tracks,
     'nativeApp': nativeApp?.toJson(),
   };

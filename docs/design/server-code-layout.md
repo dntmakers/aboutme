@@ -140,7 +140,7 @@ existing names with the OAuth prefix; adapters translate field by field.
 | `ClientCollector`  | `ListIdleOAuthClientCandidates`, `DeleteOAuthClients`                                                                                                                        |
 | `CodeReader`       | `GetOAuthAuthorizationCodeByDigest`                                                                                                                                          |
 | `CodeWriter`       | `GetOAuthAuthorizationCodeByDigestForUpdate`, `CreateOAuthAuthorizationCode`, `ConsumeOAuthAuthorizationCode`                                                                |
-| `GrantReader`      | `GetLiveOAuthGrant`, `ListLiveOAuthGrantsForUser`, `CountLiveOAuthGrantsForUser`                                                                                             |
+| `GrantReader`      | `GetLiveOAuthGrant`, `ListRevocableOAuthGrantsForUser`, `CountLiveOAuthGrantsForUser`                                                                                        |
 | `GrantWriter`      | `GetOAuthGrantForUpdate`, `UpsertOAuthGrant`, `RevokeOAuthGrant`, `RevokeOAuthGrantForUser`                                                                                  |
 | `TokenReader`      | `GetOAuthTokenAuthorityByDigest`                                                                                                                                             |
 | `TokenWriter`      | `CreateOAuthToken`, `InsertRotatedOAuthToken`, `SupersedeOAuthToken`, `RevokeOAuthTokenFamily`, `RevokeOAuthTokensForGrant`                                                  |

@@ -1,7 +1,7 @@
 # Proposal sources
 
-Status: designed 2026-12-25 and decided as written below; not implemented. It is
-the evidence rule of [assistant review](assistant-review.md) and adds to
+Status: designed 2026-12-25 and implemented. It is the evidence rule of
+[assistant review](assistant-review.md) and adds to
 [assistant proposals](change-review.md#proposals-and-parts).
 
 A proposal that adds an achievement, a number or a fact names the source the
@@ -221,8 +221,8 @@ design attaches at five points:
 1. **Tool call.** `resumeapi.AgentCall` and `projectapi.AgentCall` gain
    `Source *resumeclaim.Source`, part of the request digest when present.
 2. **Merge.** After the parts are merged and before the proposal row is written,
-   `resumeclaim.Update` returns the new `claims` value and the changes it
-   touched. It runs under the proposal's row lock.
+   `resumeclaim.UpdateResume` or `UpdateProject` returns the new claims and
+   marks the changes it touched. It runs under the proposal's row lock.
 3. **Clearing.** Every statement that removes part values, on accept, reject,
    expiry, withdrawal or a dropped part, removes the matching claims. A decided
    proposal has `claims` `NULL`.
@@ -243,10 +243,10 @@ Claims live and die with the part values: at most 14 days pending, deleted when
 the change is decided, expired or withdrawn, and with the resume or account. The
 7-day outcome record holds none. Backups hold them as they hold proposals.
 
-The account export's pending proposals gain `claims` on each change, in the
-stored form without `key`. The export format version rises by one over the
-release before it, in Go, OpenAPI and `docs/api/test/privacy.test.ts` together.
-The 24 MiB cap is unchanged, because claims count inside the 4 MiB of proposals.
+The account export's pending proposals gain `claims` on each resume change and
+each project proposal, in the stored form without `key`. This is export version
+5; version 6 adds [tracks](tracks-contract.md#export). Claims leave the size cap
+unchanged, because they count inside the 4 MiB of proposals.
 
 The privacy notice adds one sentence where it describes pending proposals, and
 its date changes:
@@ -300,6 +300,11 @@ naming the block's heading. A stale change still shows its claims.
 | `source.library_project` | Nguồn trợ lý nêu: dự án “{note}” trong thư viện                               | Source named by the assistant: library project “{note}”                                    |
 | `more(n)`                | Xem thêm {n} mục                                                              | Show {n} more                                                                              |
 
+A note renders in its own `bdi`, so a name written right to left cannot reorder
+the words around it. The screen cuts a line past 200 characters and a note past
+80 with “…”, the limits the server already holds, so a wider answer cannot fill
+the card.
+
 After `more`, focus moves to the first newly shown item. The library project
 review uses the same component.
 
@@ -315,15 +320,16 @@ review uses the same component.
 
 ## Files
 
-| Path                                                                                        | Content                                                         |
-| ------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| `apps/server/internal/resumeclaim/source.go`                                                | `Source`, `ParseSource`, the note rules                         |
-| `apps/server/internal/resumeclaim/number.go`                                                | Number reading and comparison with `math/big`                   |
-| `apps/server/internal/resumeclaim/detect.go`                                                | Known text, the three rules, claims of one part                 |
-| `apps/server/internal/resumeclaim/update.go`                                                | `Update`, identity, carrying and attaching sources, stored form |
-| `apps/server/migrations/00025_proposal_sources.sql`                                         | The column and its constraints                                  |
-| `apps/server/internal/mcpapi/tools_content.go`, `tools_projects.go`                         | The `source` input and `unsourced_claims`                       |
-| `apps/web/app/components/editor/ProposalClaims.vue`, `apps/web/app/i18n/proposal-claims.ts` | The review block and copy                                       |
+| Path                                                                                        | Content                                                  |
+| ------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `apps/server/internal/resumeclaim/source.go`                                                | `Source`, `ParseSource`, the note rules                  |
+| `apps/server/internal/resumeclaim/number.go`, `text.go`                                     | Number reading and comparison, normalization, known text |
+| `apps/server/internal/resumeclaim/claim.go`                                                 | A claim, its identity and the stored form                |
+| `apps/server/internal/resumeclaim/detect.go`, `detect_project.go`                           | The three rules for resume parts and library projects    |
+| `apps/server/internal/resumeclaim/update.go`                                                | Carrying and attaching sources                           |
+| `apps/server/migrations/00025_proposal_sources.sql`                                         | The column and its constraints                           |
+| `apps/server/internal/mcpapi/tool_sources.go`                                               | The `source` input and its schema                        |
+| `apps/web/app/components/editor/ProposalClaims.vue`, `apps/web/app/i18n/proposal-claims.ts` | The review block and copy                                |
 
 ## Tests
 
@@ -358,3 +364,16 @@ review uses the same component.
    export. A separate table would need its own of each.
 5. **No refusal for a missing source.** The roadmap accepts the proposal and
    marks it; a refusal would teach assistants to invent sources.
+6. **No `source` while `CHANGE_REVIEW_ENABLED` is off.** The three input schemas
+   do not have it, and the guide text leaves out its source rule, so tool bytes
+   stay as before and no guide asks for a refused field.
+7. **Numbers compare as decimal strings.** Multipliers are powers of ten, so
+   moving the decimal mark is exact, and a long run of digits costs linear time,
+   which `math/big` parsing would not.
+8. **A claim's source moves only with its part.** A part whose proposed value
+   did not change keeps its stored claims, so a change that joins an older part
+   never sources its text. A claim that moves to another part counts as new.
+9. **The line limit is per known text.** The first 2,000 lines of each known
+   text count.
+10. **Export format 5.** Sources ship after the release that wrote format 4; a
+    skipped number would be harmless.

@@ -69,6 +69,32 @@ class Operation<B, R> {
   );
 }
 
+const acceptProjectProposal = Operation<ProjectProposalDecision, ProjectProposalAcceptResponseData>(
+  id: 'acceptProjectProposal',
+  method: ApiMethod.post,
+  path: '/projects/{id}/proposals/{proposalId}/accept',
+  auth: ApiAuth.nativeBearer,
+  parameters: [ApiParameter('id', ApiParameterLocation.path, required: true), ApiParameter('proposalId', ApiParameterLocation.path, required: true), ApiParameter('If-Match', ApiParameterLocation.header, required: true), ApiParameter('Idempotency-Key', ApiParameterLocation.header, required: true)],
+  successStatuses: [200],
+  responseMediaTypes: ['application/json'],
+  requestMediaType: 'application/json',
+  encodeRequest: _encodeAcceptProjectProposal,
+  decodeResponse: _decodeAcceptProjectProposal,
+);
+
+const acceptResumeProposal = Operation<ResumeProposalDecision, Resume>(
+  id: 'acceptResumeProposal',
+  method: ApiMethod.post,
+  path: '/resumes/{id}/proposals/{proposalId}/accept',
+  auth: ApiAuth.nativeBearer,
+  parameters: [ApiParameter('id', ApiParameterLocation.path, required: true), ApiParameter('proposalId', ApiParameterLocation.path, required: true), ApiParameter('If-Match', ApiParameterLocation.header, required: true), ApiParameter('Idempotency-Key', ApiParameterLocation.header, required: true), ApiParameter('X-Resume-Schema-Version', ApiParameterLocation.header, required: false)],
+  successStatuses: [200],
+  responseMediaTypes: ['application/json'],
+  requestMediaType: 'application/json',
+  encodeRequest: _encodeAcceptResumeProposal,
+  decodeResponse: _decodeAcceptResumeProposal,
+);
+
 const clearResumeCheckpoints = Operation<void, void>(
   id: 'clearResumeCheckpoints',
   method: ApiMethod.delete,
@@ -375,6 +401,17 @@ const listAgentGrants = Operation<void, OAuthAgentGrantsResponseData>(
   decodeResponse: _decodeListAgentGrants,
 );
 
+const listProjectProposals = Operation<void, ProjectProposalListResponseData>(
+  id: 'listProjectProposals',
+  method: ApiMethod.get,
+  path: '/projects/{id}/proposals',
+  auth: ApiAuth.nativeBearer,
+  parameters: [ApiParameter('id', ApiParameterLocation.path, required: true)],
+  successStatuses: [200],
+  responseMediaTypes: ['application/json'],
+  decodeResponse: _decodeListProjectProposals,
+);
+
 const listProjects = Operation<void, ProjectListResponseData>(
   id: 'listProjects',
   method: ApiMethod.get,
@@ -397,6 +434,17 @@ const listResumeCheckpoints = Operation<void, List<ResumeCheckpointSummary>>(
   decodeResponse: _decodeListResumeCheckpoints,
 );
 
+const listResumeProposals = Operation<void, ResumeProposalList>(
+  id: 'listResumeProposals',
+  method: ApiMethod.get,
+  path: '/resumes/{id}/proposals',
+  auth: ApiAuth.nativeBearer,
+  parameters: [ApiParameter('id', ApiParameterLocation.path, required: true)],
+  successStatuses: [200],
+  responseMediaTypes: ['application/json'],
+  decodeResponse: _decodeListResumeProposals,
+);
+
 const listResumeViewCounts = Operation<void, ViewSummaryResponseData>(
   id: 'listResumeViewCounts',
   method: ApiMethod.get,
@@ -408,7 +456,7 @@ const listResumeViewCounts = Operation<void, ViewSummaryResponseData>(
   decodeResponse: _decodeListResumeViewCounts,
 );
 
-const listResumes = Operation<void, List<ResumeSummary>>(
+const listResumes = Operation<void, List<ResumeListItem>>(
   id: 'listResumes',
   method: ApiMethod.get,
   path: '/resumes',
@@ -487,6 +535,30 @@ const refreshResumeProjectEntry = Operation<void, Resume>(
   successStatuses: [200],
   responseMediaTypes: ['application/json'],
   decodeResponse: _decodeRefreshResumeProjectEntry,
+);
+
+const rejectProjectProposal = Operation<ProjectProposalDecision, void>(
+  id: 'rejectProjectProposal',
+  method: ApiMethod.post,
+  path: '/projects/{id}/proposals/{proposalId}/reject',
+  auth: ApiAuth.nativeBearer,
+  parameters: [ApiParameter('id', ApiParameterLocation.path, required: true), ApiParameter('proposalId', ApiParameterLocation.path, required: true), ApiParameter('Idempotency-Key', ApiParameterLocation.header, required: true)],
+  successStatuses: [204],
+  responseMediaTypes: [],
+  requestMediaType: 'application/json',
+  encodeRequest: _encodeRejectProjectProposal,
+);
+
+const rejectResumeProposal = Operation<ResumeProposalDecision, void>(
+  id: 'rejectResumeProposal',
+  method: ApiMethod.post,
+  path: '/resumes/{id}/proposals/{proposalId}/reject',
+  auth: ApiAuth.nativeBearer,
+  parameters: [ApiParameter('id', ApiParameterLocation.path, required: true), ApiParameter('proposalId', ApiParameterLocation.path, required: true), ApiParameter('Idempotency-Key', ApiParameterLocation.header, required: true)],
+  successStatuses: [204],
+  responseMediaTypes: [],
+  requestMediaType: 'application/json',
+  encodeRequest: _encodeRejectResumeProposal,
 );
 
 const replaceProject = Operation<ReplaceProjectRequest, ProjectReplaceResponseData>(
@@ -627,6 +699,16 @@ const upsertResumeEntry = Operation<EntryUpsert, Resume>(
   decodeResponse: _decodeUpsertResumeEntry,
 );
 
+Object? _encodeAcceptProjectProposal(ProjectProposalDecision body) => body.toJson();
+
+ProjectProposalAcceptResponseData _decodeAcceptProjectProposal(Object? json) =>
+    ProjectProposalAcceptResponseData.fromJson(asObject(json, 'response')['data']);
+
+Object? _encodeAcceptResumeProposal(ResumeProposalDecision body) => body.toJson();
+
+Resume _decodeAcceptResumeProposal(Object? json) =>
+    Resume.fromJson(asObject(json, 'response')['data']);
+
 Object? _encodeCreateProject(CreateProjectRequest body) => body.toJson();
 
 Project _decodeCreateProject(Object? json) =>
@@ -685,17 +767,23 @@ Resume _decodeLinkResumeProject(Object? json) =>
 OAuthAgentGrantsResponseData _decodeListAgentGrants(Object? json) =>
     OAuthAgentGrantsResponseData.fromJson(asObject(json, 'response')['data']);
 
+ProjectProposalListResponseData _decodeListProjectProposals(Object? json) =>
+    ProjectProposalListResponseData.fromJson(asObject(json, 'response')['data']);
+
 ProjectListResponseData _decodeListProjects(Object? json) =>
     ProjectListResponseData.fromJson(asObject(json, 'response')['data']);
 
 List<ResumeCheckpointSummary> _decodeListResumeCheckpoints(Object? json) =>
     asList(asObject(json, 'response')['data'], 'listResumeCheckpoints', (item) => ResumeCheckpointSummary.fromJson(item));
 
+ResumeProposalList _decodeListResumeProposals(Object? json) =>
+    ResumeProposalList.fromJson(asObject(json, 'response')['data']);
+
 ViewSummaryResponseData _decodeListResumeViewCounts(Object? json) =>
     ViewSummaryResponseData.fromJson(asObject(json, 'response')['data']);
 
-List<ResumeSummary> _decodeListResumes(Object? json) =>
-    asList(asObject(json, 'response')['data'], 'listResumes', (item) => ResumeSummary.fromJson(item));
+List<ResumeListItem> _decodeListResumes(Object? json) =>
+    asList(asObject(json, 'response')['data'], 'listResumes', (item) => ResumeListItem.fromJson(item));
 
 TrackEntryListResponseData _decodeListTrackEntries(Object? json) =>
     TrackEntryListResponseData.fromJson(asObject(json, 'response')['data']);
@@ -714,6 +802,10 @@ NativeTokens _decodeRefreshNativeSession(Object? json) =>
 
 Resume _decodeRefreshResumeProjectEntry(Object? json) =>
     Resume.fromJson(asObject(json, 'response')['data']);
+
+Object? _encodeRejectProjectProposal(ProjectProposalDecision body) => body.toJson();
+
+Object? _encodeRejectResumeProposal(ResumeProposalDecision body) => body.toJson();
 
 Object? _encodeReplaceProject(ReplaceProjectRequest body) => body.toJson();
 

@@ -2,6 +2,7 @@ import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime';
 import { flushPromises } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { projectsCopy } from '../../app/i18n/projects';
 import ProjectListPage from '../../app/pages/app/projects/index.vue';
 import { setSiteLocale } from '../support/locale';
 import { failed, fakeApi, ok, project } from './fixtures';
@@ -88,6 +89,22 @@ describe('project list page', () => {
     expect(rows[1]!.get('[data-project-role]').text()).toBe('Lead engineer');
     expect(first.get('time').attributes('datetime'))
       .toBe('2026-11-02T00:00:00Z');
+  });
+
+  it('links a project with waiting proposals to its section', async () => {
+    api.list.mockResolvedValue(ok([
+      project({ id: 'waiting', pendingProposalCount: 2 }),
+      project({ id: 'quiet', pendingProposalCount: 0 }),
+      project({ id: 'older-server' }),
+    ]));
+    const wrapper = await mountList();
+    const links = wrapper.findAll('[data-project-pending]');
+    expect(links).toHaveLength(1);
+    expect(links[0]!.attributes('href'))
+      .toBe('/app/projects/waiting#project-proposals');
+    expect(links[0]!.text()).toBe(projectsCopy.en.pending(2));
+    expect(links[0]!.attributes('aria-label'))
+      .toBe(projectsCopy.en.pendingName(2, 'Shop site'));
   });
 
   it('shows three skeleton rows while loading', async () => {

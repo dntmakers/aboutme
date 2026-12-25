@@ -16,7 +16,7 @@ func TestCareerGuides_NameOnlyReadTools(t *testing.T) {
 	for _, name := range []string{assistantguide.PlanCareerPath, assistantguide.PracticeInterview} {
 		for _, language := range assistantguide.Languages() {
 			t.Run(name+"/"+language, func(t *testing.T) {
-				text, err := assistantguide.Text(name, language)
+				text, err := assistantguide.Text(name, language, true)
 				if err != nil {
 					t.Fatalf("Text: %v", err)
 				}

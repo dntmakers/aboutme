@@ -40,9 +40,9 @@ Whoever changes the contract can regenerate without Flutter.
   generator test also requires that the contract's `nativeBearer` operations
   equal the
   [server's allowed list](mobile-auth.md#what-a-native-session-may-do),
-  `native_operations.go`, for every operation the contract has. Only schemas the
-  selected operations reach are emitted, error bodies included, because a `412`
-  carries the winning revision and document.
+  `native_operations.go`, in both directions. Only schemas the selected
+  operations reach are emitted, error bodies included, because a `412` carries
+  the winning revision and document.
 - **Output**, in `apps/mobile/lib/api/generated/`: `operations.dart`; one file
   per tag for models, with `shared.dart` for models more than one tag reaches;
   `resume_document.dart` from the current resume schema, with the schema
@@ -58,7 +58,9 @@ Whoever changes the contract can regenerate without Flutter.
   An unknown enum value in a response becomes `unknown`, which no request can
   send; a document also keeps its raw value and writes it back. An enum only a
   request uses has no `unknown`. `oneOf` with a constant tag becomes a sealed
-  class, with an `Unknown…` case where a response can carry it.
+  class, with an `Unknown…` case where a response can carry it. A `oneOf` inside
+  an `allOf` becomes fields of that object: constants and enums join into one
+  enum, and a field whose type differs between branches stays plain JSON.
 - **Opaque document.** `ResumeDocument` in OpenAPI becomes the class generated
   from the resume schema. `ResumeCheckpointDocument` reuses that class's
   `personalDetails`, `content` and `customization` types. `EntryUpsert.entry`

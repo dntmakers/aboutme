@@ -8,6 +8,7 @@ import (
 
 	"danny.vn/aboutme/apps/server/internal/oauthsrv"
 	"danny.vn/aboutme/apps/server/internal/resumeapi"
+	"danny.vn/aboutme/apps/server/internal/resumeclaim"
 )
 
 type entryInput struct {
@@ -66,43 +67,44 @@ func marshalPayload(value any) ([]byte, error) {
 }
 
 func registerContentTools(server *mcp.Server, runtime *toolRuntime) {
-	mcp.AddTool(server, presented(&mcp.Tool{Name: "upsert_entry", Description: "Insert or replace one entry using revision compare-and-swap."}),
-		func(ctx context.Context, _ *mcp.CallToolRequest, input entryInput) (*mcp.CallToolResult, mutationOutput, error) {
-			payload, err := marshalPayload(map[string]any{"entry": input.Entry})
+	upsertEntry := func(ctx context.Context, input entryInput, source *resumeclaim.Source) (resumeapi.AgentResponse, error) {
+		payload, err := marshalPayload(map[string]any{"entry": input.Entry})
+		if err != nil {
+			return resumeapi.AgentResponse{}, err
+		}
+		return runtime.execute(ctx, oauthsrv.ScopeResumesWrite, resumeapi.AgentCall{
+			Operation: resumeapi.AgentUpsertEntry, IdempotencyKey: input.IdempotencyKey,
+			ResumeID: input.ResumeID, Revision: input.Revision,
+			SectionKey: input.SectionKey, Payload: payload, Source: source,
+		})
+	}
+	addSourcedWrite(server, runtime, &mcp.Tool{Name: "upsert_entry", Description: "Insert or replace one entry using revision compare-and-swap."},
+		sourcedEntrySchema(),
+		func(ctx context.Context, _ *mcp.CallToolRequest, input entryInput) (resumeapi.AgentResponse, error) {
+			return upsertEntry(ctx, input, nil)
+		},
+		func(ctx context.Context, _ *mcp.CallToolRequest, input sourcedEntryInput) (resumeapi.AgentResponse, error) {
+			source, err := parseSource(input.Source)
 			if err != nil {
-				return nil, mutationOutput{}, err
+				return resumeapi.AgentResponse{}, err
 			}
-			response, err := runtime.execute(ctx, oauthsrv.ScopeResumesWrite, resumeapi.AgentCall{
-				Operation: resumeapi.AgentUpsertEntry, IdempotencyKey: input.IdempotencyKey,
-				ResumeID: input.ResumeID, Revision: input.Revision,
-				SectionKey: input.SectionKey, Payload: payload,
-			})
-			if err != nil {
-				return nil, mutationOutput{}, err
-			}
-			output, err := responseMutation(response.Body)
-			return nil, output, err
+			return upsertEntry(ctx, input.entryInput, source)
 		})
 
-	mcp.AddTool(server, presented(&mcp.Tool{Name: "delete_entry", Description: "Delete one entry using revision compare-and-swap."}),
-		func(ctx context.Context, _ *mcp.CallToolRequest, input deleteEntryInput) (*mcp.CallToolResult, mutationOutput, error) {
-			response, err := runtime.execute(ctx, oauthsrv.ScopeResumesWrite, resumeapi.AgentCall{
+	addResumeWrite(server, runtime, &mcp.Tool{Name: "delete_entry", Description: "Delete one entry using revision compare-and-swap."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, input deleteEntryInput) (resumeapi.AgentResponse, error) {
+			return runtime.execute(ctx, oauthsrv.ScopeResumesWrite, resumeapi.AgentCall{
 				Operation: resumeapi.AgentDeleteEntry, IdempotencyKey: input.IdempotencyKey,
 				ResumeID: input.ResumeID, Revision: input.Revision,
 				SectionKey: input.SectionKey, EntryID: input.EntryID,
 			})
-			if err != nil {
-				return nil, mutationOutput{}, err
-			}
-			output, err := responseMutation(response.Body)
-			return nil, output, err
 		})
 
-	mcp.AddTool(server, presented(&mcp.Tool{Name: "update_section", Description: "Update section metadata or entry order using revision compare-and-swap."}),
-		func(ctx context.Context, request *mcp.CallToolRequest, input updateSectionInput) (*mcp.CallToolResult, mutationOutput, error) {
+	addResumeWrite(server, runtime, &mcp.Tool{Name: "update_section", Description: "Update section metadata or entry order using revision compare-and-swap."},
+		func(ctx context.Context, request *mcp.CallToolRequest, input updateSectionInput) (resumeapi.AgentResponse, error) {
 			var arguments map[string]json.RawMessage
 			if err := json.Unmarshal(request.Params.Arguments, &arguments); err != nil {
-				return nil, mutationOutput{}, closedToolError("validation_failed")
+				return resumeapi.AgentResponse{}, closedToolError("validation_failed")
 			}
 			fields := make(map[string]json.RawMessage, 3)
 			if raw, ok := arguments["display_name"]; ok {
@@ -116,68 +118,60 @@ func registerContentTools(server *mcp.Server, runtime *toolRuntime) {
 			}
 			payload, err := marshalPayload(fields)
 			if err != nil {
-				return nil, mutationOutput{}, err
+				return resumeapi.AgentResponse{}, err
 			}
-			response, err := runtime.execute(ctx, oauthsrv.ScopeResumesWrite, resumeapi.AgentCall{
+			return runtime.execute(ctx, oauthsrv.ScopeResumesWrite, resumeapi.AgentCall{
 				Operation: resumeapi.AgentUpdateSection, IdempotencyKey: input.IdempotencyKey,
 				ResumeID: input.ResumeID, Revision: input.Revision,
 				SectionKey: input.SectionKey, Payload: payload,
 			})
-			if err != nil {
-				return nil, mutationOutput{}, err
-			}
-			output, err := responseMutation(response.Body)
-			return nil, output, err
 		})
 
-	mcp.AddTool(server, presented(&mcp.Tool{Name: "update_structure", Description: "Apply ordered section structure commands using revision compare-and-swap."}),
-		func(ctx context.Context, _ *mcp.CallToolRequest, input updateStructureInput) (*mcp.CallToolResult, mutationOutput, error) {
+	addResumeWrite(server, runtime, &mcp.Tool{Name: "update_structure", Description: "Apply ordered section structure commands using revision compare-and-swap."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, input updateStructureInput) (resumeapi.AgentResponse, error) {
 			payload, err := marshalPayload(map[string]any{"commands": input.Commands})
 			if err != nil {
-				return nil, mutationOutput{}, err
+				return resumeapi.AgentResponse{}, err
 			}
-			response, err := runtime.execute(ctx, oauthsrv.ScopeResumesWrite, resumeapi.AgentCall{
+			return runtime.execute(ctx, oauthsrv.ScopeResumesWrite, resumeapi.AgentCall{
 				Operation: resumeapi.AgentUpdateStructure, IdempotencyKey: input.IdempotencyKey, ResumeID: input.ResumeID,
 				Revision: input.Revision, Payload: payload,
 			})
-			if err != nil {
-				return nil, mutationOutput{}, err
-			}
-			output, err := responseMutation(response.Body)
-			return nil, output, err
 		})
 
-	mcp.AddTool(server, presented(&mcp.Tool{Name: "update_personal_details", Description: "Replace personal details while preserving server-owned photo data."}),
-		func(ctx context.Context, _ *mcp.CallToolRequest, input updatePersonalDetailsInput) (*mcp.CallToolResult, mutationOutput, error) {
-			payload, err := marshalPayload(input.PersonalDetails)
+	updatePersonal := func(ctx context.Context, input updatePersonalDetailsInput, source *resumeclaim.Source) (resumeapi.AgentResponse, error) {
+		payload, err := marshalPayload(input.PersonalDetails)
+		if err != nil {
+			return resumeapi.AgentResponse{}, err
+		}
+		return runtime.execute(ctx, oauthsrv.ScopeResumesWrite, resumeapi.AgentCall{
+			Operation: resumeapi.AgentUpdatePersonalDetails, IdempotencyKey: input.IdempotencyKey, ResumeID: input.ResumeID,
+			Revision: input.Revision, Payload: payload, Source: source,
+		})
+	}
+	addSourcedWrite(server, runtime,
+		&mcp.Tool{Name: "update_personal_details", Description: "Replace personal details while preserving server-owned photo data."},
+		sourcedPersonalDetailsSchema(),
+		func(ctx context.Context, _ *mcp.CallToolRequest, input updatePersonalDetailsInput) (resumeapi.AgentResponse, error) {
+			return updatePersonal(ctx, input, nil)
+		},
+		func(ctx context.Context, _ *mcp.CallToolRequest, input sourcedPersonalDetailsInput) (resumeapi.AgentResponse, error) {
+			source, err := parseSource(input.Source)
 			if err != nil {
-				return nil, mutationOutput{}, err
+				return resumeapi.AgentResponse{}, err
 			}
-			response, err := runtime.execute(ctx, oauthsrv.ScopeResumesWrite, resumeapi.AgentCall{
-				Operation: resumeapi.AgentUpdatePersonalDetails, IdempotencyKey: input.IdempotencyKey, ResumeID: input.ResumeID,
-				Revision: input.Revision, Payload: payload,
-			})
-			if err != nil {
-				return nil, mutationOutput{}, err
-			}
-			output, err := responseMutation(response.Body)
-			return nil, output, err
+			return updatePersonal(ctx, input.updatePersonalDetailsInput, source)
 		})
 
-	mcp.AddTool(server, presented(&mcp.Tool{Name: "update_customization", Description: "Apply bounded customization deltas using revision compare-and-swap."}),
-		func(ctx context.Context, _ *mcp.CallToolRequest, input updateCustomizationInput) (*mcp.CallToolResult, mutationOutput, error) {
+	addResumeWrite(server, runtime, &mcp.Tool{Name: "update_customization", Description: "Apply bounded customization deltas using revision compare-and-swap."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, input updateCustomizationInput) (resumeapi.AgentResponse, error) {
 			payload, err := marshalPayload(map[string]any{"deltas": input.Deltas})
 			if err != nil {
-				return nil, mutationOutput{}, err
+				return resumeapi.AgentResponse{}, err
 			}
-			response, err := runtime.execute(ctx, oauthsrv.ScopeResumesWrite, resumeapi.AgentCall{
+			return runtime.execute(ctx, oauthsrv.ScopeResumesWrite, resumeapi.AgentCall{
 				Operation: resumeapi.AgentUpdateCustomization, IdempotencyKey: input.IdempotencyKey, ResumeID: input.ResumeID,
 				Revision: input.Revision, Payload: payload,
 			})
-			if err != nil {
-				return nil, mutationOutput{}, err
-			}
-			output, err := responseMutation(response.Body)
-			return nil, output, err
 		})
 }

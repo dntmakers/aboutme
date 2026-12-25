@@ -239,5 +239,6 @@ func (s *Service) handleUpdateResumeStructure(w http.ResponseWriter, r *http.Req
 		Prepare:             s.prepareStructureMutation,
 		Run:                 aggregateOperation{service: s},
 		Transition:          s.nonDrainingTransition,
+		Review:              reviewProposes,
 	})
 }

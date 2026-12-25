@@ -10,6 +10,8 @@ type ConsentCopy = {
   readonly hostRequestAfter: string;
   readonly hostRequestAfterProjects: string;
   readonly projectsPublicAtOnce: string;
+  readonly reviewNote: string;
+  readonly projectsReview: string;
   readonly tracksToProvider: string;
   readonly selfNamedBefore: string;
   readonly selfNamedAfter: string;
@@ -48,6 +50,13 @@ export const consentCopy: WorkspaceCopy<ConsentCopy> = {
     clientRequestProjects: 'đang yêu cầu quyền truy cập CV và dự án của bạn.',
     hostRequestAfter: ' muốn truy cập CV của bạn.',
     hostRequestAfterProjects: ' muốn truy cập CV và dự án của bạn.',
+    reviewNote: 'Với CV đang công khai, thay đổi của ứng dụng này chờ bạn '
+      + 'chấp nhận trong trình chỉnh sửa rồi mới được lưu. Với CV chưa công '
+      + 'khai, hoặc CV công khai mà bạn đã tắt xem lại, thay đổi được lưu '
+      + 'ngay.',
+    projectsReview: 'Thay đổi trên một dự án đang hiện trên CV có bật xem lại '
+      + 'cũng chờ bạn chấp nhận. Nếu dự án chỉ hiện trên CV công khai đã tắt '
+      + 'xem lại, thay đổi sẽ công khai ngay.',
     projectsPublicAtOnce:
       'Thay đổi trên một dự án đang hiện trên CV đã xuất bản '
       + 'sẽ công khai ngay.',
@@ -120,6 +129,12 @@ export const consentCopy: WorkspaceCopy<ConsentCopy> = {
     clientRequestProjects: 'is requesting access to your resumes and projects.',
     hostRequestAfter: ' wants access to your resumes.',
     hostRequestAfterProjects: ' wants access to your resumes and projects.',
+    reviewNote: 'On a published resume, this app\'s changes wait until you '
+      + 'accept them in the editor. On an unpublished resume, or one where you '
+      + 'turned review off, changes are saved at once.',
+    projectsReview: 'A change to a project shown on a resume with review on '
+      + 'also waits until you accept it. If only published resumes with review '
+      + 'off show the project, the change is public at once.',
     projectsPublicAtOnce:
       'A change to a project shown on a published resume is public at once.',
     tracksToProvider: 'What the assistant reads goes to its provider.',

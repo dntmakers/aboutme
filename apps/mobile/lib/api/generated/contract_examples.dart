@@ -3,12 +3,123 @@
 
 import 'auth.dart';
 import 'oauth_agent_access.dart';
+import 'projects.dart';
 import 'resumes.dart';
 import 'shared.dart';
 import 'views.dart';
 
 final contractExamples =
     <({String name, Object? json, Object? Function(Object?) roundTrip})>[
+  (
+    name: 'acceptProjectProposal response 401',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'session_required', 'message': 'a valid session is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'acceptProjectProposal response 403',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'reauth_required', 'message': 'recent reauthentication is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'acceptProjectProposal response 409',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'proposal_changed', 'message': 'the proposal changed since you last loaded it'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'acceptProjectProposal response 413',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'body_too_large', 'message': 'request body exceeds the maximum size'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'acceptProjectProposal response 428',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'precondition_required', 'message': 'this mutation requires an If-Match header'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'acceptProjectProposal response 429',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'rate_limited', 'message': 'too many requests; retry later'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'acceptProjectProposal response 500',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'internal_error', 'message': 'internal server error'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'acceptProjectProposal response 503',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'public_state_busy', 'message': 'public state is busy'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'acceptResumeProposal response 200',
+    json: <String, Object?>{'data': <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'lng': 'en', 'revision': '43', 'live': true, 'slug': 'ada-lovelace', 'downloadEnabled': true, 'seoGeoEnabled': true, 'publicTitle': 'Danny from aboutme.vn', 'faviconEmoji': '🚀', 'signInToView': false, 'reviewEnabled': true, 'showcase': null, 'schemaVersion': 6, 'createdAt': '2026-08-01T09:00:00Z', 'updatedAt': '2026-08-12T09:05:00Z', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}},
+    roundTrip: (json) => {'data': Resume.fromJson((json as Map<String, Object?>)['data']).toJson()},
+  ),
+  (
+    name: 'acceptResumeProposal response 400',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'idempotency_key_required', 'message': 'every mutation requires an Idempotency-Key header'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'acceptResumeProposal response 401',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'session_required', 'message': 'a valid session is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'acceptResumeProposal response 403',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'csrf_rejected', 'message': 'CSRF validation failed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'acceptResumeProposal response 404',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'resume_not_found', 'message': 'resume not found'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'acceptResumeProposal response 405',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'method_not_allowed', 'message': 'method not allowed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'acceptResumeProposal response 409',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'proposal_stale', 'message': 'the resume changed after this proposal'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'acceptResumeProposal response 412',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'revision_mismatch', 'message': 'the resume was modified since you last loaded it', 'details': <String, Object?>{'revision': '44', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'acceptResumeProposal response 413',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'body_too_large', 'message': 'request body exceeds the maximum size'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'acceptResumeProposal response 422',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'document_invalid', 'message': 'the resulting document is invalid', 'details': <String, Object?>{'issues': <Object?>[<String, Object?>{'path': 'content.experience.entries[0].title', 'code': 'too_long', 'message': 'value exceeds the field\'s maximum length'}]}}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'acceptResumeProposal response 428',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'precondition_required', 'message': 'this mutation requires an If-Match header'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'acceptResumeProposal response 429',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'rate_limited', 'message': 'too many requests; retry later'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'acceptResumeProposal response 500',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'internal_error', 'message': 'internal server error'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'acceptResumeProposal response 503',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'public_state_busy', 'message': 'public state is busy; retry shortly'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
   (
     name: 'clearResumeCheckpoints response 401',
     json: <String, Object?>{'error': <String, Object?>{'code': 'session_required', 'message': 'a valid session is required'}},
@@ -76,7 +187,7 @@ final contractExamples =
   ),
   (
     name: 'createResume response 201',
-    json: <String, Object?>{'data': <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'lng': 'en', 'revision': '1', 'live': false, 'slug': null, 'downloadEnabled': false, 'seoGeoEnabled': false, 'publicTitle': null, 'faviconEmoji': null, 'signInToView': false, 'showcase': null, 'schemaVersion': 6, 'createdAt': '2026-08-12T09:00:00Z', 'updatedAt': '2026-08-12T09:00:00Z', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}},
+    json: <String, Object?>{'data': <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'lng': 'en', 'revision': '1', 'live': false, 'slug': null, 'downloadEnabled': false, 'seoGeoEnabled': false, 'publicTitle': null, 'faviconEmoji': null, 'signInToView': false, 'reviewEnabled': true, 'showcase': null, 'schemaVersion': 6, 'createdAt': '2026-08-12T09:00:00Z', 'updatedAt': '2026-08-12T09:00:00Z', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}},
     roundTrip: (json) => {'data': Resume.fromJson((json as Map<String, Object?>)['data']).toJson()},
   ),
   (
@@ -521,7 +632,7 @@ final contractExamples =
   ),
   (
     name: 'getCapabilities response 200',
-    json: <String, Object?>{'data': <String, Object?>{'providerLogin': true, 'providers': <Object?>['google'], 'agentAccess': false, 'passwordRegistration': true, 'passkeyEnrollment': false, 'totpEnrollment': false, 'signInToView': false, 'githubEvidence': false, 'tracks': true, 'nativeApp': <String, Object?>{'minimumBuild': <String, Object?>{'ios': 1, 'android': 1}}}},
+    json: <String, Object?>{'data': <String, Object?>{'providerLogin': true, 'providers': <Object?>['google'], 'agentAccess': false, 'passwordRegistration': true, 'passkeyEnrollment': false, 'totpEnrollment': false, 'signInToView': false, 'githubEvidence': false, 'changeReview': false, 'tracks': true, 'nativeApp': <String, Object?>{'minimumBuild': <String, Object?>{'ios': 1, 'android': 1}}}},
     roundTrip: (json) => {'data': Capabilities.fromJson((json as Map<String, Object?>)['data']).toJson()},
   ),
   (
@@ -551,7 +662,7 @@ final contractExamples =
   ),
   (
     name: 'getResume response 200',
-    json: <String, Object?>{'data': <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'lng': 'en', 'revision': '42', 'live': true, 'slug': 'ada-lovelace', 'downloadEnabled': true, 'seoGeoEnabled': true, 'publicTitle': 'Danny from aboutme.vn', 'faviconEmoji': '🚀', 'signInToView': false, 'showcase': null, 'schemaVersion': 6, 'createdAt': '2026-08-01T09:00:00Z', 'updatedAt': '2026-08-11T18:20:00Z', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}},
+    json: <String, Object?>{'data': <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'lng': 'en', 'revision': '42', 'live': true, 'slug': 'ada-lovelace', 'downloadEnabled': true, 'seoGeoEnabled': true, 'publicTitle': 'Danny from aboutme.vn', 'faviconEmoji': '🚀', 'signInToView': false, 'reviewEnabled': true, 'showcase': null, 'schemaVersion': 6, 'createdAt': '2026-08-01T09:00:00Z', 'updatedAt': '2026-08-11T18:20:00Z', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}},
     roundTrip: (json) => {'data': Resume.fromJson((json as Map<String, Object?>)['data']).toJson()},
   ),
   (
@@ -711,7 +822,7 @@ final contractExamples =
   ),
   (
     name: 'linkResumeProject response 200',
-    json: <String, Object?>{'data': <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'lng': 'en', 'revision': '43', 'live': true, 'slug': 'ada-lovelace', 'downloadEnabled': true, 'seoGeoEnabled': true, 'publicTitle': 'Danny from aboutme.vn', 'faviconEmoji': '🚀', 'signInToView': false, 'showcase': null, 'schemaVersion': 6, 'createdAt': '2026-08-01T09:00:00Z', 'updatedAt': '2026-08-12T09:05:00Z', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}},
+    json: <String, Object?>{'data': <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'lng': 'en', 'revision': '43', 'live': true, 'slug': 'ada-lovelace', 'downloadEnabled': true, 'seoGeoEnabled': true, 'publicTitle': 'Danny from aboutme.vn', 'faviconEmoji': '🚀', 'signInToView': false, 'reviewEnabled': true, 'showcase': null, 'schemaVersion': 6, 'createdAt': '2026-08-01T09:00:00Z', 'updatedAt': '2026-08-12T09:05:00Z', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}},
     roundTrip: (json) => {'data': Resume.fromJson((json as Map<String, Object?>)['data']).toJson()},
   ),
   (
@@ -776,12 +887,27 @@ final contractExamples =
   ),
   (
     name: 'listAgentGrants response 200',
-    json: <String, Object?>{'data': <String, Object?>{'grants': <Object?>[<String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000030', 'clientName': 'Resume assistant', 'clientKind': 'dcr', 'clientHost': null, 'scopes': <Object?>['resumes:read', 'resumes:write'], 'createdAt': '2026-09-01T09:00:00Z', 'lastUsedAt': null}]}},
+    json: <String, Object?>{'data': <String, Object?>{'grants': <Object?>[<String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000030', 'clientName': 'Resume assistant', 'clientKind': 'dcr', 'clientHost': null, 'scopes': <Object?>['resumes:read', 'resumes:write'], 'createdAt': '2026-09-01T09:00:00Z', 'lastUsedAt': null, 'connected': true}]}},
     roundTrip: (json) => {'data': OAuthAgentGrantsResponseData.fromJson((json as Map<String, Object?>)['data']).toJson()},
   ),
   (
     name: 'listAgentGrants response 401',
     json: <String, Object?>{'error': <String, Object?>{'code': 'session_required', 'message': 'a valid session is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'listProjectProposals response 401',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'session_required', 'message': 'a valid session is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'listProjectProposals response 429',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'rate_limited', 'message': 'too many requests; retry later'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'listProjectProposals response 500',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'internal_error', 'message': 'internal server error'}},
     roundTrip: (json) => ApiError.fromJson(json).toJson(),
   ),
   (
@@ -825,6 +951,36 @@ final contractExamples =
     roundTrip: (json) => ApiError.fromJson(json).toJson(),
   ),
   (
+    name: 'listResumeProposals response 200',
+    json: <String, Object?>{'data': <String, Object?>{'revision': '42', 'proposals': <Object?>[<String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-0000000000d1', 'assistant': <String, Object?>{'name': 'Example assistant', 'connected': true}, 'createdAt': '2026-12-25T09:00:00Z', 'expiresAt': '2027-01-08T09:00:00Z', 'changes': <Object?>[<String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-0000000000e1', 'sequence': 3, 'status': 'pending', 'createdAt': '2026-12-25T09:00:00Z', 'updatedAt': '2026-12-25T09:05:00Z', 'projects': <Object?>[], 'claims': <Object?>[<String, Object?>{'field': 'jobTitle', 'line': 'Senior engineer', 'reasons': <Object?>['fact'], 'numbers': <Object?>[], 'source': <String, Object?>{'kind': 'owner_statement'}}], 'items': <Object?>[<String, Object?>{'key': 'entry:work:018f5b6a-9a3e-7c21-8b1e-0000000000a1:jobTitle', 'kind': 'entryField', 'status': 'pending', 'target': <String, Object?>{'section': <String, Object?>{'key': 'work', 'sectionType': 'work', 'displayName': 'Experience'}, 'entry': <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-0000000000a1', 'label': 'Senior engineer'}, 'field': 'jobTitle'}, 'current': 'Engineer', 'proposed': 'Senior engineer'}]}]}]}},
+    roundTrip: (json) => {'data': ResumeProposalList.fromJson((json as Map<String, Object?>)['data']).toJson()},
+  ),
+  (
+    name: 'listResumeProposals response 401',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'session_required', 'message': 'a valid session is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'listResumeProposals response 404',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'resume_not_found', 'message': 'resume not found'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'listResumeProposals response 405',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'method_not_allowed', 'message': 'method not allowed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'listResumeProposals response 429',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'rate_limited', 'message': 'too many requests; retry later'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'listResumeProposals response 500',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'internal_error', 'message': 'internal server error'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
     name: 'listResumeViewCounts response 200',
     json: <String, Object?>{'data': <String, Object?>{'today': '2026-09-26', 'resumes': <Object?>[<String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'slug': 'ada-lovelace', 'live': true, 'last7': <String, Object?>{'real': 4, 'filtered': 9}, 'last30': <String, Object?>{'real': 12, 'filtered': 31}, 'last90': <String, Object?>{'real': 20, 'filtered': 55}}]}},
     roundTrip: (json) => {'data': ViewSummaryResponseData.fromJson((json as Map<String, Object?>)['data']).toJson()},
@@ -846,8 +1002,8 @@ final contractExamples =
   ),
   (
     name: 'listResumes response 200',
-    json: <String, Object?>{'data': <Object?>[<String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'lng': 'en', 'revision': '42', 'live': true, 'slug': 'ada-lovelace', 'downloadEnabled': true, 'seoGeoEnabled': true, 'publicTitle': 'Danny from aboutme.vn', 'faviconEmoji': '🚀', 'signInToView': false, 'showcase': null, 'schemaVersion': 6, 'createdAt': '2026-08-01T09:00:00Z', 'updatedAt': '2026-08-11T18:20:00Z'}]},
-    roundTrip: (json) => {'data': [for (final item in (json as Map<String, Object?>)['data'] as List<Object?>) ResumeSummary.fromJson(item).toJson()]},
+    json: <String, Object?>{'data': <Object?>[<String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'lng': 'en', 'revision': '42', 'live': true, 'slug': 'ada-lovelace', 'downloadEnabled': true, 'seoGeoEnabled': true, 'publicTitle': 'Danny from aboutme.vn', 'faviconEmoji': '🚀', 'signInToView': false, 'reviewEnabled': true, 'showcase': null, 'schemaVersion': 6, 'createdAt': '2026-08-01T09:00:00Z', 'updatedAt': '2026-08-11T18:20:00Z', 'pendingChangeCount': 2}]},
+    roundTrip: (json) => {'data': [for (final item in (json as Map<String, Object?>)['data'] as List<Object?>) ResumeListItem.fromJson(item).toJson()]},
   ),
   (
     name: 'listResumes response 400',
@@ -901,7 +1057,7 @@ final contractExamples =
   ),
   (
     name: 'publishResume response 200',
-    json: <String, Object?>{'data': <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'lng': 'en', 'revision': '43', 'live': true, 'slug': 'ada-lovelace', 'downloadEnabled': true, 'seoGeoEnabled': true, 'publicTitle': 'Danny from aboutme.vn', 'faviconEmoji': '🚀', 'signInToView': false, 'showcase': null, 'schemaVersion': 6, 'createdAt': '2026-08-01T09:00:00Z', 'updatedAt': '2026-08-12T09:05:00Z', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}},
+    json: <String, Object?>{'data': <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'lng': 'en', 'revision': '43', 'live': true, 'slug': 'ada-lovelace', 'downloadEnabled': true, 'seoGeoEnabled': true, 'publicTitle': 'Danny from aboutme.vn', 'faviconEmoji': '🚀', 'signInToView': false, 'reviewEnabled': true, 'showcase': null, 'schemaVersion': 6, 'createdAt': '2026-08-01T09:00:00Z', 'updatedAt': '2026-08-12T09:05:00Z', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}},
     roundTrip: (json) => {'data': Resume.fromJson((json as Map<String, Object?>)['data']).toJson()},
   ),
   (
@@ -1051,7 +1207,7 @@ final contractExamples =
   ),
   (
     name: 'refreshResumeProjectEntry response 200',
-    json: <String, Object?>{'data': <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'lng': 'en', 'revision': '43', 'live': true, 'slug': 'ada-lovelace', 'downloadEnabled': true, 'seoGeoEnabled': true, 'publicTitle': 'Danny from aboutme.vn', 'faviconEmoji': '🚀', 'signInToView': false, 'showcase': null, 'schemaVersion': 6, 'createdAt': '2026-08-01T09:00:00Z', 'updatedAt': '2026-08-12T09:05:00Z', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}},
+    json: <String, Object?>{'data': <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'lng': 'en', 'revision': '43', 'live': true, 'slug': 'ada-lovelace', 'downloadEnabled': true, 'seoGeoEnabled': true, 'publicTitle': 'Danny from aboutme.vn', 'faviconEmoji': '🚀', 'signInToView': false, 'reviewEnabled': true, 'showcase': null, 'schemaVersion': 6, 'createdAt': '2026-08-01T09:00:00Z', 'updatedAt': '2026-08-12T09:05:00Z', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}},
     roundTrip: (json) => {'data': Resume.fromJson((json as Map<String, Object?>)['data']).toJson()},
   ),
   (
@@ -1111,6 +1267,76 @@ final contractExamples =
   ),
   (
     name: 'refreshResumeProjectEntry response 500',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'internal_error', 'message': 'internal server error'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'rejectProjectProposal response 401',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'session_required', 'message': 'a valid session is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'rejectProjectProposal response 403',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'csrf_rejected', 'message': 'CSRF validation failed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'rejectProjectProposal response 409',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'proposal_changed', 'message': 'the proposal changed since you last loaded it'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'rejectProjectProposal response 413',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'body_too_large', 'message': 'request body exceeds the maximum size'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'rejectProjectProposal response 429',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'rate_limited', 'message': 'too many requests; retry later'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'rejectProjectProposal response 500',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'internal_error', 'message': 'internal server error'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'rejectResumeProposal response 401',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'session_required', 'message': 'a valid session is required'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'rejectResumeProposal response 403',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'csrf_rejected', 'message': 'CSRF validation failed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'rejectResumeProposal response 404',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'resume_not_found', 'message': 'resume not found'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'rejectResumeProposal response 405',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'method_not_allowed', 'message': 'method not allowed'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'rejectResumeProposal response 409',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'proposal_changed', 'message': 'the proposal changed since you last loaded it'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'rejectResumeProposal response 413',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'body_too_large', 'message': 'request body exceeds the maximum size'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'rejectResumeProposal response 429',
+    json: <String, Object?>{'error': <String, Object?>{'code': 'rate_limited', 'message': 'too many requests; retry later'}},
+    roundTrip: (json) => ApiError.fromJson(json).toJson(),
+  ),
+  (
+    name: 'rejectResumeProposal response 500',
     json: <String, Object?>{'error': <String, Object?>{'code': 'internal_error', 'message': 'internal server error'}},
     roundTrip: (json) => ApiError.fromJson(json).toJson(),
   ),
@@ -1176,7 +1402,7 @@ final contractExamples =
   ),
   (
     name: 'restoreResumeCheckpoint response 200',
-    json: <String, Object?>{'data': <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'lng': 'en', 'revision': '43', 'live': true, 'slug': 'ada-lovelace', 'downloadEnabled': true, 'seoGeoEnabled': true, 'publicTitle': 'Danny from aboutme.vn', 'faviconEmoji': '🚀', 'signInToView': false, 'showcase': null, 'schemaVersion': 6, 'createdAt': '2026-08-01T09:00:00Z', 'updatedAt': '2026-08-12T09:05:00Z', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}},
+    json: <String, Object?>{'data': <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'lng': 'en', 'revision': '43', 'live': true, 'slug': 'ada-lovelace', 'downloadEnabled': true, 'seoGeoEnabled': true, 'publicTitle': 'Danny from aboutme.vn', 'faviconEmoji': '🚀', 'signInToView': false, 'reviewEnabled': true, 'showcase': null, 'schemaVersion': 6, 'createdAt': '2026-08-01T09:00:00Z', 'updatedAt': '2026-08-12T09:05:00Z', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}},
     roundTrip: (json) => {'data': Resume.fromJson((json as Map<String, Object?>)['data']).toJson()},
   ),
   (
@@ -1261,7 +1487,7 @@ final contractExamples =
   ),
   (
     name: 'updateResumeMetadata response 200',
-    json: <String, Object?>{'data': <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'lng': 'en', 'revision': '43', 'live': true, 'slug': 'ada-lovelace', 'downloadEnabled': true, 'seoGeoEnabled': true, 'publicTitle': 'Danny from aboutme.vn', 'faviconEmoji': '🚀', 'signInToView': false, 'showcase': null, 'schemaVersion': 6, 'createdAt': '2026-08-01T09:00:00Z', 'updatedAt': '2026-08-12T09:05:00Z', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}},
+    json: <String, Object?>{'data': <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'lng': 'en', 'revision': '43', 'live': true, 'slug': 'ada-lovelace', 'downloadEnabled': true, 'seoGeoEnabled': true, 'publicTitle': 'Danny from aboutme.vn', 'faviconEmoji': '🚀', 'signInToView': false, 'reviewEnabled': true, 'showcase': null, 'schemaVersion': 6, 'createdAt': '2026-08-01T09:00:00Z', 'updatedAt': '2026-08-12T09:05:00Z', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}},
     roundTrip: (json) => {'data': Resume.fromJson((json as Map<String, Object?>)['data']).toJson()},
   ),
   (
@@ -1331,7 +1557,7 @@ final contractExamples =
   ),
   (
     name: 'updateResumePersonalDetails response 200',
-    json: <String, Object?>{'data': <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'lng': 'en', 'revision': '43', 'live': true, 'slug': 'ada-lovelace', 'downloadEnabled': true, 'seoGeoEnabled': true, 'publicTitle': 'Danny from aboutme.vn', 'faviconEmoji': '🚀', 'signInToView': false, 'showcase': null, 'schemaVersion': 6, 'createdAt': '2026-08-01T09:00:00Z', 'updatedAt': '2026-08-12T09:05:00Z', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}},
+    json: <String, Object?>{'data': <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'lng': 'en', 'revision': '43', 'live': true, 'slug': 'ada-lovelace', 'downloadEnabled': true, 'seoGeoEnabled': true, 'publicTitle': 'Danny from aboutme.vn', 'faviconEmoji': '🚀', 'signInToView': false, 'reviewEnabled': true, 'showcase': null, 'schemaVersion': 6, 'createdAt': '2026-08-01T09:00:00Z', 'updatedAt': '2026-08-12T09:05:00Z', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}},
     roundTrip: (json) => {'data': Resume.fromJson((json as Map<String, Object?>)['data']).toJson()},
   ),
   (
@@ -1401,7 +1627,7 @@ final contractExamples =
   ),
   (
     name: 'updateResumePhotoCrop response 200',
-    json: <String, Object?>{'data': <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'lng': 'en', 'revision': '43', 'live': true, 'slug': 'ada-lovelace', 'downloadEnabled': true, 'seoGeoEnabled': true, 'publicTitle': 'Danny from aboutme.vn', 'faviconEmoji': '🚀', 'signInToView': false, 'showcase': null, 'schemaVersion': 6, 'createdAt': '2026-08-01T09:00:00Z', 'updatedAt': '2026-08-12T09:05:00Z', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}},
+    json: <String, Object?>{'data': <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'lng': 'en', 'revision': '43', 'live': true, 'slug': 'ada-lovelace', 'downloadEnabled': true, 'seoGeoEnabled': true, 'publicTitle': 'Danny from aboutme.vn', 'faviconEmoji': '🚀', 'signInToView': false, 'reviewEnabled': true, 'showcase': null, 'schemaVersion': 6, 'createdAt': '2026-08-01T09:00:00Z', 'updatedAt': '2026-08-12T09:05:00Z', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}},
     roundTrip: (json) => {'data': Resume.fromJson((json as Map<String, Object?>)['data']).toJson()},
   ),
   (
@@ -1471,7 +1697,7 @@ final contractExamples =
   ),
   (
     name: 'updateResumeSection response 200',
-    json: <String, Object?>{'data': <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'lng': 'en', 'revision': '43', 'live': true, 'slug': 'ada-lovelace', 'downloadEnabled': true, 'seoGeoEnabled': true, 'publicTitle': 'Danny from aboutme.vn', 'faviconEmoji': '🚀', 'signInToView': false, 'showcase': null, 'schemaVersion': 6, 'createdAt': '2026-08-01T09:00:00Z', 'updatedAt': '2026-08-12T09:05:00Z', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}},
+    json: <String, Object?>{'data': <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'lng': 'en', 'revision': '43', 'live': true, 'slug': 'ada-lovelace', 'downloadEnabled': true, 'seoGeoEnabled': true, 'publicTitle': 'Danny from aboutme.vn', 'faviconEmoji': '🚀', 'signInToView': false, 'reviewEnabled': true, 'showcase': null, 'schemaVersion': 6, 'createdAt': '2026-08-01T09:00:00Z', 'updatedAt': '2026-08-12T09:05:00Z', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}},
     roundTrip: (json) => {'data': Resume.fromJson((json as Map<String, Object?>)['data']).toJson()},
   ),
   (
@@ -1541,7 +1767,7 @@ final contractExamples =
   ),
   (
     name: 'updateResumeStructure response 200',
-    json: <String, Object?>{'data': <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'lng': 'en', 'revision': '43', 'live': true, 'slug': 'ada-lovelace', 'downloadEnabled': true, 'seoGeoEnabled': true, 'publicTitle': 'Danny from aboutme.vn', 'faviconEmoji': '🚀', 'signInToView': false, 'showcase': null, 'schemaVersion': 6, 'createdAt': '2026-08-01T09:00:00Z', 'updatedAt': '2026-08-12T09:05:00Z', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}},
+    json: <String, Object?>{'data': <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'lng': 'en', 'revision': '43', 'live': true, 'slug': 'ada-lovelace', 'downloadEnabled': true, 'seoGeoEnabled': true, 'publicTitle': 'Danny from aboutme.vn', 'faviconEmoji': '🚀', 'signInToView': false, 'reviewEnabled': true, 'showcase': null, 'schemaVersion': 6, 'createdAt': '2026-08-01T09:00:00Z', 'updatedAt': '2026-08-12T09:05:00Z', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}},
     roundTrip: (json) => {'data': Resume.fromJson((json as Map<String, Object?>)['data']).toJson()},
   ),
   (
@@ -1606,7 +1832,7 @@ final contractExamples =
   ),
   (
     name: 'uploadResumePhoto response 200',
-    json: <String, Object?>{'data': <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'lng': 'en', 'revision': '43', 'live': true, 'slug': 'ada-lovelace', 'downloadEnabled': true, 'seoGeoEnabled': true, 'publicTitle': 'Danny from aboutme.vn', 'faviconEmoji': '🚀', 'signInToView': false, 'showcase': null, 'schemaVersion': 6, 'createdAt': '2026-08-01T09:00:00Z', 'updatedAt': '2026-08-12T09:05:00Z', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}},
+    json: <String, Object?>{'data': <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'lng': 'en', 'revision': '43', 'live': true, 'slug': 'ada-lovelace', 'downloadEnabled': true, 'seoGeoEnabled': true, 'publicTitle': 'Danny from aboutme.vn', 'faviconEmoji': '🚀', 'signInToView': false, 'reviewEnabled': true, 'showcase': null, 'schemaVersion': 6, 'createdAt': '2026-08-01T09:00:00Z', 'updatedAt': '2026-08-12T09:05:00Z', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}},
     roundTrip: (json) => {'data': Resume.fromJson((json as Map<String, Object?>)['data']).toJson()},
   ),
   (
@@ -1686,7 +1912,7 @@ final contractExamples =
   ),
   (
     name: 'upsertResumeEntry response 200',
-    json: <String, Object?>{'data': <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'lng': 'en', 'revision': '43', 'live': true, 'slug': 'ada-lovelace', 'downloadEnabled': true, 'seoGeoEnabled': true, 'publicTitle': 'Danny from aboutme.vn', 'faviconEmoji': '🚀', 'signInToView': false, 'showcase': null, 'schemaVersion': 6, 'createdAt': '2026-08-01T09:00:00Z', 'updatedAt': '2026-08-12T09:05:00Z', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}},
+    json: <String, Object?>{'data': <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'lng': 'en', 'revision': '43', 'live': true, 'slug': 'ada-lovelace', 'downloadEnabled': true, 'seoGeoEnabled': true, 'publicTitle': 'Danny from aboutme.vn', 'faviconEmoji': '🚀', 'signInToView': false, 'reviewEnabled': true, 'showcase': null, 'schemaVersion': 6, 'createdAt': '2026-08-01T09:00:00Z', 'updatedAt': '2026-08-12T09:05:00Z', 'document': <String, Object?>{'schemaVersion': 6, 'personalDetails': <String, Object?>{'fullName': 'Ada Lovelace', 'details': <Object?>[]}, 'content': <String, Object?>{}, 'customization': <String, Object?>{'font': <String, Object?>{'family': 'inter', 'baseSizePx': 14}, 'colors': <String, Object?>{'primary': '#1a1a1a', 'text': '#1a1a1a', 'background': '#ffffff'}, 'spacing': <String, Object?>{'sectionGap': 16, 'entryGap': 8, 'lineHeight': 1.4}, 'heading': <String, Object?>{'style': 'normal', 'showRule': false}, 'layout': <String, Object?>{'columns': 1, 'sections': <String, Object?>{'main': <Object?>[], 'sidebar': <Object?>[]}}, 'sectionDisplay': <String, Object?>{'skill': <String, Object?>{'style': 'text'}, 'language': <String, Object?>{'style': 'text'}}, 'pageFormat': 'a4', 'dateFormat': 'MM/YYYY'}}}},
     roundTrip: (json) => {'data': Resume.fromJson((json as Map<String, Object?>)['data']).toJson()},
   ),
   (
@@ -1765,8 +1991,18 @@ final contractExamples =
     roundTrip: (json) => SessionDevice.fromJson(json).toJson(),
   ),
   (
+    name: 'schema ResumeProposalDecision',
+    json: <String, Object?>{'changes': <Object?>[<String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-0000000000e1', 'sequence': 3}]},
+    roundTrip: (json) => ResumeProposalDecision.fromJson(json).toJson(),
+  ),
+  (
+    name: 'schema ProjectProposalDecision',
+    json: <String, Object?>{'sequence': 1},
+    roundTrip: (json) => ProjectProposalDecision.fromJson(json).toJson(),
+  ),
+  (
     name: 'schema ResumeSummary',
-    json: <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'lng': 'en', 'revision': '42', 'live': true, 'slug': 'ada-lovelace', 'downloadEnabled': true, 'seoGeoEnabled': true, 'publicTitle': 'Danny from aboutme.vn', 'faviconEmoji': '🚀', 'signInToView': false, 'showcase': <String, Object?>{'state': 'listed', 'role': 'backend'}, 'schemaVersion': 6, 'createdAt': '2026-08-01T09:00:00Z', 'updatedAt': '2026-08-11T18:20:00Z'},
+    json: <String, Object?>{'id': '018f5b6a-9a3e-7c21-8b1e-000000000010', 'title': 'Backend engineer', 'lng': 'en', 'revision': '42', 'live': true, 'slug': 'ada-lovelace', 'downloadEnabled': true, 'seoGeoEnabled': true, 'publicTitle': 'Danny from aboutme.vn', 'faviconEmoji': '🚀', 'signInToView': false, 'reviewEnabled': true, 'showcase': <String, Object?>{'state': 'listed', 'role': 'backend'}, 'schemaVersion': 6, 'createdAt': '2026-08-01T09:00:00Z', 'updatedAt': '2026-08-11T18:20:00Z'},
     roundTrip: (json) => ResumeSummary.fromJson(json).toJson(),
   ),
   (

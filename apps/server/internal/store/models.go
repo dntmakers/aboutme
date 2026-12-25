@@ -319,6 +319,25 @@ type ProjectEvidence struct {
 	FlagReason     *string
 }
 
+type ProjectProposal struct {
+	ID           uuid.UUID
+	UserID       uuid.UUID
+	ProjectID    uuid.UUID
+	GrantID      *uuid.UUID
+	ClientName   string
+	Kind         string
+	State        string
+	Sequence     int64
+	BaseRevision int64
+	Result       json.RawMessage
+	ByteSize     int32
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	ExpiresAt    time.Time
+	ClosedAt     *time.Time
+	Claims       json.RawMessage
+}
+
 type ProjectSlugHold struct {
 	UserID     uuid.UUID
 	Slug       string
@@ -353,6 +372,7 @@ type Resume struct {
 	SessionActor       *string
 	SessionStartedAt   *time.Time
 	SessionLastWriteAt *time.Time
+	ReviewEnabled      bool
 }
 
 type ResumeCheckpoint struct {
@@ -376,6 +396,35 @@ type ResumePreviewCard struct {
 	Version    string
 	PNG        []byte
 	RenderedAt time.Time
+}
+
+type ResumeProposal struct {
+	ID           uuid.UUID
+	ResumeID     uuid.UUID
+	GrantID      *uuid.UUID
+	ClientName   string
+	State        string
+	NextSequence int64
+	ByteSize     int32
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	ExpiresAt    time.Time
+	ClosedAt     *time.Time
+	Claims       json.RawMessage
+}
+
+type ResumeProposalChange struct {
+	ID            uuid.UUID
+	ProposalID    uuid.UUID
+	Sequence      int64
+	State         string
+	PartKeys      []string
+	Parts         json.RawMessage
+	Projects      json.RawMessage
+	SchemaVersion int32
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+	DecidedAt     *time.Time
 }
 
 type ResumeShareSignalDay struct {

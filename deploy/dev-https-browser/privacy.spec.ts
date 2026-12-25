@@ -91,7 +91,7 @@ function assertPortableExport(value: unknown, resumeID: string): void {
     "resumes",
     "tracks",
   ]);
-  expect(data.exportVersion).toBe(5);
+  expect(data.exportVersion).toBe(6);
   expect(data.projects).toEqual([]);
   expect(data.tracks).toEqual([]);
   expect(Number.isNaN(Date.parse(data.exportedAt as string))).toBe(false);

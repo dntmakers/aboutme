@@ -144,6 +144,7 @@ function registerCapability(githubEvidence: boolean): void {
       totpEnrollment: false,
       signInToView: false,
       githubEvidence,
+      changeReview: false,
       tracks: true,
       nativeApp: null,
     },

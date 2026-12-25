@@ -35,6 +35,7 @@ const railActions: Readonly<Record<string, string>> = {
   templates: 'open-templates',
   photo: 'open-photo',
   history: 'open-history',
+  proposals: 'open-proposals',
 };
 
 function isWideLayout(): boolean {

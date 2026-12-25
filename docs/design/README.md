@@ -98,6 +98,10 @@ Current behavior lives in code, deployment configuration, and
 | Other   | [Skill evidence text](skill-evidence-text.md)                          | Alias file and the career and interview guide text in both languages                |
 | Other   | [Change review](change-review.md)                                      | Checkpoints, restore, the review setting, and assistant proposals the owner reviews |
 | Other   | [Resume history contract](resume-history-contract.md)                  | Checkpoint storage, session rule, routes, restore, export, retention and copy       |
+| Other   | [Proposal contract](proposal-contract.md)                              | Proposal storage, accept, reject, lifetime, export and limits                       |
+| Other   | [Proposal merge contract](proposal-merge-contract.md)                  | Part keys, difference, states, the view and how a tool call merges                  |
+| Other   | [Proposal tools contract](proposal-tools-contract.md)                  | MCP behavior and results under review, server seam, copy, files and tests           |
+| Other   | [Project proposal contract](project-proposal-contract.md)              | Review of assistant edits to library projects                                       |
 | Other   | [Assistant review](assistant-review.md)                                | Guide prompts, get_guide, and the job comparison tool for the owner's own AI        |
 | Other   | [Assistant guide text](assistant-review-text.md)                       | Vietnamese and English text of the shared rules, review, rubric, and comparison     |
 | Other   | [Proposal sources](proposal-sources.md)                                | Evidence rule: claim detection, named sources, storage, and review marks            |
@@ -126,6 +130,11 @@ Current behavior lives in code, deployment configuration, and
 | Other   | [UI: shell and editor](ui/shell-and-editor.md)                         | App shell, account pages, resume list, editor, and settings                         |
 | Other   | [UI: projects workspace](ui/projects.md)                               | Project list and project editor screens                                             |
 | Other   | [UI: resume history](ui/resume-history.md)                             | Editor History panel, version preview, restore and delete dialogs                   |
+| Other   | [UI: proposed changes](ui/proposed-changes.md)                         | Editor panel for assistant proposals: entry, cards, actions, states, layout         |
+| Other   | [UI: proposed change cards](ui/proposed-changes-cards.md)              | Current beside proposed for each kind of change, marks, and the source row          |
+| Other   | [UI: proposed changes copy](ui/proposed-changes-copy.md)               | Vietnamese and English text of the Proposed changes panel                           |
+| Other   | [UI: review on other screens](ui/proposed-changes-surfaces.md)         | Counts in the lists, the review setting, and the project editor review              |
+| Other   | [UI: review notices](ui/proposed-changes-notices.md)                   | Consent, MCP guide, privacy notice and Terms text while review is on                |
 | Other   | [UI: skills page](ui/skill-evidence.md)                                | Skills page layout, states, accessibility, copy, and MCP guide lines                |
 | Other   | [UI: project pages](ui/project-pages.md)                               | Public project list and project page layout and copy                                |
 | Other   | [UI: Knowledge pages](ui/knowledge.md)                                 | Knowledge index and article layout and copy                                         |

@@ -2,6 +2,7 @@
 // dart format off
 
 import 'json.dart';
+import 'shared.dart';
 
 class CreateProjectRequest implements ProjectContent {
   const CreateProjectRequest({this.dates, this.repositoryUrl, this.demoUrl, this.technologies, required this.defaultLanguage, required this.text, this.slug});
@@ -46,7 +47,7 @@ class CreateProjectRequest implements ProjectContent {
 }
 
 class Project implements ProjectRecord, ProjectContent {
-  const Project({this.dates, this.repositoryUrl, this.demoUrl, this.technologies, required this.defaultLanguage, required this.text, required this.id, required this.slug, required this.revision, required this.createdAt, required this.updatedAt, required this.linkedResumeIds, this.evidence});
+  const Project({this.dates, this.repositoryUrl, this.demoUrl, this.technologies, required this.defaultLanguage, required this.text, required this.id, required this.slug, required this.revision, required this.createdAt, required this.updatedAt, required this.linkedResumeIds, this.evidence, this.pendingProposalCount});
 
   factory Project.fromJson(Object? json) {
     final map = asObject(json, 'Project');
@@ -64,6 +65,7 @@ class Project implements ProjectRecord, ProjectContent {
       updatedAt: asString(map['updatedAt'], 'Project.updatedAt'),
       linkedResumeIds: asList(map['linkedResumeIds'], 'Project.linkedResumeIds', (item) => asString(item, 'Project.linkedResumeIds')),
       evidence: map.containsKey('evidence') ? asList(map['evidence'], 'Project.evidence', (item) => ProjectEvidence.fromJson(item)) : null,
+      pendingProposalCount: map.containsKey('pendingProposalCount') ? asInt(map['pendingProposalCount'], 'Project.pendingProposalCount') : null,
     );
   }
 
@@ -91,6 +93,7 @@ class Project implements ProjectRecord, ProjectContent {
   final String updatedAt;
   final List<String> linkedResumeIds;
   final List<ProjectEvidence>? evidence;
+  final int? pendingProposalCount;
 
   @override
   Map<String, Object?> toJson() => {
@@ -107,6 +110,7 @@ class Project implements ProjectRecord, ProjectContent {
     'updatedAt': updatedAt,
     'linkedResumeIds': linkedResumeIds,
     if (evidence case final present?) 'evidence': present.map((item) => item.toJson()).toList(),
+    'pendingProposalCount': ?pendingProposalCount,
   };
 }
 
@@ -127,38 +131,6 @@ class ProjectChangedResumesItem {
   Map<String, Object?> toJson() => {
     'id': id,
     'revision': revision,
-  };
-}
-
-class ProjectContent {
-  const ProjectContent({this.dates, this.repositoryUrl, this.demoUrl, this.technologies, required this.defaultLanguage, required this.text});
-
-  factory ProjectContent.fromJson(Object? json) {
-    final map = asObject(json, 'ProjectContent');
-    return ProjectContent(
-      dates: map.containsKey('dates') ? Present(map['dates'] == null ? null : PublicDateRange.fromJson(map['dates'])) : null,
-      repositoryUrl: map.containsKey('repositoryUrl') ? asString(map['repositoryUrl'], 'ProjectContent.repositoryUrl') : null,
-      demoUrl: map.containsKey('demoUrl') ? asString(map['demoUrl'], 'ProjectContent.demoUrl') : null,
-      technologies: map.containsKey('technologies') ? asList(map['technologies'], 'ProjectContent.technologies', (item) => asString(item, 'ProjectContent.technologies')) : null,
-      defaultLanguage: asString(map['defaultLanguage'], 'ProjectContent.defaultLanguage'),
-      text: asMap(map['text'], 'ProjectContent.text', (value) => ProjectText.fromJson(value)),
-    );
-  }
-
-  final Present<PublicDateRange?>? dates;
-  final String? repositoryUrl;
-  final String? demoUrl;
-  final List<String>? technologies;
-  final String defaultLanguage;
-  final Map<String, ProjectText> text;
-
-  Map<String, Object?> toJson() => {
-    if (dates case final present?) 'dates': present.value?.toJson(),
-    'repositoryUrl': ?repositoryUrl,
-    'demoUrl': ?demoUrl,
-    'technologies': ?technologies,
-    'defaultLanguage': defaultLanguage,
-    'text': text.map((key, value) => MapEntry(key, value.toJson())),
   };
 }
 
@@ -274,6 +246,132 @@ class ProjectListResponseData {
 
   Map<String, Object?> toJson() => {
     'projects': projects.map((item) => item.toJson()).toList(),
+  };
+}
+
+class ProjectProposal {
+  const ProjectProposal({required this.id, required this.assistant, required this.createdAt, required this.updatedAt, required this.expiresAt, required this.sequence, required this.kind, required this.status, required this.proposed, required this.claims});
+
+  factory ProjectProposal.fromJson(Object? json) {
+    final map = asObject(json, 'ProjectProposal');
+    return ProjectProposal(
+      id: asString(map['id'], 'ProjectProposal.id'),
+      assistant: ProposalAssistant.fromJson(map['assistant']),
+      createdAt: asString(map['createdAt'], 'ProjectProposal.createdAt'),
+      updatedAt: asString(map['updatedAt'], 'ProjectProposal.updatedAt'),
+      expiresAt: asString(map['expiresAt'], 'ProjectProposal.expiresAt'),
+      sequence: asInt(map['sequence'], 'ProjectProposal.sequence'),
+      kind: ProjectProposalKind.fromJson(map['kind']),
+      status: ProposalStatus.fromJson(map['status']),
+      proposed: map['proposed'] == null ? null : ReplaceProjectRequest.fromJson(map['proposed']),
+      claims: asList(map['claims'], 'ProjectProposal.claims', (item) => ProposalClaim.fromJson(item)),
+    );
+  }
+
+  final String id;
+  final ProposalAssistant assistant;
+  final String createdAt;
+  final String updatedAt;
+  final String expiresAt;
+  final int sequence;
+  final ProjectProposalKind kind;
+  final ProposalStatus status;
+  final ReplaceProjectRequest? proposed;
+  final List<ProposalClaim> claims;
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'assistant': assistant.toJson(),
+    'createdAt': createdAt,
+    'updatedAt': updatedAt,
+    'expiresAt': expiresAt,
+    'sequence': sequence,
+    'kind': kind.toJson(),
+    'status': status.toJson(),
+    'proposed': proposed?.toJson(),
+    'claims': claims.map((item) => item.toJson()).toList(),
+  };
+}
+
+class ProjectProposalAcceptResponseData {
+  const ProjectProposalAcceptResponseData({required this.project, required this.changedResumes});
+
+  factory ProjectProposalAcceptResponseData.fromJson(Object? json) {
+    final map = asObject(json, 'ProjectProposalAcceptResponseData');
+    return ProjectProposalAcceptResponseData(
+      project: map['project'] == null ? null : Project.fromJson(map['project']),
+      changedResumes: asList(map['changedResumes'], 'ProjectProposalAcceptResponseData.changedResumes', (item) => ProjectChangedResumesItem.fromJson(item)),
+    );
+  }
+
+  final Project? project;
+  final List<ProjectChangedResumesItem> changedResumes;
+
+  Map<String, Object?> toJson() => {
+    'project': project?.toJson(),
+    'changedResumes': changedResumes.map((item) => item.toJson()).toList(),
+  };
+}
+
+class ProjectProposalDecision {
+  const ProjectProposalDecision({required this.sequence});
+
+  factory ProjectProposalDecision.fromJson(Object? json) {
+    final map = asObject(json, 'ProjectProposalDecision');
+    return ProjectProposalDecision(
+      sequence: asInt(map['sequence'], 'ProjectProposalDecision.sequence'),
+    );
+  }
+
+  final int sequence;
+
+  Map<String, Object?> toJson() => {
+    'sequence': sequence,
+  };
+}
+
+enum ProjectProposalKind {
+  update('update'),
+  delete('delete'),
+  unknown(null);
+
+  const ProjectProposalKind(this._wire);
+
+  static ProjectProposalKind fromJson(Object? json) => switch (json) {
+    'update' => update,
+    'delete' => delete,
+    String() => unknown,
+    _ => throw const FormatException('ProjectProposalKind has an unexpected value'),
+  };
+
+  final String? _wire;
+
+  String toJson() => _wire ?? (throw StateError('ProjectProposalKind.unknown cannot be sent'));
+}
+
+class ProjectProposalListResponseData {
+  const ProjectProposalListResponseData({required this.revision, required this.current, required this.publishedResumeIds, required this.proposals});
+
+  factory ProjectProposalListResponseData.fromJson(Object? json) {
+    final map = asObject(json, 'ProjectProposalListResponseData');
+    return ProjectProposalListResponseData(
+      revision: asString(map['revision'], 'ProjectProposalListResponseData.revision'),
+      current: ReplaceProjectRequest.fromJson(map['current']),
+      publishedResumeIds: asList(map['publishedResumeIds'], 'ProjectProposalListResponseData.publishedResumeIds', (item) => asString(item, 'ProjectProposalListResponseData.publishedResumeIds')),
+      proposals: asList(map['proposals'], 'ProjectProposalListResponseData.proposals', (item) => ProjectProposal.fromJson(item)),
+    );
+  }
+
+  final String revision;
+  final ReplaceProjectRequest current;
+  final List<String> publishedResumeIds;
+  final List<ProjectProposal> proposals;
+
+  Map<String, Object?> toJson() => {
+    'revision': revision,
+    'current': current.toJson(),
+    'publishedResumeIds': publishedResumeIds,
+    'proposals': proposals.map((item) => item.toJson()).toList(),
   };
 }
 
@@ -408,78 +506,6 @@ class ProjectRevisionErrorErrorDetails {
   Map<String, Object?> toJson() => {
     'revision': revision,
     'project': project.toJson(),
-  };
-}
-
-class ProjectText {
-  const ProjectText({this.name, this.role, this.summary, this.outcome, this.description});
-
-  factory ProjectText.fromJson(Object? json) {
-    final map = asObject(json, 'ProjectText');
-    return ProjectText(
-      name: map.containsKey('name') ? asString(map['name'], 'ProjectText.name') : null,
-      role: map.containsKey('role') ? asString(map['role'], 'ProjectText.role') : null,
-      summary: map.containsKey('summary') ? asString(map['summary'], 'ProjectText.summary') : null,
-      outcome: map.containsKey('outcome') ? asString(map['outcome'], 'ProjectText.outcome') : null,
-      description: map.containsKey('description') ? asString(map['description'], 'ProjectText.description') : null,
-    );
-  }
-
-  final String? name;
-  final String? role;
-  final String? summary;
-  final String? outcome;
-  final String? description;
-
-  Map<String, Object?> toJson() => {
-    'name': ?name,
-    'role': ?role,
-    'summary': ?summary,
-    'outcome': ?outcome,
-    'description': ?description,
-  };
-}
-
-class PublicDateRange {
-  const PublicDateRange({required this.end, required this.present, required this.start});
-
-  factory PublicDateRange.fromJson(Object? json) {
-    final map = asObject(json, 'PublicDateRange');
-    return PublicDateRange(
-      end: map['end'] == null ? null : PublicYearMonth.fromJson(map['end']),
-      present: asBool(map['present'], 'PublicDateRange.present'),
-      start: PublicYearMonth.fromJson(map['start']),
-    );
-  }
-
-  final PublicYearMonth? end;
-  final bool present;
-  final PublicYearMonth start;
-
-  Map<String, Object?> toJson() => {
-    'end': end?.toJson(),
-    'present': present,
-    'start': start.toJson(),
-  };
-}
-
-class PublicYearMonth {
-  const PublicYearMonth({this.m, required this.y});
-
-  factory PublicYearMonth.fromJson(Object? json) {
-    final map = asObject(json, 'PublicYearMonth');
-    return PublicYearMonth(
-      m: map.containsKey('m') ? asInt(map['m'], 'PublicYearMonth.m') : null,
-      y: asInt(map['y'], 'PublicYearMonth.y'),
-    );
-  }
-
-  final int? m;
-  final int y;
-
-  Map<String, Object?> toJson() => {
-    'm': ?m,
-    'y': y,
   };
 }
 

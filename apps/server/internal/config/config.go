@@ -44,6 +44,7 @@ type Config struct {
 	TOTPActiveKey                string
 	TOTPPreviousKey              string
 	SignInToViewEnabled          bool
+	ChangeReviewEnabled          bool
 	ViewPassKey                  string
 	GitHubEvidence               GitHubEvidenceConfig
 	NativeApp                    NativeAppConfig

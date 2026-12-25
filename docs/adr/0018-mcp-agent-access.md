@@ -155,6 +155,14 @@ Former ADR 0026, unchanged in substance.
   refuses `upload_photo` and `delete_resume` there, and adds `list_proposals`,
   the `outcome` result field and two closed errors. The tool surface here
   changes when that ships.
+- 2026-12-25: Fixed the tool surface of ADR 0031 in the
+  [proposal tools contract](../design/proposal-tools-contract.md). While the
+  server's review flag is off, the registry and every result stay as they were.
+  With it on, the registry has 23 tools with `list_proposals`, write results
+  carry `outcome` and, when proposed, the assistant's `view`, reads carry
+  `review`, and the closed errors gain `owner_review_required` and
+  `proposal_limit`. An agent operation without a declared review policy is
+  refused on a resume under review.
 - 2026-12-25: Added guides, the comparison tool and named sources, decided in
   the [assistant review](../design/assistant-review.md) design under the owner's
   instruction to build the roadmap. The registry gains two tools when they ship.
@@ -170,3 +178,7 @@ Former ADR 0026, unchanged in substance.
 - 2026-12-25: [ADR 0034](0034-native-app-sessions.md) adds native app sessions.
   "A human decision in the web UI" here means the owner's own session, on the
   web or in the app. An assistant still cannot publish.
+- 2026-12-25: Corrected the tool count of the first entry of this date. The
+  registry has 30 tools with the review flag off, guides, the comparison tool,
+  skill evidence and tracks included, and 31 with it on: `list_proposals` is the
+  one more. Tracks never reach a public page, so no tracks tool is under review.

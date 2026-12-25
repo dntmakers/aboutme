@@ -3,8 +3,8 @@
 Status: designed 2026-12-25 and decided as written below. The view, its REST
 route, `get_skill_evidence`, both guides and the Skills page are implemented.
 Their tests are written; the database, browser and HTTPS proofs have no recorded
-run. The registry holds 30 tools until `list_proposals` ships. It designs
-roadmap version [v0.12](../plans/roadmap.md#v012-plan-the-next-step) on the
+run. It designs roadmap version
+[v0.12](../plans/roadmap.md#v012-plan-the-next-step) on the
 [project library](projects.md), [GitHub evidence](github-evidence.md) and the
 [guide registry](assistant-review.md#guide-registry).
 [ADR 0018](../adr/0018-mcp-agent-access.md) records the tool and its scopes.
@@ -193,7 +193,8 @@ The tool calls the same handler in process, as project tools do.
 A value that is not a UUID is refused before any read. A grant without
 `projects:read` gets `scope_denied`, not a view with every skill at `none`,
 which would be false. The [tool registry](assistant-review.md#tool-registry)
-holds 30 tools with it.
+holds 30 tools with it, and 31 with [change review](change-review.md) on. The
+view reads the stored resume, so an assistant's pending proposal is not in it.
 
 ## Private, unscored, never public
 
@@ -299,7 +300,7 @@ and one catalog.
 | The read writes no row and the feature adds no migration                                                         | `skillevidenceapi/service_test.go` `TestRead_WritesNothing`                                       |
 | Public page, JSON, Markdown, JSON-LD and project pages are byte equal with and without matching library data     | `publicapi/skill_evidence_absent_test.go` `TestPublicRepresentations_CarryNoSkillEvidence`        |
 | The tool needs both scopes, has one input property, refuses a non-UUID before any read, and equals the REST data | `mcpapi/skill_evidence_tool_test.go` `TestSkillEvidenceTool_ScopesInputAndResult`                 |
-| The registry has 30 tools; the new one is read only                                                              | `mcpapi` registry test of the [tool registry](assistant-review.md#tool-registry), extended        |
+| The registry has 30 tools, 31 with review on; the new one is read only                                           | `mcpapi` registry test of the [tool registry](assistant-review.md#tool-registry), extended        |
 | Each guide: prompt, `get_guide` and files are byte equal, at most 16 KiB, one argument, no em dash               | `assistantguide` registry walk, which covers every registered guide                               |
 | Every tool name in the two guides exists and is annotated read only                                              | `assistantguide/career_guides_test.go` `TestCareerGuides_NameOnlyReadTools`                       |
 | A guide read and each tool the guides name leave every table's row count unchanged                               | `mcpapi/career_session_test.go` `TestCareerGuideCalls_WriteNoRow`                                 |

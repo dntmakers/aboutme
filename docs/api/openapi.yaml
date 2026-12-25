@@ -196,6 +196,9 @@ paths:
         refetch. Last-Event-ID is not a replay cursor. A deleted event uses the
         last stored revision plus one, clamped at the int64 ceiling; the deleted
         flag always triggers a refetch even at an equal revision.
+        While change review is on, a proposals event contains version 1 and
+        exactly one of resume_id and project_id. It has no event id. The
+        client then refetches that resume's or library project's proposals.
         Sessions are rechecked before every
         revision and heartbeat; expiry, revocation, dependency failure, listener
         loss, or slow consumption closes the stream. A stream opened with a
@@ -216,6 +219,9 @@ paths:
                 event: revision
                 id: 22222222-2222-4222-8222-222222222222:2
                 data: {"version":1,"resume_id":"22222222-2222-4222-8222-222222222222","revision":"2","deleted":false}
+
+                event: proposals
+                data: {"version":1,"resume_id":"22222222-2222-4222-8222-222222222222"}
 
         "400":
           $ref: "#/components/responses/RealtimeInvalid"
@@ -1386,11 +1392,12 @@ paths:
       summary: Download the caller’s portable account data
       security:
         - sessionCookie: []
-      description: "Downloads one complete version-5 JSON bundle of the account
+      description: "Downloads one complete version-6 JSON bundle of the account
         profile, up to three current-version resume documents with checkpoint
         history from the last 30 days at accepted versions (unconvertible history
-        is skipped), the private project library, including hidden/private
-        content and incomplete drafts, and every private track entry. Strings are not HTML-escaped. Each
+        is skipped) and assistant changes waiting for review, the private
+        project library, including hidden/private content and incomplete
+        drafts, and every private track entry. Strings are not HTML-escaped. Each
         normalized photo is separate standard-base64 data with its crop;
         document.personalDetails.photo is removed. No backend object keys,
         provider subjects, password/session/CSRF/OAuth credentials or cleanup
@@ -1424,7 +1431,7 @@ paths:
                 $ref: "#/components/schemas/AccountExport"
               example:
                 data:
-                  exportVersion: 5
+                  exportVersion: 6
                   exportedAt: 2026-09-06T00:00:00Z
                   account:
                     id: 018f5b6a-9a3e-7c21-8b1e-000000000001
@@ -1495,10 +1502,10 @@ paths:
         `totpEnrollment` (`TOTP_ENROLLMENT_ENABLED`), `signInToView`
         (`SIGN_IN_TO_VIEW_ENABLED`), `githubEvidence`
         (`GITHUB_EVIDENCE_CLIENT_ID` and `GITHUB_EVIDENCE_CLIENT_SECRET`
-        both set), `tracks` (always true in a release that serves the
-        tracks routes; no setting turns it off), and `nativeApp`
-        (`NATIVE_APP_ENABLED`, with `NATIVE_APP_MIN_BUILD_IOS` and
-        `NATIVE_APP_MIN_BUILD_ANDROID`). The response
+        both set), `changeReview` (`CHANGE_REVIEW_ENABLED`), `tracks` (always
+        true in a release that serves the tracks routes; no setting turns it
+        off), and `nativeApp` (`NATIVE_APP_ENABLED`, with
+        `NATIVE_APP_MIN_BUILD_IOS` and `NATIVE_APP_MIN_BUILD_ANDROID`). The response
         is `Cache-Control: no-store` so a configuration change is visible on the
         next request. It reveals no other configuration.
       responses:
@@ -1523,6 +1530,7 @@ paths:
                   totpEnrollment: false
                   signInToView: false
                   githubEvidence: false
+                  changeReview: false
                   tracks: true
                   nativeApp:
                     minimumBuild: { ios: 1, android: 1 }
@@ -2606,12 +2614,14 @@ paths:
         - nativeBearer: []
       summary: List connected agent grants
       description: >-
-        Lists every live agent grant for the authenticated account. The
-        response contains display metadata and timestamps only; it never
-        contains token, authorization-code, or other credential material.
+        Lists at most ten live agent grants for the authenticated account and
+        at most ten revoked grants that still have pending proposals, live ones
+        first. The response contains display metadata and timestamps only; it
+        never contains token, authorization-code, or other credential material.
       responses:
         "200":
-          description: The caller's live connected-agent grants.
+          description: >-
+            The caller's live grants, then revoked grants with pending proposals.
           content:
             application/json:
               schema:
@@ -2626,6 +2636,7 @@ paths:
                       scopes: [resumes:read, resumes:write]
                       createdAt: "2026-09-01T09:00:00Z"
                       lastUsedAt: null
+                      connected: true
         "401":
           description: Missing or invalid session cookie.
           content:
@@ -2691,7 +2702,7 @@ paths:
       summary: List the caller's private project library
       description: >-
         Lists only the caller's projects in creation order. No project in
-        the list carries `evidence`. Reads share the resume read limiter.
+        the list carries `evidence`, and each carries `pendingProposalCount`. Reads share the resume read limiter.
         Query parameters and bodies are rejected. Every response uses
         Cache-Control no-store, no-transform.
       security:
@@ -3279,6 +3290,155 @@ paths:
           $ref: "#/components/responses/ProjectEvidenceUpstream"
         "503":
           $ref: "#/components/responses/ProjectPublicStateBusy"
+  /projects/{id}/proposals:
+    parameters:
+      - $ref: "#/components/parameters/ProjectID"
+    get:
+      operationId: listProjectProposals
+      tags: [projects]
+      security:
+        - sessionCookie: []
+        - nativeBearer: []
+      summary: List assistant edits to a project waiting for review
+      description: >-
+        Lists every pending, unexpired proposal of connected assistants for
+        this library project, oldest first, beside its current slug and
+        content. An `Authorization` header that carries an assistant token,
+        or any such header while the mobile app is off, answers
+        `404 project_not_found`. While `CHANGE_REVIEW_ENABLED` is off the answer is
+        `404 project_not_found`. See
+        `docs/design/project-proposal-contract.md`.
+      responses:
+        "200":
+          description: The pending proposals, or an empty list.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectProposalListResponse"
+        "400":
+          $ref: "#/components/responses/ProjectBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "404":
+          $ref: "#/components/responses/ProjectNotFound"
+        "405":
+          $ref: "#/components/responses/ProjectMethodNotAllowed"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+  /projects/{id}/proposals/{proposalId}/accept:
+    parameters:
+      - $ref: "#/components/parameters/ProjectID"
+      - $ref: "#/components/parameters/ProposalID"
+    post:
+      operationId: acceptProjectProposal
+      tags: [projects]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+        - nativeBearer: []
+      summary: Accept a proposed project edit or deletion
+      description: >-
+        Applies the proposal as `replaceProject` or `deleteProject` would,
+        with the same revision advances, slug hold and limits. `If-Match`
+        names the project revision. A slug change and a deletion require
+        recent primary proof and, for an enrolled account, recent
+        second-factor proof.
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectProposalDecision"
+      responses:
+        "200":
+          description: >-
+            The stored project, or null after a deletion, and each advanced
+            resume.
+          headers:
+            ETag:
+              description: The new project revision; absent after a deletion.
+              schema:
+                type: string
+                pattern: '^"r[0-9]+"$'
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectProposalAcceptResponse"
+        "400":
+          $ref: "#/components/responses/ProjectBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "403":
+          $ref: "#/components/responses/ProjectForbidden"
+        "404":
+          $ref: "#/components/responses/ProjectNotFound"
+        "405":
+          $ref: "#/components/responses/ProjectMethodNotAllowed"
+        "409":
+          $ref: "#/components/responses/ProjectProposalAcceptConflict"
+        "412":
+          $ref: "#/components/responses/ProjectRevisionMismatch"
+        "413":
+          $ref: "#/components/responses/ResumeBodyTooLarge"
+        "422":
+          $ref: "#/components/responses/ProjectDocumentInvalid"
+        "428":
+          $ref: "#/components/responses/ResumePreconditionRequired"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+        "503":
+          $ref: "#/components/responses/ProjectPublicStateBusy"
+  /projects/{id}/proposals/{proposalId}/reject:
+    parameters:
+      - $ref: "#/components/parameters/ProjectID"
+      - $ref: "#/components/parameters/ProposalID"
+    post:
+      operationId: rejectProjectProposal
+      tags: [projects]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+        - nativeBearer: []
+      summary: Reject or dismiss a proposed project edit or deletion
+      description: >-
+        Closes the proposal and deletes its text. The project and its revision
+        do not change, so `If-Match` is rejected.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectProposalDecision"
+      responses:
+        "204":
+          description: Closed. Zero bytes and no change to the project revision.
+        "400":
+          $ref: "#/components/responses/ProjectBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "403":
+          $ref: "#/components/responses/ResumeCsrfRejected"
+        "404":
+          $ref: "#/components/responses/ProjectNotFound"
+        "405":
+          $ref: "#/components/responses/ProjectMethodNotAllowed"
+        "409":
+          $ref: "#/components/responses/ProposalRejectConflict"
+        "413":
+          $ref: "#/components/responses/ResumeBodyTooLarge"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
   /skill-evidence:
     get:
       operationId: getSkillEvidence
@@ -3606,7 +3766,8 @@ paths:
       summary: List the caller's own resumes
       description: >-
         Returns the caller's own resumes as summaries: identity, title,
-        language, revision, publish state, and timestamps. The resume
+        language, revision, publish state, timestamps, and the number of
+        assistant changes waiting for review. The resume
         document is deliberately absent — a list view never pays for up to
         three 512 KB documents. Fetch one document with
         `GET /resumes/{id}`.
@@ -3633,7 +3794,7 @@ paths:
                       data:
                         type: array
                         items:
-                          $ref: "#/components/schemas/ResumeSummary"
+                          $ref: "#/components/schemas/ResumeListItem"
               example:
                 data:
                   - id: 018f5b6a-9a3e-7c21-8b1e-000000000010
@@ -3647,10 +3808,12 @@ paths:
                     publicTitle: Danny from aboutme.vn
                     faviconEmoji: "\U0001F680"
                     signInToView: false
+                    reviewEnabled: true
                     showcase: null
                     schemaVersion: 6
                     createdAt: 2026-08-01T09:00:00Z
                     updatedAt: 2026-08-11T18:20:00Z
+                    pendingChangeCount: 2
         "400":
           $ref: "#/components/responses/ResumeListBadRequest"
         "401":
@@ -3758,6 +3921,7 @@ paths:
                   publicTitle: null
                   faviconEmoji: null
                   signInToView: false
+                  reviewEnabled: true
                   showcase: null
                   schemaVersion: 6
                   createdAt: 2026-08-12T09:00:00Z
@@ -4128,6 +4292,189 @@ paths:
           $ref: "#/components/responses/ResumeInternalError"
         "503":
           $ref: "#/components/responses/PublicStateBusy"
+  /resumes/{id}/proposals:
+    get:
+      operationId: listResumeProposals
+      tags: [resumes]
+      security:
+        - sessionCookie: []
+        - nativeBearer: []
+      summary: List assistant changes waiting for review
+      description: >-
+        Lists every pending, unexpired proposal of connected assistants for
+        this resume, oldest first, without paging. Values are the stored
+        values at `revision` beside the proposed ones, at the current document
+        version. An `Authorization` header that carries an assistant token,
+        or any such header while the mobile app is off, answers
+        `404 resume_not_found`; an assistant reads its own proposals over
+        MCP. While `CHANGE_REVIEW_ENABLED` is off the answer is
+        `404 resume_not_found`. See `docs/design/proposal-contract.md`.
+      parameters:
+        - $ref: "#/components/parameters/ResumeID"
+      responses:
+        "200":
+          description: The pending proposals, or an empty list.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/ResumeProposalList"
+              example:
+                data:
+                  revision: "42"
+                  proposals:
+                    - id: 018f5b6a-9a3e-7c21-8b1e-0000000000d1
+                      assistant:
+                        name: Example assistant
+                        connected: true
+                      createdAt: 2026-12-25T09:00:00Z
+                      expiresAt: 2027-01-08T09:00:00Z
+                      changes:
+                        - id: 018f5b6a-9a3e-7c21-8b1e-0000000000e1
+                          sequence: 3
+                          status: pending
+                          createdAt: 2026-12-25T09:00:00Z
+                          updatedAt: 2026-12-25T09:05:00Z
+                          projects: []
+                          claims:
+                            - field: jobTitle
+                              line: Senior engineer
+                              reasons: [fact]
+                              numbers: []
+                              source:
+                                kind: owner_statement
+                          items:
+                            - key: entry:work:018f5b6a-9a3e-7c21-8b1e-0000000000a1:jobTitle
+                              kind: entryField
+                              status: pending
+                              target:
+                                section:
+                                  key: work
+                                  sectionType: work
+                                  displayName: Experience
+                                entry:
+                                  id: 018f5b6a-9a3e-7c21-8b1e-0000000000a1
+                                  label: Senior engineer
+                                field: jobTitle
+                              current: Engineer
+                              proposed: Senior engineer
+        "400":
+          $ref: "#/components/responses/CheckpointReadBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "404":
+          $ref: "#/components/responses/ResumeNotFound"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowedProposals"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+  /resumes/{id}/proposals/{proposalId}/accept:
+    post:
+      operationId: acceptResumeProposal
+      tags: [resumes]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+        - nativeBearer: []
+      summary: Accept proposed changes
+      description: >-
+        Writes the proposed values of the selected changes in one save, after
+        a checkpoint of the state it replaces. All of them are saved or none.
+        Each selected change must still be pending with the sequence number
+        the owner saw. On a published resume the result is public at once.
+        Accepting a photo deletion deletes the photo.
+      parameters:
+        - $ref: "#/components/parameters/ResumeID"
+        - $ref: "#/components/parameters/ProposalID"
+        - $ref: "#/components/parameters/IfMatch"
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/SchemaVersionHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResumeProposalDecision"
+      responses:
+        "200":
+          $ref: "#/components/responses/ResumeWritten"
+        "400":
+          $ref: "#/components/responses/ResumeWriteBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "403":
+          $ref: "#/components/responses/ResumeCsrfRejected"
+        "404":
+          $ref: "#/components/responses/ResumeProposalNotFound"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowedPostOnly"
+        "409":
+          $ref: "#/components/responses/ResumeProposalAcceptConflict"
+        "412":
+          $ref: "#/components/responses/ResumeRevisionMismatch"
+        "413":
+          $ref: "#/components/responses/ResumeBodyTooLarge"
+        "422":
+          $ref: "#/components/responses/ResumeDocumentInvalid"
+        "428":
+          $ref: "#/components/responses/ResumePreconditionRequired"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+        "503":
+          $ref: "#/components/responses/PublicStateBusy"
+  /resumes/{id}/proposals/{proposalId}/reject:
+    post:
+      operationId: rejectResumeProposal
+      tags: [resumes]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+        - nativeBearer: []
+      summary: Reject or dismiss proposed changes
+      description: >-
+        Closes the selected changes and deletes their text. A pending change
+        becomes rejected and a stale one dismissed. The resume and its
+        revision do not change, so `If-Match` is rejected. The
+        X-Resume-Schema-Version header is ignored.
+      parameters:
+        - $ref: "#/components/parameters/ResumeID"
+        - $ref: "#/components/parameters/ProposalID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResumeProposalDecision"
+      responses:
+        "204":
+          description: Closed. Zero bytes and no change to the resume revision.
+        "400":
+          $ref: "#/components/responses/CheckpointDeleteBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "403":
+          $ref: "#/components/responses/ResumeCsrfRejected"
+        "404":
+          $ref: "#/components/responses/ResumeProposalNotFound"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowedPostOnly"
+        "409":
+          $ref: "#/components/responses/ProposalRejectConflict"
+        "413":
+          $ref: "#/components/responses/ResumeBodyTooLarge"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
   /resumes/{id}/publish:
     post:
       operationId: publishResume
@@ -7269,6 +7616,7 @@ components:
               publicTitle: Danny from aboutme.vn
               faviconEmoji: "\U0001F680"
               signInToView: false
+              reviewEnabled: true
               showcase: null
               schemaVersion: 6
               createdAt: 2026-08-01T09:00:00Z
@@ -7304,6 +7652,7 @@ components:
               publicTitle: Danny from aboutme.vn
               faviconEmoji: "\U0001F680"
               signInToView: false
+              reviewEnabled: true
               showcase: null
               schemaVersion: 6
               createdAt: 2026-08-01T09:00:00Z
@@ -7357,6 +7706,80 @@ components:
             error:
               code: method_not_allowed
               message: method not allowed
+    MethodNotAllowedProposals:
+      description: "`method_not_allowed` on the proposal list of a resume."
+      headers:
+        Allow:
+          description: Methods this path serves.
+          schema:
+            type: string
+            const: GET
+          example: GET
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: method_not_allowed
+              message: method not allowed
+    ResumeProposalNotFound:
+      description: >-
+        `resume_not_found` for a missing or foreign resume, for a proposal
+        that is not on this resume, and on every proposal route while change
+        review is off.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: resume_not_found
+              message: resume not found
+    ResumeProposalAcceptConflict:
+      description: >-
+        `proposal_changed` when a selected change has another sequence number,
+        was already decided, or its proposal expired or was withdrawn;
+        `proposal_stale` when the resume, a linked project or the document
+        version moved under a selected change, which can then only be
+        dismissed; `project_already_linked` when two entries would name the
+        same project; or `idempotency_key_reuse`. Nothing is saved.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: proposal_stale
+              message: the resume changed after this proposal
+    ProposalRejectConflict:
+      description: >-
+        `proposal_changed` when a selected change has another sequence number,
+        was already decided, or its proposal expired or was withdrawn; or
+        `idempotency_key_reuse`. Nothing is closed.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: proposal_changed
+              message: the proposal changed since you last loaded it
+    ProjectProposalAcceptConflict:
+      description: >-
+        `proposal_changed` when the proposal has another sequence number, was
+        already decided, expired or was withdrawn; `proposal_stale` when the
+        project moved after the proposal, which can then only be dismissed;
+        `project_slug_taken`, `project_slug_held`, or `idempotency_key_reuse`.
+        Nothing is saved.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: proposal_changed
+              message: the proposal changed since you last loaded it
     ResumeReadBadRequest:
       description: >-
         `invalid_client_ip`, `request_invalid` for a malformed path
@@ -9350,7 +9773,14 @@ components:
       type: object
       additionalProperties: false
       required:
-        [id, clientName, clientKind, clientHost, scopes, createdAt, lastUsedAt]
+        - id
+        - clientName
+        - clientKind
+        - clientHost
+        - scopes
+        - createdAt
+        - lastUsedAt
+        - connected
       properties:
         id:
           type: string
@@ -9377,6 +9807,11 @@ components:
         lastUsedAt:
           type: [string, "null"]
           format: date-time
+        connected:
+          type: boolean
+          description: >-
+            False for a revoked grant that still has pending proposals; the
+            owner can revoke it to withdraw them.
     OAuthAgentGrantsResponse:
       type: object
       additionalProperties: false
@@ -9389,7 +9824,7 @@ components:
           properties:
             grants:
               type: array
-              maxItems: 10
+              maxItems: 20
               items:
                 $ref: "#/components/schemas/OAuthAgentGrant"
     ViewStartRequest:
@@ -9911,6 +10346,7 @@ components:
           totpEnrollment,
           signInToView,
           githubEvidence,
+          changeReview,
           tracks,
           nativeApp,
         ]
@@ -9968,6 +10404,13 @@ components:
             The `/github-evidence` routes are registered: both
             `GITHUB_EVIDENCE_CLIENT_ID` and `GITHUB_EVIDENCE_CLIENT_SECRET`
             are set. Independent of `providers` and `PROVIDER_LOGIN_ENABLED`.
+        changeReview:
+          type: boolean
+          description: >-
+            Assistant writes to a published resume wait for the owner when its
+            `reviewEnabled` is on (`CHANGE_REVIEW_ENABLED`). While false the
+            web shows no review setting, proposals or review copy. See
+            `docs/design/proposal-contract.md`.
         tracks:
           type: boolean
           description: The server serves the private tracks routes.
@@ -10208,6 +10651,15 @@ components:
             or empty to clear it. Omitted keeps the stored value. Any other
             value is `invalid_format`, and a role is allowed only while the
             switch is on (`invalid_format`).
+        reviewEnabled:
+          type: boolean
+          description: >-
+            Hold assistant changes for review while this resume is live.
+            Omitted keeps the stored value, which starts as true. Any value is
+            a `disabled` publish issue while `CHANGE_REVIEW_ENABLED` is false.
+            Turning it off leaves pending proposals for the owner to decide.
+            Only the web app sets it: no MCP tool reads or changes it. See
+            `docs/design/proposal-contract.md`.
     PublishValidationIssue:
       type: object
       description: One deterministic semantic publish-policy issue.
@@ -11125,6 +11577,13 @@ components:
                 GitHub evidence is on; absent while it is off and always
                 absent from the list. A request never carries it.
               $ref: "#/components/schemas/ProjectEvidenceList"
+            pendingProposalCount:
+              type: integer
+              minimum: 0
+              description: >-
+                Assistant proposals for this project that the owner has not
+                decided. Present only in the project list; zero while change
+                review is off.
       unevaluatedProperties: false
     ProjectResponse:
       type: object
@@ -11864,6 +12323,664 @@ components:
         customization:
           type: object
           additionalProperties: true
+    ProposalAssistant:
+      type: object
+      additionalProperties: false
+      required: [name, connected]
+      properties:
+        name:
+          type: string
+          maxLength: 64
+          description: The client's display name, copied when it first proposed.
+        connected:
+          type: boolean
+          description: >-
+            Whether the grant it proposed with is still live. False after the
+            client revoked its own token; the proposal stays for the owner.
+    ResumeProposalList:
+      type: object
+      additionalProperties: false
+      required: [revision, proposals]
+      properties:
+        revision:
+          description: >-
+            The resume revision that `current` and every status were computed
+            against; use it for `If-Match`.
+          $ref: "#/components/schemas/Revision"
+        proposals:
+          type: array
+          items:
+            $ref: "#/components/schemas/ResumeProposal"
+    ResumeProposal:
+      type: object
+      additionalProperties: false
+      required: [id, assistant, createdAt, expiresAt, changes]
+      description: One assistant's pending changes to one resume.
+      properties:
+        id:
+          type: string
+          format: uuid
+        assistant:
+          $ref: "#/components/schemas/ProposalAssistant"
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+          description: Fourteen days after `createdAt`; later changes do not move it.
+        changes:
+          type: array
+          minItems: 1
+          maxItems: 200
+          description: >-
+            In the order they were first proposed. A later update of a change
+            does not move it.
+          items:
+            $ref: "#/components/schemas/ResumeProposalChange"
+    ProposalStatus:
+      type: string
+      enum: [pending, stale]
+      description: >-
+        `stale` when the stored value, a linked project or the document version
+        moved after the proposal. A stale change can only be dismissed.
+    ProposalSequence:
+      type: integer
+      format: int64
+      minimum: 1
+      description: >-
+        Grows each time the assistant changes the item. A decision names the
+        number the owner saw.
+    ProposalSource:
+      type: object
+      additionalProperties: false
+      required: [kind]
+      description: >-
+        What the assistant said a new line, number or fact came from. It is the
+        assistant's claim, not a verified fact.
+      properties:
+        kind:
+          type: string
+          enum:
+            [owner_statement, owner_document, resume, library_project]
+        note:
+          type: string
+          maxLength: 80
+          description: A short name; absent for `owner_statement`.
+    ProposalClaim:
+      type: object
+      additionalProperties: false
+      required: [field, line, reasons, numbers, source]
+      description: >-
+        A proposed line, number or fact that the resume or project did not hold.
+      properties:
+        field:
+          type: string
+          description: >-
+            The field that holds the line. `entry` names the facts of an added
+            entry, and a project text field reads `text.<language>.<field>`.
+        line:
+          type: string
+          maxLength: 200
+          description: The line as shown; a longer one is cut and ends in `…`.
+        reasons:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: string
+            enum: [achievement, number, fact]
+        numbers:
+          type: array
+          description: The numbers in the line that no known text holds.
+          items:
+            type: string
+        source:
+          description: Null when the assistant named none.
+          anyOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ProposalSource"
+    AccountExportProposalClaim:
+      type: object
+      additionalProperties: false
+      required: [part, field, line, reasons, numbers, source]
+      properties:
+        part:
+          type: string
+          description: The part key, or `project` in a project proposal.
+        field:
+          type: string
+        line:
+          type: string
+          maxLength: 200
+        reasons:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: string
+            enum: [achievement, number, fact]
+        numbers:
+          type: array
+          items:
+            type: string
+        source:
+          anyOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ProposalSource"
+    ResumeProposalChange:
+      type: object
+      additionalProperties: false
+      required:
+        [id, sequence, status, createdAt, updatedAt, items, projects, claims]
+      description: >-
+        Parts the assistant changed together. The owner decides them as one.
+      properties:
+        id:
+          type: string
+          format: uuid
+        sequence:
+          $ref: "#/components/schemas/ProposalSequence"
+        status:
+          $ref: "#/components/schemas/ProposalStatus"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+          description: When the assistant last changed it.
+        items:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/ResumeProposalItem"
+        projects:
+          type: array
+          description: >-
+            Each library project the change links or refreshes, as it was when
+            the assistant proposed it. Accepting shows this content on the
+            resume's project page.
+          items:
+            $ref: "#/components/schemas/ProposalProject"
+        claims:
+          type: array
+          description: In part order, then line order.
+          items:
+            $ref: "#/components/schemas/ProposalClaim"
+    ProposalProject:
+      allOf:
+        - $ref: "#/components/schemas/ProjectContent"
+        - type: object
+          required: [id, entryId, slug, revision, updatedAt, status]
+          properties:
+            id:
+              type: string
+              format: uuid
+            entryId:
+              type: string
+              format: uuid
+              description: The entry that names this project after the change.
+            slug:
+              $ref: "#/components/schemas/ProjectSlug"
+            revision:
+              $ref: "#/components/schemas/Revision"
+            updatedAt:
+              type: string
+              format: date-time
+              description: When the library saved this revision.
+            status:
+              type: string
+              enum: [current, changed, missing]
+              description: >-
+                Whether the library still holds this revision. Anything but
+                `current` makes the change stale.
+      unevaluatedProperties: false
+    ProposalSectionRef:
+      type: object
+      additionalProperties: false
+      required: [key, sectionType, displayName]
+      properties:
+        key:
+          type: string
+          maxLength: 36
+        sectionType:
+          type: string
+          enum:
+            - profile
+            - work
+            - education
+            - skill
+            - language
+            - certificate
+            - project
+            - custom
+        displayName:
+          type: string
+          maxLength: 80
+          description: Empty when the section uses its default name.
+    ProposalEntryRef:
+      type: object
+      additionalProperties: false
+      required: [id, label]
+      properties:
+        id:
+          type: string
+          format: uuid
+        label:
+          type: string
+          description: >-
+            Plain text that names the entry, such as its job title; empty when
+            it has none.
+    ProposalTarget:
+      type: object
+      additionalProperties: false
+      required: [section, entry, field]
+      description: Where the item is, in terms the owner can find in the editor.
+      properties:
+        section:
+          anyOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ProposalSectionRef"
+        entry:
+          anyOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ProposalEntryRef"
+        field:
+          type: [string, "null"]
+          description: >-
+            The entry field name for `entryField`, the dotted path for
+            `customization`, else null.
+    ProposalStructure:
+      type: object
+      additionalProperties: false
+      required: [main, sidebar]
+      properties:
+        main:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProposalSectionRef"
+        sidebar:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProposalSectionRef"
+    ResumeProposalItem:
+      description: >-
+        One part of a change. `current` is the stored value now and `proposed`
+        the value accepting writes; null means the resume has no such value.
+        Rich text is stored HTML and must pass the editor's sanitizer before
+        it is shown.
+      allOf:
+        - type: object
+          required: [key, kind, status, target, current, proposed]
+          properties:
+            key:
+              type: string
+              description: >-
+                The closed part key, unique in the change. See
+                `docs/design/proposal-contract.md`.
+            status:
+              type: string
+              enum: [pending, applied, stale]
+              description: >-
+                `applied` when the stored value already equals the proposed
+                one; `stale` when it equals neither side of the proposal.
+            target:
+              $ref: "#/components/schemas/ProposalTarget"
+        - oneOf:
+            - type: object
+              required: [kind, current, proposed]
+              properties:
+                kind:
+                  enum:
+                    - title
+                    - language
+                    - fullName
+                    - headline
+                    - sectionName
+                    - sectionIcon
+                current:
+                  type: [string, "null"]
+                proposed:
+                  type: [string, "null"]
+            - type: object
+              description: The whole ordered contact list.
+              required: [kind, current, proposed]
+              properties:
+                kind:
+                  const: details
+                current:
+                  type: [array, "null"]
+                  items:
+                    type: object
+                proposed:
+                  type: [array, "null"]
+                  items:
+                    type: object
+            - type: object
+              description: >-
+                Whether the resume has a photo. `proposed` is false, because an
+                assistant can propose only a deletion.
+              required: [kind, current, proposed]
+              properties:
+                kind:
+                  const: photo
+                current:
+                  type: boolean
+                proposed:
+                  type: boolean
+            - type: object
+              required: [kind, current, proposed]
+              properties:
+                kind:
+                  const: photoCrop
+                current:
+                  anyOf:
+                    - type: "null"
+                    - $ref: "#/components/schemas/PublicPhotoCrop"
+                proposed:
+                  anyOf:
+                    - type: "null"
+                    - $ref: "#/components/schemas/PublicPhotoCrop"
+            - type: object
+              description: The columns and their section order.
+              required: [kind, current, proposed]
+              properties:
+                kind:
+                  const: structure
+                current:
+                  $ref: "#/components/schemas/ProposalStructure"
+                proposed:
+                  $ref: "#/components/schemas/ProposalStructure"
+            - type: object
+              description: The entry order of one section.
+              required: [kind, current, proposed]
+              properties:
+                kind:
+                  const: entryOrder
+                current:
+                  type: [array, "null"]
+                  items:
+                    $ref: "#/components/schemas/ProposalEntryRef"
+                proposed:
+                  type: [array, "null"]
+                  items:
+                    $ref: "#/components/schemas/ProposalEntryRef"
+            - type: object
+              description: >-
+                A whole section or entry, governed by
+                `packages/schema/resume.schema.json`. A null `current` is an
+                insertion and a null `proposed` a deletion.
+              required: [kind, current, proposed]
+              properties:
+                kind:
+                  enum: [section, entry]
+                current:
+                  type: [object, "null"]
+                proposed:
+                  type: [object, "null"]
+            - type: object
+              description: >-
+                One entry field or customization value, governed by
+                `packages/schema/resume.schema.json`.
+              required: [kind, current, proposed]
+              properties:
+                kind:
+                  enum: [entryField, customization]
+                current: {}
+                proposed: {}
+      unevaluatedProperties: false
+    ResumeProposalDecision:
+      type: object
+      additionalProperties: false
+      required: [changes]
+      properties:
+        changes:
+          type: array
+          minItems: 1
+          maxItems: 200
+          description: Changes of this proposal, each named once.
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, sequence]
+            properties:
+              id:
+                type: string
+                format: uuid
+              sequence:
+                $ref: "#/components/schemas/ProposalSequence"
+      example:
+        changes:
+          - id: 018f5b6a-9a3e-7c21-8b1e-0000000000e1
+            sequence: 3
+    ProjectProposal:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - assistant
+        - createdAt
+        - updatedAt
+        - expiresAt
+        - sequence
+        - kind
+        - status
+        - proposed
+        - claims
+      properties:
+        id:
+          type: string
+          format: uuid
+        assistant:
+          $ref: "#/components/schemas/ProposalAssistant"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        sequence:
+          $ref: "#/components/schemas/ProposalSequence"
+        kind:
+          type: string
+          enum: [update, delete]
+        status:
+          $ref: "#/components/schemas/ProposalStatus"
+        proposed:
+          description: The whole proposed project; null for a deletion.
+          anyOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ReplaceProjectRequest"
+        claims:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProposalClaim"
+    ProjectProposalListResponse:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [revision, current, publishedResumeIds, proposals]
+          properties:
+            revision:
+              $ref: "#/components/schemas/Revision"
+            current:
+              $ref: "#/components/schemas/ReplaceProjectRequest"
+            publishedResumeIds:
+              type: array
+              description: >-
+                The caller's live resumes that link the project. Accepting
+                changes them at once.
+              maxItems: 3
+              items:
+                type: string
+                format: uuid
+            proposals:
+              type: array
+              items:
+                $ref: "#/components/schemas/ProjectProposal"
+    ProjectProposalDecision:
+      type: object
+      additionalProperties: false
+      required: [sequence]
+      properties:
+        sequence:
+          $ref: "#/components/schemas/ProposalSequence"
+      example:
+        sequence: 1
+    ProjectProposalAcceptResponse:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [project, changedResumes]
+          properties:
+            project:
+              description: The stored project; null after a deletion.
+              anyOf:
+                - type: "null"
+                - $ref: "#/components/schemas/Project"
+            changedResumes:
+              $ref: "#/components/schemas/ProjectChangedResumes"
+    AccountExportProposal:
+      type: object
+      additionalProperties: false
+      required: [id, assistantName, createdAt, expiresAt, changes]
+      properties:
+        id:
+          type: string
+          format: uuid
+        assistantName:
+          type: string
+          maxLength: 64
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        changes:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              [id, sequence, schemaVersion, updatedAt, parts, projects, claims]
+            properties:
+              id:
+                type: string
+                format: uuid
+              sequence:
+                $ref: "#/components/schemas/ProposalSequence"
+              schemaVersion:
+                type: integer
+                minimum: 1
+                description: The document version the values were proposed at.
+              updatedAt:
+                type: string
+                format: date-time
+              parts:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [key]
+                  description: >-
+                    The value before and the proposed value. A missing member
+                    means no value. A photo exports as `true`, never as an
+                    object key or digest.
+                  properties:
+                    key:
+                      type: string
+                    base: {}
+                    result: {}
+              projects:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [id, revision, slug, updatedAt, document]
+                  properties:
+                    id:
+                      type: string
+                      format: uuid
+                    revision:
+                      $ref: "#/components/schemas/Revision"
+                    slug:
+                      $ref: "#/components/schemas/ProjectSlug"
+                    updatedAt:
+                      type: string
+                      format: date-time
+                    document:
+                      $ref: "#/components/schemas/ProjectContent"
+              claims:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AccountExportProposalClaim"
+    AccountExportProjectProposal:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - assistantName
+        - createdAt
+        - updatedAt
+        - expiresAt
+        - kind
+        - sequence
+        - baseRevision
+        - result
+        - claims
+      properties:
+        id:
+          type: string
+          format: uuid
+        assistantName:
+          type: string
+          maxLength: 64
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        kind:
+          type: string
+          enum: [update, delete]
+        sequence:
+          $ref: "#/components/schemas/ProposalSequence"
+        baseRevision:
+          $ref: "#/components/schemas/Revision"
+        result:
+          description: The proposed project; null for a deletion.
+          anyOf:
+            - type: "null"
+            - type: object
+              additionalProperties: false
+              required: [slug, document]
+              properties:
+                slug:
+                  $ref: "#/components/schemas/ProjectSlug"
+                document:
+                  $ref: "#/components/schemas/ProjectContent"
+        claims:
+          type: array
+          items:
+            $ref: "#/components/schemas/AccountExportProposalClaim"
     AccountExport:
       type: object
       additionalProperties: false
@@ -11883,7 +13000,7 @@ components:
           properties:
             exportVersion:
               type: integer
-              const: 5
+              const: 6
             exportedAt:
               type: string
               format: date-time
@@ -11917,8 +13034,15 @@ components:
       allOf:
         - $ref: "#/components/schemas/ProjectRecord"
         - type: object
-          required: [evidence]
+          required: [evidence, proposals]
           properties:
+            proposals:
+              type: array
+              description: >-
+                Pending, unexpired assistant proposals for this project, oldest
+                first.
+              items:
+                $ref: "#/components/schemas/AccountExportProjectProposal"
             evidence:
               description: >-
                 The project's stored evidence, present whether or not GitHub
@@ -11970,6 +13094,7 @@ components:
             - document
             - photo
             - checkpoints
+            - proposals
           properties:
             showcase:
               anyOf:
@@ -11984,6 +13109,13 @@ components:
               maxItems: 50
               items:
                 $ref: "#/components/schemas/ResumeCheckpoint"
+            proposals:
+              type: array
+              description: >-
+                Pending, unexpired assistant proposals, oldest first, present
+                whether or not change review is on.
+              items:
+                $ref: "#/components/schemas/AccountExportProposal"
       unevaluatedProperties: false
     AccountExportDocument:
       description:
@@ -12040,6 +13172,7 @@ components:
         - publicTitle
         - faviconEmoji
         - signInToView
+        - reviewEnabled
         - showcase
         - schemaVersion
         - createdAt
@@ -12092,6 +13225,12 @@ components:
             resume shows. Never part of the document and never changes the
             rendered resume. See
             `docs/design/viewer-analytics/sign-in-to-view.md`.
+        reviewEnabled:
+          type: boolean
+          description: >-
+            Whether assistant changes wait for the owner while this resume is
+            live and `CHANGE_REVIEW_ENABLED` is on. Owner-only: never part of
+            the document, the public resume JSON, or any MCP tool.
         showcase:
           description: >-
             The community showcase state of this resume: `null` while the
@@ -12124,12 +13263,27 @@ components:
         publicTitle: Danny from aboutme.vn
         faviconEmoji: "\U0001F680"
         signInToView: false
+        reviewEnabled: true
         showcase:
           state: listed
           role: backend
         schemaVersion: 6
         createdAt: 2026-08-01T09:00:00Z
         updatedAt: 2026-08-11T18:20:00Z
+    ResumeListItem:
+      description: A resume summary as the owner's list shows it.
+      allOf:
+        - $ref: "#/components/schemas/ResumeSummary"
+        - type: object
+          required: [pendingChangeCount]
+          properties:
+            pendingChangeCount:
+              type: integer
+              minimum: 0
+              description: >-
+                Changes that connected assistants proposed and the owner has
+                not decided, stale ones included. Zero while change review is
+                off.
     ShowcaseRole:
       type: string
       description: >-
@@ -13632,6 +14786,17 @@ components:
         type: string
         format: uuid
       example: 018f5b6a-9a3e-7c21-8b1e-000000000010
+    ProposalID:
+      name: proposalId
+      in: path
+      required: true
+      description: >-
+        A proposal's id. One that belongs to another resume, project or
+        account answers exactly like a missing one.
+      schema:
+        type: string
+        format: uuid
+      example: 018f5b6a-9a3e-7c21-8b1e-0000000000d1
     ResumeID:
       name: id
       in: path
@@ -13780,7 +14945,8 @@ components:
         response sets no cookie. On every other operation the header is
         ignored. A failure answers `401 session_required` with
         `WWW-Authenticate: Bearer`. It is not an assistant token and `/mcp`
-        refuses it.
+        refuses it. The six proposal operations answer 404, not 401, to a
+        header that carries an assistant token.
     pendingCookie:
       type: apiKey
       in: cookie

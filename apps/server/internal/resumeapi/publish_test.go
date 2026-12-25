@@ -2,6 +2,7 @@ package resumeapi
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -38,6 +39,9 @@ func TestPublishDecode(t *testing.T) {
 		{name: "body overflow is too large", body: strings.Repeat(" ", maxJSONBodyBytes+1), tooLarge: true},
 		{name: "signInToView true is present", body: `{"live":true,"downloadEnabled":true,"seoGeoEnabled":false,"signInToView":true}`, want: publishInput{Live: true, DownloadEnabled: true, SignInToView: optionalBool{Present: true, Value: true}}},
 		{name: "signInToView false is present", body: `{"live":true,"downloadEnabled":true,"seoGeoEnabled":false,"signInToView":false}`, want: publishInput{Live: true, DownloadEnabled: true, SignInToView: optionalBool{Present: true, Value: false}}},
+		{name: "reviewEnabled false is present", body: `{"live":true,"downloadEnabled":true,"seoGeoEnabled":false,"reviewEnabled":false}`, want: publishInput{Live: true, DownloadEnabled: true, ReviewEnabled: optionalBool{Present: true}}},
+		{name: "null reviewEnabled is malformed", body: `{"live":true,"downloadEnabled":true,"seoGeoEnabled":false,"reviewEnabled":null}`, shape: "reviewEnabled"},
+		{name: "wrong reviewEnabled type is malformed", body: `{"live":true,"downloadEnabled":true,"seoGeoEnabled":false,"reviewEnabled":1}`, shape: "reviewEnabled"},
 		{name: "null signInToView is malformed", body: `{"live":true,"downloadEnabled":true,"seoGeoEnabled":false,"signInToView":null}`, shape: "signInToView"},
 		{name: "wrong signInToView type is malformed", body: `{"live":true,"downloadEnabled":true,"seoGeoEnabled":false,"signInToView":"true"}`, shape: "signInToView"},
 	} {
@@ -134,6 +138,34 @@ func TestMergeSignInToView(t *testing.T) {
 	off := currentPublish{SignInToView: false}
 	if merged := mergeSignInToView(off, publishInput{SignInToView: optionalBool{Present: true, Value: true}}); !merged.SignInToView {
 		t.Fatal("present signInToView=true must turn the switch on")
+	}
+}
+
+func TestPreparePublishReviewSetting(t *testing.T) {
+	t.Parallel()
+	slug := "review-setting"
+	document := publishCompleteDocument(t)
+	for _, tc := range []struct {
+		name         string
+		flag, stored bool
+		input        optionalBool
+		want, issue  bool
+	}{
+		{name: "omitted keeps on", flag: true, stored: true, want: true},
+		{name: "omitted keeps off", flag: true},
+		{name: "turned on", flag: true, input: optionalBool{Present: true, Value: true}, want: true},
+		{name: "turned off", flag: true, stored: true, input: optionalBool{Present: true}},
+		{name: "omitted while the flag is off", stored: true, want: true},
+		{name: "sent while the flag is off", stored: true, input: optionalBool{Present: true, Value: true}, want: true, issue: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := &Service{changeReviewEnabled: tc.flag}
+			got := s.preparePublish(document, currentPublish{Slug: &slug, ReviewEnabled: tc.stored}, publishInput{Live: true, ReviewEnabled: tc.input})
+			issue := slices.ContainsFunc(got.Issues, func(i publishIssue) bool { return i.Path == "reviewEnabled" && i.Code == "disabled" })
+			if got.Effective.ReviewEnabled != tc.want || issue != tc.issue {
+				t.Fatalf("effective = %t, issues = %#v", got.Effective.ReviewEnabled, got.Issues)
+			}
+		})
 	}
 }
 

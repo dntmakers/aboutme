@@ -25,6 +25,7 @@ not run. A runbook can support setup while leaving key rotation open.
 | [Mobile app sign-in](mobile-app-sign-in.md)           | Supported                           | Turn sign-in for the iOS and Android app on or off, and check it           |
 | [Authenticator-app keys](totp-keys.md)                | Supported setup; open host rotation | Bootstrap and enrollment; rotation safeguards pending a reviewed procedure |
 | [Sign in to view](sign-in-to-view.md)                 | Supported setup; open host rotation | Bootstrap and enablement; key rotation pending a reviewed procedure        |
+| [Review of assistant changes](change-review.md)       | Open host procedure                 | Flag-off deploy, floor activation, enablement, and rollback                |
 
 The production runbook covers shipped scripts and current operator steps. Open
 host procedures state required safeguards without authorizing an operation.

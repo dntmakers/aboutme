@@ -159,6 +159,17 @@ test('a response enum becomes unknown and a request enum has no unknown', () => 
   assert.doesNotMatch(out.slice(out.indexOf('enum WriteMode')), /unknown/);
 });
 
+test('oneOf composed into an object becomes its fields, untyped where branches differ', () => {
+  const branch = (kind, value) => ({ type: 'object', required: ['kind', 'value'], properties: { kind, value } });
+  const base = { type: 'object', required: ['key', 'kind', 'value'], properties: { key: { type: 'string' } } };
+  const part = (...branches) => thing({}, [], { schema: { allOf: [base, { oneOf: branches }] } });
+  const out = part(branch({ enum: ['title', 'language'] }, { type: ['string', 'null'] }), branch({ const: 'photo' }, { type: 'boolean' }));
+  assert.match(out, /final Object\? value;/);
+  assert.match(out, /enum \w*Kind \{[^}]*title[^}]*language[^}]*photo/s);
+  assert.match(part(branch({ const: 'a' }, { type: 'string' }), branch({ const: 'b' }, { type: 'string' })), /final String value;/);
+  refuses(() => part({ type: 'string' }), /not a plain object/);
+});
+
 test('oneOf with a constant tag becomes a sealed class', () => {
   const variant = (kind, properties = {}) => ({
     type: 'object',
@@ -264,7 +275,7 @@ test('every nativeBearer operation is generated and the list adds only unauthent
   refuses(() => run(contract({}, { security: [{ sessionCookie: [], nativeBearer: [] }] })), /its own security requirement/);
 });
 
-test('the contract and the server list agree on every operation the contract has', () => {
+test('the contract and the server list hold the same operations', () => {
   const root = new URL('../../../../../', import.meta.url);
   const source = readFileSync(new URL('apps/server/internal/auth/native_operations.go', root), 'utf8');
   const [, clause] = source.match(/func isNativeOperation\([^)]*\) bool \{\s*switch operation \{\s*case ([^:]*):/) ?? [];
@@ -279,7 +290,7 @@ test('the contract and the server list agree on every operation the contract has
     .filter((operation) => (operation.security ?? []).some((entry) => Object.hasOwn(entry, 'nativeBearer')))
     .map((operation) => operation.operationId)
     .sort();
-  assert.deepEqual(bearer, operations.map((operation) => operation.operationId).filter((id) => server.has(id)).sort());
+  assert.deepEqual(bearer, [...server].sort());
   const generated = generate(loadInputs()).get('operations.dart');
   for (const id of bearer) assert.ok(generated.includes(`  id: '${id}',`), id);
 });

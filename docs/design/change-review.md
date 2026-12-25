@@ -1,10 +1,13 @@
 # Changes you review
 
 Status: Accepted by the owner (2026-11-21) after an independent review, with the
-decisions below. History (release 1) shipped in v0.10.0; review of assistant
-writes is next. It designs roadmap version
-[v0.10](../plans/roadmap.md#v010-changes-you-approve) and is recorded in
-[ADR 0031](../adr/0031-reviewed-assistant-changes.md).
+decisions below. History (release 1) shipped in v0.10.0. The contracts for
+release 2 ([proposals](proposal-contract.md),
+[tools](proposal-tools-contract.md)) and release 3
+([project proposals](project-proposal-contract.md)) are accepted; their server
+side is built behind a flag, waits for its database tests, and has not shipped.
+It designs roadmap version [v0.10](../plans/roadmap.md#v010-changes-you-approve)
+and is recorded in [ADR 0031](../adr/0031-reviewed-assistant-changes.md).
 
 With review on, nothing an assistant writes over MCP reaches a published resume
 until the owner accepts it. Every resume keeps restorable checkpoints for a
@@ -19,12 +22,12 @@ consent the [MCP guide](mcp-guide.md) calls approval.
   notifies open public pages and the preview-card scheduler
   ([realtime](realtime.md)). A public read selects the same row that saves
   write, so an MCP write to a published resume is public on the next request.
-- MCP has 30 tools ([owner workflow](mcp-owner-workflow.md)): 10 read and 20
-  write. Nine change a resume's content, three its photo, three the account
-  project library, and three the private tracks; `create_resume` makes a private
-  resume, and `delete_resume` revokes a published one. Library text is joined
-  into project pages at read time, so a library edit reaches every live resume
-  that links the project ([projects contract](projects-contract.md)).
+- Without review, MCP has 30 tools ([owner workflow](mcp-owner-workflow.md)): 10
+  read and 20 write. Nine change a resume's content, three its photo, three the
+  account project library, and three the private tracks; `create_resume` makes a
+  private resume, and `delete_resume` revokes a published one. Library text is
+  joined into project pages at read time, so a library edit reaches every live
+  resume that links the project ([projects contract](projects-contract.md)).
 - Nothing records who made a write, and no earlier state can be restored.
 
 ## Owner decisions
@@ -35,7 +38,7 @@ consent the [MCP guide](mcp-guide.md) calls approval.
 | D2  | How long history lasts     | 30 days, at most 50 checkpoints per resume, one per editing session of up to an hour                                |
 | D3  | Tools refused under review | `upload_photo` and `delete_resume`; the assistant tells the owner to use the editor                                 |
 | D4  | Pending proposal lifetime  | 14 days. When the owner revokes an assistant, its pending proposals are discarded                                   |
-| D5  | Export                     | Includes checkpoints and pending proposals; the export cap rises from 16 to 24 MiB                                  |
+| D5  | Export                     | Includes checkpoints and pending proposals; the export cap rises from 16 to 24 MiB; tracks later raise it to 33 MiB |
 | D6  | Release order              | History, then review of resume writes, then review of library project edits                                         |
 | D7  | Default                    | On for every resume, effective while it is published ([roadmap](../plans/roadmap.md#owner-decisions), item 4)       |
 
@@ -128,9 +131,9 @@ While review is effective:
   `owner_review_required`. An upload writes the object before the database
   commit, and an unaccepted object would need a new media reference class. A
   delete revokes the page, which the owner does in the editor;
-- `update_project` and `delete_project` are refused with the same error when the
-  project is linked, or linked by a pending proposal, from any resume under
-  review. The third release turns them into project proposals.
+- `update_project` and `delete_project` become
+  [project proposals](#library-project-proposals) when the project is linked, or
+  linked by a pending proposal, from any resume under review.
 
 `create_project` saves directly, since a new project is on no resume until a
 link is accepted. Without effective review, every tool saves directly.
@@ -200,7 +203,7 @@ pending. For each of its parts the stored value is set to `result`; parts
 already equal to `result` stay. The document is validated once and saved with a
 new revision, a pre-accept checkpoint, and one notification. A stale selected
 change answers `409 proposal_stale`; an invalid result answers
-`422 validation_failed`; either way nothing is saved. A stale change can only be
+`422 document_invalid`; either way nothing is saved. A stale change can only be
 dismissed.
 
 Accepted and rejected parts leave the proposal. When none remain it is decided.
@@ -212,6 +215,9 @@ Accepted and rejected parts leave the proposal. When none remain it is decided.
   grant, withdraw the grant's pending proposals in the revoke transaction. A
   client's own token revocation and the idle-client cleanup keep them for
   review.
+- An assistant that disconnected itself stays in the owner's connected
+  assistants while it has pending proposals, and revoking it there withdraws
+  them, so a stolen token cannot leave work the owner has no control over.
 - Proposals and checkpoints outlive the grant they name: the reference is
   nullable and set to null when the grant or its client is deleted, and the
   copied display name still names the client. The owner discards such a proposal
@@ -233,7 +239,7 @@ Accepted and rejected parts leave the proposal. When none remain it is decided.
 - A read tool, `list_proposals`, needs `resumes:read` and returns the calling
   grant's own proposals that are pending or decided in the last 7 days, with
   each change's outcome. No tool shows another grant's proposals. The registry
-  grows to 31 tools.
+  grows by one, from 30 to 31 tools.
 - The closed error vocabulary gains `owner_review_required` and
   `proposal_limit`.
 - The server instructions, the consent screen and the in-app guide say that
@@ -257,11 +263,11 @@ design before frontend work ([workflow](../../instructions/workflow.md)).
 
 ### Library project proposals
 
-The third release lets `update_project` and `delete_project` store a proposal
-against the library project when a linking resume is under review. Its one part
-is the whole project, it is stale when the project revision moves, and it is
-reviewed in the project editor. Accepting it applies the edit as the owner's
-library save, which reaches linking resumes.
+`update_project` and `delete_project` store a proposal against the library
+project when a linking resume is under review. Its one part is the whole
+project, it is stale when the project revision moves, and it is reviewed in the
+project editor. Accepting it applies the edit as the owner's library save, which
+reaches linking resumes.
 
 ## Realtime and revocation
 
@@ -275,7 +281,8 @@ state, so no revocation fence is added.
 - Export: version 3 in v0.10.0 adds checkpoints; version 4 in v0.10.7 adds
   pending proposals, including those hidden while the flag is off. The version 2
   worst case is about 12.3 MiB; adding 6 MiB of checkpoints and 4 MiB of
-  proposals stays under the 24 MiB cap.
+  proposals stays under 24 MiB. Version 5 adds their sources and version 6 adds
+  [tracks](tracks-contract.md#export), whose 9 MiB make the cap 33 MiB.
 - Checkpoints and proposals never reach a public read, cache, preview card,
   showcase, sitemap or `llms.txt`.
 - Backups hold them for the backup period after deletion, as they hold every
@@ -301,10 +308,10 @@ state, so no revocation fence is added.
 | Anonymous visitor      | Nothing new is public                                                                                                                                                                                                        |
 
 The release test for review: with review effective on a published resume, call
-every one of the 31 tools with valid input, then compare the revision, the
-public HTML, JSON, Markdown, PDF, photo and project pages, the preview card, the
-showcase listing, `sitemap.xml` and `llms.txt` with their state before. They
-must be unchanged.
+every one of the 31 tools with valid input, then compare the revision, every
+stored row a public read selects, and the public representations with their
+state before, as the [tools contract](proposal-tools-contract.md#tests) lists.
+They must be unchanged.
 
 ## Limits
 
@@ -319,7 +326,7 @@ must be unchanged.
 | Pending proposal bytes per account | 4 MiB                        |
 | Pending proposal lifetime          | 14 days                      |
 | Outcome retention                  | 7 days                       |
-| Account export                     | 24 MiB                       |
+| Account export                     | 33 MiB, tracks included      |
 
 Bytes are counted as for checkpoints. A tool call that would pass a proposal
 limit answers `proposal_limit`.
@@ -350,4 +357,8 @@ Each part is one patch release with its own migration
 The OpenAPI paths and shapes, table columns and indexes, the exact part keys per
 operation, the owner frame shape, and the MCP result schema are written as
 contract changes with each release, from this design: the
-[resume history contract](resume-history-contract.md) for v0.10.0.
+[resume history contract](resume-history-contract.md) for v0.10.0, the
+[proposal contract](proposal-contract.md) and
+[proposal tools contract](proposal-tools-contract.md) for the review of resume
+writes, and the [project proposal contract](project-proposal-contract.md) for
+the review of library project edits.

@@ -54,7 +54,7 @@ func TestServer_PromptAndToolReturnTheSameGuideBytes(t *testing.T) {
 	for _, guide := range assistantguide.All() {
 		for _, language := range assistantguide.Languages() {
 			t.Run(guide.Name+"/"+language, func(t *testing.T) {
-				want, err := assistantguide.Text(guide.Name, language)
+				want, err := assistantguide.Text(guide.Name, language, false)
 				if err != nil {
 					t.Fatalf("Text: %v", err)
 				}
@@ -77,7 +77,7 @@ func TestServer_PromptAndToolReturnTheSameGuideBytes(t *testing.T) {
 				}
 			})
 		}
-		vietnamese, err := assistantguide.Text(guide.Name, assistantguide.Vietnamese)
+		vietnamese, err := assistantguide.Text(guide.Name, assistantguide.Vietnamese, false)
 		if err != nil {
 			t.Fatalf("Text: %v", err)
 		}

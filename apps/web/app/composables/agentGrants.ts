@@ -95,6 +95,7 @@ function isGrant(value: unknown): value is AgentGrant {
     scopes?: unknown;
     createdAt?: unknown;
     lastUsedAt?: unknown;
+    connected?: unknown;
   };
   return typeof candidate.id === 'string'
     && isClientIdentity(candidate)
@@ -106,6 +107,7 @@ function isGrant(value: unknown): value is AgentGrant {
     && candidate.scopes.length <= scopes.length
     && new Set(candidate.scopes).size === candidate.scopes.length
     && candidate.scopes.every(isScope)
+    && typeof candidate.connected === 'boolean'
     && isIsoDate(candidate.createdAt)
     && (candidate.lastUsedAt === null || isIsoDate(candidate.lastUsedAt));
 }

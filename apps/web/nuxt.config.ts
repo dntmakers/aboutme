@@ -270,6 +270,7 @@ export default defineNuxtConfig({
 
   runtimeConfig: {
     printOrigin: 'http://127.0.0.1:20082',
+    changeReview: '{{CHANGE_REVIEW_ENABLED}}',
     public: {
       apiBase: '/api/v1',
     },
@@ -314,6 +315,7 @@ export default defineNuxtConfig({
   compatibilityDate: '2026-08-01',
 
   nitro: {
+    experimental: { envExpansion: true },
     output: {
       dir: harnessEnabled
         ? '.output/harness'

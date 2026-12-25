@@ -28,6 +28,7 @@ import PublishPreview from './PublishPreview.vue';
 import PublishReauthentication from './PublishReauthentication.vue';
 import PublishResult from './PublishResult.vue';
 import PublishShowcase from './PublishShowcase.vue';
+import PublishReview from './PublishReview.vue';
 import SealRing from './SealRing.vue';
 import type { ResumeRecord } from '../../stores/resumes';
 import { useCapabilities } from '../../composables/useCapabilities';
@@ -37,10 +38,14 @@ const props = defineProps<{
   readonly actions: ResumeEditorActions;
   readonly record: ResumeRecord;
   readonly photoUrl?: string;
+  readonly waitingChanges?: number;
 }>();
 const { locale } = useLocale();
 const copy = computed(() => publishCopy[locale.value]);
-const { signInToView: signInToViewCapability } = useCapabilities();
+const {
+  signInToView: signInToViewCapability,
+  changeReview,
+} = useCapabilities();
 
 const emit = defineEmits<{
   'close': [];
@@ -52,6 +57,8 @@ const downloadEnabled = ref(false);
 const seoGeoEnabled = ref(false);
 const signInToView = ref(false);
 const storedSignInToView = ref(false);
+const reviewEnabled = ref(true);
+const storedReviewEnabled = ref(true);
 const slug = ref('');
 const pageTitle = ref('');
 const tabIcon = ref('');
@@ -142,6 +149,8 @@ function syncMetadata(metadata: ResumeRecord['accepted']['metadata']): void {
   signInToView.value = metadata.signInToView;
   storedSignInToView.value = metadata.signInToView;
   showcase.sync(metadata);
+  storedReviewEnabled.value = metadata.reviewEnabled !== false;
+  reviewEnabled.value = storedReviewEnabled.value;
   slug.value = metadata.slug ?? '';
   storedPage.value = {
     publicTitle: metadata.publicTitle,
@@ -181,6 +190,7 @@ function setLive(value: boolean): void {
   if (!value) {
     downloadEnabled.value = false;
     seoGeoEnabled.value = false;
+    reviewEnabled.value = storedReviewEnabled.value;
   }
 }
 
@@ -213,6 +223,9 @@ function command(): PublishCommand {
     ...(signInToView.value === storedSignInToView.value
       ? {}
       : { signInToView: signInToView.value }),
+    ...(reviewEnabled.value === storedReviewEnabled.value
+      ? {}
+      : { reviewEnabled: reviewEnabled.value }),
     ...showcase.fields(),
   };
 }
@@ -377,6 +390,15 @@ function focusIssue(path: string): void {
           :listed="showcase.listed.value"
           @update:model-value="showcase.setEnabled"
           @update:role="showcase.setRole"
+        />
+        <PublishReview
+          v-if="changeReview"
+          v-model="reviewEnabled"
+          :busy="busy"
+          :copy="copy"
+          :live="live"
+          :stored="storedReviewEnabled"
+          :waiting="waitingChanges ?? 0"
         />
       </fieldset>
 

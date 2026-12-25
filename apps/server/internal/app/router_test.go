@@ -18,20 +18,22 @@ func TestCapabilitiesRegistrarReflectsConfig(t *testing.T) {
 		passkeyEnrollment bool
 		totpEnrollment    bool
 		signInToView      bool
+		changeReview      bool
 		want              string
 	}{
-		{"password only", config.ProviderLogin{}, false, false, false, false, `{"data":{"providerLogin":false,"providers":[],"agentAccess":false,"passwordRegistration":true,"passkeyEnrollment":false,"totpEnrollment":false,"signInToView":false,"githubEvidence":false,"tracks":true,"nativeApp":null}}` + "\n"},
-		{"google only", config.ProviderLogin{Google: true}, false, false, false, false, `{"data":{"providerLogin":true,"providers":["google"],"agentAccess":false,"passwordRegistration":true,"passkeyEnrollment":false,"totpEnrollment":false,"signInToView":false,"githubEvidence":false,"tracks":true,"nativeApp":null}}` + "\n"},
-		{"every provider", config.ProviderLogin{Google: true, GitHub: true, LinkedIn: true}, false, false, false, false,
-			`{"data":{"providerLogin":true,"providers":["google","github","linkedin"],"agentAccess":false,"passwordRegistration":true,"passkeyEnrollment":false,"totpEnrollment":false,"signInToView":false,"githubEvidence":false,"tracks":true,"nativeApp":null}}` + "\n"},
-		{"google sign-up only", config.ProviderLogin{Google: true}, true, false, false, false, `{"data":{"providerLogin":true,"providers":["google"],"agentAccess":false,"passwordRegistration":false,"passkeyEnrollment":false,"totpEnrollment":false,"signInToView":false,"githubEvidence":false,"tracks":true,"nativeApp":null}}` + "\n"},
-		{"passkey enrollment open", config.ProviderLogin{}, false, true, false, false, `{"data":{"providerLogin":false,"providers":[],"agentAccess":false,"passwordRegistration":true,"passkeyEnrollment":true,"totpEnrollment":false,"signInToView":false,"githubEvidence":false,"tracks":true,"nativeApp":null}}` + "\n"},
-		{"totp enrollment open", config.ProviderLogin{}, false, false, true, false, `{"data":{"providerLogin":false,"providers":[],"agentAccess":false,"passwordRegistration":true,"passkeyEnrollment":false,"totpEnrollment":true,"signInToView":false,"githubEvidence":false,"tracks":true,"nativeApp":null}}` + "\n"},
-		{"sign in to view open", config.ProviderLogin{}, false, false, false, true, `{"data":{"providerLogin":false,"providers":[],"agentAccess":false,"passwordRegistration":true,"passkeyEnrollment":false,"totpEnrollment":false,"signInToView":true,"githubEvidence":false,"tracks":true,"nativeApp":null}}` + "\n"},
+		{"password only", config.ProviderLogin{}, false, false, false, false, false, `{"data":{"providerLogin":false,"providers":[],"agentAccess":false,"passwordRegistration":true,"passkeyEnrollment":false,"totpEnrollment":false,"signInToView":false,"changeReview":false,"githubEvidence":false,"tracks":true,"nativeApp":null}}` + "\n"},
+		{"google only", config.ProviderLogin{Google: true}, false, false, false, false, false, `{"data":{"providerLogin":true,"providers":["google"],"agentAccess":false,"passwordRegistration":true,"passkeyEnrollment":false,"totpEnrollment":false,"signInToView":false,"changeReview":false,"githubEvidence":false,"tracks":true,"nativeApp":null}}` + "\n"},
+		{"every provider", config.ProviderLogin{Google: true, GitHub: true, LinkedIn: true}, false, false, false, false, false,
+			`{"data":{"providerLogin":true,"providers":["google","github","linkedin"],"agentAccess":false,"passwordRegistration":true,"passkeyEnrollment":false,"totpEnrollment":false,"signInToView":false,"changeReview":false,"githubEvidence":false,"tracks":true,"nativeApp":null}}` + "\n"},
+		{"google sign-up only", config.ProviderLogin{Google: true}, true, false, false, false, false, `{"data":{"providerLogin":true,"providers":["google"],"agentAccess":false,"passwordRegistration":false,"passkeyEnrollment":false,"totpEnrollment":false,"signInToView":false,"changeReview":false,"githubEvidence":false,"tracks":true,"nativeApp":null}}` + "\n"},
+		{"passkey enrollment open", config.ProviderLogin{}, false, true, false, false, false, `{"data":{"providerLogin":false,"providers":[],"agentAccess":false,"passwordRegistration":true,"passkeyEnrollment":true,"totpEnrollment":false,"signInToView":false,"changeReview":false,"githubEvidence":false,"tracks":true,"nativeApp":null}}` + "\n"},
+		{"totp enrollment open", config.ProviderLogin{}, false, false, true, false, false, `{"data":{"providerLogin":false,"providers":[],"agentAccess":false,"passwordRegistration":true,"passkeyEnrollment":false,"totpEnrollment":true,"signInToView":false,"changeReview":false,"githubEvidence":false,"tracks":true,"nativeApp":null}}` + "\n"},
+		{"sign in to view open", config.ProviderLogin{}, false, false, false, true, false, `{"data":{"providerLogin":false,"providers":[],"agentAccess":false,"passwordRegistration":true,"passkeyEnrollment":false,"totpEnrollment":false,"signInToView":true,"changeReview":false,"githubEvidence":false,"tracks":true,"nativeApp":null}}` + "\n"},
+		{"change review open", config.ProviderLogin{}, false, false, false, false, true, `{"data":{"providerLogin":false,"providers":[],"agentAccess":false,"passwordRegistration":true,"passkeyEnrollment":false,"totpEnrollment":false,"signInToView":false,"changeReview":true,"githubEvidence":false,"tracks":true,"nativeApp":null}}` + "\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			cfg := config.Config{ProviderLogin: tc.login, PasswordRegistrationDisabled: tc.registerOff, PasskeyEnrollment: tc.passkeyEnrollment, TOTPEnrollment: tc.totpEnrollment, SignInToViewEnabled: tc.signInToView}
+			cfg := config.Config{ProviderLogin: tc.login, PasswordRegistrationDisabled: tc.registerOff, PasskeyEnrollment: tc.passkeyEnrollment, TOTPEnrollment: tc.totpEnrollment, SignInToViewEnabled: tc.signInToView, ChangeReviewEnabled: tc.changeReview}
 			cfg.AgentAccess.Enabled = false
 			mux := http.NewServeMux()
 			capabilitiesRegistrar(cfg)(mux)

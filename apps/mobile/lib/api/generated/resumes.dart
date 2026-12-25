@@ -3,6 +3,7 @@
 
 import 'json.dart';
 import 'resume_document.dart';
+import 'shared.dart';
 
 class AssistantResumeCheckpointActor extends ResumeCheckpointActor {
   const AssistantResumeCheckpointActor({required this.name}) : super();
@@ -315,6 +316,181 @@ class ProjectLinkRequest {
   };
 }
 
+class ProposalEntryRef {
+  const ProposalEntryRef({required this.id, required this.label});
+
+  factory ProposalEntryRef.fromJson(Object? json) {
+    final map = asObject(json, 'ProposalEntryRef');
+    return ProposalEntryRef(
+      id: asString(map['id'], 'ProposalEntryRef.id'),
+      label: asString(map['label'], 'ProposalEntryRef.label'),
+    );
+  }
+
+  final String id;
+  final String label;
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'label': label,
+  };
+}
+
+class ProposalProject implements ProjectContent {
+  const ProposalProject({this.dates, this.repositoryUrl, this.demoUrl, this.technologies, required this.defaultLanguage, required this.text, required this.id, required this.entryId, required this.slug, required this.revision, required this.updatedAt, required this.status});
+
+  factory ProposalProject.fromJson(Object? json) {
+    final map = asObject(json, 'ProposalProject');
+    return ProposalProject(
+      dates: map.containsKey('dates') ? Present(map['dates'] == null ? null : PublicDateRange.fromJson(map['dates'])) : null,
+      repositoryUrl: map.containsKey('repositoryUrl') ? asString(map['repositoryUrl'], 'ProposalProject.repositoryUrl') : null,
+      demoUrl: map.containsKey('demoUrl') ? asString(map['demoUrl'], 'ProposalProject.demoUrl') : null,
+      technologies: map.containsKey('technologies') ? asList(map['technologies'], 'ProposalProject.technologies', (item) => asString(item, 'ProposalProject.technologies')) : null,
+      defaultLanguage: asString(map['defaultLanguage'], 'ProposalProject.defaultLanguage'),
+      text: asMap(map['text'], 'ProposalProject.text', (value) => ProjectText.fromJson(value)),
+      id: asString(map['id'], 'ProposalProject.id'),
+      entryId: asString(map['entryId'], 'ProposalProject.entryId'),
+      slug: asString(map['slug'], 'ProposalProject.slug'),
+      revision: asString(map['revision'], 'ProposalProject.revision'),
+      updatedAt: asString(map['updatedAt'], 'ProposalProject.updatedAt'),
+      status: ProposalProjectStatus.fromJson(map['status']),
+    );
+  }
+
+  @override
+  final Present<PublicDateRange?>? dates;
+  @override
+  final String? repositoryUrl;
+  @override
+  final String? demoUrl;
+  @override
+  final List<String>? technologies;
+  @override
+  final String defaultLanguage;
+  @override
+  final Map<String, ProjectText> text;
+  final String id;
+  final String entryId;
+  final String slug;
+  final String revision;
+  final String updatedAt;
+  final ProposalProjectStatus status;
+
+  @override
+  Map<String, Object?> toJson() => {
+    if (dates case final present?) 'dates': present.value?.toJson(),
+    'repositoryUrl': ?repositoryUrl,
+    'demoUrl': ?demoUrl,
+    'technologies': ?technologies,
+    'defaultLanguage': defaultLanguage,
+    'text': text.map((key, value) => MapEntry(key, value.toJson())),
+    'id': id,
+    'entryId': entryId,
+    'slug': slug,
+    'revision': revision,
+    'updatedAt': updatedAt,
+    'status': status.toJson(),
+  };
+}
+
+enum ProposalProjectStatus {
+  current('current'),
+  changed('changed'),
+  missing('missing'),
+  unknown(null);
+
+  const ProposalProjectStatus(this._wire);
+
+  static ProposalProjectStatus fromJson(Object? json) => switch (json) {
+    'current' => current,
+    'changed' => changed,
+    'missing' => missing,
+    String() => unknown,
+    _ => throw const FormatException('ProposalProjectStatus has an unexpected value'),
+  };
+
+  final String? _wire;
+
+  String toJson() => _wire ?? (throw StateError('ProposalProjectStatus.unknown cannot be sent'));
+}
+
+class ProposalSectionRef {
+  const ProposalSectionRef({required this.key, required this.sectionType, required this.displayName});
+
+  factory ProposalSectionRef.fromJson(Object? json) {
+    final map = asObject(json, 'ProposalSectionRef');
+    return ProposalSectionRef(
+      key: asString(map['key'], 'ProposalSectionRef.key'),
+      sectionType: ProposalSectionRefSectionType.fromJson(map['sectionType']),
+      displayName: asString(map['displayName'], 'ProposalSectionRef.displayName'),
+    );
+  }
+
+  final String key;
+  final ProposalSectionRefSectionType sectionType;
+  final String displayName;
+
+  Map<String, Object?> toJson() => {
+    'key': key,
+    'sectionType': sectionType.toJson(),
+    'displayName': displayName,
+  };
+}
+
+enum ProposalSectionRefSectionType {
+  profile('profile'),
+  work('work'),
+  education('education'),
+  skill('skill'),
+  language('language'),
+  certificate('certificate'),
+  project('project'),
+  custom('custom'),
+  unknown(null);
+
+  const ProposalSectionRefSectionType(this._wire);
+
+  static ProposalSectionRefSectionType fromJson(Object? json) => switch (json) {
+    'profile' => profile,
+    'work' => work,
+    'education' => education,
+    'skill' => skill,
+    'language' => language,
+    'certificate' => certificate,
+    'project' => project,
+    'custom' => custom,
+    String() => unknown,
+    _ => throw const FormatException('ProposalSectionRefSectionType has an unexpected value'),
+  };
+
+  final String? _wire;
+
+  String toJson() => _wire ?? (throw StateError('ProposalSectionRefSectionType.unknown cannot be sent'));
+}
+
+class ProposalTarget {
+  const ProposalTarget({required this.section, required this.entry, required this.field});
+
+  factory ProposalTarget.fromJson(Object? json) {
+    final map = asObject(json, 'ProposalTarget');
+    return ProposalTarget(
+      section: map['section'] == null ? null : ProposalSectionRef.fromJson(map['section']),
+      entry: map['entry'] == null ? null : ProposalEntryRef.fromJson(map['entry']),
+      field: map['field'] == null ? null : asString(map['field'], 'ProposalTarget.field'),
+    );
+  }
+
+  final ProposalSectionRef? section;
+  final ProposalEntryRef? entry;
+  final String? field;
+
+  Map<String, Object?> toJson() => {
+    'section': section?.toJson(),
+    'entry': entry?.toJson(),
+    'field': field,
+  };
+}
+
 class PublishError {
   const PublishError({required this.error});
 
@@ -373,7 +549,7 @@ class PublishErrorErrorDetails {
 }
 
 class PublishResumeRequest {
-  const PublishResumeRequest({this.slug, required this.live, required this.downloadEnabled, required this.seoGeoEnabled, this.publicTitle, this.faviconEmoji, this.signInToView, this.showcaseEnabled, this.showcaseRole});
+  const PublishResumeRequest({this.slug, required this.live, required this.downloadEnabled, required this.seoGeoEnabled, this.publicTitle, this.faviconEmoji, this.signInToView, this.showcaseEnabled, this.showcaseRole, this.reviewEnabled});
 
   factory PublishResumeRequest.fromJson(Object? json) {
     final map = asObject(json, 'PublishResumeRequest');
@@ -387,6 +563,7 @@ class PublishResumeRequest {
       signInToView: map.containsKey('signInToView') ? asBool(map['signInToView'], 'PublishResumeRequest.signInToView') : null,
       showcaseEnabled: map.containsKey('showcaseEnabled') ? asBool(map['showcaseEnabled'], 'PublishResumeRequest.showcaseEnabled') : null,
       showcaseRole: map.containsKey('showcaseRole') ? asString(map['showcaseRole'], 'PublishResumeRequest.showcaseRole') : null,
+      reviewEnabled: map.containsKey('reviewEnabled') ? asBool(map['reviewEnabled'], 'PublishResumeRequest.reviewEnabled') : null,
     );
   }
 
@@ -399,6 +576,7 @@ class PublishResumeRequest {
   final bool? signInToView;
   final bool? showcaseEnabled;
   final String? showcaseRole;
+  final bool? reviewEnabled;
 
   Map<String, Object?> toJson() => {
     'slug': ?slug,
@@ -410,6 +588,7 @@ class PublishResumeRequest {
     'signInToView': ?signInToView,
     'showcaseEnabled': ?showcaseEnabled,
     'showcaseRole': ?showcaseRole,
+    'reviewEnabled': ?reviewEnabled,
   };
 }
 
@@ -515,7 +694,7 @@ enum ReorderColumnStructureCommandColumn {
 }
 
 class Resume implements ResumeSummary {
-  const Resume({required this.id, required this.title, required this.lng, required this.revision, required this.live, required this.slug, required this.downloadEnabled, required this.seoGeoEnabled, required this.publicTitle, required this.faviconEmoji, required this.signInToView, required this.showcase, required this.schemaVersion, required this.createdAt, required this.updatedAt, required this.document});
+  const Resume({required this.id, required this.title, required this.lng, required this.revision, required this.live, required this.slug, required this.downloadEnabled, required this.seoGeoEnabled, required this.publicTitle, required this.faviconEmoji, required this.signInToView, required this.reviewEnabled, required this.showcase, required this.schemaVersion, required this.createdAt, required this.updatedAt, required this.document});
 
   factory Resume.fromJson(Object? json) {
     final map = asObject(json, 'Resume');
@@ -531,6 +710,7 @@ class Resume implements ResumeSummary {
       publicTitle: map['publicTitle'] == null ? null : asString(map['publicTitle'], 'Resume.publicTitle'),
       faviconEmoji: map['faviconEmoji'] == null ? null : asString(map['faviconEmoji'], 'Resume.faviconEmoji'),
       signInToView: asBool(map['signInToView'], 'Resume.signInToView'),
+      reviewEnabled: asBool(map['reviewEnabled'], 'Resume.reviewEnabled'),
       showcase: map['showcase'] == null ? null : ResumeShowcase.fromJson(map['showcase']),
       schemaVersion: asInt(map['schemaVersion'], 'Resume.schemaVersion'),
       createdAt: asString(map['createdAt'], 'Resume.createdAt'),
@@ -562,6 +742,8 @@ class Resume implements ResumeSummary {
   @override
   final bool signInToView;
   @override
+  final bool reviewEnabled;
+  @override
   final ResumeShowcase? showcase;
   @override
   final int schemaVersion;
@@ -584,6 +766,7 @@ class Resume implements ResumeSummary {
     'publicTitle': publicTitle,
     'faviconEmoji': faviconEmoji,
     'signInToView': signInToView,
+    'reviewEnabled': reviewEnabled,
     'showcase': showcase?.toJson(),
     'schemaVersion': schemaVersion,
     'createdAt': createdAt,
@@ -751,6 +934,310 @@ enum ResumeCheckpointSummaryCause {
   String toJson() => _wire ?? (throw StateError('ResumeCheckpointSummaryCause.unknown cannot be sent'));
 }
 
+class ResumeListItem implements ResumeSummary {
+  const ResumeListItem({required this.id, required this.title, required this.lng, required this.revision, required this.live, required this.slug, required this.downloadEnabled, required this.seoGeoEnabled, required this.publicTitle, required this.faviconEmoji, required this.signInToView, required this.reviewEnabled, required this.showcase, required this.schemaVersion, required this.createdAt, required this.updatedAt, required this.pendingChangeCount});
+
+  factory ResumeListItem.fromJson(Object? json) {
+    final map = asObject(json, 'ResumeListItem');
+    return ResumeListItem(
+      id: asString(map['id'], 'ResumeListItem.id'),
+      title: asString(map['title'], 'ResumeListItem.title'),
+      lng: asString(map['lng'], 'ResumeListItem.lng'),
+      revision: asString(map['revision'], 'ResumeListItem.revision'),
+      live: asBool(map['live'], 'ResumeListItem.live'),
+      slug: map['slug'] == null ? null : asString(map['slug'], 'ResumeListItem.slug'),
+      downloadEnabled: asBool(map['downloadEnabled'], 'ResumeListItem.downloadEnabled'),
+      seoGeoEnabled: asBool(map['seoGeoEnabled'], 'ResumeListItem.seoGeoEnabled'),
+      publicTitle: map['publicTitle'] == null ? null : asString(map['publicTitle'], 'ResumeListItem.publicTitle'),
+      faviconEmoji: map['faviconEmoji'] == null ? null : asString(map['faviconEmoji'], 'ResumeListItem.faviconEmoji'),
+      signInToView: asBool(map['signInToView'], 'ResumeListItem.signInToView'),
+      reviewEnabled: asBool(map['reviewEnabled'], 'ResumeListItem.reviewEnabled'),
+      showcase: map['showcase'] == null ? null : ResumeShowcase.fromJson(map['showcase']),
+      schemaVersion: asInt(map['schemaVersion'], 'ResumeListItem.schemaVersion'),
+      createdAt: asString(map['createdAt'], 'ResumeListItem.createdAt'),
+      updatedAt: asString(map['updatedAt'], 'ResumeListItem.updatedAt'),
+      pendingChangeCount: asInt(map['pendingChangeCount'], 'ResumeListItem.pendingChangeCount'),
+    );
+  }
+
+  @override
+  final String id;
+  @override
+  final String title;
+  @override
+  final String lng;
+  @override
+  final String revision;
+  @override
+  final bool live;
+  @override
+  final String? slug;
+  @override
+  final bool downloadEnabled;
+  @override
+  final bool seoGeoEnabled;
+  @override
+  final String? publicTitle;
+  @override
+  final String? faviconEmoji;
+  @override
+  final bool signInToView;
+  @override
+  final bool reviewEnabled;
+  @override
+  final ResumeShowcase? showcase;
+  @override
+  final int schemaVersion;
+  @override
+  final String createdAt;
+  @override
+  final String updatedAt;
+  final int pendingChangeCount;
+
+  @override
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'title': title,
+    'lng': lng,
+    'revision': revision,
+    'live': live,
+    'slug': slug,
+    'downloadEnabled': downloadEnabled,
+    'seoGeoEnabled': seoGeoEnabled,
+    'publicTitle': publicTitle,
+    'faviconEmoji': faviconEmoji,
+    'signInToView': signInToView,
+    'reviewEnabled': reviewEnabled,
+    'showcase': showcase?.toJson(),
+    'schemaVersion': schemaVersion,
+    'createdAt': createdAt,
+    'updatedAt': updatedAt,
+    'pendingChangeCount': pendingChangeCount,
+  };
+}
+
+class ResumeProposal {
+  const ResumeProposal({required this.id, required this.assistant, required this.createdAt, required this.expiresAt, required this.changes});
+
+  factory ResumeProposal.fromJson(Object? json) {
+    final map = asObject(json, 'ResumeProposal');
+    return ResumeProposal(
+      id: asString(map['id'], 'ResumeProposal.id'),
+      assistant: ProposalAssistant.fromJson(map['assistant']),
+      createdAt: asString(map['createdAt'], 'ResumeProposal.createdAt'),
+      expiresAt: asString(map['expiresAt'], 'ResumeProposal.expiresAt'),
+      changes: asList(map['changes'], 'ResumeProposal.changes', (item) => ResumeProposalChange.fromJson(item)),
+    );
+  }
+
+  final String id;
+  final ProposalAssistant assistant;
+  final String createdAt;
+  final String expiresAt;
+  final List<ResumeProposalChange> changes;
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'assistant': assistant.toJson(),
+    'createdAt': createdAt,
+    'expiresAt': expiresAt,
+    'changes': changes.map((item) => item.toJson()).toList(),
+  };
+}
+
+class ResumeProposalChange {
+  const ResumeProposalChange({required this.id, required this.sequence, required this.status, required this.createdAt, required this.updatedAt, required this.items, required this.projects, required this.claims});
+
+  factory ResumeProposalChange.fromJson(Object? json) {
+    final map = asObject(json, 'ResumeProposalChange');
+    return ResumeProposalChange(
+      id: asString(map['id'], 'ResumeProposalChange.id'),
+      sequence: asInt(map['sequence'], 'ResumeProposalChange.sequence'),
+      status: ProposalStatus.fromJson(map['status']),
+      createdAt: asString(map['createdAt'], 'ResumeProposalChange.createdAt'),
+      updatedAt: asString(map['updatedAt'], 'ResumeProposalChange.updatedAt'),
+      items: asList(map['items'], 'ResumeProposalChange.items', (item) => ResumeProposalItem.fromJson(item)),
+      projects: asList(map['projects'], 'ResumeProposalChange.projects', (item) => ProposalProject.fromJson(item)),
+      claims: asList(map['claims'], 'ResumeProposalChange.claims', (item) => ProposalClaim.fromJson(item)),
+    );
+  }
+
+  final String id;
+  final int sequence;
+  final ProposalStatus status;
+  final String createdAt;
+  final String updatedAt;
+  final List<ResumeProposalItem> items;
+  final List<ProposalProject> projects;
+  final List<ProposalClaim> claims;
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'sequence': sequence,
+    'status': status.toJson(),
+    'createdAt': createdAt,
+    'updatedAt': updatedAt,
+    'items': items.map((item) => item.toJson()).toList(),
+    'projects': projects.map((item) => item.toJson()).toList(),
+    'claims': claims.map((item) => item.toJson()).toList(),
+  };
+}
+
+class ResumeProposalDecision {
+  const ResumeProposalDecision({required this.changes});
+
+  factory ResumeProposalDecision.fromJson(Object? json) {
+    final map = asObject(json, 'ResumeProposalDecision');
+    return ResumeProposalDecision(
+      changes: asList(map['changes'], 'ResumeProposalDecision.changes', (item) => ResumeProposalDecisionChangesItem.fromJson(item)),
+    );
+  }
+
+  final List<ResumeProposalDecisionChangesItem> changes;
+
+  Map<String, Object?> toJson() => {
+    'changes': changes.map((item) => item.toJson()).toList(),
+  };
+}
+
+class ResumeProposalDecisionChangesItem {
+  const ResumeProposalDecisionChangesItem({required this.id, required this.sequence});
+
+  factory ResumeProposalDecisionChangesItem.fromJson(Object? json) {
+    final map = asObject(json, 'ResumeProposalDecisionChangesItem');
+    return ResumeProposalDecisionChangesItem(
+      id: asString(map['id'], 'ResumeProposalDecisionChangesItem.id'),
+      sequence: asInt(map['sequence'], 'ResumeProposalDecisionChangesItem.sequence'),
+    );
+  }
+
+  final String id;
+  final int sequence;
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'sequence': sequence,
+  };
+}
+
+class ResumeProposalItem {
+  const ResumeProposalItem({required this.key, required this.status, required this.target, required this.kind, required this.current, required this.proposed});
+
+  factory ResumeProposalItem.fromJson(Object? json) {
+    final map = asObject(json, 'ResumeProposalItem');
+    return ResumeProposalItem(
+      key: asString(map['key'], 'ResumeProposalItem.key'),
+      status: ResumeProposalItemStatus.fromJson(map['status']),
+      target: ProposalTarget.fromJson(map['target']),
+      kind: ResumeProposalItemKind.fromJson(map['kind']),
+      current: map['current'],
+      proposed: map['proposed'],
+    );
+  }
+
+  final String key;
+  final ResumeProposalItemStatus status;
+  final ProposalTarget target;
+  final ResumeProposalItemKind kind;
+  final Object? current;
+  final Object? proposed;
+
+  Map<String, Object?> toJson() => {
+    'key': key,
+    'status': status.toJson(),
+    'target': target.toJson(),
+    'kind': kind.toJson(),
+    'current': current,
+    'proposed': proposed,
+  };
+}
+
+enum ResumeProposalItemKind {
+  title('title'),
+  language('language'),
+  fullName('fullName'),
+  headline('headline'),
+  sectionName('sectionName'),
+  sectionIcon('sectionIcon'),
+  details('details'),
+  photo('photo'),
+  photoCrop('photoCrop'),
+  structure('structure'),
+  entryOrder('entryOrder'),
+  section('section'),
+  entry('entry'),
+  entryField('entryField'),
+  customization('customization'),
+  unknown(null);
+
+  const ResumeProposalItemKind(this._wire);
+
+  static ResumeProposalItemKind fromJson(Object? json) => switch (json) {
+    'title' => title,
+    'language' => language,
+    'fullName' => fullName,
+    'headline' => headline,
+    'sectionName' => sectionName,
+    'sectionIcon' => sectionIcon,
+    'details' => details,
+    'photo' => photo,
+    'photoCrop' => photoCrop,
+    'structure' => structure,
+    'entryOrder' => entryOrder,
+    'section' => section,
+    'entry' => entry,
+    'entryField' => entryField,
+    'customization' => customization,
+    String() => unknown,
+    _ => throw const FormatException('ResumeProposalItemKind has an unexpected value'),
+  };
+
+  final String? _wire;
+
+  String toJson() => _wire ?? (throw StateError('ResumeProposalItemKind.unknown cannot be sent'));
+}
+
+enum ResumeProposalItemStatus {
+  pending('pending'),
+  applied('applied'),
+  stale('stale'),
+  unknown(null);
+
+  const ResumeProposalItemStatus(this._wire);
+
+  static ResumeProposalItemStatus fromJson(Object? json) => switch (json) {
+    'pending' => pending,
+    'applied' => applied,
+    'stale' => stale,
+    String() => unknown,
+    _ => throw const FormatException('ResumeProposalItemStatus has an unexpected value'),
+  };
+
+  final String? _wire;
+
+  String toJson() => _wire ?? (throw StateError('ResumeProposalItemStatus.unknown cannot be sent'));
+}
+
+class ResumeProposalList {
+  const ResumeProposalList({required this.revision, required this.proposals});
+
+  factory ResumeProposalList.fromJson(Object? json) {
+    final map = asObject(json, 'ResumeProposalList');
+    return ResumeProposalList(
+      revision: asString(map['revision'], 'ResumeProposalList.revision'),
+      proposals: asList(map['proposals'], 'ResumeProposalList.proposals', (item) => ResumeProposal.fromJson(item)),
+    );
+  }
+
+  final String revision;
+  final List<ResumeProposal> proposals;
+
+  Map<String, Object?> toJson() => {
+    'revision': revision,
+    'proposals': proposals.map((item) => item.toJson()).toList(),
+  };
+}
+
 class ResumeShowcase {
   const ResumeShowcase({required this.state, required this.role});
 
@@ -789,7 +1276,7 @@ enum ResumeShowcaseState {
 }
 
 class ResumeSummary {
-  const ResumeSummary({required this.id, required this.title, required this.lng, required this.revision, required this.live, required this.slug, required this.downloadEnabled, required this.seoGeoEnabled, required this.publicTitle, required this.faviconEmoji, required this.signInToView, required this.showcase, required this.schemaVersion, required this.createdAt, required this.updatedAt});
+  const ResumeSummary({required this.id, required this.title, required this.lng, required this.revision, required this.live, required this.slug, required this.downloadEnabled, required this.seoGeoEnabled, required this.publicTitle, required this.faviconEmoji, required this.signInToView, required this.reviewEnabled, required this.showcase, required this.schemaVersion, required this.createdAt, required this.updatedAt});
 
   factory ResumeSummary.fromJson(Object? json) {
     final map = asObject(json, 'ResumeSummary');
@@ -805,6 +1292,7 @@ class ResumeSummary {
       publicTitle: map['publicTitle'] == null ? null : asString(map['publicTitle'], 'ResumeSummary.publicTitle'),
       faviconEmoji: map['faviconEmoji'] == null ? null : asString(map['faviconEmoji'], 'ResumeSummary.faviconEmoji'),
       signInToView: asBool(map['signInToView'], 'ResumeSummary.signInToView'),
+      reviewEnabled: asBool(map['reviewEnabled'], 'ResumeSummary.reviewEnabled'),
       showcase: map['showcase'] == null ? null : ResumeShowcase.fromJson(map['showcase']),
       schemaVersion: asInt(map['schemaVersion'], 'ResumeSummary.schemaVersion'),
       createdAt: asString(map['createdAt'], 'ResumeSummary.createdAt'),
@@ -823,6 +1311,7 @@ class ResumeSummary {
   final String? publicTitle;
   final String? faviconEmoji;
   final bool signInToView;
+  final bool reviewEnabled;
   final ResumeShowcase? showcase;
   final int schemaVersion;
   final String createdAt;
@@ -840,6 +1329,7 @@ class ResumeSummary {
     'publicTitle': publicTitle,
     'faviconEmoji': faviconEmoji,
     'signInToView': signInToView,
+    'reviewEnabled': reviewEnabled,
     'showcase': showcase?.toJson(),
     'schemaVersion': schemaVersion,
     'createdAt': createdAt,

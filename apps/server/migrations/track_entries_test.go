@@ -15,7 +15,7 @@ const oauthScopesWithTracks = "resumes:read resumes:write projects:read projects
 
 func TestTrackEntriesMigrationUpDownUp(t *testing.T) {
 	t.Parallel()
-	const lastVersionWithoutTracks = 22
+	const lastVersionWithoutTracks = 26
 	dsn := newTestDatabase(t)
 	db, err := migrations.Open(dsn)
 	if err != nil {

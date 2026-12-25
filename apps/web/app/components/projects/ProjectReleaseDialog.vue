@@ -18,6 +18,7 @@ const props = defineProps<{
   readonly action: ReleaseAction;
   readonly copy: ProjectsCopy;
   readonly linkedCount?: number;
+  readonly proposedSlug?: string;
 }>();
 const emit = defineEmits<{ close: [] }>();
 
@@ -72,7 +73,7 @@ const retryProviderStart = computed(() =>
 watch(() => [props.open, props.project?.id] as const, ([open]) => {
   if (!open) return;
   props.action.reset();
-  slug.value = props.project?.slug ?? '';
+  slug.value = props.proposedSlug ?? props.project?.slug ?? '';
   password.value = '';
   providerLinkActivated.value = false;
 }, { immediate: true });
@@ -120,7 +121,7 @@ function close(): void {
         :label="copy.newAddress"
         :hint="copy.addressHint"
         :error="slugError"
-        :disabled="busy || reauthStep"
+        :disabled="busy || reauthStep || proposedSlug !== undefined"
         autocomplete="off"
         name="slug"
         :control-attrs="{ 'data-action': 'project-new-address' }"

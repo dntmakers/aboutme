@@ -12,6 +12,7 @@ import {
   PROJECT_LIMIT,
   type Project,
 } from '@/components/projects/projectDocument';
+import { takeDeletedByAccept } from '@/components/projects/projectReview';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -21,6 +22,7 @@ import {
 } from '@/composables/projectsApi';
 import { useProjectList } from '@/composables/useProjects';
 import { workspaceTitles } from '@/i18n/meta';
+import { projectProposalsCopy } from '@/i18n/project-proposals';
 import { projectsCopy } from '@/i18n/projects';
 
 const locale = useRouteLocale();
@@ -32,6 +34,7 @@ const { providerLogin } = useCapabilities();
 const now = useNow();
 const api = createProjectsApi();
 const list = useProjectList(locale, { api, auth });
+const deletedByAccept = takeDeletedByAccept();
 const createOpen = ref(false);
 const release = ref<{ kind: ReleaseKind; project: Project } | null>(null);
 const action = createReleaseAction({
@@ -143,6 +146,14 @@ function closeRelease(): void {
         </Button>
       </div>
     </div>
+    <StatusBanner
+      v-if="deletedByAccept !== null"
+      focus-on-mount
+      kind="success"
+      testid="project-deleted-by-accept"
+    >
+      {{ projectProposalsCopy[locale].deletedByAccept(deletedByAccept) }}
+    </StatusBanner>
     <p
       v-if="list.atLimit.value"
       class="text-sm text-muted-foreground"

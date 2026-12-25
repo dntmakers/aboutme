@@ -46,6 +46,7 @@ type agentGrantData struct {
 	Scopes     Scopes     `json:"scopes"`
 	CreatedAt  time.Time  `json:"createdAt"`
 	LastUsedAt *time.Time `json:"lastUsedAt"`
+	Connected  bool       `json:"connected"`
 }
 
 type agentGrantsData struct {
@@ -213,15 +214,15 @@ func (s *Service) handleAgentGrants(w http.ResponseWriter, r *http.Request) {
 		writeSessionRequired(w)
 		return
 	}
-	rows, err := s.queries.ListLiveOAuthGrantsForUser(r.Context(), store.ListLiveOAuthGrantsForUserParams{
-		UserID: session.UserID, LimitRows: agentGrantLimit,
+	rows, err := s.queries.ListRevocableOAuthGrantsForUser(r.Context(), store.ListRevocableOAuthGrantsForUserParams{
+		UserID: session.UserID, Now: s.clock(), LimitRows: grantRevocationSweepLimit,
 	})
 	if err != nil {
 		writeSessionInternalError(w)
 		return
 	}
 	grants := make([]agentGrantData, 0, len(rows))
-	for _, row := range rows {
+	for _, row := range listedGrants(rows) {
 		kind, host := clientDisplay(row.MetadataUrl)
 		scopes, parseErr := ParseStoredScopes(row.Scopes)
 		if parseErr != nil {
@@ -236,10 +237,22 @@ func (s *Service) handleAgentGrants(w http.ResponseWriter, r *http.Request) {
 		grants = append(grants, agentGrantData{
 			ClientKind: kind, ClientHost: host,
 			ID: row.ID.String(), ClientName: row.ClientName, Scopes: scopes,
-			CreatedAt: row.CreatedAt.UTC(), LastUsedAt: lastUsedAt,
+			CreatedAt: row.CreatedAt.UTC(), LastUsedAt: lastUsedAt, Connected: row.Connected,
 		})
 	}
 	api.WriteData(w, http.StatusOK, agentGrantsData{Grants: grants})
+}
+
+func listedGrants(rows []store.ListRevocableOAuthGrantsForUserRow) []store.ListRevocableOAuthGrantsForUserRow {
+	listed := make([]store.ListRevocableOAuthGrantsForUserRow, 0, 2*agentGrantLimit)
+	counts := map[bool]int{}
+	for _, row := range rows {
+		if counts[row.Connected] < agentGrantLimit {
+			counts[row.Connected]++
+			listed = append(listed, row)
+		}
+	}
+	return listed
 }
 
 func (s *Service) handleRevokeAgentGrant(w http.ResponseWriter, r *http.Request) {
@@ -265,8 +278,9 @@ func (s *Service) handleRevokeAgentGrant(w http.ResponseWriter, r *http.Request)
 }
 
 func (s *Service) revokeAgentGrant(ctx context.Context, userID, grantID uuid.UUID) (err error) {
-	rows, err := s.queries.ListLiveOAuthGrantsForUser(ctx, store.ListLiveOAuthGrantsForUserParams{
-		UserID: userID, LimitRows: agentGrantLimit,
+	now := s.clock()
+	rows, err := s.queries.ListRevocableOAuthGrantsForUser(ctx, store.ListRevocableOAuthGrantsForUserParams{
+		UserID: userID, Now: now, LimitRows: grantRevocationSweepLimit,
 	})
 	if err != nil {
 		return err
@@ -301,21 +315,29 @@ func (s *Service) revokeAgentGrant(ctx context.Context, userID, grantID uuid.UUI
 	if err != nil {
 		return err
 	}
-	if grant.UserID != userID || grant.ClientID != clientID || grant.RevokedAt != nil {
+	if grant.UserID != userID || grant.ClientID != clientID {
 		return errAgentGrantNotFound
 	}
-	now := s.clock()
-	if _, err := q.RevokeOAuthGrantForUser(ctx, store.RevokeOAuthGrantForUserParams{
-		ID: grantID, UserID: userID, RevokedAt: now,
-	}); errors.Is(err, pgx.ErrNoRows) {
-		return errAgentGrantNotFound
-	} else if err != nil {
+	if grant.RevokedAt == nil {
+		if _, err := q.RevokeOAuthGrantForUser(ctx, store.RevokeOAuthGrantForUserParams{
+			ID: grantID, UserID: userID, RevokedAt: now,
+		}); errors.Is(err, pgx.ErrNoRows) {
+			return errAgentGrantNotFound
+		} else if err != nil {
+			return err
+		}
+		if _, err := q.RevokeOAuthTokensForGrant(ctx, store.RevokeOAuthTokensForGrantParams{
+			GrantID: grantID, RevokedAt: now,
+		}); err != nil {
+			return err
+		}
+	}
+	withdrawn, err := withdrawProposalsTx(ctx, q, userID, grantID, now)
+	if err != nil {
 		return err
 	}
-	if _, err := q.RevokeOAuthTokensForGrant(ctx, store.RevokeOAuthTokensForGrantParams{
-		GrantID: grantID, RevokedAt: now,
-	}); err != nil {
-		return err
+	if grant.RevokedAt != nil && withdrawn == 0 {
+		return errAgentGrantNotFound
 	}
 	return tx.Commit(ctx)
 }

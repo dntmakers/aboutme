@@ -20,7 +20,10 @@ var requiredTools = [...]string{
 	"upload_photo", "upsert_entry",
 }
 
-const maxToolListPages = 32
+const (
+	reviewTool       = "list_proposals"
+	maxToolListPages = 32
+)
 
 func discoverTools(ctx context.Context, client sdkToolClient) ([]string, error) {
 	seenTools := make(map[string]struct{}, len(requiredTools))
@@ -46,7 +49,7 @@ func discoverTools(ctx context.Context, client sdkToolClient) ([]string, error) 
 			if tool == nil || tool.Name == "" {
 				return nil, errToolRegistry
 			}
-			if len(seenTools) == len(requiredTools) {
+			if len(seenTools) == len(requiredTools)+1 {
 				return nil, errToolRegistry
 			}
 			if _, ok := seenTools[tool.Name]; ok {
@@ -59,10 +62,13 @@ func discoverTools(ctx context.Context, client sdkToolClient) ([]string, error) 
 		}
 		cursor = result.NextCursor
 	}
-	if len(seenTools) != len(requiredTools) {
+	names := make([]string, 0, len(seenTools))
+	if _, ok := seenTools[reviewTool]; ok {
+		names = append(names, reviewTool)
+	}
+	if len(seenTools) != len(requiredTools)+len(names) {
 		return nil, errToolRegistry
 	}
-	names := make([]string, 0, len(seenTools))
 	for _, expected := range requiredTools {
 		if _, ok := seenTools[expected]; !ok {
 			return nil, errToolRegistry

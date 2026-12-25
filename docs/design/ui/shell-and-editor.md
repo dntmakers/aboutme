@@ -115,6 +115,10 @@ The editor is a four-region workspace on the flat `--editor-canvas` fill, with
 no canvas glows:
 
 1. A 4 rem tool rail for Document, Structure, Design, Templates, and Photo.
+   While change review is on it also holds
+   [Proposed changes](proposed-changes.md#entry-point-and-count), and the
+   publish dialog holds
+   [the review setting](proposed-changes-surfaces.md#review-setting).
 2. A 16.5 rem resume outline with Personal details, `--muted-foreground` section
    icons, a collapsible list, and Add section actions.
 3. A preview region, at least 29.5 rem wide, holding the rendered sheet. The

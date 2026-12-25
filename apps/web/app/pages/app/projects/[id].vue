@@ -21,6 +21,7 @@ import ProjectEvidence from '@/components/projects/ProjectEvidence.vue';
 import ProjectLanguageDialog
   from '@/components/projects/ProjectLanguageDialog.vue';
 import ProjectLeaveDialog from '@/components/projects/ProjectLeaveDialog.vue';
+import ProjectProposals from '@/components/projects/ProjectProposals.vue';
 import ProjectReleaseDialog
   from '@/components/projects/ProjectReleaseDialog.vue';
 import ProjectResumes from '@/components/projects/ProjectResumes.vue';
@@ -37,6 +38,7 @@ import { issueMessage, issueTarget } from '@/components/projects/projectIssues';
 import { useProjectEvidence } from '@/components/projects/projectEvidenceState';
 import { takeUnlinked } from '@/components/projects/projectLinks';
 import { useProjectResumes } from '@/components/projects/projectResumesState';
+import { useProjectReview } from '@/components/projects/projectReview';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -68,7 +70,7 @@ const copy = computed(() => projectsCopy[locale.value]);
 useHead({ title: computed(() => workspaceTitles[locale.value].projects) });
 
 const auth = useAuth();
-const { providerLogin, githubEvidence } = useCapabilities();
+const { providerLogin, githubEvidence, changeReview } = useCapabilities();
 const api = createProjectsApi();
 const editor = useProjectEditor(id, { api, auth });
 const drafts = createFieldDrafts();
@@ -136,6 +138,28 @@ const showEvidence = computed(() =>
   githubEvidence.value && evidence.available.value);
 useEvidenceReturn(picker, computed(() =>
   showEvidence.value && editor.view.value === 'ready'));
+const {
+  proposals,
+  section: proposalSection,
+  dialog: proposalDialog,
+} = useProjectReview({
+  projectId: id,
+  editor,
+  resumes,
+  blocked: computed(() =>
+    changed.value || editor.saving.value || evidenceWriting.value),
+  enabled: changeReview,
+  providerLogin,
+  untitled: () => copy.value.untitled,
+  openFirst: route.hash === '#project-proposals',
+  api,
+  auth,
+  leave: () => {
+    leaving = true;
+    return navigateTo('/app/projects');
+  },
+});
+const titleHeading = ref<HTMLElement | null>(null);
 const notLinked = takeUnlinked(id);
 const saveMark = computed(() => {
   if (editor.saving.value) return 'saving';
@@ -225,7 +249,7 @@ function removeLanguage(): void {
 }
 
 async function save(): Promise<void> {
-  if (evidenceWriting.value) return;
+  if (evidenceWriting.value || proposals.busy.value) return;
   const held = drafts.flushAll();
   await editor.save(held ? [{ path: 'dates', code: 'date-range-order' }] : []);
 }
@@ -315,8 +339,10 @@ function closeRelease(): void {
       @submit.prevent="save"
     >
       <h1
+        ref="titleHeading"
         class="mb-6 text-2xl font-extrabold tracking-[-0.02em] break-words"
         data-testid="project-title"
+        tabindex="-1"
       >
         {{ title }}
       </h1>
@@ -353,6 +379,16 @@ function closeRelease(): void {
           {{ copy.reload }}
         </Button>
       </StatusBanner>
+      <ProjectProposals
+        v-if="changeReview"
+        v-bind="proposalSection"
+        @accept="proposals.accept"
+        @dismiss="proposals.reject"
+        @focus-handled="proposals.ackFocus"
+        @focus-heading="titleHeading?.focus()"
+        @reject="proposals.reject"
+        @retry-load="proposals.reload"
+      />
 
       <section
         aria-labelledby="project-text-title"
@@ -574,7 +610,8 @@ function closeRelease(): void {
       >
         <StateMark :state="saveMark" />
         <Button
-          :disabled="!changed || editor.saving.value || evidenceWriting"
+          :disabled="!changed || editor.saving.value || evidenceWriting
+            || proposals.busy.value"
           data-action="project-save"
           type="submit"
         >
@@ -604,6 +641,12 @@ function closeRelease(): void {
       :action="action"
       :copy="copy"
       @close="closeRelease"
+    />
+    <ProjectReleaseDialog
+      v-if="changeReview"
+      v-bind="proposalDialog"
+      :copy="copy"
+      @close="proposals.cancelConfirmation"
     />
     <EvidenceDialog
       v-if="showEvidence"

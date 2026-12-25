@@ -12,7 +12,7 @@ import (
 
 func TestCapabilitiesHandler_ReflectsFlagsAndRejectsOtherMethods(t *testing.T) {
 	t.Parallel()
-	h := api.CapabilitiesHandler(api.Capabilities{ProviderLogin: true, Providers: []string{"google"}, AgentAccess: false, PasswordRegistration: true, PasskeyEnrollment: true, TotpEnrollment: true, SignInToView: true, GitHubEvidence: true,
+	h := api.CapabilitiesHandler(api.Capabilities{ProviderLogin: true, Providers: []string{"google"}, AgentAccess: false, PasswordRegistration: true, PasskeyEnrollment: true, TotpEnrollment: true, SignInToView: true, ChangeReview: true, GitHubEvidence: true,
 		NativeApp: &api.NativeAppCapability{MinimumBuild: api.NativeAppMinimumBuild{IOS: 3, Android: 4}}})
 
 	rec := httptest.NewRecorder()
@@ -27,12 +27,12 @@ func TestCapabilitiesHandler_ReflectsFlagsAndRejectsOtherMethods(t *testing.T) {
 		t.Fatalf("decode: %v", err)
 	}
 	providers, ok := body.Data["providers"].([]any)
-	if !ok || len(body.Data) != 10 || body.Data["tracks"] != true || body.Data["providerLogin"] != true || body.Data["agentAccess"] != false ||
+	if !ok || len(body.Data) != 11 || body.Data["tracks"] != true || body.Data["providerLogin"] != true || body.Data["agentAccess"] != false ||
 		len(providers) != 1 || providers[0] != "google" || body.Data["passwordRegistration"] != true ||
 		body.Data["passkeyEnrollment"] != true || body.Data["totpEnrollment"] != true ||
-		body.Data["signInToView"] != true || body.Data["githubEvidence"] != true ||
+		body.Data["signInToView"] != true || body.Data["changeReview"] != true || body.Data["githubEvidence"] != true ||
 		!reflect.DeepEqual(body.Data["nativeApp"], map[string]any{"minimumBuild": map[string]any{"ios": 3.0, "android": 4.0}}) {
-		t.Fatalf("data = %v, want exactly providerLogin=true providers=[google] agentAccess=false passwordRegistration=true passkeyEnrollment=true totpEnrollment=true signInToView=true githubEvidence=true tracks=true nativeApp builds 3 and 4", body.Data)
+		t.Fatalf("data = %v, want exactly providerLogin=true providers=[google] agentAccess=false passwordRegistration=true passkeyEnrollment=true totpEnrollment=true signInToView=true changeReview=true githubEvidence=true tracks=true nativeApp builds 3 and 4", body.Data)
 	}
 
 	for _, method := range []string{http.MethodPost, http.MethodHead, http.MethodPut, http.MethodDelete} {

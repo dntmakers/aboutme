@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { ChevronLeft } from '@lucide/vue';
 import { computed, nextTick, provide, ref } from 'vue';
-import { guideCopy, mcpServerUrl } from '@/i18n/guide';
+import { useReviewCapability } from '@/composables/useReviewCapability';
+import { mcpServerUrl } from '@/i18n/guide';
+import { guideView } from '@/i18n/guide-review';
 import { knowledgeCopy } from '@/i18n/knowledge';
 import { pageTitle } from '@/i18n/meta';
 import GuideCanCannot from '@/components/guide/GuideCanCannot.vue';
@@ -16,7 +18,8 @@ import { knowledgeIndexPath } from '../../knowledge/paths';
 useLowercaseGuideAddress();
 
 const { locale } = useLocale();
-const copy = computed(() => guideCopy[locale.value]);
+const reviewing = await useReviewCapability();
+const copy = computed(() => guideView(locale.value, reviewing.value));
 
 useSiteSeo(() => ({
   path: '/guide/mcp',
@@ -133,7 +136,7 @@ provide(verifyAnnounceKey, (message: string) => {
         {{ copy.tryRequest.note }}
       </p>
       <p class="mt-3 text-[13px] text-muted-foreground">
-        {{ copy.tryRequest.after }}
+        <GuideRichText :line="copy.tryRequest.after" />
       </p>
     </section>
 

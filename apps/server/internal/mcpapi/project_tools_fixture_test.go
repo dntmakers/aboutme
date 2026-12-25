@@ -51,9 +51,8 @@ type projectToolEvidence struct {
 func (projectToolEvidence) Enabled() bool { return true }
 
 type projectToolWorld struct {
+	toolServer
 	h           *bearerHarness
-	session     *mcp.ClientSession
-	url         string
 	resumes     *resume.Store
 	atlas       project.Project
 	beacon      project.Project
@@ -95,11 +94,17 @@ func newProjectToolHarness(t *testing.T, scopes string) *bearerHarness {
 
 func startProjectToolServer(t *testing.T, h *bearerHarness) *mcp.ClientSession {
 	t.Helper()
-	session, _ := startProjectToolServerAt(t, h)
-	return session
+	return startToolServer(t, h, false).session
 }
 
-func startProjectToolServerAt(t *testing.T, h *bearerHarness) (*mcp.ClientSession, string) {
+type toolServer struct {
+	session     *mcp.ClientSession
+	url         string
+	media       media.Backend
+	coordinator *publicstate.Coordinator
+}
+
+func startToolServer(t *testing.T, h *bearerHarness, changeReview bool) toolServer {
 	t.Helper()
 	raw, _ := h.createToken(t, oauthsrv.TokenKindAccess)
 	projector := docmigrate.NewIdentityProjector()
@@ -118,10 +123,11 @@ func startProjectToolServerAt(t *testing.T, h *bearerHarness) (*mcp.ClientSessio
 	resumes := resumeapi.New(resume.NewStore(h.pool, projector), resume.NewIdempotencyStore(h.pool), projector, backend,
 		resumeapi.Options{
 			Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Clock: h.clock.Now,
-			Coordinator: coordinator, RecoveryPool: h.pool,
+			Coordinator: coordinator, RecoveryPool: h.pool, ChangeReviewEnabled: changeReview,
 		})
 	projects := projectapi.New(h.pool, resume.NewIdempotencyStore(h.pool), projectapi.Options{
 		AllowSlug: func(uuid.UUID, time.Time) bool { return true }, Clock: h.clock.Now, Links: resumes, Evidence: projectToolEvidence{},
+		ChangeReviewEnabled: changeReview,
 	})
 	aliases, err := skillevidence.LoadAliases()
 	if err != nil {
@@ -131,20 +137,26 @@ func startProjectToolServerAt(t *testing.T, h *bearerHarness) (*mcp.ClientSessio
 	handler, err := NewServer(ServerDependencies{
 		Bearer: h.bearer, Resumes: resumes, Projects: projects, SkillEvidence: skills,
 		Tracks: trackapi.New(h.pool, resume.NewIdempotencyStore(h.pool), trackapi.Options{Clock: h.clock.Now}), Rates: mustTestMCPRates(t), MaxRequestBodyBytes: maxMCPRequestBytes,
+		ChangeReviewEnabled: changeReview,
 	})
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
 	}
 	httpServer := httptest.NewServer(handler)
 	t.Cleanup(httpServer.Close)
-	return connectMCPClient(t, httpServer.URL, raw, ""), httpServer.URL
+	return toolServer{session: connectMCPClient(t, httpServer.URL, raw, ""), url: httpServer.URL, media: backend, coordinator: coordinator}
 }
 
 func newProjectToolWorld(t *testing.T, scopes string) *projectToolWorld {
 	t.Helper()
+	return newToolWorld(t, scopes, false)
+}
+
+func newToolWorld(t *testing.T, scopes string, changeReview bool) *projectToolWorld {
+	t.Helper()
 	h := newProjectToolHarness(t, scopes)
 	w := &projectToolWorld{h: h, resumes: resume.NewStore(h.pool, docmigrate.NewIdentityProjector())}
-	w.session, w.url = startProjectToolServerAt(t, h)
+	w.toolServer = startToolServer(t, h, changeReview)
 	w.atlas = createProjectToolProject(t, h, h.user.ID, "atlas", "Atlas")
 	w.beacon = createProjectToolProject(t, h, h.user.ID, "beacon", "Beacon")
 	w.carto = createProjectToolProject(t, h, h.user.ID, "carto", "Carto")

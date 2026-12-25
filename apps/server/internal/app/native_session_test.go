@@ -383,13 +383,22 @@ func TestAssistantToken_OpensNoNativeOperation(t *testing.T) {
 	if rec := n.do(t, http.MethodPost, nativeRouterOrigin+"/mcp", initialize, header); rec.Code == http.StatusUnauthorized {
 		t.Fatalf("the assistant token does not work at /mcp: %d (%s)", rec.Code, rec.Body)
 	}
+	hidden := 0
 	for _, operation := range contractOperations(t) {
 		if !operation.accepts("nativeBearer") {
 			continue
 		}
-		if rec := n.do(t, operation.Method, operation.url(), "", bearerHeader(token)); rec.Code != http.StatusUnauthorized {
-			t.Errorf("%s with an assistant token = %d, want 401", operation.ID, rec.Code)
+		want := http.StatusUnauthorized
+		if strings.Contains(operation.Path, "/proposals") {
+			want = http.StatusNotFound
+			hidden++
 		}
+		if rec := n.do(t, operation.Method, operation.url(), "", bearerHeader(token)); rec.Code != want {
+			t.Errorf("%s with an assistant token = %d, want %d", operation.ID, rec.Code, want)
+		}
+	}
+	if hidden != 6 {
+		t.Fatalf("%d proposal operations accept the app, want 6", hidden)
 	}
 }
 

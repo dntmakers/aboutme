@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import LegalDocument from '@/components/legal/LegalDocument.vue';
-import { legalCopy } from '@/i18n/legal';
+import { useReviewCapability } from '@/composables/useReviewCapability';
+import { legalView } from '@/i18n/legal-review';
 import { pageTitle } from '@/i18n/meta';
 
 const { locale } = useLocale();
-const copy = computed(() => legalCopy[locale.value]);
+const reviewing = await useReviewCapability();
+const copy = computed(() => legalView(locale.value, reviewing.value));
 
 useSiteSeo(() => ({
   path: '/terms',

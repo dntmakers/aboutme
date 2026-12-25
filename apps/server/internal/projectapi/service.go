@@ -27,6 +27,8 @@ type Options struct {
 	Clock        func() time.Time
 	Links        LinkedResumes
 	Evidence     EvidenceSource
+
+	ChangeReviewEnabled bool
 }
 
 type LinkedResumes interface {
@@ -34,6 +36,10 @@ type LinkedResumes interface {
 	ReplaceProject(context.Context, resumeapi.ProjectReplacement) (resume.ExecuteResult, error)
 	RemoveProject(context.Context, resumeapi.ProjectRemoval) (resume.ExecuteResult, error)
 	EditProjectEvidence(context.Context, resumeapi.ProjectEvidenceEdit) (resume.ExecuteResult, error)
+	ProjectUnderReview(context.Context, uuid.UUID, uuid.UUID) (bool, error)
+	ProjectUnderReviewTx(context.Context, *store.Queries, uuid.UUID, uuid.UUID) (bool, error)
+	ProjectsUnderReviewTx(context.Context, *store.Queries, uuid.UUID) (map[uuid.UUID]bool, error)
+	PublishedLinks(context.Context, *store.Queries, uuid.UUID, uuid.UUID) ([]uuid.UUID, error)
 }
 
 type idempotencyStore interface {
@@ -55,13 +61,15 @@ type Service struct {
 	links       LinkedResumes
 	evidence    EvidenceSource
 	readHook    func()
+
+	changeReview bool
 }
 
 func New(pool *store.Pool, idem *resume.IdempotencyStore, opts Options) *Service {
 	if opts.Clock == nil {
 		opts.Clock = time.Now
 	}
-	return &Service{pool: pool, q: store.New(pool), projects: project.NewStore(), idempotency: idem, sessions: opts.Sessions, origin: opts.PublicOrigin, readLimit: opts.ReadLimit, writeLimit: opts.WriteLimit, allowSlug: opts.AllowSlug, now: opts.Clock, links: opts.Links, evidence: opts.Evidence}
+	return &Service{pool: pool, q: store.New(pool), projects: project.NewStore(), idempotency: idem, sessions: opts.Sessions, origin: opts.PublicOrigin, readLimit: opts.ReadLimit, writeLimit: opts.WriteLimit, allowSlug: opts.AllowSlug, now: opts.Clock, links: opts.Links, evidence: opts.Evidence, changeReview: opts.ChangeReviewEnabled}
 }
 
 func (s *Service) RegisterRoutes(mux *http.ServeMux) {
@@ -69,6 +77,7 @@ func (s *Service) RegisterRoutes(mux *http.ServeMux) {
 		mux.Handle(path, http.HandlerFunc(s.dispatch))
 	}
 	s.registerEvidence(mux)
+	s.registerProposals(mux)
 }
 
 func (s *Service) dispatch(w http.ResponseWriter, r *http.Request) {
@@ -115,6 +124,8 @@ type resource struct {
 	project.Project
 	LinkedResumeIDs []uuid.UUID         `json:"linkedResumeIds"`
 	Evidence        *[]project.Evidence `json:"evidence,omitempty"`
+
+	PendingProposalCount *int64 `json:"pendingProposalCount,omitempty"`
 }
 
 func resourceOf(p project.Project, links map[uuid.UUID][]uuid.UUID) resource {
@@ -132,14 +143,19 @@ func (s *Service) read(w http.ResponseWriter, r *http.Request) {
 		writeError(w, sessionError())
 		return
 	}
-	s.readFor(w, r, sess.UserID)
-}
-
-func (s *Service) readFor(w http.ResponseWriter, r *http.Request, owner uuid.UUID) {
 	if r.PathValue("id") != "" {
-		s.readOne(w, r, owner)
+		s.readOne(w, r, sess.UserID)
 		return
 	}
+	counts, err := s.pendingProposalCounts(r.Context(), sess.UserID)
+	if err != nil {
+		writeError(w, mapError(err))
+		return
+	}
+	s.readList(w, r, sess.UserID, func(item *resource) { item.PendingProposalCount = new(counts[item.ID]) })
+}
+
+func (s *Service) readList(w http.ResponseWriter, r *http.Request, owner uuid.UUID, describe func(*resource)) {
 	links, err := s.links.LinkedResumeIDs(r.Context(), s.q, owner)
 	if err != nil {
 		writeError(w, mapError(err))
@@ -153,6 +169,7 @@ func (s *Service) readFor(w http.ResponseWriter, r *http.Request, owner uuid.UUI
 	out := make([]resource, len(projects))
 	for i, p := range projects {
 		out[i] = resourceOf(p, links)
+		describe(&out[i])
 	}
 	api.WriteData(w, 200, struct {
 		Projects []resource `json:"projects"`

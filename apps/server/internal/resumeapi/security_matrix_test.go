@@ -106,6 +106,7 @@ func TestIdempotency_CSRFRetryReusesKey(t *testing.T) {
 
 func TestEveryMutation_MediaTypeMatrix(t *testing.T) {
 	h := newResumeAPITestHarness(t)
+	h.service.changeReviewEnabled = true
 	beforeResumes := h.snapshotUserTable(t, "resumes")
 	beforeRecords := h.snapshotUserTable(t, "idempotency_records")
 	beforeObjects := snapshotObjectKeys(t, h)
@@ -220,6 +221,7 @@ func TestStrictDecodeRejectsNullScalarsWithoutWriting(t *testing.T) {
 
 func TestCrossUser_EveryRoute_IndistinguishableFromMissing(t *testing.T) {
 	h := newResumeAPITestHarness(t)
+	h.service.changeReviewEnabled = true
 	doc := loadMinimalDocument(t)
 	doc.Content = map[string]schema.Section{
 		"work": schema.NewWorkSection(nil, nil, []schema.WorkEntry{{ID: "01890f47-7e8a-7b2a-8d70-9a1f2c3d4e60"}}),
@@ -319,7 +321,7 @@ func mutationSecurityRequest(t *testing.T, h *resumeAPITestHarness, route routeS
 		req.Header.Set("Referer", referer)
 	}
 	req.Header.Set("Idempotency-Key", uuid.NewString())
-	if route.Operation != "createResume" && !checkpointDeletionOperation(route.Operation) {
+	if route.Operation != "createResume" && !versionlessOperation(route.Operation) {
 		req.Header.Set("If-Match", `"r1"`)
 	}
 	if contentType == "" {
@@ -361,6 +363,7 @@ func crossUserRouteRequest(t *testing.T, h *resumeAPITestHarness, route routeSpe
 	path = strings.ReplaceAll(path, "{sectionKey}", "work")
 	path = strings.ReplaceAll(path, "{entryId}", "01890f47-7e8a-7b2a-8d70-9a1f2c3d4e60")
 	path = strings.ReplaceAll(path, "{checkpointId}", "01890f47-7e8a-7b2a-8d70-9a1f2c3d4e61")
+	path = strings.ReplaceAll(path, "{proposalId}", "01890f47-7e8a-7b2a-8d70-9a1f2c3d4e62")
 	body, contentType := crossUserRouteBody(t, route)
 	req, err := http.NewRequestWithContext(h.ctx, route.Method, h.server.URL+path, body)
 	if err != nil {
@@ -371,7 +374,7 @@ func crossUserRouteRequest(t *testing.T, h *resumeAPITestHarness, route routeSpe
 		req.Header.Set("Origin", resumeAPITestOrigin)
 		req.Header.Set(auth.CSRFHeaderName, csrfToken)
 		req.Header.Set("Idempotency-Key", uuid.NewString())
-		if !checkpointDeletionOperation(route.Operation) {
+		if !versionlessOperation(route.Operation) {
 			req.Header.Set("If-Match", `"r1"`)
 		}
 		if contentType != "" {
@@ -431,6 +434,8 @@ func routeByOperationForTest(t *testing.T, operation string) routeSpec {
 
 func routeSecurityBody(route routeSpec) io.Reader {
 	switch route.Operation {
+	case "acceptResumeProposal", "rejectResumeProposal":
+		return strings.NewReader(`{"changes":[{"id":"01890f47-7e8a-7b2a-8d70-9a1f2c3d4e63","sequence":1}]}`)
 	case "createResume":
 		return strings.NewReader(`{"title":"security matrix"}`)
 	case "updateResumeMetadata":

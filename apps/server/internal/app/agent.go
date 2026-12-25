@@ -119,7 +119,7 @@ func NewAgents(ctx context.Context, cfg config.Config, pool *store.Pool, queries
 	}
 	mcpHandler, err := mcpapi.NewServer(mcpapi.ServerDependencies{
 		Bearer: bearer, Resumes: resumes, Projects: projects, SkillEvidence: skillEvidence, Tracks: tracks,
-		Rates: mcpRates, MaxRequestBodyBytes: a.MCPBodyLimitBytes,
+		Rates: mcpRates, MaxRequestBodyBytes: a.MCPBodyLimitBytes, ChangeReviewEnabled: cfg.ChangeReviewEnabled,
 	})
 	if err != nil {
 		return nil, err

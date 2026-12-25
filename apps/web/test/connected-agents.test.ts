@@ -34,6 +34,7 @@ const grant = {
   id: 'grant-1',
   clientName: '<img src=x onerror=alert(1)>',
   clientKind: 'cimd', clientHost: 'client.example',
+  connected: true,
   scopes: ['resumes:read', 'resumes:write'],
   createdAt: '2026-09-01T09:00:00Z',
   lastUsedAt: null,
@@ -347,6 +348,51 @@ describe('ConnectedAgents', () => {
     await new Promise((resolve) => setTimeout(resolve, 250));
     expect(document.body.querySelector('[role="alertdialog"]')).toBeNull();
     expect(document.activeElement).toBe(trigger.element);
+    wrapper.unmount();
+  });
+
+  it.each([
+    ['vi', 'Đã ngắt kết nối, còn thay đổi đang chờ', 'Hủy các thay đổi',
+      'Hủy các thay đổi đang chờ?'],
+    ['en', 'Disconnected, changes waiting', 'Withdraw changes',
+      'Withdraw the waiting changes?'],
+  ] as const)('withdraws the changes of a disconnected agent in %s', async (
+    locale, label, action, title,
+  ) => {
+    setSiteLocale(locale);
+    let grants: unknown[] = [
+      { ...grant, id: 'live' }, { ...grant, connected: false },
+    ];
+    agentHandler = () => ({ data: { grants } });
+    deleteHandler = (event) => {
+      grants = grants.slice(0, 1);
+      setResponseStatus(event, 204);
+      return null;
+    };
+    const wrapper = await mountSuspended(ConnectedAgents, {
+      attachTo: document.body,
+    });
+    await flushPromises();
+    const [live, gone] = wrapper.findAll('[data-testid="agent-row"]');
+    expect(live!.find('[data-testid="agent-disconnected"]').exists())
+      .toBe(false);
+    expect(gone!.get('[data-testid="agent-disconnected"]').text())
+      .toBe(label);
+    const button = gone!.get('[data-testid="agent-revoke"]');
+    expect(button.text()).toBe(action);
+    await button.trigger('click');
+    await flushPromises();
+    expect(document.body.querySelector('[role="alertdialog"] h2')?.textContent)
+      .toContain(title);
+    document.body.querySelector<HTMLButtonElement>(
+      '[data-action="agent-revoke-confirm"]',
+    )!.click();
+    await vi.waitFor(() => expect(
+      wrapper.findAll('[data-testid="agent-row"]')).toHaveLength(1));
+    expect(wrapper.find('[data-testid="agent-disconnected"]').exists())
+      .toBe(false);
+    expect(document.activeElement)
+      .toBe(wrapper.get('#agents-title').element);
     wrapper.unmount();
   });
 

@@ -146,3 +146,239 @@ enum PasswordPolicyIssue {
 
   String toJson() => _wire ?? (throw StateError('PasswordPolicyIssue.unknown cannot be sent'));
 }
+
+class ProjectContent {
+  const ProjectContent({this.dates, this.repositoryUrl, this.demoUrl, this.technologies, required this.defaultLanguage, required this.text});
+
+  factory ProjectContent.fromJson(Object? json) {
+    final map = asObject(json, 'ProjectContent');
+    return ProjectContent(
+      dates: map.containsKey('dates') ? Present(map['dates'] == null ? null : PublicDateRange.fromJson(map['dates'])) : null,
+      repositoryUrl: map.containsKey('repositoryUrl') ? asString(map['repositoryUrl'], 'ProjectContent.repositoryUrl') : null,
+      demoUrl: map.containsKey('demoUrl') ? asString(map['demoUrl'], 'ProjectContent.demoUrl') : null,
+      technologies: map.containsKey('technologies') ? asList(map['technologies'], 'ProjectContent.technologies', (item) => asString(item, 'ProjectContent.technologies')) : null,
+      defaultLanguage: asString(map['defaultLanguage'], 'ProjectContent.defaultLanguage'),
+      text: asMap(map['text'], 'ProjectContent.text', (value) => ProjectText.fromJson(value)),
+    );
+  }
+
+  final Present<PublicDateRange?>? dates;
+  final String? repositoryUrl;
+  final String? demoUrl;
+  final List<String>? technologies;
+  final String defaultLanguage;
+  final Map<String, ProjectText> text;
+
+  Map<String, Object?> toJson() => {
+    if (dates case final present?) 'dates': present.value?.toJson(),
+    'repositoryUrl': ?repositoryUrl,
+    'demoUrl': ?demoUrl,
+    'technologies': ?technologies,
+    'defaultLanguage': defaultLanguage,
+    'text': text.map((key, value) => MapEntry(key, value.toJson())),
+  };
+}
+
+class ProjectText {
+  const ProjectText({this.name, this.role, this.summary, this.outcome, this.description});
+
+  factory ProjectText.fromJson(Object? json) {
+    final map = asObject(json, 'ProjectText');
+    return ProjectText(
+      name: map.containsKey('name') ? asString(map['name'], 'ProjectText.name') : null,
+      role: map.containsKey('role') ? asString(map['role'], 'ProjectText.role') : null,
+      summary: map.containsKey('summary') ? asString(map['summary'], 'ProjectText.summary') : null,
+      outcome: map.containsKey('outcome') ? asString(map['outcome'], 'ProjectText.outcome') : null,
+      description: map.containsKey('description') ? asString(map['description'], 'ProjectText.description') : null,
+    );
+  }
+
+  final String? name;
+  final String? role;
+  final String? summary;
+  final String? outcome;
+  final String? description;
+
+  Map<String, Object?> toJson() => {
+    'name': ?name,
+    'role': ?role,
+    'summary': ?summary,
+    'outcome': ?outcome,
+    'description': ?description,
+  };
+}
+
+class ProposalAssistant {
+  const ProposalAssistant({required this.name, required this.connected});
+
+  factory ProposalAssistant.fromJson(Object? json) {
+    final map = asObject(json, 'ProposalAssistant');
+    return ProposalAssistant(
+      name: asString(map['name'], 'ProposalAssistant.name'),
+      connected: asBool(map['connected'], 'ProposalAssistant.connected'),
+    );
+  }
+
+  final String name;
+  final bool connected;
+
+  Map<String, Object?> toJson() => {
+    'name': name,
+    'connected': connected,
+  };
+}
+
+class ProposalClaim {
+  const ProposalClaim({required this.field, required this.line, required this.reasons, required this.numbers, required this.source});
+
+  factory ProposalClaim.fromJson(Object? json) {
+    final map = asObject(json, 'ProposalClaim');
+    return ProposalClaim(
+      field: asString(map['field'], 'ProposalClaim.field'),
+      line: asString(map['line'], 'ProposalClaim.line'),
+      reasons: asList(map['reasons'], 'ProposalClaim.reasons', (item) => ProposalClaimReasonsItem.fromJson(item)),
+      numbers: asList(map['numbers'], 'ProposalClaim.numbers', (item) => asString(item, 'ProposalClaim.numbers')),
+      source: map['source'] == null ? null : ProposalSource.fromJson(map['source']),
+    );
+  }
+
+  final String field;
+  final String line;
+  final List<ProposalClaimReasonsItem> reasons;
+  final List<String> numbers;
+  final ProposalSource? source;
+
+  Map<String, Object?> toJson() => {
+    'field': field,
+    'line': line,
+    'reasons': reasons.map((item) => item.toJson()).toList(),
+    'numbers': numbers,
+    'source': source?.toJson(),
+  };
+}
+
+enum ProposalClaimReasonsItem {
+  achievement('achievement'),
+  number('number'),
+  fact('fact'),
+  unknown(null);
+
+  const ProposalClaimReasonsItem(this._wire);
+
+  static ProposalClaimReasonsItem fromJson(Object? json) => switch (json) {
+    'achievement' => achievement,
+    'number' => number,
+    'fact' => fact,
+    String() => unknown,
+    _ => throw const FormatException('ProposalClaimReasonsItem has an unexpected value'),
+  };
+
+  final String? _wire;
+
+  String toJson() => _wire ?? (throw StateError('ProposalClaimReasonsItem.unknown cannot be sent'));
+}
+
+class ProposalSource {
+  const ProposalSource({required this.kind, this.note});
+
+  factory ProposalSource.fromJson(Object? json) {
+    final map = asObject(json, 'ProposalSource');
+    return ProposalSource(
+      kind: ProposalSourceKind.fromJson(map['kind']),
+      note: map.containsKey('note') ? asString(map['note'], 'ProposalSource.note') : null,
+    );
+  }
+
+  final ProposalSourceKind kind;
+  final String? note;
+
+  Map<String, Object?> toJson() => {
+    'kind': kind.toJson(),
+    'note': ?note,
+  };
+}
+
+enum ProposalSourceKind {
+  ownerStatement('owner_statement'),
+  ownerDocument('owner_document'),
+  resume('resume'),
+  libraryProject('library_project'),
+  unknown(null);
+
+  const ProposalSourceKind(this._wire);
+
+  static ProposalSourceKind fromJson(Object? json) => switch (json) {
+    'owner_statement' => ownerStatement,
+    'owner_document' => ownerDocument,
+    'resume' => resume,
+    'library_project' => libraryProject,
+    String() => unknown,
+    _ => throw const FormatException('ProposalSourceKind has an unexpected value'),
+  };
+
+  final String? _wire;
+
+  String toJson() => _wire ?? (throw StateError('ProposalSourceKind.unknown cannot be sent'));
+}
+
+enum ProposalStatus {
+  pending('pending'),
+  stale('stale'),
+  unknown(null);
+
+  const ProposalStatus(this._wire);
+
+  static ProposalStatus fromJson(Object? json) => switch (json) {
+    'pending' => pending,
+    'stale' => stale,
+    String() => unknown,
+    _ => throw const FormatException('ProposalStatus has an unexpected value'),
+  };
+
+  final String? _wire;
+
+  String toJson() => _wire ?? (throw StateError('ProposalStatus.unknown cannot be sent'));
+}
+
+class PublicDateRange {
+  const PublicDateRange({required this.end, required this.present, required this.start});
+
+  factory PublicDateRange.fromJson(Object? json) {
+    final map = asObject(json, 'PublicDateRange');
+    return PublicDateRange(
+      end: map['end'] == null ? null : PublicYearMonth.fromJson(map['end']),
+      present: asBool(map['present'], 'PublicDateRange.present'),
+      start: PublicYearMonth.fromJson(map['start']),
+    );
+  }
+
+  final PublicYearMonth? end;
+  final bool present;
+  final PublicYearMonth start;
+
+  Map<String, Object?> toJson() => {
+    'end': end?.toJson(),
+    'present': present,
+    'start': start.toJson(),
+  };
+}
+
+class PublicYearMonth {
+  const PublicYearMonth({this.m, required this.y});
+
+  factory PublicYearMonth.fromJson(Object? json) {
+    final map = asObject(json, 'PublicYearMonth');
+    return PublicYearMonth(
+      m: map.containsKey('m') ? asInt(map['m'], 'PublicYearMonth.m') : null,
+      y: asInt(map['y'], 'PublicYearMonth.y'),
+    );
+  }
+
+  final int? m;
+  final int y;
+
+  Map<String, Object?> toJson() => {
+    'm': ?m,
+    'y': y,
+  };
+}

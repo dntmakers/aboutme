@@ -29,6 +29,13 @@ of the [projects contract](projects-contract.md#agents): `list_projects`,
 or tracks tool. The server also offers four guide prompts, which the runner does
 not call.
 
+With the [change review](proposal-tools-contract.md#results) flag on, the
+registry also has `list_proposals`; the runner accepts exactly these 30 tools,
+or these and that one, and its evidence counts the 30 it requires. It reads the
+`review` and `outcome` fields of that release and refuses any other new field.
+Its one target is unpublished, so its writes always save; a `proposed` answer
+stops the run.
+
 ## OAuth server contract
 
 `/.well-known/oauth-protected-resource` includes the exact ordered field

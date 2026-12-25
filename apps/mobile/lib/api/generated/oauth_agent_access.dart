@@ -4,7 +4,7 @@
 import 'json.dart';
 
 class OAuthAgentGrant {
-  const OAuthAgentGrant({required this.id, required this.clientKind, required this.clientHost, required this.clientName, required this.scopes, required this.createdAt, required this.lastUsedAt});
+  const OAuthAgentGrant({required this.id, required this.clientKind, required this.clientHost, required this.clientName, required this.scopes, required this.createdAt, required this.lastUsedAt, required this.connected});
 
   factory OAuthAgentGrant.fromJson(Object? json) {
     final map = asObject(json, 'OAuthAgentGrant');
@@ -16,6 +16,7 @@ class OAuthAgentGrant {
       scopes: asList(map['scopes'], 'OAuthAgentGrant.scopes', (item) => OAuthAgentGrantScope.fromJson(item)),
       createdAt: asString(map['createdAt'], 'OAuthAgentGrant.createdAt'),
       lastUsedAt: map['lastUsedAt'] == null ? null : asString(map['lastUsedAt'], 'OAuthAgentGrant.lastUsedAt'),
+      connected: asBool(map['connected'], 'OAuthAgentGrant.connected'),
     );
   }
 
@@ -26,6 +27,7 @@ class OAuthAgentGrant {
   final List<OAuthAgentGrantScope> scopes;
   final String createdAt;
   final String? lastUsedAt;
+  final bool connected;
 
   Map<String, Object?> toJson() => {
     'id': id,
@@ -35,6 +37,7 @@ class OAuthAgentGrant {
     'scopes': scopes.map((item) => item.toJson()).toList(),
     'createdAt': createdAt,
     'lastUsedAt': lastUsedAt,
+    'connected': connected,
   };
 }
 

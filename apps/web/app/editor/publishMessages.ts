@@ -9,6 +9,7 @@ export function issueMessage(copy: PublishCopy, code: string): string {
     case 'reserved':
     case 'required':
     case 'visible_entry_required':
+    case 'disabled':
       return copy.issue[code];
     default:
       return copy.invalid;
