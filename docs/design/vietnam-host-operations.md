@@ -10,14 +10,17 @@ operator HTTP surface. No accepted decision changes.
 
 ## Release split
 
-Ship three patch releases, one feature each, in this order:
+Ship two patch releases in this order:
 
 1. **Account deletion:** the durable runner, target confirmation, deletion and
    cleanup status, audit retention, and public-read verification. This closes
    the live abuse gap without waiting for rotation or browser credentials.
-2. **TOTP rotation:** staging, recovery copies, maintenance/reboot guards,
-   re-encryption, retirement, and the TOTP proof channel.
-3. **View-pass rotation:** reuse those guards and add the old-pass witness.
+2. **Key rotation:** TOTP rotation with staging, recovery copies,
+   maintenance/reboot guards, re-encryption, retirement, and the TOTP proof
+   channel; and view-pass rotation, which reuses those guards and adds the
+   old-pass witness. Both ship together because they share one runner, state
+   format, key-change marker, fence guards, repair, and proof channel. A release
+   with only one would still install and expose the code of the other.
 
 Each release includes its commands, tests, and shipping docs listed in
 [delivery](vietnam-host-operations-delivery.md). Publish the reviewed image,
@@ -32,7 +35,7 @@ incompatible state change requires its own reviewed migration; never erase an
 unresolved request to make installation succeed. A rotation that cannot serve
 uses the separate
 [quiescent repair](vietnam-host-operations-recovery.md#quiescent-repair)
-contract, shipped with TOTP rotation; account deletion does not depend on it.
+contract, shipped with key rotation; account deletion does not depend on it.
 Ordinary commands must exist in the live release; repair binds a checked forward
 image before resume. Installing host scripts alone never authorizes new actions.
 There is no schema migration, HTTP change, or document schema change. Older
@@ -41,7 +44,8 @@ browser tabs keep their existing contracts.
 This costs two short maintenance windows per TOTP rotation (switch and retire),
 one per view-pass rotation, and durable host state. Direct SQL bypasses target
 checks and deletion side effects. Generic secret import cannot coordinate
-running containers. A single release coupling all three delays abuse response.
+running containers. A single release that also held deletion would delay abuse
+response.
 
 ## Operator interface
 

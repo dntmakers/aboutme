@@ -300,3 +300,27 @@ sed -i 's/^TOTP_ENROLLMENT_ENABLED=.*/TOTP_ENROLLMENT_ENABLED=true/' "$work/flag
 fence_stub() { [[ $1 == check ]] || printf '{"minimum_release":0}\n'; }
 attempt "$work/restored/out" step_restore_previous "$previous"
 ((status != 0)) || fail 'restore dropped the floor of a setting the previous release reads'
+
+for helper in flags_file_hash record_served_flags step_app_up; do
+  # shellcheck source=/dev/null
+  source <(sed -n "/^$helper() {/,/^}/p" "$host" | sed "s|/etc/aboutme/flags.env|$work/flags.env|g")
+done
+# shellcheck disable=SC2034
+state=$work/served-state units=$work/present/units release_json=$work/release.json
+mkdir -p "$state"
+release_read() { printf '%s\n' "$previous"; }
+systemctl() { :; }
+sleep() { :; }
+active() { :; }
+caddy_listeners() { echo 1; }
+aboutme_edge_start() { :; }
+http_ok() { [[ ! -e $work/not-ready ]]; }
+cp "$root/deploy/vn/host/env/flags.env.example" "$work/flags.env"
+touch "$work/not-ready"
+attempt "$work/check.out" step_app_up
+((status != 0)) && [[ ! -e $state/flags.served.sha256 ]] || fail 'flags recorded as served by an app that never became ready'
+rm "$work/not-ready"
+attempt "$work/check.out" step_app_up
+((status == 0)) || fail "app-up failed: $(cat "$work/check.out")"
+[[ $(<"$state/flags.served.sha256") == "$(sha256sum "$work/flags.env" | cut -d' ' -f1)" && $(stat -c %a "$state/flags.served.sha256") == 644 ]] ||
+  fail 'app-up did not record the flags it served'

@@ -91,7 +91,10 @@ request_new() {
 request_plan() {
   state=$(operation_state new '' 3<<<"$state") || refuse
   request_lock
-  request_start
+  if ! (request_start) 2>/dev/null; then
+    operation_load "$id" && request_finish || true
+    refuse
+  fi
   flock -u "$request_fd"
   local stop_at=$((SECONDS+60)) review_text=''
   while ((SECONDS<stop_at)); do
@@ -334,7 +337,8 @@ operation_effect() {
 }
 
 operation_prune() {
-  local path failed=0
+  local path now failed=0
+  now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
   for path in "$operations_dir"/*; do
     [[ -d $path && ! -L $path ]] || continue
     id=${path##*/}
@@ -347,10 +351,10 @@ operation_prune() {
         account_review_clear || exit 1
       fi
       operation_load "$id" || exit 1
-      if [[ $(jq -r .phase <<<"$state") == planned && $(jq -r .reserved <<<"$state") == true && $(date -u +%s) -ge $(date -u -d "$(jq -r .expiresAt <<<"$state")" +%s) ]]; then
+      if jq -e --arg now "$now" '.reserved and ((.phase=="planned" and .expiresAt<=$now) or (.phase=="planning" and .planningDeadline<=$now))' <<<"$state" >/dev/null; then
         [[ $(jq -r .fenceHeld <<<"$state") == false ]] || exit 0
         request_unit_stopped && account_attempts_stopped || exit 0
-        state=$(jq '.phase="closed" | .outcome="aborted" | .expiresAt=null | .confirmation=null | .reserved=false | .pendingVerb="none" | .intent="none"' <<<"$state")
+        state=$(jq '.outcome=(if .phase=="planning" then "refused" else "aborted" end) | .phase="closed" | .expiresAt=null | .confirmation=null | .reserved=false | .pendingVerb="none" | .intent="none"' <<<"$state")
         operation_save || exit 1
       fi
     ) || failed=1

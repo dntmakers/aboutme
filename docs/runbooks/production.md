@@ -77,11 +77,14 @@ Ordinary installation refuses unresolved requests and preserves saved state.
 
 ### Key rotations
 
-Rotations need a live release of v0.10.6 or later and the matching host bundle.
-Until the [browser proof modes](../design/vietnam-host-operations-proofs.md) are
-available, a rotation stops at its first proof, before maintenance. Do not start
-one yet.
+Rotations need a live release of v0.10.9 or later and the matching host bundle.
+Before the first one, complete every item and approve the step list in
+[key rotation proofs](key-rotation-proofs.md).
 
+- **Units:** install the bundle before you deploy that release. `plan` refuses
+  until a deploy renders the current Caddy unit; redeploy the live tag to do so.
+- **Flags:** `plan` and `apply` refuse if `flags.env` differs from what the app
+  last started with, or the deployer's checks fail. Redeploy the live tag first.
 - **TOTP:** follow [TOTP key rotation](totp-keys.md#key-rotation).
 - **View pass:** ends every viewer's pass at once. Account sessions stay. It
   uses the same preparation, recovery copy, and `status` and `resume` loop, with
@@ -96,6 +99,17 @@ The view-pass proofs keep one old pass and compare it with a fresh one after the
 change. If that old pass is lost or expires, run `abort`: the new key stays live
 and the request closes `unverified`. Plan another rotation to get the proof. The
 old key never returns.
+
+After every completed or `unverified` rotation, replace the encrypted secrets
+copy in `aboutme-infra`, using a fresh output path:
+
+```sh
+bash deploy/vn/scripts/secrets.sh age-copy "$AGE_RECIPIENT" "$ENCRYPTED_BACKUP"
+```
+
+An older copy lacks the current TOTP key. The copy never contains
+`view-pass-key`, but one taken before v0.10.9 can: never restore that file. On a
+rebuilt host, `secrets.sh generate` makes a fresh key.
 
 ### Repair a rotation that cannot serve
 
@@ -160,13 +174,13 @@ too.
 
 A database restore can need a TOTP key that a rotation retired. Under
 maintenance, on the restored host, decrypt a retained recovery copy with the
-separately held age identity. Pipe the plaintext into a new root-only directory;
-never write it to a file or a terminal:
+separately held age identity. Pipe the plaintext into a new root-only directory
+on the encrypted secrets mount; never write it to a terminal or another path:
 
 ```sh
-sudo install -d -m 0700 /etc/aboutme/key-restore
-<decrypt-command> | sudo /usr/local/lib/aboutme/operation-archive.sh unpack /etc/aboutme/key-restore
-<key-id-query> | sudo /usr/local/lib/aboutme/operation-archive.sh ring /etc/aboutme/key-restore
+sudo install -d -m 0700 /etc/aboutme/secrets/restore
+<decrypt-command> | sudo /usr/local/lib/aboutme/operation-archive.sh unpack /etc/aboutme/secrets/restore
+<key-id-query> | sudo /usr/local/lib/aboutme/operation-archive.sh ring /etc/aboutme/secrets/restore
 ```
 
 `<key-id-query>` prints the distinct key IDs of every credential and enrollment
@@ -175,7 +189,7 @@ and previous slots to install, or refuses when the copy does not cover those
 rows. Then try another retained copy; never combine two. The archive restores no
 view-pass key: generate a new one. Follow the
 [restore contract](../design/vietnam-host-operations-recovery.md#recovery-archive)
-before the host serves, and delete the directory afterwards.
+before the host serves. Delete the directory before you run `age-copy`.
 
 The
 [CrowdSec reset procedure](crowdsec-postgresql.md#reset-after-a-cluster-restore)
@@ -343,6 +357,14 @@ Use the GreenNode API to reboot the server. Chromium's two-second version probe
 timed out at boot; startup allows one timeout retry in a four-second probe
 budget, plus joined teardown. Inspect the journal and fence before restarting
 `aboutme-server`, then check public readiness.
+
+If `/srv/data/host-operations/key-change.json` exists after a reboot, a key
+change was interrupted. The app and the 503 page both stay down, while
+PostgreSQL and CrowdSec run. Do not start units or remove the marker. Read the
+request ID from `sudo /usr/local/lib/aboutme/fence.sh read`, then run
+`operations.sh resume <id>`; it starts maintenance, finishes the change, and
+starts the app. If that fails, use
+[repair](#repair-a-rotation-that-cannot-serve).
 
 ## Healthy state
 

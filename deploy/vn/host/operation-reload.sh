@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-declare lib fence templates units op tag flags secrets_block operations_dir
+declare -g lib fence templates units op tag flags secrets_block operations_dir
 
 reload_state() {
   # shellcheck source=deploy/vn/host/operation-state.sh

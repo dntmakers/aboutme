@@ -93,7 +93,6 @@ case "${1-}:$#" in
       [auth-email-active-key-id]=/aboutme/prod/auth-email/active-key-id
       [auth-email-active-key]=/aboutme/prod/auth-email/active-key
       [password-rate-hmac-key]=/aboutme/prod/password-rate-hmac-key
-      [view-pass-key]=/aboutme/prod/view-pass-key
       [totp-key-a]=/aboutme/prod/totp/key-a
       [totp-key-b]=/aboutme/prod/totp/key-b
       [google-client-id]=/aboutme/prod/oauth/google-client-id

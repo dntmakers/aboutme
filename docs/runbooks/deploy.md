@@ -111,6 +111,9 @@ applied migration, changed document versions, or an unknown state, fix forward
 or restore with the app and jobs stopped. Failed recovery retains the operation
 lock; inspect units and the host journal before retrying.
 
+A deploy refuses while a key rotation owns the fence. Finish or
+[abort the rotation](totp-keys.md#key-rotation) first; never clear its lock.
+
 A CrowdSec retention failure stops both edge modes. Follow
 [CrowdSec incident recovery](crowdsec-postgresql.md#interrupted-deploy).
 
@@ -125,6 +128,10 @@ It keeps the current maintenance image. Rollback is safe only when the failed
 release applied no migration, the tag meets the release floor, and the older
 server can read every stored document version. No tool lowers newer document
 rows for an older server. Fix forward when those conditions do not hold.
+
+A rollback keeps the current keys and key slots. Never restore an old TOTP ring
+or view-pass key with it. A suspended rotation needs a release that supports
+rotation; [bind the new release](totp-keys.md#key-rotation) before `resume`.
 
 ## Passkey release fence
 
@@ -164,10 +171,13 @@ release state, unit state, the fence, and any mutation marker. On the host:
 sudo /usr/local/lib/aboutme/fence.sh clear '<reason>'
 ```
 
-The clear records its reason and never lowers the floor. Account-deletion
-release and clear also refuse an unresolved request, active unit/container, or
-matching database backend. Missing data mounts and key-change markers block
-image starts. Recover through the owning request; neither manual clear nor an
-EXIT trap bypasses these checks. A retained operation or mutation marker can
-block serving and job starts across reboot. Inspect and recover the exact
-mutation before clearing its lock. Do not delete fence files to restart the app.
+The clear records its reason and never lowers the floor. For an account deletion
+or a key rotation, release and clear also refuse an unresolved request, active
+unit/container, or matching database backend. A missing data mount blocks every
+start. A key-change marker blocks the app, migrations, and jobs; it admits only
+maintenance, PostgreSQL, and
+[the CrowdSec units they need](../design/vietnam-host-operations-keys.md#maintenance-and-restart).
+Recover through the owning request; neither manual clear nor an EXIT trap
+bypasses these checks. A retained operation or mutation marker can block serving
+and job starts across reboot. Inspect and recover the exact mutation before
+clearing its lock. Do not delete fence files to restart the app.

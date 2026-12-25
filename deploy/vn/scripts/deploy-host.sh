@@ -460,9 +460,23 @@ step_oneshot() {
   say "$1 done"
 }
 
+flags_file_hash() {
+  sha256sum /etc/aboutme/flags.env | cut -d' ' -f1
+}
+
+record_served_flags() {
+  local file=$state/flags.served.sha256
+  printf '%s\n' "$1" >"$file.tmp"
+  chmod 0644 "$file.tmp"
+  sync "$file.tmp"
+  mv -f "$file.tmp" "$file"
+  sync "$state"
+}
+
 step_app_up() {
   checkpoint
-  local installed
+  local installed served
+  served=$(flags_file_hash)
   installed=$(release_read "$release_json")
   cimd_rollback_check "$(jq -r .release_number <<<"$installed")" "$units/aboutme-server.container"
   systemctl restart aboutme-web
@@ -474,6 +488,7 @@ step_app_up() {
   sleep 3
   active aboutme-caddy || die "aboutme-caddy did not stay up"
   (($(caddy_listeners 443) >= 1)) || die "no Caddy listens on 443"
+  record_served_flags "$served"
   say "app up"
 }
 

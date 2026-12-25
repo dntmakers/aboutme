@@ -18,6 +18,10 @@ email. A minor or doubtful report does not justify it. The self-delete path
 removes the account, resumes, sessions, grants, and showcase entries together,
 enqueues physical media deletion, and reserves its slugs for 180 days.
 
+Also use it for a disposable proof account whose temporary second factor cannot
+be removed, identified by its `ABOUTME_TEST_IDENTITY=disposable-proof-account`
+marker and the proof's failure evidence.
+
 ## Run it
 
 Use a clean, current reviewed `main` checkout. Set `DEPLOY_HOST`; `SSH_PORT`

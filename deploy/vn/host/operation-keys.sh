@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-declare lib id operations_dir state command_rc command_output
+declare -g lib id operations_dir state command_rc command_output
 rotation_secrets=/etc/aboutme/secrets
 rotation_flags_file=/etc/aboutme/flags.env
 rotation_config=/etc/aboutme/operations.json
 rotation_release_file=/var/lib/aboutme/release.json
+rotation_served_file=/var/lib/aboutme/flags.served.sha256
 
 rotation_custody() {
   python3 - "$rotation_secrets" "$@" <<'PY'
@@ -186,6 +187,12 @@ rotation_ring() {
     '{active:{slot:$slot,keyId:$key},previous:{slot:$other,keyId:$old}}'
 }
 
+rotation_staged() {
+  local name=totp-key
+  [[ $(rotation_kind) == totp-rotate ]] || name=view-key
+  [[ $(rotation_custody staged "$id" "$name") == "$(rotation_get .action.stagedKeyId)" ]]
+}
+
 rotation_expected_ring() {
   jq -cS 'if .kind=="totp-rotate" then .action |
       {active:{slot:.activeSlot,keyId:.activeKeyId},previous:(if .previousSlot==null then null else {slot:.previousSlot,keyId:.previousKeyId} end)}
@@ -219,6 +226,20 @@ rotation_configured() {
 
 rotation_live() {
   rotation_marker_absent && account_live && rotation_floors "$(rotation_kind)" "$(rotation_tag)" && rotation_configured
+}
+
+rotation_serving() {
+  local saved=$state rc=0
+  state=''
+  account_live || rc=1
+  state=$saved
+  return "$rc"
+}
+
+rotation_preflight() {
+  [[ -f $rotation_served_file && ! -L $rotation_served_file &&
+    $(<"$rotation_served_file") == "$(sha256sum "$rotation_flags_file" | cut -d' ' -f1)" ]] || return 1
+  "$lib/deploy-host.sh" - "$1" secrets-check >/dev/null 2>&1
 }
 
 rotation_saved() {
@@ -345,7 +366,8 @@ rotation_clock() {
 }
 
 rotation_regressed() {
-  rotation_set '.rotation.zeroFirst=false | .rotation.zeroSecond=false | .rotation.proofs.serving=false | .challenge=null | .proofReceipt=null' &&
+  rotation_set '.rotation.zeroFirst=false | .rotation.zeroSecond=false | .rotation.proofs.serving=false | .rotation.proofs.maintenance=false |
+    .rotation.purpose="switch" | .recoveryCopy=null | .challenge=null | .proofReceipt=null' &&
     rotation_step reencrypting
 }
 

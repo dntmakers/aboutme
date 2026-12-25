@@ -151,12 +151,15 @@ source "$here/host/operation-repair.sh"
 lib=$work/lib
 rotation_flags_file=$work/repair-flags
 printf 'CHANGE_REVIEW_ENABLED=true\n' >"$rotation_flags_file"
+state='{"release":{"release_number":10006}}'
 for floors in '10006 10006' '10007 10006' '10006 10007'; do
   printf '#!/usr/bin/env bash\necho %q\n' "{\"minimum_release\":${floors#* }}" >"$lib/fence.sh"
   if repair_floors "{\"release_number\":${floors% *}}"; then fail "repair accepted change review below its floor: $floors"; fi
 done
 printf '#!/usr/bin/env bash\necho %q\n' '{"minimum_release":10007}' >"$lib/fence.sh"
 repair_floors '{"release_number":10007}' || fail 'repair refused change review at its floor'
+state='{"release":{"release_number":10008}}'
+if repair_floors '{"release_number":10007}'; then fail 'repair accepted a release below the saved one'; fi
 printf '#!/usr/bin/env bash\nexit 0\n' >"$lib/fence.sh"
 
 answer=$(request_new "$review" reviewId) || fail 'final review plan refused'

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-declare lib id operations_dir
+declare -g lib id operations_dir
 operation_secrets=() operation_timeout=150 operation_limit=4096 operation_result=''
 operation_review_dir=/run/aboutme-operations
 

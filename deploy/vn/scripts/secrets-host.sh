@@ -13,7 +13,7 @@ imported=(google-client-id google-client-secret linkedin-client-id linkedin-clie
   github-evidence-client-id github-evidence-client-secret
   smtp-username smtp-password totp-key-b telegram-bot-token telegram-chat-id)
 replaceable=(auth-email-active-key-id auth-email-active-key password-rate-hmac-key
-  view-pass-key totp-key-a totp-key-b google-client-id google-client-secret
+  totp-key-a totp-key-b google-client-id google-client-secret
   linkedin-client-id linkedin-client-secret smtp-username smtp-password
   github-evidence-client-id github-evidence-client-secret
   telegram-bot-token telegram-chat-id)
@@ -116,6 +116,7 @@ write_pgbackrest_conf() {
 cmd_import() {
   local name=$1 replace=0
   [[ ${2-} == --replace ]] && replace=1
+  [[ $name != view-pass-key ]] || die "view-pass-key is only generated on the host"
   member "$name" "${imported[@]}" "${replaceable[@]}" || die "$name is not an importable name"
   ((!replace)) || member "$name" "${replaceable[@]}" || die "$name cannot be replaced"
   if rotation_owned "$name" || { member "$name" "${rotation_keys[@]}" && ((replace)) && [[ -e $dir/$name || -L $dir/$name ]]; }; then
@@ -266,7 +267,7 @@ cmd_list() {
 cmd_age_copy() {
   [[ $1 =~ ^age1[0-9a-z]{58}$ ]] || die "'$1' is not an age X25519 recipient"
   command -v age >/dev/null || die "age is not installed"
-  tar -C / -cf - "${dir#/}" "${pgb_conf#/}" 2>/dev/null | age -r "$1"
+  tar -C / --exclude="${dir#/}/staging" --exclude="${dir#/}/view-pass-key" -cf - "${dir#/}" "${pgb_conf#/}" 2>/dev/null | age -r "$1"
 }
 
 [[ $(id -u) == 0 ]] || die "run as root on the host"

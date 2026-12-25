@@ -281,7 +281,7 @@ malformed, wrong-kind, or mismatched state refuses it. The owner removes the
 marker after quiescence. Uncertainty retains ownership. Manual clear refuses
 markers; privileged recovery records its reason. Cleanup releases only its exact
 ID without a marker; retries cannot replace an owner. A key-change marker allows
-only maintenance and PostgreSQL to start. Other kinds keep minimum-only checks.
+only maintenance, PostgreSQL and CrowdSec to start. Others keep minimum checks.
 
 The
 [notice host contract](crowdsec-privacy-notification.md#send-authority-and-restore-fence)

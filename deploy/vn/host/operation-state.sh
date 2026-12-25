@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-declare id
+declare -g id
+OPERATION_ROTATION_FLOOR=10009
 
 operation_id_valid() { [[ $1 =~ ^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$ ]]; }
 operation_release_supported() {
@@ -10,7 +11,7 @@ operation_release_supported() {
 }
 operation_rotation_supported() {
   operation_release_supported "$1" &&
-    ((10#${BASH_REMATCH[1]} * 1000000 + 10#${BASH_REMATCH[2]} * 1000 + 10#${BASH_REMATCH[3]} >= 10006))
+    ((10#${BASH_REMATCH[1]} * 1000000 + 10#${BASH_REMATCH[2]} * 1000 + 10#${BASH_REMATCH[3]} >= OPERATION_ROTATION_FLOOR))
 }
 operation_initialize() {
   operations_dir=/srv/data/host-operations
@@ -231,7 +232,7 @@ def state(x):
         if type(x[key]) != bool: raise ValueError('boolean')
     intents=('none','show','delete','status','queue','show-verify','sweep'); verbs=('show','apply','resume','verify','abort','none')
     if not account:
-        intents=('none','status','reencrypt','archive','stage','export','quiesce','marker','install','secret','flags','remove-secret','reload','maintenance-down','timers','discard','restore')
+        intents=('none','status','reencrypt','archive','stage','export','quiesce','marker','install','secret','flags','remove-secret','reload','maintenance-down','timers','restore')
         verbs=('plan','apply','resume','abort','retire','none')
     if x['intent'] not in intents or x['pendingVerb'] not in verbs: raise ValueError('intent')
     if type(x['attemptCount'])!=int or not 0<=x['attemptCount']<=999999: raise ValueError('attempt count')

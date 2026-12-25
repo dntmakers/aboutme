@@ -8,25 +8,65 @@ old_text=$(<"$FIXTURE/etc/secrets/view-pass-key") old_secret=$(<"$FIXTURE/podman
 flags_before=$(sha256sum <"$FIXTURE/etc/flags.env")
 (
   fixture_copy floor
-  printf '{"minimum_release":4007}\n' >"$FIXTURE/fence.json"
+  fixture_floor v0.4.7 4007
   if plan view-pass-rotate; then fail 'plan accepted below the view-pass floor'; fi
 )
 (
   fixture_copy review-flag
-  release_doc v0.10.7 10007 a >"$FIXTURE/release.json"
-  for unit in aboutme-web aboutme-server aboutme-caddy; do cat "$FIXTURE/release.json" >"$FIXTURE/units/$unit"; done
-  printf '{"minimum_release":10007}\n' >"$FIXTURE/fence.json"
+  fixture_floor v0.10.7 10007
   printf 'CHANGE_REVIEW_ENABLED=true\n' >>"$FIXTURE/etc/flags.env"
+  fixture_served
   plan view-pass-rotate || fail "review flag plan refused: $(cat "$FIXTURE/error" "$FIXTURE/unit-errors" "$FIXTURE/host-errors" 2>/dev/null)"
-  confirm apply "end-all-view-passes:$id:v0.10.7" || fail 'review flag apply refused'
+  confirm apply "end-all-view-passes:$id:v0.10.9" || fail 'review flag apply refused'
   advance closed
   [[ $(<"$FIXTURE/etc/web-flags.env") == CHANGE_REVIEW_ENABLED=true ]] || fail 'reload wrote another web flag than flags.env holds'
 )
+(
+  fixture_copy refused-plan
+  cp "$FIXTURE/etc/flags.env" "$FIXTURE/flags.good"
+  for line in CHANGE_REVIEW_ENABLED=yes PROVIDER_LOGIN_ENABLED=gooogle; do
+    echo "$line" >>"$FIXTURE/etc/flags.env"
+    if plan view-pass-rotate; then fail "rotation planned with an undeployed $line"; fi
+    stops_nothing || fail "a refused plan stopped something: $line"
+    cp "$FIXTURE/flags.good" "$FIXTURE/etc/flags.env"
+  done
+  echo CHANGE_REVIEW_ENABLED=yes >>"$FIXTURE/etc/flags.env"
+  fixture_served
+  if plan view-pass-rotate; then fail 'rotation planned with a value the deployer refuses'; fi
+  stops_nothing || fail 'a refused value stopped something'
+  cp "$FIXTURE/flags.good" "$FIXTURE/etc/flags.env"
+  fixture_served
+  rm "$FIXTURE/podman/smtp-password.id"
+  if plan view-pass-rotate; then fail 'rotation planned without a referenced secret'; fi
+  stops_nothing || fail 'a missing secret stopped something'
+)
+(
+  fixture_copy refused-apply
+  cp "$FIXTURE/etc/flags.env" "$FIXTURE/flags.good"
+  plan view-pass-rotate || fail 'plan before a refused apply'
+  confirmation="end-all-view-passes:$id:v0.10.9"
+  for case in value secret record; do
+    case $case in
+      value) echo CHANGE_REVIEW_ENABLED=yes >>"$FIXTURE/etc/flags.env" ;;
+      secret) mv "$FIXTURE/podman/smtp-password.id" "$FIXTURE/smtp.id" ;;
+      record) mv "$FIXTURE/state/flags.served.sha256" "$FIXTURE/served" ;;
+    esac
+    if confirm apply "$confirmation"; then fail "apply accepted after the $case turned bad"; fi
+    [[ $(saved .phase) == planned ]] && stops_nothing || fail "a refused apply stopped something: $case"
+    case $case in
+      value) cp "$FIXTURE/flags.good" "$FIXTURE/etc/flags.env" ;;
+      secret) mv "$FIXTURE/smtp.id" "$FIXTURE/podman/smtp-password.id" ;;
+      record) mv "$FIXTURE/served" "$FIXTURE/state/flags.served.sha256" ;;
+    esac
+  done
+  confirm apply "$confirmation" || fail 'apply refused after the fix'
+)
+echo 'view-pass rotation preflight cases passed'
 plan view-pass-rotate || fail "plan refused: $(cat "$FIXTURE/error" "$FIXTURE/unit-errors" 2>/dev/null)"
 [[ $(saved .action.oldSecretId):$(saved .action.newSecretId):$(saved .action.witnessVerified) == "$old_secret:null:false" ]] || fail 'plan fields'
-confirmation="end-all-view-passes:$id:v0.10.6"
+confirmation="end-all-view-passes:$id:v0.10.9"
 [[ $(saved .confirmation) == "$confirmation" ]] || fail 'confirmation text'
-if confirm apply "rotate-totp:$id:v0.10.6:a:b"; then fail 'wrong action confirmed'; fi
+if confirm apply "rotate-totp:$id:v0.10.9:a:b"; then fail 'wrong action confirmed'; fi
 confirm apply "$confirmation" || fail 'apply refused'
 [[ $(saved .rotation.step):$(saved .action.stagedKeyId) == "staged:vp1_$id" ]] || fail 'staging state'
 if ask "$(jq -cn --arg id "$id" '{verb:"retire",requestId:$id}')" >/dev/null; then fail 'view-pass rotation retired'; fi
@@ -38,7 +78,7 @@ for loss in expired failed; do
   (
     fixture_copy "prepared-$loss"
     take_copy
-    request resume
+    request resume || fail "resume refused at line $LINENO"
     case $loss in
       expired)
         edit_saved '.challenge.expiresAt="2000-01-01T00:00:00Z"'
@@ -46,10 +86,10 @@ for loss in expired failed; do
         ;;
       failed) prove fail || fail 'failed witness proof refused' ;;
     esac
-    request resume
+    request resume || fail "resume refused at line $LINENO"
     [[ $(saved .rotation.step) == staged && $(saved .challenge.phase) == prepared && $(saved .proofReceipt) == null ]] || fail "$loss witness advanced"
-    request abort
-    request abort
+    request abort || fail "abort refused at line $LINENO"
+    request abort || fail "abort refused at line $LINENO"
     [[ $(saved .outcome) == aborted && $(<"$FIXTURE/etc/secrets/view-pass-key") == "$old_text" && $(fence_owner) == none ]] || fail 'abort before replacement'
   )
 done
@@ -68,14 +108,22 @@ replaced() {
   [[ $(sha256sum <"$FIXTURE/etc/flags.env") == "$flags_before" && $(jq .minimum_release "$FIXTURE/fence.json") == 9008 ]] || return 1
   [[ -e $FIXTURE/units/aboutme-server && ! -e $FIXTURE/units/aboutme-maintenance && ! -s $FIXTURE/commands ]]
 }
-crash_each replace resume_unit replaced
+# shellcheck disable=SC2329
+replaced_after_boot() {
+  fixture_boot
+  [[ ! -e $FIXTURE/run/crowdsec-retention-failed ]] || return 1
+  [[ ! -e $FIXTURE/records/key-change.json || ! -e $FIXTURE/units/aboutme-server ]] || return 1
+  advance switched
+  replaced
+}
+crash_each replace resume_unit replaced_after_boot
 echo 'view-pass replacement crash boundaries passed'
 
 (
   fixture_copy forward-origin
   # shellcheck disable=SC2329
   forward_abort() {
-    if [[ $(saved .rotation.activeWrites) == false ]]; then return 0; fi
+    if [[ $(saved .rotation.activeWrites) == false && ! -e $FIXTURE/records/key-change.json ]]; then return 0; fi
     [[ $(saved .phase) == closed ]] || request abort || return 1
     [[ $(saved .phase) == closed ]] || request abort || return 1
     request abort || return 1
@@ -83,11 +131,38 @@ echo 'view-pass replacement crash boundaries passed'
     [[ $(<"$FIXTURE/etc/secrets/view-pass-key") == "$new_text" && $(<"$FIXTURE/podman/view-pass-key") == "$new_text" && -e $FIXTURE/units/aboutme-server ]]
   }
   crash_each abort resume_unit forward_abort
-) || fail 'abort after replacement'
+)
 echo 'view-pass abort never restores the old key'
 
 request resume || fail 'replacement refused'
 replaced || fail 'replacement incomplete'
+(
+  fixture_copy closing-origin
+  ready_proof serving
+  for verb in resume abort; do
+    (
+      fixture_copy "closing-save-$verb"
+      echo '.phase=="closed"' >"$FIXTURE/fail-save"
+      if request "$verb"; then fail "$verb closed without a saved outcome"; fi
+      [[ $(saved .phase) == serving && $(fence_owner) == "$id" && -e $FIXTURE/etc/secrets/staging/$id/view-key ]] || fail 'failed closing save discarded staging'
+      rm "$FIXTURE/fail-save"
+      request "$verb" || fail "$verb refused after a failed closing save"
+      want=complete
+      [[ $verb == resume ]] || want=unverified
+      [[ $(saved .phase):$(saved .outcome) == "closed:$want" && $(fence_owner) == none && ! -e $FIXTURE/etc/secrets/staging/$id ]] || fail "$verb after a failed closing save"
+    )
+  done
+  # shellcheck disable=SC2329
+  closing_crash() { request_crash resume; }
+  # shellcheck disable=SC2329
+  closed_once() {
+    request resume || return 1
+    [[ $(saved .phase):$(saved .outcome):$(saved .action.witnessVerified) == closed:complete:true && $(fence_owner) == none ]] || return 1
+    [[ ! -e $FIXTURE/etc/secrets/staging/$id && $(<"$FIXTURE/etc/secrets/view-pass-key") == "$new_text" ]]
+  }
+  crash_each closing closing_crash closed_once
+)
+echo 'view-pass closing cases passed'
 for case in old-secret drifted-key; do
   (
     fixture_copy "$case"
@@ -106,7 +181,7 @@ done
 for loss in lost expired changed; do
   (
     fixture_copy "serving-$loss"
-    request resume
+    request resume || fail "resume refused at line $LINENO"
     [[ $(saved .challenge.phase) == serving ]] || fail 'no serving challenge'
     case $loss in
       expired)
@@ -115,7 +190,7 @@ for loss in lost expired changed; do
         ;;
       changed)
         prove fail || fail 'failed comparison refused'
-        request resume
+        request resume || fail "resume refused at line $LINENO"
         [[ $(saved .phase) == serving && $(saved .action.witnessVerified) == false ]] || fail 'failed comparison verified'
         ;;
     esac

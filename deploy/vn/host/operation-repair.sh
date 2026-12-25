@@ -7,7 +7,7 @@ repair_units=/etc/systemd/system
 repair_helpers=(operation-run.sh operation-state.sh operation-account.sh operation-keys.sh operation-rotation.sh
   operation-archive.sh operation-reload.sh operation-repair.sh)
 repair_optional=(fence.sh deploy-safety.sh deploy-host.sh workload-lock.sh job-run.sh aboutme-operation@.service)
-declare id state operations_dir rotation_flags_file rotation_release_file repair bundle
+declare -g id state operations_dir rotation_flags_file rotation_release_file repair bundle
 
 refuse() { printf '%s\n' "${1:-refused}" >&2; exit "${2:-1}"; }
 
@@ -66,10 +66,11 @@ repair_intent() {
 }
 
 repair_floors() {
-  local minimum number need
+  local minimum number need saved
   minimum=$("$lib/fence.sh" read 2>/dev/null | jq -er .minimum_release) || return 1
   number=$(jq -er .release_number <<<"$1") || return 1
-  ((number >= minimum)) || return 1
+  saved=$(rotation_get .release.release_number)
+  ((number >= minimum && number >= saved)) || return 1
   for need in PASSKEY_ENROLLMENT_ENABLED:4002 TOTP_ENROLLMENT_ENABLED:4007 SIGN_IN_TO_VIEW_ENABLED:6026 CHANGE_REVIEW_ENABLED:10007; do
     ! grep -qx "${need%:*}=true" "$rotation_flags_file" || ((number >= ${need#*:} && minimum >= ${need#*:})) || return 1
   done
@@ -110,6 +111,13 @@ repair_bind() {
   rotation_set '.rotation.repair.stage="bound"' && rotation_step quiesced
 }
 
+repair_step() {
+  case $(rotation_get .phase):$(rotation_get .rotation.step) in
+    maintenance:quiescing | maintenance:quiesced | switching:switching | starting:starting | retiring:switching) ;;
+    *) return 1 ;;
+  esac
+}
+
 repair_apply() {
   local files name fence_tag fence_kind
   repair=$(cat) bundle=$1
@@ -123,23 +131,20 @@ repair_apply() {
   operation_initialize || refuse
   systemctl stop "aboutme-operation@$id.service" >/dev/null 2>&1 || true
   request_lock
-  rotation_is && request_unit_stopped || refuse
-  case $(rotation_get .phase):$(rotation_get .rotation.step) in
-    maintenance:quiescing | maintenance:quiesced | switching:switching | starting:starting | retiring:switching) ;;
-    *) refuse ;;
-  esac
-  repair_owner || refuse
+  rotation_is && request_unit_stopped && repair_step && repair_owner || refuse
   account_attempts_stopped || refuse
   # shellcheck source=deploy/vn/scripts/deploy-safety.sh
   (source "$lib/deploy-safety.sh" && aboutme_stop_jobs 600) >/dev/null 2>&1 || refuse
-  "$lib/workload-lock.sh" 60 "$BASH" "$0" locked "$id" "$bundle" <<<"$repair"
+  # shellcheck disable=SC2016
+  "$lib/workload-lock.sh" 60 "$BASH" -c 'source "$1/operation-repair.sh"; id=$2; repair_locked "$1"' bash "$bundle" "$id" <<<"$repair"
 }
 
 repair_locked() {
   local fence_tag fence_kind
   repair=$(cat) bundle=$1
+  repair_plan_valid "$repair" && repair_files_match "$bundle" "$(jq -c .files <<<"$repair")" || refuse
   repair_source "$bundle"
-  operation_initialize && operation_load "$id" && repair_owner || refuse
+  operation_initialize && operation_load "$id" && rotation_is && repair_step && repair_owner || refuse
   rotation_quiet && repair_checkpoint && repair_intent check || refuse
   if rotation_marker_absent; then rotation_marker || refuse; fi
   repair_intent save || refuse
@@ -165,9 +170,9 @@ if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
   [[ $EUID == 0 && ${2:-} =~ ^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$ ]] || refuse invalid_request 2
   id=$2
   case "$#:$1" in
-    3:apply | 3:locked)
+    3:apply)
       [[ $3 =~ ^/[A-Za-z0-9._/-]+$ ]] || refuse invalid_request 2
-      "repair_$1" "$3"
+      repair_apply "$3"
       ;;
     2:verify) repair_verify ;;
     *) refuse invalid_request 2 ;;
