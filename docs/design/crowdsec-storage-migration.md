@@ -64,15 +64,17 @@ intended edge through normal guards. Zero exit does not prove serving.
 `crowdsec-provision.sh restore-reset` for step 2: drop and recreate only the
 CrowdSec database without `FORCE`, so an unaccounted connection blocks
 replacement. Before either mode reuses or drops an existing database, the
-provisioner waits up to five seconds for every connection to it to end.
-Autovacuum workers do not count: `DROP DATABASE`
-[cancels them](https://github.com/postgres/postgres/blob/REL_18_STABLE/src/backend/storage/ipc/procarray.c).
-It never terminates a backend. Continue from step 3, replacing the machine file,
-both bouncer keys, firewall configuration key, and Caddy Podman secret before
-their consumers start. Old registrations must fail authentication. Only explicit
-reset discards PostgreSQL history, bans, statistics, and registrations,
-preserving application data and the notice ledger. Invalid role grants still
-require repair.
+provisioner polls for up to five seconds until every connection to it has ended.
+Autovacuum workers do not count. On reset, `DROP DATABASE`
+[cancels them](https://github.com/postgres/postgres/blob/REL_18_STABLE/src/backend/storage/ipc/procarray.c);
+`fresh` drops nothing, and there a schema change that needs a conflicting lock
+[interrupts a regular autovacuum](https://www.postgresql.org/docs/18/routine-vacuuming.html#AUTOVACUUM).
+The provisioner never terminates a backend. Continue from step 3, replacing the
+machine file, both bouncer keys, firewall configuration key, and Caddy Podman
+secret before their consumers start. Old registrations must fail authentication.
+Only explicit reset discards PostgreSQL history, bans, statistics, and
+registrations, preserving application data and the notice ledger. Invalid role
+grants still require repair.
 
 Require the [notice activation gate](crowdsec-privacy-notification.md) before
 mutation or a no-op on every install. Release the seven-field encoder, parser,

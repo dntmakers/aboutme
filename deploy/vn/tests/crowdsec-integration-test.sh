@@ -264,7 +264,7 @@ migration_run() {
   if ((status)); then
     diagnostic=$(cat "$retention_fixture/migrate-err")
     step_line=$diagnostic
-    if [[ $diagnostic =~ ^crowdsec_provision_refused\ check=($provision_checks)$'\n'(.*)$ ]]; then
+    if [[ $diagnostic =~ ^crowdsec_provision_refused\ check=($provision_checks)$'\n'(crowdsec_migrate_refused\ step=provision|crowdsec_migrate_stop_failed)$ ]]; then
       step_line=${BASH_REMATCH[2]}
     fi
     if [[ $step_line =~ ^crowdsec_migrate_refused\ step=(arguments|lock|idle|notice|stop|fresh-admission|provision|activate|activate-config|activate-offline|activate-gate|activate-config-proof|activate-detection|activate-files|discard-sqlite|machine|startup-admission|startup-retention|maintenance-timers|unmask|enable|engine|caddy-register|firewall-register|firewall-start|firewall-ready|edge-start|lapi|final-gate|lease|watch)$ ||

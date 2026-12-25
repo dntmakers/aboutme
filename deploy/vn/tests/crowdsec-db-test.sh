@@ -363,10 +363,10 @@ SQL
 provision() { timeout 45 bash /usr/local/lib/aboutme/crowdsec-provision.sh "$1" </dev/null; }
 active_consumer_refused() {
   printf 'active\n' >"$scratch/consumer-state"
-  local rc=0
-  provision fresh || rc=$?
+  local output rc=0
+  output=$(provision fresh 2>&1) || rc=$?
   printf 'inactive\n' >"$scratch/consumer-state"
-  ((rc != 0))
+  ((rc != 0)) && [[ $output == 'crowdsec_provision_refused check=stopped' ]]
 }
 source_cannot_bypass() {
   ! bash -c 'source /usr/local/lib/aboutme/crowdsec-db.sh; crowdsec_db_provisioning=yes; crowdsec_db_empty'
@@ -534,12 +534,16 @@ hold_client() {
   rm -f "$scratch/trace/release" "$scratch/trace/first-poll"
   { until [[ -e $scratch/trace/release ]]; do sleep 0.05; done; } | runtime >/dev/null 2>&1 &
   holder=$!
-  await_true client_connected
+  await_true client_connected && return 0
+  release_client
+  return 1
 }
 release_client() {
+  local status=0
   touch "$scratch/trace/release"
-  wait "$holder"
+  wait "$holder" || status=$?
   rm "$scratch/trace/release"
+  return "$status"
 }
 database_identity() { admin postgres <<<"SELECT oid FROM pg_database WHERE datname = 'crowdsec';"; }
 held_client_refused() {
@@ -563,8 +567,8 @@ departing_client_admitted() {
   ((status == 0)) && [[ $(<"$scratch/trace/first-poll") == 1 ]] &&
     [[ $(database_identity) != "$before" ]] && gate preflight-ready </dev/null
 }
-autovacuum_worker_admitted() {
-  local before status=0
+busy_vacuum_worker_reset() {
+  local before
   before=$(database_identity)
   admin >/dev/null <<'SQL' || return 1
 CREATE TABLE public.vacuum_probe (filler text) WITH (autovacuum_vacuum_threshold = 0,
@@ -576,13 +580,18 @@ SQL
 ALTER SYSTEM SET autovacuum_naptime = '1s';
 SELECT pg_reload_conf();
 SQL
-  await_true probe_worker_runs && provision restore-reset || status=1
-  admin >/dev/null <<<'DROP TABLE IF EXISTS public.vacuum_probe;' || return 1
-  admin postgres >/dev/null <<'SQL' || return 1
+  await_true probe_worker_runs && provision restore-reset &&
+    [[ $(database_identity) != "$before" ]] && gate preflight-ready </dev/null
+}
+autovacuum_worker_admitted() {
+  local status=0
+  busy_vacuum_worker_reset || status=1
+  admin postgres >/dev/null <<'SQL' || status=1
 ALTER SYSTEM RESET autovacuum_naptime;
 SELECT pg_reload_conf();
 SQL
-  ((status == 0)) && [[ $(database_identity) != "$before" ]] && gate preflight-ready </dev/null
+  admin >/dev/null <<<'DROP TABLE IF EXISTS public.vacuum_probe;' || status=1
+  return "$status"
 }
 recovery_rejected() {
   runuser -u postgres -- "$pgbin/pg_ctl" -D "$scratch/data" -m fast -w stop >/dev/null 2>&1

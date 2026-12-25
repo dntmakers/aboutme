@@ -10,9 +10,11 @@ provision() {
   [[ -f /usr/local/lib/aboutme/crowdsec-db.sh && ! -L /usr/local/lib/aboutme/crowdsec-db.sh && \
     $(stat -c '%u:%g:%a:%h' /usr/local/lib/aboutme/crowdsec-db.sh) == 0:0:755:1 ]] || return 1
   # shellcheck source=deploy/vn/host/crowdsec-db.sh
-  source /usr/local/lib/aboutme/crowdsec-db.sh
+  source /usr/local/lib/aboutme/crowdsec-db.sh || return 1
   provision_check=lock
-  crowdsec_db_owned_lock || return 1
+  crowdsec_db_take_lock || return 1
+  provision_check=stopped
+  crowdsec_db_stopped || return 1
   provision_check=config
   crowdsec_db_config || return 1
   provision_check=auth

@@ -89,7 +89,6 @@ migrate_stop() {
   source "$lib/crowdsec-retention-fail.sh"
   local systemctl_cmd=/usr/bin/systemctl unit
   local -a protected_units=()
-  # Stop and join every trigger before cancelling its queued failure response.
   for unit in "${migrate_consumers[@]}"; do
     [[ $unit == aboutme-crowdsec-retention-failure.service ]] || protected_units+=("$unit")
   done
@@ -145,7 +144,6 @@ migrate_firewall_register() {
   [[ -s $temp ]] || { rm -f -- "$temp"; return 1; }
   chmod 0600 "$temp" && mv -fT -- "$temp" "$destination" || return 1
   local conf=/etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml.local
-  # Preserve the reviewed bouncer settings and replace only its private key.
   sed '/^api_key:/d' "$lib/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml.local" >"${conf}.new" || return 1
   printf 'api_key: %s\n' "$(cat "$destination")" >>"${conf}.new" || return 1
   chmod 0600 "${conf}.new" && mv -fT -- "${conf}.new" "$conf"

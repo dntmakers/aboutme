@@ -49,6 +49,13 @@ if crowdsec_db_unused; then exit 1; fi
 (($(polls) == 1))
 printf 'PASS failed-query-refused\n'
 
+for answer in '' 'ERROR: unavailable' -1; do
+  answers "$answer"
+  if crowdsec_db_unused; then exit 1; fi
+  (($(polls) == 1))
+done
+printf 'PASS non-number-answer-refused-at-once\n'
+
 mapfile -t named < <(grep -oE 'provision_check=[a-z-]+' "$root/deploy/vn/host/crowdsec-provision.sh" |
   cut -d= -f2 | LC_ALL=C sort -u)
 for script in deploy/vn/host/crowdsec-migrate.sh deploy/vn/tests/crowdsec-integration-test.sh; do

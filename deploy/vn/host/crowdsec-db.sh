@@ -55,13 +55,16 @@ crowdsec_db_stopped() {
       grep -qxF 'Job=' <<<"$state" || return 1
   done
 }
-crowdsec_db_owned_lock() {
+crowdsec_db_take_lock() {
   crowdsec_db_root || return 1
   crowdsec_db_mount || return 1
   [[ ! -L /var/lib/aboutme/fence.lock ]] || return 1
   exec {crowdsec_db_lock_fd}>>/var/lib/aboutme/fence.lock || return 1
   flock -x -w 2 "$crowdsec_db_lock_fd" || return 1
-  crowdsec_db_authority && crowdsec_db_stopped
+  crowdsec_db_authority
+}
+crowdsec_db_owned_lock() {
+  crowdsec_db_take_lock && crowdsec_db_stopped
 }
 crowdsec_db_config() {
   crowdsec_db_safe /etc/crowdsec/config.yaml.postgresql 644 || return 1
@@ -136,6 +139,7 @@ crowdsec_db_unused() {
     count=$({ crowdsec_db_begin; printf '%s\n' "
 SELECT count(*) FROM pg_stat_activity WHERE datname = 'crowdsec' AND backend_type IS DISTINCT FROM 'autovacuum worker';
 COMMIT;"; } | crowdsec_db_admin postgres) || return 1
+    [[ $count =~ ^[0-9]+$ ]] || return 1
     [[ $count != 0 ]] || return 0
     ((SECONDS < deadline)) || return 1
     sleep 0.1
@@ -250,7 +254,6 @@ crowdsec_db_read_lock() {
 }
 crowdsec_db_empty() {
   local result
-  # Empty admission exists only inside the owning provisioner's process.
   [[ ${crowdsec_db_provisioning:-} == yes ]] && crowdsec_db_authority &&
     crowdsec_db_stopped && crowdsec_db_auth && crowdsec_db_role || return 1
   result=$({ crowdsec_db_begin; printf '%s\n' "
