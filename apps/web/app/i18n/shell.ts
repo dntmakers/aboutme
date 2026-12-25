@@ -12,6 +12,7 @@ export type ShellCopy = {
   readonly resumes: string;
   readonly projects: string;
   readonly skills: string;
+  readonly tracks: string;
   readonly views: string;
   readonly settings: string;
   readonly localeLabel: string;
@@ -38,6 +39,7 @@ export const shellCopy: Record<Locale, ShellCopy> = {
     resumes: 'CV',
     projects: 'Dự án',
     skills: 'Kỹ năng',
+    tracks: 'Nhật ký',
     views: 'Lượt xem',
     settings: 'Cài đặt',
     localeLabel: 'Ngôn ngữ',
@@ -62,6 +64,7 @@ export const shellCopy: Record<Locale, ShellCopy> = {
     resumes: 'Resumes',
     projects: 'Projects',
     skills: 'Skills',
+    tracks: 'Tracks',
     views: 'Views',
     settings: 'Settings',
     localeLabel: 'Language',

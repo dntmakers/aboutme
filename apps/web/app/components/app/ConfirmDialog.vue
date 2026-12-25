@@ -24,7 +24,7 @@ const props = withDefaults(
   defineProps<{
     readonly open: boolean;
     readonly title: string;
-    readonly description: string;
+    readonly description?: string;
     readonly confirmLabel: string;
     readonly cancelLabel?: string;
     readonly destructive?: boolean;
@@ -111,13 +111,18 @@ function onEscape(event: Event): void {
     <AlertDialogContent
       :class="cn(props.class)"
       :aria-busy="busy || undefined"
+      v-bind="description === undefined
+        ? { 'aria-describedby': undefined }
+        : {}"
       @close-auto-focus="onCloseAutoFocus"
       @escape-key-down="onEscape"
       @open-auto-focus="onOpenAutoFocus"
     >
       <AlertDialogHeader>
         <AlertDialogTitle>{{ title }}</AlertDialogTitle>
-        <AlertDialogDescription>{{ description }}</AlertDialogDescription>
+        <AlertDialogDescription v-if="description !== undefined">
+          {{ description }}
+        </AlertDialogDescription>
         <slot name="header-actions" />
       </AlertDialogHeader>
       <StatusBanner

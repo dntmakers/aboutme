@@ -11,31 +11,41 @@ import {
   TECHNOLOGY_LIMIT,
 } from './projectDocument';
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   readonly id: string;
   readonly modelValue: readonly string[];
-  readonly copy: ProjectsCopy;
+  readonly copy: Pick<ProjectsCopy,
+  | 'technologies' | 'technologiesHint' | 'technologiesFull'
+  | 'technologyTooLong' | 'removeTechnology'>;
   readonly error?: string;
-}>();
+  readonly limit?: number;
+  readonly suggestions?: readonly string[];
+  readonly ignoreCase?: boolean;
+}>(), { limit: TECHNOLOGY_LIMIT });
 const emit = defineEmits<{ 'update:modelValue': [value: string[]] }>();
 
 const entry = ref('');
 const tooLong = ref(false);
 const input = ref<{ $el?: HTMLInputElement } | null>(null);
-const full = computed(() => props.modelValue.length >= TECHNOLOGY_LIMIT);
+const full = computed(() => props.modelValue.length >= props.limit);
 const hint = computed(() => full.value
-  ? props.copy.technologiesFull(TECHNOLOGY_LIMIT)
+  ? props.copy.technologiesFull(props.limit)
   : props.copy.technologiesHint);
 const shownError = computed(() => props.error ?? (tooLong.value
   ? props.copy.technologyTooLong(TECHNOLOGY_LENGTH)
   : undefined));
 
+function has(items: readonly string[], value: string): boolean {
+  if (!props.ignoreCase) return items.includes(value);
+  return items.some((item) => item.toLowerCase() === value.toLowerCase());
+}
+
 function add(values: readonly string[]): void {
   const next = [...props.modelValue];
   for (const raw of values) {
     const value = raw.trim();
-    if (value === '' || next.includes(value)) continue;
-    if (next.length >= TECHNOLOGY_LIMIT) break;
+    if (value === '' || has(next, value)) continue;
+    if (next.length >= props.limit) break;
     if (characterCount(value) > TECHNOLOGY_LENGTH) {
       tooLong.value = true;
       entry.value = value;
@@ -133,11 +143,22 @@ function remove(index: number): void {
         :aria-describedby="describedBy"
         :aria-invalid="invalid"
         autocomplete="off"
+        :list="suggestions === undefined ? undefined : `${inputId}-names`"
         data-testid="project-technology-input"
         @update:model-value="onInput"
         @keydown="onKeydown"
         @blur="add([entry])"
       />
+      <datalist
+        v-if="suggestions !== undefined"
+        :id="`${inputId}-names`"
+      >
+        <option
+          v-for="name in suggestions"
+          :key="name"
+          :value="name"
+        />
+      </datalist>
     </template>
   </FormField>
 </template>

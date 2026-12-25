@@ -70,6 +70,9 @@ With the GitHub evidence capability on, an Evidence section sits between Details
 and Resumes; the [picker design](../github-evidence-picker.md#picker) specifies
 it.
 
+A Related tracks section sits between Resumes and Address; the
+[tracks workspace](tracks.md#project-editor) specifies it.
+
 Saving is explicit. A bar fixed to the bottom of the column holds the save state
 and Save, enabled only when something changed. Save sends the whole document
 with the revision it loaded. Leaving with unsaved changes asks first, with the

@@ -35,6 +35,7 @@ type WorkspaceTitles = {
   readonly views: string;
   readonly projects: string;
   readonly skills: string;
+  readonly tracks: string;
 };
 
 export const workspaceTitles: WorkspaceCopy<WorkspaceTitles> = {
@@ -47,6 +48,7 @@ export const workspaceTitles: WorkspaceCopy<WorkspaceTitles> = {
     views: pageTitle('Lượt xem'),
     projects: pageTitle('Dự án'),
     skills: pageTitle('Kỹ năng'),
+    tracks: pageTitle('Nhật ký'),
   },
   en: {
     resumes: pageTitle('Resumes'),
@@ -57,6 +59,7 @@ export const workspaceTitles: WorkspaceCopy<WorkspaceTitles> = {
     views: pageTitle('Views'),
     projects: pageTitle('Projects'),
     skills: pageTitle('Skills'),
+    tracks: pageTitle('Tracks'),
   },
 };
 

@@ -73,25 +73,30 @@ const operations = () =>
 const refs = (operation: any) =>
   (operation.parameters ?? []).map((p: any) => p.$ref);
 
-const errorCodes = (operation: any, status: string) => {
-  const response = operation.responses[status].$ref
+const resolve = (ref: string) =>
+  ref
     .split("/")
     .slice(1)
-    .reduce((node: any, key: string) => node[key], doc);
-  return [...String(response.description).matchAll(/`([a-z_]+)`/g)].map(
+    .reduce((node: any, key) => node[key], doc);
+
+const codes = (response: any) =>
+  [...String(response.description).matchAll(/`([a-z_]+)`/g)].map(
     (match) => match[1],
   );
-};
 
-describe("tracks surface", () => {
+const namedCodes = (name: string) => codes(doc.components.responses[name]);
+
+const errorCodes = (operation: any, status: string) =>
+  codes(resolve(operation.responses[status].$ref));
+
+describe("private tracks surface", () => {
   it("declares exactly the five owner operations", () => {
-    const declared = Object.keys(doc.paths).filter((p) =>
-      p.startsWith("/tracks"),
-    );
-    expect(declared.sort()).toEqual(Object.keys(SURFACE).sort());
+    expect(
+      Object.keys(doc.paths).filter((path) => path.startsWith("/tracks")),
+    ).toEqual(Object.keys(SURFACE));
     for (const [path, methods] of Object.entries(SURFACE)) {
-      const methodsDeclared = Object.keys(doc.paths[path]).filter((k) =>
-        HTTP_METHODS.includes(k),
+      const methodsDeclared = Object.keys(doc.paths[path]).filter((key) =>
+        HTTP_METHODS.includes(key),
       );
       expect(methodsDeclared.sort(), path).toEqual(Object.keys(methods).sort());
     }
@@ -101,7 +106,7 @@ describe("tracks surface", () => {
     }
   });
 
-  it("uses the cookie session only, with CSRF and a key on every write", () => {
+  it("uses the cookie session only, with CSRF on every write", () => {
     for (const [method, id, operation] of operations()) {
       if (method === "get") {
         expect(operation.security, id).toEqual([{ sessionCookie: [] }]);
@@ -111,11 +116,18 @@ describe("tracks surface", () => {
       expect(operation.security, id).toEqual([
         { sessionCookie: [], csrfToken: [] },
       ]);
-      expect(refs(operation), id).toContain(
+    }
+  });
+
+  it("requires the write headers", () => {
+    expect(refs(doc.paths["/tracks"].post)).toEqual([
+      "#/components/parameters/IdempotencyKey",
+    ]);
+    for (const method of ["put", "delete"]) {
+      expect(refs(doc.paths["/tracks/{id}"][method])).toEqual([
+        "#/components/parameters/IfMatch",
         "#/components/parameters/IdempotencyKey",
-      );
-      expect(refs(operation).includes("#/components/parameters/IfMatch"), id)
-        .toBe(method !== "post");
+      ]);
     }
   });
 
@@ -134,6 +146,19 @@ describe("tracks surface", () => {
     expect(errorCodes(put, "412")).toContain("revision_mismatch");
   });
 
+  it("names the closed error codes", () => {
+    expect(namedCodes("TrackEntryNotFound")).toEqual(["track_entry_not_found"]);
+    expect(namedCodes("TrackProjectNotFound")).toContain("project_not_found");
+    expect(namedCodes("TrackConflict")).toEqual([
+      "track_limit",
+      "idempotency_key_reuse",
+    ]);
+    expect(namedCodes("TrackRevisionMismatch")).toEqual(["revision_mismatch"]);
+    expect(namedCodes("TrackDocumentInvalid")).toEqual(["document_invalid"]);
+    const stale = resolve("#/components/schemas/TrackRevisionError");
+    expect(JSON.stringify(stale)).toContain("#/components/schemas/TrackEntry");
+  });
+
   it("closes every schema and pins the field limits", () => {
     for (const name of [
       "TrackLink",
@@ -146,6 +171,15 @@ describe("tracks surface", () => {
     ]) {
       expect(schemas[name].additionalProperties, name).toBe(false);
     }
+    const content = schemas.TrackEntryContent;
+    expect(content.required).toEqual(["date", "kind", "title"]);
+    expect(content.properties.title.maxLength).toBe(120);
+    expect(content.properties.body.maxLength).toBe(8192);
+    expect(content.properties.technologies.maxItems).toBe(10);
+    expect(content.properties.technologies.items.maxLength).toBe(40);
+    expect(content.properties.links.maxItems).toBe(5);
+    expect(schemas.TrackLink.properties.url.maxLength).toBe(1024);
+    expect(schemas.TrackLink.properties.label.maxLength).toBe(80);
     expect(schemas.TrackKind.enum).toEqual([
       "learning",
       "work",
@@ -153,9 +187,9 @@ describe("tracks surface", () => {
       "achievement",
       "note",
     ]);
-    const content = schemas.TrackEntryContent;
-    expect(content.required).toEqual(["date", "kind", "title"]);
-    expect(content.properties.technologies.maxItems).toBe(10);
-    expect(content.properties.links.maxItems).toBe(5);
+    expect(schemas.TrackWriter.enum).toEqual(["owner", "agent"]);
+    const list = schemas.TrackEntryListResponse.properties.data;
+    expect(list.properties.total.maximum).toBe(1000);
+    expect(list.properties.technologies.maxItems).toBe(200);
   });
 });

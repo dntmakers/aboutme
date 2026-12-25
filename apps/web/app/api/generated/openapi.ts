@@ -392,7 +392,7 @@ export interface paths {
         };
         /**
          * Download the caller’s portable account data
-         * @description Downloads one complete version-3 JSON bundle of the account profile, up to three current-version resume documents with checkpoint history from the last 30 days at accepted versions (unconvertible history is skipped), and the private project library, including hidden/private content and incomplete drafts. Strings are not HTML-escaped. Each normalized photo is separate standard-base64 data with its crop; document.personalDetails.photo is removed. No backend object keys, provider subjects, password/session/CSRF/OAuth credentials or cleanup data appear. Reads account and documents in one database snapshot and buffers the complete attachment before success. A referenced photo that is missing, invalid or over 2 MiB fails the export. Complete response cap: 25,165,824 bytes. No body, query, schema, conditional or idempotency input is accepted. Separate 5/minute account-and-client-IP limit.
+         * @description Downloads one complete version-5 JSON bundle of the account profile, up to three current-version resume documents with checkpoint history from the last 30 days at accepted versions (unconvertible history is skipped), the private project library, including hidden/private content and incomplete drafts, and every private track entry. Strings are not HTML-escaped. Each normalized photo is separate standard-base64 data with its crop; document.personalDetails.photo is removed. No backend object keys, provider subjects, password/session/CSRF/OAuth credentials or cleanup data appear. Reads account and documents in one database snapshot and buffers the complete attachment before success. A referenced photo that is missing, invalid or over 2 MiB fails the export. Complete response cap: 34,603,008 bytes. No body, query, schema, conditional or idempotency input is accepted. Separate 5/minute account-and-client-IP limit.
          */
         get: operations["getAccountExport"];
         put?: never;
@@ -412,7 +412,7 @@ export interface paths {
         };
         /**
          * Which optional sign-in and agent surfaces this deployment enables
-         * @description Unauthenticated read of the configuration the web needs before it renders a sign-in or settings page: `providerLogin` and `providers` (`PROVIDER_LOGIN_ENABLED`), `agentAccess` (`MCP_ENABLED`), `passwordRegistration` (`PASSWORD_REGISTRATION_ENABLED`), `passkeyEnrollment` (`PASSKEY_ENROLLMENT_ENABLED`), `totpEnrollment` (`TOTP_ENROLLMENT_ENABLED`), `signInToView` (`SIGN_IN_TO_VIEW_ENABLED`), and `githubEvidence` (`GITHUB_EVIDENCE_CLIENT_ID` and `GITHUB_EVIDENCE_CLIENT_SECRET` both set). The response is `Cache-Control: no-store` so a configuration change is visible on the next request. It reveals no other configuration.
+         * @description Unauthenticated read of the configuration the web needs before it renders a sign-in or settings page: `providerLogin` and `providers` (`PROVIDER_LOGIN_ENABLED`), `agentAccess` (`MCP_ENABLED`), `passwordRegistration` (`PASSWORD_REGISTRATION_ENABLED`), `passkeyEnrollment` (`PASSKEY_ENROLLMENT_ENABLED`), `totpEnrollment` (`TOTP_ENROLLMENT_ENABLED`), `signInToView` (`SIGN_IN_TO_VIEW_ENABLED`), and `githubEvidence` (`GITHUB_EVIDENCE_CLIENT_ID` and `GITHUB_EVIDENCE_CLIENT_SECRET` both set), and `tracks` (always true in a release that serves the tracks routes; no setting turns it off). The response is `Cache-Control: no-store` so a configuration change is visible on the next request. It reveals no other configuration.
          */
         get: operations["getCapabilities"];
         put?: never;
@@ -842,6 +842,61 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tracks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the caller's private track entries
+         * @description Lists only the caller's entries, newest date first and then newest entry first, with keyset paging. Every filter is optional and may appear at most once; an unknown parameter, a repeated one, or a value outside its rule is request_invalid. `q` is a literal, case-insensitive substring of the title or body. `total` and `technologies` describe the whole account whatever the filters. Reads share the resume read limiter. Bodies are rejected. Every response uses Cache-Control no-store, no-transform.
+         */
+        get: operations["listTrackEntries"];
+        put?: never;
+        /**
+         * Create a private track entry
+         * @description Creates at most 1,000 entries and 4,194,304 bytes of entry text per account. `createdBy` and `updatedBy` are set by the server from the caller. A `projectId` must name a library project of the caller. If-Match is rejected. Writes share the resume write limiter. The bounded request, normalized precondition and concrete operation identify one replay. Every response uses Cache-Control no-store, no-transform.
+         */
+        post: operations["createTrackEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tracks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The owned track entry's server-generated UUIDv7. */
+                id: components["parameters"]["TrackEntryID"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read one owned track entry
+         * @description Missing and foreign IDs return the same track_entry_not_found response. Reads share the resume read limiter. Every response uses Cache-Control no-store, no-transform.
+         */
+        get: operations["getTrackEntry"];
+        /**
+         * Replace a complete owned track entry
+         * @description Replaces the entry whole: an omitted body is empty, omitted technologies and links are empty lists, and an omitted or null projectId clears the project link. Every successful write advances the entry revision and sets `updatedBy` from the caller. The account text total is checked with the new size in place of the old. No resume or project revision changes. Writes share the resume write limiter. Every response uses Cache-Control no-store, no-transform.
+         */
+        put: operations["replaceTrackEntry"];
+        post?: never;
+        /**
+         * Delete an owned track entry
+         * @description Deletes the entry in the same transaction as its replay response. Nothing is kept for restore. No request body is accepted: a non-empty body is request_invalid, and one over 65,536 bytes is body_too_large. Writes share the resume write limiter. Every response uses Cache-Control no-store, no-transform.
+         */
+        delete: operations["deleteTrackEntry"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1874,10 +1929,10 @@ export interface components {
          */
         OAuthConsentScope: "resumes:read" | "resumes:write" | "projects:read" | "projects:write";
         /**
-         * @description Account-wide permission a connected agent's grant holds.
+         * @description Account-wide permission a connected agent's grant holds. A grant may hold the two tracks scopes before consent offers them.
          * @enum {string}
          */
-        OAuthAgentGrantScope: "resumes:read" | "resumes:write" | "projects:read" | "projects:write";
+        OAuthAgentGrantScope: "resumes:read" | "resumes:write" | "projects:read" | "projects:write" | "tracks:read" | "tracks:write";
         /** @description DCR UUID or exact CIMD HTTPS URL. CIMD uses a lowercase ASCII DNS host, a nonempty path, no userinfo, port, query, fragment, backslash or dot segments. Canonical-host and local-name exclusions and address checks follow docs/design/mcp-cimd-fetch.md. Identity is byte for byte. */
         OAuthPublicClientID: string & (unknown | unknown);
         /** @description Strict JSON representation of the validated authorization request and the user's decision. Unknown and duplicate fields are rejected. */
@@ -2169,6 +2224,8 @@ export interface components {
             signInToView: boolean;
             /** @description The `/github-evidence` routes are registered: both `GITHUB_EVIDENCE_CLIENT_ID` and `GITHUB_EVIDENCE_CLIENT_SECRET` are set. Independent of `providers` and `PROVIDER_LOGIN_ENABLED`. */
             githubEvidence: boolean;
+            /** @description The server serves the private tracks routes. */
+            tracks: boolean;
         };
         /**
          * @description One linked OAuth provider identity. `GET /me` exposes the link's own id, its provider, and when it was linked — never the provider's own subject/user id, an internal correlation key with no reason to ever reach a client. `id` is the value `DELETE /me/identities/{identityId}` takes.
@@ -2644,6 +2701,95 @@ export interface components {
             id: string;
             revision: components["schemas"]["Revision"];
         }[];
+        /**
+         * @description A closed label for filtering. It is never checked against anything.
+         * @enum {string}
+         */
+        TrackKind: "learning" | "work" | "project" | "achievement" | "note";
+        TrackLink: {
+            /**
+             * Format: uri
+             * @description An absolute HTTPS URL. The scheme is stored lowercase; every other character is kept as given. The server never requests it.
+             */
+            url: string;
+            label?: string;
+        };
+        /** @description The writable fields of an entry. Text is plain: line endings are normalized to LF, a tab is kept, and any other control character is rejected. Unknown fields and duplicate keys are rejected. */
+        TrackEntryContent: {
+            /**
+             * Format: date
+             * @description A calendar date from 1970-01-01 to the day after the server's UTC date.
+             */
+            date: string;
+            kind: components["schemas"]["TrackKind"];
+            /** @description One line, trimmed. */
+            title: string;
+            /** @description At most 8,192 UTF-8 bytes. Omitted means empty. */
+            body?: string;
+            /** @description Unique ignoring case. Omitted means empty. */
+            technologies?: string[];
+            /** @description Omitted means empty. */
+            links?: components["schemas"]["TrackLink"][];
+            /** @description A library project of the caller, or null. Omitted means null. */
+            projectId?: string | null;
+        };
+        TrackEntry: {
+            /** Format: uuid */
+            id: string;
+            revision: components["schemas"]["Revision"];
+            /** Format: date */
+            date: string;
+            kind: components["schemas"]["TrackKind"];
+            title: string;
+            body: string;
+            technologies: string[];
+            links: components["schemas"]["TrackLink"][];
+            projectId: string | null;
+            createdBy: components["schemas"]["TrackWriter"];
+            updatedBy: components["schemas"]["TrackWriter"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        /**
+         * @description `owner` for a signed-in session and `agent` for a connected agent's token. Set by the server; a request never carries it.
+         * @enum {string}
+         */
+        TrackWriter: "owner" | "agent";
+        TrackEntryResponse: {
+            data: components["schemas"]["TrackEntry"];
+        };
+        TrackEntryListResponse: {
+            data: {
+                entries: components["schemas"]["TrackEntry"][];
+                /** @description Opaque. Send it back as `cursor` with the same filters. Null on the last page. */
+                nextCursor: string | null;
+                /** @description Every entry of the account, whatever the filters. */
+                total: number;
+                /** @description The account's distinct technology names ignoring case, each in the spelling of its newest entry, sorted ignoring case. */
+                technologies: string[];
+            };
+        };
+        TrackEntryDeleteResponse: {
+            data: {
+                /** Format: uuid */
+                id: string;
+                /** @constant */
+                deleted: true;
+            };
+        };
+        TrackRevisionError: {
+            error: {
+                /** @constant */
+                code: "revision_mismatch";
+                message: string;
+                details: {
+                    revision: components["schemas"]["Revision"];
+                    entry: components["schemas"]["TrackEntry"];
+                };
+            };
+        };
         /** @enum {string} */
         ProjectEvidenceKind: "repository" | "pullRequest" | "release";
         /** @description One evidence item. `confirmed` is derived at read time: the last check met the item's rule, the account has a live connection, and that connection's binding is the one the check ran under. */
@@ -2853,12 +2999,14 @@ export interface components {
         AccountExport: {
             data: {
                 /** @constant */
-                exportVersion: 3;
+                exportVersion: 5;
                 /** Format: date-time */
                 exportedAt: string;
                 account: components["schemas"]["AccountExportProfile"];
                 resumes: components["schemas"]["AccountExportResume"][];
                 projects: components["schemas"]["AccountExportProject"][];
+                /** @description Every track entry of the account, newest date first and then newest entry first. */
+                tracks: components["schemas"]["TrackEntry"][];
                 /** @description Present only when a GitHub account is connected for evidence: its GitHub user id, login and connected time. Never holds a token. */
                 githubConnection?: components["schemas"]["GitHubConnection"];
             };
@@ -3855,6 +4003,97 @@ export interface components {
         };
         /** @description Unsupported method for this project route. */
         ProjectMethodNotAllowed: {
+            headers: {
+                Allow?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `request_invalid` (malformed JSON, unknown or repeated field, bad query parameter, bad id or cursor), `idempotency_key_required`, `idempotency_key_invalid`, `precondition_malformed`, or `precondition_not_supported`. */
+        TrackBadRequest: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `track_entry_not_found`, identical for a missing entry and another account's entry. */
+        TrackEntryNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `project_not_found`: `projectId` names a missing project or another account's project, identically. Nothing is committed. */
+        TrackProjectNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `track_entry_not_found`, identical for a missing entry and another account's entry, or `project_not_found` when `projectId` names a missing project or another account's project. Nothing is committed. */
+        TrackEntryOrProjectNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `track_limit` when the write would pass 1,000 entries or 4,194,304 bytes of entry text per account, or `idempotency_key_reuse`. No mutation is committed. */
+        TrackConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `idempotency_key_reuse`: the key was already used with a different request. No mutation is committed. */
+        TrackIdempotencyConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `document_invalid`: a field breaks its rule, such as a date outside its range, a kind outside the closed list, a control character in text, a duplicate technology, or a link that is not absolute HTTPS. */
+        TrackDocumentInvalid: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `revision_mismatch`, carrying the current revision and entry. No mutation is committed. */
+        TrackRevisionMismatch: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["TrackRevisionError"];
+            };
+        };
+        /** @description `body_too_large`: the request body exceeded 65,536 bytes. Rejection precedes decode and any state change. */
+        TrackBodyTooLarge: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description Unsupported method for this tracks route. */
+        TrackMethodNotAllowed: {
             headers: {
                 Allow?: string;
                 [name: string]: unknown;
@@ -6160,6 +6399,24 @@ export interface components {
         GrantID: string;
         /** @description The owned library project's server-generated UUIDv7. */
         ProjectID: string;
+        /** @description The owned track entry's server-generated UUIDv7. */
+        TrackEntryID: string;
+        /** @description Only entries of this kind. */
+        TrackKindFilter: components["schemas"]["TrackKind"];
+        /** @description Only entries that name this technology, ignoring case. */
+        TrackTechnologyFilter: string;
+        /** @description Only entries linked to this library project. A missing project or another account's project matches nothing. */
+        TrackProjectFilter: string;
+        /** @description Only entries dated on or after this date. It may not follow `to`. */
+        TrackFromFilter: string;
+        /** @description Only entries dated on or before this date. */
+        TrackToFilter: string;
+        /** @description Only entries whose title or body contains this text, ignoring case. A literal substring: no wildcard, and accents matter. */
+        TrackTextFilter: string;
+        /** @description The `nextCursor` of the previous page of the same filters. */
+        TrackCursor: string;
+        /** @description Entries per page. */
+        TrackLimit: number;
         /** @description An evidence item's UUID. An unknown id, or one that belongs to another project or account, is `404 evidence_not_found`. */
         EvidenceID: string;
         /**
@@ -6242,6 +6499,11 @@ export interface components {
          * @example "r1"
          */
         ProjectETag: string;
+        /**
+         * @description The track entry's revision as a strong entity tag, `"r<revision>"`. Send it back as `If-Match` on the next mutation.
+         * @example "r1"
+         */
+        TrackETag: string;
         /**
          * @description The owning resume's revision as a strong entity tag, `"r<revision>"`. Send it back as `If-Match` on the next mutation.
          * @example "r43"
@@ -7434,7 +7696,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Complete portable JSON attachment, at most 25,165,824 bytes. */
+            /** @description Complete portable JSON attachment, at most 34,603,008 bytes. */
             200: {
                 headers: {
                     "Cache-Control"?: "no-store, no-transform";
@@ -7450,7 +7712,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "data": {
-                     *         "exportVersion": 3,
+                     *         "exportVersion": 5,
                      *         "exportedAt": "2026-09-06T00:00:00Z",
                      *         "account": {
                      *           "id": "018f5b6a-9a3e-7c21-8b1e-000000000001",
@@ -7461,7 +7723,8 @@ export interface operations {
                      *           "linkedProviders": []
                      *         },
                      *         "resumes": [],
-                     *         "projects": []
+                     *         "projects": [],
+                     *         "tracks": []
                      *       }
                      *     }
                      */
@@ -7552,7 +7815,8 @@ export interface operations {
                      *         "passkeyEnrollment": false,
                      *         "totpEnrollment": false,
                      *         "signInToView": false,
-                     *         "githubEvidence": false
+                     *         "githubEvidence": false,
+                     *         "tracks": true
                      *       }
                      *     }
                      */
@@ -8977,6 +9241,227 @@ export interface operations {
             401: components["responses"]["ResumeUnauthorized"];
             404: components["responses"]["ResumeNotFound"];
             405: components["responses"]["SkillEvidenceMethodNotAllowed"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+        };
+    };
+    listTrackEntries: {
+        parameters: {
+            query?: {
+                /** @description Only entries of this kind. */
+                kind?: components["parameters"]["TrackKindFilter"];
+                /** @description Only entries that name this technology, ignoring case. */
+                technology?: components["parameters"]["TrackTechnologyFilter"];
+                /** @description Only entries linked to this library project. A missing project or another account's project matches nothing. */
+                projectId?: components["parameters"]["TrackProjectFilter"];
+                /** @description Only entries dated on or after this date. It may not follow `to`. */
+                from?: components["parameters"]["TrackFromFilter"];
+                /** @description Only entries dated on or before this date. */
+                to?: components["parameters"]["TrackToFilter"];
+                /** @description Only entries whose title or body contains this text, ignoring case. A literal substring: no wildcard, and accents matter. */
+                q?: components["parameters"]["TrackTextFilter"];
+                /** @description The `nextCursor` of the previous page of the same filters. */
+                cursor?: components["parameters"]["TrackCursor"];
+                /** @description Entries per page. */
+                limit?: components["parameters"]["TrackLimit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of entries with the account's count and technology names. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackEntryListResponse"];
+                };
+            };
+            400: components["responses"]["TrackBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            405: components["responses"]["TrackMethodNotAllowed"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+        };
+    };
+    createTrackEntry: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Client-generated UUID scoping this mutation to `(user, canonical operation identity, key)`. The operation identity contains the method, registered operation, and canonical concrete target values. Replaying the same scoped key with a matching semantic request fingerprint returns the original stored response; a different fingerprint is rejected as a domain conflict.
+                 *
+                 *     Singleton header: exactly one field line with one value. A repeated field line or a comma-folded value is `400 idempotency_key_invalid`, never silently first-wins.
+                 * @example 018f0f3e-9e3a-7000-8000-000000000001
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrackEntryContent"];
+            };
+        };
+        responses: {
+            /** @description The stored entry, starting at revision 1. */
+            201: {
+                headers: {
+                    ETag: components["headers"]["TrackETag"];
+                    /** @description The owner entry resource path. */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackEntryResponse"];
+                };
+            };
+            400: components["responses"]["TrackBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            403: components["responses"]["ResumeCsrfRejected"];
+            404: components["responses"]["TrackProjectNotFound"];
+            405: components["responses"]["TrackMethodNotAllowed"];
+            409: components["responses"]["TrackConflict"];
+            413: components["responses"]["TrackBodyTooLarge"];
+            422: components["responses"]["TrackDocumentInvalid"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+        };
+    };
+    getTrackEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The owned track entry's server-generated UUIDv7. */
+                id: components["parameters"]["TrackEntryID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The private entry with its revision validator. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["TrackETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackEntryResponse"];
+                };
+            };
+            400: components["responses"]["TrackBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            404: components["responses"]["TrackEntryNotFound"];
+            405: components["responses"]["TrackMethodNotAllowed"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+        };
+    };
+    replaceTrackEntry: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Optimistic-concurrency precondition, ETag form: `"r<revision>"` (quotes included, per RFC 9110). Required on every mutation of an existing resume or library project. Resume and project creation have no prior revision and reject an `If-Match` header. A mismatch returns `412 Precondition Failed` with the current revision/document — never `409` (see the write-safety section above).
+                 *
+                 *     Singleton header: exactly one field line with one value. A repeated field line or a comma-folded value is `400 precondition_malformed`, never silently first-wins.
+                 * @example "r42"
+                 */
+                "If-Match": components["parameters"]["IfMatch"];
+                /**
+                 * @description Client-generated UUID scoping this mutation to `(user, canonical operation identity, key)`. The operation identity contains the method, registered operation, and canonical concrete target values. Replaying the same scoped key with a matching semantic request fingerprint returns the original stored response; a different fingerprint is rejected as a domain conflict.
+                 *
+                 *     Singleton header: exactly one field line with one value. A repeated field line or a comma-folded value is `400 idempotency_key_invalid`, never silently first-wins.
+                 * @example 018f0f3e-9e3a-7000-8000-000000000001
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description The owned track entry's server-generated UUIDv7. */
+                id: components["parameters"]["TrackEntryID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrackEntryContent"];
+            };
+        };
+        responses: {
+            /** @description The stored entry at its new revision. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["TrackETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackEntryResponse"];
+                };
+            };
+            400: components["responses"]["TrackBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            403: components["responses"]["ResumeCsrfRejected"];
+            404: components["responses"]["TrackEntryOrProjectNotFound"];
+            405: components["responses"]["TrackMethodNotAllowed"];
+            409: components["responses"]["TrackConflict"];
+            412: components["responses"]["TrackRevisionMismatch"];
+            413: components["responses"]["TrackBodyTooLarge"];
+            422: components["responses"]["TrackDocumentInvalid"];
+            428: components["responses"]["ResumePreconditionRequired"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+        };
+    };
+    deleteTrackEntry: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Optimistic-concurrency precondition, ETag form: `"r<revision>"` (quotes included, per RFC 9110). Required on every mutation of an existing resume or library project. Resume and project creation have no prior revision and reject an `If-Match` header. A mismatch returns `412 Precondition Failed` with the current revision/document — never `409` (see the write-safety section above).
+                 *
+                 *     Singleton header: exactly one field line with one value. A repeated field line or a comma-folded value is `400 precondition_malformed`, never silently first-wins.
+                 * @example "r42"
+                 */
+                "If-Match": components["parameters"]["IfMatch"];
+                /**
+                 * @description Client-generated UUID scoping this mutation to `(user, canonical operation identity, key)`. The operation identity contains the method, registered operation, and canonical concrete target values. Replaying the same scoped key with a matching semantic request fingerprint returns the original stored response; a different fingerprint is rejected as a domain conflict.
+                 *
+                 *     Singleton header: exactly one field line with one value. A repeated field line or a comma-folded value is `400 idempotency_key_invalid`, never silently first-wins.
+                 * @example 018f0f3e-9e3a-7000-8000-000000000001
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description The owned track entry's server-generated UUIDv7. */
+                id: components["parameters"]["TrackEntryID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The closed deletion marker. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackEntryDeleteResponse"];
+                };
+            };
+            400: components["responses"]["TrackBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            403: components["responses"]["ResumeCsrfRejected"];
+            404: components["responses"]["TrackEntryNotFound"];
+            405: components["responses"]["TrackMethodNotAllowed"];
+            409: components["responses"]["TrackIdempotencyConflict"];
+            412: components["responses"]["TrackRevisionMismatch"];
+            413: components["responses"]["TrackBodyTooLarge"];
+            428: components["responses"]["ResumePreconditionRequired"];
             429: components["responses"]["ResumeRateLimited"];
             500: components["responses"]["ResumeInternalError"];
         };

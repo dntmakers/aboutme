@@ -1,7 +1,7 @@
 import type { LegalCopy } from './legal';
 
 export const legalVi: LegalCopy = {
-  privacyUpdated: 'Cập nhật lần cuối ngày 23/11/2026',
+  privacyUpdated: 'Cập nhật lần cuối ngày 25/12/2026',
   termsUpdated: 'Cập nhật lần cuối ngày 21/11/2026',
   privacyLink: 'Chính sách quyền riêng tư',
   termsLink: 'Điều khoản sử dụng',
@@ -148,6 +148,18 @@ export const legalVi: LegalCopy = {
           'Trang web lưu địa chỉ các trang bạn đã xem và vị trí cuộn trong bộ '
           + 'nhớ phiên của thẻ để khi quay lại, bạn thấy đúng chỗ cũ. Dữ liệu '
           + 'này chỉ nằm trong trình duyệt suốt phiên của thẻ.',
+        ],
+      },
+      {
+        heading: 'Nhật ký',
+        paragraphs: [
+          'Các mục nhật ký bạn viết (ngày, tiêu đề, nội dung, loại, công '
+          + 'nghệ, liên kết) được lưu trong tài khoản của bạn và chỉ bạn xem '
+          + 'được. Nhật ký không có trang công khai. Trợ lý AI bạn kết nối '
+          + 'chỉ đọc hoặc ghi nhật ký khi bạn cấp quyền đó; nội dung trợ lý '
+          + 'đọc sẽ được gửi tới nhà cung cấp của trợ lý. Mục bạn xóa bị xóa '
+          + 'ngay, còn bản sao lưu hết hạn sau 30 ngày. Nhật ký có trong tệp '
+          + 'xuất dữ liệu và bị xóa cùng tài khoản.',
         ],
       },
       {

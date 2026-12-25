@@ -9,8 +9,8 @@ The feature is “Nhật ký” in Vietnamese and “Tracks” in English.
 
 ## Navigation
 
-- The account menu gains “Nhật ký” / “Tracks” after Projects and above Views, at
-  every width.
+- The account menu gains “Nhật ký” / “Tracks” after Projects and above Skills
+  and Views, at every width, so it keeps the header's Projects, Tracks order.
 - The signed-in header gains the same link after Projects from 80 rem, with
   `aria-current="page"` on `/app/tracks`. Below 80 rem the menu item is the way
   in. The header must not overflow at 1280 px in either language.

@@ -245,7 +245,7 @@ describe('AppShell', () => {
     },
   );
 
-  it('lists Projects, Skills, then Views in the account menu', async () => {
+  it('orders Projects, Tracks, Skills, Views in the account menu', async () => {
     meStatus = 200;
     const wrapper = await mountShell();
     await flushPromises();
@@ -254,8 +254,9 @@ describe('AppShell', () => {
     const items = [...document.body.querySelectorAll<HTMLElement>(
       '[data-testid^="account-menu-"]',
     )].map((item) => item.dataset.testid);
-    expect(items.slice(0, 3)).toEqual([
-      'account-menu-projects', 'account-menu-skills', 'account-menu-views',
+    expect(items.slice(0, 4)).toEqual([
+      'account-menu-projects', 'account-menu-tracks', 'account-menu-skills',
+      'account-menu-views',
     ]);
     document.body
       .querySelector<HTMLElement>('[data-testid="account-menu-projects"]')

@@ -3,8 +3,12 @@ import { createApiClient } from '../api/client';
 import type { components } from '../api/generated/openapi';
 import { useAuth } from './useAuth';
 
-export type AgentGrant = components['schemas']['OAuthAgentGrant'];
-export type AgentGrantScope = components['schemas']['OAuthAgentGrantScope'];
+export type AgentGrantScope
+  = components['schemas']['OAuthAgentGrantScope']
+    | 'tracks:read' | 'tracks:write';
+export type AgentGrant
+  = Omit<components['schemas']['OAuthAgentGrant'], 'scopes'>
+    & { readonly scopes: AgentGrantScope[] };
 type GrantID = components['parameters']['GrantID'];
 
 export type AgentGrantsError
@@ -56,6 +60,8 @@ const scopes: readonly AgentGrantScope[] = [
   'resumes:write',
   'projects:read',
   'projects:write',
+  'tracks:read',
+  'tracks:write',
 ];
 
 function isScope(value: unknown): value is AgentGrantScope {

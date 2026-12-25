@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import type { FilterControlCopy } from '@/i18n/filters';
 
 const props = defineProps<{
-  readonly prefix: 'showcase' | 'gallery';
+  readonly prefix: 'showcase' | 'gallery' | 'tracks';
   readonly chips: readonly { kind: string; label: string }[];
   readonly copy: FilterControlCopy;
   readonly disabled?: boolean;
