@@ -15,8 +15,10 @@ const (
 )
 
 const (
-	ReviewResume   = "review_resume"
-	CompareJobPost = "compare_job_post"
+	ReviewResume      = "review_resume"
+	CompareJobPost    = "compare_job_post"
+	PlanCareerPath    = "plan_career_path"
+	PracticeInterview = "practice_interview"
 )
 
 var ErrUnknown = errors.New("assistant guide: unknown name or language")
@@ -44,6 +46,18 @@ func All() []Guide {
 			Title:       "So sánh CV với tin tuyển dụng / Compare with a job post",
 			Description: "So sánh một CV với tin tuyển dụng bạn dán vào cuộc trò chuyện. / Compare one resume with a job post you paste in the chat.",
 			blocks:      []string{"rules", "compare_job_post"},
+		},
+		{
+			Name:        PlanCareerPath,
+			Title:       "Lập lộ trình nghề nghiệp / Plan a career path",
+			Description: "Gợi ý khoảng trống kỹ năng và bước tiếp theo cho một vị trí, dựa trên bằng chứng của bạn. / Suggest skill gaps and next steps for a target role from your own evidence.",
+			blocks:      []string{"rules", "plan_career_path"},
+		},
+		{
+			Name:        PracticeInterview,
+			Title:       "Luyện phỏng vấn / Practice for an interview",
+			Description: "Luyện phỏng vấn bằng câu hỏi lấy từ CV, dự án và tin tuyển dụng bạn dán vào cuộc trò chuyện. / Practice interview questions drawn from your resume, projects and a job post you paste in the chat.",
+			blocks:      []string{"rules", "practice_interview"},
 		},
 	}
 }

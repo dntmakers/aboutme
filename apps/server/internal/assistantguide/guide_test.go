@@ -13,8 +13,10 @@ const maxGuideBytes = 16 << 10
 
 func TestText_IsTheBlocksInOrderJoinedByOneEmptyLine(t *testing.T) {
 	wantBlocks := map[string][]string{
-		ReviewResume:   {"rules", "review_resume", "rubric"},
-		CompareJobPost: {"rules", "compare_job_post"},
+		ReviewResume:      {"rules", "review_resume", "rubric"},
+		CompareJobPost:    {"rules", "compare_job_post"},
+		PlanCareerPath:    {"rules", "plan_career_path"},
+		PracticeInterview: {"rules", "practice_interview"},
 	}
 	if got := len(All()); got != len(wantBlocks) {
 		t.Fatalf("registry has %d guides, want %d", got, len(wantBlocks))

@@ -14,8 +14,9 @@ import (
 )
 
 type toolRuntime struct {
-	resumes  AgentExecutor
-	projects ProjectExecutor
+	resumes       AgentExecutor
+	projects      ProjectExecutor
+	skillEvidence SkillEvidenceExecutor
 }
 
 type emptyInput struct{}

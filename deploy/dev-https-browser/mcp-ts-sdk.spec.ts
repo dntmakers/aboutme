@@ -51,6 +51,7 @@ const EXPECTED_TOOLS = [
   'get_project',
   'get_resume',
   'get_resume_for_comparison',
+  'get_skill_evidence',
   'link_project',
   'list_projects',
   'list_resumes',

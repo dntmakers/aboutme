@@ -44,7 +44,7 @@ func heldScopeResumeSession(t *testing.T, h *bearerHarness, raw string) *mcp.Cli
 			Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Clock: h.clock.Now,
 			Coordinator: coordinator, RecoveryPool: h.pool,
 		})
-	handler, err := NewServer(ServerDependencies{Bearer: h.bearer, Resumes: resumes, Projects: &recordingProjectExecutor{}, Rates: mustTestMCPRates(t), MaxRequestBodyBytes: maxMCPRequestBytes})
+	handler, err := NewServer(ServerDependencies{Bearer: h.bearer, Resumes: resumes, Projects: &recordingProjectExecutor{}, SkillEvidence: &recordingSkillEvidence{}, Rates: mustTestMCPRates(t), MaxRequestBodyBytes: maxMCPRequestBytes})
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
 	}
@@ -94,7 +94,8 @@ func TestBearer_GrantHoldingProjectScopesRunsResumeTools(t *testing.T) {
 			sort.Strings(names)
 			want := []string{
 				"create_project", "create_resume", "delete_entry", "delete_photo", "delete_project", "delete_resume",
-				"get_guide", "get_photo", "get_project", "get_resume", "get_resume_for_comparison", "link_project", "list_projects", "list_resumes",
+				"get_guide", "get_photo", "get_project", "get_resume", "get_resume_for_comparison", "get_skill_evidence",
+				"link_project", "list_projects", "list_resumes",
 				"refresh_project_entry", "update_customization", "update_personal_details", "update_photo_crop",
 				"update_project", "update_resume_metadata", "update_section", "update_structure",
 				"upload_photo", "upsert_entry",

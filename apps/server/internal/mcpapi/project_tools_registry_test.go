@@ -25,7 +25,7 @@ func TestProjectTools_RegistryListsTheResumeAndProjectToolsExactly(t *testing.T)
 		"create_resume", "delete_entry", "delete_photo", "delete_resume", "get_photo",
 		"get_resume", "list_resumes", "update_customization", "update_personal_details",
 		"update_photo_crop", "update_resume_metadata", "update_section", "update_structure",
-		"upload_photo", "upsert_entry", "get_guide", "get_resume_for_comparison",
+		"upload_photo", "upsert_entry", "get_guide", "get_resume_for_comparison", "get_skill_evidence",
 	}, projectToolNames...)
 	sort.Strings(want)
 	if !reflect.DeepEqual(names, want) {
@@ -43,6 +43,9 @@ func TestProjectTools_NoToolPublishesAttachesEvidenceOrConnectsAnAccount(t *test
 	forbidden := []string{"publish", "evidence", "account", "connect", "github", "oauth"}
 	for _, tool := range listed.Tools {
 		for _, word := range forbidden {
+			if tool.Name == "get_skill_evidence" && word == "evidence" && tool.Annotations.ReadOnlyHint {
+				continue
+			}
 			if strings.Contains(strings.ToLower(tool.Name), word) {
 				t.Errorf("tool %q is named for %q", tool.Name, word)
 			}

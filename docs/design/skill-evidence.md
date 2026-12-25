@@ -1,9 +1,12 @@
 # Skill evidence and career guides
 
-Status: designed 2026-12-25 and decided as written below; not implemented. It
-designs roadmap version [v0.12](../plans/roadmap.md#v012-plan-the-next-step) on
-the [project library](projects.md), [GitHub evidence](github-evidence.md) and
-the [guide registry](assistant-review.md#guide-registry).
+Status: designed 2026-12-25 and decided as written below. The view, its REST
+route, `get_skill_evidence`, both guides and the Skills page are implemented.
+Their tests are written; the database, browser and HTTPS proofs have no recorded
+run. The registry holds 25 tools until `list_proposals` ships. It designs
+roadmap version [v0.12](../plans/roadmap.md#v012-plan-the-next-step) on the
+[project library](projects.md), [GitHub evidence](github-evidence.md) and the
+[guide registry](assistant-review.md#guide-registry).
 [ADR 0018](../adr/0018-mcp-agent-access.md) records the tool and its scopes.
 
 The owner sees, for each skill their resumes list, whether a library project

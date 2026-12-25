@@ -39,7 +39,7 @@ func registerGuideTool(server *mcp.Server, runtime *toolRuntime) {
 	}
 	mcp.AddTool(server, presented(&mcp.Tool{
 		Name:        "get_guide",
-		Description: "Return aboutme's own guide for one task as text. Use it before reviewing a resume (review_resume) or comparing one with a job post (compare_job_post).",
+		Description: "Return aboutme's own guide for one task as text. Use it before reviewing a resume (review_resume), comparing one with a job post (compare_job_post), planning a career path (plan_career_path) or practicing for an interview (practice_interview).",
 		InputSchema: schema,
 	}),
 		func(ctx context.Context, _ *mcp.CallToolRequest, input getGuideInput) (*mcp.CallToolResult, getGuideOutput, error) {

@@ -26,6 +26,8 @@ import (
 	"danny.vn/aboutme/apps/server/internal/resume"
 	"danny.vn/aboutme/apps/server/internal/resume/docmigrate"
 	"danny.vn/aboutme/apps/server/internal/resumeapi"
+	"danny.vn/aboutme/apps/server/internal/skillevidence"
+	"danny.vn/aboutme/apps/server/internal/skillevidenceapi"
 	"danny.vn/aboutme/apps/server/internal/store"
 )
 
@@ -120,8 +122,13 @@ func startProjectToolServerAt(t *testing.T, h *bearerHarness) (*mcp.ClientSessio
 	projects := projectapi.New(h.pool, resume.NewIdempotencyStore(h.pool), projectapi.Options{
 		AllowSlug: func(uuid.UUID, time.Time) bool { return true }, Clock: h.clock.Now, Links: resumes, Evidence: projectToolEvidence{},
 	})
+	aliases, err := skillevidence.LoadAliases()
+	if err != nil {
+		t.Fatalf("LoadAliases: %v", err)
+	}
+	skills := skillevidenceapi.New(h.pool, skillevidenceapi.Options{Documents: resumes, Evidence: projectToolEvidence{}, Aliases: aliases})
 	handler, err := NewServer(ServerDependencies{
-		Bearer: h.bearer, Resumes: resumes, Projects: projects, Rates: mustTestMCPRates(t), MaxRequestBodyBytes: maxMCPRequestBytes,
+		Bearer: h.bearer, Resumes: resumes, Projects: projects, SkillEvidence: skills, Rates: mustTestMCPRates(t), MaxRequestBodyBytes: maxMCPRequestBytes,
 	})
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)

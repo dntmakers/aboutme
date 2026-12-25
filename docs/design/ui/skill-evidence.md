@@ -1,8 +1,9 @@
 # Skills page
 
-Status: designed 2026-12-25 and decided as written below; not implemented. The
-[skill evidence design](../skill-evidence.md) owns the rules, the API and the
-guides. This document owns the workspace page, its states, its copy, and the
+Status: designed 2026-12-25 and decided as written below. The page and the MCP
+guide lines are implemented; their unit and browser tests have no recorded run.
+The [skill evidence design](../skill-evidence.md) owns the rules, the API and
+the guides. This document owns the workspace page, its states, its copy, and the
 lines the [MCP guide](../mcp-guide.md) gains.
 
 The page answers one question for the owner: which skills on my resumes have

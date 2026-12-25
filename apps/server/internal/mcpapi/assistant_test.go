@@ -188,7 +188,7 @@ func TestServer_PromptGetSpendsTheToolAllowance(t *testing.T) {
 
 func TestServer_InstructionsStartWithTheGuide(t *testing.T) {
 	session := connectStaticMCP(t, "resumes:read", &recordingAgentExecutor{})
-	const first = "For a resume review or a job post comparison, call get_guide first and follow it. "
+	const first = "For a resume review, a job post comparison, a career plan or interview practice, call get_guide first and follow it. "
 	if got := session.InitializeResult().Instructions; !strings.HasPrefix(got, first) {
 		t.Fatalf("instructions = %q", got)
 	}
@@ -312,8 +312,8 @@ func TestServer_EveryToolHasATitleAndFourAnnotations(t *testing.T) {
 	if err := json.Unmarshal(served.recorder.Body.Bytes(), &response); err != nil {
 		t.Fatalf("decode %q: %v", served.recorder.Body.String(), err)
 	}
-	if len(response.Result.Tools) != 24 {
-		t.Fatalf("registry has %d tools, want 24", len(response.Result.Tools))
+	if len(response.Result.Tools) != 25 {
+		t.Fatalf("registry has %d tools, want 25", len(response.Result.Tools))
 	}
 	read := []bool{true, false, false, true}
 	create := []bool{false, false, false, false}
@@ -321,7 +321,8 @@ func TestServer_EveryToolHasATitleAndFourAnnotations(t *testing.T) {
 	want := map[string][]bool{
 		"list_resumes": read, "get_resume": read, "get_photo": read, "list_projects": read,
 		"get_project": read, "get_guide": read, "get_resume_for_comparison": read,
-		"create_resume": create, "create_project": create,
+		"get_skill_evidence": read,
+		"create_resume":      create, "create_project": create,
 		"link_project":  {false, false, true, true},
 		"delete_resume": write, "update_resume_metadata": write, "upsert_entry": write, "delete_entry": write,
 		"update_section": write, "update_structure": write, "update_personal_details": write,

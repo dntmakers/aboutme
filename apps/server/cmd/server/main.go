@@ -215,7 +215,7 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("create skill evidence: %w", err)
 	}
-	agentRoutes, err := app.NewAgents(ctx, cfg, pool, queries, resumeService, projectService, sessionManager)
+	agentRoutes, err := app.NewAgents(ctx, cfg, pool, queries, resumeService, projectService, skillEvidence, sessionManager)
 	if err != nil {
 		return fmt.Errorf("create agent access: %w", err)
 	}

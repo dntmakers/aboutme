@@ -25,6 +25,7 @@ func toolPresentationFor(name string) (toolPresentation, bool) {
 		"get_project":               {"Get a project", effectRead},
 		"get_guide":                 {"Get an aboutme guide", effectRead},
 		"get_resume_for_comparison": {"Get a resume for comparison", effectRead},
+		"get_skill_evidence":        {"Get skill evidence", effectRead},
 		"create_resume":             {"Create a resume", effectCreate},
 		"create_project":            {"Create a project", effectCreate},
 		"link_project":              {"Link a project", effectLink},
@@ -44,6 +45,11 @@ func toolPresentationFor(name string) (toolPresentation, bool) {
 		"refresh_project_entry":     {"Refresh a project entry", effectWrite},
 	}[name]
 	return presentation, ok
+}
+
+func IsReadOnlyTool(name string) bool {
+	presentation, ok := toolPresentationFor(name)
+	return ok && presentation.effect == effectRead
 }
 
 func presented(tool *mcp.Tool) *mcp.Tool {

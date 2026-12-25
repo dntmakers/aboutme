@@ -26,6 +26,12 @@ func (revokeRoutingExecutor) ExecuteAgent(context.Context, resumeapi.AgentPrinci
 	panic("revocation routing proof must not execute a resume tool")
 }
 
+type revokeRoutingSkills struct{}
+
+func (revokeRoutingSkills) ExecuteAgent(context.Context, resumeapi.AgentPrincipal, string) resumeapi.AgentResponse {
+	panic("revocation routing proof must not execute a skill evidence tool")
+}
+
 type revokeRoutingProjects struct{}
 
 func (revokeRoutingProjects) ExecuteAgent(context.Context, resumeapi.AgentPrincipal, projectapi.AgentCall) resumeapi.AgentResponse {
@@ -46,7 +52,7 @@ func newRevokeRouter(t *testing.T, f oauthsrv.RevokeRoutingFixture) http.Handler
 		t.Fatal(err)
 	}
 	mcp, err := mcpapi.NewServer(mcpapi.ServerDependencies{
-		Bearer: bearer, Resumes: revokeRoutingExecutor{}, Projects: revokeRoutingProjects{}, Rates: rates, MaxRequestBodyBytes: 4 << 20,
+		Bearer: bearer, Resumes: revokeRoutingExecutor{}, Projects: revokeRoutingProjects{}, SkillEvidence: revokeRoutingSkills{}, Rates: rates, MaxRequestBodyBytes: 4 << 20,
 	})
 	if err != nil {
 		t.Fatal(err)
