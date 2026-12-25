@@ -3,15 +3,16 @@
 Status: Accepted (2026-12-25), not implemented. The layout, theme, states and
 copy of the Flutter app on iOS and Android.
 
-| Fact                                                                          | Owner                                                                                         |
-| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| Routes, scope, optional features, packages, platform minimums                 | [Mobile app](../mobile-app.md)                                                                |
-| Browser sign-in, recent sign-in, what a native session may call               | [Mobile sign-in](../mobile-auth.md)                                                           |
-| Queue, journal, offline table, local storage                                  | [Mobile saving and offline](../mobile-sync.md)                                                |
-| Navigation map, theme, type, accessibility, gestures, sharing, public effects | This page                                                                                     |
-| Every screen and its states                                                   | [Screens](mobile-app-screens.md)                                                              |
-| Shared widgets, links to the web, and every string                            | [Components and copy](mobile-app-components.md)                                               |
-| Identity rules and web token values                                           | [ADR 0020](../../adr/0020-application-visual-identity.md), [tokens](typography-and-tokens.md) |
+| Fact                                                                 | Owner                                                                                          |
+| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Routes, scope, optional features, packages, platform minimums        | [Mobile app](../mobile-app.md)                                                                 |
+| Browser sign-in, recent sign-in, what a native session may call      | [Mobile sign-in](../mobile-auth.md)                                                            |
+| Queue, journal, offline table, local storage                         | [Mobile saving and offline](../mobile-sync.md)                                                 |
+| Navigation map, theme, type, accessibility, gestures, public effects | This page                                                                                      |
+| The screens and their states, and the Share sheet                    | [Screens](mobile-app-screens.md), [review, projects and tracks](mobile-app-screens-library.md) |
+| Shared widgets and links to the web                                  | [Components](mobile-app-components.md)                                                         |
+| Every string, in Vietnamese and English                              | [Copy](mobile-app-copy.md)                                                                     |
+| Identity rules and web token values                                  | [ADR 0020](../../adr/0020-application-visual-identity.md), [tokens](typography-and-tokens.md)  |
 
 The app keeps the web identity: the main color acts, ink selects, the accent
 tint locates, the red publishes, and state is a mark, never a color. Sizes are
@@ -39,6 +40,7 @@ This table adds how each one is presented and where Back leads.
 | Conflict                                                      | The conflict banner on any resume screen              | Full-screen page with Close        | The screen under it                   |
 | Share                                                         | Resume app bar; a resume card's menu; Publish success | Bottom sheet                       | The screen under it                   |
 | Project, Track                                                | A row in Projects or Tracks; New project, New entry   | Push; the bottom bar stays         | The list                              |
+| Start a project, Add to a project                             | A track row's menu                                    | Full-screen page with Cancel       | Tracks                                |
 | Devices, Connected agents, Delete account, Licences and about | Settings rows                                         | Push; the bottom bar stays         | Settings                              |
 | Pickers, row menus, Add section, link editor, recent sign-in  | Their control                                         | Bottom sheet                       | The screen under it                   |
 | Confirmations                                                 | Their action                                          | Dialog                             | The screen under it                   |
@@ -229,10 +231,9 @@ the app. The app downloads no font.
   row stacks full width with the primary first, and nothing truncates a field's
   value. Icons that carry meaning scale with their text up to 1.5.
 - **Names.** Every icon-only control takes its name from the
-  [copy table](mobile-app-components.md#copy). A name never includes the
-  control's type. A list row is one node: title, secondary lines, then state,
-  with Move up, Move down and More as custom actions. A decorative icon is
-  excluded.
+  [copy pages](mobile-app-copy.md). A name never includes the control's type. A
+  list row is one node: title, secondary lines, then state, with Move up, Move
+  down and More as custom actions. A decorative icon is excluded.
 - **Headings.** The screen title and each group title are headers.
 - **Focus order.** Back, title, app bar actions, banners, content from top to
   bottom, bottom action bar, bottom bar. A new screen puts focus on its title; a
@@ -260,7 +261,8 @@ the app. The app downloads no font.
   the predictive back preview works.
 - Back leaves a screen at once and never asks: an unsent edit stays in the
   queue. On Text it first commits the text. A dialog or sheet with a request in
-  flight is the one thing Back cannot close.
+  flight is the one thing Back cannot close. Track is the exception: no queue
+  holds its form, so Back with unsaved changes asks before it discards them.
 - Order: Back closes the keyboard, then a sheet or dialog, then the screen. On
   Android, Back at the root of Projects, Tracks or Settings returns to Resumes,
   and Back on Resumes leaves the app.
@@ -271,64 +273,48 @@ the app. The app downloads no font.
 - A sheet closes by drag, by a tap on the scrim, or by its Close button.
 - No row deletes by swipe; destructive actions live in the row's menu and ask.
 
-## Sharing
-
-The Share sheet is the app's own bottom sheet with four rows; the last two open
-the system share sheet through `share_plus`.
-
-| Row                  | Needs                                             | What happens                                                                            |
-| -------------------- | ------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| Open the public page | A public resume                                   | Opens `https://aboutme.vn/{slug}` in the system browser                                 |
-| Copy link            | A public resume                                   | Copies that address; a snackbar reads `shareLinkCopied`. Works offline                  |
-| Share the link       | A public resume                                   | System share sheet with the address alone as the item and the resume title as its title |
-| Share the PDF        | A connection, or a kept PDF of the saved revision | System share sheet with the owner PDF file as `application/pdf`, named by the server    |
-
-- The address is the canonical one, without tracking parameters or added text.
-- On iPad the system sheet anchors to the pressed row.
-- A draft has no link. The sheet shows `shareNotPublicTitle`, its body and Open
-  publish settings in place of the first three rows, and keeps Share the PDF
-  with `shareDraftPdfNote`.
-- With sign in to view on, the sheet adds `shareSignInNote` under the link.
-- With an unsent change, Share the PDF first asks with `sharePdfNotLatestTitle`
-  and offers Share the saved version or Cancel.
-- Sharing changes nothing on the server, so it never asks for confirmation.
-
 ## Public effects
 
 A published resume shows its public mark and link on the Resume screen at all
 times, with `statePublicNote`. Beyond that standing mark:
 
-| Action on a published resume                              | Confirmation                                                                              |
-| --------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| Edit a field, reorder, hide, show, add                    | None. The save is public at once, as on the web, and History can restore                  |
-| Delete an entry or a section                              | The delete dialog adds `entryDeletePublic` or `sectionDeletePublic` with the link         |
-| Upload or replace the photo                               | None; `photoPublicNote` shows under the photo before the picker opens                     |
-| Delete the photo                                          | The delete dialog adds `photoDeletePublic`                                                |
-| Publish, or update publish settings                       | Switches on Publish are staged. The summary above the button states the result; one press |
-| Change the address of a live resume                       | Dialog `publishAddressTitle` naming the old and new link, then recent sign-in             |
-| Unpublish                                                 | Dialog `publishUnpublishTitle` naming the link, then recent sign-in when the server asks  |
-| Turn review off                                           | Staged on Publish; `publishReviewOffNote` shows under the switch                          |
-| Delete the resume                                         | The delete dialog adds `listDeletePublic` and keeps the typed `DELETE`                    |
-| Restore a version                                         | The restore dialog names the link, as the [history spec](resume-history.md#restore) says  |
-| Accept one proposed change                                | None; `proposalsPublicNote` stands at the top of the screen                               |
-| Accept all proposed changes                               | Dialog `proposalsAcceptAllTitle` with `proposalsAcceptAllPublic`                          |
-| Add a library project that another published resume shows | The [privacy question](projects.md#in-the-project-screens), unchanged                     |
-| Refresh an entry from the library                         | The refresh question adds `entryRefreshPublic`                                            |
-| Edit a library project shown on published resumes         | None per save; `projectPublicNote` names those resumes at the top of Project              |
-| Delete such a project                                     | The delete dialog names the resumes and adds `projectDeletePublic`                        |
+| Action on a published resume                               | Confirmation                                                                              |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Edit a field, reorder, hide, show, add                     | None. The save is public at once, as on the web, and History can restore                  |
+| Delete an entry or a section                               | The delete dialog adds `entryDeletePublic` or `sectionDeletePublic` with the link         |
+| Upload or replace the photo                                | None; `photoPublicNote` shows under the photo before the picker opens                     |
+| Delete the photo                                           | The delete dialog adds `photoDeletePublic`                                                |
+| Publish, or update publish settings                        | Switches on Publish are staged. The summary above the button states the result; one press |
+| Change the address of a live resume                        | Dialog `publishAddressTitle` naming the old and new link, then recent sign-in             |
+| Unpublish                                                  | Dialog `publishUnpublishTitle` naming the link, then recent sign-in when the server asks  |
+| Turn review off                                            | Staged on Publish; `publishReviewOffWarning` shows under the switch. No recent sign-in    |
+| Delete the resume                                          | The delete dialog adds `listDeletePublic` and keeps the typed `DELETE`                    |
+| Restore a version                                          | The restore dialog names the link, as the [history spec](resume-history.md#restore) says  |
+| Accept one proposed change                                 | None; `proposalsPublicNote` stands at the top of the screen                               |
+| Accept all changes of one assistant                        | Dialog `proposalsAcceptAllTitle` with `proposalsAcceptAllPublic`                          |
+| Accept a proposed change to a library project              | None; the card states `projectProposalsPublicEffect` and `projectProposalsNoUndo`         |
+| Accept a proposed address change of a project              | The card shows the old and new address; recent sign-in                                    |
+| Accept a proposed deletion of a project                    | The Delete project dialog, then recent sign-in                                            |
+| Add a library project that another published resume shows  | The [privacy question](projects.md#in-the-project-screens), unchanged                     |
+| Refresh an entry from the library                          | The refresh question adds `entryRefreshPublic`                                            |
+| Edit a library project shown on published resumes          | None per save; `projectPublicNote` names those resumes at the top of Project              |
+| Delete such a project                                      | The delete dialog names the resumes and adds `projectProposalsDeletePages`                |
+| Add a track entry's text or technologies to such a project | None; `trackAddPublic` shows in Add to a project before the button is pressed             |
 
 - A dialog reads the publish state when it renders, not when the screen loaded.
 - Focus starts on Cancel. The confirming button names the act and is the
   destructive outline for a removal; the seal fill belongs to Publish alone.
 - An assistant never reaches any of these: only the owner's session can.
+- Reject, Dismiss and every track write change nothing public and never ask.
 
 ## Dependencies and order
 
 - The theme and `lib/ui/core` come first, then Start and the session cover, the
   resume screens, Publish with Share and Preview, History, Projects, Settings.
 - Proposed changes, the review switch and Tracks ship in the app but stay hidden
-  until `GET /capabilities` offers them, so no screen waits on a server release.
-  Tracks also waits on its own design.
+  until `GET /capabilities` offers `changeReview` and `tracks`, so no screen
+  waits on a server release. A project's proposals also need the release that
+  carries the [project proposal contract](../project-proposal-contract.md).
 - A build the server no longer supports shows Update required. The app has no
   other screen for an older or newer server.
 - Limits such as three resumes, 30 projects and 16 contact details are the
@@ -348,19 +334,27 @@ Made under the owner's instruction of 2026-12-25 to decide and continue.
    platforms, and every destructive action asks.
 4. Field edits on a published resume do not ask each time. That equals the web
    editor; the standing public mark and History carry the risk.
-5. Accept all asks; a single Accept does not. One change is read before it is
-   accepted, and a checkpoint precedes every accept.
+5. Proposed changes follow the web panel: one group per assistant, Accept
+   without a dialog, Accept all and Reject all with one. The app adds one rule:
+   it never accepts a change it cannot show, so a style value or a heading icon
+   is reviewed on the web and can only be rejected here.
 6. A project saves like a resume field, on commit, with no Save button and no
    leave prompt, because Back never asks in the app.
-7. Tracks is named “Nhật ký” in Vietnamese. Its fields follow the tracks design;
-   this spec assumes date, title, notes, link and related project.
-8. Changing a project's address and deleting a project stay in the app, behind
+7. Tracks follow the [tracks design](../tracks.md) field for field. They need a
+   connection and save with a Save button, because the journal covers resumes
+   and projects only; Back therefore asks before it discards a track form.
+8. A track link opens in the system browser from the Track form, where its full
+   address is on screen. It is the one address from content the app opens, and
+   it stays text in the list, since an assistant can write an entry.
+9. Changing a project's address and deleting a project stay in the app, behind
    recent sign-in, as the web requires for both.
-9. The fonts ship as the unmodified upstream files, not as subsets. A subset is
-   a modified font under the licence and needs its own build step.
-10. The language setting offers Tiếng Việt and English only. The first start
+10. The fonts ship as the unmodified upstream files, not as subsets. A subset is
+    a modified font under the licence and needs its own build step.
+11. The language setting offers Tiếng Việt and English only. The first start
     follows the device, as [mobile app](../mobile-app.md#languages) says, and
     the system's own per-app language setting is not a second control.
+12. Every string is spelled out on the [copy pages](mobile-app-copy.md), also
+    the ones the web shares, so the ARB files are built from this spec alone.
 
 ## Sources
 

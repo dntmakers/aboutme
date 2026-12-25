@@ -111,7 +111,8 @@ Current behavior lives in code, deployment configuration, and
 | Other   | [UI: resume history](ui/resume-history.md)                             | Editor History panel, version preview, restore and delete dialogs                   |
 | Other   | [UI: project pages](ui/project-pages.md)                               | Public project list and project page layout and copy                                |
 | Other   | [UI: responsive and accessibility](ui/responsive-and-accessibility.md) | Narrow editor layouts, motion, and accessibility                                    |
-| Other   | [UI: mobile app](ui/mobile-app.md)                                     | Flutter app navigation, theme, type, accessibility, sharing; screens and copy pages |
+| Other   | [UI: mobile app](ui/mobile-app.md)                                     | Flutter app navigation, theme, type, accessibility; screens and components pages    |
+| Other   | [UI: mobile app copy](ui/mobile-app-copy.md)                           | Every Flutter app string in Vietnamese and English, keyed for ARB files             |
 
 ## Accepted tooling transition
 

@@ -1,8 +1,9 @@
 # Mobile app screens
 
-Status: Accepted (2026-12-25), not implemented. Every screen of the
-[mobile app UI](mobile-app.md) and its states. Names in backticks are
-[copy keys](mobile-app-components.md#copy) or
+Status: Accepted (2026-12-25), not implemented. The screens of the
+[mobile app UI](mobile-app.md) and their states; Proposed changes, Projects and
+Tracks are on the [library page](mobile-app-screens-library.md). Names in
+backticks are [copy keys](mobile-app-copy.md) or
 [components](mobile-app-components.md#components). Routes are in the
 [route table](../mobile-app.md#screens).
 
@@ -23,24 +24,24 @@ Status: Accepted (2026-12-25), not implemented. Every screen of the
 
 Screen-specific states:
 
-| Screen           | Loading                                | Empty                                                    | Error                                                          | Offline                                                           |
-| ---------------- | -------------------------------------- | -------------------------------------------------------- | -------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Resumes          | Three 112 dp card skeletons            | `listEmpty`, `listEmptyHelp` in the first slot           | `listUnavailable`                                              | Cached cards; a resume never opened here reads `listNotCached`    |
-| New resume       | None                                   | None                                                     | `createCreateFailed`, `createCap`, `createUncertain`           | Create reads `commonNeedsConnection`                              |
-| Resume, Edit     | Six outline row skeletons              | Outline with Personal details and Add section only       | `editorEditorUnavailable`; not found `editorResumeUnavailable` | Cached outline; edits queue                                       |
-| Resume, Preview  | One page skeleton and `previewLoading` | None; a blank resume still has a page                    | `editorPreviewUnavailable`                                     | `previewOfflineKept` over the kept PDF, else `previewOfflineNone` |
-| Section, Entry   | From the open resume; none             | `sectionEmpty`                                           | Field errors under fields; `editorCheckFields` summary         | Edits queue                                                       |
-| Publish          | From the open resume; none             | None                                                     | The `publish` issue, failure and blocked copy                  | The button reads `commonNeedsConnection`                          |
-| History          | Three 64 dp row skeletons              | `historyEmptyTitle`, `historyEmptyBody`                  | `historyLoadFailed`                                            | `historyOffline`                                                  |
-| Version          | Title, then `historyPreviewLoading`    | `versionEmptySection` for a section without entries      | `historyPreviewFailed`; gone `historyVersionGone`              | `historyOffline`                                                  |
-| Proposed changes | Two change card skeletons              | `proposalsEmptyTitle`, `proposalsEmptyBody`              | `proposalsLoadFailed`                                          | Needs a connection                                                |
-| Views            | Headline and chart skeletons           | `viewsChartEmpty`; a draft reads `viewsEmptyDescription` | `viewsUnavailable`                                             | Needs a connection                                                |
-| Projects         | Three row skeletons                    | `projectsEmpty`, `projectsLead`, New project             | `projectsUnavailable`                                          | Cached rows                                                       |
-| Project          | Field skeletons                        | None                                                     | `projectsProjectUnavailable`; `projectsNotFoundTitle`          | Cached project; edits queue; address and delete need a connection |
-| Tracks           | Four row skeletons                     | `tracksEmptyTitle`, `tracksEmptyBody`, New entry         | `tracksLoadFailed`; an entry gone reads `trackNotFound`        | As the tracks design allows                                       |
-| Devices          | Three row skeletons                    | Never empty: this device is listed                       | `devicesLoadFailed`                                            | Needs a connection                                                |
-| Connected agents | Two row skeletons, `agentsLoading`     | `agentsEmptyTitle`, `agentsEmptyDescription`, guide      | `agentsUnavailable`                                            | Needs a connection                                                |
-| Delete account   | None                                   | None                                                     | The `privacyDeleteError` copy                                  | Needs a connection                                                |
+| Screen           | Loading                                | Empty                                                                      | Error                                                          | Offline                                                           |
+| ---------------- | -------------------------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Resumes          | Three 112 dp card skeletons            | `listEmpty`, `listEmptyHelp` in the first slot                             | `listUnavailable`                                              | Cached cards; a resume never opened here reads `listNotCached`    |
+| New resume       | None                                   | None                                                                       | `createCreateFailed`, `createCap`, `createUncertain`           | Create reads `commonNeedsConnection`                              |
+| Resume, Edit     | Six outline row skeletons              | Outline with Personal details and Add section only                         | `editorEditorUnavailable`; not found `editorResumeUnavailable` | Cached outline; edits queue                                       |
+| Resume, Preview  | One page skeleton and `previewLoading` | None; a blank resume still has a page                                      | `editorPreviewUnavailable`                                     | `previewOfflineKept` over the kept PDF, else `previewOfflineNone` |
+| Section, Entry   | From the open resume; none             | `sectionEmpty`                                                             | Field errors under fields; `editorCheckFields` summary         | Edits queue                                                       |
+| Publish          | From the open resume; none             | None                                                                       | The `publish` issue, failure and blocked copy                  | The button reads `commonNeedsConnection`                          |
+| History          | Three 64 dp row skeletons              | `historyEmptyTitle`, `historyEmptyBody`                                    | `historyLoadFailed`                                            | `historyOffline`                                                  |
+| Version          | Title, then `historyPreviewLoading`    | `versionEmptySection` for a section without entries                        | `historyPreviewFailed`; gone `historyVersionGone`              | `historyOffline`                                                  |
+| Proposed changes | Three card skeletons                   | `proposalsEmptyTitle` and its body                                         | `proposalsLoadFailed`                                          | Loaded cards under `proposalsOffline`; actions disabled           |
+| Views            | Headline and chart skeletons           | `viewsChartEmpty`; a draft reads `viewsEmptyDescription`                   | `viewsUnavailable`                                             | Needs a connection                                                |
+| Projects         | Three row skeletons                    | `projectsEmpty`, `projectsLead`, New project                               | `projectsUnavailable`                                          | Cached rows                                                       |
+| Project          | Field skeletons                        | None                                                                       | `projectsProjectUnavailable`; `projectsNotFoundTitle`          | Cached project; edits queue; address and delete need a connection |
+| Tracks           | Three row skeletons                    | `tracksEmptyTitle`, `tracksEmptyLead`, New entry; no match `tracksNoMatch` | `tracksLoadFailed`; an entry gone reads `trackNotFound`        | `tracksOffline`                                                   |
+| Devices          | Three row skeletons                    | Never empty: this device is listed                                         | `devicesLoadFailed`                                            | Needs a connection                                                |
+| Connected agents | Two row skeletons, `agentsLoading`     | `agentsEmptyTitle`, `agentsEmptyDescription`, guide                        | `agentsUnavailable`                                            | Needs a connection                                                |
+| Delete account   | None                                   | None                                                                       | The `privacyDeleteError` copy                                  | Needs a connection                                                |
 
 ## Start, update and session
 
@@ -91,7 +92,8 @@ follow, full width, at least 112 dp high, 16 dp apart:
 - the title in `titleMedium`, two lines at most;
 - `listUpdated` with the relative time, in `bodySmall`;
 - `PublicLink`, or the Draft mark;
-- an outline pill with `listProposals` when changes wait for review;
+- an outline pill with `listPending`, named `listPendingName`, when changes wait
+  for review; it opens Proposed changes;
 - a `StateMark` while the resume has unsent work or a held rename;
 - a More button with Share, Rename, Create the other language version (a web
   link) and Delete.
@@ -104,12 +106,12 @@ reads `listRenameHeld` with Try again. Delete is a dialog with the typed
 `listResumeChanged`.
 
 **New resume.** `newLead`, then Resume name (required, 160 characters at most)
-and Resume language as three radio rows: Tiếng Việt, English, and Other
-language, which reveals a code field. The language starts as the interface
-language at the moment the screen opens and never follows a later change. The
-bottom action bar holds Create resume. An uncertain result shows
-`createUncertain` with Refresh list and Abandon, and blocks another create until
-one is chosen.
+and Resume language as three radio rows: `createLanguageNameVi`,
+`createLanguageNameEn` and `createLanguageOther`, which reveals a code field.
+The language starts as the interface language at the moment the screen opens and
+never follows a later change. The bottom action bar holds Create resume. An
+uncertain result shows `createUncertain` with Refresh list and Abandon, and
+blocks another create until one is chosen.
 
 ## Resume
 
@@ -132,9 +134,9 @@ one is chosen.
 
 **App bar.** Back, the resume title through `ClampedText` with the save
 `StateMark` on a second line, Share, and a More menu: `resumeDetails`,
-`resumeArrange`, History, `resumeProposals`, Views, `resumeDesignOnWeb` (a web
+`resumeArrange`, History, `editorProposals`, Views, `resumeDesignOnWeb` (a web
 link) and Delete resume. Proposed changes shows only when the server offers
-review.
+review, and carries its count as a `CoinBadge`.
 
 **Under the bar**, in order: the Edit and Preview `SegmentedPill`, full width;
 the public strip, 48 dp, with `PublicLink` and `statePublicNote`, or the Draft
@@ -142,7 +144,7 @@ mark and `stateDraftNote` (a tap on a public strip opens Share); then banners,
 at most one of each: conflict, held write (`editorUnknownWriteTitle`,
 `resumeHeldBody`, Retry now), stale write (`editorStaleWriteTitle`,
 `editorStaleWriteDescription`, Try again), `resumeJournalFull`,
-`resumeJournalUnreadable`, and the proposals banner (`resumePendingBanner` with
+`resumeJournalUnreadable`, and the proposals banner (`proposalsCountName` with
 Review).
 
 **Edit view.** The outline: rows at least 56 dp high with a 24 dp muted icon, a
@@ -246,7 +248,7 @@ and the control for the conflict's kind, from `editorConflictControl`, as the
 primary one. `conflictLater` closes the page and keeps the banner. After a
 choice the next conflict shows, or the page closes with `conflictResolved`.
 
-### Publish, history and review
+### Publish and history
 
 **Publish.** A form; nothing changes until the button is pressed, which
 `publishStagedNote` says under the title.
@@ -255,8 +257,13 @@ choice the next conflict shows, or the page closes with `conflictResolved`.
    and `publishSlugError` under it.
 2. Switches with their help lines: Public resume; PDF download and SEO and GEO,
    disabled until Public resume is on; Require sign-in to view; Show on the
-   Community page, with its role picker; and `publishReviewLabel` with
-   `publishReviewHelp`, and `publishReviewOffNote` when off.
+   Community page, with its role picker; and last, when the server offers
+   review, `publishReviewLabel` with `publishReviewHelp`. Like PDF download it
+   is disabled until Public resume is on, and then adds
+   `publishReviewNeedsPublic`. Moved from on to off, it shows a `surfaceDim`
+   note, `publishReviewOffWarning`, with `publishReviewOffWaiting` when changes
+   wait. It is sent with the button, only when it differs from the stored value,
+   and never needs recent sign-in. Waiting changes stay as they are.
 3. Browser tab: Page title with its counter and Tab icon.
 4. The summary: `publishSummaryLive` or `publishSummarySignIn`, then
    `publishSummarySearch` when SEO and GEO is on; or `publishSummaryOff`.
@@ -275,7 +282,7 @@ Unpublish asks with `publishUnpublishTitle`, `publishSummaryOff` and
 | `reauth_required`        | Recent sign-in, then the person presses the button again                                                |
 | Address taken or invalid | `publishSlugTaken` or the `publishIssue` line on the field                                              |
 | Changed elsewhere        | `publishStale`; the form reloads the stored settings                                                    |
-| Unknown result           | `publishUnknown` with Try publishing again, which resends the same request                              |
+| Unknown result           | `publishUnknown` with Retry publish, which resends the same request                                     |
 
 **History.** The [history spec](resume-history.md) holds the list rules, the
 dialogs and their outcomes. The app shows the count, the lead, Current version
@@ -286,75 +293,42 @@ destructive outline. A row opens Version.
 version. An info `StatusBanner` reads `versionOutlineNote`. The content is the
 checkpoint as text: resume name and language, personal details, then each
 section's heading and its entries as labelled fields with formatted rich text.
-The bottom action bar holds Restore, disabled with `historyRestoreBlocked` while
+The bottom action bar holds Restore, disabled with `versionRestoreBlocked` while
 the resume has unsent work or a conflict.
 
-**Proposed changes.** `proposalsLead`; on a published resume an info
-`StatusBanner` with `proposalsPublicNote`. Proposals follow, oldest first, each
-under `proposalsFrom` and `proposalsExpires`. A change is a card:
-
-- its kind (`proposalsKindChange`, `proposalsKindAdd`, `proposalsKindRemove`,
-  `proposalsKindOrder`) and target: section, entry, field;
-- `ValueCompare` with `proposalsCurrent` above `proposalsProposed`, side by side
-  from 840 dp; an absent value reads `proposalsNoValue`; rich text is formatted
-  and never shown as markup;
-- the New content block of [proposal sources](../proposal-sources.md) when the
-  server sends claims;
-- Accept as a primary button and Reject as an outline button. A stale change
-  shows `proposalsStale` and Dismiss alone.
-
-The bottom action bar holds `proposalsAcceptAll` and `proposalsRejectAll`. Both
-ask first: Accept all with `proposalsAcceptAllPublic` or `historyRestorePrivate`
-and then `proposalsUndoNote`; Reject all with `proposalsRejectAllBody`.
-
-| Outcome                    | What shows                                                                   |
-| -------------------------- | ---------------------------------------------------------------------------- |
-| Accepted or rejected       | The cards leave; a snackbar reads `proposalsAccepted` or `proposalsRejected` |
-| Unsent edits or a conflict | Accept and Accept all are disabled with `proposalsBlocked`                   |
-| `proposal_changed`         | The list reloads under `proposalsChanged`                                    |
-| `proposal_stale`           | The list reloads and the change shows as stale                               |
-| `revision_mismatch`        | The resume reconciles; the list reloads; nothing is accepted                 |
-| `document_invalid`         | `proposalsInvalid`                                                           |
-| Anything else              | `proposalsFailed`                                                            |
+**Proposed changes** is on the
+[library page](mobile-app-screens-library.md#proposed-changes).
 
 **Views.** The headline count in `displaySmall` with `viewsHeadlineRest`, the
 definition, the daily chart of 90 `chartBar` bars with a row per day for a
 screen reader, monthly totals, filtered counts, link previews, and
 `viewsHonestLimit`.
 
-## Projects, tracks and settings
+## Share sheet
 
-**Projects.** The header holds the title, `projectsCount`, and New project as a
-primary pill, disabled at 30 with `projectsLimitReached`; `projectsLead`
-follows. Rows sit in one card: the name in the default language, the role, up to
-three technology chips and a `+n` chip, `projectsUpdated`, and a `StateMark`
-while unsent. New project is a sheet with Name and Show on resumes, as the
-[projects spec](projects.md#in-the-project-screens) says.
+The Share sheet is the app's own bottom sheet with four rows; the last two open
+the system share sheet through `share_plus`.
 
-**Project.** The app bar holds the name and the save `StateMark`. In order:
+| Row                  | Needs                                             | What happens                                                                            |
+| -------------------- | ------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Open the public page | A public resume                                   | Opens `https://aboutme.vn/{slug}` in the system browser                                 |
+| Copy link            | A public resume                                   | Copies that address; a snackbar reads `shareLinkCopied`. Works offline                  |
+| Share the link       | A public resume                                   | System share sheet with the address alone as the item and the resume title as its title |
+| Share the PDF        | A connection, or a kept PDF of the saved revision | System share sheet with the owner PDF file as `application/pdf`, named by the server    |
 
-1. `projectPublicNote` when a published resume shows the project.
-2. Text: a scrolling tab row, one tab per language with the default marked and
-   Add language; Name, Role, Summary and Outcome with a counter within 20
-   characters of the limit; Description, which opens Text.
-3. Details: the date range, Repository link, Demo link, and Technologies as a
-   `ChipInput` with `projectTechnologiesHintTouch`.
-4. GitHub evidence, when the server offers it: a read-only list and `WebLinkRow`
-   `projectEvidenceOnWeb`; `projectEvidenceEmpty` when none.
-5. Resumes: each resume with Shown and Open in editor, or Add to this resume.
-6. Address: the address and Change address, a sheet that needs recent sign-in.
-7. Delete project, a destructive outline; its dialog names the resumes and needs
-   recent sign-in.
+- The address is the canonical one, without tracking parameters or added text.
+- On iPad the system sheet anchors to the pressed row.
+- A draft has no link. The sheet shows `shareNotPublicTitle`, its body and Open
+  publish settings in place of the first three rows, and keeps Share the PDF
+  with `shareDraftPdfNote`.
+- With sign in to view on, the sheet adds `shareSignInNote` under the link.
+- With an unsent change, Share the PDF first asks with `sharePdfNotLatestTitle`
+  and offers Share the saved version or Cancel.
+- Sharing changes nothing on the server, so it never asks for confirmation.
 
-Fields commit as resume fields do. A conflict opens the Conflict page with the
-project field as its target.
+## Settings
 
-**Tracks.** The header holds the title and New entry as a primary pill;
-`tracksLead` follows. Entries are rows grouped by month, newest first: the date,
-the title, the first line of the notes, and the related project as a chip.
-**Track** holds Date, `trackTitleField`, Notes as plain text, Link, Related
-project, `trackPrivate`, and `trackDelete`, which asks with `trackDeleteTitle`.
-Both screens exist only when the server offers tracks.
+Projects and Tracks are on the [library page](mobile-app-screens-library.md).
 
 **Settings.** A grouped list; rows are at least 56 dp high.
 
@@ -378,8 +352,10 @@ with `devicesEnded`. Ending this device asks with `devicesEndThisTitle` and
 both then show Start.
 
 **Connected agents.** One row per assistant with its name, host, permissions,
-created and last used dates, and Revoke, which asks with the `agents` revoke
-copy. The guide link follows the list.
+created and last used dates, and Revoke, which asks with `agentsRevokeTitle` and
+`agentsRevokeDescription`, or `agentsRevokeDescriptionReview` while the server
+offers review, since revoking withdraws that assistant's waiting changes. The
+guide link follows the list.
 
 **Delete account.** `privacyDeleteDescription`, `privacyDeletionDisclosure`,
 `deleteAccountUnsent` when the journal holds work, the field
