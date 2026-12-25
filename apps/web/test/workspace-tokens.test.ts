@@ -13,6 +13,8 @@ const WORKSPACE = [
   'app/components/projects',
   'app/components/editor/forms/entries/ProjectLinkNote.vue',
   'app/pages/app/import',
+  'app/pages/app/skills.vue',
+  'app/components/skills',
   'app/components/import',
 ];
 

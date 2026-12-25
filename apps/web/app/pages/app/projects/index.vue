@@ -114,6 +114,15 @@ function closeRelease(): void {
         >
           {{ copy.lead }}
         </p>
+        <NuxtLink
+          v-if="!empty"
+          class="mt-1 inline-flex items-center text-sm font-semibold text-link
+            hover:underline focus-visible:underline pointer-coarse:min-h-11"
+          data-testid="projects-skills-link"
+          to="/app/skills"
+        >
+          {{ copy.skillsLink }}
+        </NuxtLink>
       </div>
       <div
         v-if="view.kind === 'ready' && !empty"

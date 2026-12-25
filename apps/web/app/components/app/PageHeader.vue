@@ -7,6 +7,8 @@ const props = withDefaults(
     readonly description?: string;
     readonly titleId?: string;
     readonly class?: string;
+    readonly descriptionClass?: string;
+    readonly focusableTitle?: boolean;
   }>(),
   { titleId: 'page-title' },
 );
@@ -14,16 +16,17 @@ const props = withDefaults(
 
 <template>
   <div :class="cn('flex items-start justify-between gap-4', props.class)">
-    <div>
+    <div class="min-w-0">
       <h1
         :id="titleId"
         class="text-2xl font-extrabold tracking-[-0.02em]"
+        :tabindex="focusableTitle ? -1 : undefined"
       >
         {{ title }}
       </h1>
       <p
         v-if="description"
-        class="mt-2 text-muted-foreground"
+        :class="cn('mt-2 text-muted-foreground', props.descriptionClass)"
       >
         {{ description }}
       </p>

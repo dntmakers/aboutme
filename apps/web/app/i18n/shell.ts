@@ -11,6 +11,7 @@ export type ShellCopy = {
   readonly guideMcp: string;
   readonly resumes: string;
   readonly projects: string;
+  readonly skills: string;
   readonly views: string;
   readonly settings: string;
   readonly localeLabel: string;
@@ -36,6 +37,7 @@ export const shellCopy: Record<Locale, ShellCopy> = {
     guideMcp: 'Kết nối AI',
     resumes: 'CV',
     projects: 'Dự án',
+    skills: 'Kỹ năng',
     views: 'Lượt xem',
     settings: 'Cài đặt',
     localeLabel: 'Ngôn ngữ',
@@ -59,6 +61,7 @@ export const shellCopy: Record<Locale, ShellCopy> = {
     guideMcp: 'Connect AI',
     resumes: 'Resumes',
     projects: 'Projects',
+    skills: 'Skills',
     views: 'Views',
     settings: 'Settings',
     localeLabel: 'Language',

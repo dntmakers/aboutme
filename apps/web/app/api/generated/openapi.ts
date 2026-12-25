@@ -827,6 +827,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/skill-evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the caller's skill evidence view
+         * @description Lists each skill the caller's resumes show in a skill section and, for each, the library projects whose technologies name it. `resumeId` limits the view to one owned resume; a missing and a foreign id answer the same `resume_not_found`. Any other query parameter, a repeated one or a body answers `request_invalid`. One read-only transaction reads the resumes, the library and its evidence, so the view is consistent. Hidden entries, `level` and `infoHtml` are never read. Reads share the resume read limiter. `HEAD` answers with the same headers and no body. Every response uses Cache-Control no-store, no-transform and carries no ETag.
+         */
+        get: operations["getSkillEvidence"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/resumes": {
         parameters: {
             query?: never;
@@ -2716,6 +2736,82 @@ export interface components {
                 };
             };
         };
+        /**
+         * @description `github`: a matching library project holds at least one confirmed GitHub evidence item. `project`: a library project matches and none of the matching projects holds a confirmed item. `none`: no library project matches. A state records what the owner wrote down; it is not a level, a score or a confirmation of the skill.
+         * @enum {string}
+         */
+        SkillEvidenceState: "github" | "project" | "none";
+        SkillEvidenceResume: {
+            /** Format: uuid */
+            id: string;
+            /** @description Owner-visible title. Not public. */
+            title: string;
+            /** @description Canonical BCP 47 tag of the resume, or `und`. */
+            lng: string;
+        };
+        SkillEvidenceProject: {
+            /**
+             * Format: uuid
+             * @description Library project id. Never public.
+             */
+            id: string;
+            /** @description The project's name in its default language. */
+            name: string;
+            /** @description Evidence items of this project that carry the confirmed mark now. Always 0 while GitHub evidence is off. */
+            confirmedEvidence: number;
+            /** @description The resumes of this response that link the project. */
+            resumeIds: string[];
+        };
+        SkillEvidenceListing: {
+            /** Format: uuid */
+            resumeId: string;
+            /**
+             * Format: uuid
+             * @description The first visible skill entry of that resume that lists the skill.
+             */
+            entryId: string;
+            /** @description The skill as that entry spells it. */
+            name: string;
+        };
+        SkillEvidenceMatch: {
+            /**
+             * Format: uuid
+             * @description An id present in `projects`.
+             */
+            projectId: string;
+            /** @description The project's first technology item that matched, as stored. */
+            technology: string;
+        };
+        SkillEvidenceSkill: {
+            /** @description The normalized skill name: lower case, alias applied, a trailing version removed. Unique within the response. */
+            key: string;
+            /** @description The spelling of the skill's first listing. */
+            name: string;
+            evidence: components["schemas"]["SkillEvidenceState"];
+            /** @description One per resume that lists the skill, in resume order. */
+            listings: components["schemas"]["SkillEvidenceListing"][];
+            /** @description One per matching project, in library order. Empty for `none`. */
+            matches: components["schemas"]["SkillEvidenceMatch"][];
+        };
+        SkillEvidence: {
+            /** @description Version of the committed alias file used for matching. */
+            aliasVersion: number;
+            /** @description Whether GitHub evidence is on. While false no evidence is read and no skill has the state `github`. */
+            evidenceAvailable: boolean;
+            /** @description True when the resumes list more than 100 distinct skills. */
+            truncated: boolean;
+            /** @description Size of the caller's project library. */
+            projectCount: number;
+            /** @description The resumes read, in creation order, with or without skills. */
+            resumes: components["schemas"]["SkillEvidenceResume"][];
+            /** @description Each project that matches a returned skill, once, in library order. */
+            projects: components["schemas"]["SkillEvidenceProject"][];
+            /** @description Distinct listed skills in reading order. */
+            skills: components["schemas"]["SkillEvidenceSkill"][];
+        };
+        SkillEvidenceResponse: {
+            data: components["schemas"]["SkillEvidence"];
+        };
         ResumeCheckpointActor: {
             /** @constant */
             kind: "owner";
@@ -4023,6 +4119,42 @@ export interface components {
                  *       "error": {
                  *         "code": "body_too_large",
                  *         "message": "request body exceeds the 16384 byte limit"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `request_invalid`: `resumeId` is not a UUID or appears twice, another query parameter is present, or the request carries a body. */
+        SkillEvidenceBadRequest: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "request_invalid",
+                 *         "message": "request is invalid"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `method_not_allowed`: the route accepts only GET and HEAD. */
+        SkillEvidenceMethodNotAllowed: {
+            headers: {
+                /** @description Methods this path serves. */
+                Allow?: "GET, HEAD";
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "method_not_allowed",
+                 *         "message": "method not allowed on this route"
                  *       }
                  *     }
                  */
@@ -6035,6 +6167,11 @@ export interface components {
          * @example 018f5b6a-9a3e-7c21-8b1e-000000000011
          */
         CheckpointID: string;
+        /**
+         * @description Limit the view to this owned resume. May appear once. A resume owned by another account answers exactly like a missing one.
+         * @example 018f5b6a-9a3e-7c21-8b1e-000000000010
+         */
+        SkillEvidenceResumeID: string;
         /**
          * @description A resume's id (`resumes.id`, `uuidv7`). A resume owned by another account answers exactly like a missing one.
          * @example 018f5b6a-9a3e-7c21-8b1e-000000000010
@@ -8750,6 +8887,98 @@ export interface operations {
             500: components["responses"]["ResumeInternalError"];
             502: components["responses"]["ProjectEvidenceUpstream"];
             503: components["responses"]["ProjectPublicStateBusy"];
+        };
+    };
+    getSkillEvidence: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Limit the view to this owned resume. May appear once. A resume owned by another account answers exactly like a missing one.
+                 * @example 018f5b6a-9a3e-7c21-8b1e-000000000010
+                 */
+                resumeId?: components["parameters"]["SkillEvidenceResumeID"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The view, with every list in the order of its stored source. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": {
+                     *         "aliasVersion": 1,
+                     *         "evidenceAvailable": true,
+                     *         "truncated": false,
+                     *         "projectCount": 4,
+                     *         "resumes": [
+                     *           {
+                     *             "id": "018f5b6a-9a3e-7c21-8b1e-000000000010",
+                     *             "title": "Backend 2026",
+                     *             "lng": "en"
+                     *           }
+                     *         ],
+                     *         "projects": [
+                     *           {
+                     *             "id": "018f5b6a-9a3e-7c21-8b1e-000000000020",
+                     *             "name": "Payments API",
+                     *             "confirmedEvidence": 2,
+                     *             "resumeIds": [
+                     *               "018f5b6a-9a3e-7c21-8b1e-000000000010"
+                     *             ]
+                     *           }
+                     *         ],
+                     *         "skills": [
+                     *           {
+                     *             "key": "postgresql",
+                     *             "name": "PostgreSQL",
+                     *             "evidence": "github",
+                     *             "listings": [
+                     *               {
+                     *                 "resumeId": "018f5b6a-9a3e-7c21-8b1e-000000000010",
+                     *                 "entryId": "018f5b6a-9a3e-7c21-8b1e-000000000030",
+                     *                 "name": "PostgreSQL"
+                     *               }
+                     *             ],
+                     *             "matches": [
+                     *               {
+                     *                 "projectId": "018f5b6a-9a3e-7c21-8b1e-000000000020",
+                     *                 "technology": "Postgres 16"
+                     *               }
+                     *             ]
+                     *           },
+                     *           {
+                     *             "key": "kafka",
+                     *             "name": "Kafka",
+                     *             "evidence": "none",
+                     *             "listings": [
+                     *               {
+                     *                 "resumeId": "018f5b6a-9a3e-7c21-8b1e-000000000010",
+                     *                 "entryId": "018f5b6a-9a3e-7c21-8b1e-000000000031",
+                     *                 "name": "Kafka"
+                     *               }
+                     *             ],
+                     *             "matches": []
+                     *           }
+                     *         ]
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["SkillEvidenceResponse"];
+                };
+            };
+            400: components["responses"]["SkillEvidenceBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            404: components["responses"]["ResumeNotFound"];
+            405: components["responses"]["SkillEvidenceMethodNotAllowed"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
         };
     };
     listResumes: {

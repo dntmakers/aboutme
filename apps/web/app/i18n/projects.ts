@@ -21,6 +21,7 @@ export type ProjectReauthCopy = {
 export type ProjectsCopy = {
   readonly title: string;
   readonly lead: string;
+  readonly skillsLink: string;
   readonly count: (count: number, limit: number) => string;
   readonly newProject: string;
   readonly limitReached: (limit: number) => string;
@@ -154,6 +155,7 @@ export const projectsCopy: WorkspaceCopy<ProjectsCopy> = {
   vi: {
     title: 'Dự án',
     lead: 'Viết mỗi dự án một lần, rồi chọn CV nào hiển thị nó.',
+    skillsLink: 'Xem kỹ năng nào đã có bằng chứng',
     count: (count, limit) => `${count} / ${limit}`,
     newProject: 'Dự án mới',
     limitReached: (limit) => `Bạn đã đạt giới hạn ${limit} dự án.`,
@@ -308,6 +310,7 @@ export const projectsCopy: WorkspaceCopy<ProjectsCopy> = {
   en: {
     title: 'Projects',
     lead: 'Write each project once, then choose which resumes show it.',
+    skillsLink: 'See which skills have evidence',
     count: (count, limit) => `${count} / ${limit}`,
     newProject: 'New project',
     limitReached: (limit) => `You have reached the limit of ${limit} projects.`,

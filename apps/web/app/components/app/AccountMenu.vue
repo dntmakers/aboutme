@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
-  ChartColumn, FolderKanban, LogOut, Moon, Settings2, Sun, UserRound,
+  ChartColumn, FolderKanban, ListChecks, LogOut, Moon, Settings2, Sun,
+  UserRound,
 } from '@lucide/vue';
 import { computed } from 'vue';
 import IconButton from '@/components/app/IconButton.vue';
@@ -43,6 +44,12 @@ function signOut(): void {
         @select="navigateTo('/app/projects')"
       >
         <FolderKanban aria-hidden="true" />{{ copy.projects }}
+      </DropdownMenuItem>
+      <DropdownMenuItem
+        data-testid="account-menu-skills"
+        @select="navigateTo('/app/skills')"
+      >
+        <ListChecks aria-hidden="true" />{{ copy.skills }}
       </DropdownMenuItem>
       <DropdownMenuItem
         data-testid="account-menu-views"
