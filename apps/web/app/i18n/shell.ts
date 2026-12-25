@@ -49,7 +49,9 @@ export const shellCopy: Record<Locale, ShellCopy> = {
     lightTheme: 'Chế độ sáng',
     darkTheme: 'Chế độ tối',
     accountChanged:
-      'Tài khoản đang đăng nhập đã thay đổi. Chưa có gì được lưu.',
+      'Trình duyệt này đang đăng nhập bằng một tài khoản khác. '
+      + 'Chưa có gì được lưu, và tài khoản đó vẫn đăng nhập '
+      + 'cho đến khi bạn đăng xuất.',
   },
   en: {
     primaryNavigation: 'Primary navigation',
@@ -73,6 +75,8 @@ export const shellCopy: Record<Locale, ShellCopy> = {
     switchToDark: 'Switch to dark theme',
     lightTheme: 'Light theme',
     darkTheme: 'Dark theme',
-    accountChanged: 'The signed-in account changed. Nothing was saved.',
+    accountChanged:
+      'This browser is now signed in with another account. Nothing was saved, '
+      + 'and that account stays signed in until you log out.',
   },
 };

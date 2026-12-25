@@ -76,6 +76,9 @@ const me = {
   held: undefined as Promise<void> | undefined,
 };
 
+const reload = vi.hoisted(() => vi.fn());
+mockNuxtImport('reloadNuxtApp', () => reload);
+
 registerEndpoint('/api/v1/me', {
   method: 'GET',
   handler: async (event) => {
@@ -365,11 +368,13 @@ describe('a session that comes back as someone else', () => {
       .toBe('enqueued');
     await context.outage();
     const starts = mocks.realtimeStarts;
+    reload.mockClear();
     me.answer = { kind: 'user', id: 'owner-2' };
 
     await context.settle(5_000);
 
     expect(context.server.sent).toEqual([]);
+    expect(reload).toHaveBeenCalledOnce();
     expect(context.record()).toMatchObject({
       sessionLost: true,
       pending: [{ path: 'headline' }],

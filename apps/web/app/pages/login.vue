@@ -13,6 +13,7 @@ import {
   type PasswordAuthFailure,
   usePasswordAuth,
 } from '../composables/usePasswordAuth';
+import { adoptSignIn } from '../composables/useAuth';
 import { providerNames, useCapabilities } from '../composables/useCapabilities';
 import { pageTitle } from '@/i18n/meta';
 import {
@@ -108,6 +109,7 @@ async function onSubmit() {
       next: explicitNext.value ?? undefined,
     });
     password.value = '';
+    if (!result.secondFactorRequired) await adoptSignIn();
     await goTo(
       result.secondFactorRequired
         ? '/login/second-factor'

@@ -33,7 +33,7 @@ type ConsentCopy = {
   >;
   readonly approve: string;
   readonly working: string;
-  readonly accountChanged: (email: string) => string;
+  readonly signedInAs: (email: string) => string;
   readonly deny: string;
 };
 
@@ -95,9 +95,7 @@ export const consentCopy: WorkspaceCopy<ConsentCopy> = {
     },
     approve: 'Cho phép',
     working: 'Đang xử lý…',
-    accountChanged: (email) =>
-      `Phiên đăng nhập đã thay đổi. Bạn đang đăng nhập bằng ${email}. `
-      + 'Hãy kiểm tra rồi chọn lại.',
+    signedInAs: (email) => `Đang đăng nhập bằng ${email}`,
     deny: 'Từ chối',
   },
   en: {
@@ -154,9 +152,7 @@ export const consentCopy: WorkspaceCopy<ConsentCopy> = {
     },
     approve: 'Approve',
     working: 'Working…',
-    accountChanged: (email) =>
-      `Your sign-in changed. You are now signed in as ${email}. `
-      + 'Check it, then choose again.',
+    signedInAs: (email) => `Signed in as ${email}`,
     deny: 'Deny',
   },
 };

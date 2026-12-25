@@ -21,21 +21,27 @@ const notice = '[data-testid="account-changed-notice"]';
 
 beforeEach(() => {
   sessionStorage.clear();
-  clearNuxtState('aboutme-account-changed');
+  clearNuxtState(['aboutme-account-pin', 'aboutme-account-seen']);
 });
 
 describe('the notice after the signed-in account changed', () => {
   it.each([
-    ['vi', 'Chưa có gì được lưu'],
-    ['en', 'Nothing was saved'],
-  ] as const)('shows once after the reload in %s', async (locale, text) => {
+    ['vi', ['Chưa có gì được lưu', 'đang đăng nhập bằng một tài khoản khác']],
+    ['en', ['Nothing was saved', 'now signed in with another account']],
+  ] as const)('shows once after the reload in %s', async (locale, texts) => {
     setSiteLocale(locale);
     sessionStorage.setItem('aboutme.accountChanged', '1');
 
-    const wrapper = await mountSuspended(AppRoot, { route: '/terms' });
+    const wrapper = await mountSuspended(AppRoot, {
+      route: '/terms',
+      attachTo: document.body,
+    });
     await flushPromises();
 
-    expect(wrapper.get(notice).text()).toContain(text);
+    for (const text of texts) {
+      expect(wrapper.get(notice).text()).toContain(text);
+    }
+    expect(document.activeElement).toBe(wrapper.get(notice).element);
     expect(sessionStorage.getItem('aboutme.accountChanged')).toBeNull();
     wrapper.unmount();
   });

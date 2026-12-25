@@ -1,95 +1,133 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   mockNuxtImport,
   mountSuspended,
   registerEndpoint,
 } from '@nuxt/test-utils/runtime';
 import { flushPromises } from '@vue/test-utils';
-import { setResponseStatus } from 'h3';
 import AuthorizePage from '../app/pages/authorize.vue';
+import { browser, resetBrowser, serveMe, serveWrite } from './support/account';
 import { registerCapabilities } from './support/capabilities';
 import { setSiteLocale } from './support/locale';
 
+const reload = vi.hoisted(() => vi.fn());
 registerCapabilities();
 mockNuxtImport('navigateTo', () => vi.fn());
-
-let account = 'ada';
-let tokens: unknown[] = [];
-
-registerEndpoint('/api/v1/me', () => ({
-  data: {
-    user: {
-      id: account,
-      email: `${account}@example.com`,
-      name: account,
-      avatarKey: null,
-      hasPassword: true,
-    },
-    csrfToken: `csrf-${account}`,
-    identities: [],
-  },
-}));
-
-function rejectAfterSwitch(path: string): void {
-  registerEndpoint(path, {
-    method: 'POST',
-    handler: (event) => {
-      tokens.push(Object.entries(event.node.req.headers).find(
-        ([name]) => name.toLowerCase() === 'x-csrf-token',
-      )?.[1]);
-      account = 'bob';
-      setResponseStatus(event, 403);
-      return { error: { code: 'csrf_rejected', message: 'x' } };
-    },
-  });
-}
+mockNuxtImport('reloadNuxtApp', () => reload);
+serveMe();
 
 const token = 'A'.repeat(43);
+const query = new URLSearchParams({
+  client_id: '018f5b6a-9a3e-7c21-8b1e-000000000001',
+  redirect_uri: 'https://agent.example/callback',
+  response_type: 'code',
+  scope: 'resumes:read',
+  code_challenge: token,
+  code_challenge_method: 'S256',
+});
+
+let page: Awaited<ReturnType<typeof mountSuspended>> | undefined;
+
+async function openConsent(locale: 'en' | 'vi' = 'en') {
+  setSiteLocale(locale);
+  registerEndpoint('/api/v1/oauth/consent', {
+    method: 'GET',
+    handler: () => ({
+      data: {
+        clientName: 'Resume agent', clientKind: 'dcr', clientHost: null,
+        scopes: ['resumes:read'],
+      },
+    }),
+  });
+  serveWrite('/api/v1/oauth/consent');
+  const wrapper = await mountSuspended(AuthorizePage, {
+    route: `/authorize?${query}`,
+  });
+  page = wrapper;
+  await vi.waitFor(() => expect(
+    wrapper.find('[data-testid="consent-form"]').exists(),
+  ).toBe(true));
+  return wrapper;
+}
+
+async function decide(
+  wrapper: Awaited<ReturnType<typeof openConsent>>,
+  decision: 'approve' | 'deny',
+): Promise<void> {
+  if (decision === 'approve') {
+    await wrapper.get('[data-testid="consent-form"]').trigger('submit');
+  } else {
+    await wrapper.get('[data-decision="deny"]').trigger('click');
+  }
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  await flushPromises();
+}
 
 beforeEach(() => {
-  setSiteLocale('en');
-  account = 'ada';
-  tokens = [];
+  resetBrowser();
+  reload.mockClear();
   vi.mocked(navigateTo).mockClear();
 });
 
-describe('an account switch just before a decision is sent', () => {
-  it('sends one assistant consent and then names the new account', async () => {
-    registerEndpoint('/api/v1/oauth/consent', {
-      method: 'GET',
-      handler: () => ({
-        data: {
-          clientName: 'Resume agent', clientKind: 'dcr', clientHost: null,
-          scopes: ['resumes:read'],
-        },
-      }),
-    });
-    rejectAfterSwitch('/api/v1/oauth/consent');
-    const query = new URLSearchParams({
-      client_id: '018f5b6a-9a3e-7c21-8b1e-000000000001',
-      redirect_uri: 'https://agent.example/callback',
-      response_type: 'code',
-      scope: 'resumes:read',
-      code_challenge: token,
-      code_challenge_method: 'S256',
-    });
-    const wrapper = await mountSuspended(AuthorizePage, {
-      route: `/authorize?${query}`,
-    });
-    await vi.waitFor(() => {
-      expect(wrapper.find('[data-testid="consent-form"]').exists()).toBe(true);
+afterEach(() => page?.unmount());
+
+describe('the account on the consent page', () => {
+  it.each([
+    ['en', 'Signed in as ada@example.com'],
+    ['vi', 'Đang đăng nhập bằng ada@example.com'],
+  ] as const)('is named beside the decision in %s', async (locale, text) => {
+    const wrapper = await openConsent(locale);
+
+    expect(wrapper.get('[data-testid="consent-account"]').text()).toBe(text);
+  });
+
+  it.each(['approve', 'deny'] as const)(
+    'sends no %s once the browser holds another account',
+    async (decision) => {
+      const wrapper = await openConsent();
+      browser.account = 'bob';
+
+      await decide(wrapper, decision);
+
+      expect(browser.sent).toEqual([]);
+      expect(reload).toHaveBeenCalledOnce();
+      expect(wrapper.text()).not.toContain('Your sign-in changed');
+      expect(wrapper.get('[data-decision="approve"]').attributes('disabled'))
+        .toBeDefined();
     });
 
-    await wrapper.get('[data-testid="consent-form"]').trigger('submit');
-    await vi.waitFor(() => {
-      expect(wrapper.find('[data-testid="consent-account-changed"]').exists())
-        .toBe(true);
-    });
-    await flushPromises();
+  it('sends one decision when the switch happens during the send', async () => {
+    const wrapper = await openConsent();
+    browser.beforeWrite = () => {
+      browser.account = 'bob';
+    };
 
-    expect(tokens).toEqual(['csrf-ada']);
-    expect(wrapper.get('[data-testid="consent-account-changed"]').text())
-      .toContain('bob@example.com');
+    await decide(wrapper, 'approve');
+
+    expect(browser.sent).toEqual(['csrf-ada-1']);
+    expect(browser.accepted).toEqual([]);
+    expect(reload).toHaveBeenCalledOnce();
     expect(vi.mocked(navigateTo)).not.toHaveBeenCalled();
+  });
+
+  it('sends the refreshed token after a same-account rotation', async () => {
+    const wrapper = await openConsent();
+    browser.generation = 2;
+
+    await decide(wrapper, 'approve');
+
+    expect(browser.sent).toEqual(['csrf-ada-2']);
+    expect(wrapper.text()).not.toContain('Your sign-in changed');
+  });
+
+  it('does not claim a change when /me cannot be read', async () => {
+    const wrapper = await openConsent();
+    browser.meFails = true;
+
+    await decide(wrapper, 'approve');
+
+    expect(browser.sent).toEqual([]);
+    expect(reload).not.toHaveBeenCalled();
+    expect(wrapper.text()).not.toContain('Your sign-in changed');
   });
 });

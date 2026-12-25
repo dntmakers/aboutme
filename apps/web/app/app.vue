@@ -4,6 +4,7 @@
     <StatusBanner
       v-if="isAppSurface && accountNotice"
       class="mx-auto mt-4 w-[calc(100%-2rem)] max-w-[40rem]"
+      :focus-on-mount="true"
       kind="info"
       testid="account-changed-notice"
     >
@@ -45,7 +46,7 @@ const locale = useRouteLocale();
 const accountChanged = useAccountChanged();
 const reloadedForAccount = ref(false);
 const accountNotice = computed(
-  () => reloadedForAccount.value || accountChanged.value !== null,
+  () => reloadedForAccount.value || accountChanged.value,
 );
 onMounted(() => {
   reloadedForAccount.value = takeAccountChangedNotice();

@@ -100,15 +100,21 @@ cookie, and the presence of an arbitrary `Authorization` header never bypasses
 it. The agent token routes below choose bearer instead and never parse a cookie;
 the deferred mobile client will make the same one-time choice.
 
-A write is never resent under a different account. After `csrf_rejected` the web
-client reads `GET /me` again and resends once, only when the signed-in user id
-equals the one it held before the write. When another account is signed in, it
-sends nothing more, reloads the page, and says that the account changed and
-nothing was saved. When the session ended, it takes the ended-session path to
-sign-in. When the read fails, the write fails. Editor, history, publish, and
-project writes compare the id with the owner of the pending change. The
-assistant consent page sends its decision once, with the token read for the
-account it shows.
+A page writes for one account only. The web client pins the user id from the
+first `GET /me` after a page load or a sign-in on that page, and only sign-in or
+sign-out there replaces the pin. A failed read keeps it. When any later read
+shows another account, the client reloads the page, says that the browser is now
+signed in with another account and that nothing was saved, and sends no write. A
+reload the person cancels leaves writes refused until a read shows the pinned
+account again. With no pinned account it sends nothing. After `csrf_rejected` it
+reads `GET /me` and resends once, only for the pinned account; an ended session
+takes the path to sign-in. The assistant consent page names the account beside
+its decision.
+
+Signing in as another account in the same browser replaces the session cookie
+but does not revoke the earlier session, which stays valid until it expires or
+someone revokes it. A page rendered before the switch therefore sends the new
+cookie with its old token, and the server refuses it.
 
 ## Agent authorization and the bearer world
 

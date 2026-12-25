@@ -1,4 +1,4 @@
-import { nextTick, type ComputedRef, type Ref } from 'vue';
+import { nextTick, type ComputedRef } from 'vue';
 import type { Router } from 'vue-router';
 import {
   isLocale,
@@ -51,22 +51,29 @@ export interface UseAuthReturn {
 
 export type AuthState = 'loading' | 'authenticated' | 'anonymous' | 'error';
 
-export type SessionChange = 'account_changed' | 'session_ended';
+export type SessionChange
+  = 'account_changed' | 'account_unknown' | 'session_ended';
 
 export class SessionChangedError extends Error {
   readonly kind: SessionChange;
 
   constructor(kind: SessionChange) {
-    super(`write not resent: ${kind}`);
+    super(`write not sent: ${kind}`);
     this.name = 'SessionChangedError';
     this.kind = kind;
   }
 }
 
+const ME_KEY = 'aboutme-me';
 const ACCOUNT_CHANGED_KEY = 'aboutme.accountChanged';
 
-export function useAccountChanged() {
-  return useState<string | null>('aboutme-account-changed', () => null);
+function markAccountChanged(changed: boolean): void {
+  try {
+    if (changed) sessionStorage.setItem(ACCOUNT_CHANGED_KEY, '1');
+    else sessionStorage.removeItem(ACCOUNT_CHANGED_KEY);
+  } catch {
+    return;
+  }
 }
 
 export function takeAccountChangedNotice(): boolean {
@@ -79,18 +86,45 @@ export function takeAccountChangedNotice(): boolean {
   }
 }
 
-function reloadForAccount(
-  announced: Ref<string | null>,
-  userId: string,
-): void {
-  if (announced.value === userId) return;
-  announced.value = userId;
-  try {
-    sessionStorage.setItem(ACCOUNT_CHANGED_KEY, '1');
-  } catch {
-    // Without storage the reload still happens, only the notice is lost.
+function useAccountState() {
+  const pinned = useState<string | null>('aboutme-account-pin', () => null);
+  const seen = useState<string | null>('aboutme-account-seen', () => null);
+  const changed = computed(
+    () => Boolean(pinned.value) && seen.value !== pinned.value,
+  );
+
+  function observe(userId: string | undefined): void {
+    if (userId === undefined) return;
+    pinned.value ||= userId;
+    if (seen.value === userId) return;
+    const first = !seen.value;
+    seen.value = userId;
+    if (userId !== pinned.value) {
+      markAccountChanged(true);
+      reloadNuxtApp({ force: true });
+    } else if (!first) {
+      markAccountChanged(false);
+    }
   }
-  reloadNuxtApp({ force: true });
+
+  function forget(): void {
+    pinned.value = null;
+    seen.value = null;
+    markAccountChanged(false);
+  }
+
+  return { pinned, changed, observe, forget };
+}
+
+export function useAccountChanged(): ComputedRef<boolean> {
+  return useAccountState().changed;
+}
+
+export async function adoptSignIn(): Promise<void> {
+  const account = useAccountState();
+  clearNuxtData(ME_KEY);
+  account.forget();
+  await refreshNuxtData(ME_KEY);
 }
 
 function csrfHeaders(
@@ -166,13 +200,14 @@ export async function leaveEndedSession(router: Router): Promise<void> {
 
 export function useAuth(): UseAuthReturn {
   const router = useRouter();
-  const accountChanged = useAccountChanged();
+  const account = useAccountState();
   const {
     data,
     error,
     status,
     refresh: refreshMe,
   } = useFetch<MeEnvelope>('/api/v1/me', {
+    key: ME_KEY,
     credentials: 'include',
     server: false,
     // ofetch retries a failed GET by default; the caller owns the schedule.
@@ -180,7 +215,18 @@ export function useAuth(): UseAuthReturn {
   });
 
   const user = computed(() => data.value?.data?.user ?? null);
-  const csrfToken = computed(() => data.value?.data?.csrfToken ?? null);
+  const readToken = computed(() => data.value?.data?.csrfToken ?? null);
+  watch(() => user.value?.id, account.observe, {
+    immediate: true,
+    flush: 'sync',
+  });
+  const csrfToken = computed(() => (
+    account.pinned.value
+    && !account.changed.value
+    && user.value?.id === account.pinned.value
+      ? readToken.value
+      : null
+  ));
   const identities = computed(() => data.value?.data?.identities ?? []);
   const authState = computed<AuthState>(() => {
     if (status.value === 'idle' || status.value === 'pending') return 'loading';
@@ -199,11 +245,12 @@ export function useAuth(): UseAuthReturn {
     if (refreshing === null) {
       refreshing = refreshMe().then(async () => {
         await nextTick();
+        account.observe(user.value?.id);
         const currentUserId = user.value?.id;
         if (
           authState.value !== 'authenticated'
           || currentUserId === undefined
-          || csrfToken.value !== null
+          || readToken.value !== null
         ) return;
         const recovered = await $fetch<unknown>('/api/v1/me', {
           cache: 'no-store',
@@ -225,6 +272,12 @@ export function useAuth(): UseAuthReturn {
     options: MutateOptions,
   ): Promise<T> {
     const { onStatus, ...request } = options;
+    account.observe(user.value?.id);
+    if (account.changed.value) {
+      throw new SessionChangedError('account_changed');
+    }
+    const owner = account.pinned.value;
+    if (!owner) throw new SessionChangedError('account_unknown');
     const attempt = (): Promise<T> => {
       const chosen = readLocaleCookie();
       return $fetch<T, string>(url, {
@@ -239,23 +292,19 @@ export function useAuth(): UseAuthReturn {
       });
     };
 
-    const owner = user.value?.id;
     try {
       return await attempt();
     } catch (error) {
       if (!hasErrorCode(error, 'csrf_rejected')) throw error;
       await refresh();
-      if (owner === undefined) throw error;
+      if (account.changed.value) {
+        throw new SessionChangedError('account_changed');
+      }
       if (authState.value === 'anonymous') {
         await leaveEndedSession(router);
         throw new SessionChangedError('session_ended');
       }
-      const current = user.value?.id;
-      if (current === undefined) throw error;
-      if (current !== owner) {
-        reloadForAccount(accountChanged, current);
-        throw new SessionChangedError('account_changed');
-      }
+      if (user.value?.id !== owner) throw error;
       return await attempt();
     }
   }
@@ -264,10 +313,14 @@ export function useAuth(): UseAuthReturn {
     try {
       await mutate('/api/v1/auth/logout', { method: 'POST' });
     } catch (error) {
-      if (error instanceof SessionChangedError) return;
+      if (
+        error instanceof SessionChangedError
+        && error.kind !== 'account_unknown'
+      ) return;
       throw error;
     }
     data.value = undefined;
+    account.forget();
     await leaveEndedSession(router);
   }
 
