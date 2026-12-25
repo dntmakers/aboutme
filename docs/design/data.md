@@ -38,6 +38,9 @@ intended model, not replacement DDL.
 | `resumes`                        | Owner, title, optional slug, publish flags, document version, revision, locale, and three JSON parts                      |
 | `resume_preview_cards`           | One per live resume: 16-hex card version, PNG of 1 to 524,288 bytes, render time; cascades with the resume                |
 | `resume_showcase`                | One per showcase opt-in: opt-in time, role, card version, template ID; cascades                                           |
+| `resume_reviews`                 | One private review per resume and writer: typed name, slug when saved, save and seen revisions, times; cascades from both |
+| `resume_review_comments`         | Up to 21 plain-text comments per review, each with a section or entry anchor or none, position and resolved mark          |
+| `review_blocks`                  | One per owner and blocked account: typed name and time; cascades from both                                                |
 | `slug_tombstones`                | Released slug and release time only, no account link; deleted by the privacy sweep 180 days after release                 |
 | `idempotency_records`            | User, concrete operation identity, mutation key, semantic request fingerprint, stored response, expiry                    |
 | `idempotency_usage`              | One per-user retained-record and stored-response-byte counter maintained transactionally                                  |
@@ -63,6 +66,12 @@ the switch off, unpublishing, turning on sign in to view, and deleting the
 resume or account remove the row. The
 [showcase design](showcase-contract.md#data-and-contract) owns its columns and
 checks.
+
+`resumes.reviews_enabled` is a publication setting too: null until an owner
+publishes with the choice shown, and null means closed. A review row belongs to
+two accounts, so every query names the side it reads for. The
+[shared review contract](shared-review-contract.md) owns the three tables, their
+constraints and their transactions.
 
 `media_deletion_jobs` is cleanup state, not media ownership. A transaction that
 removes a photo reference enqueues its validated exact key in the same commit.
@@ -99,11 +108,13 @@ cannot change its bytes.
 The database lock order is: the canonical-email advisory lock, the pending
 `password_registrations` row, the `users` row, the slug-claim advisory locks in
 sorted slug order, the `resumes` row (`FOR NO KEY UPDATE`, taken by writes that
-record a checkpoint), then the `public_state` row. Every path follows it and
-skips the locks it does not need: sign-up and verification, provider account
-creation, resume writes including publish and rename, and account deletion. The
-operator `account-delete` command runs outside the server's in-process fences,
-so this order alone keeps it from deadlocking with a concurrent publish.
+record a checkpoint or a review), the `public_state` row, `resume_reviews` rows
+in ID order, then `review_blocks` rows in ID order. A path that needs two
+`users` rows takes them in ID order. Every path follows it and skips the locks
+it does not need: sign-up and verification, provider account creation, resume
+writes including publish and rename, reviews and blocks, and account deletion.
+The operator `account-delete` command runs outside the server's in-process
+fences, so this order alone keeps it from deadlocking with a concurrent publish.
 
 Database constraints enforce global slug uniqueness and format, valid publish
 flag combinations, and the three-resume cap. Resume creation also locks the

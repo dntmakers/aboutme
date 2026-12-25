@@ -98,6 +98,9 @@ Current behavior lives in code, deployment configuration, and
 | Other   | [Community showcase](showcase.md)                                      | Showcase product scope, decisions, and approvals                                    |
 | Other   | [Showcase contract](showcase-contract.md)                              | Listing fields, filters, delivery, revocation, and compatibility                    |
 | Other   | [Showcase copy](showcase-copy.md)                                      | Approved bilingual interface and legal text                                         |
+| Other   | [Shared review](shared-review.md)                                      | Private feedback on another person's resume: who, what, abuse, removal, attackers   |
+| Other   | [Shared review contract](shared-review-contract.md)                    | Tables, locks, routes, errors, export, operator command, files and tests            |
+| Other   | [Shared review legal text](shared-review-legal.md)                     | Privacy Policy and Terms changes in both languages                                  |
 | Other   | [UI: logo and seal](ui/identity-and-seal.md)                           | Logo, public seal, and state marks                                                  |
 | Other   | [UI: typography and tokens](ui/typography-and-tokens.md)               | Chrome type, color tokens, spacing, radius, buttons, dialogs                        |
 | Other   | [UI: home page](ui/home-page.md)                                       | Home page identity, tokens, layout, and staged rollout                              |
@@ -109,6 +112,7 @@ Current behavior lives in code, deployment configuration, and
 | Other   | [UI: shell and editor](ui/shell-and-editor.md)                         | App shell, account pages, resume list, editor, and settings                         |
 | Other   | [UI: projects workspace](ui/projects.md)                               | Project list and project editor screens                                             |
 | Other   | [UI: resume history](ui/resume-history.md)                             | Editor History panel, version preview, restore and delete dialogs                   |
+| Other   | [UI: shared review](ui/shared-review.md)                               | Public page link, review page, owner's Feedback panel, setting and copy             |
 | Other   | [UI: project pages](ui/project-pages.md)                               | Public project list and project page layout and copy                                |
 | Other   | [UI: responsive and accessibility](ui/responsive-and-accessibility.md) | Narrow editor layouts, motion, and accessibility                                    |
 

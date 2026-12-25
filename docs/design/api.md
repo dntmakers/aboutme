@@ -88,6 +88,10 @@ behavior that contract changes must keep.
 | `GET /public/showcase`                                                                                     | Uncached listing of opted-in showcase resumes; ADR 0028           |
 | `GET /oauth/consent`, `POST /oauth/consent`                                                                | Agent consent read and the approve/deny decision                  |
 | `GET /me/agents`, `DELETE /me/agents/{grantId}`                                                            | Connected-agent list and grant revocation                         |
+| `GET/PUT /review-targets/{slug}`, `GET /reviews`, `GET/DELETE /reviews/{reviewId}`                         | A writer's own reviews of other people's resumes; ADR 0033        |
+| `GET /review-counts`, `GET /resumes/{id}/reviews`, `POST .../seen`, `DELETE .../{reviewId}`                | The owner's received reviews, counts and seen marks               |
+| `PATCH .../{reviewId}/comments/{commentId}`, `POST .../{reviewId}/block`                                   | Resolve or reopen a comment; block a review's writer              |
+| `GET /review-blocks`, `DELETE /review-blocks/{blockId}`                                                    | The owner's blocks                                                |
 | `GET /me/export`, `DELETE /me`                                                                             | Data export and recent-reauthenticated account deletion           |
 | `DELETE /me/identities/{identityId}`                                                                       | Recent-reauthenticated provider unlink                            |
 
@@ -136,6 +140,18 @@ when off, otherwise `{ state, role }` with `state` always `listed`; nothing is
 reviewed. The public resume JSON and MCP tools are unchanged. The
 [showcase design](showcase-contract.md#delivery-caching-and-revocation) owns the
 exact query, item, and field rules.
+
+### Shared review
+
+Every review route needs the cookie session and answers `no-store`; no agent
+tool reaches one. A closed, private, gated, full, blocking or missing resume is
+one `404 review_unavailable`. A save sends `If-None-Match: *` to create or
+`If-Match` with the review's own revision to replace; a stale one is
+`412 review_changed`, and an identical save succeeds without a write, so these
+routes take no `Idempotency-Key`. `PublishResumeRequest` gains optional
+`reviewsEnabled`, the owner's resume resource returns it as a boolean or null,
+and public JSON reads carry `reviewsOpen`. The
+[contract](shared-review-contract.md#routes) owns the routes and errors.
 
 ### Photo intake
 

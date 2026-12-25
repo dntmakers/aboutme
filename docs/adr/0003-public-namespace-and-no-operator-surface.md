@@ -1,6 +1,6 @@
 # 0003: Resume slugs as the public namespace, and no operator surface
 
-Status: Accepted (2026-08-01, 2026-09-02; amended 2026-11-11).
+Status: Accepted (2026-08-01, 2026-09-02; amended 2026-11-11, 2026-12-25).
 
 ## Context
 
@@ -29,13 +29,23 @@ an account, not globally, and addresses nothing without a live resume slug
 before it. These pages add no public identifier for a person and no root
 segment.
 
+**What one account sees of another.** An account sees another account's
+published resume, as any visitor does. A person may also send private feedback
+on it when its owner allows ([ADR 0033](0033-shared-review.md)). A review
+belongs to both accounts: the owner reads the name the writer typed for that
+review and its text, and the writer reads their own review and which comments
+are resolved. Neither receives the other's email, account name, avatar or
+account ID, and a reviewer sees no other review and no count. The writer gains
+no public page or identifier.
+
 **No operator surface.** The public application has no platform-admin page, no
 privileged role, no operator session class, and no route that reads or changes
-another account's data. Operator actions run out of band with database
-credentials through the Go commands under `apps/server/cmd/`. Infrastructure
-changes go through infrastructure as code. `/admin` stays a reserved public root
-that Caddy denies. A future operator need supersedes this record explicitly; it
-is never added as a hidden or undocumented route.
+another account's data, except the two halves of a review above. Operator
+actions run out of band with database credentials through the Go commands under
+`apps/server/cmd/`. Infrastructure changes go through infrastructure as code.
+`/admin` stays a reserved public root that Caddy denies. A future operator need
+supersedes this record explicitly; it is never added as a hidden or undocumented
+route.
 
 ## Alternatives rejected
 
@@ -67,3 +77,7 @@ surface, 2026-09-02), both unchanged in substance.
 
 2026-11-11: the owner approved project routes below a resume slug, for his
 roadmap decision that each project gets a page under the resume.
+
+2026-12-25: shared review added what an owner and a reviewer see of each other,
+and the one case where a route reads or changes a row that belongs to two
+accounts. Resume slugs and the ban on an operator surface are unchanged.

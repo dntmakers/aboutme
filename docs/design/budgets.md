@@ -41,6 +41,20 @@ the [scaling contract](scaling/README.md) and
 | Project reads and writes              | Count against resume reads and writes per account and IP            | Resume route limiters, same instances                |
 | Project slug claims                   | Count against slug claim attempts per account                       | Slug route limiter, same instance                    |
 
+## Shared review
+
+| Budget                                           | Limit                                                                              | Where enforced                                |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------- | --------------------------------------------- |
+| Reviews per resume; per resume and writer        | 50; 1                                                                              | Save under the resume lock; unique constraint |
+| Reviews an account may have written              | 50 standing; 10 created in 24 hours                                                | Save under the writer's account lock          |
+| Review saves per account                         | 30/hour                                                                            | Review save limiter                           |
+| Other review reads and writes                    | Count against resume reads and writes per account and IP                           | Resume route limiters, same instances         |
+| Comments per review                              | 20, plus one overall note                                                          | Text rules and database constraint            |
+| Comment, overall note, typed name                | 1,000, 2,000 and 80 characters                                                     | Text rules and database constraints           |
+| Comment text per review; save body; other bodies | 8 KiB; 32 KiB; 8 KiB of UTF-8                                                      | Text rules; review routes                     |
+| Blocks per account                               | 200                                                                                | Block transaction                             |
+| Review age                                       | under 180 days from the last save; daily sweep at 178 days; 1,000/page; 10,000/run | Privacy sweep; reads filter at 180 days       |
+
 ## Runtime bounds
 
 | Budget                                                   | Target                                                                                                                                                            | Where enforced                                           |
@@ -106,7 +120,7 @@ the [scaling contract](scaling/README.md) and
 | Retained idempotency records/account                     | ≤ 50,000 after new-key insert                                                                                                                                     | Idempotency store                                        |
 | Retained idempotency stored bytes/account                | ≤ 1 GiB after new-key insert                                                                                                                                      | Idempotency store                                        |
 | Global idempotency expiry sweep                          | hourly; 1,000/page; 10,000/run                                                                                                                                    | Privacy sweep                                            |
-| Account JSON export                                      | ≤ 25,165,824 bytes; 5/min per account and IP                                                                                                                      | Account export route                                     |
+| Account JSON export                                      | ≤ 31,457,280 bytes; 5/min per account and IP                                                                                                                      | Account export route                                     |
 | Resume checkpoints per resume                            | ≤ 50 and ≤ 2 MiB of `byte_size`                                                                                                                                   | Session rule                                             |
 | Resume checkpoint age                                    | under 30 days; daily sweep at 28 days; 1,000/page; 10,000/run                                                                                                     | Privacy sweep; reads filter at 30 days                   |
 | Resume checkpoint session                                | ends after 10 minutes idle or 1 hour                                                                                                                              | Session rule                                             |
