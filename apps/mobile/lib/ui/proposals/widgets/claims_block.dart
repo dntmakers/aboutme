@@ -9,14 +9,19 @@ import '../../core/page.dart';
 
 const int _claimsShown = 5;
 
-String? _sourceText(Messages messages, ClaimSource source) =>
-    switch (source.kind) {
-      ClaimSourceKind.owner => messages.proposalsSourceOwner,
-      ClaimSourceKind.document => messages.proposalsSourceDocument(source.note),
-      ClaimSourceKind.resume => messages.proposalsSourceResume(source.note),
-      ClaimSourceKind.project => messages.proposalsSourceProject(source.note),
-      ClaimSourceKind.unknown => source.note.isEmpty ? null : source.note,
-    };
+const String _firstStrongIsolate = '\u2068';
+const String _popIsolate = '\u2069';
+
+String? _sourceText(Messages messages, ClaimSource source) {
+  final note = '$_firstStrongIsolate${source.note}$_popIsolate';
+  return switch (source.kind) {
+    ClaimSourceKind.owner => messages.proposalsSourceOwner,
+    ClaimSourceKind.document => messages.proposalsSourceDocument(note),
+    ClaimSourceKind.resume => messages.proposalsSourceResume(note),
+    ClaimSourceKind.project => messages.proposalsSourceProject(note),
+    ClaimSourceKind.unknown => source.note.isEmpty ? null : note,
+  };
+}
 
 class ClaimsBlock extends StatefulWidget {
   const ClaimsBlock(this.claims, {super.key});
@@ -121,6 +126,7 @@ class _Claim extends StatelessWidget {
               text == null
                   ? messages.proposalsSourceLabel
                   : '${messages.proposalsSourceLabel}: $text',
+              maxLines: 3,
             ),
         ],
       ),

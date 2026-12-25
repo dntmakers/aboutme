@@ -21,7 +21,6 @@ import 'package:material_ui/material_ui.dart';
 import 'disk.dart';
 import 'fake_server.dart';
 import 'memory.dart';
-import 'operations.dart';
 import 'samples.dart';
 
 class _TestRuntime implements EditorRuntime {
@@ -146,7 +145,6 @@ class TestApp {
       client: server,
       deviceLanguage: language,
       device: device,
-      operations: testOperations,
       runtime: _TestRuntime(tester.binding),
     );
     if (theme != AppTheme.system) {

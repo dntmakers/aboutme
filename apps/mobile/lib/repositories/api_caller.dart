@@ -48,8 +48,9 @@ class ApiCaller {
     }
     if (!response.isSuccess) return Failed(failureOf(response));
     try {
+      final value = read(response);
       transport.operations.shape(request.operation).check?.call(response.json);
-      return Done(read(response));
+      return Done(value);
     } on UnknownDocumentVersion {
       return const Failed(Failure(FailureKind.unsupported));
     } on Object {

@@ -163,6 +163,9 @@ export function generate({ contract, unauthenticated, schema, allowlist, version
     return `const ${dart} = Operation<${requestType}, ${responseType}>(\n${lines.join('\n')}\n);`;
   });
   const functionBody = functions.length ? `\n${functions.join('\n\n')}\n` : '';
+  constantsOut.push(
+    `const generatedOperations = <Operation<Object?, Object?>>[\n${operations.map(({ dart }) => `  ${dart},`).join('\n')}\n];`,
+  );
   const operationBody = `${operationTypes}\n${constantsOut.join('\n\n')}\n${functionBody}`;
   files.set('operations.dart', render(importsFor(used, 'operations.dart', operationBody), operationBody));
 

@@ -13,9 +13,14 @@ ALLOWED_USAGE_KEYS = {"NSPhotoLibraryUsageDescription"}
 COLLECTED_TYPES = {
     "NSPrivacyCollectedDataTypeName",
     "NSPrivacyCollectedDataTypeEmailAddress",
+    "NSPrivacyCollectedDataTypePhoneNumber",
+    "NSPrivacyCollectedDataTypePhysicalAddress",
+    "NSPrivacyCollectedDataTypeUserID",
     "NSPrivacyCollectedDataTypePhotosorVideos",
     "NSPrivacyCollectedDataTypeOtherUserContent",
 }
+ASSOCIATED_DOMAINS = "com.apple.developer.associated-domains"
+DATA_PROTECTION = "com.apple.developer.default-data-protection"
 APP_FUNCTIONALITY = "NSPrivacyCollectedDataTypePurposeAppFunctionality"
 
 
@@ -81,10 +86,13 @@ def ios_problems(info, entitlements, privacy):
         for scheme in url_type.get("CFBundleURLSchemes", []):
             if scheme.startswith(APPLICATION_ID):
                 problems.append(f"release build registers the scheme {scheme}")
-    domains = entitlements.get("com.apple.developer.associated-domains")
+    domains = entitlements.get(ASSOCIATED_DOMAINS)
     if domains != [f"webcredentials:{HOST}"]:
         problems.append(f"associated domains are {domains}")
-    for key in sorted(set(entitlements) - {"com.apple.developer.associated-domains"}):
+    protection = entitlements.get(DATA_PROTECTION)
+    if protection != "NSFileProtectionComplete":
+        problems.append(f"default data protection is {protection}")
+    for key in sorted(set(entitlements) - {ASSOCIATED_DOMAINS, DATA_PROTECTION}):
         problems.append(f"unexpected entitlement {key}")
     if privacy.get("NSPrivacyTracking") is not False:
         problems.append("privacy manifest does not declare that there is no tracking")

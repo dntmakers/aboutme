@@ -14,46 +14,6 @@ import 'track.dart';
 
 const int _pageSize = 50;
 
-const OperationTable trackOperations = OperationTable({
-  'listTrackEntries': OperationShape(
-    id: 'listTrackEntries',
-    method: 'GET',
-    path: '/tracks',
-    needsSession: true,
-    successStatuses: [200],
-  ),
-  'createTrackEntry': OperationShape(
-    id: 'createTrackEntry',
-    method: 'POST',
-    path: '/tracks',
-    needsSession: true,
-    successStatuses: [201],
-    requestMediaType: 'application/json',
-  ),
-  'getTrackEntry': OperationShape(
-    id: 'getTrackEntry',
-    method: 'GET',
-    path: '/tracks/{id}',
-    needsSession: true,
-    successStatuses: [200],
-  ),
-  'replaceTrackEntry': OperationShape(
-    id: 'replaceTrackEntry',
-    method: 'PUT',
-    path: '/tracks/{id}',
-    needsSession: true,
-    successStatuses: [200],
-    requestMediaType: 'application/json',
-  ),
-  'deleteTrackEntry': OperationShape(
-    id: 'deleteTrackEntry',
-    method: 'DELETE',
-    path: '/tracks/{id}',
-    needsSession: true,
-    successStatuses: [200],
-  ),
-});
-
 class TrackRepository extends Observable {
   TrackRepository(ApiTransport transport, this._scope)
     : _caller = ApiCaller(transport, _scope);

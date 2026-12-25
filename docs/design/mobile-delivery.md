@@ -66,10 +66,12 @@ Whoever changes the contract can regenerate without Flutter.
   `personalDetails`, `content` and `customization` types. `EntryUpsert.entry`
   stays a JSON object, since the contract names no entry type for it.
 - **Operations** carry the method, path, parameters, required headers, body
-  type, media type, success type and authentication, and hold no transport. A
-  success type is the value inside the `data` envelope. A binary or event-stream
-  body has no decoder. `api/transport.dart` sends them and adds the bearer
-  header, `User-Agent` and schema version.
+  type, media type, success type and authentication, and hold no transport.
+  `generatedOperations` lists them all, and `app/operations.dart` builds the
+  app's table from that list, so no operation is described by hand. A success
+  type is the value inside the `data` envelope. A binary or event-stream body
+  has no decoder. `api/transport.dart` sends them and adds the bearer header,
+  `User-Agent` and schema version.
 - An unsupported keyword, a remote reference, a name collision or an unreachable
   entry stops generation with its location. The one rename is the `Error` schema
   to `ApiError`, which Dart already names.
@@ -109,7 +111,8 @@ scan already covers the tree.
 | `mobile`     | `ci.yml`                                          | `ubuntu-24.04` | 30 min | Yes         |
 | `ios`        | `mobile-ios.yml`, a separate workflow             | `macos-26`     | 45 min | No          |
 
-**`mobile`** runs
+**`mobile`** compares the messages with the copy tables and with the web's
+catalogs, tests `check-store-build.sh`, and runs
 `dart format --output=none --set-exit-if-changed lib test integration_test`,
 `flutter analyze --fatal-infos`, `flutter test`, and
 `flutter build appbundle --release` without a signing key. It uses Java 21 and
@@ -128,13 +131,14 @@ break it from outside `apps/mobile`.
 `Info.plist`, the entitlements file and the privacy manifest with the same
 script: minimum 17.4, no transport exception, no permission text except the
 photo library's, no development scheme, only the `webcredentials` associated
-domain, and name, email address, photos and other user content declared as
-linked, never tracking, for app functionality. It starts on a push to `main`
-that changes `apps/mobile/`, `docs/api/openapi.yaml`, `packages/schema/`, the
-Flutter setup action or the workflow, weekly, and by hand on any ref. It is a
-separate workflow, so a missing or slow macOS runner neither fails nor delays
-`ci`, a server release or a deploy. An iOS store build is made only from a
-commit whose `ios` run is green.
+domain, complete default data protection, and name, email address, phone number,
+physical address, user ID, photos and other user content declared as linked,
+never tracking, for app functionality. It starts on a push to `main` that
+changes `apps/mobile/`, `docs/api/openapi.yaml`, `packages/schema/`, the Flutter
+setup action or the workflow, weekly, and by hand on any ref. It is a separate
+workflow, so a missing or slow macOS runner neither fails nor delays `ci`, a
+server release or a deploy. An iOS store build is made only from a commit whose
+`ios` run is green.
 
 `macos-26` has Xcode 26, which App Store Connect
 [requires](https://developer.apple.com/news/upcoming-requirements/) with the iOS
@@ -159,8 +163,11 @@ are made on the owner's Mac from the clean tag:
 - `flutter build ipa --release`, signed by Xcode's automatic signing.
   `ios/Flutter/Signing.xcconfig`, ignored by Git, names the team and is
   optional.
-- `apps/mobile/scripts/check-store-build.sh` checks the version, the application
-  ID, that the tree is clean and at the tag, and that no key file is tracked.
+- `apps/mobile/scripts/check-store-build.sh` takes the tag and the arguments
+  meant for `flutter build`. It checks the version, the application ID, that the
+  tree is clean and at the tag, that no key file is tracked, and that
+  `ABOUTME_ORIGIN` is `https://aboutme.vn` in the source, in those arguments and
+  in what the last Flutter build left for Xcode.
 
 Automated store upload stays out: it would put a store credential in CI, and a
 release is rare enough for a person to do it.
@@ -188,10 +195,13 @@ No agent does these. They need identity, payment, legal acceptance or a secret.
    password in the owner's password manager, and keep Apple keys in the login
    keychain. Losing the upload key is recoverable through Google; it is not the
    app signing key.
-5. **Store forms.** Privacy labels and Data safety: name, email address, photo
-   and resume content are collected, linked to the account, used only to run the
-   service, and never used for tracking or shared. Declare account deletion with
-   its [web address](mobile-auth.md#devices-sign-out-and-deletion), encryption
+5. **Store forms.** Privacy labels and Data safety: name, email address, phone
+   number, physical address, user ID, photo and the content the owner writes are
+   collected, linked to the account, used only to run the service, and never
+   used for tracking or shared. The
+   [app's README](../../apps/mobile/README.md#data-the-store-forms-must-name)
+   gives each store's name for them. Declare account deletion with its
+   [web address](mobile-auth.md#devices-sign-out-and-deletion), encryption
    limited to standard HTTPS, the age rating, and EU trader status.
 6. **Review access.** Create a separate account with sample content for the
    store reviewers and put its password only in the store forms.

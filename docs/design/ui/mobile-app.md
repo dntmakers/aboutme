@@ -1,7 +1,7 @@
 # Mobile app UI
 
-Status: Accepted (2026-12-25), not implemented. The layout, theme, states and
-copy of the Flutter app on iOS and Android.
+Status: Accepted (2026-12-25) and built; not yet checked on a device. The
+layout, theme, states and copy of the Flutter app on iOS and Android.
 
 | Fact                                                                 | Owner                                                                                          |
 | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |

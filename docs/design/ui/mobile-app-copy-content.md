@@ -1,7 +1,7 @@
 # Mobile app copy: content
 
-Status: Accepted (2026-12-25), not implemented. Part of the
-[mobile app copy](mobile-app-copy.md): Resume details, Personal details,
+Status: Accepted (2026-12-25) and built; not yet checked on a device. Part of
+the [mobile app copy](mobile-app-copy.md): Resume details, Personal details,
 entries, text and the photo. The [rules](mobile-app-copy.md#rules) apply to
 every row.
 

@@ -20,7 +20,11 @@ void main() {
     final resume = app.server.resumes.items[draftResumeId]!;
     expect(resume['live'], isTrue);
     expect(resume['slug'], 'cv-tieng-anh');
-    expect(app.server.count('publishResume'), 1);
+    expect(resume['feedbackEnabled'], isTrue);
+    expect(
+      app.server.of('publishResume').single.body.keys,
+      isNot(contains('feedbackEnabled')),
+    );
     await app.see(words.publishPublished);
     await app.stop();
   });

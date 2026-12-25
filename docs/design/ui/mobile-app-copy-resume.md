@@ -1,9 +1,9 @@
 # Mobile app copy: resumes
 
-Status: Accepted (2026-12-25), not implemented. Part of the
-[mobile app copy](mobile-app-copy.md): the resume list, New resume, the Resume
-screen, sections, arranging and conflicts. The [rules](mobile-app-copy.md#rules)
-apply to every row.
+Status: Accepted (2026-12-25) and built; not yet checked on a device. Part of
+the [mobile app copy](mobile-app-copy.md): the resume list, New resume, the
+Resume screen, sections, arranging and conflicts. The
+[rules](mobile-app-copy.md#rules) apply to every row.
 
 ## Resumes
 
@@ -143,30 +143,31 @@ change cards. `editorProposals` comes from the
 
 ### App only
 
-| Key                           | Vietnamese                                                                                 | English                                                                                             |
-| ----------------------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
-| `resumeDetails`               | Tên và ngôn ngữ CV                                                                         | Name and resume language                                                                            |
-| `resumeArrange`               | Sắp xếp các phần                                                                           | Arrange sections                                                                                    |
-| `resumeDesignOnWeb`           | Mẫu và thiết kế                                                                            | Templates and design                                                                                |
-| `resumeDesignOnWebNote`       | Chọn mẫu, phông chữ, màu và khoảng cách trên web, nơi bạn thấy trang CV khi chỉnh.         | Choose the template, fonts, colors and spacing on the web, where you see the page as you change it. |
-| `resumeEntries(count)`        | {count} mục                                                                                | {count, plural, =1{1 entry} other{{count} entries}}                                                 |
-| `resumeNoEntries`             | Chưa có mục                                                                                | No entries yet                                                                                      |
-| `resumeHiddenCount(count)`    | {count} mục đang ẩn                                                                        | {count} hidden                                                                                      |
-| `resumeReview`                | Xem lại                                                                                    | Review                                                                                              |
-| `resumeConflictBanner(count)` | {count} thay đổi cần bạn xem lại                                                           | {count, plural, =1{1 change needs} other{{count} changes need}} your review                         |
-| `resumeHeldBody`              | Không kết nối được với máy chủ. Thay đổi được giữ trên thiết bị này và sẽ được gửi lại.    | We couldn't reach the server. Your change is kept on this device and will be sent again.            |
-| `resumeJournalFull`           | Thiết bị đang giữ quá nhiều thay đổi chưa gửi. Hãy kết nối mạng để lưu trước khi sửa tiếp. | This device is holding too many unsent changes. Connect to save them before you edit more.          |
-| `resumeJournalUnreadable`     | Không đọc được các thay đổi chưa gửi trên thiết bị này. CV đã được tải lại từ máy chủ.     | The unsent changes on this device couldn't be read. The resume was loaded again from the server.    |
-| `resumeGoneTitle`             | CV này không còn nữa                                                                       | This resume no longer exists                                                                        |
-| `resumeGoneBody`              | Thiết bị này còn giữ nội dung bạn chưa gửi. Hãy sao chép nếu bạn muốn giữ lại.             | This device still holds text you hadn't sent. Copy it if you want to keep it.                       |
-| `resumeGoneCopy`              | Sao chép nội dung                                                                          | Copy the text                                                                                       |
-| `resumeGoneDiscard`           | Bỏ nội dung này                                                                            | Discard this text                                                                                   |
-| `previewLoading`              | Đang tạo bản xem trước…                                                                    | Preparing the preview…                                                                              |
-| `previewNotLatest`            | Bản xem trước chưa có các thay đổi mới nhất.                                               | The preview doesn't include your latest edits yet.                                                  |
-| `previewOfflineKept`          | Đang xem bản PDF gần nhất mà thiết bị còn giữ.                                             | Showing the last PDF kept on this device.                                                           |
-| `previewOfflineNone`          | Cần kết nối mạng để tạo bản xem trước.                                                     | You need a connection to make the preview.                                                          |
-| `previewPage(page, total)`    | Trang {page} trên {total}                                                                  | Page {page} of {total}                                                                              |
-| `previewPageHint`             | Nội dung trang có ở phần Chỉnh sửa dưới dạng văn bản.                                      | The page's content is in Edit as text.                                                              |
+| Key                           | Vietnamese                                                                                     | English                                                                                             |
+| ----------------------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `resumeDetails`               | Tên và ngôn ngữ CV                                                                             | Name and resume language                                                                            |
+| `resumeArrange`               | Sắp xếp các phần                                                                               | Arrange sections                                                                                    |
+| `resumeDesignOnWeb`           | Mẫu và thiết kế                                                                                | Templates and design                                                                                |
+| `resumeDesignOnWebNote`       | Chọn mẫu, phông chữ, màu và khoảng cách trên web, nơi bạn thấy trang CV khi chỉnh.             | Choose the template, fonts, colors and spacing on the web, where you see the page as you change it. |
+| `resumeEntries(count)`        | {count} mục                                                                                    | {count, plural, =1{1 entry} other{{count} entries}}                                                 |
+| `resumeNoEntries`             | Chưa có mục                                                                                    | No entries yet                                                                                      |
+| `resumeHiddenCount(count)`    | {count} mục đang ẩn                                                                            | {count} hidden                                                                                      |
+| `resumeReview`                | Xem lại                                                                                        | Review                                                                                              |
+| `resumeConflictBanner(count)` | {count} thay đổi cần bạn xem lại                                                               | {count, plural, =1{1 change needs} other{{count} changes need}} your review                         |
+| `resumeHeldBody`              | Không kết nối được với máy chủ. Thay đổi được giữ trên thiết bị này và sẽ được gửi lại.        | We couldn't reach the server. Your change is kept on this device and will be sent again.            |
+| `resumeJournalFull`           | Thiết bị đang giữ quá nhiều thay đổi chưa gửi. Hãy kết nối mạng để lưu trước khi sửa tiếp.     | This device is holding too many unsent changes. Connect to save them before you edit more.          |
+| `resumeJournalUnreadable`     | Không đọc được các thay đổi chưa gửi trên thiết bị này. CV đã được tải lại từ máy chủ.         | The unsent changes on this device couldn't be read. The resume was loaded again from the server.    |
+| `unreadableKept`              | Bạn có thể sao chép phần còn lại dưới dạng văn bản. Khi đóng thông báo này, phần đó sẽ bị xóa. | You can copy what is left as text. Closing this notice deletes it.                                  |
+| `resumeGoneTitle`             | CV này không còn nữa                                                                           | This resume no longer exists                                                                        |
+| `resumeGoneBody`              | Thiết bị này còn giữ nội dung bạn chưa gửi. Hãy sao chép nếu bạn muốn giữ lại.                 | This device still holds text you hadn't sent. Copy it if you want to keep it.                       |
+| `resumeGoneCopy`              | Sao chép nội dung                                                                              | Copy the text                                                                                       |
+| `resumeGoneDiscard`           | Bỏ nội dung này                                                                                | Discard this text                                                                                   |
+| `previewLoading`              | Đang tạo bản xem trước…                                                                        | Preparing the preview…                                                                              |
+| `previewNotLatest`            | Bản xem trước chưa có các thay đổi mới nhất.                                                   | The preview doesn't include your latest edits yet.                                                  |
+| `previewOfflineKept`          | Đang xem bản PDF gần nhất mà thiết bị còn giữ.                                                 | Showing the last PDF kept on this device.                                                           |
+| `previewOfflineNone`          | Cần kết nối mạng để tạo bản xem trước.                                                         | You need a connection to make the preview.                                                          |
+| `previewPage(page, total)`    | Trang {page} trên {total}                                                                      | Page {page} of {total}                                                                              |
+| `previewPageHint`             | Nội dung trang có ở phần Chỉnh sửa dưới dạng văn bản.                                          | The page's content is in Edit as text.                                                              |
 
 ## Sections and arranging
 

@@ -1,8 +1,8 @@
 # Mobile app copy: library
 
-Status: Accepted (2026-12-25), not implemented. Part of the
-[mobile app copy](mobile-app-copy.md): projects, proposed changes to a project,
-and tracks. The [rules](mobile-app-copy.md#rules) apply to every row.
+Status: Accepted (2026-12-25) and built; not yet checked on a device. Part of
+the [mobile app copy](mobile-app-copy.md): projects, proposed changes to a
+project, and tracks. The [rules](mobile-app-copy.md#rules) apply to every row.
 
 ## Projects
 
@@ -127,13 +127,14 @@ joined by commas.
 
 ### App only
 
-| Key                            | Vietnamese                                                                                 | English                                                                    |
-| ------------------------------ | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
-| `projectPublicNote(titles)`    | Dự án này đang hiển thị trên CV công khai: {titles}. Thay đổi ở đây hiển thị ngay khi lưu. | Shown on public resumes: {titles}. Changes here show as soon as they save. |
-| `projectEvidenceOnWeb`         | Thêm hoặc sắp xếp bằng chứng trên web                                                      | Add or arrange evidence on the web                                         |
-| `projectEvidenceOnWebNote`     | GitHub được kết nối và kiểm tra trên web.                                                  | GitHub is connected and checked on the web.                                |
-| `projectEvidenceEmpty`         | Chưa có bằng chứng.                                                                        | No evidence yet.                                                           |
-| `projectTechnologiesHintTouch` | Nhập rồi bấm Xong hoặc dấu phẩy để thêm.                                                   | Type, then press Done or a comma to add.                                   |
+| Key                            | Vietnamese                                                                                 | English                                                                                           |
+| ------------------------------ | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| `projectPublicNote(titles)`    | Dự án này đang hiển thị trên CV công khai: {titles}. Thay đổi ở đây hiển thị ngay khi lưu. | Shown on public resumes: {titles}. Changes here show as soon as they save.                        |
+| `projectEvidenceOnWeb`         | Thêm hoặc sắp xếp bằng chứng trên web                                                      | Add or arrange evidence on the web                                                                |
+| `projectEvidenceOnWebNote`     | GitHub được kết nối và kiểm tra trên web.                                                  | GitHub is connected and checked on the web.                                                       |
+| `projectEvidenceEmpty`         | Chưa có bằng chứng.                                                                        | No evidence yet.                                                                                  |
+| `projectTechnologiesHintTouch` | Nhập rồi bấm Xong hoặc dấu phẩy để thêm.                                                   | Type, then press Done or a comma to add.                                                          |
+| `projectJournalUnreadable`     | Không đọc được các thay đổi chưa gửi trên thiết bị này. Dự án đã được tải lại từ máy chủ.  | The unsent changes on this device couldn't be read. The project was loaded again from the server. |
 
 ## Proposed changes to a project
 

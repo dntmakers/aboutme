@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:aboutme/api/request.dart';
+import 'package:aboutme/api/transport.dart';
 import 'package:aboutme/session/session_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -36,6 +37,24 @@ void main() {
       expect(app.vault.tokens, isNotNull);
       expect(await app.statusOf(), 200);
     });
+
+    test(
+      'when the server refuses the current pair, as at its last one',
+      () async {
+        app
+          ..expire()
+          ..server.plan(
+            'refreshNativeSession',
+            Reply.error(401, 'native_session_ended'),
+          );
+        await expectLater(app.statusOf(), throwsA(isA<NoSessionException>()));
+        expect(app.manager.state, isA<SessionLost>());
+        expect(app.vault.tokens, isNull);
+        expect(app.server.count('refreshNativeSession'), 1);
+        await app.signIn();
+        expect(await app.statusOf(), 200);
+      },
+    );
 
     test('not when a refresh is refused for another reason', () async {
       app

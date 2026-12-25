@@ -681,6 +681,16 @@ jobs:
       - name: Use the Java 21 of the runner image
         run: echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
       - uses: ./.github/actions/setup-flutter
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.22.2
+      - name: Compare the app copy with its tables and with the web
+        working-directory: apps/mobile
+        run: |
+          python3 -I scripts/copy-to-arb.py --check
+          node --no-warnings tool/web-copy.mjs
+      - name: Test the store build check
+        run: python3 -I apps/mobile/scripts/test/check_store_build_test.py
       - name: Check Dart formatting
         working-directory: apps/mobile
         run: dart format --output=none --set-exit-if-changed lib test integration_test

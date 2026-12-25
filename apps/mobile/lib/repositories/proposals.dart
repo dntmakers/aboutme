@@ -97,7 +97,7 @@ class ClaimSource {
         'resume' => ClaimSourceKind.resume,
         'library_project' => ClaimSourceKind.project,
         _ => ClaimSourceKind.unknown,
-      }, readOptionalString(value, 'note') ?? '');
+      }, withoutHiddenCharacters(readOptionalString(value, 'note') ?? ''));
 
   final ClaimSourceKind kind;
   final String note;
@@ -111,7 +111,7 @@ class ProposalClaim {
   });
 
   factory ProposalClaim.fromJson(Json value) => ProposalClaim(
-    line: readString(value, 'line'),
+    line: withoutHiddenCharacters(readString(value, 'line')),
     numbers: readStrings(value, 'numbers'),
     source: value['source'] == null
         ? null

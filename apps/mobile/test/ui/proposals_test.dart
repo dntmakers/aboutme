@@ -1,6 +1,7 @@
 import 'package:aboutme/document/document_view.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/fake_server.dart';
 import '../support/samples.dart';
 import '../support/test_app.dart';
 
@@ -98,7 +99,7 @@ void main() {
         claims: [
           proposalClaim(
             'Terraform',
-            source: {'kind': 'owner_document', 'note': 'Báo cáo 2025'},
+            source: {'kind': 'owner_document', 'note': 'Báo cáo\u202e 2025'},
           ),
           proposalClaim('Dẫn dắt nhóm', source: {'kind': 'owner_statement'}),
           proposalClaim('Giảm 40% thời gian', numbers: ['40%']),
@@ -116,7 +117,7 @@ void main() {
     expect(find.text('Terraform'), findsNothing);
     await app.tapText(words.proposalsMoreClaims(2));
     for (final source in [
-      words.proposalsSourceDocument('Báo cáo 2025'),
+      words.proposalsSourceDocument('\u2068Báo cáo 2025\u2069'),
       words.proposalsSourceOwner,
     ]) {
       await app.see('${words.proposalsSourceLabel}: $source');
@@ -141,6 +142,110 @@ void main() {
       personalOf(app.saved().document)['headline'],
       isNot('Kiến trúc sư hệ thống'),
     );
+    await app.stop();
+  });
+
+  testWidgets('a change joined to another since is shown again, not decided', (
+    tester,
+  ) async {
+    final app = await _open(tester, [proposalChange('a')]);
+    final words = app.words;
+    await app.go(_path);
+    app.server.resumes.proposals[publicResumeId] = [
+      resumeProposal([
+        proposalChange('joined', item: proposalItem(proposed: 'Giám đốc')),
+      ]),
+    ];
+    await app.tapText(words.proposalsAccept);
+    expect(find.text(words.proposalsChanged), findsOneWidget);
+    expect(find.text(words.proposalsUpdatedTag), findsOneWidget);
+    expect(find.text(words.proposalsGone), findsNothing);
+    await app.tapText(words.proposalsAccept);
+    expect(app.server.of('acceptResumeProposal').last.body['changes'], [
+      {'id': 'joined', 'sequence': 1},
+    ]);
+    await app.stop();
+  });
+
+  testWidgets('a change that is gone says so', (tester) async {
+    final app = await _open(tester, [
+      proposalChange('a'),
+      proposalChange('b', item: proposalItem(kind: 'fullName')),
+    ]);
+    final words = app.words;
+    await app.go(_path);
+    app.server.resumes.proposals[publicResumeId] = [
+      resumeProposal([
+        proposalChange('b', item: proposalItem(kind: 'fullName')),
+      ]),
+    ];
+    await app.tap(find.text(words.proposalsAccept).first);
+    await app.see(words.proposalsGone);
+    expect(find.text(words.proposalsChanged), findsNothing);
+    await app.stop();
+  });
+
+  testWidgets('a joined change that fell apart is stale under its members', (
+    tester,
+  ) async {
+    final app = await _open(tester, [proposalChange('joined')]);
+    final words = app.words;
+    await app.go(_path);
+    app.server
+      ..plan('acceptResumeProposal', Reply.error(409, 'proposal_stale'))
+      ..resumes.proposals[publicResumeId] = [
+        resumeProposal([proposalChange('a', status: 'stale')]),
+      ];
+    await app.tapText(words.proposalsAccept);
+    expect(find.text(words.proposalsStaleNow), findsOneWidget);
+    expect(find.text(words.proposalsDismiss), findsOneWidget);
+    await app.stop();
+  });
+
+  testWidgets('a change the server cannot read can only be dismissed', (
+    tester,
+  ) async {
+    const target = {
+      'section': {'key': 'work', 'sectionType': 'work', 'displayName': ''},
+      'entry': {'id': '60000000-0000-4000-8000-000000000001', 'label': ''},
+    };
+    final unread = proposalChange('a', status: 'stale')
+      ..['items'] = [
+        for (final kind in ['section', 'entryOrder', 'details', 'photoCrop'])
+          proposalItem(
+            kind: kind,
+            target: target,
+            current: null,
+            proposed: null,
+          ),
+        proposalItem(
+          kind: 'structure',
+          current: {'main': <Object?>[], 'sidebar': <Object?>[]},
+          proposed: {'main': <Object?>[], 'sidebar': <Object?>[]},
+        ),
+        for (final (field, value) in [
+          ('description', 7),
+          ('dates', 'soon'),
+          ('salary', true),
+        ])
+          proposalItem(
+            kind: 'entryField',
+            key: 'entry:$field',
+            target: {...target, 'field': field},
+            current: null,
+            proposed: value,
+          ),
+      ];
+    final app = await _open(tester, [unread]);
+    final words = app.words;
+    await app.go(_path);
+    expect(find.text(words.proposalsAccept), findsNothing);
+    expect(find.text(words.proposalsReject), findsNothing);
+    await app.tapText(words.proposalsStaleShow);
+    await app.see(words.proposalsOnWebPart);
+    expect(tester.takeException(), isNull);
+    await app.tapText(words.proposalsDismiss);
+    expect(app.server.count('rejectResumeProposal'), 1);
     await app.stop();
   });
 

@@ -1,8 +1,8 @@
 # Mobile app components
 
-Status: Accepted (2026-12-25), not implemented. The shared widgets of the
-[mobile app UI](mobile-app.md) and its links to the web. Colors and text styles
-are the names in its [theme](mobile-app.md#theme) and
+Status: Accepted (2026-12-25) and built; not yet checked on a device. The shared
+widgets of the [mobile app UI](mobile-app.md) and its links to the web. Colors
+and text styles are the names in its [theme](mobile-app.md#theme) and
 [type](mobile-app.md#type-and-fonts) tables.
 
 ## Components

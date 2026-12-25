@@ -266,16 +266,19 @@ class GroupTitle extends StatelessWidget {
 }
 
 class MutedText extends StatelessWidget {
-  const MutedText(this.text, {this.style, this.name, super.key});
+  const MutedText(this.text, {this.style, this.name, this.maxLines, super.key});
 
   final String text;
   final TextStyle? style;
   final String? name;
+  final int? maxLines;
 
   @override
   Widget build(BuildContext context) => Text(
     text,
     semanticsLabel: name,
+    maxLines: maxLines,
+    overflow: maxLines == null ? null : TextOverflow.ellipsis,
     style: (style ?? context.text.bodyMedium)?.copyWith(
       color: context.colors.onSurfaceVariant,
     ),

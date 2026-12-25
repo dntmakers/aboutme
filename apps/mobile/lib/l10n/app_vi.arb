@@ -91,6 +91,15 @@
       }
     }
   },
+  "sessionOtherProjects": "Thiết bị này còn thay đổi chưa gửi của tài khoản trước trong {n} dự án. Nếu tiếp tục, chúng sẽ bị xóa.",
+  "@sessionOtherProjects": {
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "sessionOtherBack": "Đăng nhập tài khoản trước",
   "sessionOtherDiscard": "Xóa và tiếp tục",
   "reauthTitle": "Xác nhận đây là bạn",
@@ -139,10 +148,20 @@
       }
     }
   },
+  "signOutUnsentProjects": "{n} dự án còn thay đổi chưa gửi. Nếu đăng xuất, các thay đổi đó sẽ mất.",
+  "@signOutUnsentProjects": {
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "signOutStay": "Ở lại",
   "signOutBrowserNote": "Trình duyệt trên thiết bị này có thể vẫn đang đăng nhập aboutme.vn.",
   "signOutManageOnWeb": "Quản lý thiết bị trên web",
   "signOutOfflineNote": "Bạn đang không có kết nối, nên phiên trên máy chủ sẽ tự hết hạn. Bạn cũng có thể kết thúc nó từ danh sách thiết bị trên web.",
+  "signOutKeptOnDevice": "Thiết bị này chưa xóa được thông tin đăng nhập đã lưu. Ứng dụng sẽ không dùng lại và sẽ thử xóa khi mở lần sau.",
   "devicesDevices": "Thiết bị đã đăng nhập",
   "devicesUnknownDevice": "Thiết bị không xác định",
   "devicesUserAgentUnknown": "Trình duyệt không xác định",
@@ -203,6 +222,10 @@
   "agentsRevokeDescription": "Thu hồi quyền truy cập của tác nhân đã kết nối này?",
   "agentsRevokeDescriptionReview": "Thu hồi quyền truy cập của tác nhân đã kết nối này? Những thay đổi nó đã đề xuất và còn chờ bạn xem lại sẽ bị hủy.",
   "agentsRevokeConfirm": "Thu hồi quyền truy cập",
+  "agentsDisconnected": "Đã ngắt kết nối, còn thay đổi đang chờ",
+  "agentsWithdraw": "Hủy các thay đổi",
+  "agentsWithdrawTitle": "Hủy các thay đổi đang chờ?",
+  "agentsWithdrawDescription": "Tác nhân này đã tự ngắt kết nối. Những thay đổi nó đã đề xuất và còn chờ bạn xem lại sẽ bị hủy, và tác nhân sẽ không còn trong danh sách này.",
   "agentsHost": "({host})",
   "@agentsHost": {
     "placeholders": {
@@ -489,6 +512,7 @@
   "resumeHeldBody": "Không kết nối được với máy chủ. Thay đổi được giữ trên thiết bị này và sẽ được gửi lại.",
   "resumeJournalFull": "Thiết bị đang giữ quá nhiều thay đổi chưa gửi. Hãy kết nối mạng để lưu trước khi sửa tiếp.",
   "resumeJournalUnreadable": "Không đọc được các thay đổi chưa gửi trên thiết bị này. CV đã được tải lại từ máy chủ.",
+  "unreadableKept": "Bạn có thể sao chép phần còn lại dưới dạng văn bản. Khi đóng thông báo này, phần đó sẽ bị xóa.",
   "resumeGoneTitle": "CV này không còn nữa",
   "resumeGoneBody": "Thiết bị này còn giữ nội dung bạn chưa gửi. Hãy sao chép nếu bạn muốn giữ lại.",
   "resumeGoneCopy": "Sao chép nội dung",
@@ -1564,6 +1588,41 @@
   "proposalsSourceLabel": "Nguồn trợ lý nêu",
   "proposalsNoSource": "Không nêu nguồn",
   "proposalsNoSourceHelp": "Trợ lý không cho biết thông tin này lấy từ đâu. Hãy tự kiểm tra trước khi chấp nhận.",
+  "proposalsNewContent": "Nội dung mới",
+  "proposalsMoreClaims": "Xem thêm {n} mục",
+  "@proposalsMoreClaims": {
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "proposalsSourceOwner": "Bạn nói trong cuộc trò chuyện",
+  "proposalsSourceDocument": "Tài liệu bạn đưa, “{note}”",
+  "@proposalsSourceDocument": {
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "proposalsSourceResume": "CV khác của bạn, “{note}”",
+  "@proposalsSourceResume": {
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "proposalsSourceProject": "Dự án “{note}” trong thư viện",
+  "@proposalsSourceProject": {
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
+  },
   "proposalsStale": "Không còn áp dụng được: CV hoặc dự án liên quan đã thay đổi sau khi trợ lý đề xuất.",
   "proposalsStaleShow": "Xem nội dung đã đề xuất",
   "proposalsAccept": "Chấp nhận",
@@ -1993,6 +2052,7 @@
   "projectEvidenceOnWebNote": "GitHub được kết nối và kiểm tra trên web.",
   "projectEvidenceEmpty": "Chưa có bằng chứng.",
   "projectTechnologiesHintTouch": "Nhập rồi bấm Xong hoặc dấu phẩy để thêm.",
+  "projectJournalUnreadable": "Không đọc được các thay đổi chưa gửi trên thiết bị này. Dự án đã được tải lại từ máy chủ.",
   "projectProposalsTitle": "Thay đổi được đề xuất",
   "projectProposalsLeadUpdate": "{name} đề xuất sửa dự án này. Dự án giữ nguyên cho đến khi bạn chấp nhận.",
   "@projectProposalsLeadUpdate": {
@@ -2304,61 +2364,5 @@
       }
     }
   },
-  "trackProjectUnsent": "Chờ các thay đổi của dự án này được lưu rồi thử lại.",
-  "proposalsNewContent": "Nội dung mới",
-  "proposalsMoreClaims": "Xem thêm {n} mục",
-  "@proposalsMoreClaims": {
-    "placeholders": {
-      "n": {
-        "type": "int",
-        "format": "decimalPattern"
-      }
-    }
-  },
-  "proposalsSourceOwner": "Bạn nói trong cuộc trò chuyện",
-  "proposalsSourceDocument": "Tài liệu bạn đưa, “{note}”",
-  "@proposalsSourceDocument": {
-    "placeholders": {
-      "note": {
-        "type": "String"
-      }
-    }
-  },
-  "proposalsSourceResume": "CV khác của bạn, “{note}”",
-  "@proposalsSourceResume": {
-    "placeholders": {
-      "note": {
-        "type": "String"
-      }
-    }
-  },
-  "proposalsSourceProject": "Dự án “{note}” trong thư viện",
-  "@proposalsSourceProject": {
-    "placeholders": {
-      "note": {
-        "type": "String"
-      }
-    }
-  },
-  "signOutUnsentProjects": "{n} dự án còn thay đổi chưa gửi. Nếu đăng xuất, các thay đổi đó sẽ mất.",
-  "@signOutUnsentProjects": {
-    "placeholders": {
-      "n": {
-        "type": "int",
-        "format": "decimalPattern"
-      }
-    }
-  },
-  "sessionOtherProjects": "Thiết bị này còn thay đổi chưa gửi của tài khoản trước trong {n} dự án. Nếu tiếp tục, chúng sẽ bị xóa.",
-  "@sessionOtherProjects": {
-    "placeholders": {
-      "n": {
-        "type": "int",
-        "format": "decimalPattern"
-      }
-    }
-  },
-  "signOutKeptOnDevice": "Thiết bị này chưa xóa được thông tin đăng nhập đã lưu. Ứng dụng sẽ không dùng lại và sẽ thử xóa khi mở lần sau.",
-  "projectJournalUnreadable": "Không đọc được các thay đổi chưa gửi trên thiết bị này. Dự án đã được tải lại từ máy chủ.",
-  "unreadableKept": "Bạn có thể sao chép phần còn lại dưới dạng văn bản. Khi đóng thông báo này, phần đó sẽ bị xóa."
+  "trackProjectUnsent": "Chờ các thay đổi của dự án này được lưu rồi thử lại."
 }

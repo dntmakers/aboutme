@@ -146,10 +146,23 @@ class ProposalsViewModel extends ViewModel {
       for (final proposal in before.proposals)
         for (final change in proposal.changes) change.id: change.sequence,
     };
+    final listed = {
+      for (final proposal in next.proposals)
+        for (final change in proposal.changes) change.id,
+    };
+    final replaced = <String>{};
     for (final proposal in next.proposals) {
+      final gone = [
+        for (final change in _changesOf(proposal.id))
+          if (!listed.contains(change.id)) change,
+      ];
       for (final change in proposal.changes) {
         final sequence = known.remove(change.id);
-        if (sequence == null) {
+        final earlier = gone.where((item) => _shareAPart(item, change));
+        if (sequence == null && earlier.isNotEmpty) {
+          replaced.addAll([for (final item in earlier) item.id]);
+          _updated.add(change.id);
+        } else if (sequence == null) {
           _arrivals.update(
             proposal.source.name,
             (count) => count + 1,
@@ -160,9 +173,22 @@ class ProposalsViewModel extends ViewModel {
         }
       }
     }
-    _withdrawals += known.length;
+    _withdrawals += known.keys.toSet().difference(replaced).length;
     _alerts.removeWhere((id, _) => known.containsKey(id));
   }
+
+  List<ProposalChange> _changesOf(String proposalId) => [
+    for (final proposal in proposals ?? const <ResumeProposal>[])
+      if (proposal.id == proposalId) ...proposal.changes,
+  ];
+
+  static bool _shareAPart(ProposalChange first, ProposalChange second) {
+    final parts = {for (final item in first.items) _partOf(item)};
+    return second.items.any((item) => parts.contains(_partOf(item)));
+  }
+
+  static String _partOf(ProposalItem item) =>
+      item.key.startsWith('photo:') ? 'photo' : item.key;
 
   Future<Outcome<void>> accept(
     ResumeProposal proposal,
@@ -220,7 +246,7 @@ class ProposalsViewModel extends ViewModel {
         _drop({for (final change in changes) change.id});
         await _reload();
       case Failed(:final failure):
-        await _failed(failure, target, changes);
+        await _failed(failure, proposal, changes, isGroup: isGroup);
     }
     changed();
     return outcome;
@@ -256,9 +282,11 @@ class ProposalsViewModel extends ViewModel {
 
   Future<void> _failed(
     Failure failure,
-    String target,
-    List<ProposalChange> changes,
-  ) async {
+    ResumeProposal proposal,
+    List<ProposalChange> changes, {
+    required bool isGroup,
+  }) async {
+    final target = isGroup ? proposal.id : changes.single.id;
     if (failure.kind == FailureKind.notFound) {
       _isGone = true;
       await _reload();
@@ -273,28 +301,65 @@ class ProposalsViewModel extends ViewModel {
         _alerts[target] = const DecisionAlert(DecisionProblem.busy);
         _pause(failure.retryAfter);
       case (FailureKind.changed, _):
-        _alerts[target] = const DecisionAlert(DecisionProblem.revision);
         await _reload();
+        _tellAfterReload(
+          DecisionProblem.revision,
+          proposal,
+          changes,
+          isGroup: isGroup,
+        );
       case (_, 'proposal_changed'):
         await _reload();
-        _alerts[target] = const DecisionAlert(DecisionProblem.changed);
+        _tellAfterReload(
+          DecisionProblem.changed,
+          proposal,
+          changes,
+          isGroup: isGroup,
+        );
       case (_, 'proposal_stale'):
         await _reload();
-        final ids = {for (final change in changes) change.id};
-        final stale = [
-          for (final proposal in proposals ?? const <ResumeProposal>[])
-            for (final change in proposal.changes)
-              if (change.isStale && ids.contains(change.id)) change,
-        ].length;
-        _alerts[target] = DecisionAlert(
+        _tellAfterReload(
           DecisionProblem.stale,
-          staleCount: stale,
+          proposal,
+          changes,
+          isGroup: isGroup,
         );
       case (_, 'document_invalid'):
         _alerts[target] = const DecisionAlert(DecisionProblem.invalid);
       default:
         _alerts[target] = const DecisionAlert(DecisionProblem.failed);
     }
+  }
+
+  void _tellAfterReload(
+    DecisionProblem problem,
+    ResumeProposal proposal,
+    List<ProposalChange> changes, {
+    required bool isGroup,
+  }) {
+    final listed = _changesOf(proposal.id);
+    final now = [
+      for (final change in listed)
+        if (changes.any(
+          (item) => item.id == change.id || _shareAPart(item, change),
+        ))
+          change,
+    ];
+    if (isGroup ? listed.isEmpty : now.isEmpty) {
+      _isGone = true;
+      return;
+    }
+    final stale = now.where((change) => change.isStale);
+    final isStillStale = problem == DecisionProblem.stale && stale.isNotEmpty;
+    final target = isGroup
+        ? proposal.id
+        : (isStillStale ? stale.first : now.first).id;
+    _alerts[target] = DecisionAlert(
+      problem == DecisionProblem.stale && !isStillStale
+          ? DecisionProblem.changed
+          : problem,
+      staleCount: stale.length,
+    );
   }
 
   void _pause(Duration? wait) {

@@ -143,6 +143,9 @@ class _AgentRow extends StatelessWidget {
     final model = context.read<AgentsViewModel>();
     final host = agent.host;
     final used = agent.lastUsedAt;
+    final action = agent.isConnected
+        ? messages.agentsRevoke
+        : messages.agentsWithdraw;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -166,28 +169,31 @@ class _AgentRow extends StatelessWidget {
           style: context.text.bodySmall,
         ),
         if (!agent.isConnected)
-          MutedText(
-            messages.proposalsDisconnected,
-            style: context.text.bodySmall,
-          ),
+          MutedText(messages.agentsDisconnected, style: context.text.bodySmall),
         const SizedBox(height: 8),
         AppButton(
-          label: messages.agentsRevoke,
-          semanticLabel: '${messages.agentsRevoke}: ${agent.name}',
+          label: action,
+          semanticLabel: '$action: ${agent.name}',
           kind: ButtonKind.destructive,
           needsConnection: true,
           isOffline: state.isOffline,
           onPressed: () => unawaited(
             showConfirm(
               context,
-              title: messages.agentsRevokeTitle,
+              title: agent.isConnected
+                  ? messages.agentsRevokeTitle
+                  : messages.agentsWithdrawTitle,
               paragraphs: [
-                if (state.offers.changeReview)
+                if (!agent.isConnected)
+                  messages.agentsWithdrawDescription
+                else if (state.offers.changeReview)
                   messages.agentsRevokeDescriptionReview
                 else
                   messages.agentsRevokeDescription,
               ],
-              action: messages.agentsRevokeConfirm,
+              action: agent.isConnected
+                  ? messages.agentsRevokeConfirm
+                  : messages.agentsWithdraw,
               kind: ButtonKind.destructive,
               onConfirm: () => model.revoke(messages, agent),
             ),

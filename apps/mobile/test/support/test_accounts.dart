@@ -12,7 +12,6 @@ import 'disk.dart';
 import 'fake_runtime.dart';
 import 'fake_server.dart';
 import 'memory.dart';
-import 'operations.dart';
 import 'samples.dart';
 
 const String otherResumeId = '20000000-0000-4000-8000-000000000009';
@@ -57,7 +56,6 @@ class TestAccounts {
     client: server,
     deviceLanguage: AppLanguage.vi,
     device: FakeDevice(),
-    operations: testOperations,
     runtime: clock,
   );
 

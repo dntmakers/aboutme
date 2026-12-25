@@ -1,9 +1,9 @@
 # Mobile app screens: review, projects and tracks
 
-Status: Accepted (2026-12-25), not implemented. The Proposed changes screen and
-the Projects and Tracks destinations of the [mobile app UI](mobile-app.md). The
-other screens, and the states every screen shares, are on the
-[screens page](mobile-app-screens.md). Names in backticks are
+Status: Accepted (2026-12-25) and built; not yet checked on a device. The
+Proposed changes screen and the Projects and Tracks destinations of the
+[mobile app UI](mobile-app.md). The other screens, and the states every screen
+shares, are on the [screens page](mobile-app-screens.md). Names in backticks are
 [copy keys](mobile-app-copy.md) or
 [components](mobile-app-components.md#components).
 
@@ -52,20 +52,25 @@ then `proposalsMoreCards` for the next 20.
 2. The meta line in muted `bodySmall`: the assistant's name, the absolute time
    the change was last proposed, and the relative time while it is under 7 days
    old.
-3. The source row, only when the change carries source data:
-   `proposalsSourceLabel` and the assistant's source text, three lines at most,
-   or the `proposalsNoSource` tag (a dashed `outline` pill with `help_outline`)
-   over `proposalsNoSourceHelp`. The text is the assistant's words, never a
-   link, and never shown as checked.
-4. Up to six parts, then `proposalsMoreParts`. Each part has a `labelMedium`
+3. Up to six parts, then `proposalsMoreParts`. Each part has a `labelMedium`
    heading and one form from the table below.
+4. `proposalsNewContent`, only when the change has
+   [claims](../proposal-sources.md#on-the-review-screen): the ones without a
+   source first, five shown, then `proposalsMoreClaims`. A claim is its line,
+   with `proposalsSourceLabel` and the source the assistant named, three lines
+   at most, or the `proposalsNoSource` tag (a dashed `outline` pill with
+   `help_outline`) and the numbers no known text holds. `proposalsNoSourceHelp`
+   shows once when a claim has none. The text is the assistant's words, never a
+   link, and never shown as checked.
 5. Alerts for this card.
 6. Accept (primary) and Reject (outline), sharing the row equally. Each is
    hinted with the card's title.
 
 A stale card has a dashed `outline` edge, the `link_off` icon before
 `proposalsStale`, its proposed values under the closed `proposalsStaleShow`
-disclosure with no current values and no marks, and one button, Dismiss.
+disclosure with no current values and no marks, and one button, Dismiss. A value
+the app cannot read, as in a change the server itself cannot read, shows
+`proposalsOnWebPart` in its place.
 
 | Parts of the change                      | Card title                              |
 | ---------------------------------------- | --------------------------------------- |
@@ -146,19 +151,19 @@ and Try again resends the same key.
   and Reject all as the destructive outline. It selects every change of the
   group.
 
-| Outcome                 | What shows                                                                                                                                                                                                             |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| In flight               | The button reads `proposalsAccepting`, `proposalsRejecting` or `proposalsDismissing`; every action button on the screen is disabled                                                                                    |
-| Accepted                | The cards leave. The app takes the returned resume as saved and current. The result banner reads `proposalsAcceptedPublic` or `proposalsAcceptedPrivate` with `proposalsOpenHistory`                                   |
-| Rejected, dismissed     | The cards leave; the banner reads `proposalsRejected` or `proposalsDismissed`. The resume does not change                                                                                                              |
-| `409 proposal_changed`  | Nothing is saved; the list reloads. The card shows `proposalsChanged` and the updated tag; after a group action the group shows `proposalsChangedAll`. A proposal that closed, expired or was decided answers this too |
-| `409 proposal_stale`    | Nothing is saved; the list reloads; the card turns stale with `proposalsStaleNow`, or the group shows `proposalsStaleAll`                                                                                              |
-| `412 revision_mismatch` | The resume reconciles as for any `412`; the card or group shows `proposalsRevisionChanged`; the next Accept uses the new revision and a new key                                                                        |
-| `422 document_invalid`  | Nothing is saved; the card shows `proposalsInvalid` and keeps Accept, or the group shows `proposalsInvalidAll`. No part is marked from the answer                                                                      |
-| `404 resume_not_found`  | The list reloads under an error banner, `proposalsGone`                                                                                                                                                                |
-| No answer               | The card or dialog shows `proposalsNetwork`; the button reads Try again                                                                                                                                                |
-| `429`, `503`            | `proposalsBusy`; the buttons stay disabled until any wait passes                                                                                                                                                       |
-| Anything else           | `proposalsFailed`                                                                                                                                                                                                      |
+| Outcome                 | What shows                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| In flight               | The button reads `proposalsAccepting`, `proposalsRejecting` or `proposalsDismissing`; every action button on the screen is disabled                                                                                                                                                                                                                                                                                                                                       |
+| Accepted                | The cards leave. The app takes the returned resume as saved and current. The result banner reads `proposalsAcceptedPublic` or `proposalsAcceptedPrivate` with `proposalsOpenHistory`                                                                                                                                                                                                                                                                                      |
+| Rejected, dismissed     | The cards leave; the banner reads `proposalsRejected` or `proposalsDismissed`. The resume does not change                                                                                                                                                                                                                                                                                                                                                                 |
+| `409 proposal_changed`  | Nothing is saved; the list reloads. The card shows `proposalsChanged` and the updated tag; after a group action the group shows `proposalsChangedAll`. A proposal that closed, expired or was decided answers this too A [joined change](../proposal-merge-contract.md#what-the-owner-decides) whose members changed also answers it. Its id is then another, so the card that now holds one of the same parts shows the alert; with none, the list shows `proposalsGone` |
+| `409 proposal_stale`    | Nothing is saved; the list reloads; the card, or the stale card that now holds one of its parts, shows `proposalsStaleNow`, or the group shows `proposalsStaleAll`                                                                                                                                                                                                                                                                                                        |
+| `412 revision_mismatch` | The resume reconciles as for any `412`; the card or group shows `proposalsRevisionChanged`; the next Accept uses the new revision and a new key                                                                                                                                                                                                                                                                                                                           |
+| `422 document_invalid`  | Nothing is saved; the card shows `proposalsInvalid` and keeps Accept, or the group shows `proposalsInvalidAll`. No part is marked from the answer                                                                                                                                                                                                                                                                                                                         |
+| `404 resume_not_found`  | The list reloads under an error banner, `proposalsGone`                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| No answer               | The card or dialog shows `proposalsNetwork`; the button reads Try again                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `429`, `503`            | `proposalsBusy`; the buttons stay disabled until any wait passes                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Anything else           | `proposalsFailed`                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 
 | State       | What shows                                                                                                                                                                |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

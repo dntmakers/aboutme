@@ -70,4 +70,14 @@ void main() {
     expect(find.byType(UpdateScreen), findsOneWidget);
     await app.stop();
   });
+
+  testWidgets('a server without app sign-in says so before anyone tries', (
+    tester,
+  ) async {
+    final app = TestApp.create(tester)..seed();
+    app.server.account.capabilities['nativeApp'] = null;
+    await app.start();
+    await app.see(app.words.startUnavailable);
+    await app.stop();
+  });
 }

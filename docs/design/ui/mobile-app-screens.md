@@ -1,9 +1,10 @@
 # Mobile app screens
 
-Status: Accepted (2026-12-25), not implemented. The screens of the
-[mobile app UI](mobile-app.md) and their states; Proposed changes, Projects and
-Tracks are on the [library page](mobile-app-screens-library.md). Names in
-backticks are [copy keys](mobile-app-copy.md) or
+Status: Accepted (2026-12-25) and built; not yet checked on a device. The
+screens of the [mobile app UI](mobile-app.md) and their states; Proposed
+changes, Projects and Tracks are on the
+[library page](mobile-app-screens-library.md). Names in backticks are
+[copy keys](mobile-app-copy.md) or
 [components](mobile-app-components.md#components). Routes are in the
 [route table](../mobile-app.md#screens).
 
@@ -53,15 +54,15 @@ a full-width primary button, Create account as an outline button, then
 top trailing corner. Terms and Privacy are links at the bottom. The screen
 carries no seal.
 
-| State                  | What shows                                                                                                           |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Browser open           | Both buttons disabled; `startWaiting` with a progress ring                                                           |
-| Cancelled or denied    | `startCancelled` as a polite line under the buttons                                                                  |
-| Failed                 | Error `StatusBanner`, `startFailed`                                                                                  |
-| No connection          | `startOffline`                                                                                                       |
-| Server without the app | `startUnavailable`; both buttons disabled                                                                            |
-| After Create account   | The browser opens the web registration page; `startCreateNote` shows under the buttons                               |
-| After sign-out         | Info `StatusBanner`, `signOutBrowserNote`, with the link `signOutManageOnWeb`; offline it reads `signOutOfflineNote` |
+| State                  | What shows                                                                                                                                                                                                     |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Browser open           | Both buttons disabled; `startWaiting` with a progress ring                                                                                                                                                     |
+| Cancelled or denied    | `startCancelled` as a polite line under the buttons                                                                                                                                                            |
+| Failed                 | Error `StatusBanner`, `startFailed`                                                                                                                                                                            |
+| No connection          | `startOffline`                                                                                                                                                                                                 |
+| Server without the app | `startUnavailable`; both buttons disabled                                                                                                                                                                      |
+| After Create account   | The browser opens the web registration page; `startCreateNote` shows under the buttons                                                                                                                         |
+| After sign-out         | Info `StatusBanner`, `signOutBrowserNote`, with the link `signOutManageOnWeb`; offline it reads `signOutOfflineNote`. When the device could not delete the stored sign-in, `signOutKeptOnDevice` shows as well |
 
 **Update required.** The logo mark, `updateTitle`, `updateBody` and one primary
 button, `updateOpenAppStore` or `updateOpenPlay`. With unsent work in the
@@ -73,8 +74,9 @@ as plain text and answers with `commonCopied`.
 mark, `sessionTitle`, `sessionBody`, `sessionKept` when the journal holds work,
 Sign in as the primary button and Sign out as an outline button. Sign out opens
 the sign-out dialog. Signing in to another account opens a dialog,
-`sessionOtherTitle` and `sessionOtherBody`, with `sessionOtherBack` as the
-primary button and `sessionOtherDiscard` as the destructive outline.
+`sessionOtherTitle`, `sessionOtherBody` and `sessionOtherProjects`, with
+`sessionOtherBack` as the primary button and `sessionOtherDiscard` as the
+destructive outline.
 
 **Recent sign-in.** A bottom sheet over the action that the server answered with
 `reauth_required`: `reauthTitle`, `reauthBody`, `reauthContinue` and Cancel.
@@ -144,8 +146,8 @@ mark and `stateDraftNote` (a tap on a public strip opens Share); then banners,
 at most one of each: conflict, held write (`editorUnknownWriteTitle`,
 `resumeHeldBody`, Retry now), stale write (`editorStaleWriteTitle`,
 `editorStaleWriteDescription`, Try again), `resumeJournalFull`,
-`resumeJournalUnreadable`, and the proposals banner (`proposalsCountName` with
-Review).
+`resumeJournalUnreadable` with `unreadableKept` when text is left to copy, and
+the proposals banner (`proposalsCountName` with Review).
 
 **Edit view.** The outline: rows at least 56 dp high with a 24 dp muted icon, a
 title, a muted second line and a chevron. Personal details comes first, with the
@@ -332,15 +334,15 @@ Projects and Tracks are on the [library page](mobile-app-screens-library.md).
 
 **Settings.** A grouped list; rows are at least 56 dp high.
 
-| Group         | Rows                                                                                                                                              |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Account       | The account's name and email, read only                                                                                                           |
-| Display       | Language: Tiếng Việt or English, with `settingsLanguageNote`. Theme: Match device, Light or Dark                                                  |
-| Security      | Signed-in devices; `WebLinkRow` `settingsSecurityOnWeb`                                                                                           |
-| AI assistants | Connected agents, when the server offers it; `WebLinkRow` for the guide                                                                           |
-| Privacy       | `WebLinkRow` Download your data; Delete account                                                                                                   |
-| No title      | `settingsAbout`                                                                                                                                   |
-| No title      | Sign out, an outline button. Its dialog reads `signOutTitle` and `signOutBody`, adds `signOutUnsent` when the journal holds work, and offers Stay |
+| Group         | Rows                                                                                                                                                                        |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Account       | The account's name and email, read only                                                                                                                                     |
+| Display       | Language: Tiếng Việt or English, with `settingsLanguageNote`. Theme: Match device, Light or Dark                                                                            |
+| Security      | Signed-in devices; `WebLinkRow` `settingsSecurityOnWeb`                                                                                                                     |
+| AI assistants | Connected agents, when the server offers it; `WebLinkRow` for the guide                                                                                                     |
+| Privacy       | `WebLinkRow` Download your data; Delete account                                                                                                                             |
+| No title      | `settingsAbout`                                                                                                                                                             |
+| No title      | Sign out, an outline button. Its dialog reads `signOutTitle` and `signOutBody`, adds `signOutUnsent` and `signOutUnsentProjects` when a journal holds work, and offers Stay |
 
 A language change redraws the copy in place and sends nothing.
 
@@ -354,8 +356,11 @@ both then show Start.
 **Connected agents.** One row per assistant with its name, host, permissions,
 created and last used dates, and Revoke, which asks with `agentsRevokeTitle` and
 `agentsRevokeDescription`, or `agentsRevokeDescriptionReview` while the server
-offers review, since revoking withdraws that assistant's waiting changes. The
-guide link follows the list.
+offers review, since revoking withdraws that assistant's waiting changes. An
+assistant that disconnected itself and left changes behind stays listed under
+`agentsDisconnected`; its button is `agentsWithdraw`, which asks with
+`agentsWithdrawTitle` and `agentsWithdrawDescription`. The guide link follows
+the list.
 
 **Delete account.** `privacyDeleteDescription`, `privacyDeletionDisclosure`,
 `deleteAccountUnsent` when the journal holds work, the field

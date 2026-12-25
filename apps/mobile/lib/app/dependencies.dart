@@ -8,7 +8,6 @@ import 'package:path_provider/path_provider.dart';
 
 import '../api/client_info.dart';
 import '../api/connection.dart';
-import '../api/operation.dart';
 import '../api/transport.dart';
 import '../document/resume.dart';
 import '../editing/runtime.dart';
@@ -79,12 +78,11 @@ class AppDependencies {
     required http.Client client,
     required AppLanguage deviceLanguage,
     this.device = const PlatformDeviceServices(),
-    OperationTable? operations,
     EditorRuntime runtime = const SystemRuntime(),
   }) : transport = ApiTransport(
          endpoint: ServerEndpoint(config.origin),
          info: info,
-         operations: operations ?? shippingOperations,
+         operations: shippingOperations,
          schemaVersion: resumeSchemaVersion,
          client: client,
        ),

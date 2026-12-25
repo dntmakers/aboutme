@@ -5,8 +5,10 @@ import 'dart:typed_data';
 import 'package:aboutme/api/operation.dart';
 import 'package:aboutme/api/transport.dart';
 import 'package:aboutme/document/json.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
+import 'contract.dart';
 import 'fake_account.dart';
 import 'fake_library.dart';
 import 'fake_resumes.dart';
@@ -70,6 +72,7 @@ class FakeServer extends http.BaseClient {
     resumes = FakeResumes(this);
     library = FakeLibrary(this);
     _handlers = {...account.handlers, ...resumes.handlers, ...library.handlers};
+    addTearDown(() => expect(contractProblems, isEmpty));
   }
 
   late final FakeAccount account;
@@ -78,6 +81,7 @@ class FakeServer extends http.BaseClient {
   late final Map<String, Handler> _handlers;
 
   final List<Call> calls = [];
+  final Set<String> contractProblems = {};
   final Map<String, int> applied = {};
   final Map<String, Reply> _answered = {};
   final Map<String, List<Object>> _planned = {};
@@ -154,6 +158,13 @@ class FakeServer extends http.BaseClient {
       bytes: bytes,
     );
     calls.add(call);
+    final problem = requestProblem(
+      shape.id,
+      query: call.query,
+      headers: call.headers,
+      bytes: bytes,
+    );
+    if (problem != null) contractProblems.add(problem);
     final planned = _planned[shape.id];
     final next = planned == null || planned.isEmpty
         ? null
@@ -179,9 +190,9 @@ class FakeServer extends http.BaseClient {
       }
     }
     if (next == Fault.serverError) {
-      return _respond(Reply.error(500, 'internal_error'));
+      return _respond(shape, Reply.error(500, 'internal_error'));
     }
-    if (next is Reply) return _respond(next);
+    if (next is Reply) return _respond(shape, next);
     final isAdmitted =
         !shape.needsSession || account.admits(call.headers['authorization']);
     if (isAdmitted && shape.id == 'getOwnerEvents') return _openStream();
@@ -194,7 +205,7 @@ class FakeServer extends http.BaseClient {
     if (next == Fault.lostResponse) {
       throw http.ClientException('connection closed', request.url);
     }
-    return _respond(reply);
+    return _respond(shape, reply);
   }
 
   Reply _answer(OperationShape shape, Call call) {
@@ -249,8 +260,10 @@ class FakeServer extends http.BaseClient {
     );
   }
 
-  http.StreamedResponse _respond(Reply reply) {
+  http.StreamedResponse _respond(OperationShape shape, Reply reply) {
     final json = reply.json;
+    final problem = responseProblem(shape.id, reply.status, json);
+    if (problem != null) contractProblems.add(problem);
     final bytes =
         reply.bytes ??
         (json == null ? const <int>[] : utf8.encode(jsonEncode(json)));

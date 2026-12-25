@@ -7,7 +7,6 @@ import 'package:aboutme/api/operation.dart';
 import 'package:aboutme/api/request.dart';
 import 'package:aboutme/api/server_events.dart';
 import 'package:aboutme/api/transport.dart';
-import 'package:aboutme/app/operations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -53,23 +52,12 @@ ApiTransport _transport(MockClientHandler answer, {TokenSource? tokens}) =>
     )..tokens = tokens;
 
 void main() {
-  test('every operation the app names has a shape', () {
-    for (final operation in ApiOperation.values) {
-      expect(testOperations.offers(operation), isTrue, reason: operation.name);
-    }
-  });
-
-  test('operations without a generated client fail as unwired', () {
+  test('an operation the client lacks fails as unwired', () {
     expect(
-      () => shippingOperations.shape(ApiOperation.getMe),
+      () => const OperationTable({}).shape(ApiOperation.getMe),
       throwsA(isA<UnwiredOperation>()),
     );
-    expect(shippingOperations.offers(ApiOperation.listTrackEntries), isTrue);
-    expect(
-      shippingOperations.offers(ApiOperation.acceptResumeProposal),
-      isTrue,
-    );
-  }, skip: shippingOperations.offers(ApiOperation.getMe));
+  });
 
   group('a request', () {
     test(

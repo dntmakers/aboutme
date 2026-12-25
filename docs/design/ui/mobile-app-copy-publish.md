@@ -1,7 +1,7 @@
 # Mobile app copy: publish and review
 
-Status: Accepted (2026-12-25), not implemented. Part of the
-[mobile app copy](mobile-app-copy.md): Publish, history, views and proposed
+Status: Accepted (2026-12-25) and built; not yet checked on a device. Part of
+the [mobile app copy](mobile-app-copy.md): Publish, history, views and proposed
 changes on a resume. The [rules](mobile-app-copy.md#rules) apply to every row.
 
 ## Publish
@@ -298,6 +298,12 @@ for review and “chấp nhận” or “từ chối” for a decision, as that 
 | `proposalsSourceLabel`                | Nguồn trợ lý nêu                                                                         | Source the assistant gave                                                                      |
 | `proposalsNoSource`                   | Không nêu nguồn                                                                          | No source given                                                                                |
 | `proposalsNoSourceHelp`               | Trợ lý không cho biết thông tin này lấy từ đâu. Hãy tự kiểm tra trước khi chấp nhận.     | The assistant didn't say where this comes from. Check it yourself before you accept.           |
+| `proposalsNewContent`                 | Nội dung mới                                                                             | New content                                                                                    |
+| `proposalsMoreClaims(n)`              | Xem thêm {n} mục                                                                         | Show {n} more                                                                                  |
+| `proposalsSourceOwner`                | Bạn nói trong cuộc trò chuyện                                                            | You said it in the chat                                                                        |
+| `proposalsSourceDocument(note)`       | Tài liệu bạn đưa, “{note}”                                                               | A document you gave, “{note}”                                                                  |
+| `proposalsSourceResume(note)`         | CV khác của bạn, “{note}”                                                                | Another resume of yours, “{note}”                                                              |
+| `proposalsSourceProject(note)`        | Dự án “{note}” trong thư viện                                                            | Library project “{note}”                                                                       |
 | `proposalsStale`                      | Không còn áp dụng được: CV hoặc dự án liên quan đã thay đổi sau khi trợ lý đề xuất.      | No longer applies: the resume or a linked project changed after the assistant proposed this.   |
 | `proposalsStaleShow`                  | Xem nội dung đã đề xuất                                                                  | Show what was proposed                                                                         |
 

@@ -17,55 +17,6 @@ import 'project_repository.dart';
 import 'proposals.dart';
 import 'resume_repository.dart';
 
-const OperationTable proposalOperations = OperationTable({
-  'listResumeProposals': OperationShape(
-    id: 'listResumeProposals',
-    method: 'GET',
-    path: '/resumes/{id}/proposals',
-    needsSession: true,
-    successStatuses: [200],
-  ),
-  'acceptResumeProposal': OperationShape(
-    id: 'acceptResumeProposal',
-    method: 'POST',
-    path: '/resumes/{id}/proposals/{proposalId}/accept',
-    needsSession: true,
-    successStatuses: [200],
-    requestMediaType: 'application/json',
-  ),
-  'rejectResumeProposal': OperationShape(
-    id: 'rejectResumeProposal',
-    method: 'POST',
-    path: '/resumes/{id}/proposals/{proposalId}/reject',
-    needsSession: true,
-    successStatuses: [204],
-    requestMediaType: 'application/json',
-  ),
-  'listProjectProposals': OperationShape(
-    id: 'listProjectProposals',
-    method: 'GET',
-    path: '/projects/{id}/proposals',
-    needsSession: true,
-    successStatuses: [200],
-  ),
-  'acceptProjectProposal': OperationShape(
-    id: 'acceptProjectProposal',
-    method: 'POST',
-    path: '/projects/{id}/proposals/{proposalId}/accept',
-    needsSession: true,
-    successStatuses: [200],
-    requestMediaType: 'application/json',
-  ),
-  'rejectProjectProposal': OperationShape(
-    id: 'rejectProjectProposal',
-    method: 'POST',
-    path: '/projects/{id}/proposals/{proposalId}/reject',
-    needsSession: true,
-    successStatuses: [204],
-    requestMediaType: 'application/json',
-  ),
-});
-
 class ProposalRepository {
   ProposalRepository(
     ApiTransport transport,

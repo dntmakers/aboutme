@@ -73,7 +73,7 @@ class ConnectedAgent {
     scopes: readStrings(value, 'scopes'),
     createdAt: readTime(value, 'createdAt'),
     lastUsedAt: readOptionalTime(value, 'lastUsedAt'),
-    isConnected: value['connected'] != false,
+    isConnected: readBool(value, 'connected'),
   );
 
   final String id;

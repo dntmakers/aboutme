@@ -96,7 +96,9 @@ class TracksViewModel extends ViewModel {
   void find(String value) {
     _typing?.cancel();
     _search = value;
-    final search = value.trim();
+    final search = String.fromCharCodes(
+      value.trim().runes.take(maxTrackSearchLength),
+    ).trim();
     if (search == filter.search) return;
     unawaited(
       _read(
