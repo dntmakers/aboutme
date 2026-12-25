@@ -17,6 +17,10 @@ feed a private file or an approved runtime pipe, never a literal value in a
 command. See the [host guide](../../deploy/vn/README.md#build-order) for media
 and backup key imports.
 
+`import` refuses `totp-key-a`, `totp-key-b`, and `view-pass-key` once a release
+is installed, and `generate` never syncs them then. Only
+[key rotations](production.md#key-rotations) change them.
+
 The owner edits `/etc/aboutme/flags.env` on the host. `host/install.sh` copies
 the example once and preserves that file. Redeploy the live tag after a flag or
 secret change so the rendered units and running containers use it.

@@ -39,8 +39,9 @@ derive the same ID.
 
 ## Rotation
 
-Vietnam key rotation remains an
-[open host procedure](../runbooks/totp-keys.md#key-rotation).
+[Host key operations](vietnam-host-operations-keys.md#totp-rotation-and-recovery)
+owns the production rotation steps and their recovery. The
+[runbook](../runbooks/totp-keys.md#key-rotation) has the commands.
 
 New credentials, enrollments, and replacements use the active key. Verification
 under the previous key re-encrypts the credential under the active key in the

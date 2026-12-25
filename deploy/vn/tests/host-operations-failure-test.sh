@@ -186,7 +186,7 @@ esac
 STUB
   chmod +x "$lib/fence.sh"
   export PLAN_FENCE=$work/plan-fence
-  systemctl() { printf 'ActiveState=inactive\nJob=0\n'; }
+  systemctl() { [[ " $* " == *' --all '* ]] || return 1; printf 'ActiveState=inactive\nJob=\n'; }
   for path in "$operations_dir"/*; do
     [[ -d $path ]] || continue
     id=${path##*/}
@@ -510,17 +510,40 @@ echo 'host operation pre-intent resume passed'
 (
   # shellcheck disable=SC1090
   source <(sed -n '/^request_unit_stopped()/,/^}/p' "$here/host/operation-run.sh")
-  systemctl() { printf '%s\n' "$unit_metadata"; return "${unit_rc:-0}"; }
-  for unit_metadata in $'ActiveState=inactive\nJob=1' $'ActiveState=active\nJob=0' 'ActiveState=inactive'; do
+  systemctl() { [[ " $* " == *' --all '* ]] || return 1; printf '%s\n' "$unit_metadata"; return "${unit_rc:-0}"; }
+  for unit_metadata in $'ActiveState=inactive\nJob=1' $'ActiveState=active\nJob=' 'ActiveState=inactive'; do
     if request_unit_stopped; then fail 'queued or malformed unit proved quiescence'; fi
   done
-  for unit_metadata in $'ActiveState=inactive\nJob=0' $'ActiveState=failed\nJob=0'; do
+  for unit_metadata in $'ActiveState=inactive\nJob=' $'ActiveState=failed\nJob='; do
     request_unit_stopped || fail 'quiescent unit refused'
   done
   unit_rc=1
   if request_unit_stopped; then fail 'failed unit read proved quiescence'; fi
 )
 echo 'host operation queued unit checks passed'
+
+(
+  operation_output() { :; }
+  lib=$work/settle-lib
+  mkdir -p "$lib"
+  printf '#!/usr/bin/env bash\ncat "$SETTLE_FENCE"\n' >"$lib/fence.sh"
+  chmod +x "$lib/fence.sh"
+  export SETTLE_FENCE=$work/settle-fence
+  request_finish() { printf 'settled\n' >>"$work/settled"; }
+  for owner in none "$id" "$(request_id 12)"; do
+    for held in true false; do
+      rm -f "$work/settled"
+      printf '{"operation_id":%s}\n' "$([[ $owner == none ]] && echo null || printf '"%s"' "$owner")" >"$SETTLE_FENCE"
+      state=$(new_state "$id" | jq --argjson held "$held" '.phase="closed" | .outcome="aborted" | .confirmation=null | .expiresAt=null | .fenceHeld=$held')
+      operation_save
+      (request_existing resume) || fail 'closed resume refused'
+      expected=false
+      [[ $held == false && $owner != "$id" ]] || expected=true
+      [[ $([[ -e $work/settled ]] && echo true || echo false) == "$expected" ]] || fail "interrupted release settled wrongly: $owner $held"
+    done
+  done
+)
+echo 'host operation interrupted release passed'
 
 live_dir=$work/live
 mkdir -p "$live_dir"

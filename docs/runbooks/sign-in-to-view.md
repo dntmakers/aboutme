@@ -33,16 +33,9 @@ switch off and confirm the resume serves publicly again at once.
 
 ## Key rotation
 
-Status: **open host procedure**. The AWS SSM rotation procedure no longer
-applies to production. The host secrets script accepts replacement values, but
-there is no reviewed sign-in-to-view key-rotation procedure covering secret
-replacement, running containers, failure recovery, and verification. Do not
-improvise a rotation from the generic import command.
-
-The key must encode 32 random bytes as canonical 43-character unpadded
-base64url. Keep plaintext out of shell history, command arguments, logs, and
-reports. A reviewed procedure must redeploy the live tag to load the new key and
-confirm that existing passes are rejected.
+Follow [host key rotations](production.md#key-rotations). Generic secret import
+refuses this key once a release is installed. The operation creates the key on
+the host, so no person handles its value.
 
 Rotation ends every pass at once: every viewer of every `sign_in` resume must
 sign in again, whatever epoch their pass carried. This is routine maintenance,

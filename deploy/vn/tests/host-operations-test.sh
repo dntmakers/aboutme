@@ -7,13 +7,27 @@ source "$here/host/operation-state.sh"
 fail() { echo "host-operations-test: $1" >&2; exit 1; }
 valid_id=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
 valid_uuid=018f5b6a-9a3e-7c21-8b1e-000000000030
+key_a=tk1_t0FlWyjQnyTqF7sRwJ3dpg
+key_b=tk1_IGfWZJe_8w6pkQMZQQ96Bg
 operation_id_valid "$valid_id" || fail id
+for tag in v0.10.6 v0.11.0 v1.0.0; do operation_rotation_supported "$tag" || fail "rotation release refused: $tag"; done
+for tag in v0.10.5 v0.9.999 v0.7.9 '' v0.10.6-rc1; do
+  if operation_rotation_supported "$tag"; then fail "rotation release accepted: $tag"; fi
+done
 for id in '' ../escape "${valid_id}A" AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB; do
   if operation_id_valid "$id"; then fail 'noncanonical id accepted'; fi
 done
 for envelope in \
   '{"verb":"show","kind":"account-delete","slug":"valid-slug"}' \
   "{\"verb\":\"apply\",\"requestId\":\"$valid_id\",\"confirmation\":\"delete-account:$valid_id:$valid_uuid:valid-slug\"}" \
+  "{\"verb\":\"apply\",\"requestId\":\"$valid_id\",\"confirmation\":\"rotate-totp:$valid_id:v0.10.6:a:b\"}" \
+  "{\"verb\":\"apply\",\"requestId\":\"$valid_id\",\"confirmation\":\"end-all-view-passes:$valid_id:v0.10.6\"}" \
+  "{\"verb\":\"rebind\",\"requestId\":\"$valid_id\",\"confirmation\":\"resume-totp:$valid_id:v0.10.6:$key_a:$key_b\"}" \
+  "{\"verb\":\"recovery-copy\",\"requestId\":\"$valid_id\",\"sha256\":\"$(printf '%064d' 0)\"}" \
+  "{\"verb\":\"proof\",\"requestId\":\"$valid_id\",\"phase\":\"maintenance\",\"nonce\":\"$valid_id\",\"result\":\"pass\"}" \
+  '{"verb":"plan","kind":"totp-rotate"}' \
+  '{"verb":"plan","kind":"view-pass-rotate"}' \
+  "{\"verb\":\"retire\",\"requestId\":\"$valid_id\"}" \
   "{\"verb\":\"status\",\"requestId\":\"$valid_id\"}"; do
   operation_envelope "$envelope" >/dev/null || fail 'valid envelope refused'
 done
@@ -21,7 +35,14 @@ for envelope in \
   '{"verb":"show","kind":"account-delete","slug":"../bad"}' \
   '{"verb":"show","kind":"account-delete","slug":"valid-slug","extra":true}' \
   '{"verb":"show","verb":"status","kind":"account-delete","slug":"valid-slug"}' \
-  '{"verb":"plan","kind":"totp-rotate"}' \
+  '{"verb":"plan","kind":"account-delete"}' \
+  '{"verb":"plan","kind":"totp-rotate","slot":"b"}' \
+  "{\"verb\":\"apply\",\"requestId\":\"$valid_id\",\"confirmation\":\"rotate-totp:$valid_id:v0.10.6:a:a\"}" \
+  "{\"verb\":\"apply\",\"requestId\":\"$valid_id\",\"confirmation\":\"end-all-view-passes:$valid_id:latest\"}" \
+  "{\"verb\":\"apply\",\"requestId\":\"$valid_id\",\"confirmation\":\"resume-totp:$valid_id:v0.10.6:$key_a:$key_b\"}" \
+  "{\"verb\":\"rebind\",\"requestId\":\"$valid_id\",\"confirmation\":\"resume-totp:$valid_id:v0.10.6:$key_a:$key_a\"}" \
+  "{\"verb\":\"recovery-copy\",\"requestId\":\"$valid_id\",\"sha256\":\"abc\"}" \
+  "{\"verb\":\"proof\",\"requestId\":\"$valid_id\",\"phase\":\"closed\",\"nonce\":\"$valid_id\",\"result\":\"pass\"}" \
   "{\"verb\":\"run\",\"requestId\":\"$valid_id\"}" \
   "{\"verb\":\"apply\",\"requestId\":\"$valid_id\",\"confirmation\":\"delete-account:$valid_id:$valid_uuid:other-slug\"}"; do
   if operation_envelope "$envelope" >/dev/null 2>&1; then
@@ -46,7 +67,7 @@ grep -qF 'KillMode=control-group' "$here/host/etc/systemd/system/aboutme-operati
 grep -qF 'Restart=no' "$here/host/etc/systemd/system/aboutme-operation@.service" || fail 'unit automatic replay'
 echo 'host operation grammar and isolation passed'
 
-for verb in show apply status resume verify abort proof; do
+for verb in show plan apply status resume verify abort retire rebind proof recovery-copy; do
   if operation_envelope "{\"verb\":\"$verb\",\"requestId\":\"$valid_id\",\"extra\":true}" >/dev/null 2>&1; then fail 'extra fields accepted'; fi
 done
 if operation_envelope "$(printf '%05000d' 0)" >/dev/null 2>&1; then fail 'oversized envelope accepted'; fi
@@ -62,15 +83,16 @@ done
 for text in '--secret db-app-password,type=env,target=PGPASSWORD' '--volume /run/postgresql:/run/postgresql' '--restart no'; do
   grep -qF -- "$text" "$here/host/operation-account.sh" || fail 'container authority changed'
 done
-for text in operation-run.sh operation-state.sh operation-account.sh aboutme-operation@.service aboutme-operation-retention.service aboutme-operation-retention.timer; do
+for text in operation-run.sh operation-state.sh operation-account.sh operation-keys.sh operation-rotation.sh operation-archive.sh \
+  operation-reload.sh operation-repair.sh secrets-host.sh aboutme-operation@.service aboutme-operation-retention.service aboutme-operation-retention.timer; do
   grep -qF "$text" "$here/scripts/operations.sh" || fail 'bundle hash omission'
 done
 mapfile -t required_files < <(sed -n '/^for required in /,/; do$/p' "$here/host/install.sh" | tr ' ;\\' '\n\n\n' | grep -E '^scripts/')
-((${#required_files[@]} >= 4)) && printf '%s\n' "${required_files[@]}" | grep -qxF scripts/image-prune.sh ||
+((${#required_files[@]} >= 4)) && grep -qxF scripts/image-prune.sh <<<"$(printf '%s\n' "${required_files[@]}")" ||
   fail 'install.sh required list parsed wrongly'
 for required in "${required_files[@]}"; do
   [[ $required != scripts/crowdsec-privacy-notice.sh ]] || continue
-  sed -n '/^files=(/,/^)/p' "$here/scripts/operations.sh" | grep -qwF "$required" || fail "operations.sh omits $required from its hash list"
+  grep -qwF "$required" <<<"$(sed -n '/^files=(/,/^)/p' "$here/scripts/operations.sh")" || fail "operations.sh omits $required from its hash list"
 done
 grep -qF 'mountpoint -q /srv/data' "$here/scripts/fence.sh" || fail 'missing mount accepted'
 grep -qF 'key-change.json' "$here/scripts/fence.sh" || fail 'marker not checked'
@@ -257,7 +279,80 @@ rc=0
 bash "$wrapper" status "$valid_id" >"$work/output" 2>"$work/error" || rc=$?
 [[ $rc == 1 && ! -s $work/output && $(<"$work/error") == protocol_failed ]] || fail 'open reply accepted'
 cp "$work/known-reply" "$work/reply"
+for args in 'plan totp-rotate' 'plan view-pass-rotate' "retire $valid_id"; do
+  release_fixture v0.10.5 10005
+  rm -f "$work/envelope"
+  read -r -a words <<<"$args"
+  rc=0
+  bash "$wrapper" "${words[@]}" >"$work/output" 2>"$work/error" || rc=$?
+  [[ $rc == 1 && $(<"$work/error") == refused && ! -e $work/envelope ]] || fail "rotation dispatched to an unsupported release: $args"
+  release_fixture v0.10.6 10006
+  bash "$wrapper" "${words[@]}" >/dev/null 2>&1 || fail "rotation refused on a supported release: $args"
+  [[ $(jq -r .verb "$work/envelope") == "${words[0]}" ]] || fail "rotation envelope: $args"
+done
+for args in 'plan account-delete' 'plan' "rebind $valid_id" "retire $valid_id extra" "apply $valid_id --confirm rotate-totp:$valid_id:v0.10.6:b:b"; do
+  read -r -a words <<<"$args"
+  rc=0
+  bash "$wrapper" "${words[@]}" >"$work/output" 2>"$work/error" || rc=$?
+  [[ $rc == 2 && $(<"$work/error") == invalid_request ]] || fail "malformed rotation arguments accepted: $args"
+done
+release_fixture v0.8.29 8029
 echo 'host operation release gate and post-SSH checks passed'
+
+(
+  release_fixture v0.10.6 10006
+  printf 'synthetic ciphertext' >"$work/ciphertext"
+  digest=$(sha256sum "$work/ciphertext" | cut -d' ' -f1)
+  rotation_reply() {
+    jq -cn --arg id "$valid_id" --arg sha "$digest" --arg key "$key_a" --arg staged "$key_b" --argjson received "$1" --slurpfile release "$work/release" '
+      {schemaVersion:1,requestId:$id,kind:"totp-rotate",phase:"prepared",outcome:"pending",release:$release[0],expiresAt:null,confirmation:null,
+       action:{activeSlot:"a",previousSlot:null,nextSlot:"b",activeKeyId:$key,previousKeyId:null,stagedKeyId:$staged,credentialsOffActive:0,enrollmentsOffActive:0},
+       challenge:null,recoveryCopy:{stagedKeyId:$staged,sha256:$sha,received:$received}}'
+  }
+  rotation_reply false >"$work/reply-false"
+  rotation_reply true >"$work/reply-true"
+  mv "$work/bin/ssh" "$work/bin/ssh-base"
+  cat >"$work/bin/ssh" <<'STUB'
+#!/usr/bin/env bash
+set -euo pipefail
+case ${!#} in
+  *'secrets-host.sh operation-copy '*) printf 'copy\n' >>"$CLIENT_FIXTURE/verbs"; cat "$CLIENT_FIXTURE/ciphertext" ;;
+  *'operation-run.sh request')
+    verb=$(jq -r .verb)
+    printf '%s\n' "$verb" >>"$CLIENT_FIXTURE/verbs"
+    [[ $verb != recovery-copy ]] || touch "$CLIENT_FIXTURE/received"
+    if [[ -e $CLIENT_FIXTURE/received ]]; then cat "$CLIENT_FIXTURE/reply-true"; else cat "$CLIENT_FIXTURE/reply-false"; fi
+    ;;
+  *) exec "$CLIENT_FIXTURE/bin/ssh-base" "$@" ;;
+esac
+STUB
+  chmod +x "$work/bin/ssh"
+  mkdir -m 0700 "$work/infra"
+  ln -s "$work/infra" "$work/infra-link"
+  for directory in '' relative "$work/absent" "$work/infra-link" "$work/client/deploy"; do
+    rm -f "$work/verbs"
+    if ABOUTME_INFRA_DIR=$directory bash "$wrapper" resume "$valid_id" >"$work/output" 2>"$work/error"; then fail "unsafe copy directory accepted: $directory"; fi
+    [[ $(<"$work/error") == refused && $(<"$work/verbs") == resume ]] || fail "unsafe copy directory reached export: $directory"
+  done
+  rm -f "$work/verbs"
+  ABOUTME_INFRA_DIR=$work/infra bash "$wrapper" status "$valid_id" >/dev/null 2>&1 || fail 'rotation status refused'
+  [[ $(<"$work/verbs") == status && -z $(ls -A "$work/infra") ]] || fail 'status exported a recovery copy'
+  rm -f "$work/verbs"
+  ABOUTME_INFRA_DIR=$work/infra bash "$wrapper" resume "$valid_id" >"$work/output" 2>"$work/error" || fail "recovery copy refused: $(<"$work/error")"
+  [[ $(tr '\n' ' ' <"$work/verbs") == 'resume copy recovery-copy resume ' ]] || fail 'recovery copy order'
+  copy=$work/infra/host-operations-$valid_id-$digest.age
+  cmp -s "$copy" "$work/ciphertext" && [[ $(stat -c %a "$copy") == 600 && $(ls -A "$work/infra" | wc -l) == 1 ]] || fail 'recovery copy file'
+  rm -f "$work/received" "$work/verbs"
+  ABOUTME_INFRA_DIR=$work/infra bash "$wrapper" retire "$valid_id" >/dev/null 2>&1 || fail 'saved recovery copy not reused'
+  [[ $(tr '\n' ' ' <"$work/verbs") == 'retire recovery-copy retire ' ]] || fail 'saved recovery copy exported again'
+  rm -f "$work/received" "$work/verbs" "$copy"
+  printf 'other bytes' >"$work/ciphertext"
+  if ABOUTME_INFRA_DIR=$work/infra bash "$wrapper" resume "$valid_id" >/dev/null 2>"$work/error"; then fail 'wrong ciphertext accepted'; fi
+  [[ $(<"$work/error") == protocol_failed && -z $(ls -A "$work/infra") && $(tail -n1 "$work/verbs") == copy ]] || fail 'wrong ciphertext acknowledged or kept'
+  mv "$work/bin/ssh-base" "$work/bin/ssh"
+  release_fixture v0.8.29 8029
+)
+echo 'host operation recovery copy passed'
 
 zero=$(printf '%064d' 0)
 for TAG_OWNER in dannyota dntmakers; do

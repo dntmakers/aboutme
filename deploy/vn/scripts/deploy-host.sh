@@ -600,6 +600,11 @@ case "$step:$#" in
   migrate:0) step_oneshot aboutme-migrate ;;
   migration-state:0) step_migration_state ;;
   app-up:0) step_app_up ;;
+  reload-live:0)
+    # shellcheck source=../host/operation-reload.sh
+    source "$lib/operation-reload.sh"
+    step_reload_live
+    ;;
   maintenance-down:0) step_maintenance_down ;;
   db-bootstrap:0) step_db_bootstrap ;;
   prune-images:0) step_prune_images ;;

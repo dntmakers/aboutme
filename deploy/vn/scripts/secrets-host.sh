@@ -24,6 +24,9 @@ podman_names=(db-admin-password db-migrator-password db-app-password
   github-evidence-client-id github-evidence-client-secret
   media-secret-access-key smtp-username smtp-password crowdsec-bouncer-key)
 
+rotation_keys=(totp-key-a totp-key-b view-pass-key)
+release_record=/var/lib/aboutme/release.json
+
 say() { printf 'secrets: %s\n' "$*" >&2; }
 die() {
   say "$*"
@@ -34,6 +37,10 @@ member() {
   shift
   for x in "$@"; do [[ $x == "$w" ]] && return 0; done
   return 1
+}
+
+rotation_owned() {
+  member "$1" "${rotation_keys[@]}" && [[ -e $release_record || -L $release_record ]]
 }
 
 require_root_dir() {
@@ -70,6 +77,10 @@ cmd_generate() {
       say "kept $name"
       continue
     }
+    if rotation_owned "$name"; then
+      say "skipped $name: operations.sh owns it"
+      continue
+    fi
     case $name in
       auth-email-active-key-id) printf k1 | store "$name" 0 ;;
       *-password | pgbackrest-cipher-pass) hex48 | store "$name" 0 ;;
@@ -107,6 +118,9 @@ cmd_import() {
   [[ ${2-} == --replace ]] && replace=1
   member "$name" "${imported[@]}" "${replaceable[@]}" || die "$name is not an importable name"
   ((!replace)) || member "$name" "${replaceable[@]}" || die "$name cannot be replaced"
+  if rotation_owned "$name" || { member "$name" "${rotation_keys[@]}" && ((replace)) && [[ -e $dir/$name || -L $dir/$name ]]; }; then
+    die "$name changes only through operations.sh"
+  fi
   case $name in
     telegram-bot-token | telegram-chat-id)
       store_telegram "$name" "$replace"
@@ -188,6 +202,7 @@ cmd_podman_sync() {
   if [[ ${1-} == --replace ]]; then
     name=$2
     member "$name" "${podman_names[@]}" || die 'not a Podman secret'
+    ! rotation_owned "$name" || die "$name changes only through operations.sh"
     podman secret rm "$name" >/dev/null 2>&1 || true
     podman secret create "$name" "$dir/$name" >/dev/null
     say "replaced Podman secret $name"
@@ -196,6 +211,10 @@ cmd_podman_sync() {
   for name in "${podman_names[@]}"; do
     [[ -s $dir/$name ]] || continue
     if podman secret exists "$name"; then
+      continue
+    fi
+    if rotation_owned "$name"; then
+      say "skipped $name: operations.sh owns it"
       continue
     fi
     podman secret create "$name" "$dir/$name" >/dev/null
@@ -263,8 +282,9 @@ case "${1-}:$#" in
   bouncer-register:1) cmd_bouncer_register ;;
   list:1) cmd_list ;;
   age-copy:2) cmd_age_copy "$2" ;;
+  operation-copy:2) exec /usr/local/lib/aboutme/operation-run.sh export "$2" ;;
   *)
-    say "usage: secrets-host.sh generate | import <name> [--replace] | import-s3 <media|backups> [--replace] | podman-sync | bouncer-register | list | age-copy <recipient>"
+    say "usage: secrets-host.sh generate | import <name> [--replace] | import-s3 <media|backups> [--replace] | podman-sync | bouncer-register | list | age-copy <recipient> | operation-copy <request-id>"
     exit 2
     ;;
 esac
