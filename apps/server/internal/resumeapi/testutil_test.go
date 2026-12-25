@@ -249,6 +249,7 @@ func concreteRoutePath(pattern string) string {
 		"{sectionKey}", "work",
 		"{entryId}", "01890f47-7e8a-7b2a-8d70-9a1f2c3d4e60",
 		"{checkpointId}", "01890f47-7e8a-7b2a-8d70-9a1f2c3d4e61",
+		"{proposalId}", "01890f47-7e8a-7b2a-8d70-9a1f2c3d4e62",
 	)
 	return replacer.Replace(pattern)
 }

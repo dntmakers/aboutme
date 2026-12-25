@@ -189,3 +189,43 @@ WHERE c.proposal_id = closed.id AND c.state = 'pending';
 -- name: ListProjectRevisions :many
 SELECT id, revision FROM projects
 WHERE user_id = sqlc.arg(user_id) AND id = ANY(sqlc.arg(ids)::uuid[]);
+
+-- name: DeleteDecidedResumeProposalChangesPage :execrows
+WITH doomed AS (
+    SELECT id FROM resume_proposal_changes
+    WHERE decided_at IS NOT NULL AND decided_at <= sqlc.arg(cutoff)::timestamptz
+    ORDER BY decided_at, id
+    LIMIT LEAST(sqlc.arg(limit_rows)::int, 1000)
+    FOR UPDATE SKIP LOCKED
+)
+DELETE FROM resume_proposal_changes AS c
+USING doomed
+WHERE c.id = doomed.id;
+
+-- name: DeleteClosedResumeProposalsPage :execrows
+WITH doomed AS (
+    SELECT id FROM resume_proposals
+    WHERE closed_at IS NOT NULL AND closed_at <= sqlc.arg(cutoff)::timestamptz
+    ORDER BY closed_at, id
+    LIMIT LEAST(sqlc.arg(limit_rows)::int, 1000)
+    FOR UPDATE SKIP LOCKED
+)
+DELETE FROM resume_proposals AS p
+USING doomed
+WHERE p.id = doomed.id;
+
+-- name: GetResumeProposalsBacklog :one
+WITH due AS (
+    SELECT expires_at AS due_at FROM resume_proposals
+    WHERE state = 'pending' AND expires_at <= sqlc.arg(now)::timestamptz
+    UNION ALL
+    SELECT decided_at + (sqlc.arg(now)::timestamptz - sqlc.arg(cutoff)::timestamptz) FROM resume_proposal_changes
+    WHERE decided_at IS NOT NULL AND decided_at <= sqlc.arg(cutoff)::timestamptz
+    UNION ALL
+    SELECT closed_at + (sqlc.arg(now)::timestamptz - sqlc.arg(cutoff)::timestamptz) FROM resume_proposals
+    WHERE closed_at IS NOT NULL AND closed_at <= sqlc.arg(cutoff)::timestamptz
+)
+SELECT count(*)::bigint AS backlog,
+       COALESCE(floor(extract(epoch FROM greatest(sqlc.arg(now)::timestamptz - min(due_at), interval '0 seconds'))), 0)::bigint
+           AS oldest_age_seconds
+FROM due;

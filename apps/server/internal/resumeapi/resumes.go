@@ -60,6 +60,11 @@ type resumeShowcaseJSON struct {
 	Role  *string `json:"role"`
 }
 
+type resumeListItemJSON struct {
+	resumeSummaryJSON
+	PendingChangeCount int64 `json:"pendingChangeCount"`
+}
+
 type resumeJSON struct {
 	resumeSummaryJSON
 	Document json.RawMessage `json:"document"`
@@ -90,12 +95,17 @@ func (s *Service) handleListResumes(w http.ResponseWriter, r *http.Request) {
 		writeResumeError(w, mapMutationError(err))
 		return
 	}
-	data := make([]resumeSummaryJSON, len(rows))
+	counts, err := s.pendingChangeCounts(r.Context(), userID)
+	if err != nil {
+		writeResumeError(w, mapMutationError(err))
+		return
+	}
+	data := make([]resumeListItemJSON, len(rows))
 	for i := range rows {
-		data[i] = makeResumeSummary(rows[i], version)
+		data[i] = resumeListItemJSON{resumeSummaryJSON: makeResumeSummary(rows[i], version), PendingChangeCount: counts[rows[i].ID]}
 	}
 	body, err := json.Marshal(struct {
-		Data []resumeSummaryJSON `json:"data"`
+		Data []resumeListItemJSON `json:"data"`
 	}{Data: data})
 	if err != nil {
 		writeResumeError(w, internalClientError())

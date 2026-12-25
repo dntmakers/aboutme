@@ -12,7 +12,8 @@ import (
 
 type exportProject struct {
 	project.Project
-	Evidence []project.Evidence `json:"evidence"`
+	Evidence  []project.Evidence `json:"evidence"`
+	Proposals []struct{}         `json:"proposals"`
 }
 
 func (s *Service) exportProjects(ctx context.Context, q *store.Queries, owner uuid.UUID) ([]exportProject, error) {
@@ -38,6 +39,7 @@ func (s *Service) exportProjects(ctx context.Context, q *store.Queries, owner uu
 			return nil, err
 		}
 		projects[i].Evidence = evidence[row.ID]
+		projects[i].Proposals = []struct{}{}
 	}
 	return projects, nil
 }

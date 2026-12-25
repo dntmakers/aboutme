@@ -42,6 +42,11 @@ func RevokeGrantsForEpochChangeTx(ctx context.Context, qtx *store.Queries, userI
 		}); err != nil {
 			return fmt.Errorf("oauth: revoke grants for epoch change: revoke tokens: %w", err)
 		}
+		if _, err = qtx.WithdrawResumeProposalsForGrant(ctx, store.WithdrawResumeProposalsForGrantParams{
+			UserID: userID, GrantID: row.ID, Now: now,
+		}); err != nil {
+			return fmt.Errorf("oauth: revoke grants for epoch change: withdraw proposals: %w", err)
+		}
 	}
 	return nil
 }
