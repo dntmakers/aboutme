@@ -20,6 +20,8 @@ type scenario struct {
 	run     func(s *state.Store) error
 	observe func(s *state.Store) string
 	file    string
+	confirm func(s *state.Store) error
+	status  bool
 }
 
 func TestEveryCallFailsOrCutsPower(t *testing.T) {
@@ -54,6 +56,8 @@ func TestEveryCallFailsOrCutsPower(t *testing.T) {
 				}
 			}
 			check(t, clean, true, "after success")
+			seen := map[string]bool{}
+			var recoveries []*statetest.Disk
 			for n := 1; n <= calls; n++ {
 				for _, cut := range []bool{false, true} {
 					what := fmt.Sprintf("call %d of %d, cut %v", n, calls, cut)
@@ -64,8 +68,23 @@ func TestEveryCallFailsOrCutsPower(t *testing.T) {
 						disk.FailAt(n)
 					}
 					err := sc.run(open(disk, paths()))
-					check(t, disk, err == nil, what)
+					check(t, disk, err == nil || sc.status && errors.Is(err, state.ErrStatus), what)
 					if cut {
+						for _, survivor := range disk.Crashes() {
+							if key := survivor.Snapshot(); !seen[key] {
+								seen[key] = true
+								recoveries = append(recoveries, survivor)
+							}
+						}
+						disk.FailAt(0)
+						if observe(disk) == updated {
+							confirm := sc.confirm
+							if confirm == nil {
+								confirm = sc.run
+							}
+							must(t, confirm(open(disk, paths())))
+							check(t, disk, true, what+", next process")
+						}
 						continue
 					}
 					disk.FailAt(0)
@@ -77,6 +96,25 @@ func TestEveryCallFailsOrCutsPower(t *testing.T) {
 						t.Fatalf("%s: repeat: %v", what, err)
 					}
 					check(t, disk, true, what+", repeated")
+				}
+			}
+			again := map[string]bool{}
+			for i, survivor := range recoveries {
+				for m := 1; ; m++ {
+					disk := survivor.Crashes()[0]
+					disk.CutAt(m)
+					err := sc.run(open(disk, paths()))
+					check(t, disk, err == nil, fmt.Sprintf("recovery %d cut at call %d", i, m))
+					for _, second := range disk.Crashes() {
+						if key := second.Snapshot(); !again[key] {
+							again[key] = true
+							must(t, sc.run(open(second, paths())))
+							check(t, second, true, fmt.Sprintf("after two cuts, recovery %d at %d", i, m))
+						}
+					}
+					if disk.Calls() < m {
+						break
+					}
 				}
 			}
 		})
@@ -132,17 +170,35 @@ func scenarios(t *testing.T) map[string]scenario {
 		})
 	}
 
+	noChange := func(s *state.Store) error {
+		return s.UpdateFence(context.Background(), func(*state.Fence) error { return nil })
+	}
+	rewriteJournal := write(func(ctx context.Context, s *state.Store) error {
+		got, err := s.Journal(ctx, id)
+		if err != nil {
+			return err
+		}
+		return s.PutJournal(ctx, got)
+	})
+	putPrivate := write(func(ctx context.Context, s *state.Store) error {
+		return s.PutPrivate(ctx, id, "previous-release.json", []byte("newer"))
+	})
+	putBaseline := write(func(ctx context.Context, s *state.Store) error {
+		return s.PutBaseline(ctx, epoch, 9, baseline)
+	})
+	remove := write(func(ctx context.Context, s *state.Store) error { return s.RemoveJournal(ctx, id) })
+
 	return map[string]scenario{
-		"fence": {enrolled, own, fence, ""},
+		"fence": {enrolled, own, fence, "", noChange, true},
 		"new journal": {enrolled, write(func(ctx context.Context, s *state.Store) error {
 			return s.PutJournal(ctx, j)
-		}), journal, ""},
+		}), journal, "", rewriteJournal, true},
 		"next journal": {journaled, write(func(ctx context.Context, s *state.Store) error {
 			return s.PutJournal(ctx, moved)
-		}), journal, ""},
+		}), journal, "", rewriteJournal, true},
 		"private file": {journaled, write(func(ctx context.Context, s *state.Store) error {
 			return s.PutPrivate(ctx, id, "previous-release.json", []byte("newer"))
-		}), nil, filepath.Join(paths().Data, "deployments", string(id), "previous-release.json")},
+		}), nil, filepath.Join(paths().Data, "deployments", string(id), "previous-release.json"), putPrivate, false},
 		"baseline": {enrolled, write(func(ctx context.Context, s *state.Store) error {
 			return s.PutBaseline(ctx, epoch, 9, baseline)
 		}), func(s *state.Store) string {
@@ -151,16 +207,16 @@ func scenarios(t *testing.T) map[string]scenario {
 				return describe(err)
 			}
 			return fmt.Sprint(len(got.Files))
-		}, ""},
+		}, "", putBaseline, false},
 		"remove journal": {journaled, write(func(ctx context.Context, s *state.Store) error {
 			return s.RemoveJournal(ctx, id)
-		}), nil, ""},
+		}), nil, "", remove, false},
 		"status": {journaled, func(s *state.Store) error {
 			state.SetView(s, func(d protocol.DeliveryState, j *protocol.Journal, _ protocol.Time) (protocol.Status, error) {
 				return fakeView(d, j, "2027-01-01T00:00:00Z")
 			})
 			return s.WriteStatus(context.Background())
-		}, nil, paths().Status},
+		}, nil, paths().Status, nil, false},
 	}
 }
 

@@ -158,14 +158,19 @@ func TestStoreRefusals(t *testing.T) {
 		damage func(*statetest.Disk)
 		want   error
 	}{
-		"link":       {func(disk *statetest.Disk) { disk.Symlink(journal) }, state.ErrUnsafe},
-		"hard link":  {func(disk *statetest.Disk) { disk.Link(journal, journal+".2") }, state.ErrUnsafe},
-		"owner":      {func(disk *statetest.Disk) { disk.Chown(journal, 1000) }, state.ErrUnsafe},
-		"mode":       {func(disk *statetest.Disk) { disk.Chmod(journal, 0o644) }, state.ErrUnsafe},
-		"directory":  {func(disk *statetest.Disk) { disk.Chmod(filepath.Dir(journal), 0o777) }, state.ErrUnsafe},
-		"size":       {func(disk *statetest.Disk) { disk.Put(journal, make([]byte, 64<<10+1), 0o600) }, protocol.ErrSize},
-		"unmounted":  {func(disk *statetest.Disk) { disk.Unmount(paths().Data) }, state.ErrUnsafe},
-		"bind gone":  {func(disk *statetest.Disk) { disk.Unmount(filepath.Dir(paths().Fence)) }, state.ErrUnsafe},
+		"link":         {func(disk *statetest.Disk) { disk.Symlink(journal) }, state.ErrUnsafe},
+		"hard link":    {func(disk *statetest.Disk) { disk.Link(journal, journal+".2") }, state.ErrUnsafe},
+		"owner":        {func(disk *statetest.Disk) { disk.Chown(journal, 1000) }, state.ErrUnsafe},
+		"mode":         {func(disk *statetest.Disk) { disk.Chmod(journal, 0o644) }, state.ErrUnsafe},
+		"directory":    {func(disk *statetest.Disk) { disk.Chmod(filepath.Dir(journal), 0o777) }, state.ErrUnsafe},
+		"size":         {func(disk *statetest.Disk) { disk.Put(journal, make([]byte, 64<<10+1), 0o600) }, protocol.ErrSize},
+		"unmounted":    {func(disk *statetest.Disk) { disk.Unmount(paths().Data) }, state.ErrUnsafe},
+		"bind gone":    {func(disk *statetest.Disk) { disk.Unmount(filepath.Dir(paths().Fence)) }, state.ErrUnsafe},
+		"wrong volume": {func(disk *statetest.Disk) { disk.SeparateDevice(filepath.Dir(paths().Fence)) }, state.ErrUnsafe},
+		"a directory": {func(disk *statetest.Disk) {
+			must(t, disk.Remove(journal))
+			must(t, disk.Mkdir(journal, 0o600))
+		}, state.ErrUnsafe},
 		"over mount": {func(disk *statetest.Disk) { disk.Mount(filepath.Dir(journal)) }, state.ErrUnsafe},
 		"missing":    {func(disk *statetest.Disk) { must(t, disk.Remove(journal)) }, fs.ErrNotExist},
 	} {

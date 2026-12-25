@@ -9,6 +9,7 @@ import (
 	"go/token"
 	"io/fs"
 	"os"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -20,6 +21,8 @@ import (
 
 const gooseImport = "github.com/pressly/goose/v3"
 
+var transactionWords = []string{"ABORT", "BEGIN", "COMMIT", "END", "RELEASE", "ROLLBACK", "SAVEPOINT", "START"}
+
 // goose matches the annotation in any case after removing every "--" and the first "+goose", and rejects a line that starts with a space or tab (goose v3 internal/sqlparser/parser.go).
 func disablesTransaction(line string) bool {
 	if !strings.HasPrefix(strings.TrimSpace(line), "--") || !strings.Contains(line, "+goose") ||
@@ -28,6 +31,72 @@ func disablesTransaction(line string) bool {
 	}
 	command := strings.Replace(strings.ReplaceAll(line, "--", ""), "+goose", "", 1)
 	return strings.EqualFold(strings.TrimSpace(command), "NO TRANSACTION")
+}
+
+var sqlToken = regexp.MustCompile(`^(?:--[^\n]*|'(?:[^']|'')*'?|"(?:[^"]|"")*"?|[\p{L}_][\p{L}\p{N}_$]*|\$(?:[\p{L}_][\p{L}\p{N}_]*)?\$|;|\s+|.)`)
+
+var escapedText = regexp.MustCompile(`^[eE]'(?:[^'\\]|\\(?s:.)|'')*'?`)
+
+func transactionStatements(sql string) []string {
+	var found []string
+	first, previous, atomic := true, "", 0
+	for len(sql) > 0 {
+		token := escapedText.FindString(sql)
+		if token == "" {
+			token = sqlToken.FindString(sql)
+		}
+		if strings.HasPrefix(sql, "/*") {
+			token = sql[:blockComment(sql)]
+		}
+		if len(token) > 1 && token[0] == '$' {
+			if end := strings.Index(sql[len(token):], token); end >= 0 {
+				token = sql[:2*len(token)+end]
+			} else {
+				token = sql
+			}
+		}
+		sql = sql[len(token):]
+		switch {
+		case strings.HasPrefix(token, "--"):
+			if strings.Contains(token, "+goose") && atomic == 0 {
+				first = true
+			}
+		case strings.HasPrefix(token, "/*") || strings.TrimSpace(token) == "":
+		case token == ";":
+			first, previous = atomic == 0, ""
+		default:
+			word := strings.ToUpper(token)
+			if first && atomic == 0 && slices.Contains(transactionWords, word) {
+				found = append(found, word)
+			}
+			switch {
+			case previous == "BEGIN" && word == "ATOMIC", atomic > 0 && word == "CASE":
+				atomic++
+			case atomic > 0 && word == "END":
+				atomic--
+			}
+			first, previous = false, word
+		}
+	}
+	return found
+}
+
+func blockComment(sql string) int {
+	depth := 0
+	for i := 0; i+1 < len(sql); i++ {
+		switch sql[i : i+2] {
+		case "/*":
+			depth++
+			i++
+		case "*/":
+			depth--
+			i++
+			if depth == 0 {
+				return i + 1
+			}
+		}
+	}
+	return len(sql)
 }
 
 func transactionViolations(fsys fs.FS) ([]string, error) {
@@ -48,6 +117,9 @@ func transactionViolations(fsys fs.FS) ([]string, error) {
 				if disablesTransaction(lines.Text()) {
 					found = append(found, fmt.Sprintf("%s:%d: NO TRANSACTION", path, n))
 				}
+			}
+			for _, statement := range transactionStatements(string(data)) {
+				found = append(found, path+": "+statement+" statement")
 			}
 			return lines.Err()
 		case strings.HasSuffix(path, ".go") && !strings.HasSuffix(path, "_test.go"):
@@ -95,8 +167,8 @@ func goMigrationUses(path string, source []byte) ([]string, error) {
 		}
 		call := selector.Sel.Name
 		if strings.HasPrefix(call, "AddMigration") || strings.HasPrefix(call, "AddNamedMigration") ||
-			slices.Contains([]string{"NewGoMigration", "WithGoMigrations"}, call) {
-			found = append(found, path+": Go migration through goose."+call)
+			slices.Contains([]string{"NewGoMigration", "WithGoMigrations", "WithIsolateDDL"}, call) {
+			found = append(found, path+": goose."+call+" leaves goose's transaction")
 		}
 		return true
 	})
@@ -151,6 +223,22 @@ func TestTransactionViolations_RefusesFixtures(t *testing.T) {
 		{"constructed", "register.go", registers("", "goose.NewGoMigration"), true},
 		{"dot import", "register.go", registers(".", "AddMigration"), true},
 		{"provider", "open.go", registers("", "goose.NewProvider"), false},
+		{"isolated DDL", "open.go", registers("", "goose.WithIsolateDDL"), true},
+		{"begin", "1_a.sql", "-- +goose Up\nBEGIN;\nSELECT 1;\n", true},
+		{"commit after a statement", "1_a.sql", "-- +goose Up\nSELECT 1; commit ;\n", true},
+		{"rollback without semicolon", "1_a.sql", "-- +goose Up\nSELECT 1;\nRollback\n", true},
+		{"savepoint", "1_a.sql", "-- +goose Up\n  SAVEPOINT a;\n", true},
+		{"end", "1_a.sql", "-- +goose Up\nEND TRANSACTION;\n", true},
+		{"start transaction", "1_a.sql", "-- +goose Up\nSTART TRANSACTION;\n", true},
+		{"after a block comment", "1_a.sql", "-- +goose Up\n/* a /* nested */ ; */ COMMIT;\n", true},
+		{"after a function body", "1_a.sql", "-- +goose Up\nDO $x$ BEGIN END $x$;\nCOMMIT;\n", true},
+		{"in a function body", "1_a.sql", "-- +goose Up\nCREATE FUNCTION f() RETURNS int LANGUAGE plpgsql AS $$\nBEGIN\n  RETURN 1;\nEND;\n$$;\n", false},
+		{"in a tagged body", "1_a.sql", "-- +goose Up\nCREATE FUNCTION f() RETURNS int AS $body$ SELECT 1; COMMIT; $body$ LANGUAGE sql;\n", false},
+		{"in a standard body", "1_a.sql", "-- +goose Up\nCREATE FUNCTION f() RETURNS int LANGUAGE sql BEGIN ATOMIC\n  SELECT CASE WHEN true THEN 1 END;\n  SELECT 2;\nEND;\n", false},
+		{"in text", "1_a.sql", "-- +goose Up\nINSERT INTO t VALUES ('; COMMIT;', E'\\'; BEGIN;');\n", false},
+		{"in a quoted name", "1_a.sql", "-- +goose Up\nSELECT \"a;commit\" FROM t;\n", false},
+		{"in a comment", "1_a.sql", "-- +goose Up\n-- ; COMMIT;\n/* ; END; */\nSELECT 1;\n", false},
+		{"word later in a statement", "1_a.sql", "-- +goose Up\nCREATE TABLE t (i int) ON COMMIT DROP;\n", false},
 		{"test file", "2_backfill_test.go", "package x\n", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

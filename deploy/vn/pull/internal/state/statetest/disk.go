@@ -31,6 +31,7 @@ type node struct {
 	links   int
 	data    []byte
 	synced  []byte
+	lost    bool
 	entries map[string]*node
 	durable map[string]*node
 	pending []change
@@ -42,6 +43,7 @@ type Disk struct {
 	mu     sync.Mutex
 	root   *node
 	mounts map[string]bool
+	apart  map[string]bool
 	locks  map[string]chan struct{}
 	held   map[string]bool
 	calls  int
@@ -51,7 +53,7 @@ type Disk struct {
 }
 
 func New(paths state.Paths) *Disk {
-	d := &Disk{root: newDir(0o755), mounts: map[string]bool{}, locks: map[string]chan struct{}{}, held: map[string]bool{}}
+	d := &Disk{root: newDir(0o755), mounts: map[string]bool{}, apart: map[string]bool{}, locks: map[string]chan struct{}{}, held: map[string]bool{}}
 	d.mkdirAll(filepath.Dir(paths.Fence), 0o755)
 	d.mkdirAll(filepath.Dir(paths.Status), 0o755)
 	d.mkdirAll(paths.Data, 0o755)
@@ -150,6 +152,33 @@ func (d *Disk) Unmount(path string) {
 	delete(d.mounts, path)
 }
 
+func (d *Disk) SeparateDevice(path string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.apart[path] = true
+}
+
+func (d *Disk) SameDevice(a, b string) (bool, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return !d.apart[a] && !d.apart[b], d.step()
+}
+
+func (d *Disk) Snapshot() string {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	var out strings.Builder
+	var walk func(path string, n *node)
+	walk = func(path string, n *node) {
+		fmt.Fprintf(&out, "%s %o %d %d %q\n", path, n.mode, n.uid, n.links, n.data)
+		for _, name := range slices.Sorted(maps.Keys(n.entries)) {
+			walk(path+"/"+name, n.entries[name])
+		}
+	}
+	walk("", d.root)
+	return out.String()
+}
+
 func (d *Disk) Hold(path string) (release func()) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -238,7 +267,12 @@ func (f *file) Sync() error {
 		return fs.ErrClosed
 	}
 	if err := f.disk.step(); err != nil {
+		// Linux drops the dirty pages of a failed fsync, and a later one succeeds (fsync(2)).
+		f.node.lost = f.node.lost || errors.Is(err, ErrInjected)
 		return err
+	}
+	if f.node.lost {
+		return nil
 	}
 	f.node.synced = slices.Clone(f.node.data)
 	return nil

@@ -72,6 +72,11 @@ func require(t *testing.T, root, used, unused string) {
 	}
 }
 
+func module(t *testing.T, root, directives string) {
+	t.Helper()
+	write(t, root, "go.mod", "module example.test/root\n\n"+directives+"\nrequire (\n\texample.test/unused v1.1.0\n\texample.test/used v1.1.0\n)\n")
+}
+
 const (
 	command  = "deploy/vn/pull/cmd/aboutme-deploy/main.go"
 	library  = "deploy/vn/pull/internal/lib/"
@@ -135,6 +140,10 @@ func TestHash_FollowsOnlyWhatIsBuiltAndShipped(t *testing.T) {
 		{"second command", true, func() {
 			write(t, root, "deploy/vn/pull/cmd/aboutme-deploy-check/main.go", "package main\n\nfunc main() {}\n")
 		}},
+		{"language version", true, func() { module(t, root, "go 1.27.1\n") }},
+		{"default debug settings", true, func() { module(t, root, "go 1.27.1\n\ngodebug default=go1.26\n") }},
+		{"default profile", true, func() { write(t, root, "deploy/vn/pull/cmd/aboutme-deploy/default.pgo", "one") }},
+		{"changed profile", true, func() { write(t, root, "deploy/vn/pull/cmd/aboutme-deploy/default.pgo", "two") }},
 	} {
 		t.Run(step.name, func(t *testing.T) {
 			step.apply()

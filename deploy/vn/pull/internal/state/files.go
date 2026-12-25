@@ -19,6 +19,7 @@ type Files interface {
 	List(dir string) ([]string, error)
 	SyncDir(dir string) error
 	Mounted(path string) (bool, error)
+	SameDevice(a, b string) (bool, error)
 	Lock(ctx context.Context, path string, wait time.Duration) (io.Closer, error)
 }
 

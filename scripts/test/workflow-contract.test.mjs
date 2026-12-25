@@ -1776,6 +1776,29 @@ test("VN keeps database migration in the PostgreSQL job", () => {
   assert.ok(!step.if && !step["continue-on-error"], "migration test must block");
 });
 
+function checkSharedFenceStep(vn) {
+  const steps = vn.jobs.check.steps;
+  const step = steps.find((entry) => entry.name === "Test the fence that Go and shell share");
+  assert.ok(step, "shared fence step");
+  assert.ok(!step.if && !step["continue-on-error"], "shared fence test must block");
+  assert.match(step.run, /^sudo bash deploy\/vn\/tests\/pull-fence-test\.sh "\$RUNNER_TEMP\/aboutme-deploy"$/m, "shared fence test runs as root");
+  const loop = steps.find((entry) => entry.name === "Test deployment safety").run;
+  assert.match(loop, /\[ "\$test" = deploy\/vn\/tests\/pull-fence-test\.sh \]/, "the unprivileged loop must leave the root test out");
+}
+
+test("VN runs the shared fence test as root and nowhere else", () => {
+  checkSharedFenceStep(readWorkflow("vn-infra"));
+  for (const mutate of [
+    (steps) => steps.splice(steps.findIndex((step) => step.name === "Test the fence that Go and shell share"), 1),
+    (steps) => { const step = steps.find((entry) => entry.name === "Test the fence that Go and shell share"); step.run = step.run.replace("sudo ", ""); },
+    (steps) => { steps.find((entry) => entry.name === "Test the fence that Go and shell share").if = "false"; },
+  ]) {
+    const vn = readWorkflow("vn-infra");
+    mutate(vn.jobs.check.steps);
+    assert.throws(() => checkSharedFenceStep(vn), /shared fence/);
+  }
+});
+
 test("VN CrowdSec jobs load verified packages before the package proof", () => {
   const vn = readWorkflow("vn-infra");
   for (const name of ["crowdsec-integration", "crowdsec-postgresql"]) {

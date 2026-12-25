@@ -11,16 +11,12 @@ import (
 
 func main() {
 	root := flag.String("root", "", "tree to check")
-	basePath := flag.String("base", "", "versions.json of the comparison base")
+	base := flag.String("base", "", "commit to compare with")
 	flag.Parse()
-	base, err := os.ReadFile(*basePath)
-	if err == nil {
-		hash, checkErr := sourcehash.Check(context.Background(), *root, base)
-		if err = checkErr; err == nil {
-			fmt.Printf("control version check passed; source hash %s\n", hash)
-			return
-		}
+	hash, err := sourcehash.Check(context.Background(), *root, *base)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
 	}
-	fmt.Fprintln(os.Stderr, err)
-	os.Exit(1)
+	fmt.Printf("control version check passed; source hash %s\n", hash)
 }

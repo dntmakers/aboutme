@@ -28,16 +28,18 @@ const (
 	installerPath = pullDir + "/install-control.sh"
 	unitsDir      = pullDir + "/units"
 	ansibleConfig = "ansible.cfg"
+	profileName   = "default.pgo"
 )
 
 type listedModule struct {
 	Path, Version, Sum string
 	Main               bool
+	GoVersion          string
 	Replace            *listedModule
 }
 
 type listedPackage struct {
-	ImportPath, Dir                                string
+	ImportPath, Dir, DefaultGODEBUG                string
 	Standard                                       bool
 	Module                                         *listedModule
 	GoFiles, SFiles, HFiles, SysoFiles, EmbedFiles []string
@@ -73,7 +75,7 @@ func Hash(ctx context.Context, root string) (protocol.Hash, error) {
 }
 
 func (in inputs) addBuilt(ctx context.Context) error {
-	args := []string{"list", "-deps", "-json=ImportPath,Dir,Standard,Module,GoFiles,SFiles,HFiles,SysoFiles,EmbedFiles", "./" + hostCommand}
+	args := []string{"list", "-deps", "-json=ImportPath,Dir,DefaultGODEBUG,Standard,Module,GoFiles,SFiles,HFiles,SysoFiles,EmbedFiles", "./" + hostCommand}
 	switch _, err := os.Stat(filepath.Join(in.root, filepath.FromSlash(laptopCommand))); {
 	case err == nil:
 		args = append(args, "./"+laptopCommand)
@@ -123,6 +125,10 @@ func (in inputs) addPackage(pkg listedPackage) error {
 		in.lines["module "+pkg.Module.Path+" "+module.Path+" "+module.Version+" "+module.Sum+"\n"] = true
 		return nil
 	}
+	in.lines["language "+pkg.Module.GoVersion+"\n"] = true
+	if pkg.DefaultGODEBUG != "" {
+		in.lines["godebug "+pkg.ImportPath+" "+pkg.DefaultGODEBUG+"\n"] = true
+	}
 	for _, name := range slices.Concat(pkg.GoFiles, pkg.SFiles, pkg.HFiles, pkg.SysoFiles, pkg.EmbedFiles) {
 		relative, err := filepath.Rel(in.root, filepath.Join(pkg.Dir, filepath.FromSlash(name)))
 		if err != nil {
@@ -144,7 +150,8 @@ func (in inputs) addShipped() error {
 			return err
 		}
 		unit := strings.HasPrefix(path, unitsDir+"/") && !strings.HasPrefix(entry.Name(), ".")
-		if !unit && path != installerPath && entry.Name() != ansibleConfig {
+		profile := path == hostCommand+"/"+profileName || path == laptopCommand+"/"+profileName
+		if !unit && !profile && path != installerPath && entry.Name() != ansibleConfig {
 			return nil
 		}
 		if !entry.Type().IsRegular() {

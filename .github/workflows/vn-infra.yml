@@ -63,7 +63,8 @@ jobs:
       - name: Test deployment safety
         run: |
           for test in deploy/vn/tests/*-test.sh; do
-            if [ "$test" = deploy/vn/tests/crowdsec-integration-test.sh ] || \
+            if [ "$test" = deploy/vn/tests/pull-fence-test.sh ] || \
+               [ "$test" = deploy/vn/tests/crowdsec-integration-test.sh ] || \
                [ "$test" = deploy/vn/tests/crowdsec-db-test.sh ] || \
                [ "$test" = deploy/vn/tests/crowdsec-migrate-test.sh ] || \
                [ "$test" = deploy/vn/tests/crowdsec-privacy-notice-test.sh ] || \

@@ -156,38 +156,86 @@ func (o osFiles) SyncDir(dir string) (err error) {
 
 func (o osFiles) Mounted(path string) (bool, error) { return mounted(path) }
 
+func (o osFiles) SameDevice(a, b string) (bool, error) {
+	var first, second unix.Stat_t
+	if err := unix.Lstat(a, &first); err != nil {
+		return false, pathError("stat", a, err)
+	}
+	if err := unix.Lstat(b, &second); err != nil {
+		return false, pathError("stat", b, err)
+	}
+	return first.Dev == second.Dev, nil
+}
+
 func (o osFiles) Lock(ctx context.Context, path string, wait time.Duration) (_ io.Closer, err error) {
 	dir, base, private, err := o.parent(path)
 	if err != nil {
 		return nil, err
 	}
 	defer closeInto(&err, dir)
-	f, st, err := openLock(dir, base, path)
-	if err != nil {
-		return nil, err
-	}
-	perm := modeBits(st) & 0o7777
-	if !o.singleFile(st) || perm != 0o600 && (private || perm != 0o644) {
-		return nil, errors.Join(unsafePath(path, "lock type, owner, mode or link count"), f.Close())
-	}
 	deadline := time.NewTimer(wait)
 	defer deadline.Stop()
+	var f *os.File
+	var st unix.Stat_t
 	for {
-		err := unix.Flock(fdOf(f), unix.LOCK_EX|unix.LOCK_NB)
-		if err == nil {
-			return f, nil
+		if f == nil {
+			if f, st, err = o.openLockFile(dir, base, path, private); err != nil {
+				return nil, err
+			}
 		}
-		if !errors.Is(err, unix.EWOULDBLOCK) && !errors.Is(err, unix.EINTR) {
+		err = unix.Flock(fdOf(f), unix.LOCK_EX|unix.LOCK_NB)
+		switch {
+		case err == nil:
+			current, statErr := sameFile(dir, base, st)
+			if statErr != nil {
+				return nil, errors.Join(pathError("lock", path, statErr), f.Close())
+			}
+			if current {
+				return f, nil
+			}
+			if err = f.Close(); err != nil {
+				return nil, pathError("lock", path, err)
+			}
+			f = nil
+		case !errors.Is(err, unix.EWOULDBLOCK) && !errors.Is(err, unix.EINTR):
 			return nil, errors.Join(pathError("lock", path, err), f.Close())
 		}
 		select {
 		case <-ctx.Done():
-			return nil, errors.Join(ctx.Err(), f.Close())
+			return nil, errors.Join(ctx.Err(), closeOpen(f))
 		case <-deadline.C:
-			return nil, errors.Join(delivery.Refusal{Code: protocol.CodeBusy}, f.Close())
+			return nil, errors.Join(delivery.Refusal{Code: protocol.CodeBusy}, closeOpen(f))
 		case <-time.After(lockRetry):
 		}
 	}
+}
+
+func (o osFiles) openLockFile(dir *os.File, base, path string, private bool) (*os.File, unix.Stat_t, error) {
+	f, st, err := openLock(dir, base, path)
+	if err != nil {
+		return nil, st, err
+	}
+	perm := modeBits(st) & 0o7777
+	if !o.singleFile(st) || perm != 0o600 && (private || perm != 0o644) {
+		return nil, st, errors.Join(unsafePath(path, "lock type, owner, mode or link count"), f.Close())
+	}
+	return f, st, nil
+}
+
+func sameFile(dir *os.File, base string, held unix.Stat_t) (bool, error) {
+	var named unix.Stat_t
+	err := unix.Fstatat(fdOf(dir), base, &named, unix.AT_SYMLINK_NOFOLLOW)
+	if errors.Is(err, unix.ENOENT) {
+		return false, nil
+	}
+	return err == nil && named.Dev == held.Dev && named.Ino == held.Ino, err
+}
+
+func closeOpen(f *os.File) error {
+	if f == nil {
+		return nil
+	}
+	return f.Close()
 }
 
 func openLock(dir *os.File, base, path string) (f *os.File, st unix.Stat_t, err error) {
@@ -259,8 +307,8 @@ func openAt(dir *os.File, name, path string, flags int, mode uint32) (*os.File, 
 	var st unix.Stat_t
 	fd, err := unix.Openat(fdOf(dir), name, flags|unix.O_NOFOLLOW|unix.O_CLOEXEC, mode)
 	if err != nil {
-		if errors.Is(err, unix.ELOOP) || errors.Is(err, unix.ENOTDIR) {
-			return nil, st, unsafePath(path, "link or not a directory")
+		if errors.Is(err, unix.ELOOP) || errors.Is(err, unix.ENOTDIR) || errors.Is(err, unix.EISDIR) {
+			return nil, st, unsafePath(path, "link or wrong file type")
 		}
 		return nil, st, pathError("open", path, err)
 	}

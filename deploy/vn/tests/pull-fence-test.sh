@@ -26,15 +26,26 @@ if [[ ${1-} != --isolated ]]; then
 fi
 
 work=$2
+: >"$work/fence.err"
+report() {
+  local status=$?
+  if ((status != 0)); then
+    echo 'pull-fence-test: fence.sh wrote:' >&2
+    cat "$work/fence.err" >&2
+  fi
+}
+trap report EXIT
 state=/var/lib/aboutme
 data=/srv/data
 program=/opt/aboutme/deploy/current/aboutme-deploy
 mount -t tmpfs -o mode=0755 tmpfs /srv
 mount -t tmpfs -o mode=0755 tmpfs /var/lib
 mount -t tmpfs -o mode=0755 tmpfs /opt
-mkdir "$data" "$state" "$work/fence"
-mount -t tmpfs -o mode=0755 tmpfs "$data"
-mount -t tmpfs -o mode=0755 tmpfs "$state"
+mkdir "$data" "$state" "$work/fence" "$work/volume"
+mount -t tmpfs -o mode=0755 tmpfs "$work/volume"
+mount --bind "$work/volume" "$data"
+install -d -m 0755 "$data/aboutme"
+mount --bind "$data/aboutme" "$state"
 mount --bind "$state" "$work/fence"
 install -d -m 0755 "$state/deploy-status" "${program%/*}"
 install -m 0755 "$work/aboutme-deploy" "$program"
@@ -168,7 +179,13 @@ for kind in notice_run cutover account_delete; do
   fence release "$token"
   expect 'has("operation_id") | not' "release of $kind"
 done
-if fence lock deploy "$tracked" >/dev/null; then fail 'an enrolled host accepted a laptop deployment'; fi
+cp "$file" "$work/before"
+if refusal=$(bash "$root/deploy/vn/scripts/fence.sh" lock deploy "$tracked" 2>&1); then
+  fail 'an enrolled host accepted a laptop deployment'
+fi
+[[ $refusal == "fence: this host is enrolled for pull deployment; 'deploy' belongs to the deployment program" ]] ||
+  fail "the laptop deployment was refused for another reason: $refusal"
+cmp -s "$file" "$work/before" || fail 'a refused laptop deployment changed the fence'
 
 token=$(fence lock notice_run "$tracked")
 locked_edit '.delivery = []'
@@ -213,7 +230,12 @@ refuses 'a linked lock'
 rm "$lock" "$state/target"
 umount "$data"
 refuses 'an absent data mount'
-mount -t tmpfs -o mode=0755 tmpfs "$data"
+mount --bind "$work/volume" "$data"
+mount -t tmpfs -o mode=0755 tmpfs "$state"
+install -d -m 0755 "$state/deploy-status"
+install -m 0644 "$work/volume/aboutme/fence.json" "$file"
+refuses 'a fence directory off the data volume'
+umount "$state"
 expect_reply "$enrolled" hold
 expect '.delivery.expectation.paused' 'hold after the refusals'
 
