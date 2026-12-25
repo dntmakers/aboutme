@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useHeldWork } from '@/composables/useUnsavedNavigationGuard';
 import type { Resume } from '@aboutme/schema';
 import { ArrowLeft } from '@lucide/vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
@@ -285,6 +286,8 @@ async function submit(): Promise<void> {
       break;
   }
 }
+
+useHeldWork(() => review.value !== undefined);
 </script>
 
 <template>

@@ -20,15 +20,16 @@ import {
   type ReviewDraft,
 } from '../shared-review/draft';
 import { COMMENTS_MAX } from '../shared-review/textRules';
+import { isPinnedAccount, type WriterAuth } from './pinnedWrite';
 import {
   createSharedReviewApi,
   sendReviewWrite,
   type ApiResult,
   type PublicResume,
-  type ReviewAuth,
   type SharedReviewApi,
   type WrittenReview,
 } from './sharedReviewApi';
+import { useAccountChanged } from './useAuth';
 
 export type ReviewView
   = 'loading' | 'ready' | 'unavailable' | 'own' | 'failed';
@@ -48,7 +49,7 @@ export type ReviewBanner
 
 export interface SharedReviewDeps {
   readonly slug: string;
-  readonly auth: ReviewAuth;
+  readonly auth: WriterAuth;
   readonly api?: SharedReviewApi;
   readonly onSignedOut?: () => void;
 }
@@ -74,6 +75,7 @@ export function useSharedReview(deps: SharedReviewDeps) {
   const waiting = ref(false);
   const status = ref<'commentRemoved' | 'deleted' | null>(null);
   let ownerId = '';
+  const accountChanged = useAccountChanged();
   let disposed = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -105,13 +107,14 @@ export function useSharedReview(deps: SharedReviewDeps) {
   }
 
   async function load(): Promise<void> {
+    if (!(await isPinnedAccount(auth))) return;
     view.value = 'loading';
     ownerId = auth.user.value?.id ?? '';
     const [published, target] = await Promise.all([
       api.publicResume(deps.slug),
       api.target(deps.slug),
     ]);
-    if (disposed) return;
+    if (disposed || accountChanged.value) return;
     if (target.kind === 'failed') {
       if (target.status === 401) deps.onSignedOut?.();
       view.value = target.code === 'review_own_resume'
@@ -158,6 +161,7 @@ export function useSharedReview(deps: SharedReviewDeps) {
       void refreshResume();
       return;
     }
+    if (accountChanged.value) return;
     if (result.kind === 'network') {
       show('network');
       return;
@@ -208,8 +212,9 @@ export function useSharedReview(deps: SharedReviewDeps) {
   }
 
   async function reread(): Promise<WrittenReview | null | undefined> {
+    if (!(await isPinnedAccount(auth))) return undefined;
     const target = await api.target(deps.slug);
-    if (disposed) return undefined;
+    if (disposed || accountChanged.value) return undefined;
     if (target.kind === 'ok') return target.value.review;
     if (target.kind === 'network') show('network');
     else if (target.status === 401) show('sessionEnded');
@@ -253,6 +258,7 @@ export function useSharedReview(deps: SharedReviewDeps) {
       status.value = 'deleted';
       return true;
     }
+    if (accountChanged.value) return false;
     if (result.kind === 'failed' && result.status === 401) {
       show('sessionEnded');
     }

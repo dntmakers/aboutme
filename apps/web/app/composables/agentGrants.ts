@@ -1,7 +1,8 @@
 import { ref, type Ref } from 'vue';
 import { createApiClient } from '../api/client';
 import type { components } from '../api/generated/openapi';
-import { useAuth } from './useAuth';
+import { isPinnedAccount } from './pinnedWrite';
+import { SessionChangedError, useAccountChanged, useAuth } from './useAuth';
 
 export type AgentGrantScope
   = components['schemas']['OAuthAgentGrantScope']
@@ -13,6 +14,7 @@ type GrantID = components['parameters']['GrantID'];
 
 export type AgentGrantsError
   = 'session-required'
+    | 'account-changed'
     | 'not-found'
     | 'unavailable';
 
@@ -44,6 +46,14 @@ function codeOf(error: unknown): unknown {
 }
 
 function mapAgentGrantsError(error: unknown): AgentGrantsFailure {
+  if (error instanceof SessionChangedError) {
+    if (error.kind === 'account_changed') {
+      return new AgentGrantsFailure('account-changed');
+    }
+    if (error.kind === 'session_ended') {
+      return new AgentGrantsFailure('session-required');
+    }
+  }
   const status = statusOf(error);
   const code = codeOf(error);
   if (status === 401 && code === 'session_required') {
@@ -152,12 +162,19 @@ export interface UseAgentGrants {
   revoke: (grantId: GrantID) => Promise<void>;
 }
 
+const accountRefusal = (): AgentGrantsFailure =>
+  new AgentGrantsFailure('account-changed');
+
 export function useAgentGrants(): UseAgentGrants {
   const auth = useAuth();
+  const accountChanged = useAccountChanged();
   const grants = ref<AgentGrant[]>([]);
 
   async function refresh(): Promise<void> {
     try {
+      if (accountChanged.value && !(await isPinnedAccount(auth))) {
+        throw accountRefusal();
+      }
       const api = import.meta.env.MODE === 'test'
         ? createApiClient({
             baseUrl: 'http://localhost/api/v1',
@@ -165,6 +182,7 @@ export function useAgentGrants(): UseAgentGrants {
           })
         : createApiClient();
       const { data, error, response } = await api.GET('/me/agents');
+      if (accountChanged.value) throw accountRefusal();
       const next = grantsFrom(data);
       if (next !== null) {
         grants.value = next;

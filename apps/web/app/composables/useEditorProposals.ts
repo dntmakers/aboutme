@@ -17,7 +17,7 @@ import type { SaveState } from '../editor/types';
 import { editorProposalsCopy } from '../i18n/editor-proposals';
 import { ProposalSignalKey } from '../realtime/proposalSignal';
 import { useResumeStore, type ResumeRecord } from '../stores/resumes';
-import { useAuth } from './useAuth';
+import { useAccountChanged, useAuth } from './useAuth';
 import {
   browserEditorRuntime,
   type ResumeEditorActions,
@@ -48,6 +48,7 @@ export function useEditorProposals<T extends Kinded>(
   const { locale } = useLocale();
   const enabled = inputs.enabled ?? useCapabilities().changeReview;
   const frames = inputs.frames ?? inject(ProposalSignalKey, undefined)?.frames;
+  const accountChanged = useAccountChanged();
   const accepted = () => inputs.record().accepted;
 
   const acceptBlocked = computed(
@@ -64,6 +65,7 @@ export function useEditorProposals<T extends Kinded>(
       runtime: browserEditorRuntime,
       refresh: () => inputs.actions.refresh(),
       acceptBlocked: () => acceptBlocked.value,
+      accountChanged: () => accountChanged.value,
     });
   const panelOpen = computed(
     () => enabled.value && inspector.value.kind === 'proposals',
@@ -189,7 +191,7 @@ export function useEditorProposals<T extends Kinded>(
     () => accepted().revision,
     () => proposals.revisionChanged(),
   );
-  watch(() => inputs.record().sessionLost, (lost) => {
+  watch(() => inputs.record().sessionLost || accountChanged.value, (lost) => {
     if (!lost) void proposals.reload();
   });
 

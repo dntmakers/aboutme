@@ -12,6 +12,7 @@ import {
   type PublishFailureCode,
   type PublishResult,
 } from './publishApi';
+import { isPinnedAccount } from '../composables/pinnedWrite';
 import { validateAuthorizeUrl } from '../composables/providerAuthorization';
 import {
   mapReauthError,
@@ -126,7 +127,8 @@ export interface PublishControllerDeps {
   >;
   readonly auth: Pick<
     ReturnType<typeof useAuth>,
-    'user' | 'csrfToken' | 'authState' | 'identities' | 'refresh' | 'mutate'
+    | 'user' | 'csrfToken' | 'authState' | 'identities' | 'refresh' | 'mutate'
+    | 'recheckAccount'
   >;
   readonly api?: PublishApi;
   readonly runtime: Pick<EditorRuntime, 'nowEpochMs' | 'uuid' | 'delay'>;
@@ -279,7 +281,9 @@ export function createPublishController(
       if (commandIssue !== null) {
         return setState({ kind: 'invalid', issues: [commandIssue] });
       }
-      if (deps.auth.authState.value !== 'authenticated') {
+      const pinned = await isPinnedAccount(deps.auth);
+      if (runGeneration !== generation) return state.value;
+      if (!pinned || deps.auth.authState.value !== 'authenticated') {
         return loseSession();
       }
       const ownerId = deps.auth.user.value?.id;
@@ -307,7 +311,11 @@ export function createPublishController(
       return state.value;
     }
     retryBusy = true;
+    const runGeneration = generation;
     try {
+      const pinned = await isPinnedAccount(deps.auth);
+      if (runGeneration !== generation) return state.value;
+      if (!pinned) return loseSession();
       return await dispatchCurrent();
     } finally {
       retryBusy = false;

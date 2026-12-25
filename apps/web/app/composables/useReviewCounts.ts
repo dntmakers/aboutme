@@ -4,6 +4,7 @@ import {
   type Ref,
 } from 'vue';
 
+import { useAccountChanged } from './useAuth';
 import {
   createSharedReviewApi,
   type ReviewCount,
@@ -31,9 +32,13 @@ export function useReviewCounts(deps: ReviewCountsDeps = {}) {
     () => ({ counts: {}, loadedAt: 0 }),
   );
 
+  const accountChanged = useAccountChanged();
+
   async function refresh(): Promise<void> {
+    if (accountChanged.value) return;
     state.value = { ...state.value, loadedAt: now() };
     const result = await api.counts();
+    if (accountChanged.value) return;
     state.value = {
       loadedAt: state.value.loadedAt,
       counts: result.kind === 'ok'

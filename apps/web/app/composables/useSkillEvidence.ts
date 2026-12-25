@@ -12,15 +12,22 @@ import {
   type EvidenceFilter,
 } from '../components/skills/skillEvidenceState';
 import { signedOutRedirect } from '../utils/returnPath';
+import { isPinnedAccount } from './pinnedWrite';
 import {
   createSkillEvidenceApi,
   type SkillEvidenceApi,
 } from './skillEvidenceApi';
-import { useAuth, type UseAuthReturn } from './useAuth';
+import {
+  useAccountChanged,
+  useAuth,
+  type UseAuthReturn,
+} from './useAuth';
 
 export interface SkillEvidenceDeps {
   readonly api?: SkillEvidenceApi;
-  readonly auth?: Pick<UseAuthReturn, 'authState' | 'refresh'>;
+  readonly auth?: Pick<
+    UseAuthReturn, 'authState' | 'recheckAccount' | 'refresh'
+  >;
   readonly navigate?: (path: string) => unknown;
 }
 
@@ -34,6 +41,7 @@ export function useSkillEvidence(deps: SkillEvidenceDeps = {}) {
   const api = deps.api ?? createSkillEvidenceApi();
   const auth = deps.auth ?? useAuth();
   const navigate = deps.navigate ?? ((path: string) => navigateTo(path));
+  const accountChanged = useAccountChanged();
 
   const data = shallowRef<SkillEvidence | null>(null);
   const loading = ref(false);
@@ -88,6 +96,10 @@ export function useSkillEvidence(deps: SkillEvidenceDeps = {}) {
     unblock();
     const result = await api.read();
     if (disposed) return false;
+    if (accountChanged.value) {
+      loading.value = false;
+      return false;
+    }
     if (result.kind === 'ok') {
       const reloaded = data.value !== null;
       data.value = result.value;
@@ -155,6 +167,7 @@ export function useSkillEvidence(deps: SkillEvidenceDeps = {}) {
     announceKey,
     async reload(): Promise<boolean> {
       if (blocked.value) return false;
+      if (accountChanged.value && !(await isPinnedAccount(auth))) return false;
       if (auth.authState.value === 'error') {
         const first = !started;
         await auth.refresh().catch(() => {});

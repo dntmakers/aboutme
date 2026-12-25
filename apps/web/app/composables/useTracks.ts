@@ -18,9 +18,10 @@ import {
   trackRouteQuery,
   type TrackFilterValues,
 } from '../components/tracks/trackQuery';
+import { isPinnedAccount, pinnedOwner } from './pinnedWrite';
 import { sendWithCsrf, type ProjectAuth } from './projectsApi';
 import { createTracksApi, type TracksApi } from './tracksApi';
-import { useAuth } from './useAuth';
+import { useAccountChanged, useAuth } from './useAuth';
 import { followSession, intentKeys, useDisposed } from './useProjects';
 
 export interface TracksDeps {
@@ -85,17 +86,24 @@ export function useTrackList(
   const loadingMore = ref(false);
   const moreFailed = ref(false);
   const disposed = useDisposed();
+  const accountChanged = useAccountChanged();
   let sequence = 0;
   let signedIn = false;
+  let shown = false;
 
   async function load(): Promise<void> {
+    if (accountChanged.value) {
+      await isPinnedAccount(auth);
+      return;
+    }
     const mine = ++sequence;
     if (view.value !== 'ready') view.value = 'loading';
     loadingMore.value = false;
     moreFailed.value = false;
     const result = await api.list(trackRouteQuery(filters.value));
-    if (disposed.value || mine !== sequence) return;
+    if (disposed.value || mine !== sequence || accountChanged.value) return;
     if (result.kind === 'ok') {
+      shown = true;
       entries.value = result.value.entries;
       nextCursor.value = result.value.nextCursor;
       total.value = result.value.total;
@@ -122,6 +130,9 @@ export function useTrackList(
     lost: () => {
       signedIn = false;
     },
+    kept: () => {
+      if (shown) view.value = 'ready';
+    },
   });
   watch(
     () => JSON.stringify(trackRouteQuery(filters.value)),
@@ -133,6 +144,7 @@ export function useTrackList(
   async function showMore(): Promise<string | null> {
     const cursor = nextCursor.value;
     if (cursor === null || loadingMore.value) return null;
+    if (!(await isPinnedAccount(auth))) return null;
     const mine = sequence;
     loadingMore.value = true;
     moreFailed.value = false;
@@ -141,6 +153,7 @@ export function useTrackList(
     });
     if (disposed.value || mine !== sequence) return null;
     loadingMore.value = false;
+    if (accountChanged.value) return null;
     if (result.kind !== 'ok') {
       moreFailed.value = true;
       return null;
@@ -236,6 +249,7 @@ export function useTrackEditor(
   const notice = ref<TrackEditorNotice>(null);
   const keys = intentKeys(uuid);
   const disposed = useDisposed();
+  const accountChanged = useAccountChanged();
   let winner: TrackEntry | null = null;
 
   const issues = computed(() => validateTrack(draft.value, now()));
@@ -258,11 +272,19 @@ export function useTrackEditor(
     saving.value = false;
   }
 
+  function loseSession(): void {
+    if (!accountChanged.value) notice.value = 'session-lost';
+  }
+
   async function save(): Promise<void> {
     if (!canSave.value) return;
-    const ownerId = auth.user.value?.id;
-    if (ownerId === undefined) {
-      notice.value = 'session-lost';
+    saving.value = true;
+    notice.value = null;
+    const ownerId = await pinnedOwner(auth);
+    if (disposed.value) return;
+    if (ownerId === null) {
+      saving.value = false;
+      loseSession();
       return;
     }
     const current = base.value;
@@ -270,8 +292,6 @@ export function useTrackEditor(
     const key = keys.keyFor({
       ownerId, id: current?.id, revision: current?.revision, body,
     });
-    saving.value = true;
-    notice.value = null;
     const result = await sendWithCsrf(auth, ownerId, (csrfToken) =>
       current === null
         ? api.create(body, key, csrfToken)
@@ -308,7 +328,7 @@ export function useTrackEditor(
       keys.settle();
       notice.value = 'invalid';
     } else if (failure === 'session-lost') {
-      notice.value = 'session-lost';
+      loseSession();
     } else {
       notice.value = 'try-again';
     }
@@ -322,8 +342,9 @@ export function useTrackEditor(
       take(winner);
       return;
     }
+    if (!(await isPinnedAccount(auth))) return;
     const result = await api.read(current.id);
-    if (disposed.value) return;
+    if (disposed.value || accountChanged.value) return;
     if (result.kind === 'ok') {
       list.upsert(result.value);
       take(result.value);
@@ -377,16 +398,22 @@ export function useTrackDelete(
   const error = ref<TrackDeleteError>(null);
   const keys = intentKeys(uuid);
   const disposed = useDisposed();
+  const accountChanged = useAccountChanged();
 
   async function confirm(): Promise<string | null> {
     const entry = target.value;
-    const ownerId = auth.user.value?.id;
-    if (entry === null || ownerId === undefined || busy.value) return null;
+    if (entry === null || busy.value) return null;
+    busy.value = true;
+    error.value = null;
+    const ownerId = await pinnedOwner(auth);
+    if (disposed.value) return null;
+    if (ownerId === null) {
+      busy.value = false;
+      return null;
+    }
     const key = keys.keyFor({
       ownerId, id: entry.id, revision: entry.revision,
     });
-    busy.value = true;
-    error.value = null;
     const result = await sendWithCsrf(auth, ownerId, (csrfToken) =>
       api.remove(entry.id, entry.revision, key, csrfToken));
     if (disposed.value) return null;
@@ -405,7 +432,7 @@ export function useTrackDelete(
       target.value = result.entry;
       error.value = 'changed-elsewhere';
     } else if (result.kind === 'failed' && result.failure === 'session-lost') {
-      await navigate('/login');
+      if (!accountChanged.value) await navigate('/login');
     } else {
       error.value = 'try-again';
     }

@@ -1,4 +1,4 @@
-import { nextTick, type ComputedRef } from 'vue';
+import { nextTick, type ComputedRef, type Ref } from 'vue';
 import type { Router } from 'vue-router';
 import {
   isLocale,
@@ -6,6 +6,7 @@ import {
   type Locale,
   writeLocaleCookie,
 } from '@/i18n/locale';
+import { holdsUnsavedWork } from './useUnsavedNavigationGuard';
 
 export type AuthProvider = 'google' | 'github' | 'linkedin';
 
@@ -45,11 +46,107 @@ export interface UseAuthReturn {
   authState: ComputedRef<AuthState>;
   retryAfterMs: ComputedRef<number | null>;
   refresh: () => Promise<void>;
+  recheckAccount: () => Promise<boolean> | null;
   logout: () => Promise<void>;
   mutate: <T = void>(url: string, options: MutateOptions) => Promise<T>;
 }
 
 export type AuthState = 'loading' | 'authenticated' | 'anonymous' | 'error';
+
+export type SessionChange
+  = 'account_changed' | 'account_unknown' | 'session_ended';
+
+export class SessionChangedError extends Error {
+  readonly kind: SessionChange;
+
+  constructor(kind: SessionChange) {
+    super(`write not sent: ${kind}`);
+    this.name = 'SessionChangedError';
+    this.kind = kind;
+  }
+}
+
+const ME_KEY = 'aboutme-me';
+const ACCOUNT_CHANGED_KEY = 'aboutme.accountChanged';
+
+function markAccountChanged(changed: boolean): void {
+  try {
+    if (changed) sessionStorage.setItem(ACCOUNT_CHANGED_KEY, '1');
+    else sessionStorage.removeItem(ACCOUNT_CHANGED_KEY);
+  } catch {
+    return;
+  }
+}
+
+export function takeAccountChangedNotice(): boolean {
+  try {
+    const found = sessionStorage.getItem(ACCOUNT_CHANGED_KEY) !== null;
+    sessionStorage.removeItem(ACCOUNT_CHANGED_KEY);
+    return found;
+  } catch {
+    return false;
+  }
+}
+
+let accountRead: Promise<void> | null = null;
+
+export function reloadForAccount(): void {
+  reloadNuxtApp({ force: true });
+}
+
+function useAccountState() {
+  const pinned = useState<string | null>('aboutme-account-pin', () => null);
+  const seen = useState<string | null>('aboutme-account-seen', () => null);
+  const changed = computed(
+    () => Boolean(pinned.value) && seen.value !== pinned.value,
+  );
+  const held = useState('aboutme-account-held', () => false);
+
+  function observe(userId: string | undefined): void {
+    if (userId === undefined) return;
+    pinned.value ||= userId;
+    if (seen.value === userId) return;
+    const first = !seen.value;
+    seen.value = userId;
+    if (userId !== pinned.value) {
+      markAccountChanged(true);
+      queueMicrotask(() => {
+        if (!changed.value) return;
+        held.value = holdsUnsavedWork();
+        if (!held.value) reloadForAccount();
+      });
+    } else if (!first) {
+      markAccountChanged(false);
+    }
+  }
+
+  function forget(): void {
+    pinned.value = null;
+    seen.value = null;
+    markAccountChanged(false);
+  }
+
+  return { pinned, changed, held, observe, forget };
+}
+
+export function useAccountChanged(): ComputedRef<boolean> {
+  return useAccountState().changed;
+}
+
+export function useAccountHeldWork(): Ref<boolean> {
+  return useAccountState().held;
+}
+
+export function adoptOnAppEntry(): Promise<void> | null {
+  return useAccountState().pinned.value ? adoptSignIn() : null;
+}
+
+export async function adoptSignIn(): Promise<void> {
+  const account = useAccountState();
+  clearNuxtData(ME_KEY);
+  account.forget();
+  await refreshNuxtData(ME_KEY);
+}
 
 function csrfHeaders(
   csrfToken: string | null,
@@ -124,12 +221,14 @@ export async function leaveEndedSession(router: Router): Promise<void> {
 
 export function useAuth(): UseAuthReturn {
   const router = useRouter();
+  const account = useAccountState();
   const {
     data,
     error,
     status,
     refresh: refreshMe,
   } = useFetch<MeEnvelope>('/api/v1/me', {
+    key: ME_KEY,
     credentials: 'include',
     server: false,
     // ofetch retries a failed GET by default; the caller owns the schedule.
@@ -137,7 +236,18 @@ export function useAuth(): UseAuthReturn {
   });
 
   const user = computed(() => data.value?.data?.user ?? null);
-  const csrfToken = computed(() => data.value?.data?.csrfToken ?? null);
+  const readToken = computed(() => data.value?.data?.csrfToken ?? null);
+  watch(() => user.value?.id, account.observe, {
+    immediate: true,
+    flush: 'sync',
+  });
+  const csrfToken = computed(() => (
+    account.pinned.value
+    && !account.changed.value
+    && user.value?.id === account.pinned.value
+      ? readToken.value
+      : null
+  ));
   const identities = computed(() => data.value?.data?.identities ?? []);
   const authState = computed<AuthState>(() => {
     if (status.value === 'idle' || status.value === 'pending') return 'loading';
@@ -156,11 +266,12 @@ export function useAuth(): UseAuthReturn {
     if (refreshing === null) {
       refreshing = refreshMe().then(async () => {
         await nextTick();
+        account.observe(user.value?.id);
         const currentUserId = user.value?.id;
         if (
           authState.value !== 'authenticated'
           || currentUserId === undefined
-          || csrfToken.value !== null
+          || readToken.value !== null
         ) return;
         const recovered = await $fetch<unknown>('/api/v1/me', {
           cache: 'no-store',
@@ -177,11 +288,32 @@ export function useAuth(): UseAuthReturn {
     await refreshing;
   }
 
+  function recheckAccount(): Promise<boolean> | null {
+    account.observe(user.value?.id);
+    const owner = account.pinned.value;
+    const missingToken = Boolean(owner) && readToken.value === null;
+    if (!account.changed.value && !missingToken) return null;
+    accountRead ??= refresh()
+      .catch(() => {})
+      .finally(() => {
+        accountRead = null;
+      });
+    return accountRead.then(
+      () => account.pinned.value === owner && !account.changed.value,
+    );
+  }
+
   async function mutate<T = void>(
     url: string,
     options: MutateOptions,
   ): Promise<T> {
     const { onStatus, ...request } = options;
+    const recheck = recheckAccount();
+    if (recheck !== null && !(await recheck)) {
+      throw new SessionChangedError('account_changed');
+    }
+    const owner = account.pinned.value;
+    if (!owner) throw new SessionChangedError('account_unknown');
     const attempt = (): Promise<T> => {
       const chosen = readLocaleCookie();
       return $fetch<T, string>(url, {
@@ -196,17 +328,39 @@ export function useAuth(): UseAuthReturn {
       });
     };
 
+    if (account.changed.value) {
+      throw new SessionChangedError('account_changed');
+    }
     try {
       return await attempt();
     } catch (error) {
       if (!hasErrorCode(error, 'csrf_rejected')) throw error;
       await refresh();
+      if (account.changed.value) {
+        throw new SessionChangedError('account_changed');
+      }
+      if (authState.value === 'anonymous') {
+        await leaveEndedSession(router);
+        throw new SessionChangedError('session_ended');
+      }
+      if (user.value?.id !== owner) throw error;
       return await attempt();
     }
   }
 
   async function logout(): Promise<void> {
-    await mutate('/api/v1/auth/logout', { method: 'POST' });
+    try {
+      await mutate('/api/v1/auth/logout', { method: 'POST' });
+    } catch (error) {
+      if (
+        !(error instanceof SessionChangedError)
+        || error.kind === 'account_unknown'
+      ) throw error;
+      if (error.kind === 'account_changed' && holdsUnsavedWork()) {
+        reloadForAccount();
+      }
+      return;
+    }
     data.value = undefined;
     await leaveEndedSession(router);
   }
@@ -218,6 +372,7 @@ export function useAuth(): UseAuthReturn {
     authState,
     retryAfterMs,
     refresh,
+    recheckAccount,
     logout,
     mutate,
   };

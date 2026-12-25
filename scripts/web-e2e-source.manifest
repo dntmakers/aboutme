@@ -51,6 +51,7 @@ apps/web/app/components/app/FilterBar.vue
 apps/web/app/components/app/FilterSheet.vue
 apps/web/app/components/app/FormDialog.vue
 apps/web/app/components/app/FormField.vue
+apps/web/app/components/app/HeldWorkNotice.vue
 apps/web/app/components/app/IconButton.vue
 apps/web/app/components/app/LoadingState.vue
 apps/web/app/components/app/LocaleToggle.vue
@@ -446,6 +447,7 @@ apps/web/app/composables/agentGrants.ts
 apps/web/app/composables/githubEvidenceApi.ts
 apps/web/app/composables/identitySettings.ts
 apps/web/app/composables/passwordSettings.ts
+apps/web/app/composables/pinnedWrite.ts
 apps/web/app/composables/privacySettings.ts
 apps/web/app/composables/projectEvidenceApi.ts
 apps/web/app/composables/projectProposalsApi.ts

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 
+import HeldWorkNotice from '@/components/app/HeldWorkNotice.vue';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
   Dialog,
@@ -53,6 +54,7 @@ async function copyId(): Promise<void> {
       <DialogHeader>
         <DialogTitle>{{ copy.reportTitle }}</DialogTitle>
         <DialogDescription>{{ copy.reportBody }}</DialogDescription>
+        <HeldWorkNotice />
       </DialogHeader>
       <div class="grid gap-1">
         <span class="text-sm font-medium">{{ copy.reportId }}</span>

@@ -1695,6 +1695,7 @@ describe('resume list page language action', () => {
     const auth = {
       user: computed(() => ({ id: ownerId.value })),
       authState,
+      recheckAccount: () => null,
     };
     const accepted = acceptedFixture();
     const item = summary();

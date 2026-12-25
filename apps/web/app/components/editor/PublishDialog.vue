@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useHeldWork } from '@/composables/useUnsavedNavigationGuard';
 import { computed, ref, useId, watch } from 'vue';
 
 import FormDialog from '@/components/app/FormDialog.vue';
@@ -272,6 +273,11 @@ function focusIssue(path: string): void {
   close();
   emit('focus-issue', path);
 }
+
+useHeldWork(() => props.open && (
+  slug.value !== (props.record.accepted.metadata.slug ?? '')
+  || pageTitle.value !== (storedPage.value.publicTitle ?? '')
+  || tabIcon.value !== (storedPage.value.faviconEmoji ?? '')));
 </script>
 
 <template>

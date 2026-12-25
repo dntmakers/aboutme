@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useHeldWork } from '@/composables/useUnsavedNavigationGuard';
 import { computed } from 'vue';
 
 import FormField from '@/components/app/FormField.vue';
@@ -22,6 +23,8 @@ const error = computed(() => {
 const disabled = computed(() => props.picker.blocked.value
   || props.picker.atLimit.value
   || props.picker.link.value.trim() === '');
+
+useHeldWork(() => props.picker.link.value.trim() !== '');
 </script>
 
 <template>

@@ -3,6 +3,7 @@ import { useMediaQuery } from '@vueuse/core';
 import { computed, watch } from 'vue';
 
 import AppSheetContent from '@/components/app/AppSheetContent.vue';
+import HeldWorkNotice from '@/components/app/HeldWorkNotice.vue';
 import StatusBanner from '@/components/app/StatusBanner.vue';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
@@ -114,6 +115,7 @@ function onCloseAutoFocus(event: Event): void {
       >
         {{ copy.add }}
       </component>
+      <HeldWorkNotice />
       <StatusBanner
         v-if="picker.outcome.value === 'connected'"
         kind="success"

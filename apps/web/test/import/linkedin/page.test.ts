@@ -3,6 +3,9 @@ import { flushPromises } from '@vue/test-utils';
 import { ref } from 'vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import {
+  holdsUnsavedWork,
+} from '../../../app/composables/useUnsavedNavigationGuard';
 import { buildReview } from '../../../app/import/linkedin/build';
 import { resumeCreateCopy } from '../../../app/i18n/resume-create';
 import LinkedinImportPage from '../../../app/pages/app/import/linkedin.vue';
@@ -67,6 +70,36 @@ describe('/app/import/linkedin', () => {
     }));
     importLinkedInPdfMock.mockReset();
     createMock.mockReset();
+  });
+
+  it('reports held work once a profile is under review', async () => {
+    const review = buildReview({
+      profile: { fullName: 'Sample Person', headline: 'Product Manager' },
+      contacts: [],
+      work: [],
+      education: [],
+      skills: ['Public Speaking'],
+      languages: [],
+      certificates: [],
+      dropped: [],
+    }, () => '00000000-0000-4000-8000-000000000001');
+    importLinkedInPdfMock.mockResolvedValue({ ok: true, review });
+
+    const wrapper = await mountSuspended(LinkedinImportPage);
+    await flushPromises();
+    expect(holdsUnsavedWork()).toBe(false);
+    const input = wrapper
+      .find<HTMLInputElement>('[data-testid="import-file-input"]');
+    const file = new File(
+      ['%PDF-1.4'], 'profile.pdf', { type: 'application/pdf' },
+    );
+    Object.defineProperty(input.element, 'files', { value: [file] });
+    await input.trigger('change');
+    await flushPromises();
+
+    expect(holdsUnsavedWork()).toBe(true);
+    wrapper.unmount();
+    expect(holdsUnsavedWork()).toBe(false);
   });
 
   it('shows the old browser message when supportsImport fails', async () => {

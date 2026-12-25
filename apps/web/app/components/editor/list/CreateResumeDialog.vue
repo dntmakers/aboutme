@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useHeldWork } from '@/composables/useUnsavedNavigationGuard';
 import type { Resume } from '@aboutme/schema';
 import { loadSample, type SampleLanguage } from '@aboutme/schema/samples';
 import type { OpaqueCreateOutcome } from '../../../editor/coordinator';
@@ -146,6 +147,10 @@ function persona(templateId: string): string {
     ? ''
     : sampleRole(template, sampleLanguage.value, 'en') ?? '';
 }
+
+useHeldWork(() => props.open && (
+  (titleEdited.value && title.value.trim() !== '')
+  || otherLanguage.value.trim() !== ''));
 </script>
 
 <template>

@@ -32,8 +32,7 @@
       { "retry": true },
       { "pass": 1000 },
       { "check": { "queued": 0, "sent": 3, "keys": 2, "server": { "fullName": "Bình", "headline": "Lead", "revision": "6" } } },
-      { "check": { "state": "saved" }, "only": "app" },
-      { "check": { "state": "error" }, "only": "web" }
+      { "check": { "state": "saved" } }
     ] },
     { "name": "a reused key stops the write, reads, and waits for the person", "steps": [
       { "answers": [{ "kind": "keyReused" }] },

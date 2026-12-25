@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HeldWorkNotice from './HeldWorkNotice.vue';
 import { ref } from 'vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -73,6 +74,7 @@ function onCloseAutoFocus(event: Event): void {
           }}
         </DialogDescription>
         <slot name="header-actions" />
+        <HeldWorkNotice />
       </DialogHeader>
       <form
         ref="form"
