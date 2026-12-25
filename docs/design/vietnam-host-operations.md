@@ -254,20 +254,34 @@ The operator reads the stored text before confirming. It never enters the plan,
 an audit file, the journal or CI:
 
 - The read container's output goes to `/run/aboutme-operations/` (tmpfs, root
-  0700), never to the data volume.
-- The request process sends the review lines after the plan's JSON line in the
-  same SSH reply, then removes the file. Daily retention removes one left by a
-  lost connection. `status` returns no text; a new `show-review` reads it again.
-- The wrapper requires a terminal on standard error, prints the lines there and
-  keeps standard output as the closed JSON. A run that redirects or pipes
-  standard error refuses before SSH, so stored text does not reach a captured
-  log or a session without a terminal.
+  0700, files 0600), never to the data volume. The request process reads the
+  review lines into memory and removes the files before it replies. Exit traps,
+  request completion and daily retention remove files an interrupted run left.
+- The review lines follow the plan's JSON line in the same SSH reply. `status`
+  returns no text; a new `show-review` reads it again.
+- The wrapper holds the reply in memory, so no laptop file holds the text. It
+  requires a terminal on standard error, prints there and keeps standard output
+  as the closed JSON. A run that redirects or pipes standard error refuses
+  before SSH.
 - Host and wrapper accept only printable ASCII lines of the documented forms, so
-  stored text cannot drive the terminal or imitate a status line.
+  stored text cannot send terminal control sequences or add a line. A comment
+  can still hold runs of spaces that would wrap, so the wrapper cuts each line
+  into 72-character pieces and starts every printed row with a vertical bar and
+  a space. Text on such a row is stored text, never an instruction or a status.
+  A terminal narrower than 74 columns wraps rows itself and loses that
+  guarantee.
+- After printing, the wrapper sends `shown` for the request, and only then
+  outputs the plan. Without that record `apply` and `resume` close the plan as
+  `refused`. The host also closes it when it cannot write the reply.
 - This one step is bounded at 64 KiB and 24 lines. JSON escaping turns `<`, `>`
   and `&` into six bytes, so the 8 KiB of comment text can reach 48 KiB; the
   name, account line and framing add under 2 KiB. The 24 lines are the account
   line, the review line, at most 21 comments and the end marker.
+
+The first `show-review`, even a refused one, saves a record with a review ID.
+Older host bundles reject that field and `install.sh` validates saved state, so
+they cannot be installed while the record is kept: host bundles are forward-only
+from that point.
 
 ## Audit and threat boundaries
 

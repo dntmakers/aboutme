@@ -138,6 +138,11 @@ output holds the plan JSON with the writer's `userId`, every slug in
 `shownSlugs` (possibly none) and the confirmation. Exit 4 means the review no
 longer exists, so nothing can be proved and nothing is deleted.
 
+Every printed row starts with a vertical bar; treat all of it as stored text.
+Use a terminal at least 74 columns wide. The plan JSON appears only after the
+wrapper has recorded that the text was printed. If the command fails instead,
+run `show-review` again: the unrecorded plan cannot be applied.
+
 ```sh
 id='<requestId>'
 bash deploy/vn/scripts/operations.sh apply "$id" \

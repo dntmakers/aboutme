@@ -252,7 +252,6 @@ checkpoint() { "$fence" checkpoint "$op" "$tag"; }
 active() { systemctl is-active --quiet "$1"; }
 cimd_rollback_check() { ! active aboutme-server || die 'server active'; }
 flags_check() { :; }
-flag() { echo false; }
 step_app_up() {
   "$fence" check 0 aboutme-server || die 'marker blocks start'
   [[ $(jq -r .server_image "$release_json") != "$(cat "$FIXTURE/broken-image" 2>/dev/null)" ]] || die 'image does not start'
@@ -260,7 +259,7 @@ step_app_up() {
   boundary app-up
 }
 STUB
-    sed -n "/^release_shape='/,/end'\$/p; /^flags_json() {/,/^}/p; /^server_secrets() {/,/^}/p; /^render_unit() {/,/^}/p; /^write_release_json() {/,/^}/p; /^write_web_env() {/,/^}/p" \
+    sed -n "/^release_shape='/,/end'\$/p; /^flags_json() {/,/^}/p; /^flag() {/,/^}/p; /^server_secrets() {/,/^}/p; /^render_unit() {/,/^}/p; /^write_release_json() {/,/^}/p; /^write_web_env() {/,/^}/p" \
       "$here/scripts/deploy-host.sh" | sed "s|/etc/aboutme|\$FIXTURE/etc|g"
     cat <<'STUB'
 source "$lib/operation-reload.sh"

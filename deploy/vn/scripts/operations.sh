@@ -90,14 +90,20 @@ for component in server web caddy; do
   provenance_verify "$component" "$digest" "$tag" "$commit" >/dev/null 2>&1 || fail refused
 done
 host_request() {
-  local rc=0 limit=16384 review=''
+  local rc=0 limit=16384 review='' reply first LC_ALL=C
   review=$(jq -r 'select(.verb=="show-review") | .reviewId' <<<"$1")
   [[ -z $review ]] || limit=81920
-  printf '%s\n' "$1" | remote "sudo $lib/operation-run.sh request" >"$work/reply" 2>"$work/error" || rc=$?
+  reply=$(
+    status=0
+    printf '%s\n' "$1" | remote "sudo $lib/operation-run.sh request" 2>"$work/error" | head -c "$((limit + 1))" || status=$?
+    printf x
+    exit "$status"
+  ) || rc=$?
+  reply=${reply%x}
   if ((rc != 0)); then
     case $rc in
       1)
-        [[ ! -s $work/reply && $(wc -c <"$work/error") -le 32 ]] || fail protocol_failed
+        [[ -z $reply && $(wc -c <"$work/error") -le 32 ]] || fail protocol_failed
         IFS= read -r error <"$work/error" || fail protocol_failed
         [[ $(wc -c <"$work/error") == $((${#error}+1)) ]] || fail protocol_failed
         case $error in
@@ -111,22 +117,34 @@ host_request() {
       *) fail protocol_failed ;;
     esac
   fi
-  [[ $(wc -c <"$work/reply") -le $limit ]] || fail protocol_failed
-  if [[ -n $review ]]; then
-    tail -n +2 "$work/reply" >"$work/review"
-    head -n 1 "$work/reply" >"$work/first" && mv "$work/first" "$work/reply"
-    [[ $(wc -c <"$work/reply") -le 16384 ]] || fail protocol_failed
+  ((${#reply} <= limit)) || fail protocol_failed
+  review_text=''
+  if [[ -n $review && $reply == *$'\n'* ]]; then
+    first=${reply%%$'\n'*}
+    review_text=${reply#*$'\n'}
+    reply=$first$'\n'
+    ((${#reply} <= 16384)) || fail protocol_failed
   fi
-  operation_state wire '' 3<"$work/reply" >"$work/state" 2>/dev/null || fail protocol_failed
-  [[ -z $review ]] || print_review "$review"
+  operation_state wire '' 3< <(printf '%s' "$reply") >"$work/state" 2>/dev/null || fail protocol_failed
+  [[ -z $review ]] || check_review "$review"
 }
-print_review() {
+check_review() {
   if jq -e --arg review "$1" '.phase=="planned" and .action.reviewId==$review' "$work/state" >/dev/null; then
-    operation_review_lines_valid "$work/review" "$1" || fail protocol_failed
-    cat "$work/review" >&2
+    operation_review_text_valid "$review_text" "$1" || fail protocol_failed
   else
-    [[ ! -s $work/review ]] && jq -e '.phase!="planned"' "$work/state" >/dev/null || fail protocol_failed
+    [[ -z $review_text ]] && jq -e '.phase!="planned"' "$work/state" >/dev/null || fail protocol_failed
   fi
+}
+show_review() {
+  local text=$review_text line
+  while [[ -n $text ]]; do
+    line=${text%%$'\n'*} text=${text#*$'\n'}
+    while ((${#line} > 72)); do
+      printf '| %s\n' "${line:0:72}" >&2 || return 1
+      line=${line:72}
+    done
+    printf '| %s\n' "$line" >&2 || return 1
+  done
 }
 save_recovery_copy() {
   local digest=$1 request=$2 directory name
@@ -153,8 +171,17 @@ for path in sys.argv[1:]:
     os.close(fd)
 PY
 }
+review_text=''
 host_request "$envelope"
 case $(jq -r .verb <<<"$envelope") in
+  show-review)
+    if [[ -n $review_text ]]; then
+      id=$(jq -r .requestId "$work/state")
+      show_review || fail refused
+      host_request "$(jq -cn --arg id "$id" '{verb:"shown",requestId:$id}')"
+      jq -e --arg id "$id" '.requestId==$id and .phase=="planned"' "$work/state" >/dev/null || fail protocol_failed
+    fi
+    ;;
   resume | retire)
     if jq -e '.phase!="closed" and .recoveryCopy!=null and .recoveryCopy.received==false' "$work/state" >/dev/null; then
       id=$(jq -r .requestId <<<"$envelope")

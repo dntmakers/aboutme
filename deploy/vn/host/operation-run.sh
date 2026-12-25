@@ -22,6 +22,17 @@ request_lock() {
   flock -w 30 "$request_fd" || refuse
   operation_load "$id" || refuse
 }
+request_refuse_plan() {
+  state=$(jq '.phase="closed" | .outcome="refused" | .expiresAt=null | .confirmation=null | .reserved=false | .pendingVerb="none" | .intent="none"' <<<"$state")
+  operation_save
+}
+request_shown() {
+  request_lock
+  ! rotation_is && account_by_review && [[ $(jq -r .phase <<<"$state") == planned ]] && request_unit_stopped || refuse
+  [[ ! -L $operations_dir/$id/shown ]] || refuse
+  : >"$operations_dir/$id/shown" || refuse
+  operation_output "$id"
+}
 request_unit_stopped() {
   local unit_state
   unit_state=$(systemctl show --all --property=ActiveState --property=Job "aboutme-operation@$id.service" 2>/dev/null) || return 1
@@ -82,7 +93,7 @@ request_plan() {
   request_lock
   request_start
   flock -u "$request_fd"
-  local stop_at=$((SECONDS+60))
+  local stop_at=$((SECONDS+60)) review_text=''
   while ((SECONDS<stop_at)); do
     operation_load "$id" || refuse
     if [[ $(jq -r .phase <<<"$state") != planning ]] && request_unit_stopped; then break; fi
@@ -90,6 +101,7 @@ request_plan() {
   done
   if request_unit_stopped; then
     request_lock
+    ! account_by_review || review_text=$(account_review_read)
     request_finish || refuse
   fi
   if [[ $(jq -r .outcome <<<"$state") == refused ]]; then
@@ -103,12 +115,11 @@ request_plan() {
   operation_output "$id"
 }
 request_review_deliver() {
-  local file
-  file=$(account_review_file)
-  [[ -f $file && ! -L $file ]] && operation_review_lines_valid "$file" "$(account_reference)" || refuse
-  operation_output "$id"
-  cat "$file"
-  account_review_clear
+  trap '' PIPE
+  if [[ -z $review_text ]] || ! { operation_output "$id" && printf '%s\n' "$review_text"; }; then
+    request_refuse_plan || refuse
+    refuse
+  fi
 }
 
 request_challenge() {
@@ -128,6 +139,7 @@ request_finish() {
   local outcome phase
   if rotation_is; then rotation_finish; return; fi
   request_unit_stopped && account_attempts_stopped || return 1
+  account_review_clear || return 1
   phase=$(jq -r .phase <<<"$state") outcome=$(jq -r .action.writeOutcome <<<"$state")
   if [[ $phase == planned ]]; then
     if [[ $(date -u +%s) -ge $(date -u -d "$(jq -r .expiresAt <<<"$state")" +%s) || $(jq -r .pendingVerb <<<"$state") == abort ]]; then
@@ -184,6 +196,10 @@ request_existing() {
   if rotation_is; then rotation_request "$verb" "$confirmation"; return; fi
   case $verb in retire | rebind) refuse invalid_request 2 ;; esac
   phase=$(jq -r .phase <<<"$state") write=$(jq -r .action.writeOutcome <<<"$state")
+  if [[ $phase == planned && $verb != abort ]] && account_by_review && [[ ! -f $operations_dir/$id/shown ]]; then
+    request_refuse_plan || refuse
+    refuse
+  fi
   if [[ $verb == apply ]]; then
     [[ $(jq -r .action.userId <<<"$state") != null && $confirmation == "delete-account:$id:$(jq -r .action.userId <<<"$state"):$(account_confirmation_target)" ]] || refuse invalid_request 2
     if [[ $phase != planned ]]; then
@@ -318,7 +334,7 @@ operation_effect() {
 }
 
 operation_prune() {
-  local path
+  local path failed=0
   for path in "$operations_dir"/*; do
     [[ -d $path && ! -L $path ]] || continue
     id=${path##*/}
@@ -327,19 +343,19 @@ operation_prune() {
       [[ ! -L $path/.request.lock ]] || exit 1
       exec {prune_fd}>"$path/.request.lock"
       flock -n "$prune_fd" || exit 0
-      operation_load "$id" || exit 1
       if [[ -e $operation_review_dir/$id.review || -e $operation_review_dir/$id.output ]] && request_unit_stopped; then
         account_review_clear || exit 1
       fi
+      operation_load "$id" || exit 1
       if [[ $(jq -r .phase <<<"$state") == planned && $(jq -r .reserved <<<"$state") == true && $(date -u +%s) -ge $(date -u -d "$(jq -r .expiresAt <<<"$state")" +%s) ]]; then
         [[ $(jq -r .fenceHeld <<<"$state") == false ]] || exit 0
         request_unit_stopped && account_attempts_stopped || exit 0
         state=$(jq '.phase="closed" | .outcome="aborted" | .expiresAt=null | .confirmation=null | .reserved=false | .pendingVerb="none" | .intent="none"' <<<"$state")
         operation_save || exit 1
       fi
-    ) || return 1
+    ) || failed=1
   done
-  operation_state prune ''
+  ((failed == 0)) && operation_state prune ''
 }
 
 operation_main() {
@@ -351,7 +367,11 @@ operation_main() {
       id=$(jq -r '.requestId // empty' <<<"$envelope")
       case $(jq -r .verb <<<"$envelope") in
         show) request_new "$(jq -r .slug <<<"$envelope")" ;;
-        show-review) request_new "$(jq -r .reviewId <<<"$envelope")" reviewId ;;
+        show-review)
+          trap account_review_clear EXIT
+          request_new "$(jq -r .reviewId <<<"$envelope")" reviewId
+          ;;
+        shown) request_shown ;;
         plan) rotation_new "$(jq -r .kind <<<"$envelope")" ;;
         status) operation_output "$id" ;;
         apply | rebind) request_existing "$(jq -r .verb <<<"$envelope")" "$(jq -r .confirmation <<<"$envelope")" ;;
@@ -367,6 +387,7 @@ operation_main() {
     2:run)
       id=$2
       operation_id_valid "$id" || refuse invalid_request 2
+      trap 'rm -f "$operation_review_dir/$id.output"' EXIT
       request_lock
       [[ $(jq -r .pendingVerb <<<"$state") != none ]] || refuse
       request_fence || refuse

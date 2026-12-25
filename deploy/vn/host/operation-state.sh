@@ -94,7 +94,7 @@ def confirmed(text,request):
 def envelope(x):
     if not isinstance(x,dict): raise ValueError('object')
     verb=x.get('verb')
-    keys={'plan':'verb kind','retire':'verb requestId','rebind':'verb requestId confirmation','recovery-copy':'verb requestId sha256','show':'verb kind slug','show-review':'verb kind reviewId','apply':'verb requestId confirmation','status':'verb requestId','resume':'verb requestId','verify':'verb requestId','abort':'verb requestId','proof':'verb requestId phase nonce result'}
+    keys={'plan':'verb kind','retire':'verb requestId','rebind':'verb requestId confirmation','recovery-copy':'verb requestId sha256','show':'verb kind slug','show-review':'verb kind reviewId','apply':'verb requestId confirmation','shown':'verb requestId','status':'verb requestId','resume':'verb requestId','verify':'verb requestId','abort':'verb requestId','proof':'verb requestId phase nonce result'}
     if not isinstance(verb,str) or verb not in keys: raise ValueError('verb')
     exact(x,keys[verb])
     if verb == 'plan':
@@ -399,12 +399,22 @@ except (ValueError,TypeError,KeyError,OSError,OverflowError,RecursionError):
 PY
 }
 
+operation_review_text_valid() {
+  local LC_ALL=C text=$1 line count=0 pattern
+  ((${#text} <= 65536)) && [[ $text == *$'\n' && $text != *[!$'\n'' '-'~']* ]] || return 1
+  pattern="^review id=$2 saved=[0-9]{4}(-[0-9]{2}){2}T([0-9]{2}:){2}[0-9]{2}Z name=\"([^\"\\]|\\\\.)*\"\$"
+  while [[ -n $text ]]; do
+    line=${text%%$'\n'*} text=${text#*$'\n'}
+    ((++count <= 22)) && [[ $line =~ $pattern ]] || return 1
+    pattern='^comment "([^"\\]|\\.)*"$'
+  done
+}
 operation_review_lines_valid() {
-  local file=$1 review=$2
-  [[ -f $file && $(wc -c <"$file") -le 65536 && $(wc -l <"$file") -ge 1 && $(wc -l <"$file") -le 22 ]] || return 1
-  [[ $(LC_ALL=C tr -d '\n -~' <"$file" | wc -c) -eq 0 && $(tail -c 1 "$file" | wc -l) -eq 1 ]] || return 1
-  LC_ALL=C grep -qE "^review id=$review saved=[0-9]{4}(-[0-9]{2}){2}T([0-9]{2}:){2}[0-9]{2}Z name=\"([^\"\\]|\\\\.)*\"$" < <(head -n 1 "$file") || return 1
-  ! LC_ALL=C grep -qvE '^comment "([^"\\]|\\.)*"$' < <(tail -n +2 "$file")
+  local file=$1 text
+  [[ -f $file && $(wc -c <"$file") -le 65536 ]] || return 1
+  [[ $(LC_ALL=C tr -d '\n -~' <"$file" | wc -c) -eq 0 ]] || return 1
+  text=$(cat "$file" && echo x) || return 1
+  operation_review_text_valid "${text%x}" "$2"
 }
 operation_envelope() { operation_state envelope '' 3<<<"$1"; }
 operation_load() { state=$(operation_state load "$1"); }

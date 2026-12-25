@@ -72,6 +72,7 @@ Every request envelope is one JSON object, no unknown fields or extra lines.
 | `apply`, `rebind`                               | `requestId`, `confirmation`                  |
 | `status`, `resume`, `verify`, `abort`, `retire` | `requestId`                                  |
 | `proof`                                         | `requestId`, `phase`, `nonce`, `result`      |
+| `shown` (sent by the wrapper only)              | `requestId`                                  |
 | `recovery-copy`                                 | `requestId`, `sha256` (64 lowercase hex)     |
 
 IDs, slug and confirmation use the main design's grammar. Proof result is

@@ -174,10 +174,19 @@ native_app_check() {
   ' <<<"$flags" >/dev/null || die "flags.env holds NATIVE_APP_* settings the server refuses"
 }
 
+flags_values_check() {
+  local name
+  name=$(jq -r 'first(to_entries[] | select((.key | endswith("_ENABLED")) and .key != "PROVIDER_LOGIN_ENABLED"
+    and .value != "" and .value != "true" and .value != "false") | .key) // empty' <<<"$flags")
+  [[ -z $name ]] || die "flags.env $name must be true, false, or empty"
+  native_app_check
+}
+
 flags_check() {
   local minimum
   minimum=$("$fence" read | jq -er .minimum_release) || die "could not read the release fence"
   check_floor() {
+    if [[ -n ${restoring:-} ]] && (($1_candidate < $2)); then return 0; fi
     if [[ $(flag "$1") == true ]] && ((minimum < $2)); then
       die "flags.env turns $1 on while the release fence is below $3; run deploy.sh --activate first"
     fi
@@ -191,12 +200,20 @@ flags_check() {
   check_floor TOTP_ENROLLMENT_ENABLED "$fence_epoch_totp" v0.4.7
   check_floor SIGN_IN_TO_VIEW_ENABLED "$fence_epoch_signin" v0.6.26
   check_floor CHANGE_REVIEW_ENABLED "$fence_epoch_review" v0.10.7
-  native_app_check
+  [[ -n ${restoring:-} ]] || flags_values_check
+}
+
+flags_preflight() {
+  flags=$(flags_json)
+  flags_check "$1"
+  secrets_block=$(server_secrets)
 }
 
 write_web_env() {
   local file=/etc/aboutme/web-flags.env
-  printf 'CHANGE_REVIEW_ENABLED=%s\n' "$(flag CHANGE_REVIEW_ENABLED)" >"$file.tmp"
+  local value=false
+  [[ $(flag CHANGE_REVIEW_ENABLED) != true ]] || value=true
+  printf 'CHANGE_REVIEW_ENABLED=%s\n' "$value" >"$file.tmp"
   chmod 0644 "$file.tmp"
   sync "$file.tmp"
   mv -f "$file.tmp" "$file"
@@ -388,7 +405,7 @@ step_render() {
 }
 
 step_restore_previous() {
-  local p
+  local p restoring=1
   if (($#)); then
     p=$(jq -ce "$release_shape" <<<"$1" 2>/dev/null) || die "saved release is malformed"
     [[ $(release_number "$(jq -r .release_tag <<<"$p")") == "$(jq -r .release_number <<<"$p")" &&
@@ -406,9 +423,8 @@ step_restore_previous() {
 }
 
 step_secrets_check() {
-  local name block missing=0
-  flags=$(flags_json)
-  block=$(server_secrets)
+  local name missing=0
+  flags_preflight "$(release_number "$tag")"
   while read -r name; do
     [[ $name =~ ^[a-z0-9-]+$ ]] || die "malformed secret name in a template"
     if ! podman secret exists "$name"; then
@@ -417,7 +433,7 @@ step_secrets_check() {
     fi
   done < <({
     cat "$templates"/*.container.in
-    printf '%s\n' "$block"
+    printf '%s\n' "$secrets_block"
   } | sed -n 's/^Secret=\([^,]*\),.*/\1/p' | sort -u)
   ((!missing)) || die "create the missing secrets with secrets.sh, then rerun"
   say "every referenced secret exists"

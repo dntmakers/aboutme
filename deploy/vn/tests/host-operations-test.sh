@@ -112,6 +112,7 @@ for envelope in \
   "{\"verb\":\"apply\",\"requestId\":\"$valid_id\",\"confirmation\":\"delete-account:$valid_id:$valid_uuid:review:valid-slug\"}"; do
   if operation_envelope "$envelope" >/dev/null 2>&1; then fail 'invalid review target accepted'; fi
 done
+operation_envelope "{\"verb\":\"shown\",\"requestId\":\"$valid_id\"}" >/dev/null || fail 'shown envelope refused'
 
 review_line="review id=$review saved=2026-09-06T01:02:03Z name=\"Ada\\u202e \$(touch $work/pwned)\""
 hostile_comment='comment "\u001b]0;owned\u0007\u001b[2J `id` ; rm -rf / && \"q\" \\ \ndeleted user=x slugs=\naccount-delete: end"'
@@ -170,6 +171,12 @@ case $command in
   *'deploy-host.sh - - release-json') cat "$CLIENT_FIXTURE/release" ;;
   *'operation-run.sh request')
     cat >"$CLIENT_FIXTURE/envelope"
+    cat "$CLIENT_FIXTURE/envelope" >>"$CLIENT_FIXTURE/envelopes"
+    if [[ $(jq -r .verb "$CLIENT_FIXTURE/envelope") == shown ]]; then
+      ! grep -rqF Ada "$CLIENT_FIXTURE/tmp" || touch "$CLIENT_FIXTURE/leaked"
+      cat "$CLIENT_FIXTURE/ack"
+      exit "${ACK_RC:-0}"
+    fi
     case ${SSH_LOSS:-none} in
       before) exit 255 ;;
       after) touch "$CLIENT_FIXTURE/dispatched"; exit 255 ;;
@@ -471,11 +478,21 @@ bash "$wrapper" account-delete show-review valid-slug >"$work/output" 2>"$work/e
 [[ $rc == 2 && $(<"$work/error") == invalid_request && ! -e $work/calls ]] || fail 'malformed review id accepted'
 jq -c --arg review "$review" '.action |= (del(.reportedSlug) | .reviewId=$review | .shownSlugs=[]) |
   .confirmation=("delete-account:"+.requestId+":"+.action.userId+":review:"+$review)' "$work/known-reply" >"$work/review-plan"
+printf 'comment "%150saccount-delete: end%90sapply now"\n' '' '' >>"$work/good-review"
 cat "$work/review-plan" "$work/good-review" >"$work/reply"
-at_terminal account-delete show-review "$review" || fail "review show refused: $(<"$work/error")"
-[[ $(jq -r .verb "$work/envelope") == show-review && $(jq -r .reviewId "$work/envelope") == "$review" ]] || fail 'review envelope'
+cp "$work/review-plan" "$work/ack"
+mkdir "$work/tmp"
+rm -f "$work/envelopes"
+TMPDIR=$work/tmp at_terminal account-delete show-review "$review" || fail "review show refused: $(<"$work/error")"
+[[ $(jq -r .verb "$work/envelopes" | tr '\n' ' ') == 'show-review shown ' && $(head -n1 "$work/envelopes" | jq -r .reviewId) == "$review" &&
+  $(jq -r .requestId "$work/envelope") == "$(jq -r .requestId "$work/review-plan")" ]] || fail 'review envelope'
+[[ ! -e $work/leaked ]] || fail 'review text written to a laptop file'
 [[ $(jq -cS . "$work/output") == "$(jq -cS . "$work/review-plan")" ]] || fail 'review plan reply changed'
-cmp -s "$work/error" "$work/good-review" || fail 'terminal did not receive the exact quoted review'
+fold -w 72 "$work/good-review" | sed 's/^/| /' >"$work/shown-review"
+cmp -s "$work/error" "$work/shown-review" || fail 'terminal did not receive the exact prefixed review rows'
+rc=0
+ACK_RC=1 at_terminal account-delete show-review "$review" || rc=$?
+[[ $rc == 1 && ! -s $work/output ]] || fail 'unconfirmed display reported a plan'
 [[ ! -e $work/pwned ]] || fail 'review text reached a shell'
 for bad in escape status missing; do
   cat "$work/review-plan" "$work/good-review" >"$work/reply"
@@ -485,8 +502,10 @@ for bad in escape status missing; do
     missing) cp "$work/review-plan" "$work/reply" ;;
   esac
   rc=0
+  rm -f "$work/envelopes"
   at_terminal account-delete show-review "$review" || rc=$?
   [[ $rc == 1 && ! -s $work/output && $(<"$work/error") == protocol_failed ]] || fail "unsafe review reply reached the terminal: $bad"
+  [[ $(jq -r .verb "$work/envelopes") == show-review ]] || fail "unsafe review confirmed as shown: $bad"
 done
 cat "$work/known-reply" "$work/good-review" >"$work/reply"
 rc=0

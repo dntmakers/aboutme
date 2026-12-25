@@ -5,10 +5,12 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 fail() { printf 'server unit: %s\n' "$*" >&2; exit 1; }
 host=$root/deploy/vn/scripts/deploy-host.sh
-helpers=(flags_json flag server_secrets native_app_check flags_check write_web_env render_unit render_all step_secrets_check
+helpers=(release_number release_read flags_json flag server_secrets native_app_check flags_values_check flags_check flags_preflight
+  write_web_env render_unit render_all step_secrets_check step_restore_previous
   cimd_env_mcp_flag cimd_effective_mcp_flag)
 {
   grep -E '^fence_epoch[a-z_]*=[0-9]+$' "$host"
+  sed -n "/^release_shape='/,/end'\$/p" "$host"
   for helper in "${helpers[@]}"; do
     sed -n "/^$helper() {/,/^}/p" "$host"
   done
@@ -58,7 +60,7 @@ attempt() {
 }
 
 # shellcheck disable=SC2034
-templates=$root/deploy/vn/host/quadlet fence=fence_stub flags='{}' secrets_block=''
+templates=$root/deploy/vn/host/quadlet fence=fence_stub flags='{}' secrets_block='' tag=v0.9.0
 cp "$root/deploy/vn/host/env/flags.env.example" "$work/flags.env"
 {
   sed -n 's/^Secret=\([^,]*\),.*/\1/p' "$templates"/*.container.in
@@ -250,3 +252,51 @@ mkdir -p "$work/web-floor"
 fence_stub() { [[ $1 == check ]] || printf '{"minimum_release":0}\n'; }
 attempt "$work/web-floor/out" render_all v0.10.7 10007 "$server" "$web" "$caddy" "$caddy" v0.10.7 10007
 ((status != 0)) && [[ ! -e $work/web-flags.env && ! -e $units ]] || fail 'a refused floor still wrote the web flag or a unit'
+
+use_secrets
+fence_stub() { [[ $1 == check ]] || printf '{"minimum_release":10007}\n'; }
+# shellcheck disable=SC2034
+tag=v0.10.7
+for setting in NATIVE_APP_MIN_BUILD_IOS=0 NATIVE_APP_ENABLED=yes CHANGE_REVIEW_ENABLED=True CHANGE_REVIEW_ENABLED=yes \
+  CHANGE_REVIEW_ENABLED=1 SIGN_IN_TO_VIEW_ENABLED=TRUE PREVIEW_CARD_ENABLED=on PASSWORD_REGISTRATION_ENABLED=0; do
+  cp "$root/deploy/vn/host/env/flags.env.example" "$work/flags.env"
+  sed -i "s|^${setting%%=*}=.*|$setting|" "$work/flags.env"
+  grep -qxF "$setting" "$work/flags.env" || fail "fixture lacks $setting"
+  : >"$work/effects"
+  attempt "$work/check.out" step_secrets_check
+  want=${setting%%=*}
+  [[ $want != NATIVE_APP_MIN_* ]] || want='NATIVE_APP_* settings'
+  ((status != 0)) && grep -qF "$want" "$work/check.out" || fail "secrets-check accepted $setting"
+  [[ ! -s $work/effects ]] || fail "a refused $setting changed a service"
+done
+cp "$root/deploy/vn/host/env/flags.env.example" "$work/flags.env"
+sed -i 's/^CHANGE_REVIEW_ENABLED=.*/CHANGE_REVIEW_ENABLED=true/' "$work/flags.env"
+attempt "$work/check.out" step_secrets_check
+((status == 0)) || fail "secrets-check refused change review at its floor: $(cat "$work/check.out")"
+# shellcheck disable=SC2034
+tag=v0.10.6
+attempt "$work/check.out" step_secrets_check
+((status != 0)) && grep -qF v0.10.7 "$work/check.out" || fail 'secrets-check accepted a candidate below a flag floor'
+
+checkpoint() { :; }
+cimd_rollback_check() { :; }
+previous=$(jq -cn --arg s "$server" --arg w "$web" --arg c "$caddy" '{release_tag:"v0.9.0",release_number:9000,maintenance_tag:"v0.9.0",
+  maintenance_number:9000,server_image:$s,web_image:$w,caddy_image:$c,maintenance_image:$c}')
+fence_stub() { [[ $1 == check ]] || printf '{"minimum_release":9000}\n'; }
+for setting in NATIVE_APP_MIN_BUILD_IOS=0 NATIVE_APP_ENABLED=yes CHANGE_REVIEW_ENABLED=True CHANGE_REVIEW_ENABLED=true; do
+  cp "$root/deploy/vn/host/env/flags.env.example" "$work/flags.env"
+  sed -i "s|^${setting%%=*}=.*|$setting|" "$work/flags.env"
+  rm -rf "$work/restored" "$work/web-flags.env"
+  mkdir -p "$work/restored"
+  # shellcheck disable=SC2034
+  units=$work/restored/units
+  attempt "$work/restored/out" step_restore_previous "$previous"
+  ((status == 0)) || fail "$setting blocked the previous release: $(cat "$work/restored/out")"
+  [[ -f $units/aboutme-server.container && $(<"$work/web-flags.env") =~ ^CHANGE_REVIEW_ENABLED=(true|false)$ ]] ||
+    fail "the previous release was not rendered with $setting"
+done
+cp "$root/deploy/vn/host/env/flags.env.example" "$work/flags.env"
+sed -i 's/^TOTP_ENROLLMENT_ENABLED=.*/TOTP_ENROLLMENT_ENABLED=true/' "$work/flags.env"
+fence_stub() { [[ $1 == check ]] || printf '{"minimum_release":0}\n'; }
+attempt "$work/restored/out" step_restore_previous "$previous"
+((status != 0)) || fail 'restore dropped the floor of a setting the previous release reads'

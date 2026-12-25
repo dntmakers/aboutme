@@ -145,8 +145,10 @@ DEPLOY_HOST=<host> bash deploy/vn/scripts/deploy.sh --activate <tag>
 
 Deploy a capable release with its feature flag off, prove it healthy, activate
 the floor, then enable the flag in `/etc/aboutme/flags.env` and redeploy the
-same tag. The floors are v0.4.2 for passkeys, v0.4.7 for TOTP, and v0.6.26 for
-sign in to view. A raised floor stays raised if a later step fails.
+same tag. The floors are v0.4.2 for passkeys, v0.4.7 for TOTP, v0.6.26 for sign
+in to view, and v0.10.7 for change review. A raised floor stays raised if a
+later step fails. The deploy checks `flags.env` before any downtime and stops on
+a value the server would refuse.
 
 `fence.sh raise` refuses a tag above the tracked floor in the installed
 `fence.sh` ([release floors](../design/release-floors.md)); the deployer refuses

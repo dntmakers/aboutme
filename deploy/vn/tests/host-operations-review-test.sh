@@ -54,7 +54,12 @@ timeout() { shift; "$@"; }
 podman() {
   case $1 in
     create) printf '%s\n' "${*: -3}" >>"$work/review-commands" ;;
-    start) cat "$work/server-output"; return "$server_rc" ;;
+    start)
+      if [[ -e $operation_review_dir ]]; then
+        stat -c '%a' "$operation_review_dir" "$operation_review_dir"/*.output >"$work/modes"
+      fi
+      cat "$work/server-output"; return "$server_rc"
+      ;;
     *) fail 'unexpected Podman call' ;;
   esac
 }
@@ -79,6 +84,84 @@ id=$(jq -r .requestId <<<"$plan")
 [[ $(<"$work/review-commands") == "account-delete show-review $review" ]] || fail 'review show command'
 if grep -rqE 'PRIVATEMARKER|u003c|Ada' "$operations_dir"; then fail 'review text reached request state'; fi
 [[ -z $(ls -A "$operation_review_dir") ]] || fail 'review text retained'
+[[ $(<"$work/modes") == $'700\n600' ]] || fail 'review directory or file mode'
+planned=$id
+[[ $(account_review_file) == "$operation_review_dir/$id.review" ]] || fail 'review file path'
+(
+  operation_save() { state=$(operation_state save "$id" 3<<<"$state") && { [[ ! -e $(account_review_file) ]] || stat -c '%a' "$(account_review_file)" >"$work/review-mode"; }; }
+  request_new "$review" reviewId >/dev/null
+) || fail 'second review plan refused'
+[[ $(<"$work/review-mode") == 600 ]] || fail 'review file mode'
+
+refused_plan() {
+  [[ $(jq -r '[.phase,.outcome,(.confirmation//"-"),(.reserved|tostring)]|join(":")' "$operations_dir/$1/state.json") == closed:refused:-:false ]]
+}
+answer=$(request_new "$review" reviewId) || fail 'third review plan refused'
+id=$(head -n1 <<<"$answer" | jq -r .requestId)
+for verb in apply resume; do
+  answer=$(request_new "$review" reviewId) || fail 'review plan refused'
+  id=$(head -n1 <<<"$answer" | jq -r .requestId)
+  if (request_existing "$verb" "delete-account:$id:$user:review:$review") >/dev/null 2>&1; then
+    fail "$verb accepted a review that was never confirmed shown"
+  fi
+  refused_plan "$id" || fail "unshown review plan left open after $verb"
+done
+(
+  operation_output() { return 1; }
+  request_new "$review" reviewId >/dev/null 2>&1
+) && fail 'failed delivery reported success'
+for path in "$operations_dir"/*/; do
+  [[ $(jq -r .phase "$path/state.json") != planned || ${path%/} == */"$planned" ]] && continue
+  id=${path%/} id=${id##*/}
+  refused_plan "$id" && continue
+  [[ ! -e $path/shown ]] || fail 'failed delivery marked shown'
+done
+newest=$(ls -td "$operations_dir"/*/ | head -n1)
+id=${newest%/} id=${id##*/}
+refused_plan "$id" || fail 'failed delivery left the plan open'
+[[ -z $(ls -A "$operation_review_dir") ]] || fail 'failed delivery retained the text'
+(
+  request_finish() { exit 1; }
+  operation_main request <<<"{\"verb\":\"show-review\",\"kind\":\"account-delete\",\"reviewId\":\"$review\"}" >/dev/null 2>&1
+) && fail 'interrupted review request succeeded'
+[[ -z $(ls -A "$operation_review_dir") ]] || fail 'an interrupted request retained the text'
+
+answer=$(request_new "$review" reviewId) || fail 'finish fixture'
+id=$(head -n1 <<<"$answer" | jq -r .requestId)
+touch "$operation_review_dir/$id.review" "$operation_review_dir/$id.output"
+operation_load "$id"
+request_finish || fail 'finish refused'
+[[ -z $(ls -A "$operation_review_dir") ]] || fail 'finishing a request retained the text'
+(operation_main request <<<"{\"verb\":\"shown\",\"requestId\":\"$id\"}") >/dev/null || fail 'shown refused'
+jq -c '.expiresAt="2000-01-01T00:00:00Z"' "$operations_dir/$id/state.json" >"$work/expired"
+cat "$work/expired" >"$operations_dir/$id/state.json"
+if (request_existing apply "delete-account:$id:$user:review:$review") >/dev/null 2>&1; then fail 'expired review plan applied'; fi
+[[ $(jq -r .phase "$operations_dir/$id/state.json") != accepted ]] || fail 'expired review plan accepted'
+
+broken=$(request_id 0)
+mkdir -m 0700 "$operations_dir/$broken"
+(umask 077; echo nonsense >"$operations_dir/$broken/state.json")
+touch "$operation_review_dir/$id.review" "$operation_review_dir/$id.output"
+(operation_prune) >/dev/null 2>&1 && fail 'prune hid a malformed record'
+[[ -z $(ls -A "$operation_review_dir") ]] || fail 'prune retained review text'
+rm -rf "${operations_dir:?}/$broken"
+
+# shellcheck source=deploy/vn/host/operation-repair.sh
+source "$here/host/operation-repair.sh"
+lib=$work/lib
+rotation_flags_file=$work/repair-flags
+printf 'CHANGE_REVIEW_ENABLED=true\n' >"$rotation_flags_file"
+for floors in '10006 10006' '10007 10006' '10006 10007'; do
+  printf '#!/usr/bin/env bash\necho %q\n' "{\"minimum_release\":${floors#* }}" >"$lib/fence.sh"
+  if repair_floors "{\"release_number\":${floors% *}}"; then fail "repair accepted change review below its floor: $floors"; fi
+done
+printf '#!/usr/bin/env bash\necho %q\n' '{"minimum_release":10007}' >"$lib/fence.sh"
+repair_floors '{"release_number":10007}' || fail 'repair refused change review at its floor'
+printf '#!/usr/bin/env bash\nexit 0\n' >"$lib/fence.sh"
+
+answer=$(request_new "$review" reviewId) || fail 'final review plan refused'
+id=$(head -n1 <<<"$answer" | jq -r .requestId)
+(operation_main request <<<"{\"verb\":\"shown\",\"requestId\":\"$id\"}") >/dev/null || fail 'shown refused'
 
 head -c 66000 /dev/zero | tr '\0' a >"$work/server-output"
 oversized=$(request_new "$review" reviewId) || fail 'oversized review request failed'

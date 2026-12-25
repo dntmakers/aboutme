@@ -11,6 +11,17 @@ flags_before=$(sha256sum <"$FIXTURE/etc/flags.env")
   printf '{"minimum_release":4007}\n' >"$FIXTURE/fence.json"
   if plan view-pass-rotate; then fail 'plan accepted below the view-pass floor'; fi
 )
+(
+  fixture_copy review-flag
+  release_doc v0.10.7 10007 a >"$FIXTURE/release.json"
+  for unit in aboutme-web aboutme-server aboutme-caddy; do cat "$FIXTURE/release.json" >"$FIXTURE/units/$unit"; done
+  printf '{"minimum_release":10007}\n' >"$FIXTURE/fence.json"
+  printf 'CHANGE_REVIEW_ENABLED=true\n' >>"$FIXTURE/etc/flags.env"
+  plan view-pass-rotate || fail "review flag plan refused: $(cat "$FIXTURE/error" "$FIXTURE/unit-errors" "$FIXTURE/host-errors" 2>/dev/null)"
+  confirm apply "end-all-view-passes:$id:v0.10.7" || fail 'review flag apply refused'
+  advance closed
+  [[ $(<"$FIXTURE/etc/web-flags.env") == CHANGE_REVIEW_ENABLED=true ]] || fail 'reload wrote another web flag than flags.env holds'
+)
 plan view-pass-rotate || fail "plan refused: $(cat "$FIXTURE/error" "$FIXTURE/unit-errors" 2>/dev/null)"
 [[ $(saved .action.oldSecretId):$(saved .action.newSecretId):$(saved .action.witnessVerified) == "$old_secret:null:false" ]] || fail 'plan fields'
 confirmation="end-all-view-passes:$id:v0.10.6"

@@ -116,6 +116,12 @@ account_by_review() { jq -e '.action|has("reviewId")' <<<"$state" >/dev/null; }
 account_reference() { jq -r '.action|if has("reviewId") then .reviewId else .reportedSlug end' <<<"$state"; }
 account_confirmation_target() { jq -r '.action|if has("reviewId") then "review:\(.reviewId)" else "\(.reportedSlug)" end' <<<"$state"; }
 account_review_file() { printf '%s/%s.review\n' "$operation_review_dir" "$id"; }
+account_review_read() {
+  local file
+  file=$(account_review_file)
+  [[ -f $file && ! -L $file ]] && operation_review_lines_valid "$file" "$(account_reference)" || return 0
+  cat "$file"
+}
 account_review_clear() { rm -f "$operation_review_dir/$id.review" "$operation_review_dir/$id.output"; }
 
 account_parse_write() {
