@@ -50,5 +50,7 @@ rows are never split by number range.
 | `AC-VIEW`   | 10   | [ac-view.md](./ac-view.md)     |
 | `AC-SHOW`   | 15   | [ac-showcase.md](./ac-showcase.md) |
 | `AC-PROJ`   | 20   | [ac-proj.md](./ac-proj.md) |
+| `AC-KNOW`   | 9    | [ac-know.md](./ac-know.md) |
+| `AC-TRACK`  | 13   | [ac-track.md](./ac-track.md) |
 
-Total: 233 rows across 20 prefixes.
+Total: 255 rows across 22 prefixes.

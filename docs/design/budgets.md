@@ -41,6 +41,23 @@ the [scaling contract](scaling/README.md) and
 | Project reads and writes              | Count against resume reads and writes per account and IP            | Resume route limiters, same instances                |
 | Project slug claims                   | Count against slug claim attempts per account                       | Slug route limiter, same instance                    |
 
+## Knowledge and tracks
+
+| Budget                                                  | Limit                                                       | Where enforced                        |
+| ------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------- |
+| Knowledge articles in the manifest                      | 40                                                          | Manifest test                         |
+| Knowledge article slug, title, summary                  | 3 to 60 characters; at most 70; 50 to 160                   | Manifest test                         |
+| Knowledge article sections, actions, sources            | 2 to 8; 1 or 2; at most 8                                   | Article module test                   |
+| Track entries per account                               | 1,000                                                       | Owner-locked track store              |
+| Track entry text per account                            | 4,194,304 bytes of `byte_size`                              | Owner-locked track store              |
+| Track entry title and body                              | 120 characters; 8,192 UTF-8 bytes                           | Track validation and database checks  |
+| Track entry technologies                                | 10, each at most 40 characters                              | Track validation                      |
+| Track entry links                                       | 5; HTTPS address at most 1,024 characters; label at most 80 | Track validation                      |
+| Track entry date                                        | 1970-01-01 to the day after the server's UTC date           | Track validation                      |
+| Track list page, search text, technology names returned | 1 to 100, default 50; 1 to 80 characters; 200               | Tracks list route                     |
+| Track request body                                      | 65,536 bytes                                                | Tracks transport                      |
+| Track reads and writes                                  | Count against resume reads and writes per account and IP    | Resume route limiters, same instances |
+
 ## Runtime bounds
 
 | Budget                                                   | Target                                                                                                                                                            | Where enforced                                           |

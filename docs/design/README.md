@@ -95,6 +95,10 @@ Current behavior lives in code, deployment configuration, and
 | Other   | [GitHub evidence picker](github-evidence-picker.md)                    | Attaching evidence to a project, GitHub reads, API, storage, project page           |
 | Other   | [Change review](change-review.md)                                      | Checkpoints, restore, the review setting, and assistant proposals the owner reviews |
 | Other   | [Resume history contract](resume-history-contract.md)                  | Checkpoint storage, session rule, routes, restore, export, retention and copy       |
+| Other   | [Knowledge](knowledge.md)                                              | Public guidance pages: routes, language, content format, article list, and SEO      |
+| Other   | [Knowledge articles](knowledge-articles.md)                            | The first article set and the sections of each                                      |
+| Other   | [Tracks](tracks.md)                                                    | Private record of learning and work: entries, limits, feeding projects, agents      |
+| Other   | [Tracks contract](tracks-contract.md)                                  | Table, owner API, errors, agent tools, and export                                   |
 | Other   | [Community showcase](showcase.md)                                      | Showcase product scope, decisions, and approvals                                    |
 | Other   | [Showcase contract](showcase-contract.md)                              | Listing fields, filters, delivery, revocation, and compatibility                    |
 | Other   | [Showcase copy](showcase-copy.md)                                      | Approved bilingual interface and legal text                                         |
@@ -110,6 +114,8 @@ Current behavior lives in code, deployment configuration, and
 | Other   | [UI: projects workspace](ui/projects.md)                               | Project list and project editor screens                                             |
 | Other   | [UI: resume history](ui/resume-history.md)                             | Editor History panel, version preview, restore and delete dialogs                   |
 | Other   | [UI: project pages](ui/project-pages.md)                               | Public project list and project page layout and copy                                |
+| Other   | [UI: Knowledge pages](ui/knowledge.md)                                 | Knowledge index and article layout and copy                                         |
+| Other   | [UI: Tracks workspace](ui/tracks.md)                                   | Tracks page, entry and project dialogs, and copy                                    |
 | Other   | [UI: responsive and accessibility](ui/responsive-and-accessibility.md) | Narrow editor layouts, motion, and accessibility                                    |
 
 ## Accepted tooling transition
