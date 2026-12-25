@@ -5908,7 +5908,7 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description `proposal_changed` when a selected change has another sequence number, was already decided, or its proposal expired or was withdrawn; `proposal_stale` when the resume, a linked project or the document version moved under a selected change, which can then only be dismissed; `project_already_linked` when two entries would name the same project; or `idempotency_key_reuse`. Nothing is saved. */
+        /** @description `proposal_changed` when a selected change has another sequence number, no longer holds the same changes, was already decided, or its proposal expired or was withdrawn; `proposal_stale` when the resume, a linked project or the document version moved under a selected change, which can then only be dismissed; `project_already_linked` when two entries would name the same project; or `idempotency_key_reuse`. Nothing is saved. */
         ResumeProposalAcceptConflict: {
             headers: {
                 [name: string]: unknown;
@@ -5925,7 +5925,7 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description `proposal_changed` when a selected change has another sequence number, was already decided, or its proposal expired or was withdrawn; or `idempotency_key_reuse`. Nothing is closed. */
+        /** @description `proposal_changed` when a selected change has another sequence number, no longer holds the same changes, was already decided, or its proposal expired or was withdrawn; or `idempotency_key_reuse`. Nothing is closed. */
         ProposalRejectConflict: {
             headers: {
                 [name: string]: unknown;
