@@ -2,10 +2,13 @@ package state
 
 import (
 	"context"
+	"errors"
 	"io"
 	"io/fs"
 	"time"
 )
+
+var ErrUnsafe = errors.New("state: unsafe file")
 
 type Files interface {
 	Read(path string, limit int64) ([]byte, error)
