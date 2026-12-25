@@ -1,6 +1,7 @@
 package proposal
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"testing"
@@ -37,7 +38,7 @@ func TestOwnerDecidesRelatedChangesTogetherAfterARevert(t *testing.T) {
 	removed, inserted, order := "entry:work:"+workTwo, "entry:work:"+newEntry, "section:work:entryOrder"
 	evaluation := f.wantDecidable([]string{removed, inserted, order})
 	item := evaluation.Decidable[0]
-	if item.ID != f.changes[0].ID || item.Sequence != max(f.changes[0].Sequence, f.changes[1].Sequence) || len(item.Members) != 2 {
+	if item.ID == f.changes[0].ID || item.ID == f.changes[1].ID || item.Sequence != max(f.changes[0].Sequence, f.changes[1].Sequence) || len(item.Members) != 2 {
 		t.Fatalf("joined change = %+v", item)
 	}
 	if got := string(item.Parts[2].Result); got != `["`+workOne+`","`+newEntry+`"]` {
@@ -46,6 +47,41 @@ func TestOwnerDecidesRelatedChangesTogetherAfterARevert(t *testing.T) {
 	f.accept(0)
 	if ids := mustValues(t, f.stored).entryIDs("work"); !slices.Equal(ids, []string{workOne, newEntry}) || len(f.changes) != 0 {
 		t.Fatalf("stored entries = %v with %d changes left", ids, len(f.changes))
+	}
+}
+
+func TestListedJoinCoversEveryMember(t *testing.T) {
+	t.Parallel()
+	headline := func(value string) func(*Values) {
+		return func(v *Values) { put(v.object("personalDetails"), "headline", value) }
+	}
+	f := newFlow(t)
+	f.tool(func(v *Values) {
+		deleteEntry("project", plainTwo)(v)
+		headline("One")(v)
+	})
+	f.owner(setField(plainTwo, "title", "Edited"))
+	f.tool(insertEntry("project", 2, map[string]any{"id": newEntry, "title": "Replacement", "projectId": libraryTwo.String()}))
+	f.tool(headline("Two"))
+	f.wantStale(true, false)
+	alone := Decision{ID: f.changes[0].ID, Sequence: f.changes[0].Sequence}
+	f.owner(setField(plainTwo, "title", "Plain"))
+	items := f.evaluate().Decidable
+	if len(items) != 1 || len(items[0].Members) != 2 || items[0].Sequence != f.changes[0].Sequence || f.changes[0].Sequence <= f.changes[1].Sequence {
+		t.Fatalf("want one join whose oldest member was touched last: %+v", items)
+	}
+	listed := Decision{ID: items[0].ID, Sequence: items[0].Sequence}
+	if selected, err := Select(items, []Decision{listed}); err != nil || len(selected[0].Members) != 2 {
+		t.Fatalf("the listed join = %+v, %v", selected, err)
+	}
+	if selected, err := Select(items, []Decision{alone}); !errors.Is(err, ErrChanged) {
+		t.Errorf("a change listed alone selects %+v, %v", selected, err)
+	}
+
+	f.library[libraryTwo] = libraryProject(libraryTwo, 2)
+	f.wantStale(false, true)
+	if selected, err := Select(f.evaluate().Decidable, []Decision{listed}); !errors.Is(err, ErrChanged) {
+		t.Errorf("the listed join selects %+v, %v after it lost a member", selected, err)
 	}
 }
 

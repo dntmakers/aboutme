@@ -94,13 +94,23 @@ and the owner reverts the edit. So the owner list and both decisions join
 pending changes that hold related open parts, by the relations of merge step 6,
 each time they run. Nothing is stored. The joined change has:
 
-- the id and `created_at` of its oldest member, the highest member sequence and
-  the latest `updated_at`;
+- an id of its own, a version 5 UUID over the ids of all its members, so another
+  set of members always has another id;
+- the `created_at` of its oldest member, the highest member sequence and the
+  latest `updated_at`;
 - every member's parts and pins. An order part takes the order the members give
   together, and a part another member overrides is left out, such as a crop
   beside a photo removal.
 
-A stale change never joins. The next tool call on the proposal stores the join.
+A change that joins no other keeps its own id. A stale change never joins. The
+next tool call on the proposal stores the join in its oldest member.
+
+The members can change while the resume does not: a library save makes one
+member's pin stale, and the oldest member may be the one touched last, so
+neither its id nor the highest sequence would show the loss. The joined id does,
+and every touch of a member raises the highest sequence. The id and sequence of
+a listed change therefore select exactly the members that were listed, or
+nothing.
 
 ## Merging a tool call
 

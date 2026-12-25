@@ -5,8 +5,11 @@ import (
 	"maps"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 const (
@@ -95,42 +98,93 @@ func reviewFieldsIn(value any) []string {
 	return found
 }
 
-func TestChangeReviewOff_RealHandlersAnswerAsBefore(t *testing.T) {
+func answerText(t *testing.T, w *reviewWorld, step toolStep) string {
+	t.Helper()
+	result, err := callProjectTool(w.session, step.tool, step.arguments)
+	if err != nil || result.IsError || len(result.Content) != 1 {
+		t.Fatalf("%s = %+v, %v", step.tool, result, err)
+	}
+	text, ok := result.Content[0].(*mcp.TextContent)
+	if !ok {
+		t.Fatalf("%s answers %T", step.tool, result.Content[0])
+	}
+	return text.Text
+}
+
+func rawFields(t *testing.T, body string) map[string]json.RawMessage {
+	t.Helper()
+	var out map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(body), &out); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func TestChangeReviewOff_HiddenProposalsChangeNoAnswerByte(t *testing.T) {
 	w := newReviewWorld(t)
-	w.call(t, toolStep{"update_resume_metadata", w.write(map[string]any{"title": "Hidden proposal"})})
+	reviewed, off := w.toolServer, startToolServer(t, w.h, false)
+	resumeID, projectID := map[string]any{"resume_id": w.resume.ID.String()}, map[string]any{"project_id": w.atlas.ID.String()}
+	reads := []toolStep{
+		{"list_resumes", map[string]any{}},
+		{"get_resume", resumeID},
+		{"get_resume_for_comparison", resumeID},
+		{"get_guide", map[string]any{"guide": "review_resume", "language": "en"}},
+		{"list_projects", map[string]any{}},
+		{"get_project", projectID},
+	}
+	answers := func() []string {
+		w.toolServer = off
+		out := make([]string, len(reads))
+		for i, step := range reads {
+			out[i] = answerText(t, w, step)
+		}
+		return out
+	}
+	before := answers()
+	w.toolServer = reviewed
+	w.requireProposed(t, toolStep{"update_resume_metadata", w.write(map[string]any{"title": "Hidden proposal"})})
 	w.requireProposed(t, w.editProject(w.atlas.ID, w.atlas.Slug, w.atlas.Revision)[0])
-	w.toolServer = startToolServer(t, w.h, false)
+	for i, after := range answers() {
+		if after != before[i] {
+			t.Errorf("%s answers\n%s\nwant the bytes from before the proposals\n%s", reads[i].tool, after, before[i])
+		}
+	}
+
+	saved := answerText(t, w, toolStep{"update_resume_metadata", w.write(map[string]any{"title": "Saved title"})})
+	state := rawFields(t, answerText(t, w, toolStep{"get_resume", resumeID}))["state"]
+	if want := `{"revision":"` + strconv.FormatInt(w.resume.Revision+1, 10) + `","state":` + string(state) + `}`; saved != want {
+		t.Errorf("update_resume_metadata answers\n%s\nwant\n%s", saved, want)
+	}
+	edited := answerText(t, w, w.editProject(w.atlas.ID, w.atlas.Slug, w.atlas.Revision)[0])
+	stored := rawFields(t, answerText(t, w, toolStep{"get_project", projectID}))["project"]
+	want := `{"changed_resumes":[{"id":"` + w.resume.ID.String() + `","revision":"` + strconv.FormatInt(w.resume.Revision+2, 10) + `"}],"project":` +
+		string(stored) + `,"revision":"` + strconv.FormatInt(w.atlas.Revision+1, 10) + `"}`
+	if edited != want {
+		t.Errorf("update_project answers\n%s\nwant\n%s", edited, want)
+	}
 
 	resumeFields := []string{
 		"createdAt", "document", "downloadEnabled", "faviconEmoji", "id", "live", "lng", "publicTitle", "revision", "schemaVersion",
 		"seoGeoEnabled", "slug", "title", "updatedAt",
 	}
-	resumeID := map[string]any{"resume_id": w.resume.ID.String()}
-	edits := w.editProject(w.atlas.ID, w.atlas.Slug, w.atlas.Revision)
-	for _, step := range []toolStep{
-		{"list_resumes", map[string]any{}},
-		{"get_resume", resumeID},
-		{"get_resume_for_comparison", resumeID},
-		{"list_projects", map[string]any{}},
-		{"get_project", map[string]any{"project_id": w.atlas.ID.String()}},
-		{"update_resume_metadata", w.write(map[string]any{"title": "Saved title"})},
-		edits[0],
+	for i, tool := range []string{
+		"list_resumes", "get_resume", "get_resume_for_comparison", "get_guide", "list_projects", "get_project", "update_resume_metadata", "update_project",
 	} {
-		got := w.call(t, step)
-		if want := goldenResult(t, step.tool); !slices.Equal(sortedKeys(got), sortedKeys(want)) {
-			t.Errorf("%s answers %v, want %v", step.tool, sortedKeys(got), sortedKeys(want))
+		var got map[string]any
+		if err := json.Unmarshal([]byte(append(slices.Clone(before), saved, edited)[i]), &got); err != nil {
+			t.Fatal(err)
+		}
+		if fields := sortedKeys(goldenResult(t, tool)); !slices.Equal(sortedKeys(got), fields) {
+			t.Errorf("%s answers %v, want %v", tool, sortedKeys(got), fields)
 		}
 		if found := reviewFieldsIn(got); len(found) > 0 {
-			t.Errorf("%s shows %v", step.tool, found)
+			t.Errorf("%s shows %v", tool, found)
 		}
-		if state, ok := got["state"].(map[string]any); ok && !slices.Equal(sortedKeys(state), resumeFields) {
-			t.Errorf("%s state has %v, want %v", step.tool, sortedKeys(state), resumeFields)
+		if held, ok := got["state"].(map[string]any); ok && !slices.Equal(sortedKeys(held), resumeFields) {
+			t.Errorf("%s state has %v, want %v", tool, sortedKeys(held), resumeFields)
 		}
 	}
-	if stored := w.storedResume(t); stored.Title != "Saved title" || stored.Revision != w.resume.Revision+2 {
-		t.Fatalf("resume is %q at revision %d, want both saves", stored.Title, stored.Revision)
-	}
-	if revision := w.count(t, `SELECT revision FROM projects WHERE id = $1`, w.atlas.ID); int64(revision) != w.atlas.Revision+1 {
-		t.Fatalf("project revision = %d", revision)
+	if row := w.storedResume(t); row.Title != "Saved title" || row.Revision != w.resume.Revision+2 {
+		t.Fatalf("resume is %q at revision %d, want both saves", row.Title, row.Revision)
 	}
 }
