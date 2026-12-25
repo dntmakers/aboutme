@@ -89,12 +89,12 @@ type Decision struct {
 	Sequence int64
 }
 
-func Select(current Proposal, decisions []Decision) ([]Change, error) {
-	byID := make(map[uuid.UUID]Change, len(current.Changes))
-	for _, change := range current.Changes {
+func Select(changes []Decidable, decisions []Decision) ([]Decidable, error) {
+	byID := make(map[uuid.UUID]Decidable, len(changes))
+	for _, change := range changes {
 		byID[change.ID] = change
 	}
-	selected := make([]Change, 0, len(decisions))
+	selected := make([]Decidable, 0, len(decisions))
 	for _, decision := range decisions {
 		change, ok := byID[decision.ID]
 		if !ok || change.Sequence != decision.Sequence {
@@ -106,7 +106,7 @@ func Select(current Proposal, decisions []Decision) ([]Change, error) {
 	return selected, nil
 }
 
-func PartsOf(changes []Change) []Part {
+func PartsOf(changes []Decidable) []Part {
 	var parts []Part
 	for _, change := range changes {
 		parts = append(parts, change.Parts...)

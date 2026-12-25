@@ -135,37 +135,44 @@ func LoadChanges(ctx context.Context, q *store.Queries, userID uuid.UUID, propos
 		return nil, fmt.Errorf("proposal: load changes: %w", err)
 	}
 	for _, row := range rows {
-		change, decodeErr := decodeChange(row)
-		if decodeErr != nil {
-			return nil, fmt.Errorf("proposal: decode change: %w", decodeErr)
-		}
-		out[row.ProposalID] = append(out[row.ProposalID], change)
+		out[row.ProposalID] = append(out[row.ProposalID], decodeChange(row))
 	}
 	return out, nil
 }
 
-func decodeChange(row store.ResumeProposalChange) (Change, error) {
+func decodeChange(row store.ResumeProposalChange) Change {
 	change := Change{
 		ID: row.ID, Sequence: row.Sequence, SchemaVersion: row.SchemaVersion,
 		CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
 	}
-	if err := json.Unmarshal(row.Parts, &change.Parts); err != nil {
-		return Change{}, err
-	}
-	if err := json.Unmarshal(row.Projects, &change.Projects); err != nil {
-		return Change{}, err
-	}
-	for i := range change.Parts {
-		part := &change.Parts[i]
-		var err error
-		if part.Base, err = canonicalValue(part.Base); err != nil {
-			return Change{}, err
+	parts, projects, err := decodeValues(row)
+	if err != nil {
+		change.Unreadable = true
+		for _, key := range row.PartKeys {
+			change.Parts = append(change.Parts, Part{Key: key})
 		}
-		if part.Result, err = canonicalValue(part.Result); err != nil {
-			return Change{}, err
+		return change
+	}
+	change.Parts, change.Projects = parts, projects
+	return change
+}
+
+func decodeValues(row store.ResumeProposalChange) (parts []Part, projects []Pin, err error) {
+	if err = json.Unmarshal(row.Parts, &parts); err != nil {
+		return nil, nil, err
+	}
+	if err = json.Unmarshal(row.Projects, &projects); err != nil {
+		return nil, nil, err
+	}
+	for i := range parts {
+		if parts[i].Base, err = canonicalValue(parts[i].Base); err != nil {
+			return nil, nil, err
+		}
+		if parts[i].Result, err = canonicalValue(parts[i].Result); err != nil {
+			return nil, nil, err
 		}
 	}
-	return change, nil
+	return parts, projects, nil
 }
 
 func Library(ctx context.Context, q *store.Queries, userID uuid.UUID, changes []Change) (map[uuid.UUID]int64, error) {
@@ -175,6 +182,10 @@ func Library(ctx context.Context, q *store.Queries, userID uuid.UUID, changes []
 			ids = append(ids, pin.ID)
 		}
 	}
+	return revisions(ctx, q, userID, ids)
+}
+
+func revisions(ctx context.Context, q *store.Queries, userID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]int64, error) {
 	library := make(map[uuid.UUID]int64, len(ids))
 	if len(ids) == 0 {
 		return library, nil

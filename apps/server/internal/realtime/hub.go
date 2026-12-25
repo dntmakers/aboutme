@@ -44,6 +44,7 @@ type Change struct {
 	ResumeID  uuid.UUID `json:"resume_id"`
 	Revision  int64     `json:"revision"`
 	Deleted   bool      `json:"deleted"`
+	ProjectID uuid.UUID `json:"-"`
 	Proposals bool      `json:"-"`
 }
 

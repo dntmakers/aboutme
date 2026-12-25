@@ -48,9 +48,8 @@ type projectToolEvidence struct {
 func (projectToolEvidence) Enabled() bool { return true }
 
 type projectToolWorld struct {
+	toolServer
 	h           *bearerHarness
-	session     *mcp.ClientSession
-	url         string
 	resumes     *resume.Store
 	atlas       project.Project
 	beacon      project.Project
@@ -92,16 +91,17 @@ func newProjectToolHarness(t *testing.T, scopes string) *bearerHarness {
 
 func startProjectToolServer(t *testing.T, h *bearerHarness) *mcp.ClientSession {
 	t.Helper()
-	session, _ := startProjectToolServerAt(t, h)
-	return session
+	return startToolServer(t, h, false).session
 }
 
-func startProjectToolServerAt(t *testing.T, h *bearerHarness) (*mcp.ClientSession, string) {
-	t.Helper()
-	return startToolServer(t, h, false)
+type toolServer struct {
+	session     *mcp.ClientSession
+	url         string
+	media       media.Backend
+	coordinator *publicstate.Coordinator
 }
 
-func startToolServer(t *testing.T, h *bearerHarness, changeReview bool) (*mcp.ClientSession, string) {
+func startToolServer(t *testing.T, h *bearerHarness, changeReview bool) toolServer {
 	t.Helper()
 	raw, _ := h.createToken(t, oauthsrv.TokenKindAccess)
 	projector := docmigrate.NewIdentityProjector()
@@ -124,6 +124,7 @@ func startToolServer(t *testing.T, h *bearerHarness, changeReview bool) (*mcp.Cl
 		})
 	projects := projectapi.New(h.pool, resume.NewIdempotencyStore(h.pool), projectapi.Options{
 		AllowSlug: func(uuid.UUID, time.Time) bool { return true }, Clock: h.clock.Now, Links: resumes, Evidence: projectToolEvidence{},
+		ChangeReviewEnabled: changeReview,
 	})
 	handler, err := NewServer(ServerDependencies{
 		Bearer: h.bearer, Resumes: resumes, Projects: projects, Rates: mustTestMCPRates(t), MaxRequestBodyBytes: maxMCPRequestBytes,
@@ -134,7 +135,7 @@ func startToolServer(t *testing.T, h *bearerHarness, changeReview bool) (*mcp.Cl
 	}
 	httpServer := httptest.NewServer(handler)
 	t.Cleanup(httpServer.Close)
-	return connectMCPClient(t, httpServer.URL, raw, ""), httpServer.URL
+	return toolServer{session: connectMCPClient(t, httpServer.URL, raw, ""), url: httpServer.URL, media: backend, coordinator: coordinator}
 }
 
 func newProjectToolWorld(t *testing.T, scopes string) *projectToolWorld {
@@ -146,7 +147,7 @@ func newToolWorld(t *testing.T, scopes string, changeReview bool) *projectToolWo
 	t.Helper()
 	h := newProjectToolHarness(t, scopes)
 	w := &projectToolWorld{h: h, resumes: resume.NewStore(h.pool, docmigrate.NewIdentityProjector())}
-	w.session, w.url = startToolServer(t, h, changeReview)
+	w.toolServer = startToolServer(t, h, changeReview)
 	w.atlas = createProjectToolProject(t, h, h.user.ID, "atlas", "Atlas")
 	w.beacon = createProjectToolProject(t, h, h.user.ID, "beacon", "Beacon")
 	w.carto = createProjectToolProject(t, h, h.user.ID, "carto", "Carto")

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -12,8 +13,10 @@ import (
 
 	schema "danny.vn/aboutme/packages/schema/gen/go"
 
+	"danny.vn/aboutme/apps/server/internal/oauthsrv"
 	"danny.vn/aboutme/apps/server/internal/proposal"
 	"danny.vn/aboutme/apps/server/internal/resume"
+	"danny.vn/aboutme/apps/server/internal/store"
 )
 
 type toolHarness struct {
@@ -38,6 +41,15 @@ func (h *toolHarness) newAgent(t *testing.T) AgentPrincipal {
 		t.Fatal(err)
 	}
 	return agent
+}
+
+func (h *toolHarness) moveTo(t *testing.T, now time.Time) {
+	t.Helper()
+	h.at(now)
+	if _, err := h.pool.Exec(h.ctx, `UPDATE oauth_tokens SET created_at = $2, expires_at = $2 + interval '1 hour',
+		family_expires_at = $2 + interval '1 day', last_used_at = NULL WHERE grant_id = $1`, h.agent.GrantID(), now); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func (h *toolHarness) set(t *testing.T, assignments string) {
@@ -246,17 +258,61 @@ func (r earlierRead) Get(context.Context, uuid.UUID, uuid.UUID) (resume.Resume, 
 }
 
 func TestReviewChangingBetweenReadAndWriteSavesNothing(t *testing.T) {
-	for _, readEffective := range []bool{true, false} {
-		h := newToolHarness(t)
-		row := h.current(t)
-		row.ReviewEnabled = readEffective
-		h.set(t, map[bool]string{true: `review_enabled = false`, false: `review_enabled = true`}[readEffective])
-		h.service.resumes = earlierRead{Store: h.resumes, row: row}
-		before, resumes := rowsOf(t, h), h.snapshotUserTable(t, "resumes")
-		h.refused(t, AgentUpdateResumeMetadata, AgentCall{Payload: json.RawMessage(`{"title":"Raced"}`)}, http.StatusServiceUnavailable, "public_state_busy")
-		if rowsOf(t, h) != before || h.snapshotUserTable(t, "resumes") != resumes {
-			t.Fatalf("a race wrote a row when the first read said effective = %t", readEffective)
-		}
+	for name, race := range map[string]struct {
+		read func(*resume.Resume)
+		now  string
+	}{
+		"turned off":  {func(row *resume.Resume) { row.ReviewEnabled = true }, `review_enabled = false`},
+		"turned on":   {func(row *resume.Resume) { row.ReviewEnabled = false }, `review_enabled = true`},
+		"unpublished": {func(row *resume.Resume) { row.Live = true }, `live = false`},
+		"published":   {func(row *resume.Resume) { row.Live = false }, `live = true`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newToolHarness(t)
+			row := h.current(t)
+			race.read(&row)
+			h.set(t, race.now)
+			h.service.resumes = earlierRead{Store: h.resumes, row: row}
+			before, resumes := rowsOf(t, h), h.snapshotUserTable(t, "resumes")
+			h.refused(t, AgentUpdateResumeMetadata, AgentCall{Payload: json.RawMessage(`{"title":"Raced"}`)}, http.StatusServiceUnavailable, "public_state_busy")
+			if rowsOf(t, h) != before || h.snapshotUserTable(t, "resumes") != resumes {
+				t.Fatal("a race wrote a row")
+			}
+		})
+	}
+}
+
+func TestWriteWithoutATransitionCannotSaveUnderReview(t *testing.T) {
+	for name, tc := range map[string]struct {
+		revision int64
+		status   int
+		code     string
+	}{
+		"current revision": {0, http.StatusServiceUnavailable, "public_state_busy"},
+		"another revision": {1, http.StatusPreconditionFailed, "revision_mismatch"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newToolHarness(t)
+			row := h.current(t)
+			row.ReviewEnabled = false
+			h.service.resumes = earlierRead{Store: h.resumes, row: row}
+			ran := false
+			spec := mutationSpec{
+				RegisteredOperation: "example", RequireMatch: true, Review: reviewProposes, AgentRequired: []oauthsrv.Scope{oauthsrv.ScopeResumesWrite},
+				Decode:           func(*http.Request) (boundedInput, error) { return boundedInput{}, nil },
+				CanonicalTargets: func(boundedInput) ([]string, error) { return []string{"resume_id", h.resumeID.String()}, nil },
+				Run: mutationOperationFunc(func(context.Context, *store.Queries, mutationContext, preparedInput) (mutationRunResult, error) {
+					ran = true
+					return mutationRunResult{Response: resume.StoredResponse{Status: http.StatusNoContent}}, nil
+				}),
+			}
+			w := httptest.NewRecorder()
+			h.service.executeMutation(w, reviewPathRequest(t, h.agent, formatRevision(row.Revision+tc.revision)), spec)
+			if ran {
+				t.Fatal("the operation ran under review")
+			}
+			assertRouteError(t, testHTTPResponse{status: w.Code, header: w.Header(), body: w.Body.Bytes()}, tc.status, tc.code)
+		})
 	}
 }
 
@@ -331,7 +387,7 @@ func (h *toolHarness) wantOutcomes(t *testing.T, state string, changes ...string
 func TestListProposalsFollowsEachOutcome(t *testing.T) {
 	h := newToolHarness(t)
 	start := time.Now().UTC()
-	step := func(minutes int) { h.at(start.Add(time.Duration(minutes) * time.Minute)) }
+	step := func(minutes int) { h.moveTo(t, start.Add(time.Duration(minutes)*time.Minute)) }
 	if listed := h.proposals(t).Proposals; listed == nil || len(listed) != 0 {
 		t.Fatalf("proposals = %#v, want an empty list", listed)
 	}
@@ -351,13 +407,13 @@ func TestListProposalsFollowsEachOutcome(t *testing.T) {
 	if got := h.accept(t, *pending, pending.Changes[0]); got.status != http.StatusOK {
 		t.Fatalf("accept = %d %s", got.status, got.body)
 	}
-	if got := h.reject(t, *pending, pending.Changes[1]); got.status != http.StatusOK {
+	if got := h.reject(t, *pending, pending.Changes[1]); got.status != http.StatusNoContent {
 		t.Fatalf("reject = %d %s", got.status, got.body)
 	}
 	h.wantOutcomes(t, "pending", "accepted", "rejected", "pending")
-	h.at(start.Add(proposal.PendingLifetime + time.Hour))
+	h.moveTo(t, start.Add(proposal.PendingLifetime+time.Hour))
 	h.wantOutcomes(t, "expired", "expired")
-	h.at(start.Add(proposal.PendingLifetime + proposal.OutcomeRetention + time.Hour))
+	h.moveTo(t, start.Add(proposal.PendingLifetime+proposal.OutcomeRetention+time.Hour))
 	if listed := h.proposals(t).Proposals; len(listed) != 0 {
 		t.Fatalf("an old outcome is still listed: %+v", listed)
 	}

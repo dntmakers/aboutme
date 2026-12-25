@@ -56,21 +56,23 @@ func (op proposalAcceptMutation) Run(ctx context.Context, q *store.Queries, m mu
 	if err != nil {
 		return mutationRunResult{}, err
 	}
-	selected, err := proposal.Select(pending, input.Changes)
+	stored := s.proposalSnapshot(current)
+	evaluation, err := s.evaluateProposal(ctx, q, m.UserID, stored, pending)
 	if err != nil {
 		return mutationRunResult{}, err
 	}
-	stored := s.proposalSnapshot(current)
-	stale, err := s.staleChanges(ctx, q, m.UserID, stored, pending)
+	selected, err := proposal.Select(evaluation.Decidable, input.Changes)
 	if err != nil {
 		return mutationRunResult{}, err
 	}
 	outcomes := make(map[uuid.UUID]string, len(selected))
 	for _, change := range selected {
-		if stale[change.ID] {
+		if change.State.Stale {
 			return mutationRunResult{}, proposal.ErrStale
 		}
-		outcomes[change.ID] = proposal.StateAccepted
+		for _, member := range change.Members {
+			outcomes[member] = proposal.StateAccepted
+		}
 	}
 	parts := proposal.PartsOf(selected)
 	next, err := s.acceptedSnapshot(stored, parts)
@@ -116,20 +118,12 @@ func (s *Service) proposalSnapshot(current resume.Resume) proposal.Snapshot {
 	return proposal.Snapshot{Title: current.Title, Lng: current.Lng, Doc: s.sanitizeForPersistence(current.Doc)}
 }
 
-func (s *Service) staleChanges(ctx context.Context, q *store.Queries, userID uuid.UUID, stored proposal.Snapshot, pending proposal.Proposal) (map[uuid.UUID]bool, error) {
+func (s *Service) evaluateProposal(ctx context.Context, q *store.Queries, userID uuid.UUID, stored proposal.Snapshot, pending proposal.Proposal) (proposal.Evaluation, error) {
 	library, err := proposal.Library(ctx, q, userID, pending.Changes)
 	if err != nil {
-		return nil, err
+		return proposal.Evaluation{}, err
 	}
-	evaluation, err := proposal.Evaluate(stored, pending.Changes, library, s.sanitizeForPersistence)
-	if err != nil {
-		return nil, err
-	}
-	stale := make(map[uuid.UUID]bool, len(pending.Changes))
-	for i, change := range pending.Changes {
-		stale[change.ID] = evaluation.Changes[i].Stale
-	}
-	return stale, nil
+	return proposal.Evaluate(stored, pending.Changes, library, s.sanitizeForPersistence)
 }
 
 func (s *Service) acceptedSnapshot(stored proposal.Snapshot, parts []proposal.Part) (proposal.Snapshot, error) {

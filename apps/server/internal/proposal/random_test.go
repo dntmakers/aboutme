@@ -44,7 +44,7 @@ func (r *randomEditor) edit(v *Values) {
 	if len(entries) > 0 {
 		id = entryIDOf(entries[r.random.IntN(len(entries))])
 	}
-	switch r.random.IntN(14) {
+	switch r.random.IntN(15) {
 	case 0, 1, 2:
 		if id != "" {
 			setField(id, r.textField(v, section), r.word())(v)
@@ -76,11 +76,21 @@ func (r *randomEditor) edit(v *Values) {
 	case 12:
 		v.title = r.word()
 		put(v.object("personalDetails"), "headline", r.word())
+	case 13:
+		r.photo(v)
 	default:
 		if section != "" {
 			put(v.object("content", section), "displayName", r.word())
 		}
 	}
+}
+
+func (r *randomEditor) photo(v *Values) {
+	if r.random.IntN(3) == 0 {
+		put(v.object("personalDetails"), "photo", nil)
+		return
+	}
+	put(v.object("personalDetails", "photo"), "crop", map[string]any{"x": 0, "y": 0, "width": []any{0.5, 1}[r.random.IntN(2)], "height": 1})
 }
 
 func (r *randomEditor) word() string {
@@ -199,11 +209,14 @@ func TestGeneratedProposalsKeepTheirRules(t *testing.T) {
 			random := rand.New(rand.NewPCG(seed, 2))
 			assistant, owner := newRandomEditor(random, "a"), newRandomEditor(random, "b")
 			f := newFlow(t)
+			checkpoints := []Snapshot{f.stored}
 			for range 12 {
-				switch random.IntN(4) {
+				switch random.IntN(5) {
 				case 0:
 					f.owner(owner.edits(1 + random.IntN(2)))
 				case 1:
+					f.stored = checkpoints[random.IntN(len(checkpoints))]
+				case 2:
 					acceptOne(f, random)
 				default:
 					f.tool(assistant.edits(1 + random.IntN(3)))
@@ -211,19 +224,59 @@ func TestGeneratedProposalsKeepTheirRules(t *testing.T) {
 						t.Fatalf("a repeated write touched a change: %s", f.describe())
 					}
 				}
+				checkpoints = append(checkpoints, f.stored)
+				f.checkDecidable()
 			}
 		})
 	}
 }
 
+func (f *flow) checkDecidable() {
+	f.t.Helper()
+	members := map[uuid.UUID]bool{}
+	var open []Decidable
+	for _, item := range f.evaluate().Decidable {
+		for _, id := range item.Members {
+			if members[id] {
+				f.t.Fatalf("change %s is decided twice: %s", id, f.describe())
+			}
+			members[id] = true
+		}
+		if !item.State.Stale {
+			open = append(open, item)
+		}
+	}
+	if len(members) != len(f.changes) {
+		f.t.Fatalf("%d of %d changes can be decided", len(members), len(f.changes))
+	}
+	for _, group := range append([][]Decidable{open}, singles(open)...) {
+		parts := PartsOf(group)
+		next, err := Apply(f.stored, parts)
+		if err != nil {
+			f.t.Fatal(err)
+		}
+		if done, doneErr := AllDone(next, parts); !hasClash(f.t, next) && (doneErr != nil || !done) {
+			f.t.Fatalf("accepting %v together does not store every part (%v): %s", parts, doneErr, f.describe())
+		}
+	}
+}
+
+func singles(items []Decidable) [][]Decidable {
+	out := make([][]Decidable, len(items))
+	for i, item := range items {
+		out[i] = []Decidable{item}
+	}
+	return out
+}
+
 func acceptOne(f *flow, random *rand.Rand) {
 	f.t.Helper()
-	evaluation := f.evaluate()
-	for _, index := range random.Perm(len(f.changes)) {
-		if evaluation.Changes[index].Stale {
+	items := f.evaluate().Decidable
+	for _, index := range random.Perm(len(items)) {
+		if items[index].State.Stale {
 			continue
 		}
-		next, err := Apply(f.stored, f.changes[index].Parts)
+		next, err := Apply(f.stored, items[index].Parts)
 		if err != nil {
 			f.t.Fatal(err)
 		}
@@ -231,8 +284,10 @@ func acceptOne(f *flow, random *rand.Rand) {
 			continue
 		}
 		pending := map[uuid.UUID]bool{}
-		for i, change := range f.changes {
-			pending[change.ID] = !evaluation.Changes[i].Stale
+		for _, item := range items {
+			for _, id := range item.Members {
+				pending[id] = !item.State.Stale
+			}
 		}
 		before := f.describe()
 		f.accept(index)

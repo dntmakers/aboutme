@@ -772,10 +772,16 @@ func (q *Queries) ListResumeProposalChanges(ctx context.Context, arg ListResumeP
 }
 
 const sumPendingProposalBytes = `-- name: SumPendingProposalBytes :one
-SELECT coalesce(sum(p.byte_size), 0)::bigint AS bytes
-FROM resume_proposals AS p
-JOIN resumes AS r ON r.id = p.resume_id AND r.user_id = $1
-WHERE p.state = 'pending' AND p.expires_at > $2
+SELECT ((
+    SELECT coalesce(sum(p.byte_size), 0)
+    FROM resume_proposals AS p
+    JOIN resumes AS r ON r.id = p.resume_id AND r.user_id = $1
+    WHERE p.state = 'pending' AND p.expires_at > $2
+) + (
+    SELECT coalesce(sum(l.byte_size), 0)
+    FROM project_proposals AS l
+    WHERE l.user_id = $1 AND l.state = 'pending' AND l.expires_at > $2
+))::bigint AS bytes
 `
 
 type SumPendingProposalBytesParams struct {

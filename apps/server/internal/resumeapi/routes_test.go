@@ -187,15 +187,9 @@ func TestRouteInventoryEqualsOpenAPI(t *testing.T) {
 	if err := yaml.Unmarshal(raw, &document); err != nil {
 		t.Fatalf("decode OpenAPI: %v", err)
 	}
-	unshipped := []string{
-		http.MethodGet + " /api/v1/projects/{id}/proposals",
-		http.MethodPost + " /api/v1/projects/{id}/proposals/{proposalId}/accept",
-		http.MethodPost + " /api/v1/projects/{id}/proposals/{proposalId}/reject",
-	}
 	var declared []string
 	for path, operations := range document.Paths {
-		projectProposal := strings.HasPrefix(path, "/projects/{id}/proposals")
-		if !strings.HasPrefix(path, "/resumes") && !projectProposal {
+		if !strings.HasPrefix(path, "/resumes") {
 			continue
 		}
 		for method, operation := range map[string]*operation{
@@ -211,7 +205,6 @@ func TestRouteInventoryEqualsOpenAPI(t *testing.T) {
 	for _, route := range registeredRoutes() {
 		registered = append(registered, route.Method+" "+route.Pattern)
 	}
-	registered = append(registered, unshipped...)
 	sort.Strings(declared)
 	sort.Strings(registered)
 	if !reflect.DeepEqual(registered, declared) {

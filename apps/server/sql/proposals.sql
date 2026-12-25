@@ -69,10 +69,16 @@ WHERE c.state = 'pending' AND p.state = 'pending' AND p.expires_at > sqlc.arg(no
 GROUP BY p.resume_id;
 
 -- name: SumPendingProposalBytes :one
-SELECT coalesce(sum(p.byte_size), 0)::bigint AS bytes
-FROM resume_proposals AS p
-JOIN resumes AS r ON r.id = p.resume_id AND r.user_id = sqlc.arg(user_id)
-WHERE p.state = 'pending' AND p.expires_at > sqlc.arg(now);
+SELECT ((
+    SELECT coalesce(sum(p.byte_size), 0)
+    FROM resume_proposals AS p
+    JOIN resumes AS r ON r.id = p.resume_id AND r.user_id = sqlc.arg(user_id)
+    WHERE p.state = 'pending' AND p.expires_at > sqlc.arg(now)
+) + (
+    SELECT coalesce(sum(l.byte_size), 0)
+    FROM project_proposals AS l
+    WHERE l.user_id = sqlc.arg(user_id) AND l.state = 'pending' AND l.expires_at > sqlc.arg(now)
+))::bigint AS bytes;
 
 -- name: InsertResumeProposal :one
 INSERT INTO resume_proposals (resume_id, grant_id, client_name, next_sequence, byte_size, created_at, updated_at, expires_at)

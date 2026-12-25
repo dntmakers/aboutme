@@ -159,6 +159,17 @@ func ParseKey(raw string) (Key, error) {
 	return Key{}, ErrInvalidKey
 }
 
+func DescribeKey(raw string) Key {
+	if key, err := ParseKey(raw); err == nil {
+		return key
+	}
+	fields := strings.SplitN(raw, ":", 4)
+	if len(fields) == 4 && fields[0] == "entry" && sectionKeyPattern.MatchString(fields[1]) && entryIDPattern.MatchString(fields[2]) {
+		return Key{Kind: KindEntryField, Section: fields[1], Entry: fields[2], Field: fields[3]}
+	}
+	return Key{Kind: KindCustomization, Field: strings.TrimPrefix(raw, "customization:")}
+}
+
 func isEntryField(name string) bool {
 	for _, fields := range entryFields {
 		if slices.Contains(fields, name) {

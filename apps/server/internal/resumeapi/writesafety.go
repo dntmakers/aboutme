@@ -51,6 +51,7 @@ type mutationContext struct {
 	WireVersion                 int32
 	Operation                   string
 	RequestHash                 [32]byte
+	TargetResume                uuid.UUID
 	CurrentResume               *resume.Resume
 	Writer                      resumeWriter
 }
@@ -113,6 +114,9 @@ type boundMutation struct {
 func (b boundMutation) run(qtx *store.Queries) (resume.StoredResponse, error) {
 	mutation, err := b.service.transactionMutation(b.ctx, qtx, b.mutation)
 	if err != nil {
+		return resume.StoredResponse{}, err
+	}
+	if err = b.service.requireTargetStillSaving(b.ctx, qtx, mutation); err != nil {
 		return resume.StoredResponse{}, err
 	}
 	runResult, err := b.operation.Run(b.ctx, qtx, mutation, b.prepared)
@@ -209,6 +213,7 @@ func (s *Service) executeMutation(w http.ResponseWriter, r *http.Request, spec m
 	if agentOK {
 		mutation.Agent = &agent
 		mutation.AgentRequired = spec.AgentRequired
+		mutation.TargetResume, _ = targetedResume(targets)
 	}
 	if spec.Transition != nil && !proposes {
 		transitionContext := context.WithValue(r.Context(), mutationRequestKeyContext{}, headers.Key)

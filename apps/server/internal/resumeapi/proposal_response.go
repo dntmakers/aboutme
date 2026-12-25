@@ -3,7 +3,6 @@ package resumeapi
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -76,20 +75,19 @@ func describeProposal(item proposal.OwnerProposal, evaluation proposal.Evaluatio
 	}
 	out := proposalJSON{
 		ID: item.ID, Assistant: proposalAssistantJSON{Name: item.ClientName, Connected: item.Connected},
-		CreatedAt: item.CreatedAt, ExpiresAt: item.ExpiresAt, Changes: make([]proposalChangeJSON, len(item.Changes)),
+		CreatedAt: item.CreatedAt, ExpiresAt: item.ExpiresAt, Changes: make([]proposalChangeJSON, len(evaluation.Decidable)),
 	}
-	for i, change := range item.Changes {
-		state := evaluation.Changes[i]
+	for i, change := range evaluation.Decidable {
 		described := proposalChangeJSON{
 			ID: change.ID, Sequence: change.Sequence, Status: proposalStatusPending,
 			CreatedAt: change.CreatedAt, UpdatedAt: change.UpdatedAt,
 			Items: make([]proposalItemJSON, len(change.Parts)), Projects: make([]proposalProjectJSON, len(change.Projects)),
 		}
-		if state.Stale {
+		if change.State.Stale {
 			described.Status = proposalStatusStale
 		}
 		for j, part := range change.Parts {
-			described.Items[j], err = index.item(evaluation.Stored, part, state.Parts[j])
+			described.Items[j], err = index.item(evaluation.Stored, part, change.State.Parts[j])
 			if err != nil {
 				return proposalJSON{}, err
 			}
@@ -97,8 +95,8 @@ func describeProposal(item proposal.OwnerProposal, evaluation proposal.Evaluatio
 		slices.SortFunc(described.Items, func(a, b proposalItemJSON) int { return strings.Compare(a.Key, b.Key) })
 		for j, pin := range change.Projects {
 			described.Projects[j] = proposalProjectJSON{
-				Document: pin.Document, ID: pin.ID, EntryID: index.entryNaming(change, pin.ID),
-				Slug: pin.Slug, Revision: pin.Revision, UpdatedAt: pin.UpdatedAt, Status: state.Pins[j],
+				Document: pin.Document, ID: pin.ID, EntryID: index.entryNaming(change.Change, pin.ID),
+				Slug: pin.Slug, Revision: pin.Revision, UpdatedAt: pin.UpdatedAt, Status: change.State.Pins[j],
 			}
 		}
 		out.Changes[i] = described
@@ -107,10 +105,7 @@ func describeProposal(item proposal.OwnerProposal, evaluation proposal.Evaluatio
 }
 
 func (x *proposalIndex) item(stored *proposal.Values, part proposal.Part, state proposal.PartState) (proposalItemJSON, error) {
-	key, err := proposal.ParseKey(part.Key)
-	if err != nil {
-		return proposalItemJSON{}, fmt.Errorf("resumeapi: describe proposal part: %w", err)
-	}
+	key := proposal.DescribeKey(part.Key)
 	status := proposalStatusPending
 	switch state {
 	case proposal.StateDone:
@@ -120,13 +115,12 @@ func (x *proposalIndex) item(stored *proposal.Values, part proposal.Part, state 
 	}
 	current, _ := stored.Value(key)
 	out := proposalItemJSON{Key: part.Key, Kind: key.Kind, Status: status, Target: x.target(key)}
+	var err error
 	if out.Current, err = x.present(key, current); err != nil {
 		return proposalItemJSON{}, err
 	}
-	if out.Proposed, err = x.present(key, part.Result); err != nil {
-		return proposalItemJSON{}, err
-	}
-	return out, nil
+	out.Proposed, err = x.present(key, part.Result)
+	return out, err
 }
 
 func (x *proposalIndex) present(key proposal.Key, value json.RawMessage) (json.RawMessage, error) {
@@ -134,42 +128,50 @@ func (x *proposalIndex) present(key proposal.Key, value json.RawMessage) (json.R
 	case proposal.KindPhoto:
 		return json.Marshal(len(value) > 0)
 	case proposal.KindPhotoCrop:
-		return cropOf(value)
+		return cropOf(value), nil
 	case proposal.KindStructure:
-		var columns schema.Sections
-		if len(value) > 0 {
-			if err := json.Unmarshal(value, &columns); err != nil {
-				return nil, fmt.Errorf("resumeapi: read proposal structure: %w", err)
-			}
-		}
+		columns, _ := read[schema.Sections](value)
 		return json.Marshal(proposalStructureJSON{Main: x.sectionRefs(columns.Main), Sidebar: x.sectionRefs(columns.Sidebar)})
 	case proposal.KindEntryOrder:
-		if len(value) == 0 {
+		ids, ok := read[[]string](value)
+		if !ok {
 			return nil, nil
-		}
-		var ids []string
-		if err := json.Unmarshal(value, &ids); err != nil {
-			return nil, fmt.Errorf("resumeapi: read proposal entry order: %w", err)
 		}
 		refs := make([]proposalEntryRefJSON, len(ids))
 		for i, id := range ids {
 			refs[i] = x.entryRef(key.Section, id)
 		}
 		return json.Marshal(refs)
-	default:
+	case proposal.KindDetails:
+		return shaped[[]map[string]any](value), nil
+	case proposal.KindSection, proposal.KindEntry:
+		return shaped[map[string]any](value), nil
+	case proposal.KindEntryField, proposal.KindCustomization:
 		return bytes.Clone(value), nil
+	default:
+		return shaped[string](value), nil
 	}
 }
 
-func cropOf(value json.RawMessage) (json.RawMessage, error) {
-	if len(value) == 0 {
-		return nil, nil
+func read[T any](value json.RawMessage) (T, bool) {
+	var out T
+	if len(value) == 0 || json.Unmarshal(value, &out) != nil {
+		var none T
+		return none, false
 	}
-	var held struct {
+	return out, true
+}
+
+func shaped[T any](value json.RawMessage) json.RawMessage {
+	if _, ok := read[T](value); !ok {
+		return nil
+	}
+	return bytes.Clone(value)
+}
+
+func cropOf(value json.RawMessage) json.RawMessage {
+	held, _ := read[struct {
 		Crop json.RawMessage `json:"crop"`
-	}
-	if err := json.Unmarshal(value, &held); err != nil {
-		return nil, fmt.Errorf("resumeapi: read proposal crop: %w", err)
-	}
-	return held.Crop, nil
+	}](value)
+	return held.Crop
 }

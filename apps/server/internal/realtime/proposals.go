@@ -42,6 +42,7 @@ func parseProposalNotification(payload string) (Change, error) {
 	var v struct {
 		AccountID uuid.UUID `json:"account_id"`
 		ResumeID  uuid.UUID `json:"resume_id"`
+		ProjectID uuid.UUID `json:"project_id"`
 	}
 	dec := json.NewDecoder(bytes.NewReader([]byte(payload)))
 	dec.DisallowUnknownFields()
@@ -52,10 +53,10 @@ func parseProposalNotification(payload string) (Change, error) {
 	if err := dec.Decode(&extra); !errors.Is(err, io.EOF) {
 		return Change{}, errMalformedProposal
 	}
-	if v.AccountID == uuid.Nil || v.ResumeID == uuid.Nil {
+	if v.AccountID == uuid.Nil || (v.ResumeID == uuid.Nil) == (v.ProjectID == uuid.Nil) {
 		return Change{}, errMalformedProposal
 	}
-	return Change{AccountID: v.AccountID, ResumeID: v.ResumeID, Proposals: true}, nil
+	return Change{AccountID: v.AccountID, ResumeID: v.ResumeID, ProjectID: v.ProjectID, Proposals: true}, nil
 }
 
 func (h *Hub) publishProposal(c Change) {

@@ -78,7 +78,51 @@ func relationOf(key Key, part Part) relation {
 }
 
 func related(a, b relation) bool {
-	return holdsPlace(a.key, b.key) || holdsPlace(b.key, a.key) || a.passesTo(b) || b.passesTo(a)
+	return holdsPlace(a.key, b.key) || holdsPlace(b.key, a.key) || a.passesTo(b) || b.passesTo(a) ||
+		a.key.Kind == KindPhoto && b.key.Kind == KindPhotoCrop || a.key.Kind == KindPhotoCrop && b.key.Kind == KindPhoto
+}
+
+func relatedGroups(relations [][]relation) [][]int {
+	root := make([]int, len(relations))
+	for i := range relations {
+		root[i] = i
+		for j := range i {
+			if root[j] == root[i] || !anyRelated(relations[i], relations[j]) {
+				continue
+			}
+			from, to := max(root[i], root[j]), min(root[i], root[j])
+			for k := range i + 1 {
+				if root[k] == from {
+					root[k] = to
+				}
+			}
+		}
+	}
+	var out [][]int
+	for i := range relations {
+		if root[i] != i {
+			continue
+		}
+		var group []int
+		for j := i; j < len(relations); j++ {
+			if root[j] == i {
+				group = append(group, j)
+			}
+		}
+		out = append(out, group)
+	}
+	return out
+}
+
+func anyRelated(a, b []relation) bool {
+	for _, left := range a {
+		for _, right := range b {
+			if related(left, right) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func holdsPlace(order, object Key) bool {

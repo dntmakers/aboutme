@@ -3954,68 +3954,6 @@ func (q *Queries) ListLiveAuthEmailJobKeyIDs(ctx context.Context, now time.Time)
 	return items, nil
 }
 
-const listLiveOAuthGrantsForUser = `-- name: ListLiveOAuthGrantsForUser :many
-SELECT grant_row.id, grant_row.client_id, client_row.client_name, client_row.metadata_url,
-       grant_row.scopes, grant_row.created_at,
-       (
-           SELECT token_row.last_used_at FROM oauth_tokens AS token_row
-           WHERE token_row.grant_id = grant_row.id
-             AND token_row.last_used_at IS NOT NULL
-           ORDER BY token_row.last_used_at DESC
-           LIMIT 1
-       ) AS last_used_at
-FROM oauth_grants AS grant_row
-JOIN oauth_clients AS client_row ON client_row.id = grant_row.client_id
-WHERE grant_row.user_id = $1
-  AND grant_row.revoked_at IS NULL
-ORDER BY grant_row.created_at DESC, grant_row.id DESC
-LIMIT $2::int
-`
-
-type ListLiveOAuthGrantsForUserParams struct {
-	UserID    uuid.UUID
-	LimitRows int32
-}
-
-type ListLiveOAuthGrantsForUserRow struct {
-	ID          uuid.UUID
-	ClientID    uuid.UUID
-	ClientName  string
-	MetadataUrl *string
-	Scopes      string
-	CreatedAt   time.Time
-	LastUsedAt  *time.Time
-}
-
-// sqlc types an aggregate such as max() as interface{}, so ORDER BY ... LIMIT 1 keeps *time.Time (sqlc type inference).
-func (q *Queries) ListLiveOAuthGrantsForUser(ctx context.Context, arg ListLiveOAuthGrantsForUserParams) ([]ListLiveOAuthGrantsForUserRow, error) {
-	rows, err := q.db.Query(ctx, listLiveOAuthGrantsForUser, arg.UserID, arg.LimitRows)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListLiveOAuthGrantsForUserRow
-	for rows.Next() {
-		var i ListLiveOAuthGrantsForUserRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.ClientID,
-			&i.ClientName,
-			&i.MetadataUrl,
-			&i.Scopes,
-			&i.CreatedAt,
-			&i.LastUsedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listLiveSessionsForUser = `-- name: ListLiveSessionsForUser :many
 SELECT id, user_id, token_hash, csrf_secret, created_at, last_seen_at, reauthenticated_at, absolute_expires_at, rotation_grace_until, revoked_at, ua, ip, rotated_from, auth_epoch, second_factor_verified_at FROM sessions
 WHERE user_id = $1
@@ -4216,6 +4154,77 @@ func (q *Queries) ListResumesForUser(ctx context.Context, userID uuid.UUID) ([]R
 			&i.SessionStartedAt,
 			&i.SessionLastWriteAt,
 			&i.ReviewEnabled,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRevocableOAuthGrantsForUser = `-- name: ListRevocableOAuthGrantsForUser :many
+SELECT grant_row.id, grant_row.client_id, client_row.client_name, client_row.metadata_url,
+       grant_row.scopes, grant_row.created_at,
+       (
+           SELECT token_row.last_used_at FROM oauth_tokens AS token_row
+           WHERE token_row.grant_id = grant_row.id
+             AND token_row.last_used_at IS NOT NULL
+           ORDER BY token_row.last_used_at DESC
+           LIMIT 1
+       ) AS last_used_at
+FROM oauth_grants AS grant_row
+JOIN oauth_clients AS client_row ON client_row.id = grant_row.client_id
+WHERE grant_row.user_id = $1
+  AND (grant_row.revoked_at IS NULL
+    OR EXISTS (
+        SELECT 1 FROM resume_proposals AS p
+        WHERE p.grant_id = grant_row.id AND p.state = 'pending' AND p.expires_at > $2
+    )
+    OR EXISTS (
+        SELECT 1 FROM project_proposals AS l
+        WHERE l.grant_id = grant_row.id AND l.state = 'pending' AND l.expires_at > $2
+    ))
+ORDER BY grant_row.revoked_at IS NOT NULL, grant_row.created_at DESC, grant_row.id DESC
+LIMIT $3::int
+`
+
+type ListRevocableOAuthGrantsForUserParams struct {
+	UserID    uuid.UUID
+	Now       time.Time
+	LimitRows int32
+}
+
+type ListRevocableOAuthGrantsForUserRow struct {
+	ID          uuid.UUID
+	ClientID    uuid.UUID
+	ClientName  string
+	MetadataUrl *string
+	Scopes      string
+	CreatedAt   time.Time
+	LastUsedAt  *time.Time
+}
+
+// sqlc types an aggregate such as max() as interface{}, so ORDER BY ... LIMIT 1 keeps *time.Time (sqlc type inference).
+func (q *Queries) ListRevocableOAuthGrantsForUser(ctx context.Context, arg ListRevocableOAuthGrantsForUserParams) ([]ListRevocableOAuthGrantsForUserRow, error) {
+	rows, err := q.db.Query(ctx, listRevocableOAuthGrantsForUser, arg.UserID, arg.Now, arg.LimitRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRevocableOAuthGrantsForUserRow
+	for rows.Next() {
+		var i ListRevocableOAuthGrantsForUserRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ClientID,
+			&i.ClientName,
+			&i.MetadataUrl,
+			&i.Scopes,
+			&i.CreatedAt,
+			&i.LastUsedAt,
 		); err != nil {
 			return nil, err
 		}

@@ -2,7 +2,8 @@
 
 Status: Accepted (2026-11-21) by the owner after an independent review. The
 [change review](../design/change-review.md) design applies it. Decisions 1 and 2
-shipped in v0.10.0; the rest are not implemented yet.
+shipped in v0.10.0. The server side of the rest is built behind a flag, waits
+for its database tests, and has not shipped.
 
 ## Context
 

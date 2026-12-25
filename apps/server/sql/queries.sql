@@ -1336,7 +1336,7 @@ SELECT * FROM oauth_grants WHERE id = $1 FOR UPDATE;
 -- pre-cap count.
 SELECT count(*) FROM oauth_grants WHERE user_id = $1 AND revoked_at IS NULL;
 
--- name: ListLiveOAuthGrantsForUser :many
+-- name: ListRevocableOAuthGrantsForUser :many
 -- sqlc types an aggregate such as max() as interface{}, so ORDER BY ... LIMIT 1 keeps *time.Time (sqlc type inference).
 SELECT grant_row.id, grant_row.client_id, client_row.client_name, client_row.metadata_url,
        grant_row.scopes, grant_row.created_at,
@@ -1350,8 +1350,16 @@ SELECT grant_row.id, grant_row.client_id, client_row.client_name, client_row.met
 FROM oauth_grants AS grant_row
 JOIN oauth_clients AS client_row ON client_row.id = grant_row.client_id
 WHERE grant_row.user_id = sqlc.arg(user_id)
-  AND grant_row.revoked_at IS NULL
-ORDER BY grant_row.created_at DESC, grant_row.id DESC
+  AND (grant_row.revoked_at IS NULL
+    OR EXISTS (
+        SELECT 1 FROM resume_proposals AS p
+        WHERE p.grant_id = grant_row.id AND p.state = 'pending' AND p.expires_at > sqlc.arg(now)
+    )
+    OR EXISTS (
+        SELECT 1 FROM project_proposals AS l
+        WHERE l.grant_id = grant_row.id AND l.state = 'pending' AND l.expires_at > sqlc.arg(now)
+    ))
+ORDER BY grant_row.revoked_at IS NOT NULL, grant_row.created_at DESC, grant_row.id DESC
 LIMIT sqlc.arg(limit_rows)::int;
 
 -- name: RevokeOAuthGrant :execrows

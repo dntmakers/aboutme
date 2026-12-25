@@ -194,6 +194,15 @@ func proposedEntryNaming(change proposal.Change, projectID string) string {
 		if err != nil {
 			continue
 		}
+		if key.Kind == proposal.KindSection {
+			section, _ := read[proposalSectionValue](part.Result)
+			for _, entry := range section.Entries {
+				if id, ok := entry["id"].(string); ok && entry["projectId"] == projectID {
+					return id
+				}
+			}
+			continue
+		}
 		var entry struct {
 			ProjectID string `json:"projectId"`
 		}

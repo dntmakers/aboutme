@@ -65,9 +65,10 @@ func reviewedRow() resume.Resume {
 	return resume.Resume{ID: uuid.New(), Revision: 7, Live: true, ReviewEnabled: true}
 }
 
-func existingResumeCalls(row resume.Resume) map[AgentOperation]AgentCall {
+func existingResumeCalls(t *testing.T, row resume.Resume) map[AgentOperation]AgentCall {
+	t.Helper()
 	entry := uuid.NewString()
-	calls := map[AgentOperation]AgentCall{
+	inputs := map[AgentOperation]AgentCall{
 		AgentDeleteResume:          {},
 		AgentUpdateResumeMetadata:  {Payload: json.RawMessage(`{"title":"Renamed"}`)},
 		AgentUpsertEntry:           {SectionKey: "work", EntryID: entry, Payload: json.RawMessage(`{"entry":{"id":"` + entry + `","jobTitle":"Engineer"}}`)},
@@ -82,7 +83,18 @@ func existingResumeCalls(row resume.Resume) map[AgentOperation]AgentCall {
 		AgentLinkProject:           {Payload: json.RawMessage(`{"projectId":"` + uuid.NewString() + `"}`)},
 		AgentRefreshProjectEntry:   {EntryID: entry},
 	}
-	for operation, call := range calls {
+	calls := map[AgentOperation]AgentCall{}
+	for operation, route := range agentRoutes {
+		if route.method != http.MethodGet && !route.existing && operation != AgentCreateResume {
+			t.Fatalf("%s writes without naming a resume", operation)
+		}
+		if !route.existing {
+			continue
+		}
+		call, ok := inputs[operation]
+		if !ok {
+			t.Fatalf("%s writes an existing resume and has no review case", operation)
+		}
 		call.Operation, call.ResumeID, call.Revision, call.IdempotencyKey = operation, row.ID.String(), "7", uuid.NewString()
 		calls[operation] = call
 	}
@@ -92,7 +104,7 @@ func existingResumeCalls(row resume.Resume) map[AgentOperation]AgentCall {
 func TestEveryAgentWriteDeclaresItsReviewPolicy(t *testing.T) {
 	refused := []AgentOperation{AgentDeleteResume, AgentUploadPhoto}
 	row := reviewedRow()
-	for operation, call := range existingResumeCalls(row) {
+	for operation, call := range existingResumeCalls(t, row) {
 		t.Run(string(operation), func(t *testing.T) {
 			var events []string
 			response := reviewPathService(&events, row, true).ExecuteAgent(t.Context(), reviewPathAgent(t), call)
@@ -169,7 +181,7 @@ func TestReplayComesBeforeTheReviewPath(t *testing.T) {
 		events: &events, inspectReplay: true,
 		inspectResponse: resume.StoredResponse{Status: http.StatusOK, Body: []byte(`{"data":"first"}`)},
 	}
-	response := service.ExecuteAgent(t.Context(), reviewPathAgent(t), existingResumeCalls(row)[AgentDeleteResume])
+	response := service.ExecuteAgent(t.Context(), reviewPathAgent(t), existingResumeCalls(t, row)[AgentDeleteResume])
 	if response.Status != http.StatusOK || string(response.Body) != `{"data":"first"}` {
 		t.Fatalf("replay = %d %s", response.Status, response.Body)
 	}

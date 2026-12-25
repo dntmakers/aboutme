@@ -34,55 +34,73 @@ func (s *Service) ProjectUnderReview(ctx context.Context, owner, projectID uuid.
 }
 
 func (s *Service) ProjectUnderReviewTx(ctx context.Context, q *store.Queries, owner, projectID uuid.UUID) (bool, error) {
+	reviewed, err := s.ProjectsUnderReviewTx(ctx, q, owner)
+	return reviewed[projectID], err
+}
+
+func (s *Service) ProjectsUnderReviewTx(ctx context.Context, q *store.Queries, owner uuid.UUID) (map[uuid.UUID]bool, error) {
 	if !s.changeReviewEnabled {
-		return false, nil
+		return nil, nil
 	}
 	lister, ok := s.resumes.(resumeTxLister)
 	if !ok {
-		return false, errors.New("resumeapi: resume lister is unavailable")
+		return nil, errors.New("resumeapi: resume lister is unavailable")
 	}
 	owned, err := lister.ListTx(ctx, q, owner)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
-	reviewed := make(map[uuid.UUID]resume.Resume)
+	projects := map[uuid.UUID]bool{}
+	resumes := map[uuid.UUID]bool{}
 	for _, item := range owned {
-		if proposal.Effective(s.changeReviewEnabled, item) {
-			reviewed[item.ID] = item
+		if !proposal.Effective(s.changeReviewEnabled, item) {
+			continue
+		}
+		resumes[item.ID] = true
+		links, linkErr := resume.ProjectLinks(item.Doc)
+		if linkErr != nil {
+			return nil, fmt.Errorf("resumeapi: stored project links: %w", linkErr)
+		}
+		for _, id := range links {
+			projects[id] = true
 		}
 	}
-	if len(reviewed) == 0 {
-		return false, nil
+	if len(resumes) == 0 {
+		return projects, nil
+	}
+	pending, err := proposal.AccountPending(ctx, q, owner, s.clock())
+	if err != nil {
+		return nil, err
+	}
+	for _, item := range pending {
+		if !resumes[item.ResumeID] {
+			continue
+		}
+		for id := range proposal.NamedProjects(item.Changes) {
+			projects[id] = true
+		}
+	}
+	return projects, nil
+}
+
+func (s *Service) PublishedLinks(ctx context.Context, q *store.Queries, owner, projectID uuid.UUID) ([]uuid.UUID, error) {
+	lister, ok := s.resumes.(resumeTxLister)
+	if !ok {
+		return nil, errors.New("resumeapi: resume lister is unavailable")
+	}
+	owned, err := lister.ListTx(ctx, q, owner)
+	if err != nil {
+		return nil, err
 	}
 	linking, err := linkingResumes(owned, projectID)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
+	published := []uuid.UUID{}
 	for _, item := range linking {
-		if _, ok := reviewed[item.ID]; ok {
-			return true, nil
+		if item.Live {
+			published = append(published, item.ID)
 		}
 	}
-	return s.projectProposed(ctx, q, owner, projectID, reviewed)
-}
-
-func (s *Service) projectProposed(ctx context.Context, q *store.Queries, owner, projectID uuid.UUID, reviewed map[uuid.UUID]resume.Resume) (bool, error) {
-	pending, err := proposal.AccountPending(ctx, q, owner, s.clock())
-	if err != nil {
-		return false, err
-	}
-	for _, item := range pending {
-		current, ok := reviewed[item.ResumeID]
-		if !ok {
-			continue
-		}
-		projects, openErr := proposal.OpenProjects(s.proposalSnapshot(current), item.Changes)
-		if openErr != nil {
-			return false, openErr
-		}
-		if projects[projectID] {
-			return true, nil
-		}
-	}
-	return false, nil
+	return published, nil
 }

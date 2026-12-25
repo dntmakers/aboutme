@@ -86,7 +86,14 @@ func (s *Service) ExecuteAgent(ctx context.Context, principal resumeapi.AgentPri
 		r.SetPathValue("id", call.ProjectID)
 	}
 	if method == http.MethodGet {
-		s.readFor(w, r, owner)
+		switch {
+		case s.changeReview:
+			s.readReviewed(w, r, principal)
+		case item:
+			s.readOne(w, r, owner)
+		default:
+			s.readList(w, r, owner, func(*resource) {})
+		}
 		return w.response()
 	}
 	r.Header.Set("Idempotency-Key", call.IdempotencyKey)

@@ -99,3 +99,43 @@ func TestRetentionExpiresAndDropsResumeProposals(t *testing.T) {
 		t.Fatalf("changes = %s", got)
 	}
 }
+
+func TestRetentionExpiresAndDropsProjectProposals(t *testing.T) {
+	ctx, pool := newRetentionPool(t)
+	userID := createRetentionUser(ctx, t, store.New(pool))
+	defer cleanupUsers(ctx, t, pool, userID)
+	seed := func(name, state string, expiresAt time.Time, closedAt *time.Time) {
+		if _, err := pool.Exec(ctx, `INSERT INTO project_proposals
+			(user_id, project_id, client_name, kind, state, base_revision, result, byte_size, created_at, updated_at, expires_at, closed_at)
+			VALUES ($1, uuidv7(), $2, 'update', $3, 1, CASE WHEN $3 = 'pending' THEN '{"slug":"private","document":{}}'::jsonb END,
+				CASE WHEN $3 = 'pending' THEN 33 ELSE 0 END, $4, $4, $5, $6)`,
+			userID, name, state, retentionNow.Add(-proposal.PendingLifetime-time.Hour), expiresAt, closedAt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old, recent := retentionNow.Add(-proposal.OutcomeRetention), retentionNow.Add(-proposal.OutcomeRetention+time.Second)
+	seed("accepted deletion", "accepted", retentionNow, &recent)
+	seed("dropped", "accepted", retentionNow, &old)
+	seed("expired", "pending", retentionNow, nil)
+	seed("live", "pending", retentionNow.Add(time.Second), nil)
+
+	worker, err := New(Config{Pool: pool, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Now: func() time.Time { return retentionNow }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := worker.Retain(ctx)
+	if err != nil {
+		t.Fatalf("Retain: %v", err)
+	}
+	if result.ProjectProposalsExpired < 1 || result.ProjectProposalsDeleted < 1 || result.ProjectProposalsBacklog != 0 {
+		t.Fatalf("result = expired %d deleted %d backlog %d", result.ProjectProposalsExpired, result.ProjectProposalsDeleted, result.ProjectProposalsBacklog)
+	}
+	var got string
+	if err := pool.QueryRow(ctx, `SELECT string_agg(concat_ws(':', client_name, state, num_nonnulls(result), num_nonnulls(closed_at)), ',' ORDER BY client_name)
+		FROM project_proposals WHERE user_id = $1`, userID).Scan(&got); err != nil {
+		t.Fatal(err)
+	}
+	if got != "accepted deletion:accepted:0:1,expired:expired:0:1,live:pending:1:0" {
+		t.Fatalf("proposals = %s", got)
+	}
+}

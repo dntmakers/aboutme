@@ -31,23 +31,26 @@ func (op proposalRejectMutation) Run(ctx context.Context, q *store.Queries, m mu
 	if err != nil {
 		return mutationRunResult{}, err
 	}
-	selected, err := proposal.Select(pending, input.Changes)
-	if err != nil {
-		return mutationRunResult{}, err
-	}
 	current, err := s.resumes.GetTx(ctx, q, m.UserID, input.ResumeID)
 	if err != nil {
 		return mutationRunResult{}, err
 	}
-	stale, err := s.staleChanges(ctx, q, m.UserID, s.proposalSnapshot(current), pending)
+	evaluation, err := s.evaluateProposal(ctx, q, m.UserID, s.proposalSnapshot(current), pending)
+	if err != nil {
+		return mutationRunResult{}, err
+	}
+	selected, err := proposal.Select(evaluation.Decidable, input.Changes)
 	if err != nil {
 		return mutationRunResult{}, err
 	}
 	outcomes := make(map[uuid.UUID]string, len(selected))
 	for _, change := range selected {
-		outcomes[change.ID] = proposal.StateRejected
-		if stale[change.ID] {
-			outcomes[change.ID] = proposal.StateDismissed
+		state := proposal.StateRejected
+		if change.State.Stale {
+			state = proposal.StateDismissed
+		}
+		for _, member := range change.Members {
+			outcomes[member] = state
 		}
 	}
 	if err = proposal.DecideTx(ctx, q, m.UserID, pending, outcomes, now); err != nil {

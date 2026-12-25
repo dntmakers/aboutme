@@ -234,11 +234,25 @@ func (f *flow) checkKeys() {
 		if !slices.IsSorted(item.Keys()) {
 			f.t.Fatalf("keys are not sorted: %v", item.Keys())
 		}
+		if item.Unreadable {
+			continue
+		}
 		for _, key := range item.Keys() {
 			if keys[key] {
 				f.t.Fatalf("key %s is in two changes: %s", key, f.describe())
 			}
 			keys[key] = true
+		}
+		for _, part := range item.Parts {
+			key, err := ParseKey(part.Key)
+			if err != nil {
+				continue
+			}
+			for id := range referencesOf(key, part.Result).projects {
+				if !slices.ContainsFunc(item.Projects, func(pin Pin) bool { return pin.ID == id }) {
+					f.t.Fatalf("%s links project %s without a pin: %s", part.Key, id, f.describe())
+				}
+			}
 		}
 	}
 }
@@ -254,17 +268,18 @@ func (f *flow) evaluate() Evaluation {
 
 func (f *flow) accept(index int) {
 	f.t.Helper()
-	parts := PartsOf(f.changes[index : index+1])
+	item := f.evaluate().Decidable[index]
+	parts := PartsOf([]Decidable{item})
 	next, err := Apply(f.stored, parts)
 	if err != nil {
 		f.t.Fatal(err)
 	}
 	done, err := AllDone(next, parts)
 	if err != nil || !done {
-		f.t.Fatalf("accepting %v did not store every part: %v", f.changes[index].Keys(), err)
+		f.t.Fatalf("accepting %v did not store every part: %v", item.Keys(), err)
 	}
 	f.stored = next
-	f.changes = slices.Delete(slices.Clone(f.changes), index, index+1)
+	f.changes = slices.DeleteFunc(slices.Clone(f.changes), func(change Change) bool { return slices.Contains(item.Members, change.ID) })
 }
 
 func (f *flow) describe() string {

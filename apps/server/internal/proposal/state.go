@@ -30,9 +30,10 @@ type ChangeState struct {
 }
 
 type Evaluation struct {
-	View    View
-	Stored  *Values
-	Changes []ChangeState
+	View      View
+	Stored    *Values
+	Changes   []ChangeState
+	Decidable []Decidable
 }
 
 func (v *Values) State(key Key, part Part) PartState {
@@ -62,31 +63,25 @@ func Evaluate(stored Snapshot, changes []Change, library map[uuid.UUID]int64, sa
 	}
 	out := Evaluation{View: view, Stored: values, Changes: make([]ChangeState, len(changes))}
 	for i, change := range changes {
-		out.Changes[i], err = changeState(values, view, cleaned, change, stored.version(), library)
-		if err != nil {
-			return Evaluation{}, err
-		}
+		out.Changes[i] = changeState(values, view, cleaned, change, change.SchemaVersion != stored.version() || view.Broken[i], library)
 	}
+	out.Decidable = decidable(values, changes, out.Changes)
 	return out, nil
 }
 
-func changeState(stored *Values, view View, cleaned *Values, change Change, version int32, library map[uuid.UUID]int64) (ChangeState, error) {
+func changeState(stored *Values, view View, cleaned *Values, change Change, unusable bool, library map[uuid.UUID]int64) ChangeState {
 	state := ChangeState{Parts: make([]PartState, len(change.Parts)), Pins: make([]PinState, len(change.Projects))}
+	current := map[uuid.UUID]bool{}
 	for i, pin := range change.Projects {
 		state.Pins[i] = pin.state(library)
+		current[pin.ID] = state.Pins[i] == PinCurrent
 		state.Stale = state.Stale || state.Pins[i] != PinCurrent
-	}
-	if change.SchemaVersion != version {
-		state.Stale = true
-		for i := range state.Parts {
-			state.Parts[i] = StateMoved
-		}
-		return state, nil
 	}
 	for i, part := range change.Parts {
 		key, err := ParseKey(part.Key)
-		if err != nil {
-			return ChangeState{}, err
+		if unusable || err != nil {
+			state.Parts[i], state.Stale = StateMoved, true
+			continue
 		}
 		state.Parts[i] = stored.State(key, part)
 		if state.Parts[i] == StateMoved {
@@ -96,8 +91,11 @@ func changeState(stored *Values, view View, cleaned *Values, change Change, vers
 			value, held := cleaned.Value(key)
 			state.Stale = state.Stale || !held || !bytes.Equal(value, part.Result)
 		}
+		for id := range referencesOf(key, part.Result).projects {
+			state.Stale = state.Stale || !current[id]
+		}
 	}
-	return state, nil
+	return state
 }
 
 func AllDone(snapshot Snapshot, parts []Part) (bool, error) {
@@ -138,6 +136,7 @@ type Change struct {
 	SchemaVersion int32
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
+	Unreadable    bool
 }
 
 type Proposal struct {
@@ -183,20 +182,4 @@ func compareChanges(a, b Change) int {
 
 func sortParts(parts []Part) {
 	slices.SortFunc(parts, func(a, b Part) int { return cmp.Compare(a.Key, b.Key) })
-}
-
-func currentParts(changes []Change, version int32) ([]parsedPart, error) {
-	var parts []parsedPart
-	for _, change := range changes {
-		if change.SchemaVersion != version {
-			continue
-		}
-		parsed, err := parseParts(change.Parts)
-		if err != nil {
-			return nil, err
-		}
-		parts = append(parts, parsed...)
-	}
-	slices.SortFunc(parts, func(a, b parsedPart) int { return cmp.Compare(a.Key, b.Key) })
-	return parts, nil
 }

@@ -19,11 +19,11 @@ import (
 const grantRevocationSweepLimit = 200
 
 func RevokeGrantsForEpochChangeTx(ctx context.Context, qtx *store.Queries, userID uuid.UUID, now time.Time) error {
-	rows, err := qtx.ListLiveOAuthGrantsForUser(ctx, store.ListLiveOAuthGrantsForUserParams{
-		UserID: userID, LimitRows: grantRevocationSweepLimit,
+	rows, err := qtx.ListRevocableOAuthGrantsForUser(ctx, store.ListRevocableOAuthGrantsForUserParams{
+		UserID: userID, Now: now, LimitRows: grantRevocationSweepLimit,
 	})
 	if err != nil {
-		return fmt.Errorf("oauth: revoke grants for epoch change: list live grants: %w", err)
+		return fmt.Errorf("oauth: revoke grants for epoch change: list grants: %w", err)
 	}
 	for _, row := range rows {
 		if _, err = qtx.GetOAuthGrantForUpdate(ctx, row.ID); err != nil {
@@ -42,13 +42,27 @@ func RevokeGrantsForEpochChangeTx(ctx context.Context, qtx *store.Queries, userI
 		}); err != nil {
 			return fmt.Errorf("oauth: revoke grants for epoch change: revoke tokens: %w", err)
 		}
-		if _, err = qtx.WithdrawResumeProposalsForGrant(ctx, store.WithdrawResumeProposalsForGrantParams{
-			UserID: userID, GrantID: row.ID, Now: now,
-		}); err != nil {
-			return fmt.Errorf("oauth: revoke grants for epoch change: withdraw proposals: %w", err)
+		if _, err = withdrawProposalsTx(ctx, qtx, userID, row.ID, now); err != nil {
+			return fmt.Errorf("oauth: revoke grants for epoch change: %w", err)
 		}
 	}
 	return nil
+}
+
+func withdrawProposalsTx(ctx context.Context, qtx *store.Queries, userID, grantID uuid.UUID, now time.Time) (int64, error) {
+	resumes, err := qtx.WithdrawResumeProposalsForGrant(ctx, store.WithdrawResumeProposalsForGrantParams{
+		UserID: userID, GrantID: grantID, Now: now,
+	})
+	if err != nil {
+		return 0, fmt.Errorf("withdraw resume proposals: %w", err)
+	}
+	projects, err := qtx.WithdrawProjectProposalsForGrant(ctx, store.WithdrawProjectProposalsForGrantParams{
+		UserID: userID, GrantID: grantID, Now: now,
+	})
+	if err != nil {
+		return 0, fmt.Errorf("withdraw project proposals: %w", err)
+	}
+	return resumes + projects, nil
 }
 
 func (s *Service) HandleRevoke(w http.ResponseWriter, r *http.Request) {

@@ -4,11 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"danny.vn/aboutme/apps/server/internal/oauthsrv"
 	"danny.vn/aboutme/apps/server/internal/proposal"
 	"danny.vn/aboutme/apps/server/internal/resume"
 	"danny.vn/aboutme/apps/server/internal/resume/docmigrate"
@@ -48,7 +50,8 @@ type AgentProposals struct {
 type AgentProposal struct {
 	ID        string                `json:"id"`
 	Kind      string                `json:"kind"`
-	ResumeID  string                `json:"resume_id"`
+	ResumeID  string                `json:"resume_id,omitempty"`
+	ProjectID string                `json:"project_id,omitempty"`
 	State     string                `json:"state"`
 	CreatedAt time.Time             `json:"created_at"`
 	ExpiresAt time.Time             `json:"expires_at"`
@@ -59,6 +62,7 @@ type AgentProposalChange struct {
 	ID        string     `json:"id"`
 	State     string     `json:"state"`
 	Parts     []string   `json:"parts"`
+	Action    string     `json:"action,omitempty"`
 	UpdatedAt time.Time  `json:"updated_at"`
 	DecidedAt *time.Time `json:"decided_at,omitempty"`
 }
@@ -163,6 +167,10 @@ func (s *Service) handleListAgentProposals(w http.ResponseWriter, r *http.Reques
 }
 
 func (s *Service) agentProposals(ctx context.Context, q *store.Queries, agent AgentPrincipal) (AgentProposals, error) {
+	scopes, err := RequireAgentScopesTx(ctx, q, agent, s.clock(), oauthsrv.ScopeResumesRead)
+	if err != nil {
+		return AgentProposals{}, err
+	}
 	records, err := proposal.GrantRecords(ctx, q, agent.userID, agent.grantID, s.clock())
 	if err != nil {
 		return AgentProposals{}, err
@@ -175,6 +183,15 @@ func (s *Service) agentProposals(ctx context.Context, q *store.Queries, agent Ag
 		}
 		out.Proposals[i] = agentProposal(record, stale)
 	}
+	if !scopes.Has(oauthsrv.ScopeProjectsRead) {
+		return out, nil
+	}
+	projects, err := agentProjectProposals(ctx, q, agent, s.clock())
+	if err != nil {
+		return AgentProposals{}, err
+	}
+	out.Proposals = append(out.Proposals, projects...)
+	slices.SortStableFunc(out.Proposals, func(a, b AgentProposal) int { return b.CreatedAt.Compare(a.CreatedAt) })
 	return out, nil
 }
 
@@ -186,7 +203,15 @@ func (s *Service) staleOutcomes(ctx context.Context, q *store.Queries, userID uu
 	if err != nil {
 		return nil, err
 	}
-	return s.staleChanges(ctx, q, userID, s.proposalSnapshot(current), record.Proposal)
+	evaluation, err := s.evaluateProposal(ctx, q, userID, s.proposalSnapshot(current), record.Proposal)
+	if err != nil {
+		return nil, err
+	}
+	stale := make(map[uuid.UUID]bool, len(record.Changes))
+	for i, change := range record.Changes {
+		stale[change.ID] = evaluation.Changes[i].Stale
+	}
+	return stale, nil
 }
 
 func agentProposal(record proposal.GrantRecord, stale map[uuid.UUID]bool) AgentProposal {

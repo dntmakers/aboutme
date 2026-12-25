@@ -100,26 +100,19 @@ func GrantRecords(ctx context.Context, q *store.Queries, userID, grantID uuid.UU
 		return nil, fmt.Errorf("proposal: list grant outcomes: %w", err)
 	}
 	for _, row := range changes {
-		if err = records[index[row.ProposalID]].add(row); err != nil {
-			return nil, err
-		}
+		records[index[row.ProposalID]].add(row)
 	}
 	return records, nil
 }
 
-func (r *GrantRecord) add(row store.ResumeProposalChange) error {
+func (r *GrantRecord) add(row store.ResumeProposalChange) {
 	outcome := Outcome{ID: row.ID, State: row.State, Keys: row.PartKeys, UpdatedAt: row.UpdatedAt, DecidedAt: row.DecidedAt}
 	switch {
 	case row.State != StatePending:
 	case r.State == StatePending:
-		change, err := decodeChange(row)
-		if err != nil {
-			return fmt.Errorf("proposal: decode change: %w", err)
-		}
-		r.Changes = append(r.Changes, change)
+		r.Changes = append(r.Changes, decodeChange(row))
 	default:
 		outcome.State, outcome.DecidedAt = r.State, &r.ExpiresAt
 	}
 	r.Outcomes = append(r.Outcomes, outcome)
-	return nil
 }

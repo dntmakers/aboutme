@@ -159,3 +159,6 @@ Former ADR 0026, unchanged in substance.
   instruction to build the roadmap. The registry grows to 25 tools when they
   ship. The [client proofs](../design/assistant-client-proofs.md) record that
   aboutme is not submitted to the ChatGPT directory now.
+- 2026-12-25: Corrected the tool count of the first entry of this date. With the
+  review flag on the registry has 25 tools, not 23: the 24 of the flag-off
+  registry, guides and the comparison tool included, and `list_proposals`.

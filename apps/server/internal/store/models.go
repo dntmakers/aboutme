@@ -289,6 +289,24 @@ type ProjectEvidence struct {
 	FlagReason     *string
 }
 
+type ProjectProposal struct {
+	ID           uuid.UUID
+	UserID       uuid.UUID
+	ProjectID    uuid.UUID
+	GrantID      *uuid.UUID
+	ClientName   string
+	Kind         string
+	State        string
+	Sequence     int64
+	BaseRevision int64
+	Result       json.RawMessage
+	ByteSize     int32
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	ExpiresAt    time.Time
+	ClosedAt     *time.Time
+}
+
 type ProjectSlugHold struct {
 	UserID     uuid.UUID
 	Slug       string

@@ -1,8 +1,8 @@
 # Review of assistant changes
 
-Status: **floor not assigned**. The floor is the first release that carries
-review of resume writes. This runbook covers the production flag-off deploy,
-floor activation, flag enablement and what rollback means. It extends
+Status: the floor is **v0.10.7**, the first release that carries review of
+resume writes. This runbook covers the production flag-off deploy, floor
+activation, flag enablement and what rollback means. It extends
 [the production runbook](production.md), which owns the shared deploy, rollback
 and release-fence mechanics. The
 [proposal contract](../design/proposal-contract.md) owns the behavior.

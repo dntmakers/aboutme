@@ -44,6 +44,7 @@ type work struct {
 	parts   map[string]parsedPart
 	pins    map[uuid.UUID]Pin
 	touched bool
+	broken  bool
 }
 
 type draft struct {
@@ -74,10 +75,7 @@ func Merge(input MergeInput) (Merged, error) {
 	if err != nil {
 		return Merged{}, err
 	}
-	d, err := newDraft(stored, input)
-	if err != nil {
-		return Merged{}, err
-	}
+	d := newDraft(stored, input, view.Broken)
 	if err = d.write(before, after, view.Applied, input.Now); err != nil {
 		return Merged{}, err
 	}
@@ -105,23 +103,23 @@ func diffParts(stored *Values, next Snapshot) (map[string]Part, error) {
 	return out, nil
 }
 
-func newDraft(stored *Values, input MergeInput) (*draft, error) {
+func newDraft(stored *Values, input MergeInput, broken []bool) *draft {
 	d := &draft{version: input.Stored.version(), stored: stored}
-	for _, change := range input.Changes {
-		item := &work{Change: change, parts: map[string]parsedPart{}, pins: map[uuid.UUID]Pin{}}
+	for i, change := range input.Changes {
+		item := &work{Change: change, broken: broken[i], parts: map[string]parsedPart{}, pins: map[uuid.UUID]Pin{}}
 		for _, part := range change.Parts {
-			key, err := ParseKey(part.Key)
-			if err != nil && change.SchemaVersion == d.version {
-				return nil, err
+			parsed := parsedPart{Part: part}
+			if key, err := ParseKey(part.Key); err == nil {
+				parsed.key = key
 			}
-			item.parts[part.Key] = parsedPart{Part: part, key: key}
+			item.parts[part.Key] = parsed
 		}
 		for _, pin := range change.Projects {
 			item.pins[pin.ID] = pin
 		}
 		d.works = append(d.works, item)
 	}
-	return d, nil
+	return d
 }
 
 func (d *draft) write(before, after map[string]Part, applied map[string]bool, now time.Time) error {
@@ -164,7 +162,7 @@ func (d *draft) write(before, after map[string]Part, applied map[string]bool, no
 
 func (d *draft) holder(key string) *work {
 	for _, item := range d.works {
-		if _, ok := item.parts[key]; ok {
+		if _, ok := item.parts[key]; ok && !item.Unreadable {
 			return item
 		}
 	}
@@ -189,7 +187,7 @@ func (d *draft) refreshOrders(before, after map[string]Part, applied map[string]
 func (d *draft) current() []*work {
 	var out []*work
 	for _, item := range d.works {
-		if item.SchemaVersion == d.version {
+		if item.SchemaVersion == d.version && !item.broken {
 			out = append(out, item)
 		}
 	}
@@ -233,40 +231,13 @@ func (d *draft) joinRelated() {
 			}
 		}
 	}
-	group := make([]int, len(items))
-	for i := range items {
-		group[i] = i
-		for j := range i {
-			if group[j] != group[i] && anyRelated(relations[i], relations[j]) {
-				from, to := group[i], group[j]
-				for k := range i + 1 {
-					if group[k] == from {
-						group[k] = to
-					}
-				}
-			}
-		}
-	}
-	for root := range items {
-		var members []*work
-		for i, item := range items {
-			if group[i] == root {
-				members = append(members, item)
-			}
+	for _, group := range relatedGroups(relations) {
+		members := make([]*work, len(group))
+		for i, index := range group {
+			members[i] = items[index]
 		}
 		d.join(members)
 	}
-}
-
-func anyRelated(a, b []relation) bool {
-	for _, left := range a {
-		for _, right := range b {
-			if related(left, right) {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 func (d *draft) finish(named []Key) Merged {

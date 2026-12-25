@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"danny.vn/aboutme/apps/server/internal/projectapi"
 	"danny.vn/aboutme/apps/server/internal/resumeapi"
 )
 
@@ -29,7 +30,8 @@ func toolsUnderReview() map[string]underReview {
 		"update_resume_metadata": reviewProposes, "update_personal_details": reviewProposes, "update_customization": reviewProposes,
 		"upsert_entry": reviewProposes, "delete_entry": reviewProposes, "update_section": reviewProposes, "update_structure": reviewProposes,
 		"link_project": reviewProposes, "refresh_project_entry": reviewProposes, "update_photo_crop": reviewProposes, "delete_photo": reviewProposes,
-		"upload_photo": reviewRefuses, "delete_resume": reviewRefuses, "update_project": reviewRefuses, "delete_project": reviewRefuses,
+		"update_project": reviewProposes, "delete_project": reviewProposes,
+		"upload_photo": reviewRefuses, "delete_resume": reviewRefuses,
 	}
 }
 
@@ -66,8 +68,13 @@ func staticTools(t *testing.T, changeReview bool) map[string]listedTool {
 
 func staticCall(t *testing.T, scopes string, resumes AgentExecutor, name string) (map[string]any, string) {
 	t.Helper()
+	return staticProjectCall(t, scopes, resumes, cannedProjects{}, name)
+}
+
+func staticProjectCall(t *testing.T, scopes string, resumes AgentExecutor, projects cannedProjects, name string) (map[string]any, string) {
+	t.Helper()
 	handler, raw := newStaticMCPServer(t, scopes, ServerDependencies{
-		Resumes: resumes, Projects: cannedProjects{}, ChangeReviewEnabled: true,
+		Resumes: resumes, Projects: projects, ChangeReviewEnabled: true,
 	})
 	body := staticAnswer(t, handler, raw, "tools/call", `{"name":"`+name+`","arguments":`+staticToolArguments()[name]+`}`)
 	var response struct {
@@ -95,6 +102,11 @@ const (
 	staticView         = `{"title":"Proposed","lng":"en","document":{"schemaVersion":6,"personalDetails":{"fullName":"An","headline":"Proposed"},"content":{}}}`
 	staticProposedBody = `{"data":{"outcome":"proposed","resume":` + staticStored + `,"view":` + staticView + `}}`
 	staticReviewedRead = `{"data":` + staticStored + `,"review":{"effective":true},"view":` + staticView + `}`
+
+	staticProjectView      = `{"slug":"atlas","document":{"defaultLanguage":"en","text":{"en":{"name":"Proposed"}}}}`
+	staticProposedProject  = `{"data":{"outcome":"proposed","project":` + staticLibrary + `,"view":` + staticProjectView + `,"changedResumes":[]}}`
+	staticProposedDeletion = `{"data":{"outcome":"proposed","changedResumes":[]}}`
+	staticReviewedProject  = `{"data":` + staticLibrary + `,"review":{"effective":true},"view":` + staticProjectView + `}`
 )
 
 func TestChangeReviewOn_EveryToolDeclaresItsBehavior(t *testing.T) {
@@ -158,7 +170,7 @@ func TestChangeReviewOn_WritesReportWhetherTheySaved(t *testing.T) {
 		if code != "" || saved["outcome"] != "saved" || saved["view"] != nil {
 			t.Errorf("%s saved = %v %q", name, saved, code)
 		}
-		if behavior != reviewProposes {
+		if behavior != reviewProposes || name == "update_project" || name == "delete_project" {
 			continue
 		}
 		got, code := staticCall(t, staticAllScopes, proposed, name)
@@ -169,6 +181,46 @@ func TestChangeReviewOn_WritesReportWhetherTheySaved(t *testing.T) {
 			t.Errorf("%s state = %v, view = %v", name, got["state"], got["view"])
 		}
 		requireNoOwnerFields(t, name, got["state"])
+	}
+}
+
+func staticJSON(t *testing.T, raw string) map[string]any {
+	t.Helper()
+	var out map[string]any
+	if err := json.Unmarshal([]byte(raw), &out); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func TestChangeReviewOn_ProjectEditsReportWhetherTheySaved(t *testing.T) {
+	proposed := cannedProjects{
+		projectapi.AgentUpdateProject: staticProposedProject, projectapi.AgentDeleteProject: staticProposedDeletion,
+		projectapi.AgentGetProject: staticReviewedProject,
+	}
+	got, code := staticProjectCall(t, staticAllScopes, cannedResumes{}, proposed, "update_project")
+	if code != "" || got["outcome"] != "proposed" || !reflect.DeepEqual(got["project"], staticJSON(t, staticLibrary)) ||
+		!reflect.DeepEqual(got["view"], staticJSON(t, staticProjectView)) || !reflect.DeepEqual(got["changed_resumes"], []any{}) {
+		t.Fatalf("update_project = %v %q", got, code)
+	}
+	got, code = staticProjectCall(t, staticAllScopes, cannedResumes{}, proposed, "delete_project")
+	if code != "" || got["outcome"] != "proposed" || got["deleted"] != false || !reflect.DeepEqual(got["changed_resumes"], []any{}) {
+		t.Fatalf("delete_project = %v %q", got, code)
+	}
+	got, code = staticProjectCall(t, staticAllScopes, cannedResumes{}, proposed, "get_project")
+	if code != "" || !reflect.DeepEqual(got["review"], map[string]any{"effective": true}) || !reflect.DeepEqual(got["view"], staticJSON(t, staticProjectView)) ||
+		!reflect.DeepEqual(got["project"], staticJSON(t, staticLibrary)) {
+		t.Fatalf("get_project = %v %q", got, code)
+	}
+	if got, code = staticCall(t, staticAllScopes, cannedResumes{}, "delete_project"); code != "" || got["outcome"] != "saved" || got["deleted"] != true {
+		t.Fatalf("saved delete_project = %v %q", got, code)
+	}
+	if got, code = staticCall(t, staticAllScopes, cannedResumes{}, "get_project"); code != "agent_access_unavailable" {
+		t.Fatalf("get_project without its review state = %v %q", got, code)
+	}
+	noView := cannedProjects{projectapi.AgentUpdateProject: `{"data":{"outcome":"proposed","project":` + staticLibrary + `,"changedResumes":[]}}`}
+	if got, code = staticProjectCall(t, staticAllScopes, cannedResumes{}, noView, "update_project"); code != "agent_access_unavailable" {
+		t.Fatalf("a proposed update without its view = %v %q", got, code)
 	}
 }
 
@@ -281,11 +333,16 @@ func TestReviewErrorsStayClosed(t *testing.T) {
 
 func TestReplayedProposalKeepsTheOldShapeWithTheFlagOff(t *testing.T) {
 	handler, raw := newStaticMCPServer(t, staticAllScopes, ServerDependencies{
-		Resumes: cannedResumes{resumeapi.AgentDeletePhoto: staticProposedBody}, Projects: cannedProjects{},
+		Resumes: cannedResumes{resumeapi.AgentDeletePhoto: staticProposedBody},
+		Projects: cannedProjects{
+			projectapi.AgentUpdateProject: staticProposedProject, projectapi.AgentDeleteProject: staticProposedDeletion,
+		},
 	})
-	body := staticAnswer(t, handler, raw, "tools/call", `{"name":"delete_photo","arguments":`+staticToolArguments()["delete_photo"]+`}`)
-	if strings.Contains(body, "Proposed") || strings.Contains(body, "outcome") || !strings.Contains(body, "Stored") {
-		t.Fatalf("delete_photo = %s", body)
+	for name, keeps := range map[string]string{"delete_photo": "Stored", "update_project": "Atlas", "delete_project": `"deleted":false`} {
+		body := staticAnswer(t, handler, raw, "tools/call", `{"name":"`+name+`","arguments":`+staticToolArguments()[name]+`}`)
+		if strings.Contains(body, "Proposed") || strings.Contains(body, "outcome") || !strings.Contains(body, keeps) {
+			t.Errorf("%s = %s", name, body)
+		}
 	}
 }
 

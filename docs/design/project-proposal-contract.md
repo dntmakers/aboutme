@@ -1,18 +1,19 @@
 # Project proposal contract
 
 Status: Accepted (2026-12-25) under the owner's instruction to build the
-accepted [change review](change-review.md#library-project-proposals) design. Not
-implemented yet. It ships one release after the
-[proposal contract](proposal-contract.md), whose terms, flag and limits it
-reuses. Until it ships, `update_project` and `delete_project` are refused under
-review.
+accepted [change review](change-review.md#library-project-proposals) design. The
+server side is built behind the flag; its database tests have not run yet and no
+release carries it. It reuses the terms, flag and limits of the
+[proposal contract](proposal-contract.md).
 
 ## When a project is under review
 
 A project is under review when the flag is on and one of the account's resumes
 under effective review links it in its stored content, hidden entries included,
-or in the `result` of an open part of any assistant's pending proposal. The
-resumes, their proposals and the library are read under the `users` row lock.
+or in a pin or the `result` of any part of any assistant's pending proposal,
+whether that part is open or moved. A moved link counts because the owner can
+bring its section back, and the link would then be pending again. The resumes,
+their proposals and the library are read under the `users` row lock.
 
 `projectapi` decides this before it plans any public fence, so a refused or
 proposed write never drains a page, and again inside the transaction:
@@ -23,9 +24,6 @@ proposed write never drains a page, and again inside the transaction:
 3. Inside the transaction, after the token and scope check, read it again. A
    difference rolls back and repeats from step 2, at most three times, then
    answers `503 public_state_busy`.
-
-In the release before this one, step 2 answers `409 owner_review_required`
-instead of taking a proposal path, and step 3 answers the same code.
 
 ## Storage
 
@@ -71,8 +69,8 @@ One part, with the key `project`, holds the whole project. `00025` adds its
 nullable `claims` column to `project_proposals` too, under the same
 [attachment points](proposal-tools-contract.md#where-sources-attach). It is
 **pending** while the project's revision equals `base_revision`, and **stale**
-when the revision moved or an `update` `result` changes under the current
-sanitizer.
+when the revision moved, or an `update` `result` cannot be read or changes under
+the current sanitizer.
 
 `update_project` under review, in one transaction with its idempotency record:
 
@@ -84,7 +82,8 @@ sanitizer.
 3. When the slug and document equal the stored project, delete the grant's
    pending proposal, if any. Otherwise insert or replace it: `kind` `update`,
    the new `result` and `base_revision`, the next `sequence`, and the unchanged
-   `created_at` and `expires_at`. An update replaces a pending deletion.
+   `created_at` and `expires_at`. An update replaces a pending deletion. A write
+   equal to the pending proposal changes nothing.
 4. Check the per-proposal and per-account [limits](proposal-contract.md#limits).
    The account sum covers resume and project proposals.
 
@@ -95,7 +94,8 @@ sanitizer.
 Session routes with tag `projects`, under the rules of the
 [resume proposal routes](proposal-contract.md#owner-routes): the same limiters,
 CSRF and flag behavior, with `404 project_not_found` in place of
-`resume_not_found`. No agent reaches them.
+`resume_not_found`. No agent reaches them: a request with an `Authorization`
+header answers that 404 before the session is read.
 
 | Method and path                                     | operationId             | Headers                       | Success |
 | --------------------------------------------------- | ----------------------- | ----------------------------- | ------- |
@@ -148,18 +148,19 @@ proposal pending. Project proposals export under each project's `proposals`
 array, which export version 4 already carries, with id, assistant name, times,
 kind, sequence, base revision and `result`.
 
-A rollback to the release before this one leaves the rows in place, unread, and
-refuses the two tools again, so no floor is needed.
+A rollback to a release that has review of resume writes but not this contract
+leaves the rows in place, unread, and refuses the two tools, so this contract
+needs no floor of its own.
 
 ## Tool results
 
-| Tool             | Result under review                                                                                                        |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `update_project` | `{outcome: "proposed", revision, project, view, changed_resumes: []}`: the stored project, and `view` with the result      |
-| `delete_project` | `{outcome: "proposed", id, deleted: false, changed_resumes: []}`                                                           |
-| `get_project`    | Adds `review: {effective}`, true when the project is under review, and `view` while the calling grant has a pending update |
-| `list_projects`  | Each item adds `review: {effective}`                                                                                       |
-| `list_proposals` | Adds the grant's project proposals when it also holds `projects:read`                                                      |
+| Tool             | Result under review                                                                                                                          |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `update_project` | `{outcome: "proposed", revision, project, view, changed_resumes: []}`: the stored project, and `view` with the result                        |
+| `delete_project` | `{outcome: "proposed", id, deleted: false, changed_resumes: []}`                                                                             |
+| `get_project`    | Adds `review: {effective}`, true when the project is under review, and `view` while the calling grant has a pending update that is not stale |
+| `list_projects`  | Each item adds `review: {effective}`                                                                                                         |
+| `list_proposals` | Adds the grant's project proposals when it also holds `projects:read`                                                                        |
 
 A `view` is `{slug, document}` with the REST field names of a project write.
 When `view` is present, the next `update_project` starts from it.

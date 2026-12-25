@@ -213,8 +213,8 @@ func (s *Service) handleAgentGrants(w http.ResponseWriter, r *http.Request) {
 		writeSessionRequired(w)
 		return
 	}
-	rows, err := s.queries.ListLiveOAuthGrantsForUser(r.Context(), store.ListLiveOAuthGrantsForUserParams{
-		UserID: session.UserID, LimitRows: agentGrantLimit,
+	rows, err := s.queries.ListRevocableOAuthGrantsForUser(r.Context(), store.ListRevocableOAuthGrantsForUserParams{
+		UserID: session.UserID, Now: s.clock(), LimitRows: agentGrantLimit,
 	})
 	if err != nil {
 		writeSessionInternalError(w)
@@ -265,8 +265,9 @@ func (s *Service) handleRevokeAgentGrant(w http.ResponseWriter, r *http.Request)
 }
 
 func (s *Service) revokeAgentGrant(ctx context.Context, userID, grantID uuid.UUID) (err error) {
-	rows, err := s.queries.ListLiveOAuthGrantsForUser(ctx, store.ListLiveOAuthGrantsForUserParams{
-		UserID: userID, LimitRows: agentGrantLimit,
+	now := s.clock()
+	rows, err := s.queries.ListRevocableOAuthGrantsForUser(ctx, store.ListRevocableOAuthGrantsForUserParams{
+		UserID: userID, Now: now, LimitRows: grantRevocationSweepLimit,
 	})
 	if err != nil {
 		return err
@@ -301,26 +302,29 @@ func (s *Service) revokeAgentGrant(ctx context.Context, userID, grantID uuid.UUI
 	if err != nil {
 		return err
 	}
-	if grant.UserID != userID || grant.ClientID != clientID || grant.RevokedAt != nil {
+	if grant.UserID != userID || grant.ClientID != clientID {
 		return errAgentGrantNotFound
 	}
-	now := s.clock()
-	if _, err := q.RevokeOAuthGrantForUser(ctx, store.RevokeOAuthGrantForUserParams{
-		ID: grantID, UserID: userID, RevokedAt: now,
-	}); errors.Is(err, pgx.ErrNoRows) {
+	if grant.RevokedAt == nil {
+		if _, err := q.RevokeOAuthGrantForUser(ctx, store.RevokeOAuthGrantForUserParams{
+			ID: grantID, UserID: userID, RevokedAt: now,
+		}); errors.Is(err, pgx.ErrNoRows) {
+			return errAgentGrantNotFound
+		} else if err != nil {
+			return err
+		}
+		if _, err := q.RevokeOAuthTokensForGrant(ctx, store.RevokeOAuthTokensForGrantParams{
+			GrantID: grantID, RevokedAt: now,
+		}); err != nil {
+			return err
+		}
+	}
+	withdrawn, err := withdrawProposalsTx(ctx, q, userID, grantID, now)
+	if err != nil {
+		return err
+	}
+	if grant.RevokedAt != nil && withdrawn == 0 {
 		return errAgentGrantNotFound
-	} else if err != nil {
-		return err
-	}
-	if _, err := q.RevokeOAuthTokensForGrant(ctx, store.RevokeOAuthTokensForGrantParams{
-		GrantID: grantID, RevokedAt: now,
-	}); err != nil {
-		return err
-	}
-	if _, err := q.WithdrawResumeProposalsForGrant(ctx, store.WithdrawResumeProposalsForGrantParams{
-		UserID: userID, GrantID: grantID, Now: now,
-	}); err != nil {
-		return err
 	}
 	return tx.Commit(ctx)
 }

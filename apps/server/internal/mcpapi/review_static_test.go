@@ -81,9 +81,12 @@ func (c cannedResumes) ExecuteAgent(_ context.Context, _ resumeapi.AgentPrincipa
 	return response
 }
 
-type cannedProjects struct{}
+type cannedProjects map[projectapi.AgentOperation]string
 
-func (cannedProjects) ExecuteAgent(_ context.Context, _ resumeapi.AgentPrincipal, call projectapi.AgentCall) resumeapi.AgentResponse {
+func (c cannedProjects) ExecuteAgent(_ context.Context, _ resumeapi.AgentPrincipal, call projectapi.AgentCall) resumeapi.AgentResponse {
+	if body, ok := c[call.Operation]; ok {
+		return resumeapi.AgentResponse{Status: http.StatusOK, Header: make(http.Header), Body: []byte(body)}
+	}
 	body := staticLibrary
 	switch call.Operation {
 	case projectapi.AgentListProjects:

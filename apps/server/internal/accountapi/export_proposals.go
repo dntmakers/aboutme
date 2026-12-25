@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -52,13 +53,9 @@ func (s *Service) exportProposals(ctx context.Context, q *store.Queries, userID 
 			Changes: make([]exportProposed, len(changes[row.ID])),
 		}
 		for i, change := range changes[row.ID] {
-			parts, err := portableParts(change.Parts)
-			if err != nil {
-				return nil, err
-			}
 			item.Changes[i] = exportProposed{
 				ID: change.ID, Sequence: change.Sequence, SchemaVersion: change.SchemaVersion, UpdatedAt: change.UpdatedAt,
-				Parts: parts, Projects: append([]proposal.Pin{}, change.Projects...),
+				Parts: portableParts(change.Parts), Projects: append([]proposal.Pin{}, change.Projects...),
 			}
 		}
 		out[row.ResumeID] = append(out[row.ResumeID], item)
@@ -66,40 +63,35 @@ func (s *Service) exportProposals(ctx context.Context, q *store.Queries, userID 
 	return out, nil
 }
 
-func portableParts(parts []proposal.Part) ([]proposal.Part, error) {
+func portableParts(parts []proposal.Part) []proposal.Part {
 	out := make([]proposal.Part, len(parts))
 	for i, part := range parts {
-		key, err := proposal.ParseKey(part.Key)
-		if err != nil {
-			return nil, fmt.Errorf("read export proposal part: %w", err)
+		kind := proposal.DescribeKey(part.Key).Kind
+		if strings.HasPrefix(part.Key, "photo:") && kind != proposal.KindPhoto && kind != proposal.KindPhotoCrop {
+			out[i] = proposal.Part{Key: part.Key}
+			continue
 		}
-		if part.Base, err = portableValue(key.Kind, part.Base); err != nil {
-			return nil, err
-		}
-		if part.Result, err = portableValue(key.Kind, part.Result); err != nil {
-			return nil, err
-		}
-		out[i] = part
+		out[i] = proposal.Part{Key: part.Key, Base: portableValue(kind, part.Base), Result: portableValue(kind, part.Result)}
 	}
-	return out, nil
+	return out
 }
 
-func portableValue(kind proposal.Kind, value json.RawMessage) (json.RawMessage, error) {
+func portableValue(kind proposal.Kind, value json.RawMessage) json.RawMessage {
 	if len(value) == 0 {
-		return nil, nil
+		return nil
 	}
 	switch kind {
 	case proposal.KindPhoto:
-		return json.RawMessage("true"), nil
+		return json.RawMessage("true")
 	case proposal.KindPhotoCrop:
 		var held struct {
 			Crop json.RawMessage `json:"crop"`
 		}
-		if err := json.Unmarshal(value, &held); err != nil {
-			return nil, fmt.Errorf("read export proposal crop: %w", err)
+		if json.Unmarshal(value, &held) != nil {
+			return nil
 		}
-		return held.Crop, nil
+		return held.Crop
 	default:
-		return value, nil
+		return value
 	}
 }

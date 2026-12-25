@@ -3,6 +3,7 @@ package proposal
 import (
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -108,7 +109,7 @@ func TestApplyThenAllDone(t *testing.T) {
 func TestSelect(t *testing.T) {
 	t.Parallel()
 	a, b := uuid.New(), uuid.New()
-	current := Proposal{Changes: []Change{{ID: a, Sequence: 2}, {ID: b, Sequence: 5}}}
+	current := []Decidable{{Change: Change{ID: a, Sequence: 2}}, {Change: Change{ID: b, Sequence: 5}}}
 	for _, tc := range []struct {
 		name      string
 		decisions []Decision
@@ -178,16 +179,17 @@ func TestStoredChangeRoundTrip(t *testing.T) {
 		t.Fatalf("stored values: %s %s", parts, projects)
 	}
 	reordered := json.RawMessage(`[{"base":{"y": 1.0, "x": "<"}, "key":"photo:crop", "result":[ 1e1 ]}]`)
-	decoded, err := decodeChange(store.ResumeProposalChange{Parts: reordered, Projects: projects})
-	if err != nil || string(decoded.Parts[0].Base) != `{"x":"<","y":1}` || string(decoded.Parts[0].Result) != `[10]` {
-		t.Fatalf("decoded = %+v, %v", decoded.Parts, err)
+	decoded := decodeChange(store.ResumeProposalChange{Parts: reordered, Projects: projects})
+	if decoded.Unreadable || string(decoded.Parts[0].Base) != `{"x":"<","y":1}` || string(decoded.Parts[0].Result) != `[10]` {
+		t.Fatalf("decoded = %+v", decoded)
 	}
 	if size, sizeErr := Size([]Change{{Parts: f.changes[0].Parts, Projects: decoded.Projects}}); sizeErr != nil || size != mustSize(t, f.changes) {
 		t.Fatalf("size after storage = %d, %v", size, sizeErr)
 	}
 	for _, invalid := range []string{`[{"key":"metadata:title","base":null}]`, `{`, `[{"key":"metadata:title","result":"a","base":}]`} {
-		if _, err = decodeChange(store.ResumeProposalChange{Parts: json.RawMessage(invalid), Projects: json.RawMessage(`[]`)}); err == nil {
-			t.Errorf("decodeChange(%s) succeeded", invalid)
+		held := decodeChange(store.ResumeProposalChange{PartKeys: []string{"metadata:title"}, Parts: json.RawMessage(invalid), Projects: json.RawMessage(`[]`)})
+		if !held.Unreadable || !slices.Equal(held.Keys(), []string{"metadata:title"}) {
+			t.Errorf("decodeChange(%s) = %+v", invalid, held)
 		}
 	}
 }

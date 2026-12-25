@@ -481,23 +481,23 @@ func TestOAuthListLiveGrantsForUserIsBoundedAndCarriesClientName(t *testing.T) {
 		t.Fatalf("TouchOAuthTokenLastUsed: %v", err)
 	}
 
-	bounded, err := q.ListLiveOAuthGrantsForUser(ctx, store.ListLiveOAuthGrantsForUserParams{
+	bounded, err := q.ListRevocableOAuthGrantsForUser(ctx, store.ListRevocableOAuthGrantsForUserParams{
 		UserID:    userID,
 		LimitRows: 2,
 	})
 	if err != nil {
-		t.Fatalf("ListLiveOAuthGrantsForUser: %v", err)
+		t.Fatalf("ListRevocableOAuthGrantsForUser: %v", err)
 	}
 	if len(bounded) != 2 {
 		t.Fatalf("bounded list returned %d grants, want 2 (limit respected)", len(bounded))
 	}
 
-	all, err := q.ListLiveOAuthGrantsForUser(ctx, store.ListLiveOAuthGrantsForUserParams{
+	all, err := q.ListRevocableOAuthGrantsForUser(ctx, store.ListRevocableOAuthGrantsForUserParams{
 		UserID:    userID,
 		LimitRows: 10,
 	})
 	if err != nil {
-		t.Fatalf("ListLiveOAuthGrantsForUser(10): %v", err)
+		t.Fatalf("ListRevocableOAuthGrantsForUser(10): %v", err)
 	}
 	if len(all) != 3 {
 		t.Fatalf("full list returned %d grants, want 3", len(all))

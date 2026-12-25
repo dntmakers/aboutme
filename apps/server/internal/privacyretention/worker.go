@@ -77,6 +77,10 @@ type Result struct {
 	ResumeProposalsDeleted                    int64 `json:"resumeProposalsDeleted"`
 	ResumeProposalsBacklog                    int64 `json:"resumeProposalsBacklog"`
 	ResumeProposalsOldestSeconds              int64 `json:"resumeProposalsOldestSeconds"`
+	ProjectProposalsExpired                   int64 `json:"projectProposalsExpired"`
+	ProjectProposalsDeleted                   int64 `json:"projectProposalsDeleted"`
+	ProjectProposalsBacklog                   int64 `json:"projectProposalsBacklog"`
+	ProjectProposalsOldestSeconds             int64 `json:"projectProposalsOldestSeconds"`
 
 	OAuthTransactionsDeleted       int64 `json:"oauthTransactionsDeleted"`
 	OAuthAuthorizationCodesDeleted int64 `json:"oauthAuthorizationCodesDeleted"`
@@ -148,6 +152,10 @@ func (w *Worker) logResult(ctx context.Context, command string, result Result) {
 		"resume_proposals_deleted", result.ResumeProposalsDeleted,
 		"resume_proposals_backlog", result.ResumeProposalsBacklog,
 		"resume_proposals_oldest_seconds", result.ResumeProposalsOldestSeconds,
+		"project_proposals_expired", result.ProjectProposalsExpired,
+		"project_proposals_deleted", result.ProjectProposalsDeleted,
+		"project_proposals_backlog", result.ProjectProposalsBacklog,
+		"project_proposals_oldest_seconds", result.ProjectProposalsOldestSeconds,
 		"slug_tombstones_deleted", result.SlugTombstonesDeleted,
 		"slug_tombstones_backlog", result.SlugTombstonesBacklog,
 		"slug_tombstones_oldest_seconds", result.SlugTombstonesOldestSeconds,

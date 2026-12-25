@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"maps"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -23,9 +24,11 @@ func newReviewWorld(t *testing.T) *reviewWorld {
 	requireProjectToolSuccess(t, w.session, "upload_photo", w.write(map[string]any{"data_base64": photo}))
 	w.exec(t, `UPDATE resumes SET slug = $2, live = true, review_enabled = true, seo_geo_enabled = true, revision = revision + 1 WHERE id = $1`,
 		w.resume.ID, "review-"+uuid.NewString()[:8])
-	w.exec(t, `INSERT INTO resume_showcase (resume_id, requested_at, review_key, card_version, reviewed_key, review_outcome, reviewed_at, first_listed_at)
-		VALUES ($1, now(), '0123456789abcdef', '0123456789abcdef', '0123456789abcdef', 'approved', now(), now())`, w.resume.ID)
+	w.exec(t, `INSERT INTO resume_showcase (resume_id, requested_at, role, card_version)
+		VALUES ($1, now(), 'backend', '0123456789abcdef')`, w.resume.ID)
 	w.exec(t, `INSERT INTO resume_preview_cards (resume_id, version, png, rendered_at) VALUES ($1, '0123456789abcdef', '\x01', now())`, w.resume.ID)
+	w.exec(t, `INSERT INTO project_evidence (project_id, position, kind, repository_id, item_id, url, repository_name, title, item_date, checked_at, checked_binding, rule_met)
+		VALUES ($1, 0, 'repository', 7, 7, 'https://github.com/ada/atlas', 'ada/atlas', 'atlas', now(), now(), 1, true)`, w.atlas.ID)
 	w.resume = w.storedResume(t)
 	return w
 }
@@ -62,6 +65,8 @@ func (w *reviewWorld) publicState(t *testing.T) string {
 		UNION ALL SELECT 'project ' || p::text FROM projects p WHERE p.id = ANY($2)
 		UNION ALL SELECT 'showcase ' || s::text FROM resume_showcase s WHERE s.resume_id = $1
 		UNION ALL SELECT 'card ' || c::text FROM resume_preview_cards c WHERE c.resume_id = $1
+		UNION ALL SELECT 'evidence ' || e::text FROM project_evidence e WHERE e.project_id = ANY($2)
+		UNION ALL SELECT 'discovery ' || g::text FROM public_state g
 		UNION ALL SELECT 'media ' || m::text FROM media_deletion_jobs m WHERE m.resume_id = $1
 		UNION ALL SELECT 'hold ' || h::text FROM project_slug_holds h WHERE h.user_id = $3
 		UNION ALL SELECT 'tombstone ' || b::text FROM slug_tombstones b WHERE b.released_by_user_id = $3
@@ -70,7 +75,7 @@ func (w *reviewWorld) publicState(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return state
+	return state + "\n" + w.representations(t)
 }
 
 type toolStep struct {
@@ -133,6 +138,24 @@ func (w *reviewWorld) call(t *testing.T, step toolStep) map[string]any {
 	return out
 }
 
+func (w *reviewWorld) requireProposed(t *testing.T, step toolStep) {
+	t.Helper()
+	got := w.call(t, step)
+	held := got["outcome"] == "proposed"
+	switch step.tool {
+	case "update_project":
+		stored, _ := got["project"].(map[string]any)
+		held = held && got["view"] != nil && stored["revision"] == step.arguments["revision"] && reflect.DeepEqual(got["changed_resumes"], []any{})
+	case "delete_project":
+		held = held && got["deleted"] == false && reflect.DeepEqual(got["changed_resumes"], []any{})
+	default:
+		held = held && got["view"] != nil && got["revision"] == strconv.FormatInt(w.resume.Revision, 10)
+	}
+	if !held {
+		t.Fatalf("%s did not propose: %v", step.tool, got)
+	}
+}
+
 func TestReviewRelease_NoToolChangesAnythingPublic(t *testing.T) {
 	w := newReviewWorld(t)
 	listed, err := w.session.ListTools(t.Context(), nil)
@@ -158,10 +181,7 @@ func TestReviewRelease_NoToolChangesAnythingPublic(t *testing.T) {
 		case reviewRefuses:
 			requireProjectToolError(t, w.session, step.tool, step.arguments, "owner_review_required")
 		case reviewProposes:
-			got := w.call(t, step)
-			if got["outcome"] != "proposed" || got["revision"] != strconv.FormatInt(w.resume.Revision, 10) || got["view"] == nil {
-				t.Fatalf("%s = outcome %v, revision %v", step.tool, got["outcome"], got["revision"])
-			}
+			w.requireProposed(t, step)
 		case reviewSaves:
 			if got := w.call(t, step); got["outcome"] != "saved" {
 				t.Fatalf("%s outcome = %v", step.tool, got["outcome"])
@@ -180,6 +200,9 @@ func TestReviewRelease_NoToolChangesAnythingPublic(t *testing.T) {
 	}
 	if rows := w.count(t, `SELECT count(*) FROM resume_proposals WHERE resume_id = $1 AND state = 'pending'`, w.resume.ID); rows != 1 {
 		t.Fatalf("%d pending proposals, want 1", rows)
+	}
+	if rows := w.count(t, `SELECT count(*) FROM project_proposals WHERE project_id = $1 AND state = 'pending' AND kind = 'delete'`, w.atlas.ID); rows != 1 {
+		t.Fatalf("%d pending library proposals, want 1", rows)
 	}
 	w.call(t, toolStep{"get_photo", map[string]any{"resume_id": w.resume.ID.String()}})
 }
@@ -277,10 +300,10 @@ func TestReviewProject_LinkedLibraryProjectsWaitForTheOwner(t *testing.T) {
 					}
 					return
 				}
-				requireProjectToolError(t, w.session, step.tool, step.arguments, "owner_review_required")
+				w.requireProposed(t, step)
 			}
 			if w.publicState(t) != before {
-				t.Fatal("a refused project edit changed stored values")
+				t.Fatal("a proposed project edit changed stored values")
 			}
 		})
 	}

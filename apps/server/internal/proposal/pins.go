@@ -97,7 +97,7 @@ func (d *draft) pinProjects(next schema.Resume, refreshed []string, read func(uu
 	}
 	for _, work := range d.current() {
 		for id := range work.pins {
-			if !work.names(id, places) {
+			if !work.holdsPin(d.stored, id, places) {
 				delete(work.pins, id)
 				work.touched = true
 			}
@@ -133,8 +133,11 @@ func (d *draft) holders(entry string, place entryPlace) []*work {
 	return out
 }
 
-func (w *work) names(project uuid.UUID, places map[string]entryPlace) bool {
+func (w *work) holdsPin(stored *Values, project uuid.UUID, places map[string]entryPlace) bool {
 	for _, part := range w.parts {
+		if referencesOf(part.key, part.Result).projects[project] || stored.State(part.key, part.Part) == StateMoved {
+			return true
+		}
 		for entry, place := range places {
 			if place.project == project && part.key.belongsTo(entry, place) {
 				return true

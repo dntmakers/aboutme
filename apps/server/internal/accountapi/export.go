@@ -288,7 +288,7 @@ func (s *Service) exportAttachment(ctx context.Context, userID uuid.UUID) ([]byt
 			Photo:           photo,
 		}
 	}
-	projects, projectErr := s.exportProjects(ctx, q, userID)
+	projects, projectErr := s.exportProjects(ctx, q, userID, now)
 	if projectErr != nil {
 		return nil, projectErr
 	}

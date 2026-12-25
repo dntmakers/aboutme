@@ -510,6 +510,12 @@ func seedAccountCascadeRows(
         SELECT id, 1, ARRAY['metadata:title'], '[]', '[]', 1, $2, $2 FROM proposal`, user.ID, now); err != nil {
 		t.Fatalf("seed resume proposals: %v", err)
 	}
+	if _, err := pool.Exec(ctx, `INSERT INTO project_proposals
+            (user_id, project_id, grant_id, client_name, kind, base_revision, result, byte_size, created_at, updated_at, expires_at)
+        VALUES ($1, uuidv7(), $2, 'Assistant', 'update', 1, '{"slug":"atlas","document":{}}', 1, $3, $3, $3::timestamptz + interval '14 days')`,
+		user.ID, grant.ID, now); err != nil {
+		t.Fatalf("seed project proposal: %v", err)
+	}
 	return emailJobIDs
 }
 
@@ -536,6 +542,7 @@ func assertAccountCascadeCounts(ctx context.Context, t *testing.T, pool *store.P
 		{table: "resumes", column: "user_id"},
 		{table: "idempotency_records", column: "user_id"},
 		{table: "idempotency_usage", column: "user_id"},
+		{table: "project_proposals", column: "user_id"},
 	} {
 		var count int
 		query := "SELECT count(*) FROM " + item.table + " WHERE " + item.column + "=$1"

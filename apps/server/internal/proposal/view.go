@@ -1,12 +1,16 @@
 package proposal
 
 import (
+	"cmp"
+	"slices"
+
 	"github.com/google/uuid"
 )
 
 type View struct {
 	Snapshot
 	Applied map[string]bool
+	Broken  []bool
 }
 
 func ViewOf(stored Snapshot, changes []Change) (View, error) {
@@ -18,15 +22,63 @@ func ViewOf(stored Snapshot, changes []Change) (View, error) {
 }
 
 func viewOf(values *Values, stored Snapshot, changes []Change) (View, error) {
-	parts, err := currentParts(changes, stored.version())
+	s := sifter{values: values, parts: make([][]parsedPart, len(changes)), broken: make([]bool, len(changes))}
+	var usable []int
+	for i, change := range changes {
+		if change.SchemaVersion != stored.version() {
+			continue
+		}
+		parsed, err := parseParts(change.Parts)
+		if err != nil || change.Unreadable {
+			s.broken[i] = true
+			continue
+		}
+		s.parts[i] = parsed
+		usable = append(usable, i)
+	}
+	view, err := buildView(values, nil)
 	if err != nil {
 		return View{}, err
 	}
+	_, view = s.sift(nil, usable, view)
+	view.Broken = s.broken
+	return view, nil
+}
+
+type sifter struct {
+	values *Values
+	parts  [][]parsedPart
+	broken []bool
+}
+
+func (s sifter) sift(kept, candidates []int, current View) ([]int, View) {
+	if len(candidates) == 0 {
+		return kept, current
+	}
+	all := slices.Concat(kept, candidates)
+	var parts []parsedPart
+	for _, index := range all {
+		parts = append(parts, s.parts[index]...)
+	}
+	if view, err := buildView(s.values, parts); err == nil {
+		return all, view
+	}
+	if len(candidates) == 1 {
+		s.broken[candidates[0]] = true
+		return kept, current
+	}
+	half := len(candidates) / 2
+	kept, current = s.sift(kept, candidates[:half], current)
+	return s.sift(kept, candidates[half:], current)
+}
+
+func buildView(values *Values, parts []parsedPart) (View, error) {
+	slices.SortFunc(parts, func(a, b parsedPart) int { return cmp.Compare(a.Key, b.Key) })
 	skip := map[string]bool{}
 	for {
-		result, applyErr := applyParts(values, parts, skip)
-		if applyErr != nil {
-			return View{}, applyErr
+		result, err := applyParts(values, parts, skip)
+		if err != nil {
+			return View{}, err
 		}
 		if !skipClashes(result, parts, skip) {
 			snapshot, snapshotErr := result.values.snapshot()

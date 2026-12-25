@@ -42,6 +42,14 @@ func (l *routeLinks) ProjectUnderReviewTx(context.Context, *store.Queries, uuid.
 	return false, errors.New("unexpected review read")
 }
 
+func (l *routeLinks) ProjectsUnderReviewTx(context.Context, *store.Queries, uuid.UUID) (map[uuid.UUID]bool, error) {
+	return nil, errors.New("unexpected review read")
+}
+
+func (l *routeLinks) PublishedLinks(context.Context, *store.Queries, uuid.UUID, uuid.UUID) ([]uuid.UUID, error) {
+	return nil, errors.New("unexpected link read")
+}
+
 func (l *routeLinks) RemoveProject(context.Context, resumeapi.ProjectRemoval) (resume.ExecuteResult, error) {
 	return resume.ExecuteResult{Outcome: resume.CommitNotAttempted}, errors.New("unexpected removal")
 }

@@ -36,21 +36,6 @@ type reviewedDeleteResumeOutput struct {
 	deleteResumeOutput
 }
 
-type reviewedProjectMutationOutput struct {
-	Outcome string `json:"outcome"`
-	projectMutationOutput
-}
-
-type reviewedUpdateProjectOutput struct {
-	Outcome string `json:"outcome"`
-	updateProjectOutput
-}
-
-type reviewedDeleteProjectOutput struct {
-	Outcome string `json:"outcome"`
-	deleteProjectOutput
-}
-
 type toolCall[In any] func(context.Context, *mcp.CallToolRequest, In) (resumeapi.AgentResponse, error)
 
 type toolAnswer[In, Out any] func(In, []byte) (Out, error)

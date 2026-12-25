@@ -177,19 +177,11 @@ func registerProjectTools(server *mcp.Server, runtime *toolRuntime) {
 			return nil, listProjectsOutput{Projects: envelope.Data.Projects}, nil
 		})
 
-	mcp.AddTool(server, presented(&mcp.Tool{Name: "get_project", Description: "Read one library project."}),
-		func(ctx context.Context, _ *mcp.CallToolRequest, input projectIDInput) (*mcp.CallToolResult, projectOutput, error) {
-			response, err := runtime.executeProject(ctx, projectsReadScopes, projectapi.AgentCall{
+	registerGetProject(server, runtime, &mcp.Tool{Name: "get_project", Description: "Read one library project."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, input projectIDInput) (resumeapi.AgentResponse, error) {
+			return runtime.executeProject(ctx, projectsReadScopes, projectapi.AgentCall{
 				Operation: projectapi.AgentGetProject, ProjectID: input.ProjectID,
 			})
-			if err != nil {
-				return nil, projectOutput{}, err
-			}
-			project, err := projectData(response.Body)
-			if err != nil {
-				return nil, projectOutput{}, err
-			}
-			return nil, projectOutput{Project: project}, nil
 		})
 
 	addReviewedTool(server, runtime, &mcp.Tool{Name: "create_project", Description: "Create a library project."},
@@ -217,11 +209,7 @@ func registerProjectTools(server *mcp.Server, runtime *toolRuntime) {
 				Operation: projectapi.AgentUpdateProject, IdempotencyKey: input.IdempotencyKey,
 				ProjectID: input.ProjectID, Revision: input.Revision, Payload: payload,
 			})
-		}, updatedProject,
-		func(input updateProjectInput, body []byte) (reviewedUpdateProjectOutput, error) {
-			output, err := updatedProject(input, body)
-			return reviewedUpdateProjectOutput{Outcome: outcomeSaved, updateProjectOutput: output}, err
-		})
+		}, updatedProject, reviewedProjectUpdate)
 
 	addReviewedTool(server, runtime, &mcp.Tool{Name: "delete_project", Description: "Delete a library project and unlink it from every resume using its current revision."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, input deleteProjectInput) (resumeapi.AgentResponse, error) {
@@ -229,11 +217,7 @@ func registerProjectTools(server *mcp.Server, runtime *toolRuntime) {
 				Operation: projectapi.AgentDeleteProject, IdempotencyKey: input.IdempotencyKey,
 				ProjectID: input.ProjectID, Revision: input.Revision,
 			})
-		}, deletedProject,
-		func(input deleteProjectInput, body []byte) (reviewedDeleteProjectOutput, error) {
-			output, err := deletedProject(input, body)
-			return reviewedDeleteProjectOutput{Outcome: outcomeSaved, deleteProjectOutput: output}, err
-		})
+		}, deletedProject, reviewedProjectDeletion)
 
 	addResumeWrite(server, runtime, &mcp.Tool{Name: "link_project", Description: "Link a library project to a resume, inserting a prefilled project entry or linking an existing unlinked entry."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, input linkProjectInput) (resumeapi.AgentResponse, error) {
@@ -291,5 +275,5 @@ func deletedProject(input deleteProjectInput, body []byte) (deleteProjectOutput,
 		return deleteProjectOutput{}, err
 	}
 	changed, err := changedResumesOf(data)
-	return deleteProjectOutput{ID: input.ProjectID, Deleted: true, ChangedResumes: changed}, err
+	return deleteProjectOutput{ID: input.ProjectID, Deleted: data["outcome"] != outcomeProposed, ChangedResumes: changed}, err
 }

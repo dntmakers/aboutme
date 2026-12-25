@@ -9,6 +9,7 @@ import (
 
 	"danny.vn/aboutme/apps/server/internal/proposal"
 	"danny.vn/aboutme/apps/server/internal/resume"
+	"danny.vn/aboutme/apps/server/internal/store"
 )
 
 type reviewPolicy uint8
@@ -76,4 +77,21 @@ func (s *Service) requireStillSaving(mutation mutationContext, current resume.Re
 		return publicStateBusy()
 	}
 	return nil
+}
+
+func (s *Service) requireTargetStillSaving(ctx context.Context, q *store.Queries, mutation mutationContext) error {
+	if mutation.Agent == nil || mutation.TargetResume == uuid.Nil || !s.changeReviewEnabled {
+		return nil
+	}
+	current, err := s.resumes.GetTx(ctx, q, mutation.UserID, mutation.TargetResume)
+	if errors.Is(err, resume.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if err = s.requireStillSaving(mutation, current); err != nil && mutation.ExpectedRevision != nil && current.Revision != *mutation.ExpectedRevision {
+		return &resume.RevisionMismatchError{CurrentRevision: current.Revision, Current: current}
+	}
+	return err
 }

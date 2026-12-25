@@ -3,8 +3,11 @@ package realtime
 import (
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
 )
+
+var projectA = uuid.MustParse("44444444-4444-4444-8444-444444444444")
 
 func TestParseProposalNotificationIsClosed(t *testing.T) {
 	t.Parallel()
@@ -13,7 +16,16 @@ func TestParseProposalNotificationIsClosed(t *testing.T) {
 	if err != nil || got != (Change{AccountID: accountA, ResumeID: resumeA, Proposals: true}) {
 		t.Fatalf("parse = %+v, %v", got, err)
 	}
+	project := `{"account_id":"` + accountA.String() + `","project_id":"` + projectA.String() + `"}`
+	got, err = parseProposalNotification(project)
+	if err != nil || got != (Change{AccountID: accountA, ProjectID: projectA, Proposals: true}) {
+		t.Fatalf("parse = %+v, %v", got, err)
+	}
 	for _, payload := range []string{
+		`{"account_id":"` + accountA.String() + `","project_id":null}`,
+		`{"account_id":"` + accountA.String() + `","project_id":"00000000-0000-0000-0000-000000000000"}`,
+		project[:len(project)-1] + `,"resume_id":"` + resumeA.String() + `"}`,
+		`{"resume_id":"` + resumeA.String() + `","project_id":"` + projectA.String() + `"}`,
 		`{}`,
 		`{"account_id":"` + accountA.String() + `"}`,
 		`{"account_id":"` + accountA.String() + `","resume_id":null}`,
@@ -58,6 +70,20 @@ func TestProposalNotificationReachesOnlyTheOwnersAccountStream(t *testing.T) {
 		}
 	default:
 		t.Fatal("the owner stream received nothing")
+	}
+	if err = publishNotification(hub, &pgconn.Notification{
+		Channel: proposalChannel,
+		Payload: `{"account_id":"` + accountA.String() + `","project_id":"` + projectA.String() + `"}`,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case change := <-owner.Events:
+		if !change.Proposals || change.ProjectID != projectA || change.ResumeID != uuid.Nil {
+			t.Fatalf("owner change = %+v", change)
+		}
+	default:
+		t.Fatal("the owner stream received no project frame")
 	}
 	select {
 	case change := <-public.Events:

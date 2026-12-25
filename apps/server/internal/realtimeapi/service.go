@@ -270,10 +270,17 @@ func changeFrame(change realtime.Change, owner bool) (string, error) {
 }
 
 func proposalFrame(change realtime.Change) (string, error) {
-	encoded, err := json.Marshal(struct {
-		Version  int       `json:"version"`
-		ResumeID uuid.UUID `json:"resume_id"`
-	}{1, change.ResumeID})
+	frame := struct {
+		Version   int        `json:"version"`
+		ResumeID  *uuid.UUID `json:"resume_id,omitempty"`
+		ProjectID *uuid.UUID `json:"project_id,omitempty"`
+	}{Version: 1}
+	if change.ProjectID != uuid.Nil {
+		frame.ProjectID = &change.ProjectID
+	} else {
+		frame.ResumeID = &change.ResumeID
+	}
+	encoded, err := json.Marshal(frame)
 	if err != nil {
 		return "", fmt.Errorf("realtimeapi: encode proposal frame: %w", err)
 	}

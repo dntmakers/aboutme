@@ -1,14 +1,13 @@
 # Proposal tools contract
 
 Status: Accepted (2026-12-25) under the owner's instruction to build the
-accepted [change review](change-review.md) design. The seam, the results,
-`list_proposals`, the refusals and the instructions are built; the owner routes,
-the owner frame, export and retention are not. This page fixes how the MCP tools
-propose instead of saving, their results, the owner stream frame, the server
-instructions, the code layout and the tests. The
-[proposal contract](proposal-contract.md) fixes storage, parts and decisions,
-and its terms S, V and P apply here. Screens and every other string belong to
-the UI spec.
+accepted [change review](change-review.md) design. The server side is built
+behind the flag; its database tests have not run yet, no release carries it, and
+the screens are separate work. This page fixes how the MCP tools propose instead
+of saving, their results, the owner stream frame, the server instructions, the
+code layout and the tests. The [proposal contract](proposal-contract.md) fixes
+storage, parts and decisions, and its terms S, V and P apply here. Screens and
+every other string belong to the UI spec.
 
 ## Seam
 
@@ -31,11 +30,13 @@ and before `Prepare`, an agent call with the flag on reads the resume row:
    fence or public-state coordinator, because no public row changes.
 
 Both paths compute effective review again from the locked row and answer
-`503 public_state_busy` with nothing written when it differs. That cannot happen
-while every publish write advances the revision; the check keeps a later change
-from opening a hole. Replay first means a retry returns what the first call
-returned, `saved` or `proposed`, even when the setting changed in between.
-Refusals are not stored.
+`503 public_state_busy` with nothing written when it differs. On the saving path
+one check before the operation covers every agent call that names an existing
+resume, whether or not it has a transition; a row at another revision keeps its
+`412`. That cannot happen while every publish write advances the revision; the
+check keeps a later change from opening a hole. Replay first means a retry
+returns what the first call returned, `saved` or `proposed`, even when the
+setting changed in between. Refusals are not stored.
 
 **Writer.** `mutationContext` gains a writer, and the operations call it instead
 of `Service.resumes`:
@@ -70,7 +71,7 @@ lock:
 5. Run the operation with the proposing writer. Its errors are the tool's usual
    errors, and its response is discarded.
 6. Build D from the captured values and
-   [merge](proposal-contract.md#merging-a-tool-call).
+   [merge](proposal-merge-contract.md#merging-a-tool-call).
 7. Store the changes and answer `200` with
    `{"data": {"outcome": "proposed", "resume": <stored resume>, "view": <new V>}}`.
    The idempotency record commits with them.
@@ -128,7 +129,7 @@ With the flag on, the registry has 25 tools: the 24 of the release before and
 | `link_project`, `refresh_project_entry`                                     | Propose, and pin the project revision                                                                      |
 | `update_photo_crop`, `delete_photo`                                         | Propose; a crop after a proposed deletion is `not_found`                                                   |
 | `upload_photo`, `delete_resume`                                             | `owner_review_required`                                                                                    |
-| `update_project`, `delete_project`                                          | `owner_review_required` while the [project is under review](project-proposal-contract.md), then proposals  |
+| `update_project`, `delete_project`                                          | Propose while the [project is under review](project-proposal-contract.md), else save                       |
 
 A tool on a resume without effective review saves, whatever another resume's
 setting is.
@@ -201,10 +202,11 @@ event: proposals
 data: {"version":1,"resume_id":"22222222-2222-4222-8222-222222222222"}
 ```
 
-It has no `id`, because it carries no revision. The client refetches the
-proposals of that resume, and the list when it shows one. Every reconnect
-refetches both ([realtime](realtime.md#stream-contract)). An accept sends this
-frame and the normal revision frame.
+A project proposal sends the same event with `project_id` in place of
+`resume_id`. It has no `id`, because it carries no revision. The client
+refetches the proposals of that resume or project, and the list when it shows
+one. Every reconnect refetches both ([realtime](realtime.md#stream-contract)).
+An accept sends this frame and the normal revision frame.
 
 ## Instructions and public copy
 
@@ -257,6 +259,8 @@ No non-test Go file passes 400 lines. Paths are under `apps/server/`.
 | `internal/proposal/parts.go`, `values.go`                       | Key grammar, part type, canonical values of a document           |
 | `internal/proposal/diff.go`, `apply.go`, `view.go`              | `diff`, part application, the view and placement                 |
 | `internal/proposal/state.go`, `pins.go`                         | Open, done, moved, stale; pinned projects                        |
+| `internal/proposal/decidable.go`                                | Joining related changes for the owner                            |
+| `internal/proposal/named_projects.go`                           | The library projects a pending proposal names                    |
 | `internal/proposal/merge.go`, `related.go`                      | The merge and its related-part closure                           |
 | `internal/proposal/store.go`, `limits.go`, `close.go`           | Load and save rows, limits, expiry and withdrawal                |
 | `internal/resumeapi/review_path.go`, `resume_writer.go`         | Policy, path choice, the two writers                             |
@@ -264,7 +268,7 @@ No non-test Go file passes 400 lines. Paths are under `apps/server/`.
 | `internal/resumeapi/proposal_routes.go`, `proposal_response.go` | Owner routes, decoding, list items, targets and labels           |
 | `internal/resumeapi/proposal_accept.go`, `proposal_reject.go`   | The two decisions                                                |
 | `internal/resumeapi/proposal_agent_reads.go`                    | `review` and `view` on agent reads; the data of `list_proposals` |
-| `internal/projectapi/review.go`                                 | The refusal of library edits                                     |
+| `internal/projectapi/review.go`                                 | The path choice of [library edits](project-proposal-contract.md) |
 | `internal/mcpapi/tools_proposals.go`, `review_outputs.go`       | `list_proposals`, the result types with the flag on              |
 | `internal/realtime/proposals.go`                                | The second channel's parser and hub delivery                     |
 | `internal/accountapi/export_proposals.go`                       | Export                                                           |
@@ -277,20 +281,20 @@ imports no handler package. `oauthsrv` calls the withdraw query directly.
 
 ## Tests
 
-| Invariant                                         | Test                                                                                                                                                                                                                                                                                                                                                  |
-| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Release test**: no tool changes anything public | On a published resume under review with a photo, a linked project and a showcase listing, call each of the 25 tools with valid input, taking the list from the registry so a new tool fails the test. Compare revision, public HTML, JSON, Markdown, PDF, photo, project pages, preview card, showcase, `sitemap.xml` and `llms.txt` before and after |
-| A new tool fails closed                           | An agent operation on an existing resume without a `Review` policy is refused under review; every current one sets it                                                                                                                                                                                                                                 |
-| Flag off changes nothing                          | Golden registry, schemas and one result per tool; owner routes 404; pending proposals hidden, still expiring and exported; shown again when the flag returns                                                                                                                                                                                          |
-| The key list is complete                          | For every field of the document schema, changing it yields exactly one listed part; applying `diff(S, D)` to S gives D, over generated documents                                                                                                                                                                                                      |
-| Merge                                             | One case per numbered step: repeat, revert, edit of a proposed insertion, owner edit of the same and of another field, owner reorder, delete after edit, move of an entry between sections, unlink in one entry and link in another, old schema version                                                                                               |
-| Accept writes exactly what the owner saw          | Every kind of change; other changes stay decidable after one is accepted; part already done; changed sequence, stale, invalid subset, second entry for a project; moved, missing and unchanged pin; sanitizer change; one checkpoint, one revision, one media deletion                                                                                |
-| Decisions are safe to repeat and race             | Replay; key reuse; accept against an owner save, against a tool call and against the sweep; two assistants with the same part                                                                                                                                                                                                                         |
-| Replay outlives the setting                       | A proposed call replays after review is off; a saved call replays after it is on; a refusal is evaluated again                                                                                                                                                                                                                                        |
-| Nothing is written on refusal                     | `upload_photo` leaves no object, `delete_resume` no tombstone, and `proposal_limit` no row, for each limit                                                                                                                                                                                                                                            |
-| The setting is the owner's                        | No tool changes or shows it; `reviewEnabled` omitted, on, off, and `disabled` with the flag off; the publish recovery proof                                                                                                                                                                                                                           |
-| The owner's list holds still                      | An update or a merge moves no change; stale and pending both count; `connected` after a client revocation; link and refresh pins carry entry, revision, save time and content                                                                                                                                                                         |
-| Isolation                                         | Another account's, resume's and grant's proposals: every route, `list_proposals`, `get_resume`; agents get 404 on all owner routes; no digest or object key in any response, export or log                                                                                                                                                            |
-| Lifetime                                          | Each row of the [lifetime table](proposal-contract.md#lifetime); a deleted grant keeps the name; cascades (`assertAccountCascadeCounts`); outcomes at 7 days; no value left in a closed row                                                                                                                                                           |
-| Frames                                            | One owner frame per committed change, none on rollback, none to public streams or the preview scheduler, none with the flag off                                                                                                                                                                                                                       |
-| Contract                                          | OpenAPI parity, header contract, export version 4 at its cap, migration Up, Down, Up, grants and foreign-key indexes, server instructions with the flag on and off                                                                                                                                                                                    |
+| Invariant                                         | Test                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Release test**: no tool changes anything public | On a published resume under review with a photo, a linked project and a showcase listing, call each of the 25 tools with valid input, taking the list from the registry so a new tool fails the test. Compare before and after: every stored row a public read selects, the discovery generation, the preview card and showcase rows; the served JSON, Markdown, photo, `sitemap.xml` and `llms.txt` bytes; and, for the resume and project pages, the whole request the Go handlers send to the renderer. PDF and card images are printed from the same rows and photo object, so they are not rendered |
+| A new tool fails closed                           | An agent operation on an existing resume without a `Review` policy is refused under review; every current one sets it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Flag off changes nothing                          | Golden registry, schemas, instructions and one result per tool over fixed handler answers, which proves the MCP layer's bytes; the real handlers' answers for a resume with hidden proposals hold the golden's fields and no review field; owner routes 404; pending proposals hidden, still expiring and exported; shown again when the flag returns                                                                                                                                                                                                                                                    |
+| The key list is complete                          | For every field of the document schema, changing it yields exactly one listed part; applying `diff(S, D)` to S gives D, over generated documents                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Merge                                             | One case per numbered step: repeat, revert, edit of a proposed insertion, owner edit of the same and of another field, owner reorder, delete after edit, move of an entry between sections, unlink in one entry and link in another, old schema version                                                                                                                                                                                                                                                                                                                                                  |
+| Accept writes exactly what the owner saw          | Every kind of change; other changes stay decidable after one is accepted; part already done; changed sequence, stale, invalid subset, second entry for a project; moved, missing and unchanged pin; sanitizer change; one checkpoint, one revision, one media deletion                                                                                                                                                                                                                                                                                                                                   |
+| Decisions are safe to repeat and race             | Replay; key reuse; accept against an owner save, against a tool call and against the sweep; two assistants with the same part                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Replay outlives the setting                       | A proposed call replays after review is off; a saved call replays after it is on; a refusal is evaluated again                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Nothing is written on refusal                     | `upload_photo` leaves no object, `delete_resume` no tombstone, and `proposal_limit` no row, for each limit                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| The setting is the owner's                        | No tool changes or shows it; `reviewEnabled` omitted, on, off, and `disabled` with the flag off; the publish recovery proof                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| The owner's list holds still                      | An update or a merge moves no change; stale and pending both count; `connected` after a client revocation; link and refresh pins carry entry, revision, save time and content                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Isolation                                         | Another account's, resume's and grant's proposals: every route, `list_proposals`, `get_resume`; agents get 404 on all owner routes; no digest or object key in any response, export or log                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Lifetime                                          | Each row of the [lifetime table](proposal-contract.md#lifetime); a deleted grant keeps the name; cascades (`assertAccountCascadeCounts`); outcomes at 7 days; no value left in a closed row                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Frames                                            | One owner frame per committed change, none on rollback, none to public streams or the preview scheduler, none with the flag off                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Contract                                          | OpenAPI parity, header contract, export version 4 at its cap, migration Up, Down, Up, grants and foreign-key indexes, server instructions with the flag on and off                                                                                                                                                                                                                                                                                                                                                                                                                                       |
