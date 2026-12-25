@@ -76,6 +76,10 @@ func (s *Service) handleListResumes(w http.ResponseWriter, r *http.Request) {
 		writeResumeError(w, userErr)
 		return
 	}
+	if agent, reviewed := s.reviewedAgent(r.Context()); reviewed {
+		s.writeAgentResult(r.Context(), w, version, func(q *store.Queries) (any, error) { return s.agentResumeList(r.Context(), q, agent, version) })
+		return
+	}
 	reader, ok := s.resumes.(resumePoolReader)
 	if !ok {
 		writeResumeError(w, internalClientError())
@@ -116,6 +120,10 @@ func (s *Service) handleGetResume(w http.ResponseWriter, r *http.Request) {
 	userID, userErr := requestUserID(r)
 	if userErr != nil {
 		writeResumeError(w, userErr)
+		return
+	}
+	if agent, reviewed := s.reviewedAgent(r.Context()); reviewed {
+		s.writeAgentResult(r.Context(), w, version, func(q *store.Queries) (any, error) { return s.agentResume(r.Context(), q, agent, id, version) })
 		return
 	}
 	reader, ok := s.resumes.(resumePoolReader)
@@ -167,28 +175,44 @@ func (s *Service) resumeResponseBuilder(status int, location bool) mutationRespo
 func (s *Service) makeResumeResponse(row resume.Resume, doc schema.Resume, version int32, status int,
 	location bool,
 ) (resume.StoredResponse, error) {
-	if s.projector == nil {
-		return resume.StoredResponse{}, fmt.Errorf("resumeapi: no document projector")
-	}
-	canonical, err := resume.AssembleCanonical(doc)
-	if err != nil {
-		return resume.StoredResponse{}, err
-	}
-	wire, err := s.projector.EmitWire(canonical, version)
+	data, err := s.makeResumeData(row, doc, version)
 	if err != nil {
 		return resume.StoredResponse{}, err
 	}
 	body, err := json.Marshal(struct {
 		Data resumeJSON `json:"data"`
-	}{Data: resumeJSON{resumeSummaryJSON: makeResumeSummary(row, version), Document: wire}})
+	}{Data: data})
 	if err != nil {
 		return resume.StoredResponse{}, err
 	}
-	headers := map[string]string{
-		"ETag": fmt.Sprintf(`"r%d"`, row.Revision), wireVersionHeader: wireVersionString(version),
-	}
+	headers := resumeHeaders(row, version)
 	if location {
 		headers["Location"] = apiResumePath + "/" + row.ID.String()
 	}
 	return resume.StoredResponse{Status: status, Body: body, Headers: headers}, nil
+}
+
+func (s *Service) makeResumeData(row resume.Resume, doc schema.Resume, version int32) (resumeJSON, error) {
+	wire, err := s.emitDocument(doc, version)
+	if err != nil {
+		return resumeJSON{}, err
+	}
+	return resumeJSON{resumeSummaryJSON: makeResumeSummary(row, version), Document: wire}, nil
+}
+
+func (s *Service) emitDocument(doc schema.Resume, version int32) (json.RawMessage, error) {
+	if s.projector == nil {
+		return nil, fmt.Errorf("resumeapi: no document projector")
+	}
+	canonical, err := resume.AssembleCanonical(doc)
+	if err != nil {
+		return nil, err
+	}
+	return s.projector.EmitWire(canonical, version)
+}
+
+func resumeHeaders(row resume.Resume, version int32) map[string]string {
+	return map[string]string{
+		"ETag": fmt.Sprintf(`"r%d"`, row.Revision), wireVersionHeader: wireVersionString(version),
+	}
 }

@@ -196,7 +196,7 @@ func mapMutationError(err error) *clientError {
 	}
 	var drainTimeout *publicstate.DrainTimeoutError
 	if errors.As(err, &drainTimeout) {
-		return &clientError{Status: http.StatusServiceUnavailable, Code: "public_state_busy", Message: "public state is busy", Headers: map[string]string{"Retry-After": "1"}}
+		return publicStateBusy()
 	}
 	if errors.Is(err, docmigrate.ErrInvalidDocument) {
 		return &clientError{

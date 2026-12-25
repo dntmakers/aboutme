@@ -2,9 +2,9 @@
 
 Status: designed 2026-12-25 and decided as written below. The guides, prompts,
 `get_guide`, the comparison tool and the tool annotations are implemented; the
-evidence rule, the web guide copy and the client proofs are not. It designs roadmap version
-[v0.11](../plans/roadmap.md#v011-review-with-your-own-ai) on top of the
-[MCP decision](../adr/0018-mcp-agent-access.md) and
+evidence rule, the web guide copy and the client proofs are not. It designs
+roadmap version [v0.11](../plans/roadmap.md#v011-review-with-your-own-ai) on top
+of the [MCP decision](../adr/0018-mcp-agent-access.md) and
 [assistant proposals](change-review.md#proposals-and-parts).
 
 The owner's own assistant reviews one resume or compares it with a job post, and
@@ -212,8 +212,9 @@ and the [client proof](assistant-client-proofs.md) looks for a marker string.
 
 ## Tool registry
 
-The registry grows from 23 tools to 25: `get_guide` and
-`get_resume_for_comparison`. The closed error vocabulary does not change; the
+The registry grows by `get_guide` and `get_resume_for_comparison` to 24 tools,
+and to 25 with `list_proposals` while [change review](change-review.md) is on.
+The closed error vocabulary does not change; the
 [evidence rule](proposal-sources.md) adds none either.
 
 Every tool gains a title and the four annotations. [Claude][claude-review] and
@@ -291,7 +292,8 @@ that ships each one.
 - The comparison result for a resume with every contact type, a photo, links and
   styling contains none of them; hidden entries are marked; nested lists keep
   their order; another account's id answers `not_found`.
-- The registry has 25 tools, each with a title and four explicit annotations.
+- The registry has 24 tools, and 25 with change review on, each with a title and
+  four explicit annotations.
 - `prompts/get` spends the tool allowance: call 121 in a minute is refused.
 
 ## Release order

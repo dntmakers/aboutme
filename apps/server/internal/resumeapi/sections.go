@@ -198,5 +198,6 @@ func (s *Service) handleUpdateResumeSection(w http.ResponseWriter, r *http.Reque
 		Prepare:             s.prepareSectionMutation,
 		Run:                 aggregateOperation{service: s},
 		Transition:          s.nonDrainingTransition,
+		Review:              reviewProposes,
 	})
 }

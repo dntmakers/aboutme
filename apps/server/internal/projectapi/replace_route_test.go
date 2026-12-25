@@ -34,6 +34,14 @@ func (l *routeLinks) EditProjectEvidence(context.Context, resumeapi.ProjectEvide
 	return resume.ExecuteResult{Outcome: resume.CommitNotAttempted}, errors.New("unexpected evidence edit")
 }
 
+func (l *routeLinks) ProjectUnderReview(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+	return false, errors.New("unexpected review read")
+}
+
+func (l *routeLinks) ProjectUnderReviewTx(context.Context, *store.Queries, uuid.UUID, uuid.UUID) (bool, error) {
+	return false, errors.New("unexpected review read")
+}
+
 func (l *routeLinks) RemoveProject(context.Context, resumeapi.ProjectRemoval) (resume.ExecuteResult, error) {
 	return resume.ExecuteResult{Outcome: resume.CommitNotAttempted}, errors.New("unexpected removal")
 }

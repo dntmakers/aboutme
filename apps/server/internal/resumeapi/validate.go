@@ -73,6 +73,7 @@ const (
 	AgentDeletePhoto           AgentOperation = "delete_photo"
 	AgentLinkProject           AgentOperation = "link_project"
 	AgentRefreshProjectEntry   AgentOperation = "refresh_project_entry"
+	AgentListProposals         AgentOperation = "list_proposals"
 )
 
 type AgentCall struct {
@@ -131,6 +132,8 @@ func (s *Service) ExecuteAgent(ctx context.Context, principal AgentPrincipal, ca
 	case AgentListResumes:
 	case AgentGetResume:
 		handler = s.handleGetResume
+	case AgentListProposals:
+		handler = s.handleListAgentProposals
 	case AgentCreateResume:
 		method, handler, mutation = http.MethodPost, s.handleCreateResume, true
 	case AgentDeleteResume:

@@ -98,6 +98,11 @@ func startProjectToolServer(t *testing.T, h *bearerHarness) *mcp.ClientSession {
 
 func startProjectToolServerAt(t *testing.T, h *bearerHarness) (*mcp.ClientSession, string) {
 	t.Helper()
+	return startToolServer(t, h, false)
+}
+
+func startToolServer(t *testing.T, h *bearerHarness, changeReview bool) (*mcp.ClientSession, string) {
+	t.Helper()
 	raw, _ := h.createToken(t, oauthsrv.TokenKindAccess)
 	projector := docmigrate.NewIdentityProjector()
 	backend, err := media.NewFS(t.TempDir())
@@ -115,13 +120,14 @@ func startProjectToolServerAt(t *testing.T, h *bearerHarness) (*mcp.ClientSessio
 	resumes := resumeapi.New(resume.NewStore(h.pool, projector), resume.NewIdempotencyStore(h.pool), projector, backend,
 		resumeapi.Options{
 			Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Clock: h.clock.Now,
-			Coordinator: coordinator, RecoveryPool: h.pool,
+			Coordinator: coordinator, RecoveryPool: h.pool, ChangeReviewEnabled: changeReview,
 		})
 	projects := projectapi.New(h.pool, resume.NewIdempotencyStore(h.pool), projectapi.Options{
 		AllowSlug: func(uuid.UUID, time.Time) bool { return true }, Clock: h.clock.Now, Links: resumes, Evidence: projectToolEvidence{},
 	})
 	handler, err := NewServer(ServerDependencies{
 		Bearer: h.bearer, Resumes: resumes, Projects: projects, Rates: mustTestMCPRates(t), MaxRequestBodyBytes: maxMCPRequestBytes,
+		ChangeReviewEnabled: changeReview,
 	})
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
@@ -133,9 +139,14 @@ func startProjectToolServerAt(t *testing.T, h *bearerHarness) (*mcp.ClientSessio
 
 func newProjectToolWorld(t *testing.T, scopes string) *projectToolWorld {
 	t.Helper()
+	return newToolWorld(t, scopes, false)
+}
+
+func newToolWorld(t *testing.T, scopes string, changeReview bool) *projectToolWorld {
+	t.Helper()
 	h := newProjectToolHarness(t, scopes)
 	w := &projectToolWorld{h: h, resumes: resume.NewStore(h.pool, docmigrate.NewIdentityProjector())}
-	w.session, w.url = startProjectToolServerAt(t, h)
+	w.session, w.url = startToolServer(t, h, changeReview)
 	w.atlas = createProjectToolProject(t, h, h.user.ID, "atlas", "Atlas")
 	w.beacon = createProjectToolProject(t, h, h.user.ID, "beacon", "Beacon")
 	w.carto = createProjectToolProject(t, h, h.user.ID, "carto", "Carto")

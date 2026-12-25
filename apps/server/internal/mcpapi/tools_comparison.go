@@ -49,11 +49,19 @@ func comparisonOf(body []byte) (resumetext.Comparison, error) {
 			Lng      string        `json:"lng"`
 			Document schema.Resume `json:"document"`
 		} `json:"data"`
+		View *struct {
+			Title    string        `json:"title"`
+			Lng      string        `json:"lng"`
+			Document schema.Resume `json:"document"`
+		} `json:"view"`
 	}
 	if err := json.Unmarshal(body, &envelope); err != nil || envelope.Data == nil ||
 		envelope.Data.ID == "" || envelope.Data.Revision == "" {
 		return resumetext.Comparison{}, closedToolError("agent_access_unavailable")
 	}
 	data := envelope.Data
+	if view := envelope.View; view != nil {
+		data.Title, data.Lng, data.Document = view.Title, view.Lng, view.Document
+	}
 	return resumetext.Compare(data.ID, data.Revision, data.Title, data.Lng, data.Document), nil
 }

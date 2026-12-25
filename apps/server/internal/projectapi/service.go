@@ -34,6 +34,8 @@ type LinkedResumes interface {
 	ReplaceProject(context.Context, resumeapi.ProjectReplacement) (resume.ExecuteResult, error)
 	RemoveProject(context.Context, resumeapi.ProjectRemoval) (resume.ExecuteResult, error)
 	EditProjectEvidence(context.Context, resumeapi.ProjectEvidenceEdit) (resume.ExecuteResult, error)
+	ProjectUnderReview(context.Context, uuid.UUID, uuid.UUID) (bool, error)
+	ProjectUnderReviewTx(context.Context, *store.Queries, uuid.UUID, uuid.UUID) (bool, error)
 }
 
 type idempotencyStore interface {
