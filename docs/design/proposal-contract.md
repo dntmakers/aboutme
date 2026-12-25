@@ -1,9 +1,12 @@
 # Proposal contract
 
 Status: Accepted (2026-12-25) under the owner's instruction to build the
-accepted [change review](change-review.md) design. Not implemented yet. This
-page fixes the review setting, storage, part keys, algorithms, owner decisions,
-lifetime, export and limits for the review of resume writes. The
+accepted [change review](change-review.md) design. The server side is built
+behind the flag; its database tests have not run yet and no release carries it.
+This page fixes the review setting, storage, owner decisions, lifetime, export
+and limits for the review of resume writes. The
+[proposal merge contract](proposal-merge-contract.md) fixes part keys, states,
+the view and the merge, the
 [proposal tools contract](proposal-tools-contract.md) fixes the server seam, the
 MCP results, copy and tests, and the
 [project proposal contract](project-proposal-contract.md) fixes library project
@@ -100,7 +103,8 @@ does not move.
 - `byte_size` counts `{"parts", "projects"}` of every pending change, values
   only, no row ids or times. It is one number per proposal, so a later value on
   the row joins the same limits.
-- A part key occurs in at most one pending change of a proposal.
+- A part key occurs in at most one pending change of a proposal whose values can
+  be read.
 - Migration `00025` adds its nullable `claims` column to `resume_proposals`, not
   to the changes
   ([attachment points](proposal-tools-contract.md#where-sources-attach)).
@@ -116,128 +120,6 @@ pending row of `resume_proposals`. It looks up the owner in `resumes`, sends
 nothing when the resume is gone, and otherwise calls
 `pg_notify('aboutme_proposal', {"account_id", "resume_id"})`. PostgreSQL folds
 equal payloads of one transaction, so a decision sends one notification.
-
-## Part keys
-
-This list is closed. `{s}` is a section key and `{e}` an entry id. A value is
-**absent** when the property is optional and missing, and **gone** when what
-holds it is missing; gone equals no `base` and no `result`.
-
-| Key                                                        | Value                                                                       | Gone when        |
-| ---------------------------------------------------------- | --------------------------------------------------------------------------- | ---------------- |
-| `metadata:title`                                           | String                                                                      |                  |
-| `metadata:lng`                                             | Canonical language tag; absent when reads show `und`                        |                  |
-| `personal:fullName`, `personal:headline`                   | String                                                                      |                  |
-| `personal:details`                                         | The whole array                                                             |                  |
-| `photo:object`                                             | Lowercase hex SHA-256 of the object key; absent without a photo             |                  |
-| `photo:crop`                                               | `{"object": <that digest>, "crop": {...}}`, without `crop` when none is set | No photo         |
-| `structure`                                                | `{"main": [...], "sidebar": [...]}`, the section keys of `layout.sections`  |                  |
-| `section:{s}`                                              | The whole section with its entries; absent when there is none               |                  |
-| `section:{s}:displayName`, `section:{s}:iconKey`           | String                                                                      | No section `{s}` |
-| `section:{s}:entryOrder`                                   | Array of entry ids                                                          | No section `{s}` |
-| `entry:{s}:{e}`                                            | The whole entry; absent when `{s}` holds no such entry                      | No section `{s}` |
-| `entry:{s}:{e}:{field}`                                    | The field of the entry type, other than `id`                                | No entry `{e}`   |
-| `customization:{path}`                                     | The value at one of the 26 paths of `customization_allowlist.go`            | No container     |
-| `customization:header`, `customization:spacing.pageMargin` | The whole optional container; absent when missing                           |                  |
-
-`photo:object` only ever has an absent `result`, since uploads are refused. The
-entry fields are the properties of the entry types in
-`packages/schema/resume.schema.json`; a test compares the Go list with the
-schema.
-
-### Difference
-
-`diff(S, D)` returns the parts that differ between S and a document D with the
-same revision, in this order:
-
-1. The two metadata values and the three personal values.
-2. `photo:object` when only one side has a photo, and then no `photo:crop`;
-   otherwise `photo:crop` when the crops differ.
-3. For each section key of either side: `section:{s}` when one side lacks it or
-   the types differ, and then nothing else for that section. Otherwise its two
-   settings; `entry:{s}:{e}` for an entry only one side holds; each field of an
-   entry both hold; and `section:{s}:entryOrder` when the id lists differ.
-4. `structure` when either column differs.
-5. For `header` and `spacing.pageMargin`, the container key when one side lacks
-   the container, otherwise its paths; then every other path.
-
-## Part and change states
-
-Against S, a part is **open** when the stored value equals `base`, **done** when
-it equals `result`, and **moved** otherwise.
-
-The owner sees a pending change as **stale** when any part is moved; a pinned
-project is missing or its library revision differs; `schema_version` is not the
-current version; or a `result` changes under the current sanitizer. Otherwise it
-is **pending**. The state is computed on every read and decision and never
-stored.
-
-### View
-
-`view(S, P)` uses the parts of P's pending changes at the current schema
-version:
-
-1. Apply every open part except the order parts (`section:{s}:entryOrder` and
-   `structure`): section removals and insertions, entry removals, entry
-   insertions at the end of the section, fields, settings, customization
-   containers and then paths, personal values, metadata, and the photo.
-2. For each section, take `entryOrder.result` when that part is open and no
-   `entry:{s}:*` object part of the section is moved. Otherwise take the stored
-   order without removed ids and with inserted ids at the end.
-3. Place sections the same way from `structure` and the `section:{s}` parts; an
-   inserted section goes to the column its `structure.result` names, or `main`.
-
-A part whose value the view took is **applied**. Moved parts are never applied,
-so the assistant always works from the owner's newer value.
-
-## Merging a tool call
-
-The tool ran against V and produced D ([seam](proposal-tools-contract.md#seam)).
-With P the grant's pending proposal, or none:
-
-1. Compute `B = diff(S, V)` and `A = diff(S, D)`.
-2. `C` is every key whose `result` differs between A and B, or that only one of
-   them holds.
-3. Start one new change `c`. For each key of `C`: remove P's part with that key,
-   if any; when A holds the key, add its part from A, whose `base` is the stored
-   value, to `c`; and when the removed part was applied and A holds the key,
-   mark the change it left to merge into `c`. A part that was not applied leaves
-   its old change alone, so a new write never joins a stale change.
-4. For each order key that A and B hold with the same `result`, whose part in P
-   was not applied and is at the current schema version, replace that part's
-   `base` and `result` with A's. This moves an insertion's order onto the
-   owner's newer order without splitting it from the entry.
-5. Merge every marked change into `c`. The result keeps the id and `created_at`
-   of the oldest one.
-6. Merge changes until no two of them hold related parts. Only open parts count.
-   Two parts are related when one is an `entry:{s}:{e}` object part and the
-   other is `section:{s}:entryOrder`; when one is a `section:{s}` part and the
-   other is `structure`; when one's `base` and the other's `result` hold the
-   same entry id; or when one's `base` and the other's `result` name the same
-   `projectId`.
-7. Pin projects: for each entry with a `projectId` in D that a key of `C`
-   touches or that `refresh_project_entry` named, store the project at its
-   current library revision in the change that holds the entry's parts,
-   replacing an older pin. Drop a pin when no part of its change belongs to an
-   entry that names the project in D.
-8. Delete changes with no part. A change is **touched** when it is new, gained,
-   lost or replaced a part, absorbed another, or got a different pin. Each
-   touched change takes the next sequence number, in `created_at` order, and a
-   new `updated_at`. A change keeps the `schema_version` it began with; one at
-   an older version is never applied, merged or refreshed.
-9. A proposal with no pending change left becomes `decided` when it holds
-   decided changes, and is deleted otherwise.
-10. Compute the proposal's `byte_size` and check the [limits](#limits). Over any
-    of them, roll back with `proposal_limit`.
-
-When no change is touched, no proposal row is written and the call still answers
-`proposed`. A repeated identical write is therefore harmless, and step 4 lets it
-refresh an insertion that went stale because the owner reordered the section.
-
-These rules imply the design's three cases: an open part keeps its `base` and
-takes the new `result`; a moved part leaves its change, takes the stored value
-as `base` and starts a new change; and a part whose `result` equals its `base`
-leaves the proposal.
 
 ## Owner routes
 
@@ -277,13 +159,24 @@ a stale change shows what the resume holds now.
   leaves the server.
 - Text is stored text. The web renders it through the editor's sanitizer path.
 
+Related pending changes are listed and decided as one, under the
+[joining rule](proposal-merge-contract.md#what-the-owner-decides). A decision
+names the joined change by the id and sequence the list gave it and applies to
+its members when it runs. Only an owner save makes a stale change pending again,
+so `If-Match` keeps an accept from taking a member the owner did not see in the
+joined change. A reject has no `If-Match` and may also close a member such a
+save joined since; it saves nothing. A change the server cannot read or build is
+listed as stale, with `null` where a value does not fit its kind, and reject
+closes it without building anything.
+
 Both decision bodies are `{"changes": [{"id", "sequence"}, ...]}` with 1 to 200
 items and no repeated id. All proposals of a resume are decided one proposal per
 request, so one request locks one proposal row.
 
 `ResumeSummary` gains required `reviewEnabled`. List items also carry
-`pendingChangeCount`, the pending and stale changes of unexpired proposals from
-every assistant. MCP never returns that count.
+`pendingChangeCount`, the stored pending and stale changes of unexpired
+proposals from every assistant, so joined changes count one by one. MCP never
+returns that count.
 
 ### Accept
 
@@ -301,7 +194,8 @@ nothing:
 4. Each selected change must not be stale, or the answer is
    `409 proposal_stale`.
 5. Build the document: S with every open selected part set to its `result`, in
-   the order of [View](#view), taking the order results exactly.
+   the order of [View](proposal-merge-contract.md#view), taking the order
+   results exactly.
 6. Sanitize and validate it once. An invalid document is `422 document_invalid`
    with `details.issues` as on every resume write, for example when one change
    only fits together with another. Its paths point into the resulting document,
@@ -338,6 +232,7 @@ every resume write. [Data](data.md#relational-model) owns the lock order.
 | -------------------------------------------------------------------------- | ----------------------------------- |
 | `expires_at` passes                                                        | `expired`                           |
 | The owner revokes the assistant in Settings (`session_http.go`)            | `withdrawn`                         |
+| The owner revokes an already revoked assistant that has pending proposals  | `withdrawn`                         |
 | A second-factor change revokes grants (`RevokeGrantsForEpochChangeTx`)     | `withdrawn`                         |
 | The client revokes its own token, or idle-client cleanup deletes the grant | Unchanged                           |
 | The owner unpublishes, or turns review off                                 | Unchanged                           |
@@ -348,6 +243,13 @@ every resume write. [Data](data.md#relational-model) owns the lock order.
   decision, and the whole-proposal expiry and withdrawal statements, all in
   `proposals.sql`. Withdrawal runs in the revoke transaction, after the grant
   row.
+- `GET /me/agents` also lists a revoked grant while it has a pending, unexpired
+  resume or project proposal, after the live grants, so an assistant that
+  disconnects itself cannot leave changes the owner has no control for. Each
+  grant carries `connected`, false for such a grant, and the list holds at most
+  ten live and ten disconnected grants. Revoking such a grant withdraws them and
+  answers 204; with nothing to withdraw it is `404`, as before. A second-factor
+  change withdraws them too.
 - Every read treats a pending proposal past `expires_at` as gone. A tool call
   that finds one closes it as `expired` first and starts a new proposal.
 - The daily privacy retention sweep gains the category `resume_proposals`: close
@@ -361,12 +263,15 @@ every resume write. [Data](data.md#relational-model) owns the lock order.
 
 `exportVersion` becomes 4 in Go, OpenAPI, `docs/api/test/privacy.test.ts` and
 the Go tests. Each exported resume gains `reviewEnabled` and `proposals`, and
-each exported project gains `proposals`, which stays an empty array until
-library project proposals ship, so the version moves once. A resume proposal
-exports its id, assistant name, times and pending changes with id, sequence,
-schema version, `parts` and `projects`, read in the same snapshot, with the flag
-on or off. `photo:object` exports `true` in place of the digest and `photo:crop`
-exports only the crop. Decided outcomes and expired proposals are not exported.
+each exported project gains `proposals`
+([project proposals](project-proposal-contract.md#lifetime-and-export)), so the
+version moves once. A resume proposal exports its id, assistant name, times and
+pending changes with id, sequence, schema version, `parts` and `projects`, read
+in the same snapshot, with the flag on or off. `photo:object` exports `true` in
+place of the digest and `photo:crop` exports only the crop. Decided outcomes and
+expired proposals are not exported. A part whose key this release does not know
+exports as stored, except that an unknown `photo:` key exports without its
+values.
 
 The cap stays 25,165,824 bytes: the worst case is about 12.3 MiB of version 2
 content, 6 MiB of checkpoints and 4 MiB of proposals.
@@ -396,3 +301,5 @@ pass it together. The 200 changes bound the panel and one decision request.
 | Closed proposals answer `proposal_changed`, not 404                       | The panel already reloads on that code, and the row is the owner's own                                                                   |
 | 200 pending changes per proposal                                          | A byte limit alone allows thousands of tiny changes nobody can review                                                                    |
 | Proposal routes answer 404 while the flag is off                          | Hidden proposals must look as if review did not exist, and the route table stays equal to OpenAPI                                        |
+| A revoked assistant stays listed while its proposals are pending          | A stolen token can fill proposals and then revoke itself; without the row the owner could only reject them one resume at a time          |
+| Related changes are joined when read and decided, not stored joined       | An owner edit and its revert can make two stored changes related without a tool call. Joining on read needs no write on an owner save    |

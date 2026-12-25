@@ -1,7 +1,6 @@
 package mcpapi
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -16,6 +15,8 @@ import (
 type toolRuntime struct {
 	resumes  AgentExecutor
 	projects ProjectExecutor
+
+	changeReview bool
 }
 
 type emptyInput struct{}
@@ -94,8 +95,9 @@ func mapAgentResponseError(response resumeapi.AgentResponse) error {
 		return closedToolError("revision_conflict")
 	case unmarshalErr == nil && (envelope.Error.Code == "idempotency_key_reuse" || envelope.Error.Code == "project_already_linked"):
 		return closedToolError("validation_failed")
-	case unmarshalErr == nil && envelope.Error.Code == "scope_denied":
-		return closedToolError("scope_denied")
+	case unmarshalErr == nil && (envelope.Error.Code == "scope_denied" || envelope.Error.Code == "owner_review_required" ||
+		envelope.Error.Code == "proposal_limit"):
+		return closedToolError(envelope.Error.Code)
 	case unmarshalErr == nil && (envelope.Error.Code == "resume_cap_exceeded" || envelope.Error.Code == "project_limit"):
 		return closedToolError("limit_reached")
 	case unmarshalErr == nil && (envelope.Error.Code == "project_slug_taken" || envelope.Error.Code == "project_slug_held"):
@@ -119,18 +121,22 @@ func responseData(body []byte) (map[string]any, error) {
 	var envelope struct {
 		Data map[string]any `json:"data"`
 	}
-	decoder := json.NewDecoder(bytes.NewReader(body))
-	decoder.UseNumber()
-	if err := decoder.Decode(&envelope); err != nil || envelope.Data == nil {
+	if err := decodeNumbers(body, &envelope); err != nil || envelope.Data == nil {
 		return nil, errors.New("mcp tools: invalid resume response")
 	}
-	stripAgentOnlyFields(envelope.Data)
-	return envelope.Data, nil
+	state := envelope.Data
+	if stored, proposed := state["resume"].(map[string]any); proposed && state["outcome"] == outcomeProposed {
+		state = stored
+	}
+	stripAgentOnlyFields(state)
+	return state, nil
 }
 
 func stripAgentOnlyFields(data map[string]any) {
 	delete(data, "signInToView")
 	delete(data, "showcase")
+	delete(data, "reviewEnabled")
+	delete(data, "pendingChangeCount")
 }
 
 func responseMutation(body []byte) (mutationOutput, error) {
@@ -146,7 +152,7 @@ func responseMutation(body []byte) (mutationOutput, error) {
 }
 
 func registerReadTools(server *mcp.Server, runtime *toolRuntime) {
-	mcp.AddTool(server, &mcp.Tool{Name: "list_resumes", Description: "List resumes owned by the authorized user."},
+	mcp.AddTool(server, presented(&mcp.Tool{Name: "list_resumes", Description: "List resumes owned by the authorized user."}),
 		func(ctx context.Context, _ *mcp.CallToolRequest, _ emptyInput) (*mcp.CallToolResult, listResumesOutput, error) {
 			response, err := runtime.execute(ctx, oauthsrv.ScopeResumesRead, resumeapi.AgentCall{Operation: resumeapi.AgentListResumes})
 			if err != nil {
@@ -164,18 +170,18 @@ func registerReadTools(server *mcp.Server, runtime *toolRuntime) {
 			return nil, listResumesOutput{Resumes: envelope.Data}, nil
 		})
 
-	mcp.AddTool(server, &mcp.Tool{Name: "get_resume", Description: "Read one complete canonical resume."},
-		func(ctx context.Context, _ *mcp.CallToolRequest, input resumeIDInput) (*mcp.CallToolResult, resumeStateOutput, error) {
-			response, err := runtime.execute(ctx, oauthsrv.ScopeResumesRead, resumeapi.AgentCall{
+	addReviewedTool(server, runtime, &mcp.Tool{Name: "get_resume", Description: "Read one complete canonical resume."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, input resumeIDInput) (resumeapi.AgentResponse, error) {
+			return runtime.execute(ctx, oauthsrv.ScopeResumesRead, resumeapi.AgentCall{
 				Operation: resumeapi.AgentGetResume, ResumeID: input.ResumeID,
 			})
+		},
+		func(_ resumeIDInput, body []byte) (resumeStateOutput, error) {
+			state, err := responseData(body)
 			if err != nil {
-				return nil, resumeStateOutput{}, err
+				return resumeStateOutput{}, closedToolError("agent_access_unavailable")
 			}
-			state, err := responseData(response.Body)
-			if err != nil {
-				return nil, resumeStateOutput{}, closedToolError("agent_access_unavailable")
-			}
-			return nil, resumeStateOutput{State: state}, nil
-		})
+			return resumeStateOutput{State: state}, nil
+		},
+		func(_ resumeIDInput, body []byte) (reviewedResumeOutput, error) { return reviewedResume(body) })
 }

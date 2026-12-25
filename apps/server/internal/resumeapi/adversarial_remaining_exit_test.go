@@ -561,7 +561,8 @@ func remainingOpenAPIMutations(t *testing.T, resumeID uuid.UUID) []remainingOpen
 			if candidate.operation == nil {
 				continue
 			}
-			if candidate.operation.OperationID == "publishResume" {
+			switch candidate.operation.OperationID {
+			case "publishResume", "acceptResumeProposal", "rejectResumeProposal":
 				continue
 			}
 			var registered *routeSpec

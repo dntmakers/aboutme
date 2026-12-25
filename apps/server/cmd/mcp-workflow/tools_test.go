@@ -48,7 +48,7 @@ func TestTools(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(names) != 22 || !sort.StringsAreSorted(names) {
+	if len(names) != 24 || !sort.StringsAreSorted(names) {
 		t.Fatalf("tools = %v", names)
 	}
 	if got := strings.Join(client.calls, ","); got != ",next" {
@@ -155,4 +155,28 @@ func TestToolsRejectMoreThanRequired(t *testing.T) {
 	if _, err := discoverTools(t.Context(), client); !errors.Is(err, errToolRegistry) {
 		t.Fatalf("discoverTools error = %v, want %v", err, errToolRegistry)
 	}
+}
+
+func TestToolsAcceptTheReviewToolBesideTheRequiredOnes(t *testing.T) {
+	names, err := discoverTools(t.Context(), registryClient(append(requiredTools[:], reviewTool)))
+	if err != nil || len(names) != 25 || !sort.StringsAreSorted(names) {
+		t.Fatalf("tools = %v, error = %v", names, err)
+	}
+	for name, registry := range map[string][]string{
+		"review tool instead of a required one": append(append([]string{}, requiredTools[1:]...), reviewTool),
+		"review tool and an unknown one":        append(requiredTools[:], reviewTool, "extra"),
+		"review tool twice":                     append(requiredTools[:], reviewTool, reviewTool),
+	} {
+		if _, err := discoverTools(t.Context(), registryClient(registry)); !errors.Is(err, errToolRegistry) {
+			t.Fatalf("%s: error = %v, want %v", name, err, errToolRegistry)
+		}
+	}
+}
+
+func registryClient(names []string) *fakeToolClient {
+	tools := make([]*mcp.Tool, len(names))
+	for i, name := range names {
+		tools[i] = &mcp.Tool{Name: name}
+	}
+	return &fakeToolClient{pages: map[string]*mcp.ListToolsResult{"": {Tools: tools}}}
 }

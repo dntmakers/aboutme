@@ -56,6 +56,8 @@ const (
 	operationPublish
 	operationCheckpointRestore
 	operationCheckpointDelete
+	operationProposalAccept
+	operationProposalReject
 )
 
 func (kind operationKind) build(service *Service) mutationOperation {
@@ -76,6 +78,10 @@ func (kind operationKind) build(service *Service) mutationOperation {
 		return checkpointRestoreMutation{service: service}
 	case operationCheckpointDelete:
 		return checkpointDeleteMutation{service: service}
+	case operationProposalAccept:
+		return proposalAcceptMutation{service: service}
+	case operationProposalReject:
+		return proposalRejectMutation{service: service}
 	case operationNone:
 		return nil
 	default:
@@ -146,7 +152,8 @@ func (op aggregateOperation) Run(ctx context.Context, qtx *store.Queries, mutati
 	if err != nil {
 		return mutationRunResult{}, err
 	}
-	if input.BeforeSave != nil {
+	writer := op.service.writerFor(mutation)
+	if input.BeforeSave != nil && writer.Persists() {
 		hookDocument, cloneErr := cloneDocumentForHook(doc)
 		if cloneErr != nil {
 			return mutationRunResult{}, cloneErr
@@ -158,11 +165,11 @@ func (op aggregateOperation) Run(ctx context.Context, qtx *store.Queries, mutati
 	if err = requireLinkAuthority(mutation, &current.Doc, doc); err != nil {
 		return mutationRunResult{}, err
 	}
-	updated, err := op.service.resumes.SaveDocumentTx(ctx, qtx, mutation.UserID, input.ResumeID, doc, *mutation.ExpectedRevision, mutation.checkpointWrite())
+	updated, err := writer.SaveDocumentTx(ctx, qtx, mutation.UserID, input.ResumeID, doc, *mutation.ExpectedRevision, mutation.checkpointWrite())
 	if err != nil {
 		return mutationRunResult{}, err
 	}
-	if err = requireNextRevision(updated, *mutation.ExpectedRevision); err != nil {
+	if err = writer.RequireSaved(updated, *mutation.ExpectedRevision); err != nil {
 		return mutationRunResult{}, err
 	}
 	response, err := input.Response(updated, updated.Doc, mutation.WireVersion)

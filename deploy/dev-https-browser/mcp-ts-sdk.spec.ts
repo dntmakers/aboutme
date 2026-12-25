@@ -46,9 +46,11 @@ const EXPECTED_TOOLS = [
   'delete_photo',
   'delete_project',
   'delete_resume',
+  'get_guide',
   'get_photo',
   'get_project',
   'get_resume',
+  'get_resume_for_comparison',
   'link_project',
   'list_projects',
   'list_resumes',
@@ -358,7 +360,7 @@ test('proves the official TypeScript MCP SDK client over trusted HTTPS', async (
     const { tools } = await client.listTools();
     const names = tools.map((tool) => tool.name).sort();
     expect(names).toEqual([...EXPECTED_TOOLS].sort());
-    expect(tools).toHaveLength(22);
+    expect(tools).toHaveLength(24);
 
     stage('create-resume');
     const created = mutationState(

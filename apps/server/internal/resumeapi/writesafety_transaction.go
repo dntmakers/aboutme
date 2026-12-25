@@ -205,6 +205,8 @@ func resumeIDFromPrepared(prepared preparedInput) uuid.UUID {
 		return input.ResumeID
 	case projectLinkPrepared:
 		return input.ResumeID
+	case proposalDecisionInput:
+		return input.ResumeID
 	default:
 		return uuid.Nil
 	}

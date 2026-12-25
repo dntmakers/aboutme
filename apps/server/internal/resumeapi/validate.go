@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 
 	"danny.vn/aboutme/apps/server/internal/auth"
+	"danny.vn/aboutme/apps/server/internal/resumeclaim"
 )
 
 var ErrAgentAccessUnavailable = errors.New("resumeapi: agent access unavailable")
@@ -73,7 +74,35 @@ const (
 	AgentDeletePhoto           AgentOperation = "delete_photo"
 	AgentLinkProject           AgentOperation = "link_project"
 	AgentRefreshProjectEntry   AgentOperation = "refresh_project_entry"
+	AgentListProposals         AgentOperation = "list_proposals"
 )
+
+type agentRoute struct {
+	method   string
+	handler  func(*Service, http.ResponseWriter, *http.Request)
+	existing bool
+}
+
+var agentRoutes = map[AgentOperation]agentRoute{
+	AgentListResumes:           {http.MethodGet, (*Service).handleListResumes, false},
+	AgentGetResume:             {http.MethodGet, (*Service).handleGetResume, false},
+	AgentListProposals:         {http.MethodGet, (*Service).handleListAgentProposals, false},
+	AgentGetPhoto:              {http.MethodGet, (*Service).handleGetResumePhoto, false},
+	AgentCreateResume:          {http.MethodPost, (*Service).handleCreateResume, false},
+	AgentDeleteResume:          {http.MethodDelete, (*Service).handleDeleteResume, true},
+	AgentUpdateResumeMetadata:  {http.MethodPatch, (*Service).handleUpdateResumeMetadata, true},
+	AgentUpsertEntry:           {http.MethodPatch, (*Service).handleUpsertResumeEntry, true},
+	AgentDeleteEntry:           {http.MethodDelete, (*Service).handleDeleteResumeEntry, true},
+	AgentUpdateSection:         {http.MethodPatch, (*Service).handleUpdateResumeSection, true},
+	AgentUpdateStructure:       {http.MethodPatch, (*Service).handleUpdateResumeStructure, true},
+	AgentUpdatePersonalDetails: {http.MethodPatch, (*Service).handleUpdateResumePersonalDetails, true},
+	AgentUpdateCustomization:   {http.MethodPatch, (*Service).handleUpdateResumeCustomization, true},
+	AgentUploadPhoto:           {http.MethodPost, (*Service).handleUploadResumePhoto, true},
+	AgentUpdatePhotoCrop:       {http.MethodPatch, (*Service).handleUpdateResumePhotoCrop, true},
+	AgentDeletePhoto:           {http.MethodDelete, (*Service).handleDeleteResumePhoto, true},
+	AgentLinkProject:           {http.MethodPost, (*Service).handleLinkResumeProject, true},
+	AgentRefreshProjectEntry:   {http.MethodPost, (*Service).handleRefreshResumeProjectEntry, true},
+}
 
 type AgentCall struct {
 	Operation      AgentOperation
@@ -84,6 +113,7 @@ type AgentCall struct {
 	EntryID        string
 	Payload        json.RawMessage
 	File           []byte
+	Source         *resumeclaim.Source
 }
 
 type AgentResponse struct {
@@ -121,57 +151,22 @@ func (s *Service) ExecuteAgent(ctx context.Context, principal AgentPrincipal, ca
 		writeResumeError(w, mapMutationError(ErrAgentAccessUnavailable))
 		return AgentResponse{Status: w.status, Header: w.header.Clone(), Body: bytes.Clone(w.body.Bytes())}
 	}
-	method := http.MethodGet
-	handler := s.handleListResumes
-	mutation := false
-	requireRevision := false
-	body := []byte(call.Payload)
-	contentType := ""
-	switch call.Operation {
-	case AgentListResumes:
-	case AgentGetResume:
-		handler = s.handleGetResume
-	case AgentCreateResume:
-		method, handler, mutation = http.MethodPost, s.handleCreateResume, true
-	case AgentDeleteResume:
-		method, handler, mutation, requireRevision = http.MethodDelete, s.handleDeleteResume, true, true
-	case AgentUpdateResumeMetadata:
-		method, handler, mutation, requireRevision = http.MethodPatch, s.handleUpdateResumeMetadata, true, true
-	case AgentUpsertEntry:
-		method, handler, mutation, requireRevision = http.MethodPatch, s.handleUpsertResumeEntry, true, true
-	case AgentDeleteEntry:
-		method, handler, mutation, requireRevision = http.MethodDelete, s.handleDeleteResumeEntry, true, true
-	case AgentUpdateSection:
-		method, handler, mutation, requireRevision = http.MethodPatch, s.handleUpdateResumeSection, true, true
-	case AgentUpdateStructure:
-		method, handler, mutation, requireRevision = http.MethodPatch, s.handleUpdateResumeStructure, true, true
-	case AgentUpdatePersonalDetails:
-		method, handler, mutation, requireRevision = http.MethodPatch, s.handleUpdateResumePersonalDetails, true, true
-	case AgentUpdateCustomization:
-		method, handler, mutation, requireRevision = http.MethodPatch, s.handleUpdateResumeCustomization, true, true
-	case AgentGetPhoto:
-		handler = s.handleGetResumePhoto
-	case AgentUploadPhoto:
-		method, handler, mutation, requireRevision = http.MethodPost, s.handleUploadResumePhoto, true, true
+	route, ok := agentRoutes[call.Operation]
+	if !ok {
+		writeResumeError(w, &clientError{Status: http.StatusBadRequest, Code: "request_invalid", Message: "agent operation is invalid"})
+		return AgentResponse{Status: w.status, Header: w.header.Clone(), Body: bytes.Clone(w.body.Bytes())}
+	}
+	method, body, contentType := route.method, []byte(call.Payload), ""
+	if call.Operation == AgentUploadPhoto {
 		var encodeErr error
 		body, contentType, encodeErr = encodeAgentPhoto(call.File)
 		if encodeErr != nil {
 			writeResumeError(w, internalClientError())
 			return AgentResponse{Status: w.status, Header: w.header.Clone(), Body: bytes.Clone(w.body.Bytes())}
 		}
-	case AgentUpdatePhotoCrop:
-		method, handler, mutation, requireRevision = http.MethodPatch, s.handleUpdateResumePhotoCrop, true, true
-	case AgentDeletePhoto:
-		method, handler, mutation, requireRevision = http.MethodDelete, s.handleDeleteResumePhoto, true, true
-	case AgentLinkProject:
-		method, handler, mutation, requireRevision = http.MethodPost, s.handleLinkResumeProject, true, true
-	case AgentRefreshProjectEntry:
-		method, handler, mutation, requireRevision = http.MethodPost, s.handleRefreshResumeProjectEntry, true, true
-	default:
-		writeResumeError(w, &clientError{Status: http.StatusBadRequest, Code: "request_invalid", Message: "agent operation is invalid"})
-		return AgentResponse{Status: w.status, Header: w.header.Clone(), Body: bytes.Clone(w.body.Bytes())}
 	}
-	request, err := http.NewRequestWithContext(contextWithAgentPrincipal(ctx, principal), method, "https://agent.invalid/", bytes.NewReader(body))
+	agentContext := contextWithAgentSource(contextWithAgentPrincipal(ctx, principal), call.Source)
+	request, err := http.NewRequestWithContext(agentContext, method, "https://agent.invalid/", bytes.NewReader(body))
 	if err != nil {
 		writeResumeError(w, internalClientError())
 		return AgentResponse{Status: w.status, Header: w.header.Clone(), Body: bytes.Clone(w.body.Bytes())}
@@ -181,18 +176,16 @@ func (s *Service) ExecuteAgent(ctx context.Context, principal AgentPrincipal, ca
 	} else if method != http.MethodGet && method != http.MethodDelete {
 		request.Header.Set("Content-Type", "application/json")
 	}
-	if mutation {
-		if call.IdempotencyKey != "" {
-			request.Header.Set("Idempotency-Key", call.IdempotencyKey)
-		}
+	if method != http.MethodGet && call.IdempotencyKey != "" {
+		request.Header.Set("Idempotency-Key", call.IdempotencyKey)
 	}
-	if requireRevision {
+	if route.existing {
 		request.Header.Set("If-Match", `"r`+call.Revision+`"`)
 	}
 	request.SetPathValue("id", call.ResumeID)
 	request.SetPathValue("sectionKey", call.SectionKey)
 	request.SetPathValue("entryId", call.EntryID)
-	handler(w, request)
+	route.handler(s, w, request)
 	return AgentResponse{Status: w.status, Header: w.header.Clone(), Body: bytes.Clone(w.body.Bytes())}
 }
 

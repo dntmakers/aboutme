@@ -31,8 +31,12 @@ type listenerDeps struct {
 type poolListenerConn struct{ c *pgxpool.Conn }
 
 func (c *poolListenerConn) listen(ctx context.Context) error {
-	_, err := c.c.Exec(ctx, "LISTEN "+notificationChannel)
-	return err
+	for _, channel := range []string{notificationChannel, proposalChannel} {
+		if _, err := c.c.Exec(ctx, "LISTEN "+channel); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 func (c *poolListenerConn) wait(ctx context.Context) (*pgconn.Notification, error) {
 	return c.c.Conn().WaitForNotification(ctx)
@@ -116,14 +120,12 @@ func runListener(ctx context.Context, pool *store.Pool, hub *Hub, deps listenerD
 					err = waitErr
 					break
 				}
-				change, parseErr := parseNotification(n)
-				if parseErr != nil {
+				if parseErr := publishNotification(hub, n); parseErr != nil {
 					hub.SetAvailable(false)
 					closeListenerConn(ctx, conn)
 					err = parseErr
 					break
 				}
-				hub.Publish(change)
 				backoff = 100 * time.Millisecond
 			}
 		} else if conn != nil {

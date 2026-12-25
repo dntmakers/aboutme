@@ -42,6 +42,7 @@ type Querier interface {
 	CleanupFinishedAuthEmailJobs(ctx context.Context, arg CleanupFinishedAuthEmailJobsParams) (int64, error)
 	ClearGitHubConnection(ctx context.Context, userID uuid.UUID) (int64, error)
 	ClearResumeCheckpoints(ctx context.Context, arg ClearResumeCheckpointsParams) error
+	CloseProjectProposal(ctx context.Context, arg CloseProjectProposalParams) (int64, error)
 	CompleteClaimedMediaDeletion(ctx context.Context, arg CompleteClaimedMediaDeletionParams) (bool, error)
 	CompletePrivacyNoticeAbort(ctx context.Context, arg CompletePrivacyNoticeAbortParams) (int64, error)
 	CompletePrivacyNoticePurge(ctx context.Context, contentSha256 []byte) (int64, error)
@@ -57,6 +58,8 @@ type Querier interface {
 	CountLiveOAuthGrantsForUser(ctx context.Context, userID uuid.UUID) (int64, error)
 	CountLivePrivacyNoticeJobs(ctx context.Context) (int64, error)
 	CountOwnedProjects(ctx context.Context, arg CountOwnedProjectsParams) (int64, error)
+	CountPendingProjectProposals(ctx context.Context, arg CountPendingProjectProposalsParams) ([]CountPendingProjectProposalsRow, error)
+	CountPendingResumeProposalChanges(ctx context.Context, arg CountPendingResumeProposalChangesParams) ([]CountPendingResumeProposalChangesRow, error)
 	CountPrivacyNoticeRecovery(ctx context.Context, arg CountPrivacyNoticeRecoveryParams) (int64, error)
 	CountProjectEvidence(ctx context.Context, projectID uuid.UUID) (int32, error)
 	CountProjectsForUser(ctx context.Context, userID uuid.UUID) (int64, error)
@@ -87,11 +90,16 @@ type Querier interface {
 	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
 	CreateWebAuthnCeremony(ctx context.Context, arg CreateWebAuthnCeremonyParams) (WebauthnCeremony, error)
 	CreateWebAuthnCredential(ctx context.Context, arg CreateWebAuthnCredentialParams) (WebauthnCredential, error)
+	DecideResumeProposalChanges(ctx context.Context, arg DecideResumeProposalChangesParams) (int64, error)
 	DeleteAccountEvidence(ctx context.Context, arg DeleteAccountEvidenceParams) ([]DeleteAccountEvidenceRow, error)
 	DeleteAccountProjectSlugHolds(ctx context.Context, userID uuid.UUID) (int64, error)
 	DeleteAccountUser(ctx context.Context, id uuid.UUID) (int64, error)
 	DeleteAuthenticationSecurityEventsPage(ctx context.Context, arg DeleteAuthenticationSecurityEventsPageParams) (int64, error)
+	DeleteClosedProjectProposalsPage(ctx context.Context, arg DeleteClosedProjectProposalsPageParams) (int64, error)
+	DeleteClosedResumeProposalsPage(ctx context.Context, arg DeleteClosedResumeProposalsPageParams) (int64, error)
 	DeleteCompletedMediaJobsPage(ctx context.Context, arg DeleteCompletedMediaJobsPageParams) (int64, error)
+	DeleteDecidedResumeProposalChangesPage(ctx context.Context, arg DeleteDecidedResumeProposalChangesPageParams) (int64, error)
+	DeleteEmptyResumeProposal(ctx context.Context, arg DeleteEmptyResumeProposalParams) (int64, error)
 	DeleteExpiredIdempotencyRecordForKey(ctx context.Context, arg DeleteExpiredIdempotencyRecordForKeyParams) (DeleteExpiredIdempotencyRecordForKeyRow, error)
 	DeleteExpiredIdempotencyRecordsForUser(ctx context.Context, arg DeleteExpiredIdempotencyRecordsForUserParams) (DeleteExpiredIdempotencyRecordsForUserRow, error)
 	DeleteExpiredIdempotencyRecordsGlobal(ctx context.Context, arg DeleteExpiredIdempotencyRecordsGlobalParams) ([]DeleteExpiredIdempotencyRecordsGlobalRow, error)
@@ -124,6 +132,7 @@ type Querier interface {
 	DeleteOldResumeViewDaysPage(ctx context.Context, arg DeleteOldResumeViewDaysPageParams) (int64, error)
 	DeletePasswordRegistration(ctx context.Context, id uuid.UUID) (int64, error)
 	DeletePasswordResetToken(ctx context.Context, id uuid.UUID) (int64, error)
+	DeletePendingProjectProposal(ctx context.Context, arg DeletePendingProjectProposalParams) (int64, error)
 	DeletePrivacyNoticeRecipientUser(ctx context.Context, arg DeletePrivacyNoticeRecipientUserParams) (int64, error)
 	DeleteProjectCAS(ctx context.Context, arg DeleteProjectCASParams) (int64, error)
 	DeleteProjectEvidence(ctx context.Context, arg DeleteProjectEvidenceParams) (int64, error)
@@ -132,6 +141,7 @@ type Querier interface {
 	DeleteResumeCheckpointsPage(ctx context.Context, arg DeleteResumeCheckpointsPageParams) (int64, error)
 	DeleteResumeForUser(ctx context.Context, arg DeleteResumeForUserParams) (int64, error)
 	DeleteResumeForUserCAS(ctx context.Context, arg DeleteResumeForUserCASParams) (Resume, error)
+	DeleteResumeProposalChanges(ctx context.Context, arg DeleteResumeProposalChangesParams) (int64, error)
 	DeleteResumePublicCAS(ctx context.Context, arg DeleteResumePublicCASParams) (Resume, error)
 	DeleteResumeShowcase(ctx context.Context, resumeID uuid.UUID) (int64, error)
 	DeleteSecondFactorPolicyForUser(ctx context.Context, userID uuid.UUID) (int64, error)
@@ -141,8 +151,12 @@ type Querier interface {
 	DeleteTOTPEnrollmentForUser(ctx context.Context, userID uuid.UUID) (int64, error)
 	DeleteTerminalOAuthTokens(ctx context.Context, arg DeleteTerminalOAuthTokensParams) (int64, error)
 	DeleteWebAuthnCredentialForUser(ctx context.Context, arg DeleteWebAuthnCredentialForUserParams) (WebauthnCredential, error)
+	DismissProjectProposals(ctx context.Context, arg DismissProjectProposalsParams) (int64, error)
 	EnqueueMediaDeletionJob(ctx context.Context, arg EnqueueMediaDeletionJobParams) (int64, error)
 	ExpireIdempotencyPage(ctx context.Context, arg ExpireIdempotencyPageParams) (ExpireIdempotencyPageRow, error)
+	ExpireProjectProposalsPage(ctx context.Context, arg ExpireProjectProposalsPageParams) (int64, error)
+	ExpireResumeProposal(ctx context.Context, arg ExpireResumeProposalParams) (int64, error)
+	ExpireResumeProposalsPage(ctx context.Context, arg ExpireResumeProposalsPageParams) (ExpireResumeProposalsPageRow, error)
 	FailPrivacyNoticeRecipient(ctx context.Context, arg FailPrivacyNoticeRecipientParams) (int64, error)
 	// Finds the exact unrevoked successor through rotated_from. The partial unique
 	// index in migration 00003 permits at most one successor per predecessor;
@@ -150,6 +164,7 @@ type Querier interface {
 	// direction is already present in a session row's rotated_from value.
 	FindLiveSuccessorSession(ctx context.Context, rotatedFrom *uuid.UUID) (Session, error)
 	FindProjectEvidenceItem(ctx context.Context, arg FindProjectEvidenceItemParams) (uuid.UUID, error)
+	FinishResumeProposal(ctx context.Context, arg FinishResumeProposalParams) (int64, error)
 	GetAccountDeletedAuditEvent(ctx context.Context, id uuid.UUID) (LifecycleAuditEvent, error)
 	GetAccountDeletionSessionForUpdate(ctx context.Context, arg GetAccountDeletionSessionForUpdateParams) (Session, error)
 	GetAccountExportGitHubConnection(ctx context.Context, userID uuid.UUID) (GetAccountExportGitHubConnectionRow, error)
@@ -162,6 +177,10 @@ type Querier interface {
 	GetExpiredSlugTombstonesBacklog(ctx context.Context, arg GetExpiredSlugTombstonesBacklogParams) (GetExpiredSlugTombstonesBacklogRow, error)
 	GetGitHubConnection(ctx context.Context, userID uuid.UUID) (GithubConnection, error)
 	GetGitHubConnectionForUpdate(ctx context.Context, userID uuid.UUID) (GithubConnection, error)
+	GetGrantProjectProposal(ctx context.Context, arg GetGrantProjectProposalParams) (ProjectProposal, error)
+	GetGrantProjectProposalForUpdate(ctx context.Context, arg GetGrantProjectProposalForUpdateParams) (ProjectProposal, error)
+	GetGrantResumeProposal(ctx context.Context, arg GetGrantResumeProposalParams) (ResumeProposal, error)
+	GetGrantResumeProposalForUpdate(ctx context.Context, arg GetGrantResumeProposalForUpdateParams) (ResumeProposal, error)
 	GetIdempotencyCapacityRetryAfter(ctx context.Context, arg GetIdempotencyCapacityRetryAfterParams) (GetIdempotencyCapacityRetryAfterRow, error)
 	GetIdempotencyExpiryBacklog(ctx context.Context, cutoff time.Time) (GetIdempotencyExpiryBacklogRow, error)
 	GetIdempotencyRecord(ctx context.Context, arg GetIdempotencyRecordParams) (IdempotencyRecord, error)
@@ -212,6 +231,9 @@ type Querier interface {
 	GetPrivacyNoticeRecipientForUpdate(ctx context.Context, jobID uuid.UUID) (PrivacyNoticeRecipient, error)
 	GetProjectEvidence(ctx context.Context, arg GetProjectEvidenceParams) (ProjectEvidence, error)
 	GetProjectForUser(ctx context.Context, arg GetProjectForUserParams) (Project, error)
+	GetProjectProposal(ctx context.Context, arg GetProjectProposalParams) (ProjectProposal, error)
+	GetProjectProposalForUpdate(ctx context.Context, arg GetProjectProposalForUpdateParams) (ProjectProposal, error)
+	GetProjectProposalsBacklog(ctx context.Context, arg GetProjectProposalsBacklogParams) (GetProjectProposalsBacklogRow, error)
 	GetProjectSlugClaim(ctx context.Context, arg GetProjectSlugClaimParams) (uuid.UUID, error)
 	GetProjectSlugHold(ctx context.Context, arg GetProjectSlugHoldParams) (time.Time, error)
 	GetPublicDiscoverySnapshot(ctx context.Context) (GetPublicDiscoverySnapshotRow, error)
@@ -229,6 +251,8 @@ type Querier interface {
 	GetResumeForUserWithProjectLinks(ctx context.Context, arg GetResumeForUserWithProjectLinksParams) (GetResumeForUserWithProjectLinksRow, error)
 	GetResumeOwnerBySlug(ctx context.Context, slug string) (GetResumeOwnerBySlugRow, error)
 	GetResumePreviewCard(ctx context.Context, resumeID uuid.UUID) (GetResumePreviewCardRow, error)
+	GetResumeProposalForUpdate(ctx context.Context, arg GetResumeProposalForUpdateParams) (ResumeProposal, error)
+	GetResumeProposalsBacklog(ctx context.Context, arg GetResumeProposalsBacklogParams) (GetResumeProposalsBacklogRow, error)
 	GetResumeShowcase(ctx context.Context, resumeID uuid.UUID) (ResumeShowcase, error)
 	GetResumeShowcaseForUpdate(ctx context.Context, resumeID uuid.UUID) (ResumeShowcase, error)
 	GetResumeViewGateState(ctx context.Context, id uuid.UUID) (GetResumeViewGateStateRow, error)
@@ -259,7 +283,10 @@ type Querier interface {
 	InsertPasskeyCounterSecurityEvent(ctx context.Context, arg InsertPasskeyCounterSecurityEventParams) (AuthenticationSecurityEvent, error)
 	InsertPrivacyNoticeRecipient(ctx context.Context, arg InsertPrivacyNoticeRecipientParams) error
 	InsertProjectEvidence(ctx context.Context, arg InsertProjectEvidenceParams) (ProjectEvidence, error)
+	InsertProjectProposal(ctx context.Context, arg InsertProjectProposalParams) (ProjectProposal, error)
 	InsertResumeCheckpoint(ctx context.Context, arg InsertResumeCheckpointParams) (uuid.UUID, error)
+	InsertResumeProposal(ctx context.Context, arg InsertResumeProposalParams) (ResumeProposal, error)
+	InsertResumeProposalChange(ctx context.Context, arg InsertResumeProposalChangeParams) (uuid.UUID, error)
 	InsertResumeShowcase(ctx context.Context, arg InsertResumeShowcaseParams) error
 	InsertRotatedOAuthToken(ctx context.Context, arg InsertRotatedOAuthTokenParams) (OAuthToken, error)
 	InsertSlugTombstone(ctx context.Context, arg InsertSlugTombstoneParams) (SlugTombstone, error)
@@ -270,12 +297,16 @@ type Querier interface {
 	ListAccountExportProjects(ctx context.Context, userID uuid.UUID) ([]Project, error)
 	ListAccountExportProviders(ctx context.Context, userID uuid.UUID) ([]string, error)
 	ListAccountExportResumes(ctx context.Context, userID uuid.UUID) ([]ListAccountExportResumesRow, error)
+	ListAccountPendingProjectProposals(ctx context.Context, arg ListAccountPendingProjectProposalsParams) ([]ProjectProposal, error)
+	ListAccountPendingResumeProposals(ctx context.Context, arg ListAccountPendingResumeProposalsParams) ([]ResumeProposal, error)
 	ListAccountResumeCheckpoints(ctx context.Context, arg ListAccountResumeCheckpointsParams) ([]ResumeCheckpoint, error)
 	ListCheckpointProjectIDs(ctx context.Context, arg ListCheckpointProjectIDsParams) ([]uuid.UUID, error)
 	// COALESCE gives sqlc a non-null Go string instead of a pointer (sqlc nullability inference).
 	ListEligiblePublicSlugs(ctx context.Context) ([]string, error)
 	ListEvidenceForProjects(ctx context.Context, arg ListEvidenceForProjectsParams) ([]ListEvidenceForProjectsRow, error)
 	ListFailedPrivacyNoticeRecipients(ctx context.Context, failureCode *string) ([]PrivacyNoticeRecipient, error)
+	ListGrantProjectProposals(ctx context.Context, arg ListGrantProjectProposalsParams) ([]ProjectProposal, error)
+	ListGrantResumeProposals(ctx context.Context, arg ListGrantResumeProposalsParams) ([]ResumeProposal, error)
 	ListIdentitiesByUserID(ctx context.Context, userID uuid.UUID) ([]Identity, error)
 	// The bounded idle-client sweep: clients registered before
 	// idle_before that hold no live grant and no live token. FOR UPDATE SKIP
@@ -288,8 +319,6 @@ type Querier interface {
 	// Startup readiness: the distinct key IDs every pending/leased (non-terminal,
 	// non-expired) job references. The key ring must decrypt all of them.
 	ListLiveAuthEmailJobKeyIDs(ctx context.Context, now time.Time) ([]string, error)
-	// sqlc types an aggregate such as max() as interface{}, so ORDER BY ... LIMIT 1 keeps *time.Time (sqlc type inference).
-	ListLiveOAuthGrantsForUser(ctx context.Context, arg ListLiveOAuthGrantsForUserParams) ([]ListLiveOAuthGrantsForUserRow, error)
 	ListLiveResumePreviewCardVersions(ctx context.Context) ([]ListLiveResumePreviewCardVersionsRow, error)
 	// Lists sessions that internal/auth also considers live:
 	//
@@ -310,19 +339,26 @@ type Querier interface {
 	// columns they're compared against. Ordered newest-created first, with id
 	// as a deterministic tiebreaker for equal creation times.
 	ListLiveSessionsForUser(ctx context.Context, arg ListLiveSessionsForUserParams) ([]Session, error)
+	ListPendingProjectProposals(ctx context.Context, arg ListPendingProjectProposalsParams) ([]ListPendingProjectProposalsRow, error)
+	ListPendingResumeProposalChanges(ctx context.Context, arg ListPendingResumeProposalChangesParams) ([]ResumeProposalChange, error)
+	ListPendingResumeProposals(ctx context.Context, arg ListPendingResumeProposalsParams) ([]ListPendingResumeProposalsRow, error)
 	ListPrivacyNoticeAbortCandidates(ctx context.Context) ([]PrivacyNoticeRecipient, error)
 	ListPrivacyNoticeCaptureUsers(ctx context.Context, captureCursor *uuid.UUID) ([]uuid.UUID, error)
 	ListProjectEvidence(ctx context.Context, arg ListProjectEvidenceParams) ([]ListProjectEvidenceRow, error)
+	ListProjectRevisions(ctx context.Context, arg ListProjectRevisionsParams) ([]ListProjectRevisionsRow, error)
 	// Callers hold LockUserForResumeWrite throughout mutations and replay storage.
 	ListProjectsForUser(ctx context.Context, userID uuid.UUID) ([]Project, error)
 	ListProjectsWithEvidence(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error)
 	ListResumeCheckpoints(ctx context.Context, arg ListResumeCheckpointsParams) ([]ListResumeCheckpointsRow, error)
 	ListResumeIDsBelowSchemaVersion(ctx context.Context, arg ListResumeIDsBelowSchemaVersionParams) ([]uuid.UUID, error)
+	ListResumeProposalChanges(ctx context.Context, arg ListResumeProposalChangesParams) ([]ResumeProposalChange, error)
 	ListResumeShareSignals(ctx context.Context, arg ListResumeShareSignalsParams) ([]ListResumeShareSignalsRow, error)
 	ListResumeShowcaseIDs(ctx context.Context) ([]uuid.UUID, error)
 	ListResumeShowcasesForUser(ctx context.Context, userID uuid.UUID) ([]ResumeShowcase, error)
 	ListResumeViewDays(ctx context.Context, arg ListResumeViewDaysParams) ([]ListResumeViewDaysRow, error)
 	ListResumesForUser(ctx context.Context, userID uuid.UUID) ([]Resume, error)
+	// sqlc types an aggregate such as max() as interface{}, so ORDER BY ... LIMIT 1 keeps *time.Time (sqlc type inference).
+	ListRevocableOAuthGrantsForUser(ctx context.Context, arg ListRevocableOAuthGrantsForUserParams) ([]ListRevocableOAuthGrantsForUserRow, error)
 	ListShowcase(ctx context.Context, arg ListShowcaseParams) ([]ListShowcaseRow, error)
 	ListTOTPActiveKeyIDs(ctx context.Context, now time.Time) ([]string, error)
 	ListTOTPCredentialsOffActiveKey(ctx context.Context, arg ListTOTPCredentialsOffActiveKeyParams) ([]TotpCredential, error)
@@ -394,6 +430,7 @@ type Querier interface {
 	SaveMediaOrphanSweepCursor(ctx context.Context, arg SaveMediaOrphanSweepCursorParams) (int64, error)
 	SealPrivacyNoticeCampaign(ctx context.Context, contentSha256 []byte) (int64, error)
 	StartSessionRotationGrace(ctx context.Context, arg StartSessionRotationGraceParams) error
+	SumPendingProposalBytes(ctx context.Context, arg SumPendingProposalBytesParams) (int64, error)
 	SupersedeOAuthToken(ctx context.Context, arg SupersedeOAuthTokenParams) (OAuthToken, error)
 	TouchLastSeenAt(ctx context.Context, arg TouchLastSeenAtParams) error
 	TouchOAuthClientLastUsed(ctx context.Context, arg TouchOAuthClientLastUsedParams) (int64, error)
@@ -405,6 +442,7 @@ type Querier interface {
 	UnlockIdempotencyExpirySweep(ctx context.Context) (bool, error)
 	UnlockPrivacyRetentionSweep(ctx context.Context) (bool, error)
 	UpdateCurrentSessionProofs(ctx context.Context, arg UpdateCurrentSessionProofsParams) (Session, error)
+	UpdateProjectProposal(ctx context.Context, arg UpdateProjectProposalParams) (ProjectProposal, error)
 	UpdateResumeDocumentCAS(ctx context.Context, arg UpdateResumeDocumentCASParams) (Resume, error)
 	// The full-aggregate metadata write: title, lng, and the
 	// caller's complete already-projected document under ONE revision CAS. The
@@ -413,6 +451,8 @@ type Querier interface {
 	// turns into *RevisionMismatchError or ErrNotFound. user_id never appears
 	// in a SET clause (the cap trigger fires on UPDATE OF user_id).
 	UpdateResumeMetadataAndDocumentCAS(ctx context.Context, arg UpdateResumeMetadataAndDocumentCASParams) (int64, error)
+	UpdateResumeProposal(ctx context.Context, arg UpdateResumeProposalParams) (int64, error)
+	UpdateResumeProposalChange(ctx context.Context, arg UpdateResumeProposalChangeParams) (int64, error)
 	UpdateResumeShowcaseDerived(ctx context.Context, arg UpdateResumeShowcaseDerivedParams) error
 	UpdateResumeShowcaseRole(ctx context.Context, arg UpdateResumeShowcaseRoleParams) error
 	UpdateWebAuthnCredentialAfterAssertion(ctx context.Context, arg UpdateWebAuthnCredentialAfterAssertionParams) (WebauthnCredential, error)
@@ -426,6 +466,8 @@ type Querier interface {
 	UpsertOAuthMetadataClient(ctx context.Context, arg UpsertOAuthMetadataClientParams) (OAuthClient, error)
 	UpsertPasswordCredential(ctx context.Context, arg UpsertPasswordCredentialParams) (PasswordCredential, error)
 	UpsertResumePreviewCard(ctx context.Context, arg UpsertResumePreviewCardParams) error
+	WithdrawProjectProposalsForGrant(ctx context.Context, arg WithdrawProjectProposalsForGrantParams) (int64, error)
+	WithdrawResumeProposalsForGrant(ctx context.Context, arg WithdrawResumeProposalsForGrantParams) (int64, error)
 }
 
 var _ Querier = (*Queries)(nil)

@@ -81,6 +81,16 @@ func TestResponseDataStripsShowcase(t *testing.T) {
 	}
 }
 
+func TestResponseDataStripsReviewFields(t *testing.T) {
+	data, err := responseData([]byte(`{"data":{"id":"a","revision":"1","reviewEnabled":true,"pendingChangeCount":2}}`))
+	if err != nil {
+		t.Fatalf("responseData() error: %v", err)
+	}
+	if len(data) != 2 || data["id"] != "a" || data["revision"] != "1" {
+		t.Fatalf("responseData() = %#v, want only id and revision", data)
+	}
+}
+
 func TestStripAgentOnlyFieldsAppliesToEachListedResume(t *testing.T) {
 	resumes := []map[string]any{
 		{"id": "a", "signInToView": true},

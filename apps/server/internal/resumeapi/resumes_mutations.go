@@ -73,12 +73,13 @@ func (op resumeMetadataMutation) Run(ctx context.Context, qtx *store.Queries, mu
 	if err = requireLinkAuthority(mutation, &current.Doc, doc); err != nil {
 		return mutationRunResult{}, err
 	}
-	if _, saveErr := op.service.resumes.SaveMetadataAndDocumentTx(
+	writer := op.service.writerFor(mutation)
+	if _, saveErr := writer.SaveMetadataAndDocumentTx(
 		ctx, qtx, mutation.UserID, input.ResumeID, title, lng, doc, *mutation.ExpectedRevision, mutation.checkpointWrite(),
 	); saveErr != nil {
 		return mutationRunResult{}, saveErr
 	}
-	updated, err := op.service.resumes.GetTx(ctx, qtx, mutation.UserID, input.ResumeID)
+	updated, err := writer.GetTx(ctx, qtx, mutation.UserID, input.ResumeID)
 	if err != nil {
 		return mutationRunResult{}, err
 	}
@@ -190,6 +191,7 @@ func (s *Service) handleUpdateResumeMetadata(w http.ResponseWriter, r *http.Requ
 		},
 		Run:        operationMetadata.build(s),
 		Transition: s.nonDrainingTransition,
+		Review:     reviewProposes,
 	}
 	s.executeMutation(w, r, spec)
 }
@@ -244,6 +246,7 @@ func (s *Service) handleDeleteResume(w http.ResponseWriter, r *http.Request) {
 		},
 		Run:        deleteOperation{service: s},
 		Transition: s.deleteTransition,
+		Review:     reviewRefuses,
 	}
 	s.executeMutation(w, r, spec)
 }

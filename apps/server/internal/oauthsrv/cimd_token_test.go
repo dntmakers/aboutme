@@ -161,7 +161,7 @@ func TestCIMDApprovedAuthoritySurvivesServiceRestartWithFlagOff(t *testing.T) {
 	if storedClient != client.ID || storedGrant != grant.ID {
 		t.Fatal("restart changed UUID authority")
 	}
-	rows, listingErr := restarted.queries.ListLiveOAuthGrantsForUser(ctx, store.ListLiveOAuthGrantsForUserParams{UserID: user.ID, LimitRows: 10})
+	rows, listingErr := restarted.queries.ListRevocableOAuthGrantsForUser(ctx, store.ListRevocableOAuthGrantsForUserParams{UserID: user.ID, Now: time.Now(), LimitRows: 10})
 	if listingErr != nil || len(rows) != 1 || rows[0].MetadataUrl == nil || *rows[0].MetadataUrl != request.PublicClientID {
 		t.Fatal("flag-off owner grant listing lost URL identity", listingErr)
 	}

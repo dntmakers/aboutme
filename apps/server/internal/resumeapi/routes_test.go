@@ -23,8 +23,8 @@ func TestRouteInventoryIsCompleteAndImplemented(t *testing.T) {
 	t.Parallel()
 
 	routes := registeredRoutes()
-	if len(routes) != 25 {
-		t.Fatalf("registered route count = %d, want 25", len(routes))
+	if len(routes) != 28 {
+		t.Fatalf("registered route count = %d, want 28", len(routes))
 	}
 	mutations := 0
 	var got []string
@@ -34,11 +34,14 @@ func TestRouteInventoryIsCompleteAndImplemented(t *testing.T) {
 			mutations++
 		}
 	}
-	if mutations != 18 {
-		t.Fatalf("mutation route count = %d, want 18", mutations)
+	if mutations != 20 {
+		t.Fatalf("mutation route count = %d, want 20", mutations)
 	}
 	sort.Strings(got)
 	want := []string{
+		http.MethodGet + " /api/v1/resumes/{id}/proposals",
+		http.MethodPost + " /api/v1/resumes/{id}/proposals/{proposalId}/accept",
+		http.MethodPost + " /api/v1/resumes/{id}/proposals/{proposalId}/reject",
 		http.MethodGet + " /api/v1/resumes",
 		http.MethodPost + " /api/v1/resumes",
 		http.MethodPost + " /api/v1/resumes/{id}/publish",
@@ -111,6 +114,8 @@ func TestEveryMutationRegistersExactlyOneConcreteOperation(t *testing.T) {
 		"restoreResumeCheckpoint":     operationCheckpointRestore,
 		"deleteResumeCheckpoint":      operationCheckpointDelete,
 		"clearResumeCheckpoints":      operationCheckpointDelete,
+		"acceptResumeProposal":        operationProposalAccept,
+		"rejectResumeProposal":        operationProposalReject,
 	}
 	for _, route := range registeredRoutes() {
 		kind, isMutation := want[route.Operation]
@@ -143,12 +148,13 @@ func TestRouteWireVersionPolicyIsComplete(t *testing.T) {
 	t.Parallel()
 
 	for _, route := range registeredRoutes() {
-		wantAccepts := (route.Mutation && route.OperationKind != operationCheckpointDelete) || route.Operation == "listResumes" || route.Operation == "getResume"
+		wantAccepts := (route.Mutation && route.OperationKind != operationCheckpointDelete && route.OperationKind != operationProposalReject) || route.Operation == "listResumes" || route.Operation == "getResume"
 		if route.AcceptsWireVersion != wantAccepts {
 			t.Errorf("%s AcceptsWireVersion = %v, want %v", route.Operation, route.AcceptsWireVersion, wantAccepts)
 		}
 		wantEmits := route.Operation != "getResumePhoto" && route.Operation != "downloadResumePDF" && route.Operation != "headResumePDF" && route.Operation != "deleteResume" &&
-			!strings.Contains(route.Pattern, checkpointCollectionPath) || route.Operation == "restoreResumeCheckpoint"
+			!strings.Contains(route.Pattern, checkpointCollectionPath) && !strings.Contains(route.Pattern, proposalCollectionPath) ||
+			route.Operation == "restoreResumeCheckpoint" || route.Operation == "acceptResumeProposal"
 		if route.EmitsWireVersion != wantEmits {
 			t.Errorf("%s EmitsWireVersion = %v, want %v", route.Operation, route.EmitsWireVersion, wantEmits)
 		}
@@ -270,7 +276,7 @@ func buildHarnessRequest(t *testing.T, h *resumeAPITestHarness, route routeSpec,
 			req.Header.Set(auth.CSRFHeaderName, h.csrfToken)
 		}
 		req.Header.Set("Idempotency-Key", uuid.NewString())
-		if route.Operation != "createResume" && route.OperationKind != operationCheckpointDelete {
+		if route.Operation != "createResume" && !versionlessRoute(route) {
 			req.Header.Set("If-Match", `"r1"`)
 		}
 		if route.Upload {
@@ -308,6 +314,7 @@ func TestMutationHeaderContract_AllRoutes(t *testing.T) {
 func testMutationHeaderContract(t *testing.T, history bool) {
 	t.Helper()
 	h := newResumeAPITestHarness(t)
+	h.service.changeReviewEnabled = true
 	beforeResumes := h.snapshotUserTable(t, "resumes")
 	beforeIdempotency := h.snapshotUserTable(t, "idempotency_records")
 
@@ -336,7 +343,7 @@ func testMutationHeaderContract(t *testing.T, history bool) {
 		}
 
 		validKey := []string{uuid.NewString()}
-		if route.Operation == "createResume" || route.OperationKind == operationCheckpointDelete {
+		if route.Operation == "createResume" || versionlessRoute(route) {
 			for _, test := range []struct {
 				name  string
 				match []string
@@ -372,7 +379,7 @@ func testMutationHeaderContract(t *testing.T, history bool) {
 			}
 		}
 		validMatch := []string(nil)
-		if route.Operation != "createResume" && route.OperationKind != operationCheckpointDelete {
+		if route.Operation != "createResume" && !versionlessRoute(route) {
 			validMatch = []string{`"r1"`}
 		}
 		if route.AcceptsWireVersion {
@@ -474,4 +481,12 @@ func mutationHeaderAndContentTypeRequest(t *testing.T, h *resumeAPITestHarness, 
 		t.Fatalf("perform request: %v", err)
 	}
 	return snapshotHTTPResponse(t, resp)
+}
+
+func versionlessRoute(route routeSpec) bool {
+	return versionlessOperation(route.Operation)
+}
+
+func versionlessOperation(operation string) bool {
+	return checkpointDeletionOperation(operation) || operation == "rejectResumeProposal"
 }

@@ -46,6 +46,7 @@ type Options struct {
 	RecoveryPool               *store.Pool
 	PrintQueue                 PrintQueue
 	SignInToViewEnabled        bool
+	ChangeReviewEnabled        bool
 	Showcase                   ShowcasePublisher
 }
 
@@ -78,6 +79,7 @@ type Service struct {
 	transactionOrderHook       func(string)
 	publishPreflightOrderHook  func(string)
 	signInToViewEnabled        bool
+	changeReviewEnabled        bool
 	showcase                   ShowcasePublisher
 }
 
@@ -149,6 +151,7 @@ func New(store *resume.Store, idem *resume.IdempotencyStore, proj *docmigrate.Pr
 		pdfAdmission:               newOwnerPDFAdmission(opts),
 		slugAttempts:               limiter,
 		signInToViewEnabled:        opts.SignInToViewEnabled,
+		changeReviewEnabled:        opts.ChangeReviewEnabled,
 		showcase:                   opts.Showcase,
 	}
 }
@@ -186,6 +189,7 @@ func registeredRoutes() []routeSpec {
 	var routes []routeSpec
 	routes = append(routes, resumeRoutes()...)
 	routes = append(routes, checkpointRoutes()...)
+	routes = append(routes, proposalRoutes()...)
 	routes = append(routes, entryRoutes()...)
 	routes = append(routes, projectLinkRoutes()...)
 	routes = append(routes, sectionRoutes()...)

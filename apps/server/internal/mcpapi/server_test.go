@@ -178,7 +178,7 @@ func TestServer_GoSDKListsEveryResumeAndProjectToolAndCallsRead(t *testing.T) {
 	sort.Strings(names)
 	want := []string{
 		"create_project", "create_resume", "delete_entry", "delete_photo", "delete_project", "delete_resume",
-		"get_photo", "get_project", "get_resume", "link_project", "list_projects", "list_resumes",
+		"get_guide", "get_photo", "get_project", "get_resume", "get_resume_for_comparison", "link_project", "list_projects", "list_resumes",
 		"refresh_project_entry", "update_customization", "update_personal_details", "update_photo_crop",
 		"update_project", "update_resume_metadata", "update_section", "update_structure",
 		"upload_photo", "upsert_entry",
@@ -222,6 +222,7 @@ func TestServer_MutatingToolSchemasRequireIdempotencyKey(t *testing.T) {
 	reads := map[string]bool{
 		"list_resumes": true, "get_resume": true, "get_photo": true,
 		"list_projects": true, "get_project": true,
+		"get_guide": true, "get_resume_for_comparison": true,
 	}
 	for _, tool := range listed.Tools {
 		var schema struct {
@@ -496,6 +497,12 @@ func TestServer_CreateUpsertGetChainsRevisionAndClosesStaleConflict(t *testing.T
 	})
 	if err != nil || !crossUser.IsError || toolErrorText(crossUser) != "not_found" {
 		t.Fatalf("cross-user get = %#v, error = %v", crossUser, err)
+	}
+	crossComparison, err := session.CallTool(context.Background(), &mcp.CallToolParams{
+		Name: "get_resume_for_comparison", Arguments: map[string]any{"resume_id": otherResume.ID.String()},
+	})
+	if err != nil || !crossComparison.IsError || toolErrorText(crossComparison) != "not_found" {
+		t.Fatalf("cross-user comparison = %#v, error = %v", crossComparison, err)
 	}
 	invalidID, err := session.CallTool(context.Background(), &mcp.CallToolParams{
 		Name: "get_resume", Arguments: map[string]any{"resume_id": "not-a-uuid"},

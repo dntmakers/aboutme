@@ -42,19 +42,20 @@ func TestExport_ProjectsVersionAndCreationOrder(t *testing.T) {
 					Name    string `json:"name"`
 					Outcome string `json:"outcome"`
 				} `json:"text"`
-				Technologies []string `json:"technologies"`
+				Technologies []string          `json:"technologies"`
+				Proposals    []json.RawMessage `json:"proposals"`
 			} `json:"projects"`
 		} `json:"data"`
 	}
 	if err := json.Unmarshal(response.Body.Bytes(), &bundle); err != nil {
 		t.Fatal(err)
 	}
-	if bundle.Data.ExportVersion != 3 || len(bundle.Data.Projects) != 2 {
+	if bundle.Data.ExportVersion != 5 || len(bundle.Data.Projects) != 2 {
 		t.Fatalf("bundle=%s", response.Body.String())
 	}
 	for i, slug := range []string{"earlier", "later"} {
 		p := bundle.Data.Projects[i]
-		if p.Slug != slug || p.Revision != "1" || p.DefaultLanguage != "en" || p.Text["en"].Name != "Example" || p.Text["en"].Outcome != "Shipped" || len(p.Technologies) != 1 || p.Technologies[0] != "Go" {
+		if p.Slug != slug || p.Revision != "1" || p.DefaultLanguage != "en" || p.Text["en"].Name != "Example" || p.Text["en"].Outcome != "Shipped" || len(p.Technologies) != 1 || p.Technologies[0] != "Go" || p.Proposals == nil || len(p.Proposals) != 0 {
 			t.Fatalf("project=%+v", p)
 		}
 	}

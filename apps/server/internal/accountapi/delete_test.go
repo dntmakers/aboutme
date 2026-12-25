@@ -364,6 +364,10 @@ func TestDeleteAccountCommitsThreeResumePrivacyLifecycle(t *testing.T) {
 		if countErr := pool.QueryRow(ctx, "SELECT count(*) FROM resume_checkpoints WHERE resume_id = $1", item.id).Scan(&checkpoints); countErr != nil || checkpoints != 0 {
 			t.Errorf("deleted resume retains %d checkpoints: %v", checkpoints, countErr)
 		}
+		var proposals int
+		if countErr := pool.QueryRow(ctx, "SELECT count(*) FROM resume_proposals WHERE resume_id = $1", item.id).Scan(&proposals); countErr != nil || proposals != 0 {
+			t.Errorf("deleted resume retains %d proposals: %v", proposals, countErr)
+		}
 		if _, err := q.GetSlugTombstoneForUpdate(ctx, item.slug); err != nil {
 			t.Errorf("tombstone %q retained: %v", item.slug, err)
 		}
@@ -498,6 +502,20 @@ func seedAccountCascadeRows(
         FROM resumes WHERE user_id = $1`, user.ID, now); err != nil {
 		t.Fatalf("seed resume checkpoints: %v", err)
 	}
+	if _, err := pool.Exec(ctx, `WITH proposal AS (
+            INSERT INTO resume_proposals (resume_id, grant_id, client_name, byte_size, created_at, updated_at, expires_at)
+            SELECT r.id, g.id, 'Assistant', 1, $2, $2, $2::timestamptz + interval '14 days'
+            FROM resumes r JOIN oauth_grants g ON g.user_id = r.user_id WHERE r.user_id = $1 RETURNING id)
+        INSERT INTO resume_proposal_changes (proposal_id, sequence, part_keys, parts, projects, schema_version, created_at, updated_at)
+        SELECT id, 1, ARRAY['metadata:title'], '[]', '[]', 1, $2, $2 FROM proposal`, user.ID, now); err != nil {
+		t.Fatalf("seed resume proposals: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO project_proposals
+            (user_id, project_id, grant_id, client_name, kind, base_revision, result, byte_size, created_at, updated_at, expires_at)
+        VALUES ($1, uuidv7(), $2, 'Assistant', 'update', 1, '{"slug":"atlas","document":{}}', 1, $3, $3, $3::timestamptz + interval '14 days')`,
+		user.ID, grant.ID, now); err != nil {
+		t.Fatalf("seed project proposal: %v", err)
+	}
 	return emailJobIDs
 }
 
@@ -524,6 +542,7 @@ func assertAccountCascadeCounts(ctx context.Context, t *testing.T, pool *store.P
 		{table: "resumes", column: "user_id"},
 		{table: "idempotency_records", column: "user_id"},
 		{table: "idempotency_usage", column: "user_id"},
+		{table: "project_proposals", column: "user_id"},
 	} {
 		var count int
 		query := "SELECT count(*) FROM " + item.table + " WHERE " + item.column + "=$1"
@@ -536,7 +555,11 @@ func assertAccountCascadeCounts(ctx context.Context, t *testing.T, pool *store.P
         WHERE r.user_id = $1`, userID).Scan(&checkpoints); err != nil || checkpoints != want {
 		t.Errorf("resume checkpoints for user = %d, error=%v, want %d", checkpoints, err, want)
 	}
-
+	var proposals int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM resume_proposal_changes c JOIN resume_proposals p ON p.id = c.proposal_id
+        JOIN resumes r ON r.id = p.resume_id WHERE r.user_id = $1`, userID).Scan(&proposals); err != nil || proposals != want {
+		t.Errorf("proposal changes for user = %d, error=%v, want %d", proposals, err, want)
+	}
 }
 
 func assertRowsAbsent(ctx context.Context, t *testing.T, pool *store.Pool, table string, ids []uuid.UUID) {

@@ -12,6 +12,7 @@ import (
 	"danny.vn/aboutme/apps/server/internal/oauthsrv"
 	"danny.vn/aboutme/apps/server/internal/publicstate"
 	"danny.vn/aboutme/apps/server/internal/resume"
+	"danny.vn/aboutme/apps/server/internal/resumeclaim"
 	"danny.vn/aboutme/apps/server/internal/store"
 )
 
@@ -51,7 +52,10 @@ type mutationContext struct {
 	WireVersion                 int32
 	Operation                   string
 	RequestHash                 [32]byte
+	TargetResume                uuid.UUID
 	CurrentResume               *resume.Resume
+	Writer                      resumeWriter
+	Source                      *resumeclaim.Source
 }
 
 func (m mutationContext) checkpointWrite() resume.CheckpointWrite {
@@ -89,6 +93,7 @@ type mutationSpec struct {
 	Finalize            func(context.Context, preparedInput, resume.ExecuteResult, error)
 	Transition          func(context.Context, resume.Resume, preparedInput) (mutationTransition, error)
 	AgentRequired       []oauthsrv.Scope
+	Review              reviewPolicy
 }
 
 type mutationTransition struct {
@@ -111,6 +116,9 @@ type boundMutation struct {
 func (b boundMutation) run(qtx *store.Queries) (resume.StoredResponse, error) {
 	mutation, err := b.service.transactionMutation(b.ctx, qtx, b.mutation)
 	if err != nil {
+		return resume.StoredResponse{}, err
+	}
+	if err = b.service.requireTargetStillSaving(b.ctx, qtx, mutation); err != nil {
 		return resume.StoredResponse{}, err
 	}
 	runResult, err := b.operation.Run(b.ctx, qtx, mutation, b.prepared)
@@ -166,8 +174,10 @@ func (s *Service) executeMutation(w http.ResponseWriter, r *http.Request, spec m
 		return
 	}
 	userID, caller := sess.UserID, SessionCaller
+	source := agentSourceFromContext(r.Context())
 	if agentOK {
 		userID, caller = agent.userID, agent.Caller()
+		semanticInputs = append(semanticInputs, sourceInputs(source)...)
 	}
 	fingerprint := callerRequestHash(caller, headers.WireVersion, precondition, semanticInputs, input.Payload)
 	if s.idempotency == nil {
@@ -184,6 +194,14 @@ func (s *Service) executeMutation(w http.ResponseWriter, r *http.Request, spec m
 		s.writeMutationResponse(w, stored)
 		return
 	}
+	proposes := false
+	if agentOK {
+		proposes, err = s.agentProposes(r.Context(), userID, spec.Review, headers.ExpectedRevision, targets)
+		if err != nil {
+			writeResumeError(w, mapMutationError(err))
+			return
+		}
+	}
 	prepared := preparedInput{Input: input, Value: input.Value}
 	if spec.Prepare != nil {
 		prepared, err = spec.Prepare(r.Context(), input, inspection)
@@ -199,8 +217,10 @@ func (s *Service) executeMutation(w http.ResponseWriter, r *http.Request, spec m
 	if agentOK {
 		mutation.Agent = &agent
 		mutation.AgentRequired = spec.AgentRequired
+		mutation.TargetResume, _ = targetedResume(targets)
+		mutation.Source = source
 	}
-	if spec.Transition != nil {
+	if spec.Transition != nil && !proposes {
 		transitionContext := context.WithValue(r.Context(), mutationRequestKeyContext{}, headers.Key)
 		result, transitionErr := s.executeTransition(transitionContext, mutation, prepared, spec)
 		if spec.Finalize != nil {
@@ -232,10 +252,12 @@ func (s *Service) executeMutation(w http.ResponseWriter, r *http.Request, spec m
 		executeContext, cancelExecute = context.WithTimeout(r.Context(), remaining)
 	}
 	defer cancelExecute()
-	callback := boundMutation{service: s, ctx: executeContext, operation: spec.Run, mutation: mutation, prepared: prepared}
-	result, executeErr := s.idempotency.Execute(
-		executeContext, userID, operation, headers.Key, fingerprint, callback.run,
-	)
+	bound := boundMutation{service: s, ctx: executeContext, operation: spec.Run, mutation: mutation, prepared: prepared}
+	run := bound.run
+	if proposes {
+		run = proposingMutation{bound}.run
+	}
+	result, executeErr := s.idempotency.Execute(executeContext, userID, operation, headers.Key, fingerprint, run)
 	if spec.Finalize != nil {
 		spec.Finalize(r.Context(), prepared, result, executeErr)
 	}

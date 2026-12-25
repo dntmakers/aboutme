@@ -120,7 +120,7 @@ func (q *Queries) GetResumeCheckpoint(ctx context.Context, arg GetResumeCheckpoi
 }
 
 const getResumeForCheckpointWrite = `-- name: GetResumeForCheckpointWrite :one
-SELECT id, user_id, title, slug, live, download_enabled, seo_geo_enabled, schema_version, revision, lng, personal_details, content, customization, created_at, updated_at, public_title, favicon_emoji, sign_in_to_view, view_pass_epoch, session_actor, session_started_at, session_last_write_at FROM resumes WHERE id = $1 AND user_id = $2 FOR NO KEY UPDATE
+SELECT id, user_id, title, slug, live, download_enabled, seo_geo_enabled, schema_version, revision, lng, personal_details, content, customization, created_at, updated_at, public_title, favicon_emoji, sign_in_to_view, view_pass_epoch, session_actor, session_started_at, session_last_write_at, review_enabled FROM resumes WHERE id = $1 AND user_id = $2 FOR NO KEY UPDATE
 `
 
 type GetResumeForCheckpointWriteParams struct {
@@ -154,6 +154,7 @@ func (q *Queries) GetResumeForCheckpointWrite(ctx context.Context, arg GetResume
 		&i.SessionActor,
 		&i.SessionStartedAt,
 		&i.SessionLastWriteAt,
+		&i.ReviewEnabled,
 	)
 	return i, err
 }

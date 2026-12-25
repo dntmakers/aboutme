@@ -16,6 +16,7 @@ import (
 	"danny.vn/aboutme/apps/server/internal/project"
 	"danny.vn/aboutme/apps/server/internal/resume"
 	"danny.vn/aboutme/apps/server/internal/resumeapi"
+	"danny.vn/aboutme/apps/server/internal/resumeclaim"
 	"danny.vn/aboutme/apps/server/internal/store"
 )
 
@@ -49,6 +50,7 @@ type mutationActor struct {
 	owner     uuid.UUID
 	caller    string
 	grantID   *uuid.UUID
+	source    *resumeclaim.Source
 	authorize func(context.Context, *store.Queries) error
 	recent    func(context.Context, *store.Queries) error
 }
@@ -101,7 +103,7 @@ func (s *Service) mutateAs(w http.ResponseWriter, r *http.Request, actorOf func(
 		writeError(w, sessionError())
 		return
 	}
-	operation, fingerprint := identity(r.Method, id, headers.revision, actor.caller, body)
+	operation, fingerprint := identity(r.Method, id, headers.revision, actor.caller, actor.source, body)
 	cached, replayed, err := s.idempotency.Inspect(r.Context(), actor.owner, operation, headers.key, fingerprint)
 	if err != nil {
 		writeError(w, mapError(err))
@@ -111,21 +113,15 @@ func (s *Service) mutateAs(w http.ResponseWriter, r *http.Request, actorOf func(
 		writeStored(w, cached)
 		return
 	}
-	call := boundApply{service: s, ctx: r.Context(), actor: actor, id: id, revision: headers.revision, input: input}
+	call := boundApply{
+		service: s, ctx: r.Context(), actor: actor, method: r.Method, id: id, revision: headers.revision, input: input,
+		request: mutationRequest{operation: operation, key: headers.key, hash: fingerprint},
+	}
 	var result resume.ExecuteResult
-	switch r.Method {
-	case http.MethodDelete:
-		result, err = s.links.RemoveProject(r.Context(), resumeapi.ProjectRemoval{
-			UserID: actor.owner, ProjectID: id, Operation: operation, Key: headers.key, RequestHash: fingerprint,
-			GrantID: actor.grantID, Authorize: call.authorizeDelete, Remove: call.remove,
-		})
-	case http.MethodPut:
-		result, err = s.links.ReplaceProject(r.Context(), resumeapi.ProjectReplacement{
-			UserID: actor.owner, ProjectID: id, Operation: operation, Key: headers.key, RequestHash: fingerprint,
-			Change: call.change, Authorize: call.authorizeReplace, Replace: call.replace,
-		})
-	default:
+	if r.Method == http.MethodPost {
 		result, err = s.idempotency.Execute(r.Context(), actor.owner, operation, headers.key, fingerprint, call.run)
+	} else {
+		result, err = call.edit(r.Context())
 	}
 	if err != nil {
 		writeError(w, mapError(err))
@@ -134,13 +130,22 @@ func (s *Service) mutateAs(w http.ResponseWriter, r *http.Request, actorOf func(
 	writeStored(w, result.Response)
 }
 
+type mutationRequest struct {
+	operation string
+	key       uuid.UUID
+	hash      [32]byte
+}
+
 type boundApply struct {
-	service  *Service
-	ctx      context.Context
-	actor    mutationActor
-	id       uuid.UUID
-	revision int64
-	input    projectInput
+	service     *Service
+	ctx         context.Context
+	actor       mutationActor
+	request     mutationRequest
+	method      string
+	id          uuid.UUID
+	revision    int64
+	input       projectInput
+	underReview bool
 }
 
 func (b boundApply) run(q *store.Queries) (resume.StoredResponse, error) {
@@ -159,6 +164,9 @@ func (b boundApply) requireRecent(ctx context.Context, q *store.Queries) error {
 
 func (b boundApply) authorizeDelete(ctx context.Context, q *store.Queries) error {
 	if err := b.actor.authorize(ctx, q); err != nil {
+		return err
+	}
+	if err := b.confirmReview(ctx, q); err != nil {
 		return err
 	}
 	if _, err := b.service.match(ctx, q, b.actor.owner, b.id, b.revision); err != nil {
@@ -293,6 +301,10 @@ func stored(status int, data any, headers map[string]string) (resume.StoredRespo
 func writeStored(w http.ResponseWriter, response resume.StoredResponse) {
 	for name, value := range response.Headers {
 		w.Header().Set(name, value)
+	}
+	if response.Status == http.StatusNoContent {
+		w.WriteHeader(http.StatusNoContent)
+		return
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(response.Status)
