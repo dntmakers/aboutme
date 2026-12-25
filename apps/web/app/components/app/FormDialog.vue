@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import HeldWorkNotice from './HeldWorkNotice.vue';
 import { useMutationObserver } from '@vueuse/core';
-import { ref } from 'vue';
+import { ref, useId } from 'vue';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -23,6 +23,8 @@ const props = withDefaults(
     readonly closeLabel?: string;
     readonly busy?: boolean;
     readonly submitDisabled?: boolean;
+    readonly submitNote?: string;
+    readonly pinnedActions?: boolean;
     readonly restoreFocus?: boolean;
     readonly showCloseButton?: boolean;
     readonly submitAction?: string;
@@ -38,6 +40,7 @@ const props = withDefaults(
 );
 const emit = defineEmits<{ submit: []; cancel: [] }>();
 const form = ref<HTMLFormElement | null>(null);
+const noteId = useId();
 function onSubmit(): void {
   if (!props.busy) emit('submit');
 }
@@ -92,7 +95,11 @@ function onCloseAutoFocus(event: Event): void {
     @update:open="onOpenChange"
   >
     <DialogContent
-      :class="cn('max-h-[calc(100dvh-2rem)] overflow-y-auto', props.class)"
+      :class="cn(
+        'max-h-[calc(100dvh-2rem)] overflow-y-auto',
+        pinnedActions && 'scroll-pb-28',
+        props.class,
+      )"
       :close-label="closeLabel"
       :show-close-button="showCloseButton && !busy"
       @close-auto-focus="onCloseAutoFocus"
@@ -121,26 +128,54 @@ function onCloseAutoFocus(event: Event): void {
         @submit.prevent="onSubmit"
       >
         <slot />
-        <DialogFooter class="mt-2">
-          <slot name="footer">
-            <Button
-              :data-action="cancelAction"
-              :disabled="busy"
-              type="button"
-              variant="outline"
-              @click="emit('cancel')"
+        <div
+          :class="pinnedActions && `sticky bottom-0 z-10 -mx-6 -mb-6 border-t
+            border-hairline bg-popover px-6 pt-2 pb-4`"
+          data-testid="dialog-actions"
+        >
+          <p
+            v-if="submitNote !== undefined"
+            :id="noteId"
+            class="pt-1 text-sm"
+            data-testid="dialog-submit-note"
+          >
+            {{ submitNote }}
+          </p>
+          <DialogFooter
+            :class="cn(
+              'mt-2',
+              pinnedActions && 'flex-row flex-wrap *:flex-1 sm:*:flex-none',
+            )"
+          >
+            <slot
+              name="footer"
+              :note-id="submitNote === undefined ? undefined : noteId"
             >
-              {{ cancelLabel }}
-            </Button>
-            <Button
-              :data-action="submitAction"
-              :disabled="busy || submitDisabled"
-              type="submit"
-            >
-              {{ submitLabel }}
-            </Button>
-          </slot>
-        </DialogFooter>
+              <Button
+                class="pointer-coarse:h-11"
+                :data-action="cancelAction"
+                :disabled="busy"
+                type="button"
+                variant="outline"
+                @click="emit('cancel')"
+              >
+                {{ cancelLabel }}
+              </Button>
+              <Button
+                class="aria-disabled:opacity-50 pointer-coarse:h-11"
+                :aria-describedby="submitNote === undefined
+                  ? undefined
+                  : noteId"
+                :aria-disabled="submitNote !== undefined || undefined"
+                :data-action="submitAction"
+                :disabled="busy || submitDisabled"
+                type="submit"
+              >
+                {{ submitLabel }}
+              </Button>
+            </slot>
+          </DialogFooter>
+        </div>
       </form>
     </DialogContent>
   </Dialog>

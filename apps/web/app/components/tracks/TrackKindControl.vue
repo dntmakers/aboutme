@@ -8,6 +8,7 @@ defineProps<{
   readonly kinds: Readonly<Record<TrackKind, string>>;
   readonly modelValue: TrackKind | undefined;
   readonly allLabel?: string;
+  readonly disabled?: boolean;
 }>();
 const emit = defineEmits<{
   'update:modelValue': [value: TrackKind | undefined];
@@ -17,7 +18,8 @@ const pill = 'inline-flex h-9 cursor-pointer items-center rounded-full '
   + 'px-2.5 text-sm font-semibold whitespace-nowrap hover:bg-accent '
   + 'pointer-coarse:h-11 peer-checked:bg-foreground '
   + 'peer-checked:text-background peer-focus-visible:ring-2 '
-  + 'peer-focus-visible:ring-ring';
+  + 'peer-focus-visible:ring-ring '
+  + 'peer-disabled:cursor-not-allowed peer-disabled:opacity-50';
 </script>
 
 <template>
@@ -32,6 +34,7 @@ const pill = 'inline-flex h-9 cursor-pointer items-center rounded-full '
     >
       <input
         :checked="modelValue === undefined"
+        :disabled="disabled"
         :name="name"
         class="peer sr-only"
         type="radio"
@@ -47,6 +50,7 @@ const pill = 'inline-flex h-9 cursor-pointer items-center rounded-full '
     >
       <input
         :checked="modelValue === kind"
+        :disabled="disabled"
         :name="name"
         :value="kind"
         class="peer sr-only"

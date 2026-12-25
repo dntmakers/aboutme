@@ -44,6 +44,17 @@ describe('FormDialog', () => {
     expect(wrapper.emitted('submit')).toHaveLength(1);
     wrapper.unmount();
   });
+  it('keeps pinned actions in view while the form scrolls', async () => {
+    const wrapper = open({ pinnedActions: true });
+    await nextTick();
+    const actions = document.body.querySelector(
+      '[data-testid="dialog-actions"]')!;
+
+    expect([...actions.classList]).toEqual(
+      expect.arrayContaining(['sticky', 'bottom-0', 'bg-popover']));
+    expect(actions.querySelectorAll('button')).toHaveLength(2);
+    wrapper.unmount();
+  });
   it('emits cancel from close unless busy and overlay click', async () => {
     const wrapper = open();
     await nextTick();

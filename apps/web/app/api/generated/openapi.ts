@@ -3297,7 +3297,7 @@ export interface components {
         TrackEntryContent: {
             /**
              * Format: date
-             * @description A calendar date from 1970-01-01 to the day after the server's UTC date.
+             * @description A calendar date from 1970-01-01 to one day after the date it is anywhere on Earth (the server's UTC time plus 14 hours).
              */
             date: string;
             kind: components["schemas"]["TrackKind"];

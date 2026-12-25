@@ -49,6 +49,8 @@ describe('related tracks in the project editor', () => {
   it('offers Retry when the read fails', async () => {
     api.list.mockResolvedValueOnce(failed('unavailable') as never);
     const wrapper = await mountSection();
+    expect(wrapper.get('[role="alert"]').text())
+      .toContain('Could not load related tracks.');
     api.list.mockResolvedValue(page([entry()]));
 
     await wrapper.get('[data-action="project-tracks-retry"]').trigger('click');

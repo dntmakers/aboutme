@@ -156,11 +156,15 @@ apps/web/app/components/editor/proposals/ProposalOrder.vue
 apps/web/app/components/editor/proposals/ProposalPart.vue
 apps/web/app/components/editor/proposals/ProposalPhoto.vue
 apps/web/app/components/editor/proposals/ProposalProject.vue
+apps/web/app/components/editor/proposals/ProposalResult.vue
 apps/web/app/components/editor/proposals/ProposalRichPair.vue
 apps/web/app/components/editor/proposals/ProposalRichText.vue
 apps/web/app/components/editor/proposals/ProposalShortRow.vue
 apps/web/app/components/editor/proposals/ProposalValuePair.vue
 apps/web/app/components/editor/proposals/ProposalsPanel.vue
+apps/web/app/components/editor/proposals/WaitingBadge.vue
+apps/web/app/components/editor/proposals/WaitingLink.vue
+apps/web/app/components/editor/proposals/WaitingNotice.vue
 apps/web/app/components/editor/proposals/proposalFormat.ts
 apps/web/app/components/editor/resumeLanguage.ts
 apps/web/app/components/editor/richtext/RichTextEditor.vue
@@ -326,8 +330,10 @@ apps/web/app/components/tracks/TrackKindControl.vue
 apps/web/app/components/tracks/TrackLinksField.vue
 apps/web/app/components/tracks/TrackList.vue
 apps/web/app/components/tracks/TrackToProjectDialog.vue
+apps/web/app/components/tracks/accountChange.ts
 apps/web/app/components/tracks/trackDates.ts
 apps/web/app/components/tracks/trackDocument.ts
+apps/web/app/components/tracks/trackIssues.ts
 apps/web/app/components/tracks/trackQuery.ts
 apps/web/app/components/tracks/trackToProject.ts
 apps/web/app/components/ui/alert-dialog/AlertDialog.vue
@@ -461,6 +467,7 @@ apps/web/app/composables/sharedReviewApi.ts
 apps/web/app/composables/skillEvidenceApi.ts
 apps/web/app/composables/totpSettings.ts
 apps/web/app/composables/tracksApi.ts
+apps/web/app/composables/useActionFocus.ts
 apps/web/app/composables/useAuth.ts
 apps/web/app/composables/useCapabilities.ts
 apps/web/app/composables/useDeploymentDocument.ts
@@ -481,6 +488,7 @@ apps/web/app/composables/useReceivedReviews.ts
 apps/web/app/composables/useResizablePanel.ts
 apps/web/app/composables/useResumeEditor.ts
 apps/web/app/composables/useResumeList.ts
+apps/web/app/composables/useRevealedKeys.ts
 apps/web/app/composables/useReviewCapability.ts
 apps/web/app/composables/useReviewCounts.ts
 apps/web/app/composables/useSharedProjects.ts
@@ -530,7 +538,9 @@ apps/web/app/editor/proposalGuards.ts
 apps/web/app/editor/proposalMarks.ts
 apps/web/app/editor/proposalParts.ts
 apps/web/app/editor/proposalState.ts
+apps/web/app/editor/proposalValues.ts
 apps/web/app/editor/proposals/types.ts
+apps/web/app/editor/proposals/waiting.ts
 apps/web/app/editor/proposalsApi.ts
 apps/web/app/editor/proposalsController.ts
 apps/web/app/editor/publicPageMeta.ts
@@ -720,8 +730,10 @@ apps/web/app/utils/csp.ts
 apps/web/app/utils/deploymentDocument.ts
 apps/web/app/utils/fontCatalog.ts
 apps/web/app/utils/fontsReady.ts
+apps/web/app/utils/httpsAddress.ts
 apps/web/app/utils/nativeApp.ts
 apps/web/app/utils/pendingReturnPath.ts
+apps/web/app/utils/plainText.ts
 apps/web/app/utils/previewText.ts
 apps/web/app/utils/publicPage.ts
 apps/web/app/utils/relativeTime.ts

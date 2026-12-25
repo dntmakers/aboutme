@@ -36,6 +36,7 @@ import {
 import { workspaceTitles } from '@/i18n/meta';
 import { projectsCopy } from '@/i18n/projects';
 import { tracksCopy } from '@/i18n/tracks';
+import { signedOutRedirect } from '@/utils/returnPath';
 
 const locale = useRouteLocale();
 const copy = computed(() => tracksCopy[locale.value]);
@@ -44,11 +45,12 @@ useHead({ title: computed(() => workspaceTitles[locale.value].tracks) });
 const route = useRoute();
 const router = useRouter();
 const auth = useAuth();
-const now = useNow();
+const now = ref(useNow());
 const filters = computed(() => parseTrackQuery(route.query));
 const list = useTrackList(filters);
 const projects = useTrackProjects(list);
 const status = ref('');
+const filterBar = ref<InstanceType<typeof TrackFilters> | null>(null);
 const editor = useTrackEditor(list, onStatus);
 const remover = useTrackDelete(list, onStatus);
 const starting = ref<TrackEntry | null>(null);
@@ -66,9 +68,15 @@ const projectNames = computed(() =>
   new Map(projectList.value.map((item) => [item.id, item.name])));
 const atLimit = computed(() => (list.total.value ?? 0) >= ENTRY_LIMIT);
 const suggestions = computed(() => list.technologies.value);
+const hasEntries = computed(() => (list.total.value ?? 0) > 0);
 
 function replaceFilters(next: TrackFilterValues): void {
   void router.replace({ path: '/app/tracks', query: trackRouteQuery(next) });
+}
+
+function clearFilters(): void {
+  filterBar.value?.clearSearch();
+  replaceFilters({});
 }
 
 watch(() => route.query, (query) => {
@@ -94,7 +102,7 @@ watch(() => auth.authState.value, (state, previous) => {
     && previous === 'authenticated'
     && !editor.dirty.value
   ) {
-    void navigateTo('/login');
+    void navigateTo(signedOutRedirect(route.fullPath));
   }
 }, { immediate: true });
 
@@ -112,9 +120,12 @@ function answerLeave(leave: boolean): void {
 }
 
 function onStatus(next: TrackStatus): void {
-  status.value = next === 'saved'
-    ? copy.value.saved
-    : next === 'deleted' ? copy.value.deleted : copy.value.gone;
+  status.value = {
+    'saved': copy.value.saved,
+    'saved-outside': copy.value.savedOutside,
+    'deleted': copy.value.deleted,
+    'gone': copy.value.gone,
+  }[next];
 }
 
 function focusLater(...selectors: string[]): void {
@@ -140,6 +151,7 @@ function titleSelector(id: string): string {
 function openEditor(entry: TrackEntry | null): void {
   status.value = '';
   returnId = entry?.id ?? null;
+  now.value = useNow();
   editor.show(entry);
 }
 
@@ -196,7 +208,8 @@ function closeProjectDialog(): void {
 }
 
 function linked(name: string): void {
-  status.value = copy.value.added(name);
+  status.value = copy.value.added(
+    name.trim() || projectsCopy[locale.value].untitled);
 }
 
 async function linkAgain(): Promise<void> {
@@ -206,43 +219,52 @@ async function linkAgain(): Promise<void> {
 
 async function showMore(): Promise<void> {
   const first = await list.showMore();
-  if (first !== null) focusLater(titleSelector(first));
+  const next = first ?? (list.nextCursor.value === null
+    ? list.entries.value.at(-1)?.id
+    : undefined);
+  if (next !== undefined) focusLater(titleSelector(next));
 }
 </script>
 
 <template>
   <main
-    class="mx-auto w-full max-w-[78rem] space-y-6 px-4 py-10 sm:py-12"
+    class="mx-auto w-full max-w-[78rem] space-y-4 px-4 pt-6 pb-10 sm:space-y-6
+      sm:py-12"
     data-testid="tracks-page"
   >
-    <PageHeader
-      :description="copy.lead"
-      :title="copy.title"
-      class="flex-wrap"
-      title-id="tracks-title"
-    >
-      <template #actions>
-        <span
-          v-if="list.total.value !== null"
-          class="text-sm leading-normal text-muted-foreground tabular-nums"
-          data-testid="track-count"
-        >{{ copy.count(list.total.value, ENTRY_LIMIT) }}</span>
-        <Skeleton
-          v-else-if="list.view.value !== 'unavailable'"
-          class="h-4 w-24"
-        />
-        <Button
-          :disabled="atLimit || list.view.value !== 'ready'"
-          class="pointer-coarse:h-11"
-          data-testid="new-entry"
-          type="button"
-          @click="openEditor(null)"
-        >
-          <Plus aria-hidden="true" />
-          {{ copy.newEntry }}
-        </Button>
-      </template>
-    </PageHeader>
+    <div class="space-y-1 sm:space-y-2">
+      <PageHeader
+        :title="copy.title"
+        class="flex-wrap items-center gap-x-2 gap-y-1 sm:gap-x-4"
+        title-id="tracks-title"
+      >
+        <template #actions>
+          <span
+            v-if="list.total.value !== null"
+            class="text-xs leading-normal text-muted-foreground tabular-nums
+              sm:text-sm"
+            data-testid="track-count"
+          >{{ copy.count(list.total.value, ENTRY_LIMIT) }}</span>
+          <Skeleton
+            v-else-if="list.view.value !== 'unavailable'"
+            class="h-4 w-24"
+          />
+          <Button
+            :disabled="atLimit || list.view.value !== 'ready'"
+            class="pointer-coarse:h-11"
+            data-testid="new-entry"
+            type="button"
+            @click="openEditor(null)"
+          >
+            <Plus aria-hidden="true" />
+            {{ copy.newEntry }}
+          </Button>
+        </template>
+      </PageHeader>
+      <p class="text-sm text-muted-foreground sm:text-base">
+        {{ copy.lead }}
+      </p>
+    </div>
     <p
       v-if="atLimit"
       class="text-sm text-muted-foreground"
@@ -253,6 +275,8 @@ async function showMore(): Promise<void> {
     </p>
 
     <TrackFilters
+      v-if="hasEntries"
+      ref="filterBar"
       :copy="copy"
       :filters="filters"
       :locale="locale"
@@ -266,12 +290,14 @@ async function showMore(): Promise<void> {
       kind="error"
       testid="track-unlinked"
     >
-      {{ projects.unlinked.value.kind === 'created'
-        ? copy.startLinkFailed(projects.unlinked.value.name)
-        : copy.addLinkFailed }}
+      <p>
+        {{ projects.unlinked.value.kind === 'created'
+          ? copy.startLinkFailed(projects.unlinked.value.name)
+          : copy.addLinkFailed }}
+      </p>
       <Button
         :disabled="projects.busy.value"
-        class="mt-2"
+        class="mt-2 pointer-coarse:h-11"
         data-action="track-link-again"
         size="sm"
         type="button"
@@ -293,7 +319,7 @@ async function showMore(): Promise<void> {
     <TrackList
       :copy="copy"
       :entries="list.entries.value"
-      :filtered="hasTrackFilters(filters)"
+      :filtered="hasEntries && hasTrackFilters(filters)"
       :loading-more="list.loadingMore.value"
       :locale="locale"
       :more="list.nextCursor.value !== null"
@@ -304,7 +330,7 @@ async function showMore(): Promise<void> {
       :project-names="projectNames"
       :view="list.view.value"
       @add="openAdd"
-      @clear="replaceFilters({})"
+      @clear="clearFilters"
       @create="openEditor(null)"
       @edit="openEditor"
       @remove="requestDelete"

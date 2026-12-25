@@ -122,6 +122,7 @@ export type ProjectsCopy = {
   readonly leaveTitle: string;
   readonly stay: string;
   readonly leave: string;
+  readonly notOnResume: string;
   readonly showOnResumes: string;
   readonly publicMark: string;
   readonly draftMark: string;
@@ -289,6 +290,7 @@ export const projectsCopy: WorkspaceCopy<ProjectsCopy> = {
     leaveTitle: 'Bạn có thay đổi chưa lưu.',
     stay: 'Ở lại',
     leave: 'Rời đi không lưu',
+    notOnResume: 'Dự án này chưa có trên CV nào. Bước tiếp theo:',
     showOnResumes: 'Hiển thị trên CV',
     publicMark: 'Công khai',
     draftMark: 'Bản nháp',
@@ -453,6 +455,7 @@ export const projectsCopy: WorkspaceCopy<ProjectsCopy> = {
     leaveTitle: 'You have unsaved changes.',
     stay: 'Stay',
     leave: 'Leave without saving',
+    notOnResume: 'This project is not on any resume yet. Next step:',
     showOnResumes: 'Show on resumes',
     publicMark: 'Public',
     draftMark: 'Draft',

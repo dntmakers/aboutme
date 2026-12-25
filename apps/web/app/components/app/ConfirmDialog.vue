@@ -153,6 +153,7 @@ function onEscape(event: Event): void {
       <AlertDialogFooter>
         <Button
           ref="cancelButton"
+          class="pointer-coarse:h-11"
           :data-action="cancelAction"
           :disabled="busy"
           type="button"
@@ -163,6 +164,7 @@ function onEscape(event: Event): void {
         </Button>
         <Button
           ref="confirmButton"
+          class="pointer-coarse:h-11"
           :data-action="confirmAction"
           :disabled="!canConfirm"
           type="button"

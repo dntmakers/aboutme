@@ -2,16 +2,26 @@ import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime';
 import { flushPromises } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import TrackAddToProjectDialog
+  from '../../app/components/tracks/TrackAddToProjectDialog.vue';
+import TrackList from '../../app/components/tracks/TrackList.vue';
 import TracksPage from '../../app/pages/app/tracks/index.vue';
-import { fakeApi, ok as projectOk } from '../projects/fixtures';
+import {
+  failed as projectFailed,
+  fakeApi,
+  ok as projectOk,
+  project,
+} from '../projects/fixtures';
 import {
   click,
   dialogText,
+  inDocument,
   registerSignedIn,
+  submitDialog,
   typeInto,
 } from '../projects/page-support';
 import { setSiteLocale } from '../support/locale';
-import { entry, failed, fakeTracksApi, page } from './fixtures';
+import { entry, failed, fakeTracksApi, ok, page } from './fixtures';
 
 const fake = vi.hoisted(() => ({
   tracks: null as unknown,
@@ -29,10 +39,13 @@ vi.mock('../../app/composables/projectsApi', async (importOriginal) => ({
 mockNuxtImport('navigateTo', () => vi.fn());
 
 let tracks: ReturnType<typeof fakeTracksApi>;
+let projects: ReturnType<typeof fakeApi>;
 const mounted: { unmount: () => void }[] = [];
 
 async function mountPage(route = '/app/tracks') {
-  const wrapper = await mountSuspended(TracksPage, { route });
+  const wrapper = await mountSuspended(TracksPage, {
+    route, attachTo: document.body,
+  });
   mounted.push(wrapper);
   await flushPromises();
   return wrapper;
@@ -40,7 +53,20 @@ async function mountPage(route = '/app/tracks') {
 
 afterEach(() => {
   for (const wrapper of mounted.splice(0)) wrapper.unmount();
+  vi.useRealTimers();
 });
+
+async function blur(selector: string): Promise<void> {
+  inDocument(selector).dispatchEvent(new FocusEvent('blur'));
+  inDocument(selector)
+    .dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+  await flushPromises();
+}
+
+function shownErrors(): string[] {
+  return [...document.body.querySelectorAll('[role="dialog"] p[role="alert"]')]
+    .map((item) => item.textContent?.trim() ?? '');
+}
 
 describe('tracks page', () => {
   beforeEach(() => {
@@ -48,7 +74,7 @@ describe('tracks page', () => {
     clearNuxtData();
     registerSignedIn();
     tracks = fakeTracksApi();
-    const projects = fakeApi();
+    projects = fakeApi();
     projects.list.mockResolvedValue(projectOk([]));
     fake.tracks = tracks;
     fake.projects = projects;
@@ -95,6 +121,7 @@ describe('tracks page', () => {
   });
 
   it('offers to clear filters that match nothing', async () => {
+    tracks.list.mockResolvedValue(page([], { total: 3 }));
     const wrapper = await mountPage('/app/tracks?kind=work');
 
     expect(wrapper.get('[data-testid="tracks-no-match"]').text())
@@ -128,5 +155,332 @@ describe('tracks page', () => {
 
     expect(wrapper.get('h1').text()).toBe('Nhật ký');
     expect(wrapper.text()).toContain('Chưa có mục nào.');
+  });
+
+  it('offers filters only once there is something to filter', async () => {
+    const filters = '[data-testid="tracks-filters"]';
+    const empty = await mountPage('/app/tracks?kind=work');
+    expect(empty.find(filters).exists()).toBe(false);
+    expect(empty.find('[data-testid="tracks-empty"]').exists()).toBe(true);
+
+    tracks.list.mockResolvedValueOnce(failed('unavailable') as never);
+    const broken = await mountPage();
+    expect(broken.find(filters).exists()).toBe(false);
+
+    tracks.list.mockResolvedValue(page([entry()]));
+    const filled = await mountPage();
+    expect(filled.find(filters).exists()).toBe(true);
+  });
+
+  it('reads the whole date of a row aloud once', async () => {
+    tracks.list.mockResolvedValue(page([entry({ date: '2026-12-26' })]));
+    const wrapper = await mountPage();
+
+    const date = wrapper.get('[data-track-date]').element.cloneNode(true) as
+      HTMLElement;
+    for (const hidden of date.querySelectorAll('[aria-hidden="true"]')) {
+      hidden.remove();
+    }
+    expect(date.textContent?.trim()).toBe('Saturday, Dec 26, 2026');
+  });
+
+  it('shows a long title in full', async () => {
+    tracks.list.mockResolvedValue(page([entry({ title: 'word '.repeat(20) })]));
+    const wrapper = await mountPage();
+
+    const title = wrapper.get('[data-track-title]');
+    expect(title.classes()).toContain('break-words');
+    expect(title.classes().join(' ')).not.toMatch(/truncate|line-clamp/u);
+  });
+
+  it('keeps focus on Show more while it loads and when it fails', async () => {
+    tracks.list.mockResolvedValue(page([entry()], { nextCursor: 'next' }));
+    const wrapper = await mountPage();
+    let finish = (_: ReturnType<typeof page>): void => {};
+    tracks.list.mockReturnValueOnce(new Promise((resolve) => {
+      finish = resolve;
+    }));
+    const more = wrapper.get('[data-action="tracks-more"]');
+    (more.element as HTMLElement).focus();
+
+    await more.trigger('click');
+    expect(more.attributes('disabled')).toBeUndefined();
+    expect(more.attributes('aria-disabled')).toBe('true');
+    finish(failed('unavailable') as never);
+    await flushPromises();
+
+    expect(document.activeElement).toBe(more.element);
+    expect(more.attributes('aria-disabled')).toBeUndefined();
+  });
+
+  it('says a saved entry is outside the filters and keeps it', async () => {
+    tracks.list.mockResolvedValue(
+      page([entry({ kind: 'work' })], { total: 1 }));
+    const wrapper = await mountPage('/app/tracks?kind=work');
+    await wrapper.get('[data-track-title]').trigger('click');
+    await flushPromises();
+    tracks.replace.mockResolvedValue(ok(entry({ kind: 'note' })));
+    await typeInto('#track-title', 'Renamed');
+    await submitDialog();
+
+    expect(wrapper.get('[data-testid="track-status"]').text())
+      .toBe('Entry saved. It does not match the filters you chose.');
+    expect(wrapper.find('[data-track-title]').exists()).toBe(true);
+  });
+});
+
+describe('entry dialog', () => {
+  beforeEach(async () => {
+    setSiteLocale('en');
+    clearNuxtData();
+    registerSignedIn();
+    tracks = fakeTracksApi();
+    projects = fakeApi();
+    projects.list.mockResolvedValue(projectOk([]));
+    fake.tracks = tracks;
+    fake.projects = projects;
+  });
+
+  async function openNew() {
+    const wrapper = await mountPage();
+    await wrapper.get('[data-testid="new-entry"]').trigger('click');
+    await flushPromises();
+    return wrapper;
+  }
+
+  it('names a bad link after blur, never while it is typed', async () => {
+    await openNew();
+    await click('[data-action="track-link-add"]');
+
+    await typeInto('#track-link-url-0', 'h');
+    expect(shownErrors()).toEqual([]);
+    await blur('#track-link-url-0');
+    expect(shownErrors()).toEqual(['A link must start with https://']);
+
+    await typeInto('#track-link-url-0', 'https://example.invalid');
+    expect(shownErrors()).toEqual([]);
+    await typeInto('#track-link-url-0', 'https://example.invalid/a b');
+    expect(shownErrors()).toEqual([]);
+    await blur('#track-link-url-0');
+    expect(shownErrors()).toEqual(['This address is not complete or has a '
+      + 'space or an unusual character.']);
+  });
+
+  it('puts a long label under the label, not the address', async () => {
+    await openNew();
+    await click('[data-action="track-link-add"]');
+    await typeInto('#track-link-url-0', 'https://example.invalid');
+    await typeInto('#track-link-label-0', 'l'.repeat(81));
+    await blur('#track-link-label-0');
+
+    expect(document.querySelector('#track-link-url-0-error')).toBeNull();
+    expect(inDocument('#track-link-label-0-error').textContent?.trim())
+      .toBe('Use at most 80 characters.');
+  });
+
+  it('keeps an error with its link when an earlier row goes', async () => {
+    await openNew();
+    await click('[data-action="track-link-add"]');
+    await click('[data-action="track-link-add"]');
+    await typeInto('#track-link-url-0', 'https://example.invalid');
+    await typeInto('#track-link-url-1', 'http://example.invalid');
+    await blur('#track-link-url-1');
+
+    await click('button[aria-label="Remove link 1"]');
+
+    expect(inDocument('#track-link-url-0-error').textContent?.trim())
+      .toBe('A link must start with https://');
+  });
+
+  it('explains what stops a save and goes to it', async () => {
+    await openNew();
+    await click('[data-action="track-link-add"]');
+    await typeInto('#track-link-url-0', 'ftp://example.invalid');
+    const save = inDocument<HTMLButtonElement>('[data-action="track-save"]');
+    expect(save.disabled).toBe(false);
+
+    await submitDialog();
+
+    expect(tracks.create).not.toHaveBeenCalled();
+    expect(shownErrors())
+      .toEqual(['Enter a title.', 'A link must start with https://']);
+    expect(document.activeElement).toBe(inDocument('#track-title'));
+  });
+
+  it('counts the title without its padding', async () => {
+    await openNew();
+    await typeInto('#track-title', `${'a'.repeat(120)}  `);
+    expect(inDocument('[data-testid="track-title-counter"]').textContent)
+      .toBe('120 / 120');
+
+    await typeInto('#track-title', 'a'.repeat(121));
+    expect(shownErrors()).toEqual([]);
+    await blur('#track-title');
+    expect(shownErrors()).toEqual(['Use at most 120 characters.']);
+  });
+
+  it('asks before it drops a typed technology and saves it', async () => {
+    tracks.list.mockResolvedValue(page([entry()]));
+    const wrapper = await mountPage();
+    await wrapper.get('[data-track-title]').trigger('click');
+    await flushPromises();
+    const input = '#track-technologies';
+    await typeInto(input, 'PostgreSQL');
+
+    await click('[data-action="track-cancel"]');
+    expect(document.body.textContent).toContain('Discard unsaved changes?');
+    await click('[data-action="track-keep-editing"]');
+
+    tracks.replace.mockResolvedValue(ok(entry()));
+    await submitDialog();
+    expect(tracks.replace.mock.calls[0]?.[2].technologies)
+      .toEqual(['Go', 'PostgreSQL']);
+  });
+
+  it('holds the save on a technology that is too long', async () => {
+    await openNew();
+    await typeInto('#track-title', 'Caching');
+    await typeInto('#track-technologies', 'x'.repeat(41));
+
+    await submitDialog();
+
+    expect(tracks.create).not.toHaveBeenCalled();
+    expect(shownErrors())
+      .toEqual(['Each technology is at most 40 characters.']);
+    expect(inDocument<HTMLInputElement>('#track-technologies').value)
+      .toHaveLength(41);
+  });
+
+  it('names the latest date and follows the clock', async () => {
+    vi.useFakeTimers({
+      now: new Date(2026, 11, 25, 23, 50), toFake: ['Date'],
+    });
+    const wrapper = await mountPage();
+    vi.setSystemTime(new Date(2026, 11, 26, 0, 10));
+    await wrapper.get('[data-testid="new-entry"]').trigger('click');
+    await flushPromises();
+
+    const date = inDocument<HTMLInputElement>('#track-date');
+    expect(date.value).toBe('2026-12-26');
+    expect(date.max).toBe('2026-12-27');
+    vi.useRealTimers();
+    await typeInto('#track-date', '2026-12-28');
+    expect(shownErrors()).toEqual([]);
+    await blur('#track-date');
+    expect(shownErrors())
+      .toEqual(['Choose a date from Jan 1, 1970 to Dec 27, 2026.']);
+  });
+
+  it('locks every field while it saves', async () => {
+    await openNew();
+    await typeInto('#track-title', 'Caching');
+    tracks.create.mockReturnValue(new Promise(() => {}));
+
+    await submitDialog();
+
+    const open = [...inDocument('[role="dialog"] form')
+      .querySelectorAll<HTMLInputElement>('input, textarea, select')]
+      .filter((field) => !field.disabled);
+    expect(open).toEqual([]);
+  });
+});
+
+describe('add to a project', () => {
+  const first = project();
+  const second = project({
+    id: 'project-2', text: { en: { name: '' } }, technologies: [],
+  });
+
+  beforeEach(() => {
+    setSiteLocale('en');
+    clearNuxtData();
+    registerSignedIn();
+    tracks = fakeTracksApi();
+    projects = fakeApi();
+    fake.tracks = tracks;
+    fake.projects = projects;
+  });
+
+  async function openAdd(item = entry({ body: 'Text' })) {
+    tracks.list.mockResolvedValue(page([item]));
+    const wrapper = await mountPage();
+    wrapper.getComponent(TrackList).vm.$emit('add', item);
+    await flushPromises();
+    return wrapper;
+  }
+
+  const select = () =>
+    inDocument<HTMLSelectElement>('#track-add-project');
+  const submit = () =>
+    inDocument<HTMLButtonElement>('[data-action="track-add-submit"]');
+
+  async function choose(id: string) {
+    select().value = id;
+    select().dispatchEvent(new Event('change', { bubbles: true }));
+    await flushPromises();
+  }
+
+  it('asks for a project before it offers additions', async () => {
+    projects.list.mockResolvedValue(projectOk([first, second]));
+    await openAdd();
+
+    expect([...select().options].map((option) => option.textContent?.trim()))
+      .toEqual(['Choose a project', 'Shop site', 'Untitled project']);
+    expect(submit().disabled).toBe(true);
+    expect(document.querySelector('#track-add-text')).toBeNull();
+
+    await choose('project-2');
+    expect(document.querySelector('#track-add-text')).not.toBeNull();
+    expect(submit().disabled).toBe(false);
+  });
+
+  it('chooses the only project there is', async () => {
+    projects.list.mockResolvedValue(projectOk([first]));
+    await openAdd();
+
+    expect(select().value).toBe(first.id);
+    expect(submit().disabled).toBe(false);
+  });
+
+  it('sends nothing for a link that already exists', async () => {
+    projects.list.mockResolvedValue(projectOk([first, second]));
+    await openAdd(entry({ body: 'Text', projectId: first.id }));
+
+    expect(submit().disabled).toBe(true);
+    expect(dialogText())
+      .toContain('This entry is already linked to this project.');
+
+    await click('#track-add-text');
+    expect(submit().disabled).toBe(false);
+  });
+
+  it('says when the projects did not load and tries again', async () => {
+    projects.list.mockResolvedValue(projectFailed('unavailable'));
+    await openAdd();
+
+    expect(inDocument('[data-testid="track-add-projects-failed"]').textContent)
+      .toContain('Could not load your projects.');
+    expect(submit().disabled).toBe(true);
+
+    projects.list.mockResolvedValue(projectOk([first]));
+    await click('[data-action="track-add-retry"]');
+    expect(select().value).toBe(first.id);
+  });
+
+  it('starts a project with the technology still in the field', async () => {
+    projects.list.mockResolvedValue(projectOk([]));
+    const wrapper = await openAdd();
+    wrapper.getComponent(TrackAddToProjectDialog).vm.$emit('close');
+    wrapper.getComponent(TrackList).vm
+      .$emit('start', entry({ body: 'Text' }));
+    await flushPromises();
+    await typeInto('#track-project-technologies', 'x'.repeat(41));
+    await submitDialog();
+    expect(projects.create).not.toHaveBeenCalled();
+
+    await typeInto('#track-project-technologies', 'Redis');
+    await submitDialog();
+    expect(projects.create.mock.calls[0]?.[0].technologies)
+      .toEqual(['Go', 'Redis']);
   });
 });

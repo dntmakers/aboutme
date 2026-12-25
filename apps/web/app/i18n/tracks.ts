@@ -37,15 +37,19 @@ export interface TracksCopy {
   readonly loadFailed: string;
   readonly retry: string;
   readonly saved: string;
+  readonly savedOutside: string;
   readonly deleted: string;
   readonly newTitle: string;
   readonly editTitle: string;
   readonly close: string;
   readonly date: string;
-  readonly dateInvalid: string;
+  readonly dateInvalid: (latest: string) => string;
   readonly kind: string;
   readonly entryTitle: string;
   readonly titleHint: string;
+  readonly titleRequired: string;
+  readonly tooLong: (limit: number) => string;
+  readonly hiddenCharacters: string;
   readonly counter: (count: number, limit: number) => string;
   readonly body: string;
   readonly bodyHint: string;
@@ -57,6 +61,9 @@ export interface TracksCopy {
   readonly removeLink: (row: number) => string;
   readonly addLink: string;
   readonly linkInvalid: string;
+  readonly linkRequired: string;
+  readonly linkIncomplete: string;
+  readonly linkTooLong: (limit: number) => string;
   readonly project: string;
   readonly noProject: string;
   readonly save: string;
@@ -74,6 +81,7 @@ export interface TracksCopy {
   readonly full: string;
   readonly tryAgain: string;
   readonly sessionLost: string;
+  readonly otherAccount: string;
   readonly deleteTitle: string;
   readonly deleteBody: (title: string) => string;
   readonly startTitle: string;
@@ -89,6 +97,9 @@ export interface TracksCopy {
   readonly startInvalid: string;
   readonly linkAgain: string;
   readonly addTitle: string;
+  readonly chooseProject: string;
+  readonly alreadyLinked: string;
+  readonly projectsFailed: string;
   readonly addMissing: (list: string) => string;
   readonly appendText: string;
   readonly descriptionLanguage: string;
@@ -101,6 +112,7 @@ export interface TracksCopy {
   readonly relatedTitle: string;
   readonly seeAll: string;
   readonly noRelated: string;
+  readonly relatedFailed: string;
 }
 
 const viNumber = new Intl.NumberFormat('vi-VN');
@@ -153,15 +165,21 @@ export const tracksCopy: Readonly<Record<Locale, TracksCopy>> = {
     loadFailed: 'Không tải được nhật ký.',
     retry: 'Thử lại',
     saved: 'Đã lưu mục.',
+    savedOutside: 'Đã lưu mục. Mục này không khớp bộ lọc bạn đang chọn.',
     deleted: 'Đã xóa mục.',
     newTitle: 'Thêm mục',
     editTitle: 'Sửa mục',
     close: 'Đóng',
     date: 'Ngày',
-    dateInvalid: 'Chọn ngày từ 01/01/1970 đến ngày mai.',
+    dateInvalid: (latest) => `Chọn ngày từ 01/01/1970 đến ${latest}.`,
     kind: 'Loại',
     entryTitle: 'Tiêu đề',
     titleHint: 'Ví dụ: Học xong phần index trong PostgreSQL',
+    titleRequired: 'Hãy nhập tiêu đề.',
+    tooLong: (limit) => `Tối đa ${limit} ký tự.`,
+    hiddenCharacters:
+      'Có ký tự ẩn không dùng được, thường do dán từ nơi khác. '
+      + 'Hãy xóa rồi gõ lại.',
     counter: (count, limit) => `${count} / ${limit}`,
     body: 'Nội dung',
     bodyHint: 'Văn bản thuần. Xuống dòng được giữ nguyên.',
@@ -173,6 +191,11 @@ export const tracksCopy: Readonly<Record<Locale, TracksCopy>> = {
     removeLink: (row) => `Xóa liên kết ${row}`,
     addLink: 'Thêm liên kết',
     linkInvalid: 'Liên kết phải bắt đầu bằng https://',
+    linkRequired: 'Hãy nhập địa chỉ cho liên kết này.',
+    linkIncomplete:
+      'Địa chỉ này chưa đủ, hoặc có dấu cách hay ký tự lạ.',
+    linkTooLong: (limit) =>
+      `Địa chỉ dài quá ${viNumber.format(limit)} byte.`,
     project: 'Dự án',
     noProject: 'Không gắn dự án',
     save: 'Lưu',
@@ -191,6 +214,8 @@ export const tracksCopy: Readonly<Record<Locale, TracksCopy>> = {
     full: 'Nhật ký đã đầy. Xóa hoặc rút gọn mục cũ để thêm mục mới.',
     tryAgain: 'Chưa lưu được. Thử lại sau ít phút.',
     sessionLost: 'Phiên đăng nhập đã kết thúc. Hãy đăng nhập lại.',
+    otherAccount:
+      'Không lưu được vì trình duyệt này đã đăng nhập tài khoản khác.',
     deleteTitle: 'Xóa mục này?',
     deleteBody: (title) => `“${title}” sẽ bị xóa ngay và không khôi phục được.`,
     startTitle: 'Tạo dự án từ mục này',
@@ -210,6 +235,9 @@ export const tracksCopy: Readonly<Record<Locale, TracksCopy>> = {
       + 'trường rồi thử lại.',
     linkAgain: 'Gắn lại',
     addTitle: 'Thêm vào dự án',
+    chooseProject: 'Chọn một dự án',
+    alreadyLinked: 'Mục này đã gắn với dự án này.',
+    projectsFailed: 'Không tải được danh sách dự án.',
     addMissing: (list) => `Thêm công nghệ còn thiếu: ${list}`,
     appendText: 'Thêm nội dung mục vào cuối phần mô tả',
     descriptionLanguage: 'Ngôn ngữ mô tả',
@@ -224,6 +252,7 @@ export const tracksCopy: Readonly<Record<Locale, TracksCopy>> = {
     relatedTitle: 'Nhật ký liên quan',
     seeAll: 'Xem tất cả trong Nhật ký',
     noRelated: 'Chưa có mục nhật ký nào gắn với dự án này.',
+    relatedFailed: 'Không tải được nhật ký liên quan.',
   },
   en: {
     title: 'Tracks',
@@ -271,15 +300,21 @@ export const tracksCopy: Readonly<Record<Locale, TracksCopy>> = {
     loadFailed: 'Could not load your tracks.',
     retry: 'Retry',
     saved: 'Entry saved.',
+    savedOutside: 'Entry saved. It does not match the filters you chose.',
     deleted: 'Entry deleted.',
     newTitle: 'New entry',
     editTitle: 'Edit entry',
     close: 'Close',
     date: 'Date',
-    dateInvalid: 'Choose a date from January 1, 1970 to tomorrow.',
+    dateInvalid: (latest) => `Choose a date from Jan 1, 1970 to ${latest}.`,
     kind: 'Kind',
     entryTitle: 'Title',
     titleHint: 'Example: Finished the indexing chapter of PostgreSQL',
+    titleRequired: 'Enter a title.',
+    tooLong: (limit) => `Use at most ${limit} characters.`,
+    hiddenCharacters:
+      'There is a hidden character here, often from pasted text. '
+      + 'Delete it and type again.',
     counter: (count, limit) => `${count} / ${limit}`,
     body: 'Details',
     bodyHint: 'Plain text. Line breaks are kept.',
@@ -291,6 +326,11 @@ export const tracksCopy: Readonly<Record<Locale, TracksCopy>> = {
     removeLink: (row) => `Remove link ${row}`,
     addLink: 'Add link',
     linkInvalid: 'A link must start with https://',
+    linkRequired: 'Enter an address for this link.',
+    linkIncomplete:
+      'This address is not complete or has a space or an unusual character.',
+    linkTooLong: (limit) =>
+      `The address is longer than ${enNumber.format(limit)} bytes.`,
     project: 'Project',
     noProject: 'No project',
     save: 'Save',
@@ -315,6 +355,9 @@ export const tracksCopy: Readonly<Record<Locale, TracksCopy>> = {
       + 'entries to add new ones.',
     tryAgain: 'Could not save. Try again in a moment.',
     sessionLost: 'Your session ended. Sign in again.',
+    otherAccount:
+      'You cannot save here because this browser signed in to another '
+      + 'account.',
     deleteTitle: 'Delete this entry?',
     deleteBody: (title) =>
       `“${title}” will be deleted at once and cannot be restored.`,
@@ -335,6 +378,9 @@ export const tracksCopy: Readonly<Record<Locale, TracksCopy>> = {
       'This project could not be created. Check the fields and try again.',
     linkAgain: 'Link again',
     addTitle: 'Add to a project',
+    chooseProject: 'Choose a project',
+    alreadyLinked: 'This entry is already linked to this project.',
+    projectsFailed: 'Could not load your projects.',
     addMissing: (list) => `Add missing technologies: ${list}`,
     appendText: 'Append the entry text to the description',
     descriptionLanguage: 'Description language',
@@ -353,5 +399,6 @@ export const tracksCopy: Readonly<Record<Locale, TracksCopy>> = {
     relatedTitle: 'Related tracks',
     seeAll: 'See all in Tracks',
     noRelated: 'No track entries are linked to this project.',
+    relatedFailed: 'Could not load related tracks.',
   },
 };

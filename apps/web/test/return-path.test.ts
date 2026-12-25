@@ -3,10 +3,24 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  isAppRoute,
   requiresSession,
   signedOutRedirect,
   validateReturnPath,
 } from '../app/utils/returnPath';
+
+describe('routes the app opens without a full reload', () => {
+  it.each([
+    '/app/tracks',
+    '/app/tracks?kind=work&q=index',
+    '/app/projects',
+    '/app/projects/0190f0e2-0000-7000-8000-000000000001#project-proposals',
+    '/app/views',
+    '/app/views/0190f0e2-0000-7000-8000-000000000001',
+  ])('includes %s', (path) => {
+    expect(isAppRoute(path)).toBe(true);
+  });
+});
 
 describe('login and registration return path', () => {
   it.each([

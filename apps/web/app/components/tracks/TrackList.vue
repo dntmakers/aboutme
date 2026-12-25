@@ -72,9 +72,9 @@ const months = computed(() => {
     kind="error"
     testid="tracks-unavailable"
   >
-    {{ copy.loadFailed }}
+    <p>{{ copy.loadFailed }}</p>
     <Button
-      class="mt-2"
+      class="mt-2 pointer-coarse:h-11"
       data-action="tracks-retry"
       size="sm"
       type="button"
@@ -94,7 +94,7 @@ const months = computed(() => {
       {{ copy.noMatch }}
     </p>
     <Button
-      class="mt-4"
+      class="mt-4 pointer-coarse:h-11"
       data-action="tracks-clear"
       type="button"
       variant="outline"
@@ -119,7 +119,7 @@ const months = computed(() => {
       {{ copy.emptyLead }}
     </p>
     <Button
-      class="mt-4"
+      class="mt-4 pointer-coarse:h-11"
       data-testid="new-entry-empty"
       type="button"
       @click="emit('create')"
@@ -133,7 +133,8 @@ const months = computed(() => {
     >
       <NuxtLink
         :to="articlePath"
-        class="text-link underline"
+        class="text-link underline pointer-coarse:inline-flex
+          pointer-coarse:min-h-11 pointer-coarse:items-center"
         data-testid="tracks-article"
       >
         {{ copy.readArticle }}
@@ -142,7 +143,7 @@ const months = computed(() => {
   </div>
   <div
     v-else
-    class="grid gap-8"
+    class="grid gap-6 sm:gap-8"
     data-testid="track-list"
   >
     <section
@@ -152,7 +153,7 @@ const months = computed(() => {
     >
       <h2
         :id="`tracks-${month.key}`"
-        class="mb-3 text-xl leading-[1.4] font-bold"
+        class="mb-2 text-xl leading-[1.4] font-bold sm:mb-3"
       >
         {{ monthHeading(month.key, locale) }}
       </h2>
@@ -191,7 +192,8 @@ const months = computed(() => {
       class="-mt-2 flex justify-center"
     >
       <Button
-        :disabled="loadingMore"
+        :aria-disabled="loadingMore || undefined"
+        class="aria-disabled:opacity-50 pointer-coarse:h-11"
         data-action="tracks-more"
         type="button"
         variant="outline"

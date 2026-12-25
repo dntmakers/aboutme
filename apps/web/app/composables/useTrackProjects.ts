@@ -8,6 +8,7 @@ import {
 } from '../components/projects/projectDocument';
 import {
   createProjectLinker,
+  rememberStarted,
   type ProjectLinker,
 } from '../components/projects/projectLinks';
 import {
@@ -63,6 +64,7 @@ const STAYS_OPEN = { kind: 'open' } as const;
 export interface TrackProjectsController {
   readonly library: Ref<readonly Project[]>;
   readonly loaded: Ref<boolean>;
+  readonly loadFailed: Ref<boolean>;
   readonly resumes: Ref<readonly ResumeSummary[] | null>;
   readonly atLimit: ComputedRef<boolean>;
   readonly busy: Ref<boolean>;
@@ -101,6 +103,7 @@ export function useTrackProjects(
   const navigate = deps.navigate ?? ((path: string) => navigateTo(path));
   const library = ref<readonly Project[]>([]);
   const loaded = ref(false);
+  const loadFailed = ref(false);
   const resumes = ref<readonly ResumeSummary[] | null>(null);
   const busy = ref(false);
   const startNotice = ref<StartNotice>(null);
@@ -118,8 +121,13 @@ export function useTrackProjects(
 
   async function load(): Promise<void> {
     if (accountChanged.value) return;
+    loadFailed.value = false;
     const result = await projects.list();
-    if (disposed.value || accountChanged.value || result.kind !== 'ok') return;
+    if (disposed.value || accountChanged.value) return;
+    if (result.kind !== 'ok') {
+      loadFailed.value = true;
+      return;
+    }
     library.value = result.value;
     loaded.value = true;
   }
@@ -195,6 +203,7 @@ export function useTrackProjects(
     busy.value = false;
     if (disposed.value) return true;
     if (linked) {
+      rememberStarted(result.value.id);
       await navigate(`/app/projects/${encodeURIComponent(result.value.id)}`);
     } else {
       unlinked.value = {
@@ -286,6 +295,7 @@ export function useTrackProjects(
   return {
     library,
     loaded,
+    loadFailed,
     resumes,
     atLimit,
     busy,
