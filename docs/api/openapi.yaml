@@ -13808,15 +13808,21 @@ components:
                     - type: "null"
                     - $ref: "#/components/schemas/PublicPhotoCrop"
             - type: object
-              description: The columns and their section order.
+              description: >-
+                The columns and their section order. Null when a stale change can
+                no longer be read.
               required: [kind, current, proposed]
               properties:
                 kind:
                   const: structure
                 current:
-                  $ref: "#/components/schemas/ProposalStructure"
+                  anyOf:
+                    - type: "null"
+                    - $ref: "#/components/schemas/ProposalStructure"
                 proposed:
-                  $ref: "#/components/schemas/ProposalStructure"
+                  anyOf:
+                    - type: "null"
+                    - $ref: "#/components/schemas/ProposalStructure"
             - type: object
               description: The entry order of one section.
               required: [kind, current, proposed]

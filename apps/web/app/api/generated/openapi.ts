@@ -3873,8 +3873,8 @@ export interface components {
         } | {
             /** @constant */
             kind: "structure";
-            current: components["schemas"]["ProposalStructure"];
-            proposed: components["schemas"]["ProposalStructure"];
+            current: null | components["schemas"]["ProposalStructure"];
+            proposed: null | components["schemas"]["ProposalStructure"];
         } | {
             /** @constant */
             kind: "entryOrder";
