@@ -33,10 +33,10 @@ RUN find /ms-playwright/chromium-1248 -type d -exec chmod 0755 {} + \
         esac; \
     done' sh {} +
 
-FROM docker.io/library/ubuntu:noble-20260917@sha256:534baea6a22c03a63003dbc8dbe78fe34bc0d7e595d9a9dc9834884ff530eb55 AS runtime
+FROM docker.io/library/ubuntu:noble-20261214@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09 AS runtime
 
 ARG DEBIAN_FRONTEND=noninteractive
-ARG UBUNTU_SNAPSHOT=20261114T000000Z
+ARG UBUNTU_SNAPSHOT=20261225T000000Z
 # snapshot.ubuntu.com redirects HTTP to HTTPS, and ubuntu:noble has no CA bundle until ca-certificates installs.
 RUN --mount=type=bind,from=chromium,source=/etc/ssl/certs/ca-certificates.crt,target=/run/bootstrap-ca.crt \
     --mount=type=bind,source=deploy/apt-retry.sh,target=/run/apt-retry.sh \

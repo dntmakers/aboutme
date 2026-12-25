@@ -970,7 +970,7 @@ function checkServerDockerfile(text) {
   const chromium = text.slice(text.indexOf(`FROM ${image.chromium} AS chromium`), text.indexOf(`FROM ${image.runtime} AS runtime`));
   assert.equal(chromium.trim(), `FROM ${image.chromium} AS chromium\n\n${chromiumModes}`, "Chromium tree is not writable by group or others");
   const runtime = text.slice(text.indexOf(`FROM ${image.runtime} AS runtime`));
-  assert.deepEqual(runtime.match(/^ARG UBUNTU_SNAPSHOT=.*$/gm), ["ARG UBUNTU_SNAPSHOT=20261114T000000Z"], "one fixed Ubuntu snapshot");
+  assert.deepEqual(runtime.match(/^ARG UBUNTU_SNAPSHOT=.*$/gm), ["ARG UBUNTU_SNAPSHOT=20261225T000000Z"], "one fixed Ubuntu snapshot");
   assert.ok(runtime.includes("'URIs: https://snapshot.ubuntu.com/ubuntu/'\"${UBUNTU_SNAPSHOT}\"/"), "apt reads only the snapshot");
   assert.deepEqual(runtime.match(/from=chromium\S*/g), [
     "from=chromium,source=/etc/ssl/certs/ca-certificates.crt,target=/run/bootstrap-ca.crt",
@@ -999,7 +999,7 @@ test("server runtime is pinned Ubuntu noble with only Playwright's Chromium", ()
     ["whole Playwright tree", (text) => text.replace("--chown=0:0 /ms-playwright/chromium-1248 /ms-playwright/chromium-1248", "--chown=0:0 /ms-playwright /ms-playwright"), /pinned Chromium build/],
     ["extra Playwright copy", (text) => text.replace("\nCOPY --from=build /out/server", "\nCOPY --from=chromium /usr/bin/node /usr/bin/node\nCOPY --from=build /out/server"), /CA bundle and Chromium/],
     ["live archive", (text) => text.replace("https://snapshot.ubuntu.com/ubuntu/'\"${UBUNTU_SNAPSHOT}\"/", "http://archive.ubuntu.com/ubuntu/"), /snapshot/],
-    ["moving snapshot", (text) => text.replace("ARG UBUNTU_SNAPSHOT=20261114T000000Z", "ARG UBUNTU_SNAPSHOT"), /fixed Ubuntu snapshot/],
+    ["moving snapshot", (text) => text.replace("ARG UBUNTU_SNAPSHOT=20261225T000000Z", "ARG UBUNTU_SNAPSHOT"), /fixed Ubuntu snapshot/],
     ["recommends", (text) => text.replace("$apt -y --no-install-recommends install", "$apt -y install"), /apt commands/],
     ["apt lists kept", (text) => text.replace("&& rm -rf /var/lib/apt/lists/* \\\n", "\\\n"), /apt lists/],
     ["extra package", (text) => text.replace("libxrandr2 wget", "libxrandr2 wget nodejs"), /runtime packages|Node\.js/],
