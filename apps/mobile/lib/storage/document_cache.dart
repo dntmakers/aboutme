@@ -17,18 +17,26 @@ class DocumentCache {
   final DateTime Function() _now;
   Future<void> _last = Future.value();
 
-  Future<String?> read(String key) async {
-    final contents = await _files.read(key);
-    if (contents != null) await _touch(key);
-    return contents;
+  Future<String?> read(String accountId, String key) async {
+    final entry = await _files.read(key);
+    if (entry == null) return null;
+    final owner = '$accountId\n';
+    if (!entry.startsWith(owner)) {
+      await remove(key);
+      return null;
+    }
+    await _touch(key);
+    return entry.substring(owner.length);
   }
 
-  Future<void> write(String key, String contents) => _inOrder(() async {
-    if (utf8.encode(contents).length > maxBytes) return _files.remove(key);
-    await _files.write(key, contents);
-    await _touch(key);
-    await _trim();
-  });
+  Future<void> write(String accountId, String key, String contents) =>
+      _inOrder(() async {
+        final entry = '$accountId\n$contents';
+        if (utf8.encode(entry).length > maxBytes) return _files.remove(key);
+        await _files.write(key, entry);
+        await _touch(key);
+        await _trim();
+      });
 
   Future<void> remove(String key) => _inOrder(() => _files.remove(key));
 

@@ -1,3 +1,4 @@
+import base64
 import os
 import shutil
 import subprocess
@@ -7,6 +8,16 @@ from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parent.parent / "check-store-build.sh"
 TAG = "mobile-v0.1.0"
+CONFIG = """    origin: const String.fromEnvironment(
+      'ABOUTME_ORIGIN',
+      defaultValue: '%s',
+    ),
+"""
+
+
+def generated(*defines):
+    values = [base64.b64encode(define.encode()).decode() for define in defines]
+    return "FLUTTER_TARGET=lib/main.dart\nDART_DEFINES=" + ",".join(values) + "\n"
 
 
 class CheckStoreBuildTest(unittest.TestCase):
@@ -24,6 +35,8 @@ class CheckStoreBuildTest(unittest.TestCase):
             "ios/Runner.xcodeproj/project.pbxproj",
             "PRODUCT_BUNDLE_IDENTIFIER = vn.aboutme.app;\n",
         )
+        self.write("lib/app/config.dart", CONFIG % "https://aboutme.vn")
+        self.write(".gitignore", "ios/Flutter/Generated.xcconfig\n")
         self.git("init", "--quiet")
         self.commit()
         self.git("tag", TAG)
@@ -57,16 +70,21 @@ class CheckStoreBuildTest(unittest.TestCase):
         self.git("add", "--all")
         self.git("commit", "--quiet", "--message", "change")
 
-    def check(self, tag=TAG):
+    def check(self, tag=TAG, *arguments):
         return subprocess.run(
-            ["bash", str(self.app / "scripts/check-store-build.sh"), tag],
+            [
+                "bash",
+                str(self.app / "scripts/check-store-build.sh"),
+                tag,
+                *arguments,
+            ],
             capture_output=True,
             text=True,
             check=False,
         )
 
-    def assert_refused(self, text, tag=TAG):
-        result = self.check(tag)
+    def assert_refused(self, text, tag=TAG, *arguments):
+        result = self.check(tag, *arguments)
         self.assertEqual(result.returncode, 1)
         self.assertIn(text, result.stderr)
 
@@ -101,6 +119,41 @@ class CheckStoreBuildTest(unittest.TestCase):
         self.write("android/upload.jks", "key")
         self.commit()
         self.assert_refused("key files are tracked")
+
+    def test_accepts_build_arguments_that_keep_the_origin(self):
+        self.write("ios/Flutter/Generated.xcconfig", generated("FLAG=1"))
+        for arguments in [
+            ["--obfuscate"],
+            ["--dart-define=ABOUTME_ORIGIN=https://aboutme.vn"],
+            ["--dart-define", "ABOUTME_ORIGIN=https://aboutme.vn"],
+        ]:
+            result = self.check(TAG, *arguments)
+            self.assertEqual((result.returncode, result.stderr), (0, ""))
+
+    def test_refuses_another_default_origin(self):
+        self.write("lib/app/config.dart", CONFIG % "https://staging.example.com")
+        self.assert_refused("sets ABOUTME_ORIGIN to 'https://staging.example.com'")
+
+    def test_refuses_an_origin_that_cannot_be_read(self):
+        self.write("lib/app/config.dart", "")
+        self.assert_refused("sets ABOUTME_ORIGIN to ''")
+
+    def test_refuses_another_origin_in_the_build_arguments(self):
+        for arguments in [
+            ["--dart-define=ABOUTME_ORIGIN=http://127.0.0.1:8080"],
+            ["--dart-define", "ABOUTME_ORIGIN=http://127.0.0.1:8080"],
+        ]:
+            self.assert_refused("a build argument sets", TAG, *arguments)
+
+    def test_refuses_a_file_of_defines(self):
+        self.assert_refused("not a file", TAG, "--dart-define-from-file=a.json")
+
+    def test_refuses_another_origin_left_for_xcode(self):
+        self.write(
+            "ios/Flutter/Generated.xcconfig",
+            generated("FLAG=1", "ABOUTME_ORIGIN=https://staging.example.com"),
+        )
+        self.assert_refused("ios/Flutter/Generated.xcconfig sets")
 
 
 if __name__ == "__main__":

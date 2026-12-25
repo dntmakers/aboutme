@@ -255,7 +255,7 @@ void main() {
       'that the server ends keeps the account for the next sign-in',
       () async {
         server.account.endSession();
-        expect(await statusOfMe(), 401);
+        await expectLater(statusOfMe(), throwsA(isA<NoSessionException>()));
         expect(manager.state, isA<SessionLost>());
         expect(vault.tokens, isNull);
         expect(marker.account, accountId);
@@ -270,9 +270,10 @@ void main() {
         onError: (Object error) => error,
       );
       await Future<void>.delayed(const Duration(milliseconds: 10));
-      await manager.forget();
+      final leaving = manager.forget();
       hold.complete();
       await request;
+      await leaving;
       expect(vault.tokens, isNull);
       expect(manager.state, isA<SignedOut>());
     });

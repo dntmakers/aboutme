@@ -65,7 +65,7 @@ that contract examples and schema fixtures decode and encode to equal JSON.
 
 ## Toolchain
 
-`.tool-versions` gains `flutter 3.50.1`, which carries Dart 3.14.0. The
+`.tool-versions` gains `flutter 3.50.4`, which carries Dart 3.14.4. The
 repository's version check knows the name, and requires the tool only where a
 mobile check runs, so a backend contributor needs no Flutter. A composite action
 `.github/actions/setup-flutter` downloads that version from Google's release

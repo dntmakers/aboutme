@@ -12,19 +12,17 @@ import '../core/logo.dart';
 import '../core/notices.dart';
 import '../core/page.dart';
 import '../core/sheets.dart';
+import '../core/unsent_warnings.dart';
 
 Future<bool> confirmSignOut(BuildContext context) async {
   final messages = Messages.of(context);
   final state = context.read<AppState>();
-  final kept = await state.keptCount();
+  final kept = await state.keptWork();
   if (!context.mounted) return false;
   return showConfirm(
     context,
     title: messages.signOutTitle,
-    paragraphs: [
-      messages.signOutBody,
-      if (kept > 0) messages.signOutUnsent(kept),
-    ],
+    paragraphs: [messages.signOutBody, ...unsentWarnings(messages, kept)],
     action: messages.shellLogout,
     cancel: messages.signOutStay,
     kind: ButtonKind.destructive,
@@ -44,7 +42,7 @@ class SessionCover extends StatefulWidget {
 }
 
 class _SessionCoverState extends State<SessionCover> {
-  int _kept = 0;
+  KeptWork _kept = const KeptWork();
   bool _isWaiting = false;
   String? _error;
 
@@ -55,7 +53,7 @@ class _SessionCoverState extends State<SessionCover> {
   }
 
   Future<void> _count() async {
-    final kept = await context.read<AppState>().keptCount();
+    final kept = await context.read<AppState>().keptWork();
     if (mounted) setState(() => _kept = kept);
   }
 
@@ -83,8 +81,11 @@ class _SessionCoverState extends State<SessionCover> {
   }
 
   Future<void> _choose(AppState state) async {
-    if (_kept == 0) return state.session.acceptOtherAccount();
+    await _count();
+    if (!mounted) return state.session.declineOtherAccount();
+    if (_kept.isEmpty) return state.session.acceptOtherAccount();
     final messages = Messages.of(context);
+    final kept = _kept;
     final goBack = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
@@ -94,7 +95,11 @@ class _SessionCoverState extends State<SessionCover> {
         child: DialogFrame(
           title: messages.sessionOtherTitle,
           children: [
-            Text(messages.sessionOtherBody(_kept)),
+            if (kept.resumes > 0) Text(messages.sessionOtherBody(kept.resumes)),
+            if (kept.resumes > 0 && kept.projects > 0)
+              const SizedBox(height: 12),
+            if (kept.projects > 0)
+              Text(messages.sessionOtherProjects(kept.projects)),
             const SizedBox(height: 16),
             ButtonGroup(
               children: [
@@ -138,7 +143,7 @@ class _SessionCoverState extends State<SessionCover> {
         ),
         const SizedBox(height: 8),
         Text(messages.sessionBody, style: context.text.bodyLarge),
-        if (_kept > 0) ...[
+        if (!_kept.isEmpty) ...[
           const SizedBox(height: 8),
           Text(messages.sessionKept, style: context.text.bodyLarge),
         ],

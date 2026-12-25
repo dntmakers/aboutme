@@ -3,7 +3,9 @@ import 'dart:async';
 import '../api/operation.dart';
 import '../api/request.dart';
 import '../api/transport.dart';
+import '../document/hidden_characters.dart';
 import '../document/json.dart';
+import 'account_lease.dart';
 import 'api_caller.dart';
 import 'observable.dart';
 import 'outcome.dart';
@@ -63,8 +65,11 @@ class ConnectedAgent {
 
   factory ConnectedAgent.fromJson(Json value) => ConnectedAgent(
     id: readString(value, 'id'),
-    name: readString(value, 'clientName'),
-    host: readOptionalString(value, 'clientHost'),
+    name: withoutHiddenCharacters(readString(value, 'clientName')),
+    host: switch (readOptionalString(value, 'clientHost')) {
+      final String host => withoutHiddenCharacters(host),
+      null => null,
+    },
     scopes: readStrings(value, 'scopes'),
     createdAt: readTime(value, 'createdAt'),
     lastUsedAt: readOptionalTime(value, 'lastUsedAt'),
@@ -81,18 +86,21 @@ class ConnectedAgent {
 }
 
 class AccountRepository extends Observable {
-  AccountRepository(ApiTransport transport) : _caller = ApiCaller(transport);
+  AccountRepository(ApiTransport transport, this._scope)
+    : _caller = ApiCaller(transport, _scope);
 
+  final AccountScope _scope;
   final ApiCaller _caller;
   AccountProfile? _profile;
 
   AccountProfile? get profile => _profile;
 
   Future<Outcome<void>> loadProfile() async {
-    final outcome = await _caller.data(
+    final lease = _scope.current;
+    final outcome = (await _caller.data(
       const ApiRequest(ApiOperation.getMe),
       (data) => AccountProfile.fromJson(asJson(data['user'], 'user')),
-    );
+    )).within(lease);
     return outcome.map((profile) {
       _profile = profile;
       notify();

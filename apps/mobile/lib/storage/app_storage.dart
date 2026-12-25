@@ -4,18 +4,24 @@ import 'dart:io';
 import 'atomic_file.dart';
 import 'document_cache.dart';
 import 'keyed_files.dart';
+import 'transient_copies.dart';
 
 class AppStorage {
-  AppStorage({required Directory support, required Directory temporary})
-    : _root = Directory('${support.path}/aboutme'),
-      documents = Directory('${temporary.path}/aboutme'),
-      journals = KeyedFiles(Directory('${support.path}/aboutme/journals')),
-      projectJournals = KeyedFiles(
-        Directory('${support.path}/aboutme/project-journals'),
-      ),
-      cache = DocumentCache(Directory('${support.path}/aboutme/cache'));
+  AppStorage({
+    required Directory support,
+    required Directory temporary,
+    List<Directory> copies = const [],
+  }) : _copies = [temporary, ...copies],
+       _root = Directory('${support.path}/aboutme'),
+       documents = Directory('${temporary.path}/aboutme'),
+       journals = KeyedFiles(Directory('${support.path}/aboutme/journals')),
+       projectJournals = KeyedFiles(
+         Directory('${support.path}/aboutme/project-journals'),
+       ),
+       cache = DocumentCache(Directory('${support.path}/aboutme/cache'));
 
   final Directory _root;
+  final List<Directory> _copies;
   final Directory documents;
   final KeyedFiles journals;
   final KeyedFiles projectJournals;
@@ -24,6 +30,8 @@ class AppStorage {
   File get _installed => File('${_root.path}/installed');
 
   File get _account => File('${_root.path}/account');
+
+  File get _signedOut => File('${_root.path}/signed-out');
 
   File get _settings => File('${_root.path}/settings.json');
 
@@ -46,6 +54,13 @@ class AppStorage {
 
   Future<void> clearAccount() => removeIfPresent(_account);
 
+  Future<bool> isSignedOut() async => _signedOut.existsSync();
+
+  Future<void> markSignedOut() =>
+      writeAtomically(_signedOut, const <int>[0x31]);
+
+  Future<void> clearSignedOut() => removeIfPresent(_signedOut);
+
   Future<Map<String, Object?>> readSettings() async {
     try {
       final value = jsonDecode(await _settings.readAsString());
@@ -58,7 +73,10 @@ class AppStorage {
   Future<void> writeSettings(Map<String, Object?> settings) =>
       writeAtomically(_settings, utf8.encode(jsonEncode(settings)));
 
-  Future<void> clearDocuments() => removeIfPresent(documents);
+  Future<void> clearDocuments() async {
+    await removeIfPresent(documents);
+    await removeTransientCopies(_copies);
+  }
 
   Future<void> removeAccountData() async {
     await journals.clear();

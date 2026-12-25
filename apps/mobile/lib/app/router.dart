@@ -38,6 +38,7 @@ GoRouter appRouter(AppState state, GlobalKey<NavigatorState> rootKey) =>
     GoRouter(
       navigatorKey: rootKey,
       initialLocation: _launch,
+      overridePlatformDefaultLocation: true,
       refreshListenable: state,
       redirect: (context, route) => redirectOf(state, route.uri),
       onException: (context, route, router) => router.go(_home),

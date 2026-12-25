@@ -7,6 +7,7 @@ import '../document/resume.dart';
 import '../document/revision.dart';
 import '../editing/attempt.dart';
 import '../editing/gateway.dart';
+import 'account_lease.dart';
 import 'api_caller.dart';
 
 const String ownerCachePolicy = 'no-store, no-transform';
@@ -20,13 +21,13 @@ AcceptedResume acceptedOf(ApiResponse response) {
 }
 
 class ApiResumeGateway implements ResumeGateway {
-  const ApiResumeGateway(this._transport, this._account);
+  const ApiResumeGateway(this._transport, this._scope);
 
   final ApiTransport _transport;
-  final String? Function() _account;
+  final AccountScope _scope;
 
   @override
-  String? get accountId => _account();
+  String? get accountId => _scope.current?.accountId;
 
   @override
   Future<WriteResult> dispatch(FrozenAttempt attempt) async {
@@ -63,8 +64,11 @@ class ApiResumeGateway implements ResumeGateway {
               : revisionTag(knownRevision),
         ),
       );
-    } on ApiTransportException {
-      return const ReadFailed(transport: true);
+    } on ApiTransportException catch (error) {
+      return ReadFailed(
+        transport: true,
+        retryAfter: error.retryAfter ?? Duration.zero,
+      );
     } on NoSessionException {
       return const ReadSessionLost();
     } on UnwiredOperation {
@@ -87,7 +91,6 @@ class ApiResumeGateway implements ResumeGateway {
       return const ReadUnsupported();
     }
     return switch (failure.status) {
-      401 => const ReadSessionLost(),
       404 => const ReadGone(),
       _ => ReadFailed(retryAfter: failure.retryAfter ?? Duration.zero),
     };
@@ -127,11 +130,12 @@ class ApiResumeGateway implements ResumeGateway {
         revision: parseRevision(failure.details['revision']),
       );
     }
-    if (failure.status == 401) return const WriteSessionLost();
     if (failure.isBusy) {
       return WriteDeferred(failure.retryAfter ?? Duration.zero);
     }
-    if (failure.status >= 500 || failure.code == 'unexpected') {
+    if (failure.status >= 500 ||
+        failure.status == 401 ||
+        failure.code == 'unexpected') {
       return const WriteUnknown(transport: false);
     }
     if (failure.code == 'idempotency_key_reuse') return const WriteKeyReused();

@@ -37,6 +37,14 @@ class ResumesViewModel extends ViewModel {
 
   Failure? get failure => _failure;
 
+  Iterable<String> get unreadable => _resumes.unreadable.ids;
+
+  String? unreadableText(String resumeId) =>
+      _resumes.unreadable.textOf(resumeId);
+
+  Future<void> dismissUnreadable(String resumeId) =>
+      _resumes.dismissUnreadable(resumeId);
+
   bool get isFull => (resumes?.length ?? 0) >= maxResumes;
 
   SaveState? saveStateOf(String resumeId) {

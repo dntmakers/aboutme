@@ -14,6 +14,7 @@ import '../core/formats.dart';
 import '../core/notices.dart';
 import '../core/page.dart';
 import '../core/sheets.dart';
+import '../core/unsent_warnings.dart';
 import '../core/view_model.dart';
 import 'device_name.dart';
 
@@ -85,6 +86,25 @@ class DevicesViewModel extends ViewModel {
   Future<Outcome<void>> endAll() => _accounts.endAllDevices();
 }
 
+Future<void> _confirmLeaving(
+  BuildContext context, {
+  required String title,
+  required String body,
+  required String action,
+  required Future<ActionResult> Function() onConfirm,
+}) async {
+  final kept = await context.read<AppState>().keptWork();
+  if (!context.mounted) return;
+  await showConfirm(
+    context,
+    title: title,
+    paragraphs: [body, ...unsentWarnings(Messages.of(context), kept)],
+    action: action,
+    kind: ButtonKind.destructive,
+    onConfirm: onConfirm,
+  );
+}
+
 class DevicesScreen extends StatelessWidget {
   const DevicesScreen({super.key});
 
@@ -139,12 +159,11 @@ class _Devices extends StatelessWidget {
               needsConnection: true,
               isOffline: isOffline,
               onPressed: () => unawaited(
-                showConfirm(
+                _confirmLeaving(
                   context,
                   title: messages.devicesEndAllTitle,
-                  paragraphs: [messages.devicesEndAllBody],
+                  body: messages.devicesEndAllBody,
                   action: messages.devicesLogOutEverywhere,
-                  kind: ButtonKind.destructive,
                   onConfirm: () => model.endHere(
                     messages,
                     model.endAll,
@@ -211,12 +230,11 @@ class _DeviceRow extends StatelessWidget {
   Future<void> _end(BuildContext context, DevicesViewModel model) async {
     final messages = Messages.of(context);
     if (device.isCurrent) {
-      await showConfirm(
+      await _confirmLeaving(
         context,
         title: messages.devicesEndThisTitle,
-        paragraphs: [messages.signOutBody],
+        body: messages.signOutBody,
         action: messages.devicesLogOut,
-        kind: ButtonKind.destructive,
         onConfirm: () => model.endHere(
           messages,
           () => model.endCurrent(device),

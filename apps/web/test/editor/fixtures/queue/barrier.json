@@ -1,0 +1,18 @@
+{ "start": { "revision": "4", "title": "Resume", "fullName": "An", "headline": "Engineer", "entries": { "entry-1": "Engineer", "entry-2": "Lead" } },
+  "cases": [
+    { "name": "a deletion is read back before the next write", "steps": [
+      { "edit": { "kind": "entryDelete", "sectionKey": "work", "entryId": "entry-1" } },
+      { "edit": { "kind": "personalField", "path": "headline", "value": { "present": true, "value": "Lead" } } },
+      { "pass": 2000 },
+      { "check": { "state": "saved", "log": ["write", "read", "write"], "ifMatch": ["4", "5"], "server": { "headline": "Lead", "entries": { "entry-2": "Lead" }, "revision": "6" } } }
+    ] },
+    { "name": "a failed read holds the next write until a read succeeds", "steps": [
+      { "reads": [{ "kind": "failed" }] },
+      { "edit": { "kind": "entryDelete", "sectionKey": "work", "entryId": "entry-1" } },
+      { "edit": { "kind": "personalField", "path": "headline", "value": { "present": true, "value": "Lead" } } },
+      { "pass": 1500 },
+      { "check": { "state": "unsaved", "queued": 1, "log": ["write", "read"] } },
+      { "pass": 1000 },
+      { "check": { "state": "saved", "log": ["write", "read", "read", "write"], "server": { "headline": "Lead", "revision": "6" } } }
+    ] }
+  ] }

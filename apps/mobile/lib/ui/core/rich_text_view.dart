@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../document/hidden_characters.dart';
 import '../../document/rich_text.dart';
 import 'colors.dart';
 
@@ -115,7 +116,7 @@ class RichBlocksView extends StatelessWidget {
         children: [
           if (showsAddresses && span.marks.link != null)
             TextSpan(
-              text: ' (${span.marks.link})',
+              text: ' (${withoutHiddenCharacters(span.marks.link!)})',
               style: TextStyle(
                 color: context.colors.onSurfaceVariant,
                 decoration: TextDecoration.none,

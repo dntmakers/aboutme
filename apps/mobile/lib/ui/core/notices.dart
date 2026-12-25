@@ -45,6 +45,8 @@ class StatusBanner extends StatelessWidget {
     this.kind = BannerKind.info,
     this.action,
     this.onAction,
+    this.otherAction,
+    this.onOtherAction,
     this.isAssertive = false,
     super.key,
   });
@@ -54,6 +56,8 @@ class StatusBanner extends StatelessWidget {
   final BannerKind kind;
   final String? action;
   final VoidCallback? onAction;
+  final String? otherAction;
+  final VoidCallback? onOtherAction;
   final bool isAssertive;
 
   @override
@@ -101,10 +105,22 @@ class StatusBanner extends StatelessWidget {
               if (action case final String action)
                 Align(
                   alignment: AlignmentDirectional.centerEnd,
-                  child: AppButton(
-                    label: action,
-                    kind: ButtonKind.text,
-                    onPressed: onAction,
+                  child: Wrap(
+                    alignment: WrapAlignment.end,
+                    spacing: 8,
+                    children: [
+                      if (otherAction case final String otherAction)
+                        AppButton(
+                          label: otherAction,
+                          kind: ButtonKind.text,
+                          onPressed: onOtherAction,
+                        ),
+                      AppButton(
+                        label: action,
+                        kind: ButtonKind.text,
+                        onPressed: onAction,
+                      ),
+                    ],
                   ),
                 ),
             ],

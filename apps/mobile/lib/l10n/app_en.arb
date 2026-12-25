@@ -1058,5 +1058,10 @@
   "proposalsSourceOwner": "You said it in the chat",
   "proposalsSourceDocument": "A document you gave, “{note}”",
   "proposalsSourceResume": "Another resume of yours, “{note}”",
-  "proposalsSourceProject": "Library project “{note}”"
+  "proposalsSourceProject": "Library project “{note}”",
+  "signOutUnsentProjects": "{n, plural, =1{1 project has} other{{n} projects have}} unsent changes. If you sign out, they are lost.",
+  "sessionOtherProjects": "This device holds unsent changes from the earlier account in {n, plural, =1{1 project} other{{n} projects}}. If you continue, they are deleted.",
+  "signOutKeptOnDevice": "This device couldn''t delete the stored sign-in. The app won''t use it again and tries to delete it the next time it opens.",
+  "projectJournalUnreadable": "The unsent changes on this device couldn''t be read. The project was loaded again from the server.",
+  "unreadableKept": "You can copy what is left as text. Closing this notice deletes it."
 }

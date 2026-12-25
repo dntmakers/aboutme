@@ -134,6 +134,13 @@ class _StartBody extends StatelessWidget {
                 const SizedBox(height: 12),
                 MutedText(messages.startLead, style: context.text.bodyLarge),
                 const SizedBox(height: 24),
+                if (state.session.keepsTokens) ...[
+                  StatusBanner(
+                    title: messages.signOutKeptOnDevice,
+                    kind: BannerKind.error,
+                  ),
+                  const SizedBox(height: 16),
+                ],
                 if (state.signedOutOffline case final bool wasOffline) ...[
                   StatusBanner(
                     title: messages.signOutBrowserNote,
