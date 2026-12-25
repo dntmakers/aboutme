@@ -191,6 +191,23 @@ async function expectCardFit(page: Page): Promise<void> {
   expect(overflow, 'Proposal card fit.').toBe(0);
 }
 
+async function expectRailFit(page: Page): Promise<void> {
+  const rail = await page.locator('[data-region="app-rail"]')
+    .evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const tools = [...element.querySelectorAll('button')]
+        .map((button) => button.getBoundingClientRect());
+      return {
+        tools: tools.length,
+        inside: tools.every((tool) => tool.width >= 39 && tool.height >= 43
+          && tool.left >= box.left - 1 && tool.right <= box.right + 1),
+        scrolls: element.scrollWidth > element.clientWidth + 1,
+      };
+    });
+  expect(rail, 'Eight rail tools fit.')
+    .toEqual({ tools: 8, inside: true, scrolls: false });
+}
+
 async function expectColumns(page: Page): Promise<void> {
   const layout = await card(page, 'c1').evaluate((element) => {
     const container = element.closest('[class~="@container"]')!;
@@ -224,6 +241,7 @@ for (const locale of ['vi', 'en'] as const) {
       const { writes } = await openPanel(page, locale, width);
       const tool = page.locator('[data-action="open-proposals"]');
       await expect(tool).toHaveAttribute('aria-pressed', 'true');
+      await expectRailFit(page);
       await expect(page.locator('#proposals-title'))
         .toHaveText(COPY[locale].tool);
       await expect(page.locator('[data-proposals-badge]')).toHaveText('2');

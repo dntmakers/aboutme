@@ -21,6 +21,7 @@ import {
   useResumeList,
 } from '../../../composables/useResumeList';
 import { useNow } from '../../../composables/useNow';
+import { useReviewCounts } from '../../../composables/useReviewCounts';
 import { useLeaveGuard } from '../../../composables/useUnsavedNavigationGuard';
 import { workspaceTitles } from '@/i18n/meta';
 import { projectsCopy } from '@/i18n/projects';
@@ -34,6 +35,11 @@ useHead({ title: computed(() => workspaceTitles[locale.value].resumes) });
 
 const auth = useAuth();
 const list = useResumeList();
+const reviewCounts = useReviewCounts();
+const newFeedback = computed(() => Object.fromEntries(
+  Object.values(reviewCounts.state.value.counts)
+    .map((item) => [item.resumeId, item.unseen])));
+onMounted(() => reviewCounts.watchPage());
 const leaveChoice = ref<((leave: boolean) => void) | null>(null);
 
 function confirmLeave(): Promise<boolean> {
@@ -218,6 +224,7 @@ async function remove(id: string, title: string): Promise<void> {
     <EditorListResumeList
       v-else
       :items="list.items.value"
+      :new-feedback="newFeedback"
       :busy-ids="[...busyIds]"
       :save-states="list.saveStates.value"
       :now="now"

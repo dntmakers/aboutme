@@ -1350,7 +1350,7 @@ function checkProofCoverage(ci) {
     "totp:replay-concurrent", "totp:primary", "totp:skew", "totp:locale-attempts",
     "totp:replace-recovery", "totp:epoch-disabled", "passkey:primary-disabled",
     "passkey:recovery-attempts", "public", "auth", "editor", "exports", "entry",
-    "publish", "linkedin-import", "password", "privacy", "transport", "mcp",
+    "publish", "shared-review", "linkedin-import", "password", "privacy", "transport", "mcp",
     "mcp-sdk", "mcp-ts-sdk", "sample-start", "linkedin",
   ].sort(), "complete proof coverage");
   const run = job.steps.find((step) => step.env?.PROOFS);

@@ -141,6 +141,14 @@ See
 See
 [implemented resume data layer](architecture/resume-data.md#implemented-resume-data-layer).
 
+## Implemented shared review web
+
+The web app has the feedback form at `/app/review/{slug}`, the writer's list at
+`/app/reviews`, the owner's Feedback panel in the editor, and the accept
+feedback switch in the publish dialog. Both pages read only in the browser. The
+public page bar links to the form while the resume takes feedback
+([shared review](design/shared-review.md)).
+
 ## Implemented private media boundary
 
 See

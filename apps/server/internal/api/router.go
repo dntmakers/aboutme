@@ -70,6 +70,9 @@ func New(logger *slog.Logger, pinger DBPinger, opts Options, public PublicRoutes
 		RateLimit(RateLimiterConfig{TrustedProxies: opts.TrustedProxies, Clock: opts.Clock})(mux))
 
 	var handler http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if isReviewPath(r.URL.Path) {
+			SetLogRoute(r.Context(), "shared_review")
+		}
 		if isHealthPath(r.URL.EscapedPath()) {
 			healthChain.ServeHTTP(w, r)
 			return
@@ -94,6 +97,11 @@ func New(logger *slog.Logger, pinger DBPinger, opts Options, public PublicRoutes
 // net/http's ServeMux matches the decoded path, so "/%68ealthz" reaches the /healthz handler; compare the escaped path.
 func isHealthPath(escapedPath string) bool {
 	return escapedPath == "/healthz" || escapedPath == "/readyz"
+}
+
+func isReviewPath(path string) bool {
+	return strings.HasPrefix(path, "/api/v1/review") ||
+		strings.HasPrefix(path, "/api/v1/resumes/") && strings.Contains(path, "/reviews")
 }
 
 func isPhotoUploadPath(method, escapedPath string) bool {

@@ -66,6 +66,9 @@ type Querier interface {
 	CountProjectEvidence(ctx context.Context, projectID uuid.UUID) (int32, error)
 	CountProjectsForUser(ctx context.Context, userID uuid.UUID) (int64, error)
 	CountResumesForUser(ctx context.Context, userID uuid.UUID) (int64, error)
+	CountReviewBlocks(ctx context.Context, ownerID uuid.UUID) (int64, error)
+	CountReviewsByWriter(ctx context.Context, arg CountReviewsByWriterParams) (CountReviewsByWriterRow, error)
+	CountReviewsOfResume(ctx context.Context, arg CountReviewsOfResumeParams) (int64, error)
 	CountSecondFactorRecoveryCodes(ctx context.Context, userID uuid.UUID) (int64, error)
 	CountShowcase(ctx context.Context, arg CountShowcaseParams) (int64, error)
 	CountTOTPCredentialsForUser(ctx context.Context, userID uuid.UUID) (int64, error)
@@ -99,6 +102,7 @@ type Querier interface {
 	DecideResumeProposalChanges(ctx context.Context, arg DecideResumeProposalChangesParams) (int64, error)
 	DeleteAccountEvidence(ctx context.Context, arg DeleteAccountEvidenceParams) ([]DeleteAccountEvidenceRow, error)
 	DeleteAccountProjectSlugHolds(ctx context.Context, userID uuid.UUID) (int64, error)
+	DeleteAccountReviewBlock(ctx context.Context, id uuid.UUID) error
 	DeleteAccountUser(ctx context.Context, id uuid.UUID) (int64, error)
 	DeleteAuthenticationSecurityEventsPage(ctx context.Context, arg DeleteAuthenticationSecurityEventsPageParams) (int64, error)
 	DeleteClosedProjectProposalsPage(ctx context.Context, arg DeleteClosedProjectProposalsPageParams) (int64, error)
@@ -150,7 +154,12 @@ type Querier interface {
 	DeleteResumeForUserCAS(ctx context.Context, arg DeleteResumeForUserCASParams) (Resume, error)
 	DeleteResumeProposalChanges(ctx context.Context, arg DeleteResumeProposalChangesParams) (int64, error)
 	DeleteResumePublicCAS(ctx context.Context, arg DeleteResumePublicCASParams) (Resume, error)
+	DeleteResumeReviewsPage(ctx context.Context, arg DeleteResumeReviewsPageParams) (int64, error)
 	DeleteResumeShowcase(ctx context.Context, resumeID uuid.UUID) (int64, error)
+	DeleteReviewBlock(ctx context.Context, arg DeleteReviewBlockParams) (int64, error)
+	DeleteReviewComments(ctx context.Context, reviewID uuid.UUID) error
+	DeleteReviewRemovalsPage(ctx context.Context, arg DeleteReviewRemovalsPageParams) (int64, error)
+	DeleteReviews(ctx context.Context, ids []uuid.UUID) (int64, error)
 	DeleteSecondFactorPolicyForUser(ctx context.Context, userID uuid.UUID) (int64, error)
 	DeleteSecondFactorRecoveryCodesForUser(ctx context.Context, userID uuid.UUID) (int64, error)
 	DeleteTOTPCredentialForUser(ctx context.Context, userID uuid.UUID) (TotpCredential, error)
@@ -223,6 +232,8 @@ type Querier interface {
 	// committing concurrently cannot resurrect a family the revocation just killed.
 	GetOAuthGrantForUpdate(ctx context.Context, id uuid.UUID) (OAuthGrant, error)
 	GetOAuthTokenAuthorityByDigest(ctx context.Context, tokenDigest []byte) (GetOAuthTokenAuthorityByDigestRow, error)
+	GetOperatorReview(ctx context.Context, arg GetOperatorReviewParams) (ResumeReview, error)
+	GetOperatorReviewWriter(ctx context.Context, arg GetOperatorReviewWriterParams) (uuid.UUID, error)
 	// Locks (creating if absent) the caller's usage row inside the current
 	// transaction. The no-op DO UPDATE assignment is what makes the conflict
 	// arm take the row lock and return the existing row; user_id itself never
@@ -257,6 +268,8 @@ type Querier interface {
 	GetPublicResumeProject(ctx context.Context, arg GetPublicResumeProjectParams) (GetPublicResumeProjectRow, error)
 	GetPublicResumeProjectList(ctx context.Context, slug string) (GetPublicResumeProjectListRow, error)
 	GetPublicState(ctx context.Context) (PublicState, error)
+	GetReceivedRemoval(ctx context.Context, arg GetReceivedRemovalParams) (ReviewRemoval, error)
+	GetReceivedReviewWriter(ctx context.Context, arg GetReceivedReviewWriterParams) (uuid.UUID, error)
 	GetResumeByID(ctx context.Context, id uuid.UUID) (Resume, error)
 	GetResumeCheckpoint(ctx context.Context, arg GetResumeCheckpointParams) (ResumeCheckpoint, error)
 	GetResumeCheckpointsBacklog(ctx context.Context, arg GetResumeCheckpointsBacklogParams) (GetResumeCheckpointsBacklogRow, error)
@@ -267,9 +280,12 @@ type Querier interface {
 	GetResumePreviewCard(ctx context.Context, resumeID uuid.UUID) (GetResumePreviewCardRow, error)
 	GetResumeProposalForUpdate(ctx context.Context, arg GetResumeProposalForUpdateParams) (ResumeProposal, error)
 	GetResumeProposalsBacklog(ctx context.Context, arg GetResumeProposalsBacklogParams) (GetResumeProposalsBacklogRow, error)
+	GetResumeReviewsBacklog(ctx context.Context, cutoff time.Time) (GetResumeReviewsBacklogRow, error)
 	GetResumeShowcase(ctx context.Context, resumeID uuid.UUID) (ResumeShowcase, error)
 	GetResumeShowcaseForUpdate(ctx context.Context, resumeID uuid.UUID) (ResumeShowcase, error)
 	GetResumeViewGateState(ctx context.Context, id uuid.UUID) (GetResumeViewGateStateRow, error)
+	GetReviewRemovalsBacklog(ctx context.Context, cutoff time.Time) (GetReviewRemovalsBacklogRow, error)
+	GetReviewTargetResume(ctx context.Context, slug string) (GetReviewTargetResumeRow, error)
 	GetSecondFactorPolicyForUpdate(ctx context.Context, userID uuid.UUID) (SecondFactorPolicy, error)
 	GetSessionByID(ctx context.Context, id uuid.UUID) (Session, error)
 	GetSessionByIDForUpdate(ctx context.Context, id uuid.UUID) (Session, error)
@@ -294,6 +310,8 @@ type Querier interface {
 	GetUserForUpdate(ctx context.Context, id uuid.UUID) (User, error)
 	GetWebAuthnCeremonyByTokenDigestForUpdate(ctx context.Context, tokenDigest []byte) (WebauthnCeremony, error)
 	GetWebAuthnCredentialForUpdate(ctx context.Context, arg GetWebAuthnCredentialForUpdateParams) (WebauthnCredential, error)
+	GetWrittenReviewResume(ctx context.Context, arg GetWrittenReviewResumeParams) (uuid.UUID, error)
+	HasReviewBlock(ctx context.Context, arg HasReviewBlockParams) (bool, error)
 	HoldProjectSlug(ctx context.Context, arg HoldProjectSlugParams) error
 	InsertAccountDeletedAuditEvent(ctx context.Context, arg InsertAccountDeletedAuditEventParams) (LifecycleAuditEvent, error)
 	InsertIdentityUnlinkedAuditEvent(ctx context.Context, occurredAt time.Time) error
@@ -305,12 +323,16 @@ type Querier interface {
 	InsertResumeProposal(ctx context.Context, arg InsertResumeProposalParams) (ResumeProposal, error)
 	InsertResumeProposalChange(ctx context.Context, arg InsertResumeProposalChangeParams) (uuid.UUID, error)
 	InsertResumeShowcase(ctx context.Context, arg InsertResumeShowcaseParams) error
+	InsertReview(ctx context.Context, arg InsertReviewParams) (ResumeReview, error)
+	InsertReviewBlock(ctx context.Context, arg InsertReviewBlockParams) error
+	InsertReviewComment(ctx context.Context, arg InsertReviewCommentParams) (ResumeReviewComment, error)
 	InsertRotatedOAuthToken(ctx context.Context, arg InsertRotatedOAuthTokenParams) (OAuthToken, error)
 	InsertSlugTombstone(ctx context.Context, arg InsertSlugTombstoneParams) (SlugTombstone, error)
 	InstallGitHubConnection(ctx context.Context, arg InstallGitHubConnectionParams) (GithubConnection, error)
 	InstallTOTPCredential(ctx context.Context, arg InstallTOTPCredentialParams) (TotpCredential, error)
 	LatchPrivacyNoticeAbort(ctx context.Context, contentSha256 []byte) (int64, error)
 	ListAccountDeletionResumeSetForUpdate(ctx context.Context, userID uuid.UUID) ([]ListAccountDeletionResumeSetForUpdateRow, error)
+	ListAccountDeletionReviewBlocks(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error)
 	ListAccountExportProjects(ctx context.Context, userID uuid.UUID) ([]Project, error)
 	ListAccountExportProviders(ctx context.Context, userID uuid.UUID) ([]string, error)
 	ListAccountExportResumes(ctx context.Context, userID uuid.UUID) ([]ListAccountExportResumesRow, error)
@@ -367,6 +389,8 @@ type Querier interface {
 	// Callers hold LockUserForResumeWrite throughout mutations and replay storage.
 	ListProjectsForUser(ctx context.Context, userID uuid.UUID) ([]Project, error)
 	ListProjectsWithEvidence(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error)
+	ListReceivedRemovals(ctx context.Context, arg ListReceivedRemovalsParams) ([]ReviewRemoval, error)
+	ListReceivedReviews(ctx context.Context, arg ListReceivedReviewsParams) ([]ResumeReview, error)
 	ListResumeCheckpoints(ctx context.Context, arg ListResumeCheckpointsParams) ([]ListResumeCheckpointsRow, error)
 	ListResumeIDsBelowSchemaVersion(ctx context.Context, arg ListResumeIDsBelowSchemaVersionParams) ([]uuid.UUID, error)
 	ListResumeProposalChanges(ctx context.Context, arg ListResumeProposalChangesParams) ([]ResumeProposalChange, error)
@@ -375,6 +399,9 @@ type Querier interface {
 	ListResumeShowcasesForUser(ctx context.Context, userID uuid.UUID) ([]ResumeShowcase, error)
 	ListResumeViewDays(ctx context.Context, arg ListResumeViewDaysParams) ([]ListResumeViewDaysRow, error)
 	ListResumesForUser(ctx context.Context, userID uuid.UUID) ([]Resume, error)
+	ListReviewBlocks(ctx context.Context, ownerID uuid.UUID) ([]ListReviewBlocksRow, error)
+	ListReviewComments(ctx context.Context, reviewIds []uuid.UUID) ([]ResumeReviewComment, error)
+	ListReviewCounts(ctx context.Context, arg ListReviewCountsParams) ([]ListReviewCountsRow, error)
 	// sqlc types an aggregate such as max() as interface{}, so ORDER BY ... LIMIT 1 keeps *time.Time (sqlc type inference).
 	ListRevocableOAuthGrantsForUser(ctx context.Context, arg ListRevocableOAuthGrantsForUserParams) ([]ListRevocableOAuthGrantsForUserRow, error)
 	ListShowcase(ctx context.Context, arg ListShowcaseParams) ([]ListShowcaseRow, error)
@@ -387,11 +414,25 @@ type Querier interface {
 	ListUserPrivacyNoticeRecipientsForUpdate(ctx context.Context, userID *uuid.UUID) ([]PrivacyNoticeRecipient, error)
 	ListViewSummaries(ctx context.Context, arg ListViewSummariesParams) ([]ListViewSummariesRow, error)
 	ListWebAuthnCredentialsForUser(ctx context.Context, userID uuid.UUID) ([]WebauthnCredential, error)
+	ListWrittenRemovals(ctx context.Context, arg ListWrittenRemovalsParams) ([]ReviewRemoval, error)
+	ListWrittenReviews(ctx context.Context, arg ListWrittenReviewsParams) ([]ListWrittenReviewsRow, error)
+	LockAccountDeletionReviewRemovals(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error)
+	LockAccountDeletionReviews(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error)
 	LockCanonicalAccountEmail(ctx context.Context, email string) error
 	LockPrivacyNoticeCommand(ctx context.Context) error
 	LockPrivacyNoticeJob(ctx context.Context, id uuid.UUID) error
 	LockPublicState(ctx context.Context) (PublicState, error)
+	LockReceivedReviews(ctx context.Context, arg LockReceivedReviewsParams) ([]ResumeReview, error)
 	LockResumeForPreviewCard(ctx context.Context, id uuid.UUID) (Resume, error)
+	LockResumeWithReviews(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
+	LockReviewByWriter(ctx context.Context, arg LockReviewByWriterParams) (ResumeReview, error)
+	LockReviewRemovalsOfResume(ctx context.Context, resumeID uuid.UUID) ([]uuid.UUID, error)
+	LockReviewResume(ctx context.Context, id uuid.UUID) ([]uuid.UUID, error)
+	LockReviewResumeBySlug(ctx context.Context, slug string) (Resume, error)
+	LockReviewResumesOfOwner(ctx context.Context, ownerID uuid.UUID) ([]uuid.UUID, error)
+	LockReviewUsers(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error)
+	LockReviewsByWriterForOwner(ctx context.Context, arg LockReviewsByWriterForOwnerParams) ([]ResumeReview, error)
+	LockReviewsOfResume(ctx context.Context, resumeID uuid.UUID) ([]uuid.UUID, error)
 	LockSlugClaim(ctx context.Context, slug string) error
 	LockUserForResumeWrite(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 	MarkAuthEmailJobSent(ctx context.Context, arg MarkAuthEmailJobSentParams) (int64, error)
@@ -399,8 +440,10 @@ type Querier interface {
 	MarkClaimedMediaDeletionOverdue(ctx context.Context, arg MarkClaimedMediaDeletionOverdueParams) (bool, error)
 	MarkMediaDeletionOverduePage(ctx context.Context, arg MarkMediaDeletionOverduePageParams) (int64, error)
 	MarkNativeSessionTokensUsed(ctx context.Context, arg MarkNativeSessionTokensUsedParams) (uuid.UUID, error)
+	MarkReviewSeen(ctx context.Context, arg MarkReviewSeenParams) error
 	MediaObjectHasLiveReference(ctx context.Context, objectKey string) (bool, error)
 	NormalizeIdempotencyResponse(ctx context.Context, arg NormalizeIdempotencyResponseParams) (NormalizeIdempotencyResponseRow, error)
+	OwnsReviewedResume(ctx context.Context, arg OwnsReviewedResumeParams) (bool, error)
 	PrivacyNoticeAbortProof(ctx context.Context) (PrivacyNoticeAbortProofRow, error)
 	PrivacyNoticeCaptureProof(ctx context.Context) (PrivacyNoticeCaptureProofRow, error)
 	PrivacyNoticeDatabaseTime(ctx context.Context) (time.Time, error)
@@ -423,6 +466,7 @@ type Querier interface {
 	ReencryptTOTPCredential(ctx context.Context, arg ReencryptTOTPCredentialParams) (int64, error)
 	ReencryptTOTPEnrollment(ctx context.Context, arg ReencryptTOTPEnrollmentParams) (int64, error)
 	ReleaseIdempotencyUsage(ctx context.Context, arg ReleaseIdempotencyUsageParams) (int64, error)
+	RemoveReviews(ctx context.Context, arg RemoveReviewsParams) (int64, error)
 	ReopenPrivacyNoticeCampaign(ctx context.Context, contentSha256 []byte) (int64, error)
 	ReorderProjectEvidence(ctx context.Context, arg ReorderProjectEvidenceParams) (int64, error)
 	ReplaceProjectCAS(ctx context.Context, arg ReplaceProjectCASParams) (Project, error)
@@ -455,6 +499,8 @@ type Querier interface {
 	SealPrivacyNoticeCampaign(ctx context.Context, contentSha256 []byte) (int64, error)
 	SetNativeAuthorizationCodeSession(ctx context.Context, arg SetNativeAuthorizationCodeSessionParams) error
 	SetNativeSessionProofs(ctx context.Context, arg SetNativeSessionProofsParams) (Session, error)
+	SetReviewCommentResolved(ctx context.Context, arg SetReviewCommentResolvedParams) (int64, error)
+	SetReviewSlug(ctx context.Context, arg SetReviewSlugParams) error
 	StartSessionRotationGrace(ctx context.Context, arg StartSessionRotationGraceParams) error
 	SumPendingProposalBytes(ctx context.Context, arg SumPendingProposalBytesParams) (int64, error)
 	SupersedeNativeSessionTokens(ctx context.Context, arg SupersedeNativeSessionTokensParams) error
@@ -482,6 +528,7 @@ type Querier interface {
 	UpdateResumeProposalChange(ctx context.Context, arg UpdateResumeProposalChangeParams) (int64, error)
 	UpdateResumeShowcaseDerived(ctx context.Context, arg UpdateResumeShowcaseDerivedParams) error
 	UpdateResumeShowcaseRole(ctx context.Context, arg UpdateResumeShowcaseRoleParams) error
+	UpdateReview(ctx context.Context, arg UpdateReviewParams) (ResumeReview, error)
 	UpdateWebAuthnCredentialAfterAssertion(ctx context.Context, arg UpdateWebAuthnCredentialAfterAssertionParams) (WebauthnCredential, error)
 	// Consent approval: records a new grant or refreshes the live one's
 	// scopes. The conflict target names the partial unique index's predicate, so

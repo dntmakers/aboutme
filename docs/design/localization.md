@@ -24,7 +24,8 @@ pages, template gallery, the verify page (`/verify`), the MCP guide
 (`/guide/mcp`), the resume workspace (`/app/resumes`, `/app/new`, and the editor
 below `/app/resumes/`), the Views pages (`/app/views` and `/app/views/{id}`),
 the Projects pages (`/app/projects` and `/app/projects/{id}`), the Tracks page
-(`/app/tracks`), the Skills page (`/app/skills`), `/app/settings/sessions`,
+(`/app/tracks`), the Skills page (`/app/skills`), the feedback pages
+(`/app/review/{slug}` and `/app/reviews`), `/app/settings/sessions`,
 `/authorize`, and the mobile app's approval page (`/authorize/app`). Route
 classification in `useRouteLocale()` names these paths exactly. It excludes
 `/oauth/*`, the MCP endpoint (`/mcp`), API, and public resume routes. A new
@@ -34,10 +35,10 @@ The [Knowledge](knowledge.md#language) pages are content routes: the address,
 not the cookie, sets the language of the page and its chrome.
 
 Public resume chrome follows resume language: `Tải PDF` and
-`Tạo bằng aboutme.vn` for Vietnamese resumes, `Download PDF` and
-`Built with aboutme.vn` otherwise. Authentication and security emails are fixed
-bilingual copy, Vietnamese first. The renderer, public page, print route, and
-PDF content never read the interface language.
+`Tạo bằng aboutme.vn`, and `Góp ý` for Vietnamese resumes; `Download PDF`,
+`Built with aboutme.vn`, and `Feedback` otherwise. Authentication and security
+emails are fixed bilingual copy, Vietnamese first. The renderer, public page,
+print route, and PDF content never read the interface language.
 
 ## Resume language
 

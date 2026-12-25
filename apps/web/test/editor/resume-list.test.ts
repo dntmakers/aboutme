@@ -787,6 +787,28 @@ describe('useResumeList', () => {
     },
   );
 
+  it('shows waiting changes and new feedback on one card', async () => {
+    const wrapper = await mountSuspended(ResumeList, {
+      props: {
+        items: [
+          summary({ id: 'both', pendingChangeCount: 2 }),
+          summary({ id: 'none', pendingChangeCount: 0 }),
+        ],
+        newFeedback: { both: 3 },
+        busyIds: [],
+        removalFocusId: null,
+        removalFocusVersion: 0,
+      },
+    });
+    const both = wrapper.get('[data-testid="resume-row-both"]');
+    expect(both.get('[href="/app/resumes/both?panel=proposals"]').text())
+      .toContain('2');
+    expect(both.get('[href="/app/resumes/both?panel=feedback"]').text())
+      .toContain('3');
+    expect(wrapper.get('[data-testid="resume-row-none"]')
+      .findAll('[href*="panel="]')).toHaveLength(0);
+  });
+
   it(
     'renders three sheets without empty slots and disables Create resume',
     () => {

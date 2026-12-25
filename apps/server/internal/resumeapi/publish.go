@@ -29,6 +29,7 @@ type publishInput struct {
 	FaviconEmoji    optionalText
 	SignInToView    optionalBool
 	ReviewEnabled   optionalBool
+	ReviewsEnabled  optionalBool
 	ShowcaseEnabled optionalBool
 	ShowcaseRole    optionalText
 }
@@ -42,6 +43,7 @@ type currentPublish struct {
 	FaviconEmoji    *string
 	SignInToView    bool
 	ReviewEnabled   bool
+	ReviewsEnabled  *bool
 	ShowcaseEnabled bool
 	ShowcaseRole    *string
 	Revision        int64
@@ -78,7 +80,7 @@ func decodePublish(body io.Reader) (publishInput, error) {
 	}
 	for name := range fields {
 		switch name {
-		case "slug", "live", "downloadEnabled", "seoGeoEnabled", "publicTitle", "faviconEmoji", "signInToView", "reviewEnabled", "showcaseEnabled", "showcaseRole":
+		case "slug", "live", "downloadEnabled", "seoGeoEnabled", "publicTitle", "faviconEmoji", "signInToView", "reviewEnabled", "reviewsEnabled", "showcaseEnabled", "showcaseRole":
 		default:
 			return publishInput{}, &publishShapeError{Field: "body"}
 		}
@@ -124,6 +126,11 @@ func decodePublish(body io.Reader) (publishInput, error) {
 		return publishInput{}, reviewErr
 	}
 	input.ReviewEnabled = reviewEnabled
+	reviewsEnabled, reviewsErr := decodePublishOptionalBool(fields, "reviewsEnabled")
+	if reviewsErr != nil {
+		return publishInput{}, reviewsErr
+	}
+	input.ReviewsEnabled = reviewsEnabled
 	showcaseEnabled, showcaseErr := decodePublishOptionalBool(fields, "showcaseEnabled")
 	if showcaseErr != nil {
 		return publishInput{}, showcaseErr

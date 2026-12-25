@@ -2,7 +2,7 @@ import type { LegalCopy } from './legal';
 
 export const legalVi: LegalCopy = {
   privacyUpdated: 'Cập nhật lần cuối ngày 25/12/2026',
-  termsUpdated: 'Cập nhật lần cuối ngày 21/11/2026',
+  termsUpdated: 'Cập nhật lần cuối ngày 25/12/2026',
   privacyLink: 'Chính sách quyền riêng tư',
   termsLink: 'Điều khoản sử dụng',
   verifyLink: 'Kiểm chứng',
@@ -43,6 +43,13 @@ export const legalVi: LegalCopy = {
           + 'thị khi đường dẫn được chia sẻ.',
           'Trang Cộng đồng: nếu bạn bật tùy chọn này cho một CV, chúng tôi '
           + 'lưu thời điểm bạn bật và vị trí bạn chọn.',
+          'Góp ý cho CV: nếu bạn gửi góp ý cho CV của người khác, chúng tôi '
+          + 'lưu tên bạn nhập, các góp ý, phần CV mà mỗi góp ý nói đến, địa '
+          + 'chỉ CV và thời điểm bạn lưu. Chủ CV thấy tên bạn nhập, các góp ý '
+          + 'và các thời điểm đó. Chúng tôi không cho họ thấy email, tên tài '
+          + 'khoản hay ID tài khoản của bạn. Chỉ bạn và chủ CV đọc được góp ý. '
+          + 'Nếu bạn chặn một người gửi góp ý, chúng tôi lưu lệnh chặn và tên '
+          + 'người đó đã nhập. Việc mở trang góp ý không được ghi lại.',
           'Phiên đăng nhập: thông tin trình duyệt (user-agent) và địa chỉ '
           + 'IP của từng phiên, dùng cho bảo mật. Mục Cài đặt → Thiết bị đã '
           + 'đăng nhập liệt kê các thiết bị đang đăng nhập. Chúng tôi '
@@ -110,7 +117,8 @@ export const legalVi: LegalCopy = {
           + 'thuận giữa bạn và aboutme.vn theo Điều khoản sử dụng: cung cấp '
           + 'tài khoản và các CV bạn tạo, giữ an toàn cho dịch vụ, và gửi '
           + 'email về tài khoản. Các tính năng tùy chọn (xuất bản CV công '
-          + 'khai, cho phép lập chỉ mục, hiện CV trong trang Cộng đồng, kết '
+          + 'khai, cho phép lập chỉ mục, hiện CV trong trang Cộng đồng, gửi '
+          + 'góp ý cho CV của người khác hoặc nhận góp ý cho CV của bạn, kết '
           + 'nối trợ lý AI, đăng nhập bằng Google hoặc LinkedIn) chỉ chạy '
           + 'khi bạn tự bật, và bạn có thể tắt bất cứ lúc nào. Bạn có thể '
           + 'chấm dứt thỏa thuận bằng cách xóa tài khoản.',
@@ -250,11 +258,22 @@ export const legalVi: LegalCopy = {
           + 'xóa khỏi CV vẫn nằm trong các phiên bản đó cho đến khi chúng đủ '
           + '30 ngày hoặc bạn xóa lịch sử của CV trong trình chỉnh sửa. Xóa '
           + 'CV hoặc tài khoản sẽ xóa lịch sử của CV. Bản xuất gồm hồ sơ, '
-          + 'các CV cùng lịch sử của chúng, và ảnh trong CV của bạn. Để lấy '
+          + 'các CV kèm lịch sử, ảnh trong CV, và các góp ý bạn đã gửi và đã '
+          + 'nhận. Để lấy '
           + 'lịch sử phiên đăng nhập, '
           + 'hãy liên hệ qua email. Bạn có thể ngắt kết nối GitHub trong Cài '
           + 'đặt và chọn giữ hay xóa các mục đã gắn. Kết nối và các mục này '
           + 'có trong bản xuất dữ liệu của bạn và bị xóa cùng tài khoản.',
+          'Bạn có thể sửa hoặc xóa góp ý đã gửi, và xóa góp ý đã nhận, bất '
+          + 'cứ lúc nào. Chúng tôi giữ góp ý tối đa 180 ngày kể từ lần lưu '
+          + 'cuối, và xóa sớm hơn khi CV hoặc tài khoản của một trong hai '
+          + 'người bị xóa. Khi một trong hai người xóa góp ý, nội dung bị xóa '
+          + 'ngay. Trong 7 ngày, chúng tôi giữ lại thông tin là góp ý đó từng '
+          + 'tồn tại: tên đã nhập, các thời điểm và ai đã xóa. Chủ CV có thể '
+          + 'dùng thông tin này để chặn người gửi, và góp ý đó vẫn tính vào '
+          + 'giới hạn của người gửi. Bạn có thể tắt góp ý cho từng CV trong '
+          + 'phần xuất bản. Nếu chủ CV báo cáo một góp ý vi phạm nghiêm trọng '
+          + 'Điều khoản, chúng tôi đọc góp ý đó để kiểm tra báo cáo.',
           'Khi bạn xóa tài khoản:',
         ],
         items: [
@@ -348,6 +367,11 @@ export const legalVi: LegalCopy = {
           + 'phép aboutme.vn hiện ảnh xem trước, mẫu, ngôn ngữ và vị trí '
           + 'bạn chọn của CV đó trên trang Cộng đồng, cho đến khi bạn tắt '
           + 'tùy chọn này hoặc hủy xuất bản.',
+          'Khi gửi góp ý cho CV của người khác, bạn cho phép aboutme.vn lưu '
+          + 'góp ý và hiển thị cho chủ CV cùng tên bạn đã nhập, cho đến khi '
+          + 'một trong hai người xóa hoặc góp ý hết hạn. Chủ CV có thể xóa góp '
+          + 'ý hoặc chặn bạn mà không cần nêu lý do. Góp ý là ý kiến của người '
+          + 'viết, không phải của aboutme.vn.',
           'Bạn chịu trách nhiệm về nội dung bạn xuất bản, kể cả tính '
           + 'chính xác và quyền chia sẻ thông tin hoặc hình ảnh của người '
           + 'khác.',
@@ -363,6 +387,7 @@ export const legalVi: LegalCopy = {
           'mạo danh người khác;',
           'đăng dữ liệu cá nhân của người khác khi chưa được họ cho '
           + 'phép;',
+          'đe dọa, quấy rối hoặc xúc phạm người khác khi góp ý cho CV của họ;',
           'gửi thư rác, phát tán phần mềm độc hại, hoặc lạm dụng dịch vụ '
           + 'hay người khác.',
         ],

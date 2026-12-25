@@ -18,6 +18,7 @@ import (
 	"danny.vn/aboutme/apps/server/internal/api"
 	"danny.vn/aboutme/apps/server/internal/auth"
 	"danny.vn/aboutme/apps/server/internal/resume"
+	"danny.vn/aboutme/apps/server/internal/sharedreviewapi"
 	"danny.vn/aboutme/apps/server/internal/store"
 	"danny.vn/aboutme/apps/server/internal/track"
 )
@@ -27,7 +28,8 @@ const (
 	exportCacheControl      = "no-store, no-transform"
 	exportAttachment        = `attachment; filename="aboutme-export.json"`
 	exportSchemaHeader      = "X-Resume-Schema-Version"
-	exportMaxBytes          = 34_603_008
+	exportMaxBytes          = 40_894_464
+	exportVersion           = 7
 	exportTimeout           = 20 * time.Second
 	exportPhotoTimeout      = 5 * time.Second
 	exportJPEGMaxEdge       = 2048
@@ -123,13 +125,16 @@ type exportEnvelope struct {
 }
 
 type exportData struct {
-	ExportVersion    int                     `json:"exportVersion"`
-	ExportedAt       time.Time               `json:"exportedAt"`
-	Account          exportProfile           `json:"account"`
-	Resumes          []exportResume          `json:"resumes"`
-	Projects         []exportProject         `json:"projects"`
-	Tracks           []track.Entry           `json:"tracks"`
-	GitHubConnection *exportGitHubConnection `json:"githubConnection,omitempty"`
+	ExportVersion    int                           `json:"exportVersion"`
+	ExportedAt       time.Time                     `json:"exportedAt"`
+	Account          exportProfile                 `json:"account"`
+	Resumes          []exportResume                `json:"resumes"`
+	Projects         []exportProject               `json:"projects"`
+	Tracks           []track.Entry                 `json:"tracks"`
+	WrittenReviews   []sharedreviewapi.WrittenJSON `json:"writtenReviews"`
+	RemovedReviews   []sharedreviewapi.RemovedJSON `json:"removedReviews"`
+	ReviewBlocks     []sharedreviewapi.BlockJSON   `json:"reviewBlocks"`
+	GitHubConnection *exportGitHubConnection       `json:"githubConnection,omitempty"`
 }
 
 type exportGitHubConnection struct {
@@ -162,26 +167,29 @@ type exportProfile struct {
 }
 
 type exportResume struct {
-	ID              uuid.UUID                 `json:"id"`
-	Title           string                    `json:"title"`
-	Slug            *string                   `json:"slug"`
-	Live            bool                      `json:"live"`
-	DownloadEnabled bool                      `json:"downloadEnabled"`
-	SEOGeoEnabled   bool                      `json:"seoGeoEnabled"`
-	PublicTitle     *string                   `json:"publicTitle"`
-	FaviconEmoji    *string                   `json:"faviconEmoji"`
-	SignInToView    bool                      `json:"signInToView"`
-	ReviewEnabled   bool                      `json:"reviewEnabled"`
-	Showcase        *exportShowcase           `json:"showcase"`
-	Revision        string                    `json:"revision"`
-	SchemaVersion   int32                     `json:"schemaVersion"`
-	Lng             string                    `json:"lng"`
-	CreatedAt       time.Time                 `json:"createdAt"`
-	UpdatedAt       time.Time                 `json:"updatedAt"`
-	Document        json.RawMessage           `json:"document"`
-	Photo           *exportPhoto              `json:"photo"`
-	Checkpoints     []resume.CheckpointDetail `json:"checkpoints"`
-	Proposals       []exportProposal          `json:"proposals"`
+	ID              uuid.UUID                      `json:"id"`
+	Title           string                         `json:"title"`
+	Slug            *string                        `json:"slug"`
+	Live            bool                           `json:"live"`
+	DownloadEnabled bool                           `json:"downloadEnabled"`
+	SEOGeoEnabled   bool                           `json:"seoGeoEnabled"`
+	PublicTitle     *string                        `json:"publicTitle"`
+	FaviconEmoji    *string                        `json:"faviconEmoji"`
+	SignInToView    bool                           `json:"signInToView"`
+	ReviewEnabled   bool                           `json:"reviewEnabled"`
+	ReviewsEnabled  *bool                          `json:"reviewsEnabled"`
+	Showcase        *exportShowcase                `json:"showcase"`
+	Revision        string                         `json:"revision"`
+	SchemaVersion   int32                          `json:"schemaVersion"`
+	Lng             string                         `json:"lng"`
+	CreatedAt       time.Time                      `json:"createdAt"`
+	UpdatedAt       time.Time                      `json:"updatedAt"`
+	Document        json.RawMessage                `json:"document"`
+	Photo           *exportPhoto                   `json:"photo"`
+	Checkpoints     []resume.CheckpointDetail      `json:"checkpoints"`
+	Proposals       []exportProposal               `json:"proposals"`
+	Reviews         []sharedreviewapi.ReceivedJSON `json:"reviews"`
+	RemovedReviews  []sharedreviewapi.RemovedJSON  `json:"removedReviews"`
 }
 
 type exportShowcase struct {
@@ -249,6 +257,10 @@ func (s *Service) exportAttachment(ctx context.Context, userID uuid.UUID) ([]byt
 	if err != nil {
 		return nil, err
 	}
+	reviews, err := exportReviewsOf(ctx, q, userID, rows, now)
+	if err != nil {
+		return nil, err
+	}
 	resumes := make([]exportResume, len(rows))
 	for i, row := range rows {
 		document, photoRef, err := s.exportDocument(row)
@@ -270,6 +282,8 @@ func (s *Service) exportAttachment(ctx context.Context, userID uuid.UUID) ([]byt
 		resumes[i] = exportResume{
 			Checkpoints:     checkpoints,
 			Proposals:       proposals,
+			Reviews:         reviews.received[row.ID],
+			RemovedReviews:  reviews.receivedRemoved[row.ID],
 			ID:              row.ID,
 			Title:           row.Title,
 			Slug:            row.Slug,
@@ -280,6 +294,7 @@ func (s *Service) exportAttachment(ctx context.Context, userID uuid.UUID) ([]byt
 			FaviconEmoji:    row.FaviconEmoji,
 			SignInToView:    row.SignInToView,
 			ReviewEnabled:   row.ReviewEnabled,
+			ReviewsEnabled:  store.OptionalBool(row.ReviewsEnabled),
 			Showcase:        exportShowcaseOf(row),
 			Revision:        strconv.FormatInt(row.Revision, 10),
 			SchemaVersion:   s.projector.CurrentVersion(),
@@ -307,7 +322,7 @@ func (s *Service) exportAttachment(ctx context.Context, userID uuid.UUID) ([]byt
 	}
 
 	return marshalExportPayload(exportData{
-		ExportVersion: 6,
+		ExportVersion: exportVersion,
 		ExportedAt:    now,
 		Account: exportProfile{
 			ID: profile.ID, Email: profile.Email, Name: profile.Name,
@@ -317,6 +332,9 @@ func (s *Service) exportAttachment(ctx context.Context, userID uuid.UUID) ([]byt
 		Resumes:          resumes,
 		Projects:         projects,
 		Tracks:           tracks,
+		WrittenReviews:   reviews.written,
+		RemovedReviews:   reviews.writtenRemoved,
+		ReviewBlocks:     reviews.blocks,
 		GitHubConnection: connection,
 	})
 }

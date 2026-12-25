@@ -130,12 +130,12 @@ test.describe('editor History panel mutations', () => {
         }), 'History rail fit.');
     });
 
-  mutationTest('the History tool rejects a 40px size', async ({ page }) => {
+  mutationTest('the History tool rejects a 40px height', async ({ page }) => {
     test.setTimeout(60_000);
     await openHistoryEditor(page, 'en', 390);
     await proveMutation(() => expectHistoryTool(page, 'en', 390, false),
       () => applyStyleMutation(page.locator('[data-action="open-history"]'), {
-        width: '40px', height: '40px',
+        height: '40px',
       }), 'History tool size.');
   });
 

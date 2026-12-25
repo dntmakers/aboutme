@@ -6,7 +6,7 @@ WEB_E2E_COMMIT := $(shell git rev-parse --verify 'HEAD^{commit}')
 WEB_E2E_IMAGE := mcr.microsoft.com/playwright:v1.64.0-noble@sha256:bc72a8df40831ded821e3cbc79c318c21b44d6e51dff9fd89ace7a8249c5b462
 WEB_E2E_MANIFEST := scripts/web-e2e-source.manifest
 WEB_E2E_HARNESS_SPECS := screenshot.spec.ts guide-screenshot.spec.ts resume-screen.spec.ts fonts-offline.spec.ts corpus.spec.ts print.spec.ts print-pdf.spec.ts print-mutations.spec.ts samples.spec.ts sample-pages.spec.ts preview-gap.spec.ts card.spec.ts sign-in-gate.spec.ts project-pages.spec.ts entry-points.spec.ts
-WEB_E2E_NORMAL_SPECS := normal-csp.spec.ts gallery.spec.ts gallery-baselines.spec.ts chrome.spec.ts verify.spec.ts showcase.spec.ts showcase-baselines.spec.ts projects.spec.ts proposed-changes.spec.ts skill-evidence.spec.ts knowledge.spec.ts tracks.spec.ts
+WEB_E2E_NORMAL_SPECS := normal-csp.spec.ts gallery.spec.ts gallery-baselines.spec.ts chrome.spec.ts verify.spec.ts showcase.spec.ts showcase-baselines.spec.ts projects.spec.ts proposed-changes.spec.ts skill-evidence.spec.ts knowledge.spec.ts tracks.spec.ts shared-review.spec.ts
 WEB_E2E_PREVIEW_GAP_SPECS := preview-gap.spec.ts corpus.spec.ts print.spec.ts print-pdf.spec.ts print-mutations.spec.ts samples.spec.ts sample-pages.spec.ts
 WEB_E2E_REST_2_SPECS := chrome.spec.ts gallery.spec.ts verify.spec.ts normal-csp.spec.ts
 WEB_E2E_REST_4_SPECS := resume-screen.spec.ts
@@ -156,11 +156,11 @@ observer-test: ## Test the deployment transparency observer
 	cd deploy/observer && go test ./...
 
 server-test-db: ## Run the DB-backed suites against live Postgres; missing TEST_DATABASE_URL fails when REQUIRE_TEST_DB=1
-	@printf '%s\n' 'server-test-db: go test live db-setup/roles/dev-seed/testutil/auth/store/user/resume/realtime/publicapi/project/showcase/server/mcp-uat-fixture/account/media-cleanup/privacy/privacy-notice/second-factor/oauth/mcp/mail/track/skill-evidence packages'
+	@printf '%s\n' 'server-test-db: go test live db-setup/roles/dev-seed/testutil/auth/store/user/resume/realtime/publicapi/project/showcase/server/mcp-uat-fixture/account/media-cleanup/privacy/privacy-notice/second-factor/oauth/mcp/mail/track/skill-evidence/shared-review packages'
 	@cd apps/server && REQUIRE_TEST_DB=1 TEST_DATABASE_URL=$${TEST_DATABASE_URL:-postgres://aboutme:aboutme_dev@127.0.0.1:20432/aboutme?sslmode=disable} \
 	  go test ./cmd/db-setup ./internal/dbroles ./cmd/dev-seed ./internal/testutil ./internal/auth/... ./internal/store/... ./internal/user/... ./internal/resume/... ./internal/realtimeapi/... ./internal/publicapi/... ./internal/project/... ./internal/projectapi/... -race -count=1 -v
 	@cd apps/server && REQUIRE_TEST_DB=1 TEST_DATABASE_URL=$${TEST_DATABASE_URL:-postgres://aboutme:aboutme_dev@127.0.0.1:20432/aboutme?sslmode=disable} \
-	  go test ./internal/showcase/... ./cmd/server ./internal/app ./cmd/mcp-uat-fixture ./internal/accountapi/... ./internal/mediacleanup/... ./internal/privacyretention/... ./internal/privacynotice/... ./internal/secondfactor/... ./internal/oauthsrv/... ./internal/mcpapi/... ./internal/accountemail/... ./internal/authmail/... ./internal/track/... ./internal/skillevidenceapi/... ./internal/trackapi/... ./internal/githubevidence/... -p=1 -race -count=1 -v
+	  go test ./internal/showcase/... ./cmd/server ./internal/app ./cmd/mcp-uat-fixture ./internal/accountapi/... ./internal/mediacleanup/... ./internal/privacyretention/... ./internal/privacynotice/... ./internal/secondfactor/... ./internal/oauthsrv/... ./internal/mcpapi/... ./internal/accountemail/... ./internal/authmail/... ./internal/track/... ./internal/skillevidenceapi/... ./internal/trackapi/... ./internal/sharedreview/... ./internal/sharedreviewapi/... ./internal/githubevidence/... -p=1 -race -count=1 -v
 
 .PHONY: idempotency-expiry-sweep media-deletion-sweep media-orphan-sweep media-orphan-sweep-dry-run privacy-retention-sweep
 idempotency-expiry-sweep media-deletion-sweep media-orphan-sweep privacy-retention-sweep: ## Run one bounded privacy job using runtime DATABASE_URL and media configuration
@@ -447,6 +447,10 @@ dev-https-entry-check: dev-https-status ## Prove the landing, sign-in, and signe
 
 dev-https-publish-check: dev-https-status ## Prove publish UX, discovery, and revocation over native HTTPS with bounded local evidence
 	@bash scripts/dev-https-check.sh publish
+
+.PHONY: dev-https-shared-review-check
+dev-https-shared-review-check: dev-https-status ## Prove feedback from publish to turn-off over trusted HTTPS
+	@bash scripts/dev-https-check.sh shared-review
 
 dev-https-exports-check: dev-https-status ## Prove owner PDF and public export gates over trusted HTTPS
 	@bash scripts/dev-https-check.sh exports

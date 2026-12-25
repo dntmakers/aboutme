@@ -76,7 +76,7 @@ func (op publishOperation) Run(ctx context.Context, qtx *store.Queries, mutation
 			return mutationRunResult{}, tombstoneErr
 		}
 	}
-	updated, err := qtx.PublishResumeCAS(ctx, store.PublishResumeCASParams{ID: current.ID, UserID: mutation.UserID, ExpectedRevision: *mutation.ExpectedRevision, Slug: validated.Effective.Slug, Live: validated.Effective.Live, DownloadEnabled: validated.Effective.DownloadEnabled, SEOGeoEnabled: validated.Effective.SEOGeoEnabled, PublicTitle: validated.Effective.PublicTitle, FaviconEmoji: validated.Effective.FaviconEmoji, SignInToView: validated.Effective.SignInToView, ReviewEnabled: validated.Effective.ReviewEnabled, UpdatedAt: op.service.clock()})
+	updated, err := qtx.PublishResumeCAS(ctx, store.PublishResumeCASParams{ID: current.ID, UserID: mutation.UserID, ExpectedRevision: *mutation.ExpectedRevision, Slug: validated.Effective.Slug, Live: validated.Effective.Live, DownloadEnabled: validated.Effective.DownloadEnabled, SEOGeoEnabled: validated.Effective.SEOGeoEnabled, PublicTitle: validated.Effective.PublicTitle, FaviconEmoji: validated.Effective.FaviconEmoji, SignInToView: validated.Effective.SignInToView, ReviewEnabled: validated.Effective.ReviewEnabled, ReviewsEnabled: store.NullableBool(validated.Effective.ReviewsEnabled), UpdatedAt: op.service.clock()})
 	if err != nil {
 		return mutationRunResult{}, err
 	}
@@ -158,7 +158,7 @@ func (s *Service) publishTransition(ctx context.Context, current resume.Resume, 
 	if revoking {
 		class = publicstate.Revoking
 	}
-	descriptor := mutationTransition{ResumeID: input.ResumeID, Class: class, Global: discovery, Slugs: sortedPublishSlugs(before.Slug, next.Effective.Slug), Publish: &publishRecoveryProof{ResumeID: input.ResumeID, Effective: currentPublish{Slug: next.Effective.Slug, Live: next.Effective.Live, DownloadEnabled: next.Effective.DownloadEnabled, SEOGeoEnabled: next.Effective.SEOGeoEnabled, PublicTitle: next.Effective.PublicTitle, FaviconEmoji: next.Effective.FaviconEmoji, SignInToView: next.Effective.SignInToView, ReviewEnabled: next.Effective.ReviewEnabled, Revision: current.Revision + 1}}}
+	descriptor := mutationTransition{ResumeID: input.ResumeID, Class: class, Global: discovery, Slugs: sortedPublishSlugs(before.Slug, next.Effective.Slug), Publish: &publishRecoveryProof{ResumeID: input.ResumeID, Effective: currentPublish{Slug: next.Effective.Slug, Live: next.Effective.Live, DownloadEnabled: next.Effective.DownloadEnabled, SEOGeoEnabled: next.Effective.SEOGeoEnabled, PublicTitle: next.Effective.PublicTitle, FaviconEmoji: next.Effective.FaviconEmoji, SignInToView: next.Effective.SignInToView, ReviewEnabled: next.Effective.ReviewEnabled, ReviewsEnabled: next.Effective.ReviewsEnabled, Revision: current.Revision + 1}}}
 	if next.ChangedSlug && before.Slug != nil {
 		releasedAt := normalizePostgresTimestamp(s.clock())
 		oldSlug := *before.Slug
@@ -201,17 +201,13 @@ func currentPublishOf(current resume.Resume) currentPublish {
 	return currentPublish{
 		Slug: current.Slug, Live: current.Live, DownloadEnabled: current.DownloadEnabled,
 		SEOGeoEnabled: current.SEOGeoEnabled, PublicTitle: current.PublicTitle,
-		FaviconEmoji: current.FaviconEmoji, SignInToView: current.SignInToView, ReviewEnabled: current.ReviewEnabled, Revision: current.Revision,
+		FaviconEmoji: current.FaviconEmoji, SignInToView: current.SignInToView, ReviewEnabled: current.ReviewEnabled, ReviewsEnabled: current.ReviewsEnabled, Revision: current.Revision,
 		ShowcaseEnabled: showcaseEnabled, ShowcaseRole: showcaseRole,
 	}
 }
 
 func (s *Service) preparePublish(doc schema.Resume, before currentPublish, input publishInput) publishPrepared {
-	merged := mergeSignInToView(before, input)
-	if input.ReviewEnabled.Present {
-		merged.ReviewEnabled = input.ReviewEnabled.Value
-	}
-	prepared := s.validateSignInToView(before, validatePublish(doc, merged, input))
+	prepared := s.validateSignInToView(before, validatePublish(doc, mergePublishChoices(before, input), input))
 	if input.ReviewEnabled.Present && !s.changeReviewEnabled {
 		prepared.Issues = sortedUniquePublishIssues(append(append([]publishIssue(nil), prepared.Issues...),
 			publishIssue{Path: "reviewEnabled", Code: "disabled", Message: "change review is not enabled"}))
@@ -219,10 +215,16 @@ func (s *Service) preparePublish(doc schema.Resume, before currentPublish, input
 	return prepared
 }
 
-func mergeSignInToView(current currentPublish, input publishInput) currentPublish {
+func mergePublishChoices(current currentPublish, input publishInput) currentPublish {
 	merged := current
 	if input.SignInToView.Present {
 		merged.SignInToView = input.SignInToView.Value
+	}
+	if input.ReviewEnabled.Present {
+		merged.ReviewEnabled = input.ReviewEnabled.Value
+	}
+	if input.ReviewsEnabled.Present {
+		merged.ReviewsEnabled = &input.ReviewsEnabled.Value
 	}
 	return merged
 }

@@ -132,7 +132,7 @@ describe('publish showcase switch', () => {
     expect(block.find('select').exists()).toBe(false);
   });
 
-  it('sits after the sign-in switch, or after SEO and GEO without it',
+  it('sits after the sign-in and feedback switches',
     async () => {
       signInToViewCapability.value = true;
       await open(OPEN);
@@ -143,6 +143,7 @@ describe('publish showcase switch', () => {
         'publish-download',
         'publish-seo-geo',
         'publish-sign-in-to-view',
+        'publish-reviews',
         'publish-showcase',
       ]);
     });
@@ -152,7 +153,9 @@ describe('publish showcase switch', () => {
       await open(OPEN);
       const order = [...dialog().element.querySelectorAll('[role="switch"]')]
         .map((node) => node.getAttribute('data-action'));
-      expect(order.slice(-2)).toEqual(['publish-seo-geo', 'publish-showcase']);
+      expect(order.slice(-3)).toEqual([
+        'publish-seo-geo', 'publish-reviews', 'publish-showcase',
+      ]);
     });
 
   it.each(['en', 'vi'] as const)(

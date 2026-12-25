@@ -111,6 +111,9 @@ export function parseSummary(value: unknown): ResumeSummary {
       && typeof value.reviewEnabled !== 'boolean')
     || (value.pendingChangeCount !== undefined
       && !isCount(value.pendingChangeCount))
+    || (value.reviewsEnabled !== undefined
+      && value.reviewsEnabled !== null
+      && typeof value.reviewsEnabled !== 'boolean')
     || !optionalText(value.publicTitle)
     || !optionalText(value.faviconEmoji)
     || typeof value.createdAt !== 'string'
@@ -136,6 +139,9 @@ export function parseSummary(value: unknown): ResumeSummary {
     slug: value.slug,
     publicTitle: (value.publicTitle as string | null | undefined) ?? null,
     faviconEmoji: (value.faviconEmoji as string | null | undefined) ?? null,
+    ...(value.reviewsEnabled === undefined
+      ? {}
+      : { reviewsEnabled: value.reviewsEnabled as boolean | null }),
     ...(value.showcase === undefined
       ? {}
       : { showcase: parseOwnerShowcase(value.showcase) }),

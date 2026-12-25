@@ -160,7 +160,7 @@ page. A write that sets or changes `projectId` also needs `projects:read`. The
 ## Export and deletion
 
 - The account export gains `tracks`, every entry in list order with all its
-  fields, and `exportVersion` is 6.
+  fields, from export version 6 on.
 - Deleting an entry removes its row in the request's transaction. Backups keep
   it until they expire after 30 days.
 - Account deletion removes every entry by cascade, through both the self-delete

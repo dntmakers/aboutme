@@ -10,7 +10,9 @@ afterEach(() => setSiteLocale(undefined));
 
 const mount = (props: Record<string, unknown> = {}) =>
   mountSuspended(EditorRail, {
-    props: { active: 'personal', narrowActive: true, ...props } as never,
+    props: {
+      active: 'personal', narrowActive: true, resumeId: 'resume-1', ...props,
+    } as never,
   });
 
 const actions = (wrapper: Awaited<ReturnType<typeof mount>>) => wrapper
@@ -18,24 +20,42 @@ const actions = (wrapper: Awaited<ReturnType<typeof mount>>) => wrapper
   .map((button) => button.attributes('data-action'));
 
 describe('editor rail', () => {
-  it('has six tools and no live region while review is off', async () => {
+  it('has seven tools and no live region while review is off', async () => {
     const wrapper = await mount();
     expect(actions(wrapper)).toEqual([
       'open-document', 'open-structure', 'open-design', 'open-templates',
-      'open-photo', 'open-history',
+      'open-photo', 'open-feedback', 'open-history',
     ]);
     expect(wrapper.find('[role="status"]').exists()).toBe(false);
-    expect(wrapper.classes()).toContain('max-[22.5rem]:gap-1');
   });
 
   it('puts Proposed changes before History while review is on', async () => {
     const wrapper = await mount({ changeReview: true });
     expect(actions(wrapper).slice(-2))
       .toEqual(['open-proposals', 'open-history']);
-    expect(wrapper.classes()).toContain('max-[22.5rem]:gap-0');
     expect(wrapper.find('[data-proposals-badge]').exists()).toBe(false);
     await wrapper.get('[data-action="open-proposals"]').trigger('click');
     expect(wrapper.emitted('open-proposals')).toHaveLength(1);
+  });
+
+  it('fits eight tools across a narrow screen', async () => {
+    const wrapper = await mount({ changeReview: true });
+    expect(actions(wrapper)).toHaveLength(8);
+    expect(wrapper.classes()).toEqual(expect.arrayContaining([
+      'max-[27.5rem]:gap-1', 'max-[23.5rem]:gap-0', 'max-[23.5rem]:px-0',
+    ]));
+    for (const tool of wrapper.findAll('button')) {
+      expect(tool.classes()).toEqual(
+        expect.arrayContaining(['size-11', 'max-[27.5rem]:w-10']));
+    }
+  });
+
+  it('opens and presses Feedback after Photo', async () => {
+    const wrapper = await mount({ active: 'feedback' });
+    const tool = wrapper.get('[data-action="open-feedback"]');
+    expect(tool.attributes('aria-pressed')).toBe('true');
+    await tool.trigger('click');
+    expect(wrapper.emitted('select')).toEqual([['feedback']]);
   });
 
   it('names the count and caps the hidden badge at 9+', async () => {

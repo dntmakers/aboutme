@@ -54,5 +54,6 @@ rows are never split by number range.
 | `AC-KNOW`   | 9    | [ac-know.md](./ac-know.md) |
 | `AC-TRACK`  | 13   | [ac-track.md](./ac-track.md) |
 | `AC-MOB`    | 17   | [ac-mobile.md](./ac-mobile.md) |
+| `AC-REVIEW` | 20   | [ac-review.md](./ac-review.md) |
 
-Total: 302 rows across 24 prefixes.
+Total: 322 rows across 25 prefixes.

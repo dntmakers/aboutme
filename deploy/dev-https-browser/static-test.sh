@@ -526,7 +526,7 @@ run)
     before_index=$(($# - 2))
     [ "${!previous_index}" = mcp-sdk ] && [ "${!before_index}" = "$FAKE_EXPECTED_IMAGE_ID" ]
     ;;
-  transport | editor | public | password-auth | mcp | entry | publish | exports | privacy | sample-start | linkedin | linkedin-import | second-factor | second-factor-disabled | mcp-sdk | mcp-ts-sdk)
+  transport | editor | public | password-auth | mcp | entry | publish | shared-review | exports | privacy | sample-start | linkedin | linkedin-import | second-factor | second-factor-disabled | mcp-sdk | mcp-ts-sdk)
     previous_index=$(($# - 1))
     [ "${!previous_index}" = "$FAKE_EXPECTED_IMAGE_ID" ]
     ;;
@@ -871,7 +871,7 @@ if output=$(FAKE_INSPECT_MODE=good "$CONTEXT/run.sh" \
   "$IMAGE_ID" "$INPUT" "$SPEC_INPUT" "$INVALID_MODE_EVIDENCE" invalid 2>&1); then
   fail 'invalid host mode was accepted'
 fi
-grep -Fq 'mode must be auth, transport, editor, public, password-auth, mcp, entry, publish, exports, privacy, sample-start, linkedin, linkedin-import, second-factor, second-factor-disabled, totp, totp-disabled, totp-prod-flag-off, totp-prod-enabled, totp-prod-cleanup, mcp-sdk, or mcp-ts-sdk' <<<"$output" ||
+grep -Fq 'mode must be auth, transport, editor, public, password-auth, mcp, entry, publish, shared-review, exports, privacy, sample-start, linkedin, linkedin-import, second-factor, second-factor-disabled, totp, totp-disabled, totp-prod-flag-off, totp-prod-enabled, totp-prod-cleanup, mcp-sdk, or mcp-ts-sdk' <<<"$output" ||
   fail 'invalid host mode returned the wrong diagnostic'
 [ ! -s "$CALL_LOG" ] || fail 'invalid host mode reached Podman'
 
@@ -880,7 +880,7 @@ for source in "$SOURCE"/*.sh "$SOURCE"/*.ts "$SOURCE"/*.mjs "$SOURCE"/Dockerfile
     fail "trailing whitespace in ${source#$ROOT/}"
   fi
 done
-if grep -rnE --exclude='static-test.sh' --exclude-dir='node_modules' \
+if grep -rnE --exclude='static-test.sh' --exclude='native-static-test.sh' --exclude-dir='node_modules' \
   '(ignore-certificate|ignoreHTTPSErrors|no-sandbox|disable-setuid-sandbox|update-snapshot|updateSnapshots: .(all|changed)|trace: .(on|retain)|video: .(on|retain))' \
   "$SOURCE"; then
   fail 'TLS, sandbox, update, trace, or video bypass found'
@@ -1982,7 +1982,7 @@ if output=$(FAKE_BROWSER_MODE=good PATH="$INSIDE_BIN:$PATH" \
   "$INSIDE_RUN" --inside invalid 2>&1); then
   fail 'invalid inside mode was accepted'
 fi
-grep -Fq 'mode must be auth, transport, editor, public, password-auth, mcp, entry, publish, exports, privacy, sample-start, linkedin, linkedin-import, second-factor, second-factor-disabled, totp, totp-disabled, totp-prod-flag-off, totp-prod-enabled, totp-prod-cleanup, mcp-sdk, or mcp-ts-sdk' <<<"$output" ||
+grep -Fq 'mode must be auth, transport, editor, public, password-auth, mcp, entry, publish, shared-review, exports, privacy, sample-start, linkedin, linkedin-import, second-factor, second-factor-disabled, totp, totp-disabled, totp-prod-flag-off, totp-prod-enabled, totp-prod-cleanup, mcp-sdk, or mcp-ts-sdk' <<<"$output" ||
   fail 'invalid inside mode returned the wrong diagnostic'
 [ ! -s "$BROWSER_LOG" ] || fail 'invalid inside mode reached the browser'
 

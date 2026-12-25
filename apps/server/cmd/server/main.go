@@ -217,6 +217,12 @@ func run() error {
 		return fmt.Errorf("create skill evidence: %w", err)
 	}
 	trackService := app.NewTracks(app.TrackDependencies{Config: cfg, Pool: pool, Sessions: sessionManager, Resumes: resumeService})
+	reviewService, err := app.NewSharedReviews(app.SharedReviewDependencies{
+		Config: cfg, Pool: pool, Projector: projector, Logger: logger, Sessions: sessionManager, Resumes: resumeService,
+	})
+	if err != nil {
+		return fmt.Errorf("create shared review routes: %w", err)
+	}
 	agentRoutes, err := app.NewAgents(ctx, cfg, pool, queries, resumeService, projectService, skillEvidence, trackService, sessionManager)
 	if err != nil {
 		return fmt.Errorf("create agent access: %w", err)
@@ -230,7 +236,7 @@ func run() error {
 		Config: cfg, Logger: logger, Readiness: readiness, Public: publicService,
 		Providers: authService, Account: accountService, Resumes: resumeService, Projects: projectService, Tracks: trackService, Passwords: passwordAuth.Service,
 		Agents: agentRoutes, SecondFactor: secondFactor.RegisterRoutes, Streams: streams, Views: views.Service,
-		Evidence: evidence.RegisterRoutes, SkillEvidence: skillEvidence,
+		Evidence: evidence.RegisterRoutes, SkillEvidence: skillEvidence, Reviews: reviewService,
 	})
 
 	var lc net.ListenConfig

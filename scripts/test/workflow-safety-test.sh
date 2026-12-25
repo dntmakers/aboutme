@@ -792,7 +792,7 @@ shard_proofs=$(
 [ -n "$shard_proofs" ] || fail "the proof shard maps are empty"
 expected_proofs=$(
   printf '%s\n' auth editor entry exports linkedin linkedin-import mcp mcp-sdk \
-    mcp-ts-sdk password privacy public publish sample-start transport \
+    mcp-ts-sdk password privacy public publish sample-start shared-review transport \
     "$shard_proofs" | LC_ALL=C sort
 )
 actual_proofs=$(awk '$1 == "proofs:" { for (i = 2; i <= NF; i++) {

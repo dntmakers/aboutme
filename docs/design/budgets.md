@@ -23,7 +23,7 @@ the [scaling contract](scaling/README.md) and
 [policy catalog](scaling/policy-catalog.md) fix its shared pools and policies.
 
 [Feature budgets](budgets-features.md) holds the limits of the skill evidence
-view, the Knowledge pages and private tracks.
+view, the Knowledge pages, private tracks and shared review.
 
 ## Account project library
 
@@ -109,7 +109,7 @@ view, the Knowledge pages and private tracks.
 | Retained idempotency records/account                     | ≤ 50,000 after new-key insert                                                                                                                                     | Idempotency store                                        |
 | Retained idempotency stored bytes/account                | ≤ 1 GiB after new-key insert                                                                                                                                      | Idempotency store                                        |
 | Global idempotency expiry sweep                          | hourly; 1,000/page; 10,000/run                                                                                                                                    | Privacy sweep                                            |
-| Account JSON export                                      | ≤ 34,603,008 bytes; 5/min per account and IP                                                                                                                      | Account export route                                     |
+| Account JSON export                                      | ≤ 40,894,464 bytes; 5/min per account and IP                                                                                                                      | Account export route                                     |
 | Resume checkpoints per resume                            | ≤ 50 and ≤ 2 MiB of `byte_size`                                                                                                                                   | Session rule                                             |
 | Resume checkpoint age                                    | under 30 days; daily sweep at 28 days; 1,000/page; 10,000/run                                                                                                     | Privacy sweep; reads filter at 30 days                   |
 | Resume checkpoint session                                | ends after 10 minutes idle or 1 hour                                                                                                                              | Session rule                                             |

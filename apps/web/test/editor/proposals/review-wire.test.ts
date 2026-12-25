@@ -79,6 +79,15 @@ describe('review fields of a summary', () => {
     })).toMatchObject({ reviewEnabled: false, pendingChangeCount: 2 });
   });
 
+  it('keeps assistant review and feedback apart', () => {
+    expect(parseSummary({
+      ...value, reviewEnabled: true, reviewsEnabled: false,
+    })).toMatchObject({ reviewEnabled: true, reviewsEnabled: false });
+    expect(parseSummary({ ...value, reviewsEnabled: null }))
+      .toMatchObject({ reviewsEnabled: null });
+    expect(() => parseSummary({ ...value, reviewsEnabled: 'yes' })).toThrow();
+  });
+
   it('refuses a bad count', () => {
     expect(() => parseSummary({ ...value, pendingChangeCount: -1 })).toThrow();
   });

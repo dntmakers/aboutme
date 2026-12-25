@@ -1,8 +1,5 @@
 <script setup lang="ts">
-import {
-  ChevronDown,
-  PanelsTopLeft,
-} from '@lucide/vue';
+import { ChevronDown } from '@lucide/vue';
 import { computed, nextTick, ref } from 'vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -21,12 +18,13 @@ import AppLogo from '../app/AppLogo.vue';
 import AppSheetContent from '../app/AppSheetContent.vue';
 import IconButton from '../app/IconButton.vue';
 import StateMark from '../app/StateMark.vue';
-import { iconFor } from '../resume/icons';
 
 import type { ResumeEditorActions } from '../../composables/useResumeEditor';
 import { useEditorHistory } from '../../composables/useEditorHistory';
 import { useStamp } from '../../composables/useStamp';
 import { useEditorProposals } from '../../composables/useEditorProposals';
+import { useEditorOutline } from '../../composables/useEditorOutline';
+import { useFeedbackLink } from '../../composables/useFeedbackLink';
 import { linkedEntry, type EntryLocation } from '../../editor/projectLinks';
 import { canonicalPublicPath } from '../../editor/publishApi';
 import type { SaveState } from '../../editor/types';
@@ -36,11 +34,11 @@ import AccountMenu from '../app/AccountMenu.vue';
 import CustomizationPanel from './customization/CustomizationPanel.vue';
 import PersonalDetailsPanel from './forms/PersonalDetailsPanel.vue';
 import SectionPanel from './forms/SectionPanel.vue';
+import FeedbackPanel from './feedback/FeedbackPanel.vue';
 import HistoryPanel from './history/HistoryPanel.vue';
 import HistoryPreview from './history/HistoryPreview.vue';
 import PhotoPanel from './photo/PhotoPanel.vue';
 import StructurePanel from './structure/StructurePanel.vue';
-import { defaultSectionNames } from './sectionTypes';
 import TemplatePanel from './templates/TemplatePanel.vue';
 import ProposalsPanel from './proposals/ProposalsPanel.vue';
 import EditorRail from './EditorRail.vue';
@@ -69,6 +67,7 @@ type InspectorPanel
     | { readonly kind: 'customization' }
     | { readonly kind: 'templates' }
     | { readonly kind: 'photo' }
+    | { readonly kind: 'feedback' }
     | { readonly kind: 'history' }
     | { readonly kind: 'proposals' };
 
@@ -103,30 +102,7 @@ const publicLink = computed(() =>
     : null,
 );
 const { displayLink, stampState } = useStamp(publicLink);
-const placement = computed(() => document.value.customization.layout.sections);
-const outline = computed(() => [
-  {
-    key: 'personal',
-    label: copy.value.personalDetails,
-    iconKey: 'user',
-    icon: iconFor('user') ?? PanelsTopLeft,
-  },
-  ...[...placement.value.main, ...placement.value.sidebar].flatMap((key) => {
-    const section = document.value.content[key];
-    return section === undefined
-      ? []
-      : [
-          {
-            key,
-            label:
-              section.displayName
-              ?? defaultSectionNames[section.sectionType],
-            iconKey: section.iconKey ?? '',
-            icon: iconFor(section.iconKey ?? '') ?? PanelsTopLeft,
-          },
-        ];
-  }),
-]);
+const outline = useEditorOutline(document, copy);
 const selectedSection = computed(() =>
   inspector.value.kind === 'section'
     ? document.value.content[inspector.value.key]
@@ -197,6 +173,7 @@ const {
   openFirst: route.query.panel === 'proposals',
 });
 
+useFeedbackLink(() => (inspector.value = { kind: 'feedback' }));
 const openedProject = route.query.project;
 const opened = typeof openedProject === 'string'
   ? linkedEntry(document.value, openedProject)
@@ -346,6 +323,7 @@ function openInspector(
       :narrow-active="narrowRegion === 'editor'"
       :announcement="railStatus"
       :pending="pendingCount"
+      :resume-id="record.accepted.metadata.id"
       @open-history="openHistory"
       @open-proposals="openProposals"
       @select="inspector = { kind: $event }"
@@ -608,6 +586,16 @@ function openInspector(
         v-else-if="inspector.kind === 'photo'"
         :actions="actions"
         :record="record"
+      />
+      <FeedbackPanel
+        v-else-if="inspector.kind === 'feedback'"
+        :record="record"
+        @open-part="
+          (key, entryId) => entryId === null
+            ? selectOutline(key)
+            : selectEntry({ sectionKey: key, entryId })
+        "
+        @open-publish="publishOpen = true"
       />
       <HistoryPanel
         v-else-if="inspector.kind === 'history'"

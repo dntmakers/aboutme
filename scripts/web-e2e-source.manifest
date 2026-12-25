@@ -92,6 +92,7 @@ apps/web/app/components/editor/PublishPreview.vue
 apps/web/app/components/editor/PublishReauthentication.vue
 apps/web/app/components/editor/PublishResult.vue
 apps/web/app/components/editor/PublishReview.vue
+apps/web/app/components/editor/PublishReviews.vue
 apps/web/app/components/editor/PublishShowcase.vue
 apps/web/app/components/editor/SaveStatus.vue
 apps/web/app/components/editor/SealRing.vue
@@ -102,6 +103,12 @@ apps/web/app/components/editor/customization/CustomizationPanel.vue
 apps/web/app/components/editor/customization/PageSettings.vue
 apps/web/app/components/editor/customization/fields.ts
 apps/web/app/components/editor/customization/labels.ts
+apps/web/app/components/editor/feedback/FeedbackBlocked.vue
+apps/web/app/components/editor/feedback/FeedbackCard.vue
+apps/web/app/components/editor/feedback/FeedbackPanel.vue
+apps/web/app/components/editor/feedback/FeedbackRemoved.vue
+apps/web/app/components/editor/feedback/FeedbackReportDialog.vue
+apps/web/app/components/editor/feedback/FeedbackTool.vue
 apps/web/app/components/editor/forms/ContactList.vue
 apps/web/app/components/editor/forms/DateRangeField.vue
 apps/web/app/components/editor/forms/PersonalDetailsPanel.vue
@@ -285,6 +292,12 @@ apps/web/app/components/settings/PrivacySettings.vue
 apps/web/app/components/settings/ReauthPrompt.vue
 apps/web/app/components/settings/SecondFactorSettings.vue
 apps/web/app/components/settings/TotpSettings.vue
+apps/web/app/components/shared-review/ReviewCommentField.vue
+apps/web/app/components/shared-review/ReviewForm.vue
+apps/web/app/components/shared-review/ReviewResume.vue
+apps/web/app/components/shared-review/ReviewText.vue
+apps/web/app/components/shared-review/WrittenReviewRow.vue
+apps/web/app/components/shared-review/fieldText.ts
 apps/web/app/components/showcase/ShowcaseActiveFilters.vue
 apps/web/app/components/showcase/ShowcaseFilterBar.vue
 apps/web/app/components/showcase/ShowcaseFilterSheet.vue
@@ -441,6 +454,7 @@ apps/web/app/composables/providerAuthorization.ts
 apps/web/app/composables/secondFactorPending.ts
 apps/web/app/composables/secondFactorSettings.ts
 apps/web/app/composables/sessionCheck.ts
+apps/web/app/composables/sharedReviewApi.ts
 apps/web/app/composables/skillEvidenceApi.ts
 apps/web/app/composables/totpSettings.ts
 apps/web/app/composables/tracksApi.ts
@@ -448,7 +462,9 @@ apps/web/app/composables/useAuth.ts
 apps/web/app/composables/useCapabilities.ts
 apps/web/app/composables/useDeploymentDocument.ts
 apps/web/app/composables/useEditorHistory.ts
+apps/web/app/composables/useEditorOutline.ts
 apps/web/app/composables/useEditorProposals.ts
+apps/web/app/composables/useFeedbackLink.ts
 apps/web/app/composables/useFieldDrafts.ts
 apps/web/app/composables/useKnowledgeSeo.ts
 apps/web/app/composables/useLocale.ts
@@ -458,11 +474,14 @@ apps/web/app/composables/useOAuthConsent.ts
 apps/web/app/composables/usePasswordAuth.ts
 apps/web/app/composables/useProjectProposals.ts
 apps/web/app/composables/useProjects.ts
+apps/web/app/composables/useReceivedReviews.ts
 apps/web/app/composables/useResizablePanel.ts
 apps/web/app/composables/useResumeEditor.ts
 apps/web/app/composables/useResumeList.ts
 apps/web/app/composables/useReviewCapability.ts
+apps/web/app/composables/useReviewCounts.ts
 apps/web/app/composables/useSharedProjects.ts
+apps/web/app/composables/useSharedReview.ts
 apps/web/app/composables/useShowcase.ts
 apps/web/app/composables/useSiteSeo.ts
 apps/web/app/composables/useSkillEvidence.ts
@@ -471,6 +490,7 @@ apps/web/app/composables/useTheme.ts
 apps/web/app/composables/useTrackProjects.ts
 apps/web/app/composables/useTracks.ts
 apps/web/app/composables/useUnsavedNavigationGuard.ts
+apps/web/app/composables/useWrittenReviews.ts
 apps/web/app/editor/attempt.ts
 apps/web/app/editor/clone.ts
 apps/web/app/editor/coalesce.ts
@@ -514,6 +534,7 @@ apps/web/app/editor/publicPageMeta.ts
 apps/web/app/editor/publishApi.ts
 apps/web/app/editor/publishController.ts
 apps/web/app/editor/publishMessages.ts
+apps/web/app/editor/publishReviews.ts
 apps/web/app/editor/publishShowcase.ts
 apps/web/app/editor/reconcile.ts
 apps/web/app/editor/reducer.ts
@@ -564,6 +585,7 @@ apps/web/app/i18n/resume-list.ts
 apps/web/app/i18n/second-factor-settings.ts
 apps/web/app/i18n/second-factor.ts
 apps/web/app/i18n/settings.ts
+apps/web/app/i18n/shared-review.ts
 apps/web/app/i18n/shell.ts
 apps/web/app/i18n/showcase.ts
 apps/web/app/i18n/skills.ts
@@ -639,6 +661,8 @@ apps/web/app/pages/app/projects/[id].vue
 apps/web/app/pages/app/projects/index.vue
 apps/web/app/pages/app/resumes/[id].vue
 apps/web/app/pages/app/resumes/index.vue
+apps/web/app/pages/app/review/[slug].vue
+apps/web/app/pages/app/reviews.vue
 apps/web/app/pages/app/settings/sessions.vue
 apps/web/app/pages/app/skills.vue
 apps/web/app/pages/app/tracks/index.vue
@@ -674,6 +698,9 @@ apps/web/app/public/viewBeacon.ts
 apps/web/app/realtime/controller.ts
 apps/web/app/realtime/owner.ts
 apps/web/app/realtime/proposalSignal.ts
+apps/web/app/shared-review/anchors.ts
+apps/web/app/shared-review/draft.ts
+apps/web/app/shared-review/textRules.ts
 apps/web/app/stores/resumeAdoption.ts
 apps/web/app/stores/resumeQueue.ts
 apps/web/app/stores/resumeRecord.ts
@@ -775,6 +802,7 @@ apps/web/e2e/screen-paint.ts
 apps/web/e2e/screen-regressions.ts
 apps/web/e2e/screen-style-proofs.ts
 apps/web/e2e/screenshot.spec.ts
+apps/web/e2e/shared-review.spec.ts
 apps/web/e2e/showcase-baselines.spec.ts
 apps/web/e2e/showcase-details.ts
 apps/web/e2e/showcase.spec.ts

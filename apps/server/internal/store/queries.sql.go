@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const acceptPrivacyNoticeRecipient = `-- name: AcceptPrivacyNoticeRecipient :execrows
@@ -115,7 +116,7 @@ UPDATE resumes
 SET revision = revision + 1
 WHERE id = $1 AND user_id = $2
     AND revision = $3
-RETURNING id, user_id, title, slug, live, download_enabled, seo_geo_enabled, schema_version, revision, lng, personal_details, content, customization, created_at, updated_at, public_title, favicon_emoji, sign_in_to_view, view_pass_epoch, session_actor, session_started_at, session_last_write_at, review_enabled
+RETURNING id, user_id, title, slug, live, download_enabled, seo_geo_enabled, schema_version, revision, lng, personal_details, content, customization, created_at, updated_at, public_title, favicon_emoji, sign_in_to_view, view_pass_epoch, session_actor, session_started_at, session_last_write_at, review_enabled, reviews_enabled
 `
 
 type AdvanceResumeRevisionCASParams struct {
@@ -151,6 +152,7 @@ func (q *Queries) AdvanceResumeRevisionCAS(ctx context.Context, arg AdvanceResum
 		&i.SessionStartedAt,
 		&i.SessionLastWriteAt,
 		&i.ReviewEnabled,
+		&i.ReviewsEnabled,
 	)
 	return i, err
 }
@@ -1273,7 +1275,7 @@ func (q *Queries) CreatePrivacyNoticeCampaign(ctx context.Context, contentSha256
 const createResume = `-- name: CreateResume :one
 INSERT INTO resumes (user_id, title, schema_version, lng,
                      personal_details, content, customization)
-VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, user_id, title, slug, live, download_enabled, seo_geo_enabled, schema_version, revision, lng, personal_details, content, customization, created_at, updated_at, public_title, favicon_emoji, sign_in_to_view, view_pass_epoch, session_actor, session_started_at, session_last_write_at, review_enabled
+VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, user_id, title, slug, live, download_enabled, seo_geo_enabled, schema_version, revision, lng, personal_details, content, customization, created_at, updated_at, public_title, favicon_emoji, sign_in_to_view, view_pass_epoch, session_actor, session_started_at, session_last_write_at, review_enabled, reviews_enabled
 `
 
 type CreateResumeParams struct {
@@ -1321,6 +1323,7 @@ func (q *Queries) CreateResume(ctx context.Context, arg CreateResumeParams) (Res
 		&i.SessionStartedAt,
 		&i.SessionLastWriteAt,
 		&i.ReviewEnabled,
+		&i.ReviewsEnabled,
 	)
 	return i, err
 }
@@ -1904,7 +1907,7 @@ func (q *Queries) DeleteResumeForUser(ctx context.Context, arg DeleteResumeForUs
 const deleteResumeForUserCAS = `-- name: DeleteResumeForUserCAS :one
 DELETE FROM resumes
 WHERE id = $1 AND user_id = $2 AND revision = $3
-RETURNING id, user_id, title, slug, live, download_enabled, seo_geo_enabled, schema_version, revision, lng, personal_details, content, customization, created_at, updated_at, public_title, favicon_emoji, sign_in_to_view, view_pass_epoch, session_actor, session_started_at, session_last_write_at, review_enabled
+RETURNING id, user_id, title, slug, live, download_enabled, seo_geo_enabled, schema_version, revision, lng, personal_details, content, customization, created_at, updated_at, public_title, favicon_emoji, sign_in_to_view, view_pass_epoch, session_actor, session_started_at, session_last_write_at, review_enabled, reviews_enabled
 `
 
 type DeleteResumeForUserCASParams struct {
@@ -1940,6 +1943,7 @@ func (q *Queries) DeleteResumeForUserCAS(ctx context.Context, arg DeleteResumeFo
 		&i.SessionStartedAt,
 		&i.SessionLastWriteAt,
 		&i.ReviewEnabled,
+		&i.ReviewsEnabled,
 	)
 	return i, err
 }
@@ -1949,7 +1953,7 @@ DELETE FROM resumes
 WHERE id = $1::uuid
   AND user_id = $2::uuid
   AND revision = $3::bigint
-RETURNING id, user_id, title, slug, live, download_enabled, seo_geo_enabled, schema_version, revision, lng, personal_details, content, customization, created_at, updated_at, public_title, favicon_emoji, sign_in_to_view, view_pass_epoch, session_actor, session_started_at, session_last_write_at, review_enabled
+RETURNING id, user_id, title, slug, live, download_enabled, seo_geo_enabled, schema_version, revision, lng, personal_details, content, customization, created_at, updated_at, public_title, favicon_emoji, sign_in_to_view, view_pass_epoch, session_actor, session_started_at, session_last_write_at, review_enabled, reviews_enabled
 `
 
 type DeleteResumePublicCASParams struct {
@@ -1985,6 +1989,7 @@ func (q *Queries) DeleteResumePublicCAS(ctx context.Context, arg DeleteResumePub
 		&i.SessionStartedAt,
 		&i.SessionLastWriteAt,
 		&i.ReviewEnabled,
+		&i.ReviewsEnabled,
 	)
 	return i, err
 }
@@ -2914,7 +2919,7 @@ func (q *Queries) GetPublicRealtimeResume(ctx context.Context, slug string) (Get
 }
 
 const getPublicResumeByOwner = `-- name: GetPublicResumeByOwner :one
-SELECT id, user_id, title, slug, live, download_enabled, seo_geo_enabled, schema_version, revision, lng, personal_details, content, customization, created_at, updated_at, public_title, favicon_emoji, sign_in_to_view, view_pass_epoch, session_actor, session_started_at, session_last_write_at, review_enabled FROM resumes
+SELECT id, user_id, title, slug, live, download_enabled, seo_geo_enabled, schema_version, revision, lng, personal_details, content, customization, created_at, updated_at, public_title, favicon_emoji, sign_in_to_view, view_pass_epoch, session_actor, session_started_at, session_last_write_at, review_enabled, reviews_enabled FROM resumes
 WHERE user_id = $1::uuid
   AND id = $2::uuid
 `
@@ -2951,12 +2956,13 @@ func (q *Queries) GetPublicResumeByOwner(ctx context.Context, arg GetPublicResum
 		&i.SessionStartedAt,
 		&i.SessionLastWriteAt,
 		&i.ReviewEnabled,
+		&i.ReviewsEnabled,
 	)
 	return i, err
 }
 
 const getPublicResumeBySlug = `-- name: GetPublicResumeBySlug :one
-SELECT r.id, r.user_id, r.title, r.slug, r.live, r.download_enabled, r.seo_geo_enabled, r.schema_version, r.revision, r.lng, r.personal_details, r.content, r.customization, r.created_at, r.updated_at, r.public_title, r.favicon_emoji, r.sign_in_to_view, r.view_pass_epoch, r.session_actor, r.session_started_at, r.session_last_write_at, r.review_enabled, COALESCE((
+SELECT r.id, r.user_id, r.title, r.slug, r.live, r.download_enabled, r.seo_geo_enabled, r.schema_version, r.revision, r.lng, r.personal_details, r.content, r.customization, r.created_at, r.updated_at, r.public_title, r.favicon_emoji, r.sign_in_to_view, r.view_pass_epoch, r.session_actor, r.session_started_at, r.session_last_write_at, r.review_enabled, r.reviews_enabled, COALESCE((
     SELECT jsonb_agg(jsonb_build_object(
         'entryId', e.entry->>'id',
         'projectSlug', p.slug,
@@ -3008,13 +3014,14 @@ func (q *Queries) GetPublicResumeBySlug(ctx context.Context, slug string) (GetPu
 		&i.Resume.SessionStartedAt,
 		&i.Resume.SessionLastWriteAt,
 		&i.Resume.ReviewEnabled,
+		&i.Resume.ReviewsEnabled,
 		&i.ProjectLinks,
 	)
 	return i, err
 }
 
 const getPublicResumeProject = `-- name: GetPublicResumeProject :one
-SELECT r.id, r.user_id, r.title, r.slug, r.live, r.download_enabled, r.seo_geo_enabled, r.schema_version, r.revision, r.lng, r.personal_details, r.content, r.customization, r.created_at, r.updated_at, r.public_title, r.favicon_emoji, r.sign_in_to_view, r.view_pass_epoch, r.session_actor, r.session_started_at, r.session_last_write_at, r.review_enabled, COALESCE((
+SELECT r.id, r.user_id, r.title, r.slug, r.live, r.download_enabled, r.seo_geo_enabled, r.schema_version, r.revision, r.lng, r.personal_details, r.content, r.customization, r.created_at, r.updated_at, r.public_title, r.favicon_emoji, r.sign_in_to_view, r.view_pass_epoch, r.session_actor, r.session_started_at, r.session_last_write_at, r.review_enabled, r.reviews_enabled, COALESCE((
     SELECT jsonb_agg(jsonb_build_object(
         'entryId', e.entry->>'id',
         'projectSlug', p.slug,
@@ -3091,6 +3098,7 @@ func (q *Queries) GetPublicResumeProject(ctx context.Context, arg GetPublicResum
 		&i.Resume.SessionStartedAt,
 		&i.Resume.SessionLastWriteAt,
 		&i.Resume.ReviewEnabled,
+		&i.Resume.ReviewsEnabled,
 		&i.ProjectLinks,
 		&i.Projects,
 	)
@@ -3098,7 +3106,7 @@ func (q *Queries) GetPublicResumeProject(ctx context.Context, arg GetPublicResum
 }
 
 const getPublicResumeProjectList = `-- name: GetPublicResumeProjectList :one
-SELECT r.id, r.user_id, r.title, r.slug, r.live, r.download_enabled, r.seo_geo_enabled, r.schema_version, r.revision, r.lng, r.personal_details, r.content, r.customization, r.created_at, r.updated_at, r.public_title, r.favicon_emoji, r.sign_in_to_view, r.view_pass_epoch, r.session_actor, r.session_started_at, r.session_last_write_at, r.review_enabled, COALESCE((
+SELECT r.id, r.user_id, r.title, r.slug, r.live, r.download_enabled, r.seo_geo_enabled, r.schema_version, r.revision, r.lng, r.personal_details, r.content, r.customization, r.created_at, r.updated_at, r.public_title, r.favicon_emoji, r.sign_in_to_view, r.view_pass_epoch, r.session_actor, r.session_started_at, r.session_last_write_at, r.review_enabled, r.reviews_enabled, COALESCE((
     SELECT jsonb_agg(jsonb_build_object(
         'entryId', e.entry->>'id',
         'projectSlug', p.slug,
@@ -3150,6 +3158,7 @@ func (q *Queries) GetPublicResumeProjectList(ctx context.Context, slug string) (
 		&i.Resume.SessionStartedAt,
 		&i.Resume.SessionLastWriteAt,
 		&i.Resume.ReviewEnabled,
+		&i.Resume.ReviewsEnabled,
 		&i.Projects,
 	)
 	return i, err
@@ -3169,7 +3178,7 @@ func (q *Queries) GetPublicState(ctx context.Context) (PublicState, error) {
 }
 
 const getResumeByID = `-- name: GetResumeByID :one
-SELECT id, user_id, title, slug, live, download_enabled, seo_geo_enabled, schema_version, revision, lng, personal_details, content, customization, created_at, updated_at, public_title, favicon_emoji, sign_in_to_view, view_pass_epoch, session_actor, session_started_at, session_last_write_at, review_enabled FROM resumes WHERE id = $1
+SELECT id, user_id, title, slug, live, download_enabled, seo_geo_enabled, schema_version, revision, lng, personal_details, content, customization, created_at, updated_at, public_title, favicon_emoji, sign_in_to_view, view_pass_epoch, session_actor, session_started_at, session_last_write_at, review_enabled, reviews_enabled FROM resumes WHERE id = $1
 `
 
 func (q *Queries) GetResumeByID(ctx context.Context, id uuid.UUID) (Resume, error) {
@@ -3199,12 +3208,13 @@ func (q *Queries) GetResumeByID(ctx context.Context, id uuid.UUID) (Resume, erro
 		&i.SessionStartedAt,
 		&i.SessionLastWriteAt,
 		&i.ReviewEnabled,
+		&i.ReviewsEnabled,
 	)
 	return i, err
 }
 
 const getResumeForUser = `-- name: GetResumeForUser :one
-SELECT id, user_id, title, slug, live, download_enabled, seo_geo_enabled, schema_version, revision, lng, personal_details, content, customization, created_at, updated_at, public_title, favicon_emoji, sign_in_to_view, view_pass_epoch, session_actor, session_started_at, session_last_write_at, review_enabled FROM resumes WHERE id = $1 AND user_id = $2
+SELECT id, user_id, title, slug, live, download_enabled, seo_geo_enabled, schema_version, revision, lng, personal_details, content, customization, created_at, updated_at, public_title, favicon_emoji, sign_in_to_view, view_pass_epoch, session_actor, session_started_at, session_last_write_at, review_enabled, reviews_enabled FROM resumes WHERE id = $1 AND user_id = $2
 `
 
 type GetResumeForUserParams struct {
@@ -3239,12 +3249,13 @@ func (q *Queries) GetResumeForUser(ctx context.Context, arg GetResumeForUserPara
 		&i.SessionStartedAt,
 		&i.SessionLastWriteAt,
 		&i.ReviewEnabled,
+		&i.ReviewsEnabled,
 	)
 	return i, err
 }
 
 const getResumeForUserWithProjectLinks = `-- name: GetResumeForUserWithProjectLinks :one
-SELECT r.id, r.user_id, r.title, r.slug, r.live, r.download_enabled, r.seo_geo_enabled, r.schema_version, r.revision, r.lng, r.personal_details, r.content, r.customization, r.created_at, r.updated_at, r.public_title, r.favicon_emoji, r.sign_in_to_view, r.view_pass_epoch, r.session_actor, r.session_started_at, r.session_last_write_at, r.review_enabled, COALESCE((
+SELECT r.id, r.user_id, r.title, r.slug, r.live, r.download_enabled, r.seo_geo_enabled, r.schema_version, r.revision, r.lng, r.personal_details, r.content, r.customization, r.created_at, r.updated_at, r.public_title, r.favicon_emoji, r.sign_in_to_view, r.view_pass_epoch, r.session_actor, r.session_started_at, r.session_last_write_at, r.review_enabled, r.reviews_enabled, COALESCE((
     SELECT jsonb_agg(jsonb_build_object(
         'entryId', e.entry->>'id',
         'projectSlug', p.slug,
@@ -3301,6 +3312,7 @@ func (q *Queries) GetResumeForUserWithProjectLinks(ctx context.Context, arg GetR
 		&i.Resume.SessionStartedAt,
 		&i.Resume.SessionLastWriteAt,
 		&i.Resume.ReviewEnabled,
+		&i.Resume.ReviewsEnabled,
 		&i.ProjectLinks,
 	)
 	return i, err
@@ -4125,7 +4137,7 @@ func (q *Queries) ListResumeIDsBelowSchemaVersion(ctx context.Context, arg ListR
 }
 
 const listResumesForUser = `-- name: ListResumesForUser :many
-SELECT id, user_id, title, slug, live, download_enabled, seo_geo_enabled, schema_version, revision, lng, personal_details, content, customization, created_at, updated_at, public_title, favicon_emoji, sign_in_to_view, view_pass_epoch, session_actor, session_started_at, session_last_write_at, review_enabled FROM resumes WHERE user_id = $1 ORDER BY created_at, id
+SELECT id, user_id, title, slug, live, download_enabled, seo_geo_enabled, schema_version, revision, lng, personal_details, content, customization, created_at, updated_at, public_title, favicon_emoji, sign_in_to_view, view_pass_epoch, session_actor, session_started_at, session_last_write_at, review_enabled, reviews_enabled FROM resumes WHERE user_id = $1 ORDER BY created_at, id
 `
 
 func (q *Queries) ListResumesForUser(ctx context.Context, userID uuid.UUID) ([]Resume, error) {
@@ -4161,6 +4173,7 @@ func (q *Queries) ListResumesForUser(ctx context.Context, userID uuid.UUID) ([]R
 			&i.SessionStartedAt,
 			&i.SessionLastWriteAt,
 			&i.ReviewEnabled,
+			&i.ReviewsEnabled,
 		); err != nil {
 			return nil, err
 		}
@@ -4648,7 +4661,8 @@ WITH input AS (
     $9::text AS favicon_emoji,
     $10::boolean AS sign_in_to_view,
     $11::boolean AS review_enabled,
-    $12::timestamptz AS updated_at
+    $12::boolean AS reviews_enabled,
+    $13::timestamptz AS updated_at
 )
 UPDATE resumes AS resume
 SET slug = input.slug,
@@ -4659,6 +4673,7 @@ SET slug = input.slug,
     favicon_emoji = input.favicon_emoji,
     sign_in_to_view = input.sign_in_to_view,
     review_enabled = input.review_enabled,
+    reviews_enabled = input.reviews_enabled,
     view_pass_epoch = CASE
         WHEN input.sign_in_to_view AND NOT resume.sign_in_to_view
             THEN resume.view_pass_epoch + 1
@@ -4673,7 +4688,7 @@ FROM input
 WHERE resume.id = input.id
   AND resume.user_id = input.user_id
   AND resume.revision = input.expected_revision
-RETURNING resume.id, resume.user_id, resume.title, resume.slug, resume.live, resume.download_enabled, resume.seo_geo_enabled, resume.schema_version, resume.revision, resume.lng, resume.personal_details, resume.content, resume.customization, resume.created_at, resume.updated_at, resume.public_title, resume.favicon_emoji, resume.sign_in_to_view, resume.view_pass_epoch, resume.session_actor, resume.session_started_at, resume.session_last_write_at, resume.review_enabled
+RETURNING resume.id, resume.user_id, resume.title, resume.slug, resume.live, resume.download_enabled, resume.seo_geo_enabled, resume.schema_version, resume.revision, resume.lng, resume.personal_details, resume.content, resume.customization, resume.created_at, resume.updated_at, resume.public_title, resume.favicon_emoji, resume.sign_in_to_view, resume.view_pass_epoch, resume.session_actor, resume.session_started_at, resume.session_last_write_at, resume.review_enabled, resume.reviews_enabled
 `
 
 type PublishResumeCASParams struct {
@@ -4688,6 +4703,7 @@ type PublishResumeCASParams struct {
 	FaviconEmoji     *string
 	SignInToView     bool
 	ReviewEnabled    bool
+	ReviewsEnabled   pgtype.Bool
 	UpdatedAt        time.Time
 }
 
@@ -4705,6 +4721,7 @@ func (q *Queries) PublishResumeCAS(ctx context.Context, arg PublishResumeCASPara
 		arg.FaviconEmoji,
 		arg.SignInToView,
 		arg.ReviewEnabled,
+		arg.ReviewsEnabled,
 		arg.UpdatedAt,
 	)
 	var i Resume
@@ -4732,6 +4749,7 @@ func (q *Queries) PublishResumeCAS(ctx context.Context, arg PublishResumeCASPara
 		&i.SessionStartedAt,
 		&i.SessionLastWriteAt,
 		&i.ReviewEnabled,
+		&i.ReviewsEnabled,
 	)
 	return i, err
 }
@@ -5376,7 +5394,7 @@ SET personal_details = $4, content = $5, customization = $6,
     session_started_at = $9,
     session_last_write_at = $10
 WHERE id = $1 AND user_id = $2 AND revision = $3
-RETURNING id, user_id, title, slug, live, download_enabled, seo_geo_enabled, schema_version, revision, lng, personal_details, content, customization, created_at, updated_at, public_title, favicon_emoji, sign_in_to_view, view_pass_epoch, session_actor, session_started_at, session_last_write_at, review_enabled
+RETURNING id, user_id, title, slug, live, download_enabled, seo_geo_enabled, schema_version, revision, lng, personal_details, content, customization, created_at, updated_at, public_title, favicon_emoji, sign_in_to_view, view_pass_epoch, session_actor, session_started_at, session_last_write_at, review_enabled, reviews_enabled
 `
 
 type UpdateResumeDocumentCASParams struct {
@@ -5430,6 +5448,7 @@ func (q *Queries) UpdateResumeDocumentCAS(ctx context.Context, arg UpdateResumeD
 		&i.SessionStartedAt,
 		&i.SessionLastWriteAt,
 		&i.ReviewEnabled,
+		&i.ReviewsEnabled,
 	)
 	return i, err
 }

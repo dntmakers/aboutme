@@ -229,17 +229,18 @@ describe('PublishDialog', () => {
       expect(wrapper.find('img[src="x"]').exists()).toBe(false);
     });
 
-  it('renders exactly the four product choices and both disclosures',
+  it('renders exactly the five product choices and both disclosures',
     async () => {
       const record = editorRecord();
       const { actions } = actionsFor(record);
       await mountDialog(record, actions);
 
       const choices = dialog().findAll('[role="switch"]');
-      expect(choices).toHaveLength(4);
+      expect(choices).toHaveLength(5);
       expect(dialog().text()).toContain('Public resume');
       expect(dialog().text()).toContain('PDF download');
       expect(dialog().text()).toContain('SEO and GEO');
+      expect(dialog().text()).toContain('Accept feedback');
       expect(dialog().text()).toContain('Show in the community showcase');
       expect(dialog().text()).toContain(
         'Public resumes are delivered directly from our host in Vietnam.',
@@ -530,6 +531,7 @@ describe('PublishDialog', () => {
       live: true,
       downloadEnabled: true,
       seoGeoEnabled: true,
+      reviewsEnabled: true,
     } satisfies PublishCommand);
   });
 
@@ -1780,6 +1782,34 @@ describe('PublishDialog browser tab fields', () => {
       const [sent] = vi.mocked(actions.publish.submit).mock.lastCall!;
       expect(sent).toMatchObject({ live: false });
       expect(sent).not.toHaveProperty('reviewEnabled');
+    });
+
+    it('sends assistant review and feedback as separate choices', async () => {
+      changeReviewCapability.value = true;
+      const record = editorRecord({
+        live: true, slug: 'ada-lovelace',
+        reviewEnabled: true, reviewsEnabled: false,
+      });
+      const { actions } = actionsFor(record);
+      const wrapper = await mountDialog(record, actions);
+      const feedback = '[data-action="publish-reviews"]';
+      expect(wrapper.get(reviewSwitch).attributes('aria-checked'))
+        .toBe('true');
+      expect(wrapper.get(feedback).attributes('aria-checked')).toBe('false');
+
+      await press(wrapper, feedback);
+      await press(wrapper, '[data-action="publish-submit"]');
+      const [first] = vi.mocked(actions.publish.submit).mock.lastCall!;
+      expect(first).toMatchObject({ reviewsEnabled: true });
+      expect(first).not.toHaveProperty('reviewEnabled');
+
+      await press(wrapper, feedback);
+      await press(wrapper, reviewSwitch);
+      await press(wrapper, '[data-action="publish-submit"]');
+      expect(actions.publish.submit).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          reviewEnabled: false, reviewsEnabled: false,
+        }));
     });
 
     it.each(['en', 'vi'] as const)('explains a refused option in %s',

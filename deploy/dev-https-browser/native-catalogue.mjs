@@ -54,6 +54,9 @@ export const NATIVE_MODES = Object.freeze({
   ], [
     linux('publish.entry-points', 'proves the project entry points on the resume page and in its PDF'),
   ]),
+  'shared-review': mode('shared-review', [
+    run('shared-review.feedback', 'proves feedback on a published resume'),
+  ]),
   exports: mode('exports', [], [
     linux('exports.gates', 'proves owner and public export gates through native HTTPS'),
   ]),

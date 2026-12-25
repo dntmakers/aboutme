@@ -189,7 +189,7 @@ func TestRouteInventoryEqualsOpenAPI(t *testing.T) {
 	}
 	var declared []string
 	for path, operations := range document.Paths {
-		if !strings.HasPrefix(path, "/resumes") {
+		if !strings.HasPrefix(path, "/resumes") || strings.HasPrefix(path, "/resumes/{id}/reviews") {
 			continue
 		}
 		for method, operation := range map[string]*operation{

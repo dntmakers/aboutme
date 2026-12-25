@@ -100,6 +100,7 @@ export async function renderPublicResume(
         render: () =>
           h(PublicResumeApp, {
             publicResume: request.publicResume,
+            reviewUrl: request.reviewUrl,
             homeHref: `${request.canonicalOrigin}/`,
             ...entryPoints,
           }),

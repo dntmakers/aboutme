@@ -240,8 +240,10 @@ describe("openapi contract", () => {
       "downloadEnabled",
       "document",
       "projectLinks",
+      "reviewsOpen",
     ]);
     expect(publicResume.required).not.toContain("projectLinks");
+    expect(publicResume.required).not.toContain("reviewsOpen");
     expect(publicResume.properties.revision.$ref).toBe(
       "#/components/schemas/Revision",
     );

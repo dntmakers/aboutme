@@ -48,11 +48,15 @@ const localizedPaths: ReadonlySet<string> = new Set([
   '/app/import/linkedin',
   '/app/skills',
   '/app/tracks',
+  '/app/reviews',
 ]);
 
 const GALLERY_PATH = /^\/templates(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)?$/u;
-const WORKSPACE_PATH
-  = /^\/app\/(?:new|(?:resumes|views|projects)(?:\/[^/.\\?#%][^/\\?#%]*|))$/u;
+const WORKSPACE_PATH = new RegExp(
+  '^/app/(?:new|(?:resumes|views|projects|review(?=/))'
+  + '(?:/[^/.\\\\?#%][^/\\\\?#%]*|))$',
+  'u',
+);
 
 export function isLocalizedPath(path: string): boolean {
   const trimmed = path.length > 1 ? path.replace(/\/+$/, '') : path;

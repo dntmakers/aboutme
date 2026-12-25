@@ -1,0 +1,311 @@
+import {
+  computed,
+  getCurrentScope,
+  onScopeDispose,
+  ref,
+  shallowRef,
+} from 'vue';
+
+import {
+  bodyField,
+  draftFingerprint,
+  draftFrom,
+  emptyDraft,
+  type FieldErrors,
+  partField,
+  rebaseDraft,
+  requestBody,
+  serverErrors,
+  validateDraft,
+  type ReviewDraft,
+} from '../shared-review/draft';
+import { COMMENTS_MAX } from '../shared-review/textRules';
+import {
+  createSharedReviewApi,
+  sendReviewWrite,
+  type ApiResult,
+  type PublicResume,
+  type ReviewAuth,
+  type SharedReviewApi,
+  type WrittenReview,
+} from './sharedReviewApi';
+
+export type ReviewView
+  = 'loading' | 'ready' | 'unavailable' | 'own' | 'failed';
+
+export type ReviewBanner
+  = | 'sent'
+    | 'updated'
+    | 'fixErrors'
+    | 'changed'
+    | 'closedWhileWriting'
+    | 'accountFull'
+    | 'dailyLimit'
+    | 'busy'
+    | 'network'
+    | 'failed'
+    | 'sessionEnded';
+
+export interface SharedReviewDeps {
+  readonly slug: string;
+  readonly auth: ReviewAuth;
+  readonly api?: SharedReviewApi;
+  readonly onSignedOut?: () => void;
+}
+
+export function useSharedReview(deps: SharedReviewDeps) {
+  const api = deps.api ?? createSharedReviewApi();
+  const auth = deps.auth;
+  let keys = 0;
+  const nextKey = (): string => `c${++keys}`;
+
+  const view = ref<ReviewView>('loading');
+  const resume = shallowRef<PublicResume | null>(null);
+  const review = shallowRef<WrittenReview | null>(null);
+  const draft = ref<ReviewDraft>(emptyDraft(''));
+  const baseline = ref(draftFingerprint(draft.value));
+  const errors = ref<FieldErrors>({});
+  const banner = ref<ReviewBanner | null>(null);
+  const bannerId = ref(0);
+  const saving = ref(false);
+  const deleting = ref(false);
+  const deleteFailed = ref(false);
+  const closed = ref(false);
+  const waiting = ref(false);
+  const status = ref<'commentRemoved' | 'deleted' | null>(null);
+  let ownerId = '';
+  let disposed = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  if (getCurrentScope() !== undefined) {
+    onScopeDispose(() => {
+      disposed = true;
+      clearTimeout(timer);
+    });
+  }
+
+  const dirty = computed(
+    () => view.value === 'ready'
+      && draftFingerprint(draft.value) !== baseline.value,
+  );
+  const full = computed(() => draft.value.comments.length >= COMMENTS_MAX);
+
+  function show(next: ReviewBanner | null): void {
+    banner.value = next;
+    bannerId.value += 1;
+  }
+
+  function adopt(stored: WrittenReview | null): void {
+    review.value = stored;
+    draft.value = stored === null
+      ? emptyDraft(auth.user.value?.name ?? '')
+      : draftFrom(stored, nextKey);
+    baseline.value = draftFingerprint(draft.value);
+    errors.value = {};
+  }
+
+  async function load(): Promise<void> {
+    view.value = 'loading';
+    ownerId = auth.user.value?.id ?? '';
+    const [published, target] = await Promise.all([
+      api.publicResume(deps.slug),
+      api.target(deps.slug),
+    ]);
+    if (disposed) return;
+    if (target.kind === 'failed') {
+      if (target.status === 401) deps.onSignedOut?.();
+      view.value = target.code === 'review_own_resume'
+        ? 'own'
+        : target.status === 404 || target.status === 400
+          ? 'unavailable'
+          : 'failed';
+      return;
+    }
+    if (published.kind !== 'ok' || target.kind !== 'ok') {
+      view.value = published.kind === 'failed' && published.status === 404
+        ? 'unavailable'
+        : 'failed';
+      return;
+    }
+    resume.value = published.value;
+    closed.value = false;
+    adopt(target.value.review);
+    view.value = 'ready';
+  }
+
+  async function refreshResume(): Promise<void> {
+    const published = await api.publicResume(deps.slug);
+    if (!disposed && published.kind === 'ok') resume.value = published.value;
+  }
+
+  function wait(ms: number | null): void {
+    if (ms === null) return;
+    waiting.value = true;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      waiting.value = false;
+    }, ms);
+  }
+
+  function settle(
+    result: ApiResult<WrittenReview>,
+    sent: ReturnType<typeof requestBody>,
+    created: boolean,
+  ): void {
+    if (result.kind === 'ok') {
+      adopt(result.value);
+      show(created ? 'sent' : 'updated');
+      void refreshResume();
+      return;
+    }
+    if (result.kind === 'network') {
+      show('network');
+      return;
+    }
+    wait(result.retryAfterMs);
+    if (result.status === 401) show('sessionEnded');
+    else if (result.code === 'review_own_resume') view.value = 'own';
+    else if (result.status === 404) {
+      closed.value = true;
+      show('closedWhileWriting');
+    } else if (result.code === 'review_account_full') show('accountFull');
+    else if (result.code === 'review_daily_limit') show('dailyLimit');
+    else if (result.status === 412) show('changed');
+    else if (result.status === 413) {
+      errors.value = { overall: { code: 'tooLarge' } };
+      show('fixErrors');
+    } else if (result.status === 422) {
+      errors.value = serverErrors(draft.value, sent, result.issues);
+      show('fixErrors');
+    } else if (result.status === 429) show('busy');
+    else show('failed');
+  }
+
+  async function send(): Promise<void> {
+    if (
+      saving.value || waiting.value || closed.value || view.value !== 'ready'
+    ) return;
+    status.value = null;
+    errors.value = validateDraft(draft.value);
+    if (Object.keys(errors.value).length > 0) {
+      show('fixErrors');
+      return;
+    }
+    const stored = review.value;
+    const body = requestBody(draft.value);
+    saving.value = true;
+    show(null);
+    const result = await sendReviewWrite(auth, ownerId, (token) => api.save(
+      deps.slug,
+      body,
+      stored === null
+        ? { kind: 'create' }
+        : { kind: 'replace', revision: stored.revision },
+      token,
+    ));
+    saving.value = false;
+    if (!disposed) settle(result, body, stored === null);
+  }
+
+  async function reread(): Promise<WrittenReview | null | undefined> {
+    const target = await api.target(deps.slug);
+    if (disposed) return undefined;
+    if (target.kind === 'ok') return target.value.review;
+    if (target.kind === 'network') show('network');
+    else if (target.status === 401) show('sessionEnded');
+    else if (target.status === 404) {
+      closed.value = true;
+      show('closedWhileWriting');
+    } else show('failed');
+    return undefined;
+  }
+
+  async function loadSaved(): Promise<void> {
+    const stored = await reread();
+    if (stored === undefined) return;
+    adopt(stored);
+    show(null);
+    await refreshResume();
+  }
+
+  async function keepMine(): Promise<void> {
+    const stored = await reread();
+    if (stored === undefined) return;
+    review.value = stored;
+    rebaseDraft(draft.value, stored);
+    await send();
+  }
+
+  async function remove(): Promise<boolean> {
+    const stored = review.value;
+    if (stored === null || deleting.value) return false;
+    deleting.value = true;
+    deleteFailed.value = false;
+    const result = await sendReviewWrite(auth, ownerId, (token) =>
+      api.deleteWritten(stored.id, token));
+    deleting.value = false;
+    if (disposed) return false;
+    if (result.kind === 'ok'
+      || (result.kind === 'failed' && result.status === 404)) {
+      adopt(null);
+      closed.value = false;
+      show(null);
+      status.value = 'deleted';
+      return true;
+    }
+    if (result.kind === 'failed' && result.status === 401) {
+      show('sessionEnded');
+    }
+    deleteFailed.value = true;
+    return false;
+  }
+
+  function addComment(): string | null {
+    if (full.value) return null;
+    const key = nextKey();
+    draft.value.comments.push({ key, part: '', body: '' });
+    status.value = null;
+    return key;
+  }
+
+  function removeComment(key: string): string | null {
+    const index = draft.value.comments.findIndex((item) => item.key === key);
+    if (index < 0) return null;
+    draft.value.comments.splice(index, 1);
+    const {
+      [bodyField(key)]: _body,
+      [partField(key)]: _part,
+      ...rest
+    } = errors.value;
+    errors.value = rest;
+    status.value = 'commentRemoved';
+    return draft.value.comments[index]?.key ?? null;
+  }
+
+  return {
+    view,
+    resume,
+    review,
+    draft,
+    errors,
+    banner,
+    bannerId,
+    saving,
+    deleting,
+    deleteFailed,
+    closed,
+    waiting,
+    status,
+    dirty,
+    full,
+    load,
+    send,
+    loadSaved,
+    keepMine,
+    remove,
+    addComment,
+    removeComment,
+  };
+}
+
+export type SharedReviewController = ReturnType<typeof useSharedReview>;

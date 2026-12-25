@@ -56,7 +56,7 @@ func TestExportResumeCheckpoints(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &got); err != nil {
 		t.Fatal(err)
 	}
-	if got.Data.ExportVersion != 6 || len(got.Data.Resumes) != 2 {
+	if got.Data.ExportVersion != 7 || len(got.Data.Resumes) != 2 {
 		t.Fatalf("version=%d, resumes=%d", got.Data.ExportVersion, len(got.Data.Resumes))
 	}
 	if got.Data.Resumes[0].ID != row.ID || got.Data.Resumes[1].ID != empty.ID {

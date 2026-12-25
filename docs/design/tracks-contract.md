@@ -206,10 +206,11 @@ names with the same strict decoder. An entry result is the REST entry resource.
 ## Export
 
 The account export's `data` gains `tracks`: every entry resource of the account
-in list order, at most 1,000. `exportVersion` is 6 in Go and in the OpenAPI
-`AccountExport` schema: version 4 belongs to assistant proposals, version 5 to
-their sources, and version 7 to shared review. The export reads tracks in its
-snapshot transaction, and the export size limit in [budgets](budgets.md) is
-34,603,008 bytes, 9 MiB above the earlier 24 MiB. Tracks add at most 4,194,304
-bytes of text, which JSON escaping at most doubles, and at most 1,024 bytes of
-structure for each of 1,000 entries, 9,412,608 bytes in all.
+in list order, at most 1,000. They are export version 6: version 4 belongs to
+assistant proposals, version 5 to their sources, and version 7, the current one,
+to [shared review](shared-review-contract.md#export). The export reads tracks in
+its snapshot transaction. They add 9 MiB to the export size limit in
+[budgets](budgets.md), from 24 MiB to 33 MiB, before shared review adds 6 MiB.
+Tracks add at most 4,194,304 bytes of text, which JSON escaping at most doubles,
+and at most 1,024 bytes of structure for each of 1,000 entries, 9,412,608 bytes
+in all.

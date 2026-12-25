@@ -45,9 +45,8 @@ px weight 700, a pill 18 px high and at least 18 px wide, 2 px inside the tool's
 top right corner, “9+” above nine. The badge is `aria-hidden`; the tool's name
 becomes `toolName(n)`. A pressed tool keeps its badge.
 
-History's rule fits six tools at 320 px. While this seventh tool shows, below
-360 px the horizontal rail's gap is 0 px and its side padding 6 px, so seven 44
-px tools fill 320 px exactly.
+The rail then holds eight tools; its sizes on narrow screens are in
+[shell and editor](shell-and-editor.md#tool-rail).
 
 Opening `/app/resumes/{id}?panel=proposals` opens the editor on this panel; the
 resume list's count links there. The editor reads the count when it opens and

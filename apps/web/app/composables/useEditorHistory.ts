@@ -34,6 +34,7 @@ const railActions: Readonly<Record<string, string>> = {
   customization: 'open-design',
   templates: 'open-templates',
   photo: 'open-photo',
+  feedback: 'open-feedback',
   history: 'open-history',
   proposals: 'open-proposals',
 };

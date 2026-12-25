@@ -215,6 +215,9 @@ func (op deleteOperation) Run(ctx context.Context, qtx *store.Queries, mutation 
 			return mutationRunResult{}, generationErr
 		}
 	}
+	if lockErr := lockReviewsForDelete(ctx, qtx, input.ResumeID); lockErr != nil {
+		return mutationRunResult{}, lockErr
+	}
 	if _, deleteErr := qtx.DeleteResumePublicCAS(ctx, store.DeleteResumePublicCASParams{
 		ID: input.ResumeID, UserID: mutation.UserID, ExpectedRevision: *mutation.ExpectedRevision,
 	}); deleteErr != nil {
@@ -227,6 +230,19 @@ func (op deleteOperation) Run(ctx context.Context, qtx *store.Queries, mutation 
 	}
 	response, err := input.Response(current, current.Doc, mutation.WireVersion)
 	return mutationRunResult{Response: response}, err
+}
+
+func lockReviewsForDelete(ctx context.Context, qtx *store.Queries, resumeID uuid.UUID) error {
+	if _, err := qtx.LockResumeWithReviews(ctx, resumeID); err != nil {
+		return fmt.Errorf("resumeapi: lock deleted resume: %w", err)
+	}
+	if _, err := qtx.LockReviewsOfResume(ctx, resumeID); err != nil {
+		return fmt.Errorf("resumeapi: lock deleted resume reviews: %w", err)
+	}
+	if _, err := qtx.LockReviewRemovalsOfResume(ctx, resumeID); err != nil {
+		return fmt.Errorf("resumeapi: lock deleted resume removals: %w", err)
+	}
+	return nil
 }
 
 type photoCandidateOperation struct{ aggregateOperation }

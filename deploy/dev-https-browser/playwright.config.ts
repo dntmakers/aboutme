@@ -11,6 +11,7 @@ const browserModes = [
   'mcp',
   'entry',
   'publish',
+  'shared-review',
   'exports',
   'privacy',
   'sample-start',
@@ -45,7 +46,8 @@ const timeout = mode === 'totp'
       : mode === 'linkedin-import'
         ? 180_000
         : mode === 'editor' || mode === 'public' || mode === 'password-auth'
-          || mode === 'mcp' || mode === 'mcp-ts-sdk' || mode === 'publish' || mode === 'exports'
+          || mode === 'mcp' || mode === 'mcp-ts-sdk' || mode === 'publish' || mode === 'shared-review'
+          || mode === 'exports'
           || mode === 'privacy' || mode === 'sample-start' || mode === 'entry'
           || mode === 'linkedin'
           ? 120_000 : 30_000;

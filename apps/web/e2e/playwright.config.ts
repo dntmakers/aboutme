@@ -88,6 +88,7 @@ export default defineConfig({
         'skill-evidence.spec.ts',
         'knowledge.spec.ts',
         'tracks.spec.ts',
+        'shared-review.spec.ts',
       ],
   timeout: 20_000,
   updateSnapshots: 'none',

@@ -2,7 +2,7 @@ import type { LegalCopy } from './legal';
 
 export const legalEn: LegalCopy = {
   privacyUpdated: 'Last updated December 25, 2026',
-  termsUpdated: 'Last updated November 21, 2026',
+  termsUpdated: 'Last updated December 25, 2026',
   privacyLink: 'Privacy Policy',
   termsLink: 'Terms of Service',
   verifyLink: 'Verify',
@@ -43,6 +43,15 @@ export const legalEn: LegalCopy = {
           + 'for link previews.',
           'Community showcase: if you turn it on for a resume, we store '
           + 'when you turned it on and the role you picked.',
+          'Feedback on resumes: if you send feedback on someone\'s resume, we '
+          + 'store the name you type, your comments, which part of the resume '
+          + 'each one is about, the resume\'s address, and when you saved it. '
+          + 'The resume\'s owner sees the name you typed, your comments and '
+          + 'those times. We do not show them your email, your account name or '
+          + 'your account ID. Only you and the owner can read the feedback. If '
+          + 'you block someone from sending you feedback, we store the block '
+          + 'and the name they typed. Opening the feedback page records '
+          + 'nothing.',
           'Sessions: the browser user-agent and IP address of each '
           + 'session, used for security. Settings → Signed-in devices lists '
           + 'your signed-in devices. We delete the IP address and browser '
@@ -104,7 +113,8 @@ export const legalEn: LegalCopy = {
           + 'you under the Terms of Service: to provide your account and '
           + 'the resumes you create, keep the service secure, and send '
           + 'account emails. Optional features (publishing, search and '
-          + 'AI indexing, the community showcase, connected AI agents, '
+          + 'AI indexing, the community showcase, sending feedback on a '
+          + 'resume or accepting it on yours, connected AI agents, '
           + 'Google or LinkedIn sign-in) run only when you turn them on, '
           + 'and you can turn them off at any time. You can end the '
           + 'agreement by deleting your account.',
@@ -240,11 +250,23 @@ export const legalEn: LegalCopy = {
           + 'versions until they are 30 days old or you delete the resume\'s '
           + 'history in the editor. Deleting a resume or your account '
           + 'deletes its history. The export includes your profile, your '
-          + 'resumes with their history, and resume photos. Email us for '
+          + 'resumes with their history, resume photos, and the feedback '
+          + 'you sent and received. Email us for '
           + 'session history. You can disconnect '
           + 'GitHub in Settings and choose to keep or remove the items you '
           + 'attached. The connection and its items are in your data export '
           + 'and are deleted with your account.',
+          'You can edit or delete feedback you sent, and delete feedback you '
+          + 'received, at any time. We keep feedback for up to 180 days after '
+          + 'it was last saved, and delete it earlier when the resume or '
+          + 'either person\'s account is deleted. When one of you deletes '
+          + 'feedback, its text goes at once. For 7 days we keep a record '
+          + 'that it existed: the typed name, the times and who deleted it. '
+          + 'The owner can use it to block the sender, and it counts toward '
+          + 'the sender\'s limits. You can turn feedback off for each resume '
+          + 'when you publish. If an owner reports feedback to us as a '
+          + 'serious breach of the Terms, we read that feedback to check the '
+          + 'report.',
           'When you delete your account:',
         ],
         items: [
@@ -334,6 +356,11 @@ export const legalEn: LegalCopy = {
           + 'you also let aboutme.vn show its preview image, template, '
           + 'language, and the role you picked on the showcase page, '
           + 'until you turn it off or unpublish.',
+          'When you send feedback on someone\'s resume, you let aboutme.vn '
+          + 'store it and show it to that resume\'s owner, together with the '
+          + 'name you typed, until one of you deletes it or it expires. The '
+          + 'owner may delete it or block you without giving a reason. '
+          + 'Feedback is its writer\'s opinion, not aboutme.vn\'s.',
           'You are responsible for what you publish, including its '
           + 'accuracy and your right to share other people\'s '
           + 'information or images.',
@@ -348,6 +375,7 @@ export const legalEn: LegalCopy = {
           'post illegal content;',
           'impersonate anyone;',
           'post other people\'s personal data without their permission;',
+          'threaten, harass or insult people in feedback on their resumes;',
           'send spam, spread malware, or abuse the service or other people.',
         ],
         after: [

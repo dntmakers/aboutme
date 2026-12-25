@@ -44,7 +44,7 @@ func TestExport_HoldsEveryTrackEntryNewestFirst(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &bundle); err != nil {
 		t.Fatal(err)
 	}
-	if bundle.Data.ExportVersion != 6 || len(bundle.Data.Tracks) != 3 {
+	if bundle.Data.ExportVersion != 7 || len(bundle.Data.Tracks) != 3 {
 		t.Fatalf("bundle=%s", response.Body.String())
 	}
 	for i, want := range []track.Entry{second, first, older} {

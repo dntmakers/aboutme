@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import {
-  ChartColumn, FolderKanban, ListChecks, LogOut, Moon, NotebookPen, Settings2,
-  Sun, UserRound,
+  ChartColumn, FolderKanban, ListChecks, LogOut, MessageSquareText, Moon,
+  NotebookPen, Settings2, Sun, UserRound,
 } from '@lucide/vue';
 import { computed } from 'vue';
 import IconButton from '@/components/app/IconButton.vue';
+import { sharedReviewCopy } from '@/i18n/shared-review';
 import { shellCopy } from '@/i18n/shell';
 import {
   DropdownMenu,
@@ -19,6 +20,9 @@ const { logout } = useAuth();
 const { theme, toggleTheme } = useTheme();
 const locale = useRouteLocale();
 const copy = computed(() => shellCopy[locale.value]);
+const feedbackLabel = computed(
+  () => sharedReviewCopy[locale.value].written,
+);
 const themeLabel = computed(() =>
   theme.value === 'dark' ? copy.value.lightTheme : copy.value.darkTheme,
 );
@@ -62,6 +66,12 @@ function signOut(): void {
         @select="navigateTo('/app/views')"
       >
         <ChartColumn aria-hidden="true" />{{ copy.views }}
+      </DropdownMenuItem>
+      <DropdownMenuItem
+        data-testid="account-menu-reviews"
+        @select="navigateTo('/app/reviews')"
+      >
+        <MessageSquareText aria-hidden="true" />{{ feedbackLabel }}
       </DropdownMenuItem>
       <DropdownMenuItem
         data-testid="account-menu-settings"

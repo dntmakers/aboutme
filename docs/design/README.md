@@ -57,7 +57,7 @@ Current behavior lives in code, deployment configuration, and
 | Other   | [Host operations proofs](vietnam-host-operations-proofs.md)            | Deletion checks and production browser proofs                                       |
 | 10      | [Decision status](decisions.md)                                        | ADR index, open gates, and change process                                           |
 | Other   | [Numeric budgets](budgets.md)                                          | Hard limits, rate policies, SLOs, and benchmark protocol                            |
-| Other   | [Feature budgets](budgets-features.md)                                 | Limits of skill evidence, Knowledge and tracks                                      |
+| Other   | [Feature budgets](budgets-features.md)                                 | Limits of skill evidence, Knowledge, tracks and shared review                       |
 | Other   | [Vietnam tech resumes](vietnam-tech-resumes.md)                        | Resume language and writing rules for developers in Vietnam                         |
 | Other   | [Vietnam tech resume entries](vietnam-tech-resumes-entries.md)         | Dates, locations, employers, scores, education, and certificates                    |
 | Other   | [Font catalog](fonts.md)                                               | Font license gate, provenance, coverage, and fallback                               |
@@ -119,6 +119,9 @@ Current behavior lives in code, deployment configuration, and
 | Other   | [Community showcase](showcase.md)                                      | Showcase product scope, decisions, and approvals                                    |
 | Other   | [Showcase contract](showcase-contract.md)                              | Listing fields, filters, delivery, revocation, and compatibility                    |
 | Other   | [Showcase copy](showcase-copy.md)                                      | Approved bilingual interface and legal text                                         |
+| Other   | [Shared review](shared-review.md)                                      | Private feedback on another person's resume: who, what, abuse, removal, attackers   |
+| Other   | [Shared review contract](shared-review-contract.md)                    | Tables, locks, routes, errors, export, operator command, files and tests            |
+| Other   | [Shared review legal text](shared-review-legal.md)                     | Privacy Policy and Terms changes in both languages                                  |
 | Other   | [UI: logo and seal](ui/identity-and-seal.md)                           | Logo, public seal, and state marks                                                  |
 | Other   | [UI: typography and tokens](ui/typography-and-tokens.md)               | Chrome type, color tokens, spacing, radius, buttons, dialogs                        |
 | Other   | [UI: home page](ui/home-page.md)                                       | Home page identity, tokens, layout, and staged rollout                              |
@@ -136,6 +139,7 @@ Current behavior lives in code, deployment configuration, and
 | Other   | [UI: review on other screens](ui/proposed-changes-surfaces.md)         | Counts in the lists, the review setting, and the project editor review              |
 | Other   | [UI: review notices](ui/proposed-changes-notices.md)                   | Consent, MCP guide, privacy notice and Terms text while review is on                |
 | Other   | [UI: skills page](ui/skill-evidence.md)                                | Skills page layout, states, accessibility, copy, and MCP guide lines                |
+| Other   | [UI: shared review](ui/shared-review.md)                               | Public page link, review page, owner's Feedback panel, setting and copy             |
 | Other   | [UI: project pages](ui/project-pages.md)                               | Public project list and project page layout and copy                                |
 | Other   | [UI: Knowledge pages](ui/knowledge.md)                                 | Knowledge index and article layout and copy                                         |
 | Other   | [UI: Tracks workspace](ui/tracks.md)                                   | Tracks page, entry and project dialogs, and copy                                    |

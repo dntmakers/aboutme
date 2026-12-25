@@ -32,15 +32,15 @@ consent the [MCP guide](mcp-guide.md) calls approval.
 
 ## Owner decisions
 
-| #   | Decision                   | Decided (owner, 2026-11-21)                                                                                         |
-| --- | -------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| D1  | What a restore brings back | Text, layout, title and resume language. Never the photo, publish or sharing settings, library projects or evidence |
-| D2  | How long history lasts     | 30 days, at most 50 checkpoints per resume, one per editing session of up to an hour                                |
-| D3  | Tools refused under review | `upload_photo` and `delete_resume`; the assistant tells the owner to use the editor                                 |
-| D4  | Pending proposal lifetime  | 14 days. When the owner revokes an assistant, its pending proposals are discarded                                   |
-| D5  | Export                     | Includes checkpoints and pending proposals; the export cap rises from 16 to 24 MiB; tracks later raise it to 33 MiB |
-| D6  | Release order              | History, then review of resume writes, then review of library project edits                                         |
-| D7  | Default                    | On for every resume, effective while it is published ([roadmap](../plans/roadmap.md#owner-decisions), item 4)       |
+| #   | Decision                   | Decided (owner, 2026-11-21)                                                                                                           |
+| --- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| D1  | What a restore brings back | Text, layout, title and resume language. Never the photo, publish or sharing settings, library projects or evidence                   |
+| D2  | How long history lasts     | 30 days, at most 50 checkpoints per resume, one per editing session of up to an hour                                                  |
+| D3  | Tools refused under review | `upload_photo` and `delete_resume`; the assistant tells the owner to use the editor                                                   |
+| D4  | Pending proposal lifetime  | 14 days. When the owner revokes an assistant, its pending proposals are discarded                                                     |
+| D5  | Export                     | Includes checkpoints and pending proposals; the export cap rises from 16 to 24 MiB; tracks and shared review later raise it to 39 MiB |
+| D6  | Release order              | History, then review of resume writes, then review of library project edits                                                           |
+| D7  | Default                    | On for every resume, effective while it is published ([roadmap](../plans/roadmap.md#owner-decisions), item 4)                         |
 
 The public title and favicon emoji are set with the publish settings, so D1
 leaves them out of checkpoints and restore.
@@ -281,8 +281,10 @@ state, so no revocation fence is added.
 - Export: version 3 in v0.10.0 adds checkpoints; version 4 in v0.10.7 adds
   pending proposals, including those hidden while the flag is off. The version 2
   worst case is about 12.3 MiB; adding 6 MiB of checkpoints and 4 MiB of
-  proposals stays under 24 MiB. Version 5 adds their sources and version 6 adds
-  [tracks](tracks-contract.md#export), whose 9 MiB make the cap 33 MiB.
+  proposals stays under 24 MiB. Version 5 adds their sources, version 6 adds
+  [tracks](tracks-contract.md#export) and version 7 adds
+  [shared review](shared-review-contract.md#export); their 9 MiB and 6 MiB make
+  the cap 39 MiB.
 - Checkpoints and proposals never reach a public read, cache, preview card,
   showcase, sitemap or `llms.txt`.
 - Backups hold them for the backup period after deletion, as they hold every
@@ -317,16 +319,16 @@ They must be unchanged.
 
 [Budgets](budgets.md) takes these values when each part ships.
 
-| Limit                              | Value                        |
-| ---------------------------------- | ---------------------------- |
-| Checkpoints per resume             | 50, and 2 MiB                |
-| Checkpoint age                     | 30 days                      |
-| Checkpoint session                 | 10 minutes idle, 1 hour long |
-| Stored parts per proposal          | 1 MiB                        |
-| Pending proposal bytes per account | 4 MiB                        |
-| Pending proposal lifetime          | 14 days                      |
-| Outcome retention                  | 7 days                       |
-| Account export                     | 33 MiB, tracks included      |
+| Limit                              | Value                         |
+| ---------------------------------- | ----------------------------- |
+| Checkpoints per resume             | 50, and 2 MiB                 |
+| Checkpoint age                     | 30 days                       |
+| Checkpoint session                 | 10 minutes idle, 1 hour long  |
+| Stored parts per proposal          | 1 MiB                         |
+| Pending proposal bytes per account | 4 MiB                         |
+| Pending proposal lifetime          | 14 days                       |
+| Outcome retention                  | 7 days                        |
+| Account export                     | 39 MiB, all sections included |
 
 Bytes are counted as for checkpoints. A tool call that would pass a proposal
 limit answers `proposal_limit`.

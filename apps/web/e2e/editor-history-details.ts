@@ -54,7 +54,7 @@ const TABS = {
 
 const RAIL_ACTIONS = [
   'open-document', 'open-structure', 'open-design', 'open-templates',
-  'open-photo', 'open-history',
+  'open-photo', 'open-feedback', 'open-history',
 ] as const;
 
 const DOCUMENT = JSON.parse(readFileSync(resolvePath(
@@ -249,10 +249,16 @@ async function measureRail(page: Page) {
   }, RAIL_ACTIONS);
 }
 
+function railSizes(width: number) {
+  if (width < 376) return { tool: 40, gap: 0, side: 0 };
+  if (width < 440) return { tool: 40, gap: 4, side: 12 };
+  return { tool: 44, gap: 8, side: 12 };
+}
+
 export async function expectRailGap(page: Page, width: number): Promise<void> {
   const rail = await measureRail(page);
-  const expected = width < 360 ? 4 : 8;
-  const gaps = rail.tools.slice(0, 5).slice(1).map((tool, index) => {
+  const expected = railSizes(width).gap;
+  const gaps = rail.tools.slice(0, 6).slice(1).map((tool, index) => {
     const previous = rail.tools[index]!;
     const gap = rail.horizontal
       ? tool.left - previous.right
@@ -260,7 +266,7 @@ export async function expectRailGap(page: Page, width: number): Promise<void> {
     return Math.abs(gap - expected) <= 1 ? expected : gap;
   });
   expect(gaps, 'History rail gap.').toEqual([expected, expected, expected,
-    expected]);
+    expected, expected]);
 }
 
 export async function expectRailFit(page: Page): Promise<void> {
@@ -275,7 +281,7 @@ export async function expectRailFit(page: Page): Promise<void> {
     railHeight: rail.scrollHeight <= rail.clientHeight + 1,
     page: rail.docOverflow <= 0,
   }, 'History rail fit.').toEqual({
-    tools: 6, inside: true, railWidth: true, railHeight: true, page: true,
+    tools: 7, inside: true, railWidth: true, railHeight: true, page: true,
   });
 }
 
@@ -283,9 +289,9 @@ export async function expectHistoryTool(
   page: Page, locale: HistoryLocale, width: number, open: boolean,
 ): Promise<void> {
   const rail = await measureRail(page);
-  const tool = rail.tools[5]!;
-  const before = rail.tools[4]!;
-  const expected = width < 360 ? 4 : 8;
+  const tool = rail.tools[6]!;
+  const before = rail.tools[5]!;
+  const sizes = railSizes(width);
   const after = rail.horizontal
     ? tool.left - before.right
     : tool.top - before.bottom;
@@ -299,10 +305,10 @@ export async function expectHistoryTool(
     'open-history');
   expect({
     size: [Math.round(tool.width), Math.round(tool.height)],
-    afterSpacer: after >= expected * 2 - 1,
-    atEnd: Math.abs(end - (rail.horizontal ? 12 : 8)) <= 1,
+    afterSpacer: after > sizes.gap * 2 + 1,
+    atEnd: Math.abs(end - (rail.horizontal ? sizes.side : 8)) <= 1,
   }, 'History tool size.').toEqual({
-    size: [44, 44], afterSpacer: true, atEnd: true,
+    size: [sizes.tool, 44], afterSpacer: true, atEnd: true,
   });
   expect(
     rail.tools.map((entry) => entry.pressed),

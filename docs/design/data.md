@@ -9,49 +9,53 @@ three `jsonb` columns for storage and access control.
 The migration files are the exact schema authority. This table describes the
 intended model, not replacement DDL.
 
-| Table                            | Purpose and key rules                                                                                                       |
-| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `users`                          | UUIDv7 identity, unique case-insensitive email, display name, provider avatar key, authentication epoch, timestamps         |
-| `identities`                     | Provider subject linked to one user; unique `(provider, provider_user_id)`; never merged by email                           |
-| `oauth_transactions`             | One-use state, purpose, PKCE verifier, redirect URI, expiry, and OpenID Connect nonce                                       |
-| `sessions`                       | Hashed opaque token, CSRF secret, epoch, activity and expiry, rotation lineage, primary and factor proof times              |
-| `password_credentials`           | Zero-or-one Argon2id hash per user, cascading foreign key, created and changed times                                        |
-| `password_registrations`         | Pending email verification: unique canonical email, name, hash, token digest, 24-hour expiry                                |
-| `password_reset_tokens`          | Single-use reset token digest with 30-minute expiry; unique per user                                                        |
-| `auth_email_jobs`                | Encrypted verification/reset/notification payload with bounded lease, retry, and terminal state                             |
-| `oauth_clients`                  | Internal UUID, nullable exact metadata URL, bounded name and redirect list, created and last-used times                     |
-| `oauth_authorization_codes`      | Unique code digest, client/user/grant, epoch, scopes, S256 challenge, redirect URI, 60-second expiry, consumed time         |
-| `oauth_grants`                   | Unique live (user, client) pair, epoch, granted scopes, created and revoked times                                           |
-| `oauth_tokens`                   | Unique token digest, closed kind, family ID, rotated-from lineage, client/user/grant, expiry, revoked and last-used times   |
-| `second_factor_policies`         | One per enrolled user: random WebAuthn user handle, enforcement start, and last attempt-mail time                           |
-| `webauthn_credentials`           | Owned credential ID, COSE public key, counter, backup flags, transports, and use times                                      |
-| `second_factor_recovery_codes`   | Single-use, domain-separated recovery-code digests and creation time                                                        |
-| `pending_authentications`        | Hashed pending token, CSRF secret, purpose, epoch, optional session binding, expiry, and failure count                      |
-| `webauthn_ceremonies`            | One-use challenge, purpose, account/session or pending binding, epoch, expiry, and optional proposed user handle            |
-| `totp_credentials`               | Zero or one per user: sealed secret, key ID, nonce, format, last used step, failure count, last failure, and cool-down      |
-| `totp_enrollments`               | Ten-minute sealed setup secret bound to account, session, epoch, and issuer; token digest; one row per user                 |
-| `authentication_security_events` | Rejected non-increasing passkey counter values, retained for 180 days                                                       |
-| `projects`                       | Private library: UUIDv7, cascading owner, unique owner/slug, positive revision, JSON document at most 96 KiB, timestamps    |
-| `project_slug_holds`             | Cascading owner, slug and release time; unique owner/slug; held from account-local reuse for 180 days                       |
-| `project_evidence`               | Cascading project, position, kind, GitHub ids, number or tag, URL, names, dates, check binding, rule result and flag        |
-| `github_connections`             | One per account, cascading: nullable GitHub user id, login and connect time; a growing generation and binding               |
-| `track_entries`                  | Private tracks: cascading owner, date, kind, plain title and body, technologies, links, optional project, size, revision    |
-| `resumes`                        | Owner, title, optional slug, publish flags, document version, revision, locale, and three JSON parts                        |
-| `resume_preview_cards`           | One per live resume: 16-hex card version, PNG of 1 to 524,288 bytes, render time; cascades with the resume                  |
-| `resume_showcase`                | One per showcase opt-in: opt-in time, role, card version, template ID; cascades                                             |
-| `resume_checkpoints`             | Earlier restorable states of a resume, without the photo; at most 50 and 2 MiB per resume, under 30 days; cascades          |
-| `resume_proposals`               | One assistant's pending changes to one resume, 14 days, or its outcome for 7; unique pending per grant and resume; cascades |
-| `resume_proposal_changes`        | What the owner decides on: part keys, values before and proposed while pending, pinned projects; cascades                   |
-| `project_proposals`              | One assistant's pending update or deletion of a library project, or its outcome; cascades with the account                  |
-| `slug_tombstones`                | Released slug and release time only, no account link; deleted by the privacy sweep 180 days after release                   |
-| `idempotency_records`            | User, concrete operation identity, mutation key, semantic request fingerprint, stored response, expiry                      |
-| `idempotency_usage`              | One per-user retained-record and stored-response-byte counter maintained transactionally                                    |
-| `media_deletion_jobs`            | Exact immutable object key, due time, bounded retry state, terminal outcome, audit timestamps                               |
-| `lifecycle_audit_events`         | Fixed account-deletion, provider-unlink, and media events, independent of deleted accounts and retained for 180 days        |
-| `privacy_sweep_state`            | Durable cursor for bounded weekly media reconciliation                                                                      |
-| `public_state`                   | Singleton durable discovery generation advanced with public-membership mutations                                            |
-| `resume_view_days`               | Daily real and filtered view counts per resume; no personal data; 400 days; see viewer analytics                            |
-| `resume_share_signal_days`       | Daily link-preview fetches per resume and platform; no personal data; 400 days                                              |
+| Table                            | Purpose and key rules                                                                                                        |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `users`                          | UUIDv7 identity, unique case-insensitive email, display name, provider avatar key, authentication epoch, timestamps          |
+| `identities`                     | Provider subject linked to one user; unique `(provider, provider_user_id)`; never merged by email                            |
+| `oauth_transactions`             | One-use state, purpose, PKCE verifier, redirect URI, expiry, and OpenID Connect nonce                                        |
+| `sessions`                       | Hashed opaque token, CSRF secret, epoch, activity and expiry, rotation lineage, primary and factor proof times               |
+| `password_credentials`           | Zero-or-one Argon2id hash per user, cascading foreign key, created and changed times                                         |
+| `password_registrations`         | Pending email verification: unique canonical email, name, hash, token digest, 24-hour expiry                                 |
+| `password_reset_tokens`          | Single-use reset token digest with 30-minute expiry; unique per user                                                         |
+| `auth_email_jobs`                | Encrypted verification/reset/notification payload with bounded lease, retry, and terminal state                              |
+| `oauth_clients`                  | Internal UUID, nullable exact metadata URL, bounded name and redirect list, created and last-used times                      |
+| `oauth_authorization_codes`      | Unique code digest, client/user/grant, epoch, scopes, S256 challenge, redirect URI, 60-second expiry, consumed time          |
+| `oauth_grants`                   | Unique live (user, client) pair, epoch, granted scopes, created and revoked times                                            |
+| `oauth_tokens`                   | Unique token digest, closed kind, family ID, rotated-from lineage, client/user/grant, expiry, revoked and last-used times    |
+| `second_factor_policies`         | One per enrolled user: random WebAuthn user handle, enforcement start, and last attempt-mail time                            |
+| `webauthn_credentials`           | Owned credential ID, COSE public key, counter, backup flags, transports, and use times                                       |
+| `second_factor_recovery_codes`   | Single-use, domain-separated recovery-code digests and creation time                                                         |
+| `pending_authentications`        | Hashed pending token, CSRF secret, purpose, epoch, optional session binding, expiry, and failure count                       |
+| `webauthn_ceremonies`            | One-use challenge, purpose, account/session or pending binding, epoch, expiry, and optional proposed user handle             |
+| `totp_credentials`               | Zero or one per user: sealed secret, key ID, nonce, format, last used step, failure count, last failure, and cool-down       |
+| `totp_enrollments`               | Ten-minute sealed setup secret bound to account, session, epoch, and issuer; token digest; one row per user                  |
+| `authentication_security_events` | Rejected non-increasing passkey counter values, retained for 180 days                                                        |
+| `projects`                       | Private library: UUIDv7, cascading owner, unique owner/slug, positive revision, JSON document at most 96 KiB, timestamps     |
+| `project_slug_holds`             | Cascading owner, slug and release time; unique owner/slug; held from account-local reuse for 180 days                        |
+| `project_evidence`               | Cascading project, position, kind, GitHub ids, number or tag, URL, names, dates, check binding, rule result and flag         |
+| `github_connections`             | One per account, cascading: nullable GitHub user id, login and connect time; a growing generation and binding                |
+| `track_entries`                  | Private tracks: cascading owner, date, kind, plain title and body, technologies, links, optional project, size, revision     |
+| `resumes`                        | Owner, title, optional slug, publish flags, document version, revision, locale, and three JSON parts                         |
+| `resume_preview_cards`           | One per live resume: 16-hex card version, PNG of 1 to 524,288 bytes, render time; cascades with the resume                   |
+| `resume_showcase`                | One per showcase opt-in: opt-in time, role, card version, template ID; cascades                                              |
+| `resume_checkpoints`             | Earlier restorable states of a resume, without the photo; at most 50 and 2 MiB per resume, under 30 days; cascades           |
+| `resume_proposals`               | One assistant's pending changes to one resume, 14 days, or its outcome for 7; unique pending per grant and resume; cascades  |
+| `resume_proposal_changes`        | What the owner decides on: part keys, values before and proposed while pending, pinned projects; cascades                    |
+| `project_proposals`              | One assistant's pending update or deletion of a library project, or its outcome; cascades with the account                   |
+| `resume_reviews`                 | One private review per resume and writer: typed name, slug when saved, save and seen revisions, times; cascades from both    |
+| `resume_review_comments`         | Up to 21 plain-text comments per review, each with a section or entry anchor or none, position and resolved mark             |
+| `review_removals`                | One per review its writer or the owner deleted: typed name, times and side, no text; 7 days; cascades from resume and writer |
+| `review_blocks`                  | One per owner and blocked account: typed name and time; cascades from both                                                   |
+| `slug_tombstones`                | Released slug and release time only, no account link; deleted by the privacy sweep 180 days after release                    |
+| `idempotency_records`            | User, concrete operation identity, mutation key, semantic request fingerprint, stored response, expiry                       |
+| `idempotency_usage`              | One per-user retained-record and stored-response-byte counter maintained transactionally                                     |
+| `media_deletion_jobs`            | Exact immutable object key, due time, bounded retry state, terminal outcome, audit timestamps                                |
+| `lifecycle_audit_events`         | Fixed account-deletion, provider-unlink, and media events, independent of deleted accounts and retained for 180 days         |
+| `privacy_sweep_state`            | Durable cursor for bounded weekly media reconciliation                                                                       |
+| `public_state`                   | Singleton durable discovery generation advanced with public-membership mutations                                             |
+| `resume_view_days`               | Daily real and filtered view counts per resume; no personal data; 400 days; see viewer analytics                             |
+| `resume_share_signal_days`       | Daily link-preview fetches per resume and platform; no personal data; 400 days                                               |
 
 Runtime coordination tables, such as the write barrier, replica membership,
 claims, rate buckets and publication transitions, are not part of the current
@@ -79,6 +83,12 @@ public read selects it. An entry may name one library project of the same
 account, checked in Go under the owner lock; deleting that project sets the
 column to null. The [tracks contract](tracks-contract.md#data) owns its columns,
 checks, and the scope checks its migration replaces.
+
+`resumes.reviews_enabled` is a publication setting too: null until an owner
+publishes with the choice shown, and null means closed. A review row belongs to
+two accounts, so every query names the side it reads for. The
+[shared review contract](shared-review-contract.md) owns the four tables, their
+constraints and their transactions.
 
 `media_deletion_jobs` is cleanup state, not media ownership. A transaction that
 removes a photo reference enqueues its validated exact key in the same commit.
@@ -114,16 +124,26 @@ cannot change its bytes.
 
 The database lock order is: the canonical-email advisory lock, the pending
 `password_registrations` row, the `users` row, the slug-claim advisory locks in
-sorted slug order, the `resumes` row (`FOR NO KEY UPDATE`, taken by writes that
-record a checkpoint and by assistant proposals), then the `public_state` row,
-then a `resume_proposals` or `project_proposals` row. Every path follows it and
-skips the locks it does not need: sign-up and verification, provider account
-creation, resume writes including publish and rename, proposal decisions, and
-account deletion. An agent revocation locks its grant after the `users` row and
-before the grant's proposals. The retention sweep locks proposals alone and
-skips locked ones. The operator `account-delete` command runs outside the
-server's in-process fences, so this order alone keeps it from deadlocking with a
-concurrent publish.
+sorted slug order, the `resumes` rows (`FOR NO KEY UPDATE`, taken by writes that
+record a checkpoint or a review and by assistant proposals), the `public_state`
+row, `resume_reviews` rows in ID order, `review_removals` rows in ID order,
+`review_blocks` rows in ID order, then a `resume_proposals` or
+`project_proposals` row. A path that needs two `users` rows, or several
+`resumes` rows, takes them in ID order. An agent revocation locks its grant
+after the `users` row and before the grant's proposals. Every path follows this
+order and skips the locks it does not need: sign-up and verification, provider
+account creation, resume writes including publish and rename, proposal
+decisions, reviews and blocks, and account deletion. Deleting a resume or an
+account locks its reviews, markers and blocks itself; its proposals follow by
+cascade, which keeps them last. The retention sweeps lock one table at a time
+and skip locked rows.
+
+Account deletion alone takes `public_state` before the `resumes` rows. No cycle
+can form: every other transaction that holds both also holds the owner's `users`
+row, which deletion takes first, and a review save, which locks another
+account's resume, never takes `public_state`. The operator `account-delete`
+command runs outside the server's in-process fences, so this order alone keeps
+it from deadlocking with a concurrent publish.
 
 Database constraints enforce global slug uniqueness and format, valid publish
 flag combinations, and the three-resume cap. Resume creation also locks the

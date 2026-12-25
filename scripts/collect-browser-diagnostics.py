@@ -118,6 +118,7 @@ FIXTURES = {
     "skill-evidence.spec.ts": "skills",
     "knowledge.spec.ts": "knowledge",
     "tracks.spec.ts": "tracks",
+    "shared-review.spec.ts": "shared-review",
 }
 REVIEWS = {
     "public-modern-sidebar-vi-dark-390": "resume-screen.spec.ts",

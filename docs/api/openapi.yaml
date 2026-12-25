@@ -174,6 +174,15 @@ tags:
       routes use privacy-safe public DTOs, exact-body validators, and the
       shared public generation gate. They never expose owner resume objects or
       private media keys.
+  - name: reviews
+    description: >-
+      Private feedback on another person's published resume. Only the resume's
+      owner and the writer read a review; no public route shows that one
+      exists. Cookie sessions only: no bearer token or MCP tool reaches these
+      routes. Mutations need the session and CSRF credentials and take no
+      `Idempotency-Key`: an identical save, and a repeated delete, changes
+      nothing. A review carries its own revision, separate from the resume's.
+      See `docs/design/shared-review.md`.
   - name: views
     description: >-
       Anonymous view counts. The public page's script calls start and collect;
@@ -1392,24 +1401,25 @@ paths:
       summary: Download the caller’s portable account data
       security:
         - sessionCookie: []
-      description: "Downloads one complete version-6 JSON bundle of the account
+      description: "Downloads one complete version-7 JSON bundle of the account
         profile, up to three current-version resume documents with checkpoint
         history from the last 30 days at accepted versions (unconvertible history
         is skipped) and assistant changes waiting for review, the private
-        project library, including hidden/private content and incomplete
-        drafts, and every private track entry. Strings are not HTML-escaped. Each
-        normalized photo is separate standard-base64 data with its crop;
-        document.personalDetails.photo is removed. No backend object keys,
-        provider subjects, password/session/CSRF/OAuth credentials or cleanup
-        data appear. Reads account and documents in one database snapshot and
-        buffers the complete attachment before success. A referenced photo that
-        is missing, invalid or over 2 MiB fails the export. Complete response
-        cap: 34,603,008 bytes. No body, query, schema, conditional or
-        idempotency input is accepted. Separate 5/minute account-and-client-IP
-        limit."
+        project library, every private track entry, and the reviews the account
+        received and wrote with its blocks and the records of reviews deleted in
+        the last 7 days, including hidden/private content and incomplete drafts.
+        Strings are not HTML-escaped. Each normalized photo is separate
+        standard-base64 data with its crop; document.personalDetails.photo is
+        removed. No backend object keys, provider subjects,
+        password/session/CSRF/OAuth credentials or cleanup data appear. Reads
+        account and documents in one database snapshot and buffers the complete
+        attachment before success. A referenced photo that is missing, invalid
+        or over 2 MiB fails the export. Complete response cap: 40,894,464 bytes.
+        No body, query, schema, conditional or idempotency input is accepted.
+        Separate 5/minute account-and-client-IP limit."
       responses:
         "200":
-          description: Complete portable JSON attachment, at most 34,603,008 bytes.
+          description: Complete portable JSON attachment, at most 40,894,464 bytes.
           headers:
             Cache-Control:
               schema:
@@ -1431,7 +1441,7 @@ paths:
                 $ref: "#/components/schemas/AccountExport"
               example:
                 data:
-                  exportVersion: 6
+                  exportVersion: 7
                   exportedAt: 2026-09-06T00:00:00Z
                   account:
                     id: 018f5b6a-9a3e-7c21-8b1e-000000000001
@@ -1443,6 +1453,9 @@ paths:
                   resumes: []
                   projects: []
                   tracks: []
+                  writtenReviews: []
+                  removedReviews: []
+                  reviewBlocks: []
         "400":
           description: Bodiless account operation rejects query, body, schema,
             conditional and idempotency inputs.
@@ -3810,6 +3823,7 @@ paths:
                     signInToView: false
                     reviewEnabled: true
                     showcase: null
+                    reviewsEnabled: null
                     schemaVersion: 6
                     createdAt: 2026-08-01T09:00:00Z
                     updatedAt: 2026-08-11T18:20:00Z
@@ -3923,6 +3937,7 @@ paths:
                   signInToView: false
                   reviewEnabled: true
                   showcase: null
+                  reviewsEnabled: null
                   schemaVersion: 6
                   createdAt: 2026-08-12T09:00:00Z
                   updatedAt: 2026-08-12T09:00:00Z
@@ -5353,6 +5368,556 @@ paths:
           $ref: "#/components/responses/ResumeBodyTooLarge"
         "428":
           $ref: "#/components/responses/ResumePreconditionRequired"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+  /review-targets/{slug}:
+    get:
+      operationId: getReviewTarget
+      tags: [reviews]
+      security:
+        - sessionCookie: []
+      summary: Check whether the caller may review a resume
+      description: >-
+        Returns the caller's stored review of the resume at this slug, or null
+        when they have none and may write one. Reading it records nothing.
+      parameters:
+        - $ref: "#/components/parameters/PublicSlug"
+      responses:
+        "200":
+          description: The caller may review this resume.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/ReviewTarget"
+              example:
+                data:
+                  review: null
+        "400":
+          $ref: "#/components/responses/ReviewBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "403":
+          $ref: "#/components/responses/ReviewOwnResume"
+        "404":
+          $ref: "#/components/responses/ReviewUnavailable"
+        "405":
+          $ref: "#/components/responses/ReviewMethodNotAllowed"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+    put:
+      operationId: saveReview
+      tags: [reviews]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      summary: Create or replace the caller's review
+      description: >-
+        Replaces the whole review. Send `If-None-Match: *` to create, or
+        `If-Match` with the review's revision to replace, never both. A save
+        equal to the stored review returns it unchanged whatever the
+        precondition says, so a retry is safe. Changing the text or anchor of
+        a resolved comment reopens it. The request body is at most 32 KiB.
+      parameters:
+        - $ref: "#/components/parameters/PublicSlug"
+        - $ref: "#/components/parameters/ReviewIfMatch"
+        - $ref: "#/components/parameters/ReviewIfNoneMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveReviewRequest"
+            example:
+              reviewerName: Ada
+              comments:
+                - anchor: null
+                  body: Clear and short. Put the newest job first.
+                - anchor:
+                    sectionKey: work
+                    entryId: 7f9c24e8-3b12-4f6a-9d6e-2b1a5c3d4e5f
+                  body: Say what changed for users.
+      responses:
+        "200":
+          $ref: "#/components/responses/ReviewSaved"
+        "400":
+          $ref: "#/components/responses/ReviewBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "403":
+          $ref: "#/components/responses/ReviewSaveForbidden"
+        "404":
+          $ref: "#/components/responses/ReviewUnavailable"
+        "405":
+          $ref: "#/components/responses/ReviewMethodNotAllowed"
+        "409":
+          $ref: "#/components/responses/ReviewLimitReached"
+        "412":
+          $ref: "#/components/responses/ReviewChanged"
+        "413":
+          $ref: "#/components/responses/ResumeBodyTooLarge"
+        "422":
+          $ref: "#/components/responses/ReviewInvalid"
+        "428":
+          $ref: "#/components/responses/ReviewPreconditionRequired"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+  /reviews:
+    get:
+      operationId: listWrittenReviews
+      tags: [reviews]
+      security:
+        - sessionCookie: []
+      summary: List the reviews the caller wrote
+      description: >-
+        Newest save first, without paging. `slug` is the address at the last
+        save; `open` is true only while reviews are open to the caller and
+        that is still the resume's address.
+      responses:
+        "200":
+          description: The caller's reviews of other people's resumes.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        maxItems: 50
+                        items:
+                          $ref: "#/components/schemas/WrittenReviewSummary"
+                          unevaluatedProperties: false
+              example:
+                data:
+                  - id: 018f5b6a-9a3e-7c21-8b1e-0000000000a1
+                    slug: ada-lovelace
+                    open: true
+                    revision: "2"
+                    commentCount: 2
+                    resolvedCount: 1
+                    createdAt: 2026-12-20T09:00:00Z
+                    updatedAt: 2026-12-21T09:00:00Z
+                    expiresAt: 2027-06-17T09:00:00Z
+        "400":
+          $ref: "#/components/responses/ReviewBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "405":
+          $ref: "#/components/responses/ReviewMethodNotAllowed"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+  /reviews/{reviewId}:
+    get:
+      operationId: getWrittenReview
+      tags: [reviews]
+      security:
+        - sessionCookie: []
+      summary: Read a review the caller wrote
+      description: >-
+        Also works after the resume stops taking reviews. A review the caller
+        did not write answers like a missing one.
+      parameters:
+        - $ref: "#/components/parameters/ReviewID"
+      responses:
+        "200":
+          $ref: "#/components/responses/ReviewSaved"
+        "400":
+          $ref: "#/components/responses/ReviewBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "404":
+          $ref: "#/components/responses/ReviewNotFound"
+        "405":
+          $ref: "#/components/responses/ReviewMethodNotAllowed"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+    delete:
+      operationId: deleteWrittenReview
+      tags: [reviews]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      summary: Delete a review the caller wrote
+      description: >-
+        Removes the review for both people, also after the resume stops taking
+        reviews. The text is deleted at once. The resume's owner sees a record
+        without text for 7 days, and it still counts toward the writer's limits
+        in that time. No request body or precondition.
+      parameters:
+        - $ref: "#/components/parameters/ReviewID"
+      responses:
+        "204":
+          description: Deleted for both people.
+        "400":
+          $ref: "#/components/responses/ReviewBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "403":
+          $ref: "#/components/responses/ResumeCsrfRejected"
+        "404":
+          $ref: "#/components/responses/ReviewNotFound"
+        "405":
+          $ref: "#/components/responses/ReviewMethodNotAllowed"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+  /review-counts:
+    get:
+      operationId: listReviewCounts
+      tags: [reviews]
+      security:
+        - sessionCookie: []
+      summary: Count received reviews per owned resume
+      description: >-
+        One item for each owned resume that has any review. `unseen` counts
+        reviews saved since the owner last displayed them.
+      responses:
+        "200":
+          description: Counts for the owner's resumes.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        maxItems: 3
+                        items:
+                          $ref: "#/components/schemas/ReviewCount"
+              example:
+                data:
+                  - resumeId: 018f5b6a-9a3e-7c21-8b1e-000000000010
+                    total: 3
+                    unseen: 1
+        "400":
+          $ref: "#/components/responses/ReviewBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "405":
+          $ref: "#/components/responses/ReviewMethodNotAllowed"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+  /resumes/{id}/reviews:
+    get:
+      operationId: listReceivedReviews
+      tags: [reviews]
+      security:
+        - sessionCookie: []
+      summary: List the reviews of an owned resume
+      description: >-
+        Newest save first, with every comment, without paging, and a record
+        without text of each review deleted in the last 7 days. Works whether
+        or not the resume takes new reviews. The writer appears only by the
+        name they typed. Reading marks nothing as seen.
+      parameters:
+        - $ref: "#/components/parameters/ResumeID"
+      responses:
+        "200":
+          description: The reviews received and the records of deleted ones.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: false
+                        required: [reviews, removed]
+                        properties:
+                          reviews:
+                            type: array
+                            maxItems: 50
+                            items:
+                              $ref: "#/components/schemas/ReceivedReview"
+                          removed:
+                            type: array
+                            description: >-
+                              Reviews deleted in the last 7 days, newest first,
+                              without those of blocked writers.
+                            maxItems: 200
+                            items:
+                              $ref: "#/components/schemas/RemovedReview"
+              example:
+                data:
+                  reviews:
+                    - id: 018f5b6a-9a3e-7c21-8b1e-0000000000a1
+                      reviewerName: Ada
+                      state: new
+                      revision: "1"
+                      createdAt: 2026-12-20T09:00:00Z
+                      updatedAt: 2026-12-20T09:00:00Z
+                      expiresAt: 2027-06-16T09:00:00Z
+                      comments:
+                        - id: 018f5b6a-9a3e-7c21-8b1e-0000000000b1
+                          anchor: null
+                          body: Clear and short.
+                          resolved: false
+                  removed:
+                    - id: 018f5b6a-9a3e-7c21-8b1e-0000000000a2
+                      reviewerName: Grace
+                      removedBy: writer
+                      createdAt: 2026-12-19T09:00:00Z
+                      removedAt: 2026-12-20T10:00:00Z
+                      expiresAt: 2026-12-27T10:00:00Z
+        "400":
+          $ref: "#/components/responses/ReviewBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "404":
+          $ref: "#/components/responses/ResumeNotFound"
+        "405":
+          $ref: "#/components/responses/ReviewMethodNotAllowed"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+  /resumes/{id}/reviews/seen:
+    post:
+      operationId: markReviewsSeen
+      tags: [reviews]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      summary: Mark displayed reviews as seen
+      description: >-
+        Marks each named review as seen up to the revision the owner
+        displayed, so a save that arrives meanwhile stays unseen. Unknown
+        review ids are ignored.
+      parameters:
+        - $ref: "#/components/parameters/ResumeID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MarkReviewsSeenRequest"
+            example:
+              reviews:
+                - id: 018f5b6a-9a3e-7c21-8b1e-0000000000a1
+                  revision: "1"
+      responses:
+        "204":
+          description: Marked.
+        "400":
+          $ref: "#/components/responses/ReviewBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "403":
+          $ref: "#/components/responses/ResumeCsrfRejected"
+        "404":
+          $ref: "#/components/responses/ResumeNotFound"
+        "405":
+          $ref: "#/components/responses/ReviewMethodNotAllowed"
+        "413":
+          $ref: "#/components/responses/ResumeBodyTooLarge"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+  /resumes/{id}/reviews/{reviewId}:
+    delete:
+      operationId: deleteReceivedReview
+      tags: [reviews]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      summary: Delete a received review
+      description: >-
+        Removes the review for both people. The writer may write again. The text
+        is deleted at once. The owner sees a record without text for 7 days, and
+        it still counts toward the writer's limits in that time. No request body
+        or precondition.
+      parameters:
+        - $ref: "#/components/parameters/ResumeID"
+        - $ref: "#/components/parameters/ReviewID"
+      responses:
+        "204":
+          description: Deleted for both people.
+        "400":
+          $ref: "#/components/responses/ReviewBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "403":
+          $ref: "#/components/responses/ResumeCsrfRejected"
+        "404":
+          $ref: "#/components/responses/ReceivedReviewNotFound"
+        "405":
+          $ref: "#/components/responses/ReviewMethodNotAllowed"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+  /resumes/{id}/reviews/{reviewId}/comments/{commentId}:
+    patch:
+      operationId: setReviewCommentResolved
+      tags: [reviews]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      summary: Resolve or reopen a comment
+      description: >-
+        Sets the mark the writer also sees. `If-Match` names the review
+        revision the owner read. The review's revision does not change.
+      parameters:
+        - $ref: "#/components/parameters/ResumeID"
+        - $ref: "#/components/parameters/ReviewID"
+        - $ref: "#/components/parameters/ReviewCommentID"
+        - $ref: "#/components/parameters/ReviewIfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResolveReviewCommentRequest"
+            example:
+              resolved: true
+      responses:
+        "200":
+          $ref: "#/components/responses/ReceivedReviewWritten"
+        "400":
+          $ref: "#/components/responses/ReviewBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "403":
+          $ref: "#/components/responses/ResumeCsrfRejected"
+        "404":
+          $ref: "#/components/responses/ReceivedReviewNotFound"
+        "405":
+          $ref: "#/components/responses/ReviewMethodNotAllowed"
+        "412":
+          $ref: "#/components/responses/ReviewChanged"
+        "413":
+          $ref: "#/components/responses/ResumeBodyTooLarge"
+        "428":
+          $ref: "#/components/responses/ReviewPreconditionRequired"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+  /resumes/{id}/reviews/{reviewId}/block:
+    post:
+      operationId: blockReviewer
+      tags: [reviews]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      summary: Block the writer of a review
+      description: >-
+        Deletes every review that account wrote on any of the owner's resumes
+        and refuses new ones. Works from a review or, for 7 days, from a deleted
+        one. No request body or precondition. A repeat in that time answers
+        `204`.
+      parameters:
+        - $ref: "#/components/parameters/ResumeID"
+        - $ref: "#/components/parameters/ReviewID"
+      responses:
+        "204":
+          description: Blocked, and their reviews deleted.
+        "400":
+          $ref: "#/components/responses/ReviewBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "403":
+          $ref: "#/components/responses/ResumeCsrfRejected"
+        "404":
+          $ref: "#/components/responses/ReceivedReviewNotFound"
+        "405":
+          $ref: "#/components/responses/ReviewMethodNotAllowed"
+        "409":
+          $ref: "#/components/responses/ReviewBlockLimit"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+  /review-blocks:
+    get:
+      operationId: listReviewBlocks
+      tags: [reviews]
+      security:
+        - sessionCookie: []
+      summary: List the owner's blocks
+      description: >-
+        Newest first. A block shows only the name typed in the review it came
+        from.
+      responses:
+        "200":
+          description: The owner's blocks.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        maxItems: 200
+                        items:
+                          $ref: "#/components/schemas/ReviewBlock"
+              example:
+                data:
+                  - id: 018f5b6a-9a3e-7c21-8b1e-0000000000c1
+                    name: Ada
+                    createdAt: 2026-12-21T09:00:00Z
+        "400":
+          $ref: "#/components/responses/ReviewBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "405":
+          $ref: "#/components/responses/ReviewMethodNotAllowed"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+  /review-blocks/{blockId}:
+    delete:
+      operationId: deleteReviewBlock
+      tags: [reviews]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      summary: Remove a block
+      description: >-
+        The account may write again; its deleted reviews do not return. No
+        request body.
+      parameters:
+        - $ref: "#/components/parameters/ReviewBlockID"
+      responses:
+        "204":
+          description: Removed.
+        "400":
+          $ref: "#/components/responses/ReviewBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "403":
+          $ref: "#/components/responses/ResumeCsrfRejected"
+        "404":
+          $ref: "#/components/responses/ReviewNotFound"
+        "405":
+          $ref: "#/components/responses/ReviewMethodNotAllowed"
         "429":
           $ref: "#/components/responses/ResumeRateLimited"
         "500":
@@ -7618,6 +8183,7 @@ components:
               signInToView: false
               reviewEnabled: true
               showcase: null
+              reviewsEnabled: null
               schemaVersion: 6
               createdAt: 2026-08-01T09:00:00Z
               updatedAt: 2026-08-11T18:20:00Z
@@ -7654,6 +8220,7 @@ components:
               signInToView: false
               reviewEnabled: true
               showcase: null
+              reviewsEnabled: null
               schemaVersion: 6
               createdAt: 2026-08-01T09:00:00Z
               updatedAt: 2026-08-12T09:05:00Z
@@ -7690,6 +8257,223 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
+    ReviewBadRequest:
+      description: >-
+        `invalid_client_ip`; `request_invalid` for a malformed path, body,
+        unknown or repeated field, an unexpected body, or both preconditions
+        at once; or `precondition_malformed`.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: request_invalid
+              message: invalid review request
+    ReviewOwnResume:
+      description: >-
+        `review_own_resume`: the caller owns the resume at this slug.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: review_own_resume
+              message: this resume belongs to the caller
+    ReviewSaveForbidden:
+      description: >-
+        `csrf_rejected`, checked before any lookup, or `review_own_resume`
+        when the caller owns the resume at this slug.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: review_own_resume
+              message: this resume belongs to the caller
+    ReviewUnavailable:
+      description: >-
+        `review_unavailable`: the one answer for a missing, private or
+        sign-in-gated resume, one whose owner takes no reviews or blocked the
+        caller, and one that already holds 50 reviews. The cases are
+        indistinguishable.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: review_unavailable
+              message: this resume is not taking reviews
+    ReviewNotFound:
+      description: >-
+        `review_not_found`: missing, deleted, expired, or not the caller's.
+        The cases are indistinguishable.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: review_not_found
+              message: review not found
+    ReceivedReviewNotFound:
+      description: >-
+        `resume_not_found` when the resume is missing or owned by another
+        account; `review_not_found` when it has no such review or comment.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: review_not_found
+              message: review not found
+    ReviewChanged:
+      description: >-
+        `review_changed`: the review's stored revision differs, or a create
+        met a stored review with other content. Read it again.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: review_changed
+              message: the review was saved since it was read
+    ReviewPreconditionRequired:
+      description: >-
+        `precondition_required`: a save sent neither `If-Match` nor
+        `If-None-Match: *`, or a resolve sent no `If-Match`.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: precondition_required
+              message: this mutation requires a review precondition
+    ReviewLimitReached:
+      description: >-
+        A limit on the caller's own reviews: `review_account_full` at 50
+        standing reviews, or `review_daily_limit` at 10 created in 24 hours.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: review_daily_limit
+              message: too many new reviews today
+    ReviewBlockLimit:
+      description: >-
+        `review_block_limit`: the owner already has 200 blocks.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: review_block_limit
+              message: too many blocks
+    ReviewInvalid:
+      description: >-
+        `review_invalid`: a text rule, anchor or comment id.
+        `details.issues[].code` is one of `required`, `too_long`, `too_many`,
+        `too_large`, `duplicate`, `invalid_characters`, `link_not_allowed`,
+        `anchor_unknown` and `comment_unknown`. A hidden entry and a missing
+        one give the same `anchor_unknown`.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: review_invalid
+              message: review is not valid
+              details:
+                issues:
+                  - path: comments[0].body
+                    code: link_not_allowed
+                    message: links are not allowed
+    ReviewMethodNotAllowed:
+      description: >-
+        `method_not_allowed` on a review route.
+      headers:
+        Allow:
+          description: Methods this path serves.
+          schema:
+            type: string
+          example: GET
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: method_not_allowed
+              message: method not allowed
+    ReviewSaved:
+      description: The caller's own review.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/Envelope"
+              - type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/WrittenReview"
+          example:
+            data:
+              id: 018f5b6a-9a3e-7c21-8b1e-0000000000a1
+              slug: ada-lovelace
+              open: true
+              revision: "1"
+              commentCount: 1
+              resolvedCount: 0
+              createdAt: 2026-12-20T09:00:00Z
+              updatedAt: 2026-12-20T09:00:00Z
+              expiresAt: 2027-06-16T09:00:00Z
+              reviewerName: Ada
+              comments:
+                - id: 018f5b6a-9a3e-7c21-8b1e-0000000000b1
+                  anchor:
+                    sectionKey: work
+                    sectionType: work
+                    entryId: 7f9c24e8-3b12-4f6a-9d6e-2b1a5c3d4e5f
+                  body: Say what changed for users.
+                  resolved: false
+    ReceivedReviewWritten:
+      description: The received review after the change.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/Envelope"
+              - type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ReceivedReview"
+          example:
+            data:
+              id: 018f5b6a-9a3e-7c21-8b1e-0000000000a1
+              reviewerName: Ada
+              state: seen
+              revision: "1"
+              createdAt: 2026-12-20T09:00:00Z
+              updatedAt: 2026-12-20T09:00:00Z
+              expiresAt: 2027-06-16T09:00:00Z
+              comments:
+                - id: 018f5b6a-9a3e-7c21-8b1e-0000000000b1
+                  anchor:
+                    sectionKey: work
+                    sectionType: work
+                    entryId: 7f9c24e8-3b12-4f6a-9d6e-2b1a5c3d4e5f
+                  body: Say what changed for users.
+                  resolved: true
     MethodNotAllowedCheckpoint:
       description: "`method_not_allowed` on a history collection or item."
       headers:
@@ -10660,6 +11444,15 @@ components:
             Turning it off leaves pending proposals for the owner to decide.
             Only the web app sets it: no MCP tool reads or changes it. See
             `docs/design/proposal-contract.md`.
+        reviewsEnabled:
+          type: boolean
+          description: >-
+            Let signed-in people send the owner private feedback on this
+            resume. Omitted keeps the stored value, which is null until an owner
+            first sets it. It takes effect only while the resume is live with
+            sign in to view off, and causes no publish issue otherwise. Only the
+            web app sets it: no MCP tool reads or changes it. See
+            `docs/design/shared-review.md`.
     PublishValidationIssue:
       type: object
       description: One deterministic semantic publish-policy issue.
@@ -10752,6 +11545,12 @@ components:
           maxItems: 30
           items:
             $ref: "#/components/schemas/PublicProjectLink"
+        reviewsOpen:
+          type: boolean
+          description: >-
+            Whether the page offers the link to send the owner feedback. Every
+            public JSON read carries it; other uses of this schema omit it. It
+            never says whether any review exists.
     PublicProjectLink:
       type: object
       description: >-
@@ -12253,6 +13052,317 @@ components:
       properties:
         data:
           $ref: "#/components/schemas/SkillEvidence"
+    ReviewSectionType:
+      type: string
+      enum:
+        - profile
+        - work
+        - education
+        - skill
+        - language
+        - certificate
+        - project
+        - custom
+    ReviewAnchor:
+      type: object
+      description: >-
+        The section or entry a comment is about. The target may have left the
+        resume since; the ids and type are all the server keeps.
+      additionalProperties: false
+      required: [sectionKey, sectionType, entryId]
+      properties:
+        sectionKey:
+          type: string
+          maxLength: 36
+          pattern: "^([a-z]+|[0-9a-f-]{36})$"
+        sectionType:
+          $ref: "#/components/schemas/ReviewSectionType"
+        entryId:
+          type: [string, "null"]
+          format: uuid
+          description: Null when the comment is about the whole section.
+    ReviewComment:
+      type: object
+      additionalProperties: false
+      required: [id, anchor, body, resolved]
+      properties:
+        id:
+          type: string
+          format: uuid
+        anchor:
+          description: Null for the one overall note.
+          anyOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ReviewAnchor"
+        body:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: Plain text. Show it as text, never as HTML or links.
+        resolved:
+          type: boolean
+    ReviewTarget:
+      type: object
+      additionalProperties: false
+      required: [review]
+      properties:
+        review:
+          anyOf:
+            - type: "null"
+            - $ref: "#/components/schemas/WrittenReview"
+    WrittenReviewSummary:
+      type: object
+      description: One review the caller wrote, without its text.
+      required:
+        - id
+        - slug
+        - open
+        - revision
+        - commentCount
+        - resolvedCount
+        - createdAt
+        - updatedAt
+        - expiresAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+          minLength: 4
+          maxLength: 30
+          description: The resume's address when the caller last saved.
+        open:
+          type: boolean
+          description: >-
+            Whether the caller may edit now and `slug` is still the resume's
+            address. False says nothing about why.
+        revision:
+          $ref: "#/components/schemas/Revision"
+        commentCount:
+          type: integer
+          minimum: 1
+          maximum: 21
+        resolvedCount:
+          type: integer
+          minimum: 0
+          maximum: 21
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+          description: >-
+            When the daily sweep may delete it, 178 days after `updatedAt`.
+    WrittenReview:
+      allOf:
+        - $ref: "#/components/schemas/WrittenReviewSummary"
+        - type: object
+          required: [reviewerName, comments]
+          properties:
+            reviewerName:
+              type: string
+              minLength: 1
+              maxLength: 80
+            comments:
+              type: array
+              minItems: 1
+              maxItems: 21
+              items:
+                $ref: "#/components/schemas/ReviewComment"
+      unevaluatedProperties: false
+    ReceivedReview:
+      type: object
+      description: >-
+        A review of the caller's resume. It never carries the writer's email,
+        account name, avatar or account id.
+      additionalProperties: false
+      required:
+        - id
+        - reviewerName
+        - state
+        - revision
+        - createdAt
+        - updatedAt
+        - expiresAt
+        - comments
+      properties:
+        id:
+          type: string
+          format: uuid
+        reviewerName:
+          type: string
+          minLength: 1
+          maxLength: 80
+          description: The name the writer typed. Not verified.
+        state:
+          type: string
+          enum: [new, edited, seen]
+          description: >-
+            `new` before the owner first displays it, `edited` when the writer
+            saved after that, else `seen`.
+        revision:
+          $ref: "#/components/schemas/Revision"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+          description: >-
+            When the daily sweep may delete it, 178 days after `updatedAt`.
+        comments:
+          type: array
+          minItems: 1
+          maxItems: 21
+          items:
+            $ref: "#/components/schemas/ReviewComment"
+    RemovedReview:
+      type: object
+      description: >-
+        A record, without text, that a review existed. The owner can block its
+        writer until it expires.
+      additionalProperties: false
+      required: [id, reviewerName, removedBy, createdAt, removedAt, expiresAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The deleted review's id.
+        reviewerName:
+          type: string
+          minLength: 1
+          maxLength: 80
+          description: The name the writer typed. Not verified.
+        removedBy:
+          type: string
+          enum: [writer, owner]
+        createdAt:
+          type: string
+          format: date-time
+        removedAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+          description: 7 days after `removedAt`.
+    SaveReviewRequest:
+      type: object
+      description: >-
+        The whole review. Text is trimmed and normalized to NFC. Control
+        characters other than line feed, line and paragraph separators,
+        invisible characters other than U+200D, U+FE0E and U+FE0F, and text
+        holding `://` or `www.` are `review_invalid`. All comment text together
+        is at most 8 KiB of UTF-8.
+      additionalProperties: false
+      required: [reviewerName, comments]
+      properties:
+        reviewerName:
+          type: string
+          maxLength: 80
+          description: The name the owner sees, 1 to 80 characters on one line.
+        comments:
+          type: array
+          description: >-
+            In display order: at most one overall note, whose anchor is null, and
+            at most 20 anchored comments; at least one in all.
+          maxItems: 21
+          items:
+            type: object
+            additionalProperties: false
+            required: [anchor, body]
+            properties:
+              id:
+                type: string
+                format: uuid
+                description: >-
+                  The id of a stored comment of this review, kept so its resolved
+                  mark survives. Omit it for a new comment.
+              anchor:
+                anyOf:
+                  - type: "null"
+                  - type: object
+                    additionalProperties: false
+                    required: [sectionKey, entryId]
+                    properties:
+                      sectionKey:
+                        type: string
+                        maxLength: 36
+                      entryId:
+                        type: [string, "null"]
+                        format: uuid
+              body:
+                type: string
+                maxLength: 2000
+                description: >-
+                  1 to 2,000 characters for the overall note, 1 to 1,000 for an
+                  anchored comment.
+    MarkReviewsSeenRequest:
+      type: object
+      additionalProperties: false
+      required: [reviews]
+      properties:
+        reviews:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, revision]
+            properties:
+              id:
+                type: string
+                format: uuid
+              revision:
+                $ref: "#/components/schemas/Revision"
+    ResolveReviewCommentRequest:
+      type: object
+      additionalProperties: false
+      required: [resolved]
+      properties:
+        resolved:
+          type: boolean
+    ReviewCount:
+      type: object
+      additionalProperties: false
+      required: [resumeId, total, unseen]
+      properties:
+        resumeId:
+          type: string
+          format: uuid
+        total:
+          type: integer
+          minimum: 1
+          maximum: 50
+        unseen:
+          type: integer
+          minimum: 0
+          maximum: 50
+    ReviewBlock:
+      type: object
+      additionalProperties: false
+      required: [id, name, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+          description: The name typed in the review the block came from.
+        createdAt:
+          type: string
+          format: date-time
     ResumeCheckpointActor:
       oneOf:
         - type: object
@@ -12997,10 +14107,13 @@ components:
             - resumes
             - projects
             - tracks
+            - writtenReviews
+            - removedReviews
+            - reviewBlocks
           properties:
             exportVersion:
               type: integer
-              const: 6
+              const: 7
             exportedAt:
               type: string
               format: date-time
@@ -13024,6 +14137,23 @@ components:
               maxItems: 1000
               items:
                 $ref: "#/components/schemas/TrackEntry"
+            writtenReviews:
+              type: array
+              description: Reviews the account wrote on other people's resumes.
+              maxItems: 50
+              items:
+                $ref: "#/components/schemas/WrittenReview"
+            removedReviews:
+              type: array
+              description: Records of deleted reviews the account wrote.
+              maxItems: 50
+              items:
+                $ref: "#/components/schemas/RemovedReview"
+            reviewBlocks:
+              type: array
+              maxItems: 200
+              items:
+                $ref: "#/components/schemas/ReviewBlock"
             githubConnection:
               description: >-
                 Present only when a GitHub account is connected for
@@ -13095,7 +14225,21 @@ components:
             - photo
             - checkpoints
             - proposals
+            - reviews
+            - removedReviews
           properties:
+            reviews:
+              type: array
+              description: Reviews received on this resume.
+              maxItems: 50
+              items:
+                $ref: "#/components/schemas/ReceivedReview"
+            removedReviews:
+              type: array
+              description: Records of deleted reviews received on this resume.
+              maxItems: 200
+              items:
+                $ref: "#/components/schemas/RemovedReview"
             showcase:
               anyOf:
                 - type: "null"
@@ -13174,6 +14318,7 @@ components:
         - signInToView
         - reviewEnabled
         - showcase
+        - reviewsEnabled
         - schemaVersion
         - createdAt
         - updatedAt
@@ -13240,6 +14385,14 @@ components:
           anyOf:
             - type: "null"
             - $ref: "#/components/schemas/ResumeShowcase"
+        reviewsEnabled:
+          type: [boolean, "null"]
+          description: >-
+            The stored feedback setting: null until the owner first sets it, and
+            null means closed. Reviews are open only while this is true, the
+            resume is live, and sign in to view is off. Owner-only: never part
+            of the public resume JSON or any MCP tool. See
+            `docs/design/shared-review.md`.
         schemaVersion:
           type: integer
           minimum: 1
@@ -13267,6 +14420,7 @@ components:
         showcase:
           state: listed
           role: backend
+        reviewsEnabled: true
         schemaVersion: 6
         createdAt: 2026-08-01T09:00:00Z
         updatedAt: 2026-08-11T18:20:00Z
@@ -14807,6 +15961,55 @@ components:
         type: string
         format: uuid
       example: 018f5b6a-9a3e-7c21-8b1e-000000000010
+    ReviewID:
+      name: reviewId
+      in: path
+      required: true
+      description: A review's id. One the caller has no part in answers like a
+        missing one.
+      schema:
+        type: string
+        format: uuid
+      example: 018f5b6a-9a3e-7c21-8b1e-0000000000a1
+    ReviewCommentID:
+      name: commentId
+      in: path
+      required: true
+      description: The id of a comment of the named review.
+      schema:
+        type: string
+        format: uuid
+      example: 018f5b6a-9a3e-7c21-8b1e-0000000000b1
+    ReviewBlockID:
+      name: blockId
+      in: path
+      required: true
+      description: The id of one of the caller's blocks.
+      schema:
+        type: string
+        format: uuid
+      example: 018f5b6a-9a3e-7c21-8b1e-0000000000c1
+    ReviewIfMatch:
+      name: If-Match
+      in: header
+      required: false
+      description: >-
+        The review's revision as `"r<revision>"`, one strong tag in one field
+        line. It is a review revision, never the resume's. Required to replace a
+        review and to resolve a comment; without it those answer `428`.
+      schema:
+        type: string
+        pattern: '^"r[0-9]+"$'
+      example: '"r1"'
+    ReviewIfNoneMatch:
+      name: If-None-Match
+      in: header
+      required: false
+      description: Exactly `*`, to create a review only when none is stored.
+      schema:
+        type: string
+        const: "*"
+      example: "*"
     PasskeyID:
       name: id
       in: path

@@ -93,6 +93,8 @@ const APP_ROUTE_PATTERNS: readonly RegExp[] = [
   /^\/templates(?:\/[^/]+)?$/u,
   /^\/app\/new$/u,
   /^\/app\/resumes(?:\/[^/]+)?$/u,
+  /^\/app\/review\/[^/]+$/u,
+  /^\/app\/reviews$/u,
   /^\/app\/settings\/sessions$/u,
 ];
 

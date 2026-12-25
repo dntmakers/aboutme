@@ -38,8 +38,11 @@ describe("account privacy contract", () => {
       "resumes",
       "projects",
       "tracks",
+      "writtenReviews",
+      "removedReviews",
+      "reviewBlocks",
     ]);
-    expect(bundle?.properties.exportVersion.const).toBe(6);
+    expect(bundle?.properties.exportVersion.const).toBe(7);
     expect(bundle?.properties.tracks.maxItems).toBe(1000);
     expect(bundle?.properties.tracks.items.$ref).toBe(
       "#/components/schemas/TrackEntry",
@@ -57,7 +60,7 @@ describe("account privacy contract", () => {
       $ref: "#/components/schemas/AccountExportProposal",
     });
     expect(doc.paths["/me/export"].get.description).toContain(
-      "34,603,008 bytes",
+      "40,894,464 bytes",
     );
     const exported = schemas.AccountExportProposal?.properties.changes.items;
     for (const held of [exported, schemas.AccountExportProjectProposal]) {
@@ -77,6 +80,19 @@ describe("account privacy contract", () => {
       "source",
     ]);
     expect(schemas.ProposalSource?.properties.note.maxLength).toBe(80);
+    expect(exportedResume.required).toEqual(
+      expect.arrayContaining(["reviews", "removedReviews"]),
+    );
+    for (const [reviews, name, maxItems] of [
+      [exportedResume.properties.reviews, "ReceivedReview", 50],
+      [exportedResume.properties.removedReviews, "RemovedReview", 200],
+      [bundle?.properties.writtenReviews, "WrittenReview", 50],
+      [bundle?.properties.removedReviews, "RemovedReview", 50],
+      [bundle?.properties.reviewBlocks, "ReviewBlock", 200],
+    ] as const) {
+      expect(reviews.maxItems, name).toBe(maxItems);
+      expect(reviews.items.$ref).toBe(`#/components/schemas/${name}`);
+    }
     expect(bundle?.properties.projects.maxItems).toBe(30);
     expect(bundle?.properties.projects.items.$ref).toBe(
       "#/components/schemas/AccountExportProject",

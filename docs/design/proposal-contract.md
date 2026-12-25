@@ -291,9 +291,10 @@ values.
 Proposals fit the 25,165,824 bytes that version 3 allows: the worst case is
 about 12.3 MiB of version 2 content, 6 MiB of checkpoints and 4 MiB of
 proposals. Version 5 adds their
-[sources](proposal-sources.md#export-and-retention) and version 6 adds
-[tracks](tracks-contract.md#export), which raise the cap by 9 MiB to 34,603,008
-bytes.
+[sources](proposal-sources.md#export-and-retention), version 6 adds
+[tracks](tracks-contract.md#export) and version 7 adds
+[shared review](shared-review-contract.md#export). They raise the cap by 9 MiB
+and 6 MiB to 40,894,464 bytes.
 
 ## Limits
 
