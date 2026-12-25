@@ -45,17 +45,13 @@ export function holdsUnsavedWork(): boolean {
   return [...activeGuards].some((unsafe) => unsafe());
 }
 
-export function useLeaveGuard(
-  unsafe: () => boolean,
-  confirmLeave?: () => Promise<boolean>,
-): void {
+export function useHeldWork(unsafe: () => boolean): void {
   const beforeUnload = (event: BeforeUnloadEvent): void => {
     if (!unsafe()) return;
     event.preventDefault();
     event.returnValue = '';
   };
 
-  onBeforeRouteLeave(() => !unsafe() || (confirmLeave?.() ?? false));
   onMounted(() => {
     activeGuards.add(unsafe);
     window.addEventListener('beforeunload', beforeUnload);
@@ -64,4 +60,12 @@ export function useLeaveGuard(
     activeGuards.delete(unsafe);
     window.removeEventListener('beforeunload', beforeUnload);
   });
+}
+
+export function useLeaveGuard(
+  unsafe: () => boolean,
+  confirmLeave?: () => Promise<boolean>,
+): void {
+  onBeforeRouteLeave(() => !unsafe() || (confirmLeave?.() ?? false));
+  useHeldWork(unsafe);
 }

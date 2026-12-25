@@ -21,6 +21,7 @@ function switchingAuth() {
     user: computed(() => ({ id: userId.value })),
     csrfToken: computed(() => token.value),
     authState: computed(() => 'authenticated' as const),
+    recheckAccount: () => null,
     refresh: vi.fn(async () => {
       userId.value = 'owner-2';
       token.value = 'csrf-owner-2';

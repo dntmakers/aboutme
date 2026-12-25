@@ -23,6 +23,7 @@ export type ShellCopy = {
   readonly lightTheme: string;
   readonly darkTheme: string;
   readonly accountChanged: string;
+  readonly accountChangedHeld: string;
   readonly reload: string;
 };
 
@@ -54,6 +55,10 @@ export const shellCopy: Record<Locale, ShellCopy> = {
       + 'Chưa có gì được lưu, và tài khoản đó vẫn đăng nhập '
       + 'cho đến khi bạn đăng xuất.',
     reload: 'Tải lại trang',
+    accountChangedHeld:
+      'Trình duyệt này đang đăng nhập bằng một tài khoản khác nên chưa có '
+      + 'gì được lưu. Tải lại trang sẽ bỏ các thay đổi chưa lưu. Để giữ lại, '
+      + 'hãy đăng nhập lại bằng tài khoản ban đầu rồi tiếp tục ở đây.',
   },
   en: {
     primaryNavigation: 'Primary navigation',
@@ -81,5 +86,9 @@ export const shellCopy: Record<Locale, ShellCopy> = {
       'This browser is now signed in with another account. Nothing was saved, '
       + 'and that account stays signed in until you log out.',
     reload: 'Reload the page',
+    accountChangedHeld:
+      'This browser is now signed in with another account, so nothing was '
+      + 'saved. Reloading the page discards your unsaved changes. To keep '
+      + 'them, sign in again with the first account, then continue here.',
   },
 };

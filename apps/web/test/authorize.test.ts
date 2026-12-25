@@ -21,6 +21,7 @@ mockNuxtImport('useAuth', () => () => ({
   csrfToken: { value: 'csrf-token' },
   authState: { value: 'authenticated' },
   refresh: async () => {},
+  recheckAccount: () => null,
 }));
 
 const consentMocks = vi.hoisted(() => ({

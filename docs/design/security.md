@@ -101,19 +101,25 @@ it. The agent token routes below choose bearer instead and never parse a cookie;
 the deferred mobile client will make the same one-time choice.
 
 A page writes for one account only. The web client pins the user id from the
-first `GET /me` after a page load or a sign-in on that page, and only sign-in or
-sign-out there replaces the pin. A failed read keeps it. When any later read
-shows another account, the client sends no write and says that the browser is
-now signed in with another account and that nothing was saved. A page with no
-unsaved or held work reloads once. A page whose leave guard reports such work
-does not reload by itself: the notice offers a reload. While the change stands,
-a write first reads `GET /me` once, shared by writes started together. It is
-sent only if that read shows the pinned account again, which also clears the
-notice; another account, no account, or a failed read refuses it. The editor's
-session recovery sends its held work the same way. With no pinned account it
-sends nothing. After `csrf_rejected` it reads `GET /me` and resends once, only
-for the pinned account; an ended session takes the path to sign-in. The
-assistant consent page names the account beside its decision.
+first `GET /me` after a page load or a sign-in on that page. A sign-in there
+replaces the pin, and so does entering an `/app` page from a public one, which
+reads `GET /me` first and holds nothing yet. A failed read and a sign-out keep
+it. When any later read shows another account, the client sends no write and
+says that the browser is now signed in with another account and that nothing was
+saved. A page with no unsaved or held work reloads once. A page holding typed or
+unsaved work does not reload by itself: the notice says that reloading discards
+that work and that signing back in as the pinned account keeps it, and open
+dialogs say the same. Signing out there asks to leave the page. While the change
+stands, the resume list keeps the pinned account's cards and takes no card
+action.
+
+A write reads `GET /me` once before it is sent, when a change stands or the
+pinned account has no token, and writes started together share that read. It is
+refused when another account is signed in, when the pin moved during the read,
+or while the change still stands. With no pinned account it sends nothing. After
+`csrf_rejected` it reads `GET /me` and resends once, only for the pinned
+account; an ended session takes the path to sign-in. The assistant consent page
+names the account beside its decision.
 
 Signing in as another account in the same browser replaces the session cookie
 but does not revoke the earlier session, which stays valid until it expires or

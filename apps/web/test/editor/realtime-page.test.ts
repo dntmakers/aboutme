@@ -69,6 +69,7 @@ describe('resume editor realtime session expiry', () => {
       record: computed(() => record),
       stop: mocks.stopEditor,
       wake: vi.fn(async () => {}),
+      recheckAccount: () => null,
       refresh: vi.fn(async () => {
         record.sessionLost = true;
         return { kind: 'session-lost' };

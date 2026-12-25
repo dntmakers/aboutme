@@ -1,4 +1,4 @@
-import { nextTick, type ComputedRef } from 'vue';
+import { nextTick, type ComputedRef, type Ref } from 'vue';
 import type { Router } from 'vue-router';
 import {
   isLocale,
@@ -100,6 +100,7 @@ function useAccountState() {
   const changed = computed(
     () => Boolean(pinned.value) && seen.value !== pinned.value,
   );
+  const held = useState('aboutme-account-held', () => false);
 
   function observe(userId: string | undefined): void {
     if (userId === undefined) return;
@@ -110,7 +111,9 @@ function useAccountState() {
     if (userId !== pinned.value) {
       markAccountChanged(true);
       queueMicrotask(() => {
-        if (changed.value && !holdsUnsavedWork()) reloadForAccount();
+        if (!changed.value) return;
+        held.value = holdsUnsavedWork();
+        if (!held.value) reloadForAccount();
       });
     } else if (!first) {
       markAccountChanged(false);
@@ -123,11 +126,19 @@ function useAccountState() {
     markAccountChanged(false);
   }
 
-  return { pinned, changed, observe, forget };
+  return { pinned, changed, held, observe, forget };
 }
 
 export function useAccountChanged(): ComputedRef<boolean> {
   return useAccountState().changed;
+}
+
+export function useAccountHeldWork(): Ref<boolean> {
+  return useAccountState().held;
+}
+
+export function adoptOnAppEntry(): Promise<void> | null {
+  return useAccountState().pinned.value ? adoptSignIn() : null;
 }
 
 export async function adoptSignIn(): Promise<void> {
@@ -279,13 +290,17 @@ export function useAuth(): UseAuthReturn {
 
   function recheckAccount(): Promise<boolean> | null {
     account.observe(user.value?.id);
-    if (!account.changed.value) return null;
+    const owner = account.pinned.value;
+    const missingToken = Boolean(owner) && readToken.value === null;
+    if (!account.changed.value && !missingToken) return null;
     accountRead ??= refresh()
       .catch(() => {})
       .finally(() => {
         accountRead = null;
       });
-    return accountRead.then(() => !account.changed.value);
+    return accountRead.then(
+      () => account.pinned.value === owner && !account.changed.value,
+    );
   }
 
   async function mutate<T = void>(
@@ -313,6 +328,9 @@ export function useAuth(): UseAuthReturn {
       });
     };
 
+    if (account.changed.value) {
+      throw new SessionChangedError('account_changed');
+    }
     try {
       return await attempt();
     } catch (error) {
@@ -335,13 +353,15 @@ export function useAuth(): UseAuthReturn {
       await mutate('/api/v1/auth/logout', { method: 'POST' });
     } catch (error) {
       if (
-        error instanceof SessionChangedError
-        && error.kind !== 'account_unknown'
-      ) return;
-      throw error;
+        !(error instanceof SessionChangedError)
+        || error.kind === 'account_unknown'
+      ) throw error;
+      if (error.kind === 'account_changed' && holdsUnsavedWork()) {
+        reloadForAccount();
+      }
+      return;
     }
     data.value = undefined;
-    account.forget();
     await leaveEndedSession(router);
   }
 

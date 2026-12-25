@@ -6,6 +6,7 @@ export const browser = {
   generation: 1,
   meFails: false,
   reads: 0,
+  meGate: null as Promise<void> | null,
   beforeWrite: null as (() => void) | null,
   sent: [] as string[],
   accepted: [] as string[],
@@ -16,6 +17,7 @@ export function resetBrowser(): void {
   browser.generation = 1;
   browser.meFails = false;
   browser.reads = 0;
+  browser.meGate = null;
   browser.beforeWrite = null;
   browser.sent = [];
   browser.accepted = [];
@@ -29,8 +31,9 @@ function currentToken(): string {
 }
 
 export function serveMe(): void {
-  registerEndpoint('/api/v1/me', { method: 'GET', handler: (event) => {
+  registerEndpoint('/api/v1/me', { method: 'GET', handler: async (event) => {
     browser.reads += 1;
+    if (browser.meGate !== null) await browser.meGate;
     if (browser.meFails) {
       setResponseStatus(event, 503);
       return { error: { code: 'unavailable', message: 'x' } };

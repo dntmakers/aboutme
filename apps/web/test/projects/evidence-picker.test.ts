@@ -233,6 +233,37 @@ async function typeLink(value: string): Promise<void> {
 }
 
 describe('evidence picker', () => {
+  it('says what keeps and loses a typed link after a switch', async () => {
+    await mountPicker();
+    await openPicker();
+    expect(dialog().querySelector('[data-testid="held-work-notice"]'))
+      .toBeNull();
+    useState('aboutme-account-pin').value = 'ada';
+    useState('aboutme-account-seen').value = 'bob';
+    await nextTick();
+
+    expect(inDocument('[data-testid="held-work-notice"]').textContent)
+      .toContain('discards your unsaved changes');
+    expect(dialog().contains(inDocument('[data-testid="held-work-notice"]')))
+      .toBe(true);
+    clearNuxtState(['aboutme-account-pin', 'aboutme-account-seen']);
+  });
+
+  it('starts GitHub for the owner it finds after reading the account again',
+    async () => {
+      const { picker, github, user, auth } = await mountPicker();
+      const owner = user.value;
+      user.value = { ...owner!, id: 'someone-else' };
+      auth.recheckAccount.mockImplementation(async () => {
+        user.value = owner;
+        return true;
+      });
+
+      await picker.continueWithGitHub();
+
+      expect(github.start).toHaveBeenCalledOnce();
+    });
+
   beforeEach(() => {
     setSiteLocale('en');
     clearNuxtData();

@@ -8,7 +8,9 @@
       kind="info"
       testid="account-changed-notice"
     >
-      {{ shellCopy[locale].accountChanged }}
+      {{ accountHeld && accountChanged
+        ? shellCopy[locale].accountChangedHeld
+        : shellCopy[locale].accountChanged }}
       <Button
         v-if="accountChanged"
         class="mt-3"
@@ -36,6 +38,7 @@ import {
   reloadForAccount,
   takeAccountChangedNotice,
   useAccountChanged,
+  useAccountHeldWork,
 } from './composables/useAuth';
 import { themeColorMeta, useStoredTheme } from './composables/useTheme';
 import { isIndexablePath } from './i18n/meta';
@@ -56,6 +59,7 @@ const theme = useStoredTheme();
 const locale = useRouteLocale();
 
 const accountChanged = useAccountChanged();
+const accountHeld = useAccountHeldWork();
 const reloadedForAccount = ref(false);
 const accountNotice = computed(
   () => reloadedForAccount.value || accountChanged.value,

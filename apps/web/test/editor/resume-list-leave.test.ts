@@ -79,6 +79,7 @@ function signedIn(): void {
     identities: computed(() => []),
     retryAfterMs: computed(() => null),
     refresh: vi.fn(async () => {}),
+    recheckAccount: () => null,
     mutate: vi.fn(),
   };
 }

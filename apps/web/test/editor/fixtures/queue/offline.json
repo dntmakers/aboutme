@@ -1,0 +1,33 @@
+{ "start": { "revision": "4", "title": "Resume", "fullName": "An", "headline": "Engineer", "entries": { "entry-1": "Engineer", "entry-2": "Lead" } },
+  "cases": [
+    { "name": "a write keeps its key through a long time offline", "steps": [
+      { "offline": true },
+      { "edit": { "kind": "personalField", "path": "fullName", "value": { "present": true, "value": "Bình" } } },
+      { "pass": 60500 },
+      { "check": { "state": "retrying", "alert": false } },
+      { "pass": 1500 },
+      { "check": { "state": "retrying", "alert": true, "queued": 1, "sent": 7, "keys": 1, "gaps": [250, 1000, 2000, 4000, 8000, 16000], "server": { "fullName": "An", "revision": "4" } } },
+      { "edit": { "kind": "personalField", "path": "headline", "value": { "present": true, "value": "Lead" } } },
+      { "offline": false },
+      { "pass": 30000 },
+      { "check": { "state": "saved", "alert": false, "queued": 0, "sent": 9, "keys": 2, "server": { "fullName": "Bình", "headline": "Lead", "revision": "6" } } }
+    ] },
+    { "name": "an edit made offline is sent on top of another device's change", "steps": [
+      { "offline": true },
+      { "edit": { "kind": "personalField", "path": "fullName", "value": { "present": true, "value": "Bình" } } },
+      { "pass": 5000 },
+      { "change": { "headline": "Lead" } },
+      { "offline": false },
+      { "pass": 60000 },
+      { "check": { "state": "saved", "keys": 2, "server": { "fullName": "Bình", "headline": "Lead", "revision": "6" } } }
+    ] },
+    { "name": "an edit made offline to a field changed elsewhere is a conflict", "steps": [
+      { "offline": true },
+      { "edit": { "kind": "personalField", "path": "fullName", "value": { "present": true, "value": "Bình" } } },
+      { "pass": 5000 },
+      { "change": { "fullName": "Xuân" } },
+      { "offline": false },
+      { "pass": 60000 },
+      { "check": { "state": "conflict", "conflicts": 1, "queued": 1, "shown": { "fullName": "Bình" }, "server": { "fullName": "Xuân", "revision": "5" } } }
+    ] }
+  ] }

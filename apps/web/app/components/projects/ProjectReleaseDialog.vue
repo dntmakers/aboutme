@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useHeldWork } from '@/composables/useUnsavedNavigationGuard';
 import { computed, ref, watch } from 'vue';
 
 import FormDialog from '@/components/app/FormDialog.vue';
@@ -98,6 +99,9 @@ function close(): void {
   props.action.reset();
   emit('close');
 }
+
+useHeldWork(() => props.open && props.kind === 'address'
+  && slug.value !== (props.project?.slug ?? ''));
 </script>
 
 <template>

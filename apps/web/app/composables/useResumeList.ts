@@ -23,7 +23,7 @@ import {
   createResumeEditorActions,
   type ResumeEditorActions,
 } from './useResumeEditor';
-import { useAuth, type AuthState } from './useAuth';
+import { useAccountChanged, useAuth, type AuthState } from './useAuth';
 import { hasUnsafeWork } from './useUnsavedNavigationGuard';
 
 type ResumeListView
@@ -101,6 +101,7 @@ export function createNotice(result: CreateResumeResult): CreateNotice {
 
 export function useResumeList(deps: ResumeListDeps = {}): ResumeListController {
   const auth = useAuth();
+  const accountChanged = useAccountChanged();
   const api = deps.api ?? createResumeApi();
   const store = deps.store ?? useResumeStore();
   const runtime = deps.runtime ?? browserEditorRuntime;
@@ -117,6 +118,10 @@ export function useResumeList(deps: ResumeListDeps = {}): ResumeListController {
   const refreshAuth = deps.refreshAuth
     ?? (deps.authState === undefined ? auth.refresh : async () => {});
   const view = ref<ResumeListView>({ kind: 'waiting-auth' });
+  let pinnedView: ResumeListView | null = null;
+  watch(view, (next) => {
+    if (next.kind === 'ready' && !accountChanged.value) pinnedView = next;
+  }, { flush: 'sync' });
   const actionNotice = ref<ResumeListNotice>(null);
   const removalFocusId = ref<string | null>(null);
   const removalFocusVersion = ref(0);
@@ -168,11 +173,13 @@ export function useResumeList(deps: ResumeListDeps = {}): ResumeListController {
       const record = store.recordFor(id);
       if (!hasUnsafeWork(record)) continue;
       const held = record!.attempt;
-      const rename = held?.command.kind === 'metadataField'
-        && held.command.field === 'title';
-      states[id] = rename && held.kind !== 'dispatching' && !held.sending
-        ? 'rename-held'
-        : 'saving';
+      const command = held?.command ?? record!.pending[0];
+      const rename = command?.kind === 'metadataField'
+        && command.field === 'title';
+      const waiting = held
+        ? held.kind !== 'dispatching' && !held.sending
+        : record!.sessionLost || accountChanged.value;
+      states[id] = rename && waiting ? 'rename-held' : 'saving';
     }
     return states;
   });
@@ -200,6 +207,7 @@ export function useResumeList(deps: ResumeListDeps = {}): ResumeListController {
 
   const load = (): Promise<void> => {
     const pending = api.list().then((result) => {
+      if (accountChanged.value) return;
       if (result.kind === 'ready') {
         view.value = { kind: 'ready', items: result.items };
         return;
@@ -213,6 +221,10 @@ export function useResumeList(deps: ResumeListDeps = {}): ResumeListController {
   };
 
   watch(authState, (state) => {
+    if (accountChanged.value && state !== 'anonymous') {
+      view.value = pinnedView ?? view.value;
+      return;
+    }
     if (state === 'loading') {
       view.value = { kind: 'waiting-auth' };
       return;
@@ -333,7 +345,7 @@ export function useResumeList(deps: ResumeListDeps = {}): ResumeListController {
     starting.value += 1;
     try {
       await refreshAuth();
-      if (disposed.value) return null;
+      if (disposed.value || accountChanged.value) return null;
       const read = await api.read(id);
       if (disposed.value) return null;
       if (read.kind !== 'complete') {
@@ -416,8 +428,14 @@ export function useResumeList(deps: ResumeListDeps = {}): ResumeListController {
     }
     const recheck = auth.recheckAccount();
     if (recheck !== null && !(await recheck)) return;
-    const held = store.recordFor(id)?.attempt;
-    if (held === null || held === undefined) return;
+    const record = store.recordFor(id);
+    const held = record?.attempt;
+    if (held === null || held === undefined) {
+      if (record !== undefined && record.pending.length > 0) {
+        await coordinator.flush(id);
+      }
+      return;
+    }
     await coordinator.retry(id, held.command.id);
   };
 

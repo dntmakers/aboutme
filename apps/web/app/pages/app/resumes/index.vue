@@ -47,6 +47,7 @@ function confirmLeave(): Promise<boolean> {
 }
 
 useLeaveGuard(() => list.unsettled(), confirmLeave);
+const accountChanged = useAccountChanged();
 let twinGeneration = 0;
 let twinOwner = auth.user.value?.id;
 let disposed = false;
@@ -133,6 +134,8 @@ function abandonCreate(intentId: string): void {
 }
 
 async function createOtherLanguage(item: ResumeSummary): Promise<void> {
+  const recheck = auth.recheckAccount();
+  if (recheck !== null && !(await recheck)) return;
   const ownerId = auth.user.value?.id;
   if (ownerId === undefined || auth.authState.value !== 'authenticated') {
     await navigateTo('/login');
@@ -188,14 +191,14 @@ async function rename(id: string, title: string): Promise<void> {
   begin(id);
   await list.rename(id, title);
   end(id);
-  renameItem.value = null;
+  if (!accountChanged.value) renameItem.value = null;
 }
 
 async function remove(id: string, title: string): Promise<void> {
   begin(id);
   await list.remove(id, title);
   end(id);
-  deleteItem.value = null;
+  if (!accountChanged.value) deleteItem.value = null;
 }
 </script>
 

@@ -237,8 +237,8 @@ export function useProjectList(
       createState.value = 'limit';
       return;
     }
-    const recheck = auth.recheckAccount?.();
-    if (recheck) {
+    const recheck = auth.recheckAccount();
+    if (recheck !== null) {
       createState.value = 'busy';
       if (!(await recheck)) {
         createState.value = 'session-lost';

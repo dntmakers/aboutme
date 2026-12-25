@@ -76,6 +76,20 @@ describe('an account switch on a page with held work', () => {
     expect(reload).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    ['en', 'discards your unsaved changes', 'sign in again'],
+    ['vi', 'sẽ bỏ các thay đổi chưa lưu', 'đăng nhập lại'],
+  ] as const)('says what keeps and loses the held edits in %s', async (
+    locale, lose, keep,
+  ) => {
+    setSiteLocale(locale);
+
+    const { app } = await switchAccount();
+
+    expect(app.get(notice).text()).toContain(lose);
+    expect(app.get(notice).text()).toContain(keep);
+  });
+
   it('reloads once when the guard reports nothing held', async () => {
     held = false;
 
