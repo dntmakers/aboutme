@@ -57,7 +57,7 @@ retention_fixture_profile_binary() {
   cat >"$proof/go.mod" <<'MOD'
 module retention-profile-proof
 
-go 1.27.4
+go 1.27.5
 
 require github.com/crowdsecurity/crowdsec v1.8.2
 MOD
