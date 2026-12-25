@@ -31,7 +31,7 @@ export const GUIDE_DETAILS = {
       + 'hay dấu gạch chéo ở cuối. Gỡ connector rồi thêm lại.',
       'Trang cấp quyền báo yêu cầu không hợp lệ.',
       'Yêu cầu đã hết hạn hoặc đã được dùng. Bắt đầu kết nối lại từ trợ lý.',
-      'Trang báo bạn đã có 10 trợ lý được kết nối.',
+      'Trang báo bạn đã có 10 trợ lý AI được kết nối.',
       'Thu hồi một trợ lý cũ trong Cài đặt, rồi kết nối lại.',
       'Báo quá nhiều lần thử.',
       'aboutme.vn giới hạn số lần ứng dụng đăng ký và đăng nhập. '

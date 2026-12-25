@@ -185,8 +185,9 @@ for (const width of [390, 1440]) {
       await dialog.getByLabel(copy.title, { exact: true }).fill('Cache keys');
       await noOverflow(page);
       await dialog.getByRole('button', { name: copy.save }).click();
-      await expect(page.getByRole('button', { name: 'Cache keys' }))
-        .toBeVisible();
+      await expect(
+        page.getByRole('button', { name: 'Cache keys', exact: true }),
+      ).toBeVisible();
 
       const search = page.getByRole('searchbox', { name: copy.search });
       await search.fill('nothing');
