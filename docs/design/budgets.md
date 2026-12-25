@@ -41,6 +41,22 @@ the [scaling contract](scaling/README.md) and
 | Project reads and writes              | Count against resume reads and writes per account and IP            | Resume route limiters, same instances                |
 | Project slug claims                   | Count against slug claim attempts per account                       | Slug route limiter, same instance                    |
 
+## Skill evidence
+
+| Budget                      | Limit                                                                    | Where enforced                              |
+| --------------------------- | ------------------------------------------------------------------------ | ------------------------------------------- |
+| Skill evidence reads        | Count against resume reads per account and IP                            | Resume route limiter, same instance         |
+| `get_skill_evidence` calls  | Count against `/mcp` tool calls per token and per user                   | OAuth and MCP rate policies                 |
+| Distinct skills in one view | ≤ 100; a later one sets `truncated`                                      | `internal/skillevidence`                    |
+| Skill term                  | Shown form and key ≤ 120 characters each; a longer term is dropped       | `internal/skillevidence`                    |
+| Skill evidence response     | ≤ 2,097,152 bytes, which the caps above guarantee; never cut             | Worst-case test in `internal/skillevidence` |
+| Queries per read            | ≤ 4, in one read-only transaction                                        | `internal/skillevidenceapi`                 |
+| Alias file                  | ≤ 500 keys and 2,000 variants, each 1 to 40 characters; checked at start | `internal/skillevidence`                    |
+| Career and interview guides | ≤ 16 KiB per guide and language, shared rules included                   | Guide registry test                         |
+
+The [skill evidence design](skill-evidence.md) owns the rules these bound. The
+view stores nothing, so it has no retention row.
+
 ## Runtime bounds
 
 | Budget                                                   | Target                                                                                                                                                            | Where enforced                                           |

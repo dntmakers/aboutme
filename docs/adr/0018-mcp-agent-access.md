@@ -66,6 +66,15 @@ hold them; a client that requests them is shown the consent page. Seven project
 tools join the fifteen resume tools under the same single validation path
 ([projects contract](../design/projects-contract.md#agents)).
 
+**Skill evidence and career guides.** `get_skill_evidence` returns the
+[skill evidence view](../design/skill-evidence.md) of one resume and needs both
+`resumes:read` and `projects:read`. No scope is added, so no grant or consent
+changes. Two guides, `plan_career_path` and `practice_interview`, are offered as
+prompts and through `get_guide` ([guides](../design/skill-evidence.md#guides)).
+They take no argument but `language` and tell the assistant to call no write
+tool, and aboutme stores nothing from their use. No tool confirms a skill,
+attaches evidence or returns a score.
+
 ## Alternatives rejected
 
 - **Personal access tokens only.** Every agent would hold a full-authority
@@ -125,3 +134,7 @@ Former ADR 0026, unchanged in substance.
   refuses `upload_photo` and `delete_resume` there, and adds `list_proposals`,
   the `outcome` result field and two closed errors. The tool surface here
   changes when that ships.
+- 2026-12-25: Added the skill evidence read tool under the two existing read
+  scopes and two advice-only guides, so planning a career step or practicing for
+  an interview needs no new scope and stores nothing. The tool surface changes
+  when they ship.

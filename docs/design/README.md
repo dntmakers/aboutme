@@ -93,6 +93,8 @@ Current behavior lives in code, deployment configuration, and
 | Other   | [Project entry points](project-entry-points.md)                        | Resume page title links, page bar link and their hydration to project pages         |
 | Other   | [GitHub evidence](github-evidence.md)                                  | Connection, evidence session, confirmed items, outbound requests, and privacy       |
 | Other   | [GitHub evidence picker](github-evidence-picker.md)                    | Attaching evidence to a project, GitHub reads, API, storage, project page           |
+| Other   | [Skill evidence](skill-evidence.md)                                    | Listed skills, matching, owner API, MCP read tool, and career and interview guides  |
+| Other   | [Skill evidence text](skill-evidence-text.md)                          | Alias file and the career and interview guide text in both languages                |
 | Other   | [Change review](change-review.md)                                      | Checkpoints, restore, the review setting, and assistant proposals the owner reviews |
 | Other   | [Resume history contract](resume-history-contract.md)                  | Checkpoint storage, session rule, routes, restore, export, retention and copy       |
 | Other   | [Community showcase](showcase.md)                                      | Showcase product scope, decisions, and approvals                                    |
@@ -109,6 +111,7 @@ Current behavior lives in code, deployment configuration, and
 | Other   | [UI: shell and editor](ui/shell-and-editor.md)                         | App shell, account pages, resume list, editor, and settings                         |
 | Other   | [UI: projects workspace](ui/projects.md)                               | Project list and project editor screens                                             |
 | Other   | [UI: resume history](ui/resume-history.md)                             | Editor History panel, version preview, restore and delete dialogs                   |
+| Other   | [UI: skills page](ui/skill-evidence.md)                                | Skills page layout, states, accessibility, copy, and MCP guide lines                |
 | Other   | [UI: project pages](ui/project-pages.md)                               | Public project list and project page layout and copy                                |
 | Other   | [UI: responsive and accessibility](ui/responsive-and-accessibility.md) | Narrow editor layouts, motion, and accessibility                                    |
 
