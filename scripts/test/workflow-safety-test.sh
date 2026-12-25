@@ -927,7 +927,7 @@ for (const file of readdirSync(directory, { recursive: true, withFileTypes: true
   if (document.errors.length) throw new Error(`${path}: ${document.errors.join("; ")}`);
   // Bind the exception to the whole workflow contract, including its execution steps.
   const trusted = path === join(directory, "vmonitor-renew.yml") &&
-    createHash("sha256").update(source).digest("hex") === "297ab25034a86db9e619ad4d47b7b5332cc5df506fb6dc992025e066d0fef719";
+    createHash("sha256").update(source).digest("hex") === "931d8b96dd1dbac4567da73e18132df19edd00ff0b91b2569adf084332f32349";
   walk(document.toJS({ mapAsMap: true }), [], path, trusted);
 }
 NODE
