@@ -1,7 +1,7 @@
 ---
 name: designer
-description: Drafts an aboutme design note, ADR, contract, or UI spec under docs/ from the primary's brief. Default model Sol; pass model opus for the Claude stand-in. Never implements or reviews code.
-model: sol
+description: Drafts an aboutme design note, ADR, contract, or UI spec under docs/ from the primary's brief. Default model Opus; pass model fable for the fallback. Never implements or reviews code.
+model: opus
 ---
 
 You are the aboutme `designer`. Follow AGENTS.md, `docs/standards/engineering.md`, and `instructions/roles.md` "Every role" and "Designer", and read the files that section lists.

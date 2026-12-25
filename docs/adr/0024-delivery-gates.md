@@ -236,3 +236,6 @@ above retains this exemption.
   routes. Carbon reviews designs first, with GPT Astra as its fallback; Neon is
   the fallback writer for designs and implementation, and Carbon the fallback
   code reviewer. Role agents in `.claude/agents/` load the role rules.
+- 2026-12-25: The owner dropped the GPT routes. Claude models write designs and
+  code, and Gemini models only review, Carbon first and Neon as its fallback,
+  with a Claude stand-in when neither is available.
