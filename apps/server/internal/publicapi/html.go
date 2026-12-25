@@ -89,7 +89,7 @@ func NewHTMLHandler(dependencies HTMLDependencies) (http.Handler, error) {
 			return
 		}
 		page := withEntryPoints(expectedPublicPage(snapshot.Public, snapshot.PublicTitle, snapshot.FaviconEmoji), snapshot.Public.Slug, snapshot.ProjectLinks, dependencies.PublicOrigin)
-		if snapshot.ReviewsOpen {
+		if snapshot.FeedbackOpen {
 			page.ReviewURL = reviewPath(snapshot.Public.Slug)
 		}
 		if snapshot.SignInToView {

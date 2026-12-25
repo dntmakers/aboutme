@@ -1,8 +1,8 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import PublishReviews
-  from '../../app/components/editor/PublishReviews.vue';
+import PublishFeedbackSwitch
+  from '../../app/components/editor/PublishFeedbackSwitch.vue';
 import { publishCopy } from '../../app/i18n/publish';
 import { setSiteLocale } from '../support/locale';
 
@@ -11,11 +11,11 @@ describe.each(['en', 'vi'] as const)('accept feedback (%s)', (locale) => {
   beforeEach(() => setSiteLocale(locale));
 
   it.each([
-    [null, copy.reviews.help],
-    ['public', copy.reviews.needsPublic],
-    ['open-view', copy.reviews.needsOpenView],
+    [null, copy.feedback.help],
+    ['public', copy.feedback.needsPublic],
+    ['open-view', copy.feedback.needsOpenView],
   ] as const)('explains the reason %s', async (reason, text) => {
-    const wrapper = await mountSuspended(PublishReviews, {
+    const wrapper = await mountSuspended(PublishFeedbackSwitch, {
       props: {
         modelValue: false,
         reason,
@@ -25,10 +25,10 @@ describe.each(['en', 'vi'] as const)('accept feedback (%s)', (locale) => {
         copy,
       },
     });
-    expect(wrapper.text()).toContain(copy.reviews.label);
-    expect(wrapper.get('[data-testid="publish-reviews-description"]').text())
+    expect(wrapper.text()).toContain(copy.feedback.label);
+    expect(wrapper.get('[data-testid="publish-feedback-description"]').text())
       .toBe(text);
-    expect(wrapper.get('[data-action="publish-reviews"]')
+    expect(wrapper.get('[data-action="publish-feedback"]')
       .attributes('disabled') !== undefined).toBe(reason !== null);
   });
 });

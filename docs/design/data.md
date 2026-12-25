@@ -84,7 +84,7 @@ account, checked in Go under the owner lock; deleting that project sets the
 column to null. The [tracks contract](tracks-contract.md#data) owns its columns,
 checks, and the scope checks its migration replaces.
 
-`resumes.reviews_enabled` is a publication setting too: null until an owner
+`resumes.feedback_enabled` is a publication setting too: null until an owner
 publishes with the choice shown, and null means closed. A review row belongs to
 two accounts, so every query names the side it reads for. The
 [shared review contract](shared-review-contract.md) owns the four tables, their

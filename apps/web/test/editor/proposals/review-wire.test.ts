@@ -81,11 +81,11 @@ describe('review fields of a summary', () => {
 
   it('keeps assistant review and feedback apart', () => {
     expect(parseSummary({
-      ...value, reviewEnabled: true, reviewsEnabled: false,
-    })).toMatchObject({ reviewEnabled: true, reviewsEnabled: false });
-    expect(parseSummary({ ...value, reviewsEnabled: null }))
-      .toMatchObject({ reviewsEnabled: null });
-    expect(() => parseSummary({ ...value, reviewsEnabled: 'yes' })).toThrow();
+      ...value, reviewEnabled: true, feedbackEnabled: false,
+    })).toMatchObject({ reviewEnabled: true, feedbackEnabled: false });
+    expect(parseSummary({ ...value, feedbackEnabled: null }))
+      .toMatchObject({ feedbackEnabled: null });
+    expect(() => parseSummary({ ...value, feedbackEnabled: 'yes' })).toThrow();
   });
 
   it('refuses a bad count', () => {

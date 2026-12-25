@@ -80,7 +80,7 @@ func (f *fixture) open(t *testing.T, owner uuid.UUID) target {
 		t.Fatal(err)
 	}
 	slug := "review-" + uuid.NewString()[:8]
-	f.exec(t, "UPDATE resumes SET slug = $2, live = true, reviews_enabled = true WHERE id = $1", created.ID, slug)
+	f.exec(t, "UPDATE resumes SET slug = $2, live = true, feedback_enabled = true WHERE id = $1", created.ID, slug)
 	return target{owner: owner, id: created.ID, slug: slug}
 }
 

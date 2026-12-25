@@ -114,7 +114,7 @@ export interface ResumeMetadata {
   readonly publicTitle: string | null;
   readonly faviconEmoji: string | null;
   readonly showcase?: OwnerShowcase | null;
-  readonly reviewsEnabled?: boolean | null;
+  readonly feedbackEnabled?: boolean | null;
   readonly schemaVersion: typeof CURRENT_VERSION;
   readonly createdAt: string;
   readonly updatedAt: string;

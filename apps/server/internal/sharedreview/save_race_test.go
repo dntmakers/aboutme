@@ -26,7 +26,7 @@ func closings() []closing {
 		}
 	}
 	return []closing{
-		{"switch off", update("reviews_enabled = false")},
+		{"switch off", update("feedback_enabled = false")},
 		{"unpublish", update("live = false")},
 		{"sign in to view", update("sign_in_to_view = true")},
 		{"rename", update("slug = 'renamed-' || left(id::text, 8)")},

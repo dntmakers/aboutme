@@ -145,7 +145,7 @@ func (r mutationRecovery) exactStoredPublishResponse(record store.IdempotencyRec
 		envelope.Data.SEOGeoEnabled != r.publish.Effective.SEOGeoEnabled ||
 		envelope.Data.SignInToView != r.publish.Effective.SignInToView ||
 		envelope.Data.ReviewEnabled != r.publish.Effective.ReviewEnabled ||
-		!equalOptional(envelope.Data.ReviewsEnabled, r.publish.Effective.ReviewsEnabled) || !equalOptional(envelope.Data.Slug, r.publish.Effective.Slug) ||
+		!equalOptional(envelope.Data.FeedbackEnabled, r.publish.Effective.FeedbackEnabled) || !equalOptional(envelope.Data.Slug, r.publish.Effective.Slug) ||
 		!equalOptional(envelope.Data.PublicTitle, r.publish.Effective.PublicTitle) ||
 		!equalOptional(envelope.Data.FaviconEmoji, r.publish.Effective.FaviconEmoji) {
 		return errors.New("resumeapi: publish recovery response does not match intended state")
@@ -185,7 +185,7 @@ func (r mutationRecovery) proveCommittedPublish(ctx context.Context, q *store.Qu
 	if row.Revision != r.publish.Effective.Revision || row.Live != r.publish.Effective.Live ||
 		row.DownloadEnabled != r.publish.Effective.DownloadEnabled || row.SEOGeoEnabled != r.publish.Effective.SEOGeoEnabled ||
 		row.SignInToView != r.publish.Effective.SignInToView || row.ReviewEnabled != r.publish.Effective.ReviewEnabled ||
-		!equalOptional(store.OptionalBool(row.ReviewsEnabled), r.publish.Effective.ReviewsEnabled) ||
+		!equalOptional(store.OptionalBool(row.FeedbackEnabled), r.publish.Effective.FeedbackEnabled) ||
 		!equalOptional(row.Slug, r.publish.Effective.Slug) ||
 		!equalOptional(row.PublicTitle, r.publish.Effective.PublicTitle) ||
 		!equalOptional(row.FaviconEmoji, r.publish.Effective.FaviconEmoji) {

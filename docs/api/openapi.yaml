@@ -3823,7 +3823,7 @@ paths:
                     signInToView: false
                     reviewEnabled: true
                     showcase: null
-                    reviewsEnabled: null
+                    feedbackEnabled: null
                     schemaVersion: 6
                     createdAt: 2026-08-01T09:00:00Z
                     updatedAt: 2026-08-11T18:20:00Z
@@ -3937,7 +3937,7 @@ paths:
                   signInToView: false
                   reviewEnabled: true
                   showcase: null
-                  reviewsEnabled: null
+                  feedbackEnabled: null
                   schemaVersion: 6
                   createdAt: 2026-08-12T09:00:00Z
                   updatedAt: 2026-08-12T09:00:00Z
@@ -8183,7 +8183,7 @@ components:
               signInToView: false
               reviewEnabled: true
               showcase: null
-              reviewsEnabled: null
+              feedbackEnabled: null
               schemaVersion: 6
               createdAt: 2026-08-01T09:00:00Z
               updatedAt: 2026-08-11T18:20:00Z
@@ -8220,7 +8220,7 @@ components:
               signInToView: false
               reviewEnabled: true
               showcase: null
-              reviewsEnabled: null
+              feedbackEnabled: null
               schemaVersion: 6
               createdAt: 2026-08-01T09:00:00Z
               updatedAt: 2026-08-12T09:05:00Z
@@ -11444,7 +11444,7 @@ components:
             Turning it off leaves pending proposals for the owner to decide.
             Only the web app sets it: no MCP tool reads or changes it. See
             `docs/design/proposal-contract.md`.
-        reviewsEnabled:
+        feedbackEnabled:
           type: boolean
           description: >-
             Let signed-in people send the owner private feedback on this
@@ -11545,7 +11545,7 @@ components:
           maxItems: 30
           items:
             $ref: "#/components/schemas/PublicProjectLink"
-        reviewsOpen:
+        feedbackOpen:
           type: boolean
           description: >-
             Whether the page offers the link to send the owner feedback. Every
@@ -14318,7 +14318,7 @@ components:
         - signInToView
         - reviewEnabled
         - showcase
-        - reviewsEnabled
+        - feedbackEnabled
         - schemaVersion
         - createdAt
         - updatedAt
@@ -14385,7 +14385,7 @@ components:
           anyOf:
             - type: "null"
             - $ref: "#/components/schemas/ResumeShowcase"
-        reviewsEnabled:
+        feedbackEnabled:
           type: [boolean, "null"]
           description: >-
             The stored feedback setting: null until the owner first sets it, and
@@ -14420,7 +14420,7 @@ components:
         showcase:
           state: listed
           role: backend
-        reviewsEnabled: true
+        feedbackEnabled: true
         schemaVersion: 6
         createdAt: 2026-08-01T09:00:00Z
         updatedAt: 2026-08-11T18:20:00Z

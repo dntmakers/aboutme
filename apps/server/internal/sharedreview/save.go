@@ -93,7 +93,7 @@ func lockTarget(ctx context.Context, q *store.Queries, writer uuid.UUID, slug st
 	if err != nil {
 		return store.Resume{}, fmt.Errorf("sharedreview: lock resume: %w", err)
 	}
-	if err := admitWriter(ctx, q, writer, resume.UserID, publicresume.ReviewsOpen(resume)); err != nil {
+	if err := admitWriter(ctx, q, writer, resume.UserID, publicresume.FeedbackOpen(resume)); err != nil {
 		return store.Resume{}, err
 	}
 	return resume, nil

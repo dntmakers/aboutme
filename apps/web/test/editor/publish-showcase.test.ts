@@ -143,7 +143,7 @@ describe('publish showcase switch', () => {
         'publish-download',
         'publish-seo-geo',
         'publish-sign-in-to-view',
-        'publish-reviews',
+        'publish-feedback',
         'publish-showcase',
       ]);
     });
@@ -154,7 +154,7 @@ describe('publish showcase switch', () => {
       const order = [...dialog().element.querySelectorAll('[role="switch"]')]
         .map((node) => node.getAttribute('data-action'));
       expect(order.slice(-3)).toEqual([
-        'publish-seo-geo', 'publish-reviews', 'publish-showcase',
+        'publish-seo-geo', 'publish-feedback', 'publish-showcase',
       ]);
     });
 

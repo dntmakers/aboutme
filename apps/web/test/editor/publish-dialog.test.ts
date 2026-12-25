@@ -531,7 +531,7 @@ describe('PublishDialog', () => {
       live: true,
       downloadEnabled: true,
       seoGeoEnabled: true,
-      reviewsEnabled: true,
+      feedbackEnabled: true,
     } satisfies PublishCommand);
   });
 
@@ -1788,11 +1788,11 @@ describe('PublishDialog browser tab fields', () => {
       changeReviewCapability.value = true;
       const record = editorRecord({
         live: true, slug: 'ada-lovelace',
-        reviewEnabled: true, reviewsEnabled: false,
+        reviewEnabled: true, feedbackEnabled: false,
       });
       const { actions } = actionsFor(record);
       const wrapper = await mountDialog(record, actions);
-      const feedback = '[data-action="publish-reviews"]';
+      const feedback = '[data-action="publish-feedback"]';
       expect(wrapper.get(reviewSwitch).attributes('aria-checked'))
         .toBe('true');
       expect(wrapper.get(feedback).attributes('aria-checked')).toBe('false');
@@ -1800,7 +1800,7 @@ describe('PublishDialog browser tab fields', () => {
       await press(wrapper, feedback);
       await press(wrapper, '[data-action="publish-submit"]');
       const [first] = vi.mocked(actions.publish.submit).mock.lastCall!;
-      expect(first).toMatchObject({ reviewsEnabled: true });
+      expect(first).toMatchObject({ feedbackEnabled: true });
       expect(first).not.toHaveProperty('reviewEnabled');
 
       await press(wrapper, feedback);
@@ -1808,7 +1808,7 @@ describe('PublishDialog browser tab fields', () => {
       await press(wrapper, '[data-action="publish-submit"]');
       expect(actions.publish.submit).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          reviewEnabled: false, reviewsEnabled: false,
+          reviewEnabled: false, feedbackEnabled: false,
         }));
     });
 

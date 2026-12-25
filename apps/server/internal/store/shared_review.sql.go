@@ -186,21 +186,21 @@ func (q *Queries) GetReceivedReviewWriter(ctx context.Context, arg GetReceivedRe
 
 const getReviewTargetResume = `-- name: GetReviewTargetResume :one
 SELECT id, user_id,
-       (live AND NOT sign_in_to_view AND reviews_enabled IS TRUE)::boolean AS reviews_open
+       (live AND NOT sign_in_to_view AND feedback_enabled IS TRUE)::boolean AS feedback_open
 FROM resumes
 WHERE slug = $1::text
 `
 
 type GetReviewTargetResumeRow struct {
-	ID          uuid.UUID
-	UserID      uuid.UUID
-	ReviewsOpen bool
+	ID           uuid.UUID
+	UserID       uuid.UUID
+	FeedbackOpen bool
 }
 
 func (q *Queries) GetReviewTargetResume(ctx context.Context, slug string) (GetReviewTargetResumeRow, error) {
 	row := q.db.QueryRow(ctx, getReviewTargetResume, slug)
 	var i GetReviewTargetResumeRow
-	err := row.Scan(&i.ID, &i.UserID, &i.ReviewsOpen)
+	err := row.Scan(&i.ID, &i.UserID, &i.FeedbackOpen)
 	return i, err
 }
 
@@ -608,12 +608,12 @@ func (q *Queries) ListWrittenRemovals(ctx context.Context, arg ListWrittenRemova
 
 const listWrittenReviews = `-- name: ListWrittenReviews :many
 SELECT review.id, review.resume_id, review.reviewer_id, review.reviewer_name, review.slug_seen, review.revision, review.seen_revision, review.created_at, review.updated_at,
-       (resume.live AND NOT resume.sign_in_to_view AND resume.reviews_enabled IS TRUE
+       (resume.live AND NOT resume.sign_in_to_view AND resume.feedback_enabled IS TRUE
         AND resume.slug = review.slug_seen
         AND NOT EXISTS (
             SELECT 1 FROM review_blocks AS block
             WHERE block.owner_id = resume.user_id AND block.blocked_id = review.reviewer_id
-        ))::boolean AS reviews_open
+        ))::boolean AS feedback_open
 FROM resume_reviews AS review
 JOIN resumes AS resume ON resume.id = review.resume_id
 WHERE review.reviewer_id = $1::uuid
@@ -633,7 +633,7 @@ type ListWrittenReviewsParams struct {
 
 type ListWrittenReviewsRow struct {
 	ResumeReview ResumeReview
-	ReviewsOpen  bool
+	FeedbackOpen bool
 }
 
 func (q *Queries) ListWrittenReviews(ctx context.Context, arg ListWrittenReviewsParams) ([]ListWrittenReviewsRow, error) {
@@ -660,7 +660,7 @@ func (q *Queries) ListWrittenReviews(ctx context.Context, arg ListWrittenReviews
 			&i.ResumeReview.SeenRevision,
 			&i.ResumeReview.CreatedAt,
 			&i.ResumeReview.UpdatedAt,
-			&i.ReviewsOpen,
+			&i.FeedbackOpen,
 		); err != nil {
 			return nil, err
 		}
@@ -818,7 +818,7 @@ func (q *Queries) LockReviewResume(ctx context.Context, id uuid.UUID) ([]uuid.UU
 }
 
 const lockReviewResumeBySlug = `-- name: LockReviewResumeBySlug :one
-SELECT id, user_id, title, slug, live, download_enabled, seo_geo_enabled, schema_version, revision, lng, personal_details, content, customization, created_at, updated_at, public_title, favicon_emoji, sign_in_to_view, view_pass_epoch, session_actor, session_started_at, session_last_write_at, review_enabled, reviews_enabled FROM resumes
+SELECT id, user_id, title, slug, live, download_enabled, seo_geo_enabled, schema_version, revision, lng, personal_details, content, customization, created_at, updated_at, public_title, favicon_emoji, sign_in_to_view, view_pass_epoch, session_actor, session_started_at, session_last_write_at, review_enabled, feedback_enabled FROM resumes
 WHERE slug = $1::text
 FOR NO KEY UPDATE
 `
@@ -850,7 +850,7 @@ func (q *Queries) LockReviewResumeBySlug(ctx context.Context, slug string) (Resu
 		&i.SessionStartedAt,
 		&i.SessionLastWriteAt,
 		&i.ReviewEnabled,
-		&i.ReviewsEnabled,
+		&i.FeedbackEnabled,
 	)
 	return i, err
 }

@@ -271,7 +271,7 @@ test('proves feedback on a published resume', async ({
   await publish(page, resumeID, async (dialog) => {
     await dialog.locator('[data-action="publish-slug"]').fill(slug);
     await dialog.locator('[data-action="publish-live"]').press('Space');
-    await expect(dialog.locator('[data-action="publish-reviews"]'))
+    await expect(dialog.locator('[data-action="publish-feedback"]'))
       .toBeChecked();
   });
   steps.published = true;
@@ -334,10 +334,10 @@ test('proves feedback on a published resume', async ({
 
   stage('turn-off');
   await publish(page, resumeID, async (dialog) => {
-    const reviews = dialog.locator('[data-action="publish-reviews"]');
-    await expect(reviews).toBeChecked();
-    await reviews.press('Space');
-    await expect(reviews).not.toBeChecked();
+    const feedback = dialog.locator('[data-action="publish-feedback"]');
+    await expect(feedback).toBeChecked();
+    await feedback.press('Space');
+    await expect(feedback).not.toBeChecked();
   });
   await expect.poll(async () => {
     await reviewer.goto(`/${slug}`);

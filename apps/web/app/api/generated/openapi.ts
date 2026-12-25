@@ -2913,7 +2913,7 @@ export interface components {
             /** @description Hold assistant changes for review while this resume is live. Omitted keeps the stored value, which starts as true. Any value is a `disabled` publish issue while `CHANGE_REVIEW_ENABLED` is false. Turning it off leaves pending proposals for the owner to decide. Only the web app sets it: no MCP tool reads or changes it. See `docs/design/proposal-contract.md`. */
             reviewEnabled?: boolean;
             /** @description Let signed-in people send the owner private feedback on this resume. Omitted keeps the stored value, which is null until an owner first sets it. It takes effect only while the resume is live with sign in to view off, and causes no publish issue otherwise. Only the web app sets it: no MCP tool reads or changes it. See `docs/design/shared-review.md`. */
-            reviewsEnabled?: boolean;
+            feedbackEnabled?: boolean;
         };
         /** @description One deterministic semantic publish-policy issue. */
         PublishValidationIssue: {
@@ -2945,7 +2945,7 @@ export interface components {
             /** @description The project link context: one page link per visible entry that links an available library project, in layout order (main, then sidebar) and entry order. Every public JSON read carries it, empty when there is none; other uses of this schema omit it. It never carries a project id. */
             projectLinks?: components["schemas"]["PublicProjectLink"][];
             /** @description Whether the page offers the link to send the owner feedback. Every public JSON read carries it; other uses of this schema omit it. It never says whether any review exists. */
-            reviewsOpen?: boolean;
+            feedbackOpen?: boolean;
         };
         /** @description One linking entry and the absolute address of its project page on the canonical origin. */
         PublicProjectLink: {
@@ -4085,7 +4085,7 @@ export interface components {
          *         "state": "listed",
          *         "role": "backend"
          *       },
-         *       "reviewsEnabled": true,
+         *       "feedbackEnabled": true,
          *       "schemaVersion": 6,
          *       "createdAt": "2026-08-01T09:00:00Z",
          *       "updatedAt": "2026-08-11T18:20:00Z"
@@ -4121,7 +4121,7 @@ export interface components {
             /** @description The community showcase state of this resume: `null` while the resume is not opted in. Owner-only. It is never part of the document, the public resume JSON, or any MCP tool. See `docs/design/showcase.md`. */
             showcase: null | components["schemas"]["ResumeShowcase"];
             /** @description The stored feedback setting: null until the owner first sets it, and null means closed. Reviews are open only while this is true, the resume is live, and sign in to view is off. Owner-only: never part of the public resume JSON or any MCP tool. See `docs/design/shared-review.md`. */
-            reviewsEnabled: boolean | null;
+            feedbackEnabled: boolean | null;
             /** @description Document version this response was emitted at. Equal to the `X-Resume-Schema-Version` response header. */
             schemaVersion: number;
             /** Format: date-time */
@@ -5455,7 +5455,7 @@ export interface components {
                  *         "signInToView": false,
                  *         "reviewEnabled": true,
                  *         "showcase": null,
-                 *         "reviewsEnabled": null,
+                 *         "feedbackEnabled": null,
                  *         "schemaVersion": 6,
                  *         "createdAt": "2026-08-01T09:00:00Z",
                  *         "updatedAt": "2026-08-11T18:20:00Z",
@@ -5494,7 +5494,7 @@ export interface components {
                  *         "signInToView": false,
                  *         "reviewEnabled": true,
                  *         "showcase": null,
-                 *         "reviewsEnabled": null,
+                 *         "feedbackEnabled": null,
                  *         "schemaVersion": 6,
                  *         "createdAt": "2026-08-01T09:00:00Z",
                  *         "updatedAt": "2026-08-12T09:05:00Z",
@@ -11388,7 +11388,7 @@ export interface operations {
                      *           "signInToView": false,
                      *           "reviewEnabled": true,
                      *           "showcase": null,
-                     *           "reviewsEnabled": null,
+                     *           "feedbackEnabled": null,
                      *           "schemaVersion": 6,
                      *           "createdAt": "2026-08-01T09:00:00Z",
                      *           "updatedAt": "2026-08-11T18:20:00Z",
@@ -11485,7 +11485,7 @@ export interface operations {
                      *         "signInToView": false,
                      *         "reviewEnabled": true,
                      *         "showcase": null,
-                     *         "reviewsEnabled": null,
+                     *         "feedbackEnabled": null,
                      *         "schemaVersion": 6,
                      *         "createdAt": "2026-08-12T09:00:00Z",
                      *         "updatedAt": "2026-08-12T09:00:00Z",

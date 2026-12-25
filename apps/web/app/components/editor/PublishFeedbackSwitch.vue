@@ -3,12 +3,12 @@ import { computed, onMounted, useId, watch } from 'vue';
 
 import SwitchField from '@/components/app/SwitchField.vue';
 import { useReviewCounts } from '../../composables/useReviewCounts';
-import type { ReviewsBlockReason } from '../../editor/publishReviews';
+import type { FeedbackBlockReason } from '../../editor/publishFeedbackSwitch';
 import type { PublishCopy } from '../../i18n/publish';
 
 const props = defineProps<{
   readonly modelValue: boolean;
-  readonly reason: ReviewsBlockReason | null;
+  readonly reason: FeedbackBlockReason | null;
   readonly stored: boolean | null;
   readonly resumeId: string;
   readonly busy: boolean;
@@ -16,7 +16,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ 'update:modelValue': [value: boolean] }>();
 
-const helpId = `publish-reviews-help-${useId()}`;
+const helpId = `publish-feedback-help-${useId()}`;
 const counts = useReviewCounts();
 const turningOff = computed(
   () => props.stored === true && props.reason === null && !props.modelValue,
@@ -24,9 +24,9 @@ const turningOff = computed(
 const keeps = computed(() => turningOff.value
   && (counts.state.value.counts[props.resumeId]?.total ?? 0) > 0);
 const help = computed(() => {
-  if (props.reason === 'public') return props.copy.reviews.needsPublic;
-  if (props.reason === 'open-view') return props.copy.reviews.needsOpenView;
-  return props.copy.reviews.help;
+  if (props.reason === 'public') return props.copy.feedback.needsPublic;
+  if (props.reason === 'open-view') return props.copy.feedback.needsOpenView;
+  return props.copy.feedback.help;
 });
 
 function refresh(): void {
@@ -39,30 +39,30 @@ onMounted(refresh);
 <template>
   <div
     class="grid gap-1"
-    data-testid="publish-reviews"
+    data-testid="publish-feedback"
   >
     <SwitchField
       :aria-describedby="helpId"
-      data-action="publish-reviews"
+      data-action="publish-feedback"
       :disabled="busy || reason !== null"
-      :label="copy.reviews.label"
+      :label="copy.feedback.label"
       :model-value="modelValue"
-      name="reviewsEnabled"
+      name="feedbackEnabled"
       @update:model-value="(value) => emit('update:modelValue', value)"
     />
     <p
       :id="helpId"
       class="ml-10 text-sm text-muted-foreground"
-      data-testid="publish-reviews-description"
+      data-testid="publish-feedback-description"
     >
       {{ help }}
     </p>
     <p
       v-if="keeps"
       class="ml-10 text-sm text-foreground"
-      data-testid="publish-reviews-keeps"
+      data-testid="publish-feedback-keeps"
     >
-      {{ copy.reviews.offKeeps }}
+      {{ copy.feedback.offKeeps }}
     </p>
   </div>
 </template>

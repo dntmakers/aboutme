@@ -13,7 +13,7 @@ ORDER BY created_at, id;
 SELECT r.id, r.user_id, r.title, r.slug, r.live, r.download_enabled, r.seo_geo_enabled,
     r.schema_version, r.revision, r.lng, r.personal_details, r.content, r.customization,
     r.created_at, r.updated_at, r.public_title, r.favicon_emoji, r.sign_in_to_view, r.review_enabled,
-    r.reviews_enabled,
+    r.feedback_enabled,
     s.requested_at AS showcase_requested_at, s.role AS showcase_role
 FROM resumes r
 LEFT JOIN resume_showcase s ON s.resume_id = r.id

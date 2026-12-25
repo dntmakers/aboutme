@@ -68,7 +68,7 @@ function panel(
             live: true,
             slug: 'sample-person',
             signInToView: false,
-            reviewsEnabled: true,
+            feedbackEnabled: true,
           },
         },
         current: { document: published.document },

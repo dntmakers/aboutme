@@ -110,7 +110,7 @@ func publicJSON(t *testing.T, h *harness, slug string) (publicresume.Snapshot, [
 		t.Fatalf("read public resume %s: %v", slug, err)
 	}
 	defer lease.Release()
-	response, err := publicapi.NewPublicJSON(snapshot.Public, snapshot.ProjectLinks, snapshot.ReviewsOpen)
+	response, err := publicapi.NewPublicJSON(snapshot.Public, snapshot.ProjectLinks, snapshot.FeedbackOpen)
 	if err != nil {
 		t.Fatal(err)
 	}

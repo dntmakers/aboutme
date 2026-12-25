@@ -49,7 +49,7 @@ type resumeSummaryJSON struct {
 	FaviconEmoji    *string             `json:"faviconEmoji"`
 	SignInToView    bool                `json:"signInToView"`
 	ReviewEnabled   bool                `json:"reviewEnabled"`
-	ReviewsEnabled  *bool               `json:"reviewsEnabled"`
+	FeedbackEnabled *bool               `json:"feedbackEnabled"`
 	Showcase        *resumeShowcaseJSON `json:"showcase"`
 	SchemaVersion   int32               `json:"schemaVersion"`
 	CreatedAt       time.Time           `json:"createdAt"`
@@ -172,7 +172,7 @@ func makeResumeSummary(row resume.Resume, version int32) resumeSummaryJSON {
 		Revision: strconv.FormatInt(row.Revision, 10), Live: row.Live, Slug: row.Slug,
 		DownloadEnabled: row.DownloadEnabled, SEOGeoEnabled: row.SEOGeoEnabled,
 		PublicTitle: row.PublicTitle, FaviconEmoji: row.FaviconEmoji,
-		SignInToView: row.SignInToView, ReviewEnabled: row.ReviewEnabled, ReviewsEnabled: row.ReviewsEnabled, Showcase: showcase,
+		SignInToView: row.SignInToView, ReviewEnabled: row.ReviewEnabled, FeedbackEnabled: row.FeedbackEnabled, Showcase: showcase,
 		SchemaVersion: version, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
 	}
 }

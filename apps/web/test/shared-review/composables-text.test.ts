@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { reviewsSwitch } from '../../app/editor/publishReviews';
+import { feedbackSwitch } from '../../app/editor/publishFeedbackSwitch';
 import {
   cutLabel,
   goneLabel,
@@ -129,6 +129,6 @@ describe('the accept feedback switch', () => {
     [{ stored: true, signInToView: true }, false, 'open-view'],
     [{ stored: true, choice: false }, false, null],
   ])('reads %j', (change, value, reason) => {
-    expect(reviewsSwitch({ ...base, ...change })).toEqual({ value, reason });
+    expect(feedbackSwitch({ ...base, ...change })).toEqual({ value, reason });
   });
 });

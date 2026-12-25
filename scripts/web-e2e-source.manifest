@@ -87,12 +87,12 @@ apps/web/app/components/editor/ProposalClaims.vue
 apps/web/app/components/editor/PublishAccess.vue
 apps/web/app/components/editor/PublishDialog.vue
 apps/web/app/components/editor/PublishFeedback.vue
+apps/web/app/components/editor/PublishFeedbackSwitch.vue
 apps/web/app/components/editor/PublishPageFields.vue
 apps/web/app/components/editor/PublishPreview.vue
 apps/web/app/components/editor/PublishReauthentication.vue
 apps/web/app/components/editor/PublishResult.vue
 apps/web/app/components/editor/PublishReview.vue
-apps/web/app/components/editor/PublishReviews.vue
 apps/web/app/components/editor/PublishShowcase.vue
 apps/web/app/components/editor/SaveStatus.vue
 apps/web/app/components/editor/SealRing.vue
@@ -533,8 +533,8 @@ apps/web/app/editor/proposalsController.ts
 apps/web/app/editor/publicPageMeta.ts
 apps/web/app/editor/publishApi.ts
 apps/web/app/editor/publishController.ts
+apps/web/app/editor/publishFeedbackSwitch.ts
 apps/web/app/editor/publishMessages.ts
-apps/web/app/editor/publishReviews.ts
 apps/web/app/editor/publishShowcase.ts
 apps/web/app/editor/reconcile.ts
 apps/web/app/editor/reducer.ts

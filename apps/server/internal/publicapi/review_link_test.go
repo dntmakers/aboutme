@@ -34,7 +34,7 @@ func reviewReader(t *testing.T, live, signInToView bool, enabled *bool) *publicr
 		Store: formatReadStore{row: store.Resume{
 			ID: formatResumeID, Slug: &slug, Live: live, Revision: 1, Lng: &lng, SchemaVersion: int32(schema.CurrentVersion),
 			PersonalDetails: []byte(`{"fullName":"Ada"}`), Content: []byte(`{}`), Customization: []byte(`{}`),
-			SignInToView: signInToView, ReviewsEnabled: store.NullableBool(enabled),
+			SignInToView: signInToView, FeedbackEnabled: store.NullableBool(enabled),
 		}},
 		Projector: docmigrate.NewIdentityProjector(), Coordinator: newLeaseTestCoordinator(t), Origin: mustPublicOrigin(t),
 	})
@@ -66,17 +66,17 @@ func TestReviewLink_ShowsOnlyWhileOpen(t *testing.T) {
 				t.Fatal(err)
 			}
 			lease.Release()
-			response, err := NewPublicJSON(snapshot.Public, snapshot.ProjectLinks, snapshot.ReviewsOpen)
+			response, err := NewPublicJSON(snapshot.Public, snapshot.ProjectLinks, snapshot.FeedbackOpen)
 			if err != nil {
 				t.Fatal(err)
 			}
 			var envelope struct {
 				Data struct {
-					ReviewsOpen *bool `json:"reviewsOpen"`
+					FeedbackOpen *bool `json:"feedbackOpen"`
 				} `json:"data"`
 			}
-			if err = json.Unmarshal(response.Body, &envelope); err != nil || envelope.Data.ReviewsOpen == nil || *envelope.Data.ReviewsOpen != tc.open {
-				t.Fatalf("public JSON = %s error = %v, want reviewsOpen %v", response.Body, err, tc.open)
+			if err = json.Unmarshal(response.Body, &envelope); err != nil || envelope.Data.FeedbackOpen == nil || *envelope.Data.FeedbackOpen != tc.open {
+				t.Fatalf("public JSON = %s error = %v, want feedbackOpen %v", response.Body, err, tc.open)
 			}
 			if tc.signInToView {
 				return
@@ -216,7 +216,7 @@ func insertReviewedResume(ctx context.Context, t *testing.T, pool *store.Pool) (
 	slug = "review-" + uuid.NewString()[:8]
 	owner = insertReviewUser(ctx, t, pool)
 	if err := pool.QueryRow(ctx, `
-		INSERT INTO resumes (user_id, title, slug, live, seo_geo_enabled, schema_version, lng, personal_details, content, customization, reviews_enabled)
+		INSERT INTO resumes (user_id, title, slug, live, seo_geo_enabled, schema_version, lng, personal_details, content, customization, feedback_enabled)
 		VALUES ($1, 'Reviewed', $2, true, true, $3, 'en', '{"fullName":"Ada"}', '{}', '{}', true) RETURNING id`,
 		owner, slug, docmigrate.CurrentVersion).Scan(&resumeID); err != nil {
 		t.Fatal(err)

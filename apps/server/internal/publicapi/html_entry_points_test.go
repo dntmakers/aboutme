@@ -220,7 +220,7 @@ func TestBlankNamedProjectLeavesTheJSONTheRenderRequestAndThePrintMap(t *testing
 	if len(request.ProjectLinks) != 1 || request.ProjectLinks[0].EntryID != firstProjectEntry || request.ProjectsURL != corpusProjectsURL {
 		t.Fatalf("render request links = %+v, want only the named project", request.ProjectLinks)
 	}
-	response, err := NewPublicJSON(snapshot.Public, snapshot.ProjectLinks, snapshot.ReviewsOpen)
+	response, err := NewPublicJSON(snapshot.Public, snapshot.ProjectLinks, snapshot.FeedbackOpen)
 	if err != nil {
 		t.Fatal(err)
 	}
