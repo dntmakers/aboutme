@@ -136,18 +136,16 @@ maintainer may approve after that gate passes; one approval suffices.
 The owner accepted the evidence and transport. Ship the remaining changes in
 this order, with independent review and exact-commit CI for each release:
 
-1. **Retire the probe.** Disable the workflow and cancel/drain its runs. In a
-   reviewed change remove `.github/workflows/approval-probe.yml`, its assertions
-   in `scripts/test/workflow-contract.test.mjs` and
-   `scripts/test/workflow-safety-test.sh`, `scripts/approval-probe.sh`,
-   `scripts/approval-probe.json`, `scripts/test/approval-probe-test.sh`, their
-   three `Makefile` lines, and `docs/runbooks/approval-probe.md`. Keep the
-   research evidence and Git history. The checker is removed, not retained as
-   the host reference: it permits multi-page history and does not implement the
-   accepted cache or full host verification contract. After that change lands
-   green and no pending run can recreate it, delete the `approval-probe`
-   environment and confirm absence. Environment deletion is a separate primary
-   operation.
+1. **Probe retired.** The probe workflow, checker, pinned IDs, fixtures, and
+   runbook are removed. Its [2026-11-01 run](../../research/approval-probe.md)
+   proved that anonymous reads can tell an accepted self-approval from a
+   rejection, a wrong comment, a missing approval, a rerun, and a cancellation,
+   and that those reads can be cached for 60 seconds. It did not prove
+   multi-page review history, approval by a maintainer other than the
+   dispatcher, or the full-cycle request budget. The checker is not a host
+   reference: it permits multi-page history and lacks the cache wait and full
+   host verification. A maintainer deletes the `approval-probe` environment once
+   no probe run is pending, and confirms its absence.
 2. **Release status and publication names.** Own `deploy/caddy/production/`,
    `deploy/vn/host/quadlet/`, `deploy/vn/tests/`,
    `.github/workflows/release-images.yml`, and its assertions in
