@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 
+import HeldWorkNotice from '@/components/app/HeldWorkNotice.vue';
 import {
   AlertDialog,
   AlertDialogContent,
@@ -44,6 +45,7 @@ function onOpenChange(open: boolean): void {
         <AlertDialogDescription class="break-words">
           {{ question }}
         </AlertDialogDescription>
+        <HeldWorkNotice />
       </AlertDialogHeader>
       <AlertDialogFooter>
         <Button

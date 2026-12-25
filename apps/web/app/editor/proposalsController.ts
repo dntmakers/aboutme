@@ -1,6 +1,10 @@
 import { computed, ref, type ComputedRef, type Ref } from 'vue';
 
-import type { useAuth } from '../composables/useAuth';
+import {
+  isPinnedAccount,
+  sendOwnerWrite,
+  type WriterAuth,
+} from '../composables/pinnedWrite';
 import type { useResumeStore } from '../stores/resumes';
 import type { ServerValidationIssue } from './attempt';
 import { displayProposals } from './proposalDisplay';
@@ -38,14 +42,12 @@ export interface ProposalsControllerDeps {
     | 'setTemplateState'
     | 'markSessionLost'
   >;
-  readonly auth: Pick<
-    ReturnType<typeof useAuth>,
-    'user' | 'csrfToken' | 'authState' | 'refresh'
-  >;
+  readonly auth: WriterAuth;
   readonly runtime: Pick<EditorRuntime, 'uuid' | 'nowEpochMs' | 'delay'>;
   readonly api?: ProposalsApi;
   readonly refresh: () => Promise<unknown>;
   readonly acceptBlocked?: () => boolean;
+  readonly accountChanged?: () => boolean;
 }
 
 export interface ProposalsController {
@@ -223,11 +225,14 @@ export function createProposalsController(
     }
   }
 
+  const accountChanged = (): boolean => deps.accountChanged?.() === true;
+
   async function readOnce(): Promise<void> {
+    if (accountChanged()) return;
     const mine = epoch;
     const before = sent;
     const result = await api.list(deps.resumeId);
-    if (mine !== epoch) return;
+    if (mine !== epoch || accountChanged()) return;
     if (before !== sent || held()) {
       queued = true;
       return;
@@ -284,32 +289,6 @@ export function createProposalsController(
   async function freshRead(): Promise<void> {
     if (loop !== null) await loop;
     await reload();
-  }
-
-  async function dispatch(
-    write: ProposalWrite,
-  ): Promise<ProposalWriteResult> {
-    let refreshed = false;
-    for (;;) {
-      const csrf = deps.auth.csrfToken.value;
-      const state = deps.auth.authState.value;
-      const sameOwner = deps.auth.user.value?.id === write.ownerId;
-      if (state === 'anonymous' || (state === 'authenticated' && !sameOwner)) {
-        return { kind: 'session-lost' };
-      }
-      if (csrf === null || state !== 'authenticated') {
-        return { kind: 'failed' };
-      }
-      const result = await api.write(write, csrf);
-      if (result.kind !== 'csrf-rejected') return result;
-      if (refreshed) return { kind: 'failed' };
-      refreshed = true;
-      try {
-        await deps.auth.refresh();
-      } catch {
-        return { kind: 'failed' };
-      }
-    }
   }
 
   function frozen(action: Action, ownerId: string): ProposalWrite | null {
@@ -508,9 +487,7 @@ export function createProposalsController(
         return;
       }
       case 'session-lost':
-        writes.clear();
-        dialog.value = null;
-        deps.store.markSessionLost(deps.resumeId);
+        loseSession();
         return;
       default:
         forget(write);
@@ -520,16 +497,30 @@ export function createProposalsController(
     }
   }
 
+  function loseSession(): void {
+    writes.clear();
+    dialog.value = null;
+    deps.store.markSessionLost(deps.resumeId);
+  }
+
+  const refused = (action: Action): boolean =>
+    busy.value || coolingDown.value || !online.value
+    || action.changes.length === 0
+    || (action.operation === 'accept' && deps.acceptBlocked?.() === true);
+
   async function run(action: Action): Promise<void> {
-    const ownerId = deps.auth.user.value?.id;
-    if (busy.value || coolingDown.value || !online.value) return;
-    if (ownerId === undefined || action.changes.length === 0) return;
-    if (action.operation === 'accept' && deps.acceptBlocked?.() === true) {
+    if (refused(action)) return;
+    const mine = epoch;
+    const pinned = await isPinnedAccount(deps.auth);
+    if (mine !== epoch || refused(action)) return;
+    if (!pinned) {
+      loseSession();
       return;
     }
+    const ownerId = deps.auth.user.value?.id;
+    if (ownerId === undefined) return;
     const write = frozen(action, ownerId);
     if (write === null) return;
-    const mine = epoch;
     sent += 1;
     busy.value = true;
     banner.value = null;
@@ -543,7 +534,8 @@ export function createProposalsController(
     } else {
       patchCard(action.changes[0]!.id, { busy: action.kind });
     }
-    const result = await dispatch(write);
+    const result: ProposalWriteResult = await sendOwnerWrite(
+      deps.auth, ownerId, (csrfToken) => api.write(write, csrfToken));
     if (mine !== epoch) return;
     busy.value = false;
     for (const change of action.changes) {

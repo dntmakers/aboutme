@@ -32,6 +32,7 @@ mockNuxtImport('useAuth', () => () => ({
   csrfToken: ref('token'),
   authState: ref('authenticated'),
   refresh: async () => {},
+  recheckAccount: () => null,
 }));
 
 const HOSTILE = [

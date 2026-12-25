@@ -11,6 +11,7 @@ import ProjectTechnologies
 import { PROJECT_LIMIT } from '@/components/projects/projectDocument';
 import type { TrackProjectsController }
   from '@/composables/useTrackProjects';
+import { useHeldWork } from '@/composables/useUnsavedNavigationGuard';
 import type { Locale } from '@/i18n/locale';
 import { projectsCopy } from '@/i18n/projects';
 import type { TracksCopy } from '@/i18n/tracks';
@@ -44,6 +45,12 @@ watch(() => props.entry, (entry, previous) => {
   repository.value = '';
   demo.value = '';
 }, { immediate: true });
+
+useHeldWork(() => props.entry !== null && (
+  name.value !== props.entry.title
+  || technologies.value.join('\n') !== props.entry.technologies.join('\n')
+  || useText.value !== (props.entry.body !== '')
+  || repository.value !== '' || demo.value !== ''));
 
 const hasText = computed(() => (props.entry?.body ?? '') !== '');
 const textFits = computed(() =>

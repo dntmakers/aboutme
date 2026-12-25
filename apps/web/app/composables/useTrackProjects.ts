@@ -19,6 +19,7 @@ import {
   type ProjectAddition,
 } from '../components/tracks/trackToProject';
 import type { ResumeSummary } from '../editor/resumeApi';
+import { pinnedOwner } from './pinnedWrite';
 import {
   createProjectsApi,
   sendWithCsrf,
@@ -26,7 +27,7 @@ import {
   type ProjectsApi,
 } from './projectsApi';
 import { createTracksApi, type TracksApi } from './tracksApi';
-import { useAuth } from './useAuth';
+import { useAccountChanged, useAuth } from './useAuth';
 import { intentKeys, useDisposed } from './useProjects';
 import type { TrackListController } from './useTracks';
 
@@ -109,18 +110,24 @@ export function useTrackProjects(
   const projectKeys = intentKeys(uuid);
   const linkKeys = intentKeys(uuid);
   const disposed = useDisposed();
+  const accountChanged = useAccountChanged();
   const atLimit = computed(() => library.value.length >= PROJECT_LIMIT);
 
+  const lostNotice = (): 'session-lost' | null =>
+    accountChanged.value ? null : 'session-lost';
+
   async function load(): Promise<void> {
+    if (accountChanged.value) return;
     const result = await projects.list();
-    if (disposed.value || result.kind !== 'ok') return;
+    if (disposed.value || accountChanged.value || result.kind !== 'ok') return;
     library.value = result.value;
     loaded.value = true;
   }
 
   async function loadResumes(): Promise<void> {
+    if (accountChanged.value) return;
     const result = await linker.resumes();
-    if (disposed.value) return;
+    if (disposed.value || accountChanged.value) return;
     resumes.value = result.kind === 'ready' ? result.items : null;
   }
 
@@ -158,14 +165,16 @@ export function useTrackProjects(
     entry: TrackEntry,
     body: CreateProjectRequest,
   ): Promise<boolean> {
-    const ownerId = auth.user.value?.id;
     if (busy.value) return false;
-    if (ownerId === undefined) {
-      startNotice.value = 'session-lost';
-      return false;
-    }
     busy.value = true;
     startNotice.value = null;
+    const ownerId = await pinnedOwner(auth);
+    if (disposed.value) return false;
+    if (ownerId === null) {
+      busy.value = false;
+      startNotice.value = lostNotice();
+      return false;
+    }
     const key = createKeys.keyFor({ ownerId, body });
     const result = await sendWithCsrf(auth, ownerId, (csrfToken) =>
       projects.create(body, key, csrfToken));
@@ -173,9 +182,9 @@ export function useTrackProjects(
     if (result.kind !== 'ok') {
       busy.value = false;
       const failure = result.kind === 'failed' ? result.failure : 'unavailable';
-      startNotice.value
-        = failure === 'limit' || failure === 'invalid'
-          || failure === 'session-lost'
+      startNotice.value = failure === 'session-lost'
+        ? lostNotice()
+        : failure === 'limit' || failure === 'invalid'
           ? failure
           : 'try-again';
       return false;
@@ -203,15 +212,17 @@ export function useTrackProjects(
     projectId: string,
     addition: ProjectAddition,
   ): Promise<AddOutcome> {
-    const ownerId = auth.user.value?.id;
     const project = library.value.find((item) => item.id === projectId);
     if (busy.value || project === undefined) return STAYS_OPEN;
-    if (ownerId === undefined) {
-      addNotice.value = 'session-lost';
-      return STAYS_OPEN;
-    }
     busy.value = true;
     addNotice.value = null;
+    const ownerId = await pinnedOwner(auth);
+    if (disposed.value) return STAYS_OPEN;
+    if (ownerId === null) {
+      busy.value = false;
+      addNotice.value = lostNotice();
+      return STAYS_OPEN;
+    }
     const name = projectName(project);
     const writes = addition.technologies || addition.text;
     if (writes) {
@@ -233,7 +244,7 @@ export function useTrackProjects(
       if (result.kind !== 'ok') {
         busy.value = false;
         addNotice.value = result.failure === 'session-lost'
-          ? 'session-lost'
+          ? lostNotice()
           : 'try-again';
         return STAYS_OPEN;
       }
@@ -250,15 +261,19 @@ export function useTrackProjects(
       };
       return { kind: 'unlinked' };
     }
-    addNotice.value = 'try-again';
+    addNotice.value = accountChanged.value ? null : 'try-again';
     return STAYS_OPEN;
   }
 
   async function linkAgain(): Promise<string | null> {
     const alert = unlinked.value;
-    const ownerId = auth.user.value?.id;
-    if (alert === null || ownerId === undefined || busy.value) return null;
+    if (alert === null || busy.value) return null;
     busy.value = true;
+    const ownerId = await pinnedOwner(auth);
+    if (ownerId === null) {
+      busy.value = false;
+      return null;
+    }
     const read = await api.read(alert.entryId);
     const linked = read.kind === 'ok'
       && await link(ownerId, alert.projectId, read.value);

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useHeldWork } from '@/composables/useUnsavedNavigationGuard';
 import { computed, ref, watch } from 'vue';
 
 import FormDialog from '@/components/app/FormDialog.vue';
@@ -70,10 +71,13 @@ const retryProviderStart = computed(() =>
   || state.value.kind === 'provider-start-invalid'
   || state.value.kind === 'provider-started-rate-limited');
 
+const firstSlug = (): string =>
+  props.proposedSlug ?? props.project?.slug ?? '';
+
 watch(() => [props.open, props.project?.id] as const, ([open]) => {
   if (!open) return;
   props.action.reset();
-  slug.value = props.proposedSlug ?? props.project?.slug ?? '';
+  slug.value = firstSlug();
   password.value = '';
   providerLinkActivated.value = false;
 }, { immediate: true });
@@ -99,6 +103,9 @@ function close(): void {
   props.action.reset();
   emit('close');
 }
+
+useHeldWork(() => props.open && props.kind === 'address'
+  && slug.value !== firstSlug());
 </script>
 
 <template>

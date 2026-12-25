@@ -21,10 +21,10 @@ import {
   type ProjectProposalWrite,
   type ProjectProposalWriteResult,
 } from './projectProposalsApi';
+import { pinnedOwner, sendOwnerWrite } from './pinnedWrite';
 import {
   createProjectsApi,
   createReleaseAction,
-  sendWithCsrf,
   type ProjectAuth,
   type ProjectResult,
   type ProjectsApi,
@@ -32,7 +32,7 @@ import {
   type ReleaseKind,
   type ReleaseState,
 } from './projectsApi';
-import { useAuth } from './useAuth';
+import { useAccountChanged, useAuth } from './useAuth';
 
 export interface ProjectProposalsInputs {
   readonly projectId: string;
@@ -78,6 +78,7 @@ const REAUTH_KINDS = new Set([
 export function useProjectProposals(inputs: ProjectProposalsInputs) {
   const api = inputs.api ?? createProjectProposalsApi();
   const auth = inputs.auth ?? useAuth();
+  const accountChanged = useAccountChanged();
   const uuid = inputs.uuid ?? (() => crypto.randomUUID());
   const delay = inputs.delay
     ?? ((ms) => new Promise<void>((done) => setTimeout(done, ms)));
@@ -117,13 +118,19 @@ export function useProjectProposals(inputs: ProjectProposalsInputs) {
   }
 
   async function readOnce(): Promise<void> {
+    if (accountChanged.value) return;
     const mine = epoch;
     const before = sent;
+    const shown = list.value;
     if (!answered || list.value.kind === 'failed') {
       list.value = { kind: 'loading' };
     }
     const result = await api.list(inputs.projectId);
     if (mine !== epoch) return;
+    if (accountChanged.value) {
+      list.value = shown;
+      return;
+    }
     if (before !== sent || held()) {
       queued = true;
       return;
@@ -131,8 +138,8 @@ export function useProjectProposals(inputs: ProjectProposalsInputs) {
     if (result.kind === 'ok') {
       answered = true;
       for (const item of result.value.proposals) {
-        const shown = find(item.id);
-        if (shown !== undefined && shown.sequence !== item.sequence) {
+        const current = find(item.id);
+        if (current !== undefined && current.sequence !== item.sequence) {
           setCard(item.id, { updated: true });
         }
       }
@@ -144,7 +151,7 @@ export function useProjectProposals(inputs: ProjectProposalsInputs) {
     list.value = result.kind === 'not-found' || result.kind === 'session-lost'
       ? { kind: 'none' }
       : { kind: 'failed' };
-    if (result.kind === 'session-lost') await inputs.onSessionLost();
+    if (result.kind === 'session-lost') await loseSession();
     if (result.kind === 'not-found') await inputs.onProjectMissing();
   }
 
@@ -217,24 +224,17 @@ export function useProjectProposals(inputs: ProjectProposalsInputs) {
     return write;
   }
 
-  function send(
-    write: ProjectProposalWrite,
+  async function send(
+    ...write: Parameters<typeof freeze>
   ): Promise<ProjectProposalWriteResult> {
-    const ownerId = auth.user.value?.id;
-    if (ownerId === undefined) {
-      return Promise.resolve({ kind: 'session-lost' });
-    }
-    return sendWithCsrf(auth, ownerId, async (token) => {
-      const result = await api.write(write, token);
-      return result.kind === 'csrf-rejected'
-        ? { kind: 'failed' as const, failure: 'csrf-rejected' }
-        : result;
-    }).then((result) =>
-      result.kind === 'failed' && 'failure' in result
-        ? result.failure === 'session-lost'
-          ? { kind: 'session-lost' }
-          : { kind: 'failed' }
-        : result as ProjectProposalWriteResult);
+    const ownerId = await pinnedOwner(auth);
+    if (ownerId === null) return { kind: 'session-lost' };
+    const frozen = freeze(...write);
+    return sendOwnerWrite(auth, ownerId, (token) => api.write(frozen, token));
+  }
+
+  async function loseSession(): Promise<void> {
+    if (!accountChanged.value) await inputs.onSessionLost();
   }
 
   function leave(id: string): void {
@@ -343,7 +343,7 @@ export function useProjectProposals(inputs: ProjectProposalsInputs) {
       }
       case 'session-lost':
         writes.clear();
-        await inputs.onSessionLost();
+        await loseSession();
         return;
       case 'reauth-required':
         return;
@@ -469,7 +469,7 @@ export function useProjectProposals(inputs: ProjectProposalsInputs) {
     const slug = item.proposed?.slug ?? project.slug;
     if (item.kind === 'update' && slug === project.slug) {
       await attempt('accept', item, () =>
-        send(freeze('accept', item, project.revision)));
+        send('accept', item, project.revision));
       return;
     }
     const kind = item.kind === 'delete' ? 'delete' : 'address';
@@ -486,7 +486,7 @@ export function useProjectProposals(inputs: ProjectProposalsInputs) {
     const item = find(id);
     if (item === undefined || held()) return;
     await attempt(item.status === 'stale' ? 'dismiss' : 'reject', item,
-      () => send(freeze('reject', item)));
+      () => send('reject', item));
   }
 
   function cancelConfirmation(): void {
@@ -501,6 +501,9 @@ export function useProjectProposals(inputs: ProjectProposalsInputs) {
     if (on) void reload();
     else reset();
   }, { immediate: true });
+  watch(accountChanged, (changed) => {
+    if (!changed) void reload();
+  });
   watch(() => inputs.project()?.revision, (revision, before) => {
     if (revision !== undefined && before !== undefined && !busy.value) {
       void reload();

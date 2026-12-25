@@ -74,5 +74,11 @@ export function fakeApi() {
 export function fakeAuth(initial: AuthState = 'authenticated') {
   const state = ref<AuthState>(initial);
   const refresh = vi.fn(async () => {});
-  return { state, refresh, auth: { authState: state, refresh } };
+  const recheckAccount = vi.fn((): Promise<boolean> | null => null);
+  return {
+    state,
+    refresh,
+    recheckAccount,
+    auth: { authState: state, refresh, recheckAccount },
+  };
 }

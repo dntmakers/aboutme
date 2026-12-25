@@ -69,6 +69,7 @@ async function setup(initial: ProjectProposalItem[] = [item()]) {
     authState: ref('authenticated'),
     identities: ref([]),
     refresh: vi.fn(async () => {}),
+    recheckAccount: vi.fn((): Promise<boolean> | null => null),
     mutate: vi.fn(async (_url: string, options: {
       onStatus: (status: number) => void;
     }) => options.onStatus(204)),

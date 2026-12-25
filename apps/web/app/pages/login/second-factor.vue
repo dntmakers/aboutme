@@ -31,6 +31,7 @@ import {
   useSecondFactorPending,
 } from '../../composables/secondFactorPending';
 import { authPath, isIosAppFlow } from '../../utils/nativeApp';
+import { adoptSignIn } from '../../composables/useAuth';
 
 const { locale } = useLocale();
 const copy = computed(() => secondFactorCopy[locale.value]);
@@ -131,6 +132,7 @@ async function load(): Promise<void> {
 onMounted(load);
 
 async function afterSuccess(): Promise<void> {
+  await adoptSignIn();
   const target = validateReturnPath(status.value?.returnPath)
     ?? DEFAULT_RETURN_PATH;
   if (isAppRoute(target)) {

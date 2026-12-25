@@ -4,6 +4,7 @@ import { computed, nextTick, ref } from 'vue';
 
 import FormField from '@/components/app/FormField.vue';
 import { Input } from '@/components/ui/input';
+import { useHeldWork } from '@/composables/useUnsavedNavigationGuard';
 import type { ProjectsCopy } from '@/i18n/projects';
 import {
   characterCount,
@@ -34,6 +35,8 @@ const hint = computed(() => full.value
 const shownError = computed(() => props.error ?? (tooLong.value
   ? props.copy.technologyTooLong(TECHNOLOGY_LENGTH)
   : undefined));
+
+useHeldWork(() => entry.value.trim() !== '');
 
 function has(items: readonly string[], value: string): boolean {
   if (!props.ignoreCase) return items.includes(value);

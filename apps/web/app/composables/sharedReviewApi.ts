@@ -7,7 +7,7 @@ import {
   parseError,
   retryAfterMs,
 } from '../editor/resumeApiParsing';
-import type { UseAuthReturn } from './useAuth';
+import { sendPinned, type WriterAuth } from './pinnedWrite';
 
 type Schemas = components['schemas'];
 export type ReviewAnchor = Schemas['ReviewAnchor'];
@@ -18,9 +18,11 @@ export type WrittenReview = Schemas['WrittenReview'];
 export type ReceivedReview = Schemas['ReceivedReview'];
 export type SaveReviewBody = Schemas['SaveReviewRequest'];
 export type RemovedReview = Schemas['RemovedReview'];
-export type ReceivedList = operations['listReceivedReviews']['responses'][
-  '200'
-]['content']['application/json']['data'];
+export type ReceivedList = NonNullable<
+  operations['listReceivedReviews']['responses'][
+    '200'
+  ]['content']['application/json']['data']
+>;
 export type ReviewCount = Schemas['ReviewCount'];
 export type ReviewBlock = Schemas['ReviewBlock'];
 export type PublicResume = Schemas['PublicResume'];
@@ -45,11 +47,6 @@ export type SavePrecondition
   = | { readonly kind: 'create' }
     | { readonly kind: 'replace'; readonly revision: string };
 
-export type ReviewAuth = Pick<
-  UseAuthReturn,
-  'user' | 'csrfToken' | 'refresh'
->;
-
 const SIGNED_OUT: ApiResult<never> = {
   kind: 'failed',
   status: 401,
@@ -58,24 +55,16 @@ const SIGNED_OUT: ApiResult<never> = {
   retryAfterMs: null,
 };
 
-export async function sendReviewWrite<T>(
-  auth: ReviewAuth,
+export function sendReviewWrite<T>(
+  auth: WriterAuth,
   ownerId: string,
   send: (csrfToken: string) => Promise<ApiResult<T>>,
 ): Promise<ApiResult<T>> {
-  const token = (): string | null =>
-    auth.user.value?.id === ownerId ? auth.csrfToken.value : null;
-  let current = token();
-  if (current === null) {
-    await auth.refresh().catch(() => {});
-    current = token();
-    if (current === null) return SIGNED_OUT;
-  }
-  const first = await send(current);
-  if (first.kind !== 'failed' || first.code !== 'csrf_rejected') return first;
-  await auth.refresh().catch(() => {});
-  const fresh = token();
-  return fresh === null ? SIGNED_OUT : send(fresh);
+  return sendPinned(auth, ownerId, send, {
+    rejected: (result) =>
+      result.kind === 'failed' && result.code === 'csrf_rejected',
+    unsent: () => SIGNED_OUT,
+  });
 }
 
 const BASE = '/api/v1';

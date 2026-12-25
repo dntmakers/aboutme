@@ -6,6 +6,9 @@ import { computed, nextTick, ref, type Ref } from 'vue';
 import PublishDialog from '../../app/components/editor/PublishDialog.vue';
 import PublishResult from '../../app/components/editor/PublishResult.vue';
 import { publishCopy } from '../../app/i18n/publish';
+import {
+  holdsUnsavedWork,
+} from '../../app/composables/useUnsavedNavigationGuard';
 import type {
   ResumeEditorActions,
 } from '../../app/composables/useResumeEditor';
@@ -99,6 +102,28 @@ function dialog(): DOMWrapper<Element> {
 }
 
 describe('PublishDialog', () => {
+  it('says what keeps and loses the typed fields after a switch', async () => {
+    useState('aboutme-account-pin').value = 'ada';
+    useState('aboutme-account-seen').value = 'bob';
+    const record = editorRecord({ live: true, slug: 'ada-lovelace' });
+
+    const harness = await mountDialog(record, actionsFor(record).actions);
+
+    expect(harness.get('[data-testid="held-work-notice"]').text())
+      .toContain('discards your unsaved changes');
+    clearNuxtState(['aboutme-account-pin', 'aboutme-account-seen']);
+  });
+
+  it('reports typed publish fields as held work', async () => {
+    const record = editorRecord({ live: true, slug: 'ada-lovelace' });
+    const harness = await mountDialog(record, actionsFor(record).actions);
+    expect(holdsUnsavedWork()).toBe(false);
+
+    await harness.get('[data-action="publish-slug"]').setValue('ada-next');
+
+    expect(holdsUnsavedWork()).toBe(true);
+  });
+
   it.each([
     ['en', { kind: 'unknown', reason: 'transport' },
       'We could not confirm publication.'],

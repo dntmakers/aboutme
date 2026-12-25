@@ -86,6 +86,8 @@ describe('sessions.vue', () => {
     expect(row.get('[data-testid="session-description"]').text())
       .toBe('aboutme app on iOS');
     expect(row.find('[data-testid="revoke-button"]').exists()).toBe(true);
+    wrapper.unmount();
+    clearNuxtData();
     registerEndpoint('/api/v1/sessions', () => ({ data: sessionsData }));
   });
 

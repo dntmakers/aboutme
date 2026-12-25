@@ -1,6 +1,10 @@
 import { nextTick, ref, type Ref } from 'vue';
 
-import type { useAuth } from '../composables/useAuth';
+import {
+  isPinnedAccount,
+  sendOwnerWrite,
+  type WriterAuth,
+} from '../composables/pinnedWrite';
 import type { useResumeStore } from '../stores/resumes';
 import {
   createHistoryApi,
@@ -73,10 +77,7 @@ export interface HistoryControllerDeps {
     | 'setTemplateState'
     | 'markSessionLost'
   >;
-  readonly auth: Pick<
-    ReturnType<typeof useAuth>,
-    'user' | 'csrfToken' | 'authState' | 'refresh'
-  >;
+  readonly auth: WriterAuth;
   readonly runtime: Pick<EditorRuntime, 'uuid' | 'nowEpochMs' | 'delay'>;
   readonly api?: HistoryApi;
   readonly refresh: () => Promise<unknown>;
@@ -251,32 +252,16 @@ export function createHistoryController(
     if (selected.value !== CURRENT_VERSION_ID) await select(selected.value);
   }
 
-  async function dispatch(write: HistoryWrite): Promise<HistoryWriteResult> {
-    let refreshed = false;
-    for (;;) {
-      const csrf = deps.auth.csrfToken.value;
-      const state = deps.auth.authState.value;
-      const sameOwner = deps.auth.user.value?.id === write.ownerId;
-      if (state === 'anonymous' || (state === 'authenticated' && !sameOwner)) {
-        return { kind: 'session-lost' };
-      }
-      if (csrf === null || state !== 'authenticated') {
-        return { kind: 'failed' };
-      }
-      const result = await api.write(write, csrf);
-      if (result.kind !== 'csrf-rejected') return result;
-      if (refreshed) return { kind: 'failed' };
-      refreshed = true;
-      try {
-        await deps.auth.refresh();
-      } catch {
-        return { kind: 'failed' };
-      }
-    }
+  function dispatch(write: HistoryWrite): Promise<HistoryWriteResult> {
+    return sendOwnerWrite(deps.auth, write.ownerId, (csrfToken) =>
+      api.write(write, csrfToken));
   }
 
-  function owner(): string | undefined {
-    return deps.auth.user.value?.id;
+  async function ownerOr(close: () => void): Promise<string | undefined> {
+    if (await isPinnedAccount(deps.auth)) return deps.auth.user.value?.id;
+    close();
+    deps.store.markSessionLost(deps.resumeId);
+    return undefined;
   }
 
   function openRestore(id: string): void {
@@ -313,9 +298,17 @@ export function createHistoryController(
       return;
     }
     if (deps.restoreBlocked?.() === true) return;
+    const ownerId = await ownerOr(() => {
+      restoreWrite = null;
+      restore.value = null;
+    });
+    if (
+      ownerId === undefined
+      || restore.value?.id !== dialog.id
+      || restore.value.phase === 'busy'
+    ) return;
     const record = deps.store.recordFor(deps.resumeId);
-    const ownerId = owner();
-    if (record === undefined || ownerId === undefined) return;
+    if (record === undefined) return;
     const startedMs = deps.runtime.nowEpochMs();
     const priorIds = new Set(items().map((entry) => entry.id));
     if (restoreWrite === null || restoreWrite.checkpointId !== dialog.id) {
@@ -424,9 +417,13 @@ export function createHistoryController(
 
   async function confirmDelete(): Promise<void> {
     const dialog = remove.value;
-    const ownerId = owner();
     if (dialog === null || dialog.id === null) return;
-    if (dialog.phase === 'busy' || ownerId === undefined) return;
+    if (dialog.phase === 'busy') return;
+    const ownerId = await ownerOr(() => {
+      deleteWrite = null;
+      remove.value = null;
+    });
+    if (ownerId === undefined || remove.value !== dialog) return;
     if (deleteWrite === null || deleteWrite.checkpointId !== dialog.id) {
       deleteWrite = freezeHistoryWrite(
         {
@@ -483,10 +480,12 @@ export function createHistoryController(
 
   async function confirmClear(): Promise<void> {
     const dialog = clear.value;
-    const ownerId = owner();
-    if (dialog === null || dialog.phase === 'busy' || ownerId === undefined) {
-      return;
-    }
+    if (dialog === null || dialog.phase === 'busy') return;
+    const ownerId = await ownerOr(() => {
+      clearWrite = null;
+      clear.value = null;
+    });
+    if (ownerId === undefined || clear.value !== dialog) return;
     clearWrite ??= freezeHistoryWrite(
       { operation: 'clear', resumeId: deps.resumeId, ownerId },
       deps.runtime,

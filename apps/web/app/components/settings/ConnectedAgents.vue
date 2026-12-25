@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import ConfirmDialog from '../app/ConfirmDialog.vue';
 import EmptyState from '../app/EmptyState.vue';
 import LoadingState from '../app/LoadingState.vue';
@@ -12,7 +12,7 @@ import {
   AgentGrantsFailure,
   useAgentGrants,
 } from '../../composables/agentGrants';
-import { useAuth } from '../../composables/useAuth';
+import { useAccountChanged, useAuth } from '../../composables/useAuth';
 import { useCapabilities } from '../../composables/useCapabilities';
 import { agentSettingsCopy } from '../../i18n/agent-settings';
 
@@ -20,6 +20,7 @@ const { grants, refresh, revoke } = useAgentGrants();
 const { csrfToken } = useAuth();
 const { changeReview } = useCapabilities();
 
+const accountChanged = useAccountChanged();
 const loading = ref(true);
 const unavailable = ref(false);
 const selected = ref<AgentGrant | null>(null);
@@ -55,24 +56,31 @@ function failureKind(error: unknown): AgentGrantsFailure | null {
   return error instanceof AgentGrantsFailure ? error : null;
 }
 
+let loaded = false;
+
 async function load(): Promise<void> {
   loading.value = true;
   unavailable.value = false;
   try {
     await refresh();
+    loaded = true;
   } catch (error) {
-    if (failureKind(error)?.kind === 'session-required') {
-      await navigateTo('/login');
+    const kind = failureKind(error)?.kind;
+    if (kind === 'account-changed') {
+      if (loaded) loading.value = false;
       return;
     }
-    unavailable.value = true;
-  } finally {
-    loading.value = false;
+    if (kind === 'session-required') await navigateTo('/login');
+    else unavailable.value = true;
   }
+  loading.value = false;
 }
 
 onMounted(() => {
   void load();
+});
+watch(accountChanged, (changed) => {
+  if (!changed && loading.value) void load();
 });
 
 function openConfirmation(grant: AgentGrant): void {
@@ -96,6 +104,7 @@ async function confirmRevoke(): Promise<void> {
     await focusHeadingWithout(grant.id);
   } catch (error) {
     const failure = failureKind(error);
+    if (failure?.kind === 'account-changed') return;
     if (failure?.kind === 'session-required') {
       closeAfterAction();
       await navigateTo('/login');
@@ -129,7 +138,9 @@ async function refreshAfterAction(): Promise<void> {
     await refresh();
     unavailable.value = false;
   } catch (error) {
-    if (failureKind(error)?.kind === 'session-required') {
+    const kind = failureKind(error)?.kind;
+    if (kind === 'account-changed') return;
+    if (kind === 'session-required') {
       await navigateTo('/login');
       return;
     }

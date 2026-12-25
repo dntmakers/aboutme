@@ -36,9 +36,8 @@ const auth = useAuth();
 const shown = ref<{
   readonly userId: string;
   readonly email: string;
-  readonly csrfToken: string;
 } | null>(null);
-const accountChanged = ref(false);
+const accountChanged = useAccountChanged();
 
 function queryString(value: unknown): string | null {
   return typeof value === 'string' && value !== '' ? value : null;
@@ -146,20 +145,18 @@ async function load(): Promise<void> {
     return;
   }
   state.value = 'loading';
-  accountChanged.value = false;
   shown.value = null;
   view.value = null;
   try {
     const consentView = await consent.get(authorizeQuery);
     await auth.refresh();
     const user = auth.user.value;
-    const csrfToken = auth.csrfToken.value;
-    if (user === null || csrfToken === null) {
+    if (user === null || auth.csrfToken.value === null) {
       state.value = 'unavailable';
       await focusError();
       return;
     }
-    shown.value = { userId: user.id, email: user.email, csrfToken };
+    shown.value = { userId: user.id, email: user.email };
     view.value = consentView;
     state.value = 'ready';
   } catch (failure) {
@@ -186,27 +183,28 @@ function failureState(kind: OAuthConsentFailure['kind']): PageState {
   return 'unavailable';
 }
 
-async function startOver(): Promise<void> {
-  await load();
-  accountChanged.value = true;
-}
-
 async function submit(decision: OAuthConsentDecision): Promise<void> {
   const account = shown.value;
   if (pending.value || authorizeQuery === null || account === null) return;
   pending.value = true;
   state.value = 'ready';
-  accountChanged.value = false;
   try {
     await auth.refresh();
-    if (auth.user.value?.id !== account.userId) {
-      await startOver();
+    if (accountChanged.value) return;
+    const csrfToken = auth.csrfToken.value;
+    if (auth.user.value?.id !== account.userId || csrfToken === null) {
+      if (auth.authState.value === 'anonymous') {
+        loginForSession();
+        return;
+      }
+      state.value = 'unavailable';
+      await focusError();
       return;
     }
     const result = await consent.decide(
       authorizeQuery,
       decision,
-      account.csrfToken,
+      csrfToken,
     );
     await navigateTo(result.redirectTo, { external: true });
   } catch (failure) {
@@ -221,7 +219,7 @@ async function submit(decision: OAuthConsentDecision): Promise<void> {
       failure instanceof OAuthConsentFailure
       && failure.kind === 'csrf-rejected'
     ) {
-      await startOver();
+      await load();
       return;
     }
     state.value = failure instanceof OAuthConsentFailure
@@ -352,13 +350,6 @@ onMounted(() => {
       novalidate
       @submit.prevent="submit('approve')"
     >
-      <StatusBanner
-        v-if="accountChanged && shown"
-        kind="info"
-        testid="consent-account-changed"
-      >
-        {{ copy.accountChanged(shown.email) }}
-      </StatusBanner>
       <dl
         :aria-label="copy.requestedPermissions"
         class="divide-y divide-hairline border-y border-hairline"
@@ -399,17 +390,24 @@ onMounted(() => {
       >
         {{ copy.tracksToProvider }}
       </p>
+      <p
+        v-if="shown"
+        class="text-sm text-muted-foreground"
+        data-testid="consent-account"
+      >
+        {{ copy.signedInAs(shown.email) }}
+      </p>
       <div class="flex flex-wrap gap-2">
         <Button
           data-decision="approve"
-          :disabled="pending"
+          :disabled="pending || accountChanged"
           type="submit"
         >
           {{ pending ? copy.working : copy.approve }}
         </Button>
         <Button
           data-decision="deny"
-          :disabled="pending"
+          :disabled="pending || accountChanged"
           type="button"
           variant="outline"
           @click="submit('deny')"

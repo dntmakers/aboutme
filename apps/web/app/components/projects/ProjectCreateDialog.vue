@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useHeldWork } from '@/composables/useUnsavedNavigationGuard';
 import { computed, ref, watch } from 'vue';
 
 import CheckboxField from '@/components/app/CheckboxField.vue';
@@ -55,6 +56,9 @@ function choose(resumeId: string, checked: boolean): void {
   chosen.value = props.resumes.map((resume) => resume.id).filter((id) =>
     others.includes(id) || (checked && id === resumeId));
 }
+
+useHeldWork(() => props.open
+  && (name.value.trim() !== '' || chosen.value.length > 0));
 </script>
 
 <template>

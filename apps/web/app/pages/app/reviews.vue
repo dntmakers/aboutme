@@ -8,6 +8,7 @@ import WrittenReviewRow
   from '@/components/shared-review/WrittenReviewRow.vue';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { followSession } from '@/composables/useProjects';
 import { useWrittenReviews } from '@/composables/useWrittenReviews';
 import { editorShellCopy } from '@/i18n/editor-shell';
 import { publishCopy } from '@/i18n/publish';
@@ -47,11 +48,15 @@ async function remove(): Promise<void> {
 }
 
 onMounted(() => {
-  watch(auth.authState, (state, previous) => {
-    if (state === 'authenticated' && previous !== 'authenticated') {
-      void list.load();
-    } else if (state === 'error') view.value = 'failed';
-  }, { immediate: true });
+  followSession(auth.authState, {
+    waiting: () => {},
+    signedIn: () => void list.load(),
+    failed: () => {
+      view.value = 'failed';
+    },
+    lost: () => {},
+    kept: list.keep,
+  });
 });
 </script>
 

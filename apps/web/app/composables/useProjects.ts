@@ -26,13 +26,14 @@ import {
 } from '../components/projects/projectDocument';
 import { choosesTwoPublished } from '../editor/projectLinks';
 import type { ResumeSummary } from '../editor/resumeApi';
+import { isPinnedAccount } from './pinnedWrite';
 import {
   createProjectsApi,
   sendWithCsrf,
   type ProjectAuth,
   type ProjectsApi,
 } from './projectsApi';
-import { useAuth, type AuthState } from './useAuth';
+import { useAccountChanged, useAuth, type AuthState } from './useAuth';
 
 export interface ProjectsDeps {
   readonly api?: ProjectsApi;
@@ -81,10 +82,16 @@ export function followSession(
     readonly signedIn: () => void;
     readonly failed: () => void;
     readonly lost: () => void;
+    readonly kept?: () => void;
   },
 ): void {
+  const accountChanged = useAccountChanged();
   let wasAuthenticated = false;
   watch(authState, (state) => {
+    if (accountChanged.value && state !== 'anonymous') {
+      handlers.kept?.();
+      return;
+    }
     if (state === 'loading') {
       handlers.waiting();
     } else if (state === 'authenticated') {
@@ -144,6 +151,11 @@ export function useProjectList(
   const privacyNote = ref(false);
   const keys = intentKeys(uuid);
   const disposed = useDisposed();
+  const accountChanged = useAccountChanged();
+  let shown: ProjectListView | null = null;
+  watch(view, (next) => {
+    if (next.kind === 'ready' && !accountChanged.value) shown = next;
+  }, { flush: 'sync' });
 
   const items = computed<readonly Project[]>(() =>
     view.value.kind === 'ready'
@@ -153,9 +165,13 @@ export function useProjectList(
   const atLimit = computed(() => items.value.length >= PROJECT_LIMIT);
 
   async function load(): Promise<void> {
+    if (accountChanged.value) {
+      await isPinnedAccount(auth);
+      return;
+    }
     view.value = { kind: 'loading' };
     const result = await api.list();
-    if (disposed.value) return;
+    if (disposed.value || accountChanged.value) return;
     if (result.kind === 'ok') {
       view.value = { kind: 'ready', items: result.value };
     } else if (result.kind === 'failed' && result.failure === 'session-lost') {
@@ -174,6 +190,9 @@ export function useProjectList(
       view.value = { kind: 'unavailable' };
     },
     lost: () => void navigate('/login'),
+    kept: () => {
+      view.value = shown ?? view.value;
+    },
   });
 
   function setItems(next: readonly Project[]): void {
@@ -184,7 +203,7 @@ export function useProjectList(
 
   async function loadResumes(): Promise<void> {
     const result = await linker.resumes();
-    if (!disposed.value) {
+    if (!disposed.value && !accountChanged.value) {
       resumes.value = result.kind === 'ready' ? result.items : [];
     }
   }
@@ -236,6 +255,14 @@ export function useProjectList(
     if (atLimit.value) {
       createState.value = 'limit';
       return;
+    }
+    const recheck = auth.recheckAccount();
+    if (recheck !== null) {
+      createState.value = 'busy';
+      if (!(await recheck)) {
+        createState.value = 'session-lost';
+        return;
+      }
     }
     const ownerId = auth.user.value?.id;
     if (ownerId === undefined) {

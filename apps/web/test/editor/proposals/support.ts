@@ -181,6 +181,7 @@ export function fakeDeps(initial: ResumeProposal[]) {
     csrfToken: ref<string | null>('csrf-1'),
     authState: ref('authenticated'),
     refresh: vi.fn(async () => {}),
+    recheckAccount: vi.fn((): Promise<boolean> | null => null),
   };
   const blocked = { value: false };
   let n = 0;

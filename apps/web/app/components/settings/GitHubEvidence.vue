@@ -10,9 +10,10 @@ import {
   type GitHubEvidenceOutcome,
   type GitHubEvidenceStatus,
 } from '../../composables/githubEvidenceApi';
+import { pinnedOwner } from '../../composables/pinnedWrite';
 import { sendWithCsrf } from '../../composables/projectsApi';
 import { validateAuthorizeUrl } from '../../composables/providerAuthorization';
-import { useAuth } from '../../composables/useAuth';
+import { useAccountChanged, useAuth } from '../../composables/useAuth';
 import {
   githubEvidenceSettingsCopy,
 } from '../../i18n/github-evidence-settings';
@@ -24,6 +25,7 @@ type Notice = 'connected' | 'failed' | 'different-account';
 
 const auth = useAuth();
 const { csrfToken } = auth;
+const accountChanged = useAccountChanged();
 const api = createGitHubEvidenceApi();
 const route = useRoute();
 const router = useRouter();
@@ -64,18 +66,18 @@ const errorMessage = computed(() => {
   return messages[failure.value];
 });
 
-function withCsrf<T>(
+async function withCsrf<T>(
   send: (token: string) => Promise<GitHubEvidenceOutcome<T>>,
 ): Promise<GitHubEvidenceOutcome<T>> {
-  const ownerId = auth.user.value?.id;
-  if (ownerId === undefined) {
-    return Promise.resolve({ kind: 'failed', failure: 'session-lost' });
-  }
+  const ownerId = await pinnedOwner(auth);
+  if (ownerId === null) return { kind: 'failed', failure: 'session-lost' };
   return sendWithCsrf(auth, ownerId, send);
 }
 
 async function refreshState(): Promise<void> {
+  if (accountChanged.value) return;
   const result = await api.status();
+  if (accountChanged.value) return;
   if (result.kind === 'ok') {
     view.value = result.value;
     loadFailed.value = false;
@@ -112,7 +114,7 @@ async function perform<T>(
       return result;
     }
     if (result.failure === 'session-lost') {
-      await navigateTo('/login');
+      if (!accountChanged.value) await navigateTo('/login');
       return result;
     }
     failure.value = result.failure;

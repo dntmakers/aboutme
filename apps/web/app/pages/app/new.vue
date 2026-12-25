@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useHeldWork } from '@/composables/useUnsavedNavigationGuard';
 import type { Resume } from '@aboutme/schema';
 import { computed, ref, watch } from 'vue';
 
@@ -104,6 +105,10 @@ async function create(): Promise<void> {
   uncertain.value = result.kind === 'opaque-create';
   notice.value = createNotice(result);
 }
+
+useHeldWork(() => document.value !== undefined
+  && request.value.kind !== 'invalid'
+  && title.value !== suggestedTitle(request.value));
 </script>
 
 <template>

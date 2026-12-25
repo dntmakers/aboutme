@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useHeldWork } from '@/composables/useUnsavedNavigationGuard';
 import type { ResumeSummary } from '../../../editor/resumeApi';
 import FormDialog from '@/components/app/FormDialog.vue';
 import FormField from '@/components/app/FormField.vue';
@@ -36,6 +37,8 @@ function submit(): void {
     emit('submit', props.item.id, title.value);
   }
 }
+
+useHeldWork(() => props.item !== null && title.value !== props.item.title);
 </script>
 
 <template>

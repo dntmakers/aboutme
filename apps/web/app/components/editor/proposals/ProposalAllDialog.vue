@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeMount, ref, watch } from 'vue';
 
+import HeldWorkNotice from '@/components/app/HeldWorkNotice.vue';
 import {
   AlertDialog,
   AlertDialogContent,
@@ -133,6 +134,7 @@ function onCloseAutoFocus(event: Event): void {
             {{ copy.rejectAllBody }}
           </p>
         </AlertDialogDescription>
+        <HeldWorkNotice />
       </AlertDialogHeader>
       <StatusBanner
         v-if="dialog?.phase === 'network' || dialog?.phase === 'later'"

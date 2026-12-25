@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 
+import HeldWorkNotice from '@/components/app/HeldWorkNotice.vue';
 import {
   AlertDialog,
   AlertDialogContent,
@@ -150,6 +151,7 @@ function onOpenAutoFocus(event: Event): void {
           <p>{{ copy.restoreKept }}</p>
           <p>{{ copy.restoreUndoNote }}</p>
         </AlertDialogDescription>
+        <HeldWorkNotice />
       </AlertDialogHeader>
       <StatusBanner
         v-if="alert !== null"

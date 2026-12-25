@@ -11,6 +11,7 @@ import {
   parseNativeAuthorizeQuery,
 } from '@/utils/nativeApp';
 import { validateReturnPath } from '@/utils/returnPath';
+import { SessionChangedError } from '../composables/useAuth';
 import {
   NativeAuthorizationFailure,
   type NativeAuthorizationView,
@@ -45,12 +46,11 @@ const request = ref<NativeAuthorizeRequest | null>(null);
 const view = ref<NativeAuthorizationView | null>(null);
 const pending = ref(false);
 const signOutFailed = ref(false);
-const accountChanged = ref(false);
+const accountChanged = useAccountChanged();
 const shown = ref<{
   readonly userId: string;
   readonly name: string | null;
   readonly email: string;
-  readonly csrfToken: string;
 } | null>(null);
 const errorSummary = ref<InstanceType<typeof StatusBanner> | null>(null);
 
@@ -90,14 +90,8 @@ async function fail(failure: unknown): Promise<void> {
   else await showError(kind);
 }
 
-async function startOver(): Promise<void> {
-  await load();
-  accountChanged.value = true;
-}
-
 async function load(): Promise<void> {
   state.value = 'loading';
-  accountChanged.value = false;
   shown.value = null;
   request.value = parseNativeAuthorizeQuery(
     route.query,
@@ -118,9 +112,9 @@ async function load(): Promise<void> {
       return;
     }
     await auth.refresh();
+    if (accountChanged.value) return;
     const user = auth.user.value;
-    const csrfToken = auth.csrfToken.value;
-    if (user === null || csrfToken === null) {
+    if (user === null || auth.csrfToken.value === null) {
       await showError('unavailable');
       return;
     }
@@ -128,7 +122,6 @@ async function load(): Promise<void> {
       userId: user.id,
       name: user.name,
       email: user.email,
-      csrfToken,
     };
     view.value = result;
     state.value = 'ready';
@@ -142,18 +135,24 @@ async function decide(decision: NativeDecision): Promise<void> {
   if (pending.value || request.value === null || account === null) return;
   pending.value = true;
   signOutFailed.value = false;
-  accountChanged.value = false;
   try {
     await auth.refresh();
-    if (auth.user.value?.id !== account.userId) {
+    if (accountChanged.value) {
       pending.value = false;
-      await startOver();
       return;
+    }
+    const csrfToken = auth.csrfToken.value;
+    if (auth.user.value?.id !== account.userId || csrfToken === null) {
+      throw new NativeAuthorizationFailure(
+        auth.authState.value === 'anonymous'
+          ? 'session-required'
+          : 'unavailable',
+      );
     }
     const result = await authorization.decide(
       request.value,
       decision,
-      account.csrfToken,
+      csrfToken,
     );
     state.value = 'returning';
     await navigateTo(result.redirectTo, { external: true });
@@ -163,7 +162,7 @@ async function decide(decision: NativeDecision): Promise<void> {
       failure instanceof NativeAuthorizationFailure
       && failure.kind === 'csrf-rejected'
     ) {
-      await startOver();
+      await load();
       return;
     }
     await fail(failure);
@@ -177,8 +176,11 @@ async function useAnotherAccount(): Promise<void> {
   try {
     await auth.mutate('/api/v1/auth/logout', { method: 'POST' });
   } catch (error) {
-    if ((error as { statusCode?: number }).statusCode !== 401) {
-      signOutFailed.value = true;
+    const ended = error instanceof SessionChangedError
+      ? error.kind === 'session_ended'
+      : (error as { statusCode?: number }).statusCode === 401;
+    if (!ended) {
+      signOutFailed.value = !accountChanged.value;
       pending.value = false;
       return;
     }
@@ -244,13 +246,6 @@ onMounted(() => {
       novalidate
       @submit.prevent="decide('approve')"
     >
-      <StatusBanner
-        v-if="accountChanged"
-        kind="info"
-        testid="authorize-app-changed"
-      >
-        {{ copy.changed }}
-      </StatusBanner>
       <p class="text-base text-muted-foreground">
         {{ copy.lead[view.purpose] }}
       </p>
@@ -278,14 +273,14 @@ onMounted(() => {
       <div class="flex flex-wrap gap-2">
         <Button
           data-decision="approve"
-          :disabled="pending"
+          :disabled="pending || accountChanged"
           type="submit"
         >
           {{ pending ? copy.working : copy.approve }}
         </Button>
         <Button
           data-testid="authorize-app-other-account"
-          :disabled="pending"
+          :disabled="pending || accountChanged"
           type="button"
           variant="outline"
           @click="useAnotherAccount"
@@ -294,7 +289,7 @@ onMounted(() => {
         </Button>
         <Button
           data-decision="deny"
-          :disabled="pending"
+          :disabled="pending || accountChanged"
           type="button"
           variant="ghost"
           @click="decide('deny')"

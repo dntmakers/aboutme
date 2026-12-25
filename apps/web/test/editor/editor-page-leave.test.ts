@@ -88,6 +88,7 @@ function start(): FakeResumeServer {
     user: computed(() => ({ id: 'owner-1', hasPassword: true })),
     csrfToken: computed(() => 'csrf-1'),
     identities: computed(() => []),
+    recheckAccount: () => null,
     refresh: vi.fn(async () => {}),
     retryAfterMs: computed(() => null),
     mutate: vi.fn(),

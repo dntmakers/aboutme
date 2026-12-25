@@ -109,6 +109,35 @@ header is refused with `401`, and the CSRF token and Origin check do not apply,
 because a browser never attaches this credential by itself. On every other
 cookie operation the header is ignored and the rules above apply.
 
+A page writes for one account only. The web client pins the user id from the
+first `GET /me` after a page load or a sign-in on that page. A sign-in there
+replaces the pin, and so does entering an `/app` page from a public one, which
+reads `GET /me` first and holds nothing yet. A failed read and a sign-out keep
+it. When any later read shows another account, the client sends no write and
+says that the browser is now signed in with another account and that nothing was
+saved. A page with no unsaved or held work reloads once. A page holding typed or
+unsaved work does not reload by itself: the notice says that reloading discards
+that work and that signing back in as the pinned account keeps it, and open
+dialogs say the same. Signing out there asks to leave the page. While the change
+stands, the resume list keeps the pinned account's cards and takes no card
+action. Projects, tracks, skills, feedback, connected assistants and assistant
+proposals follow the same rule: they read nothing, drop an answer that arrives
+late, and never close a form because the other account lacks its record.
+
+A write reads `GET /me` once before it is sent, when a change stands or the
+pinned account has no token, and writes started together share that read. It is
+refused when another account is signed in, when the pin moved during the read,
+or while the change still stands. With no pinned account it sends nothing. After
+`csrf_rejected` it reads `GET /me` and resends once, only for the pinned
+account; an ended session takes the path to sign-in. The assistant consent page
+and the app approval page name the account beside the decision, send one
+decision, and never repeat it.
+
+Signing in as another account in the same browser replaces the session cookie
+but does not revoke the earlier session, which stays valid until it expires or
+someone revokes it. A page rendered before the switch therefore sends the new
+cookie with its old token, and the server refuses it.
+
 ## Agent authorization and the bearer world
 
 `internal/oauthsrv` is a first-party OAuth 2.1 authorization server. Agents are

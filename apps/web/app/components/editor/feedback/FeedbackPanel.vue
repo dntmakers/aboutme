@@ -115,6 +115,8 @@ async function confirmRemove(): Promise<void> {
     removing.value = null;
     await nextTick();
     focusAfter(result.focus);
+  } else if (result.kind === 'session-lost') {
+    removing.value = null;
   } else {
     removeError.value = result.kind === 'limit'
       ? copy.value.blockLimit

@@ -13,6 +13,7 @@ import {
   publicResumeCount,
   type TrackProjectsController,
 } from '@/composables/useTrackProjects';
+import { useHeldWork } from '@/composables/useUnsavedNavigationGuard';
 import type { Locale } from '@/i18n/locale';
 import { projectsCopy } from '@/i18n/projects';
 import type { TracksCopy } from '@/i18n/tracks';
@@ -43,6 +44,10 @@ watch(() => props.entry, (entry, previous) => {
   addTechnologies.value = false;
   addText.value = false;
 }, { immediate: true });
+
+useHeldWork(() => props.entry !== null && (
+  projectId.value !== (props.entry.projectId ?? '')
+  || addTechnologies.value || addText.value));
 
 const library = computed(() => props.controller.library.value);
 const project = computed(() =>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue';
 import { Button } from '@/components/ui/button';
+import HeldWorkNotice from '@/components/app/HeldWorkNotice.vue';
 import {
   AlertDialog,
   AlertDialogContent,
@@ -132,6 +133,7 @@ function assertNever(value: never): never {
       <AlertDialogHeader>
         <AlertDialogTitle>{{ copy.templatePartialTitle }}</AlertDialogTitle>
         <AlertDialogDescription>{{ stateMessage() }}</AlertDialogDescription>
+        <HeldWorkNotice />
         <LocaleToggle
           :label="editorShellCopy[locale].localeLabel"
           @pointerdown.prevent

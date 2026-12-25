@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useHeldWork } from '@/composables/useUnsavedNavigationGuard';
 import { computed, ref, watch } from 'vue';
 
 import FormDialog from '@/components/app/FormDialog.vue';
@@ -38,6 +39,8 @@ watch(() => props.open, (open) => {
   choice.value = options.value[0]?.value ?? OTHER;
   code.value = '';
 }, { immediate: true });
+
+useHeldWork(() => props.open && code.value.trim() !== '');
 </script>
 
 <template>

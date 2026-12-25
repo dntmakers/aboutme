@@ -3,19 +3,21 @@ import {
   onScopeDispose,
   ref,
   shallowRef,
+  watch,
 } from 'vue';
 
+import { isPinnedAccount, type WriterAuth } from './pinnedWrite';
 import {
   createSharedReviewApi,
   sendReviewWrite,
   type ApiResult,
   type ReceivedReview,
   type RemovedReview,
-  type ReviewAuth,
   type ReviewBlock,
   type ReviewComment,
   type SharedReviewApi,
 } from './sharedReviewApi';
+import { useAccountChanged } from './useAuth';
 
 export const SEEN_DELAY_MS = 1000;
 
@@ -31,13 +33,14 @@ export type PanelStatus
 export type ActionResult
   = | { readonly kind: 'done'; readonly focus: string | null }
     | { readonly kind: 'limit' }
+    | { readonly kind: 'session-lost' }
     | { readonly kind: 'failed' };
 
 export type ReviewWriter = Pick<ReceivedReview, 'id' | 'reviewerName'>;
 
 export interface ReceivedReviewsDeps {
   readonly resumeId: string;
-  readonly auth: ReviewAuth;
+  readonly auth: WriterAuth;
   readonly api?: SharedReviewApi;
   readonly onSessionLost: () => void;
   readonly onSeen?: () => void;
@@ -59,6 +62,7 @@ export function useReceivedReviews(deps: ReceivedReviewsDeps) {
   let generation = 0;
   let disposed = false;
   let ownerId = '';
+  const accountChanged = useAccountChanged();
 
   function dispose(): void {
     disposed = true;
@@ -79,6 +83,7 @@ export function useReceivedReviews(deps: ReceivedReviewsDeps) {
   }
 
   async function markSeen(shown: readonly ReceivedReview[]): Promise<void> {
+    if (accountChanged.value) return;
     const unseen = shown.filter((item) => item.state !== 'seen')
       .map(({ id, revision }) => ({ id, revision }));
     if (unseen.length === 0) return;
@@ -88,6 +93,7 @@ export function useReceivedReviews(deps: ReceivedReviewsDeps) {
   }
 
   async function load(): Promise<void> {
+    if (accountChanged.value) return;
     const current = ++generation;
     ownerId ||= deps.auth.user.value?.id ?? '';
     clearTimeout(timer);
@@ -95,7 +101,7 @@ export function useReceivedReviews(deps: ReceivedReviewsDeps) {
       api.received(resumeId),
       api.blocks(),
     ]);
-    if (disposed || current !== generation) return;
+    if (disposed || current !== generation || accountChanged.value) return;
     if (blocked.kind === 'ok') blocks.value = blocked.value;
     if (received.kind !== 'ok') {
       sessionLost(received);
@@ -114,10 +120,15 @@ export function useReceivedReviews(deps: ReceivedReviewsDeps) {
     timer = setTimeout(() => void markSeen(listed), SEEN_DELAY_MS);
   }
 
-  function retry(): Promise<void> {
+  async function retry(): Promise<void> {
+    if (!(await isPinnedAccount(deps.auth))) return;
     view.value = 'loading';
-    return load();
+    await load();
   }
+
+  watch(accountChanged, (changed) => {
+    if (!changed) void load();
+  });
 
   function neighbor(id: string): string | null {
     const index = reviews.value.findIndex((item) => item.id === id);
@@ -198,8 +209,7 @@ export function useReceivedReviews(deps: ReceivedReviewsDeps) {
     if (result.kind === 'failed' && result.code === 'review_block_limit') {
       return { kind: 'limit' };
     }
-    sessionLost(result);
-    return { kind: 'failed' };
+    return { kind: sessionLost(result) ? 'session-lost' : 'failed' };
   }
 
   function remove(review: ReceivedReview): Promise<ActionResult> {

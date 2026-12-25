@@ -11,6 +11,7 @@ mockNuxtImport('useAuth', () => () => ({
   csrfToken: ref('token'),
   authState: ref('authenticated'),
   refresh: async () => {},
+  recheckAccount: () => null,
 }));
 
 afterEach(() => vi.unstubAllGlobals());
