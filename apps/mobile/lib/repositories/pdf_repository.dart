@@ -1,0 +1,99 @@
+import 'dart:async';
+import 'dart:io';
+
+import '../api/operation.dart';
+import '../api/request.dart';
+import '../api/transport.dart';
+import '../storage/pdf_files.dart';
+import 'api_caller.dart';
+import 'outcome.dart';
+
+class ResumePdf {
+  const ResumePdf({required this.file, required this.revision});
+
+  final File file;
+  final String revision;
+}
+
+class PdfRepository {
+  PdfRepository(ApiTransport transport, this._files)
+    : _caller = ApiCaller(transport);
+
+  final ApiCaller _caller;
+  final PdfFiles _files;
+  final Map<String, ResumePdf> _kept = {};
+  final Map<String, Future<Outcome<ResumePdf>>> _loading = {};
+
+  ResumePdf? kept(String resumeId) {
+    final pdf = _kept[resumeId];
+    if (pdf == null || pdf.file.existsSync()) return pdf;
+    _kept.remove(resumeId);
+    return null;
+  }
+
+  Future<Outcome<ResumePdf>> load(String resumeId, String revision) {
+    final known = kept(resumeId);
+    if (known != null && known.revision == revision) {
+      return Future.value(Done(known));
+    }
+    return _loading[resumeId] ??= _load(resumeId, revision).whenComplete(() {
+      unawaited(_loading.remove(resumeId));
+    });
+  }
+
+  Future<void> forget(String resumeId) async {
+    _kept.remove(resumeId);
+    await _files.remove(resumeId);
+  }
+
+  void clear() => _kept.clear();
+
+  Future<Outcome<ResumePdf>> _load(String resumeId, String revision) async {
+    final outcome = await _caller.call(
+      ApiRequest(
+        ApiOperation.downloadResumePDF,
+        path: {'id': resumeId},
+        timeout: documentTimeout,
+      ),
+      (response) => response,
+    );
+    switch (outcome) {
+      case Failed(:final failure):
+        return Failed(failure);
+      case Done(:final value):
+        try {
+          final file = await _files.keep(
+            resumeId,
+            revision,
+            pdfNameOf(value.headers['content-disposition']),
+            value.bytes,
+          );
+          final pdf = ResumePdf(file: file, revision: revision);
+          _kept[resumeId] = pdf;
+          return Done(pdf);
+        } on FileSystemException {
+          return const Failed(Failure(FailureKind.unexpected));
+        }
+    }
+  }
+}
+
+String pdfNameOf(String? disposition) {
+  if (disposition == null) return 'CV.pdf';
+  final encoded = RegExp(
+    "filename\\*=UTF-8''([^;]+)",
+    caseSensitive: false,
+  ).firstMatch(disposition)?[1];
+  if (encoded != null) {
+    try {
+      return Uri.decodeComponent(encoded);
+    } on ArgumentError {
+      return 'CV.pdf';
+    }
+  }
+  return RegExp(
+        'filename="([^"]*)"',
+        caseSensitive: false,
+      ).firstMatch(disposition)?[1] ??
+      'CV.pdf';
+}
