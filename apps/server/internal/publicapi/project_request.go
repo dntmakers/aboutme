@@ -95,10 +95,10 @@ func projectPageResume(input projectPageInput) directrender.ProjectPageResume {
 	public := input.snapshot.Public
 	owner := public.Document.PersonalDetails.FullName
 	if project.Blank(owner) {
-		owner = publicpage.EffectiveTitle(input.snapshot.PublicTitle, owner)
+		owner = publicpage.EffectiveTitle(input.snapshot.PublicTitle, owner, public.Lng)
 	}
 	if project.Blank(owner) {
-		owner = publicpage.EffectiveTitle(nil, public.Document.PersonalDetails.FullName)
+		owner = publicpage.EffectiveTitle(nil, public.Document.PersonalDetails.FullName, public.Lng)
 	}
 	scheme := schema.Light
 	if public.Document.Customization.ColorScheme != nil {

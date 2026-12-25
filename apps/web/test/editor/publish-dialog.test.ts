@@ -1573,6 +1573,18 @@ describe('PublishDialog browser tab fields', () => {
     return record;
   }
 
+  it('names a Vietnamese resume CV in the default title', async () => {
+    const record = withName(editorRecord(), 'Nguyễn Minh Khoa');
+    record.current.metadata.lng = 'vi-VN';
+    const { actions } = actionsFor(record);
+    const wrapper = await mountDialog(record, actions);
+
+    expect(wrapper.get('[data-action="publish-public-title"]')
+      .attributes('placeholder')).toBe('Nguyễn Minh Khoa — CV');
+    expect(wrapper.get('[data-testid="publish-tab-preview"]')
+      .get('[data-tab-title]').text()).toBe('Nguyễn Minh Khoa — CV');
+  });
+
   it('shows the defaults as placeholder, counter, and tab preview',
     async () => {
       const record = withName(editorRecord(), 'Ada Lovelace');

@@ -276,10 +276,11 @@ forbidden.
   `margin-y`. The container is `.template-paper`, so the width excludes the
   scrollbar. The PDF and print routes, the editor's paged preview, and the
   template detail's stored PDF page images keep the template margin.
-- The public page `<title>` is the owner's page title or `<full name> — Resume`.
-  When the owner sets an emoji, the page links it as an SVG `data:` icon. The
-  server computes both exact values; the renderer writes them and the public
-  HTML validator accepts nothing else
+- The public page `<title>` is the owner's page title or the default:
+  `<full name> — CV` for a Vietnamese resume and `<full name> — Resume` for any
+  other, or `CV` or `Resume` without a name. When the owner sets an emoji, the
+  page links it as an SVG `data:` icon. The server computes both exact values;
+  the renderer writes them and the public HTML validator accepts nothing else
   ([ADR 0014](../adr/0014-public-page-head-and-link-preview.md)).
 - When download is enabled, the public page shows a link to its own PDF
   (`/api/v1/public/resumes/{slug}/pdf`) in the page bar above the resume, at the

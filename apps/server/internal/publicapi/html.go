@@ -186,7 +186,7 @@ type publicPage struct {
 
 func expectedPublicPage(resume publicresume.PublicResume, publicTitle, faviconEmoji *string) publicPage {
 	page := publicPage{
-		Title:   publicpage.EffectiveTitle(publicTitle, resume.Document.PersonalDetails.FullName),
+		Title:   publicpage.EffectiveTitle(publicTitle, resume.Document.PersonalDetails.FullName, resume.Lng),
 		Preview: previewmeta.For(resume, publicTitle),
 	}
 	if faviconEmoji != nil && *faviconEmoji != "" {

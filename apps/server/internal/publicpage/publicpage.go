@@ -61,11 +61,28 @@ func NormalizeFaviconEmoji(raw string) Result {
 	return Result{Value: &emoji}
 }
 
-func EffectiveTitle(publicTitle *string, fullName string) string {
+func EffectiveTitle(publicTitle *string, fullName, lng string) string {
 	if publicTitle != nil && *publicTitle != "" {
 		return *publicTitle
 	}
-	return fullName + " — Resume"
+	return DefaultTitle(fullName, lng)
+}
+
+func DefaultTitle(fullName, lng string) string {
+	document := "Resume"
+	if language, _, _ := strings.Cut(lng, "-"); strings.EqualFold(language, "vi") {
+		document = "CV"
+	}
+	name := strings.TrimFunc(fullName, browserSpace)
+	if name == "" {
+		return document
+	}
+	return name + " — " + document
+}
+
+// ECMAScript String.prototype.trim, which the publish dialog applies, keeps U+0085 and removes U+FEFF.
+func browserSpace(r rune) bool {
+	return r == 0xFEFF || (r != 0x85 && unicode.Is(unicode.White_Space, r))
 }
 
 func FaviconHref(emoji string) string {

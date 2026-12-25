@@ -4,6 +4,7 @@ import { renderToString } from 'vue/server-renderer';
 // eslint-disable-next-line max-len
 import PublicResumeApp from '../../../app/components/public/PublicResumeApp.vue';
 import PublicGate from '../../../app/components/public/PublicGate.vue';
+import { defaultPublicTitle } from '../../../app/editor/publicPageMeta';
 import { GATE_STYLE } from './gate-style';
 import {
   escapeAttribute,
@@ -74,7 +75,7 @@ const jsonLd = (request: PublicRenderResumeRequest): string => {
       : [`"sameAs":[${sameAs.map(jsonString).join(',')}]`]),
   ].join(',');
   const origin = request.canonicalOrigin;
-  const json = `{"@context":"https://schema.org","@type":"ProfilePage","url":${jsonString(`${origin}/${request.publicResume.slug}`)},"name":${jsonString(`${person.fullName} — Resume`)},"inLanguage":${jsonString(request.publicResume.lng)},"mainEntity":{${main}}}`;
+  const json = `{"@context":"https://schema.org","@type":"ProfilePage","url":${jsonString(`${origin}/${request.publicResume.slug}`)},"name":${jsonString(defaultPublicTitle(person.fullName, request.publicResume.lng))},"inLanguage":${jsonString(request.publicResume.lng)},"mainEntity":{${main}}}`;
   return `<script type="application/ld+json">${json}</script>`;
 };
 
