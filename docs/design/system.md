@@ -46,6 +46,7 @@ a new fixed root cannot be added only to Caddy, Go, or Nuxt.
 | `/print/*`                                               | Nuxt    | One-use Go capability required; Caddy also denies viewer requests     |
 | `/internal-render/public`                                | Nuxt    | Direct bounded Go POST only; Caddy denies every viewer request        |
 | `/.well-known/oauth-*`                                   | Go      | RFC 8414 and RFC 9728 metadata; GET only, from the canonical origin   |
+| `/.well-known/deploy-status.json`                        | Caddy   | Production host file; GET and HEAD, `no-store`; answers 404 if absent |
 | `/oauth/*`                                               | Go      | Agent authorization server; only `/oauth/authorize` reads a session   |
 | `/mcp`                                                   | Go      | Remote MCP endpoint; bearer only, cookies never parsed                |
 | `/authorize`                                             | Nuxt    | Agent consent page; session required, decision posted through CSRF    |

@@ -127,7 +127,9 @@ transition uses the procedure above rather than a full reinstall.
 
 Installation creates the root reporter's observation directory and the
 observer-owned public directory, enables `aboutme-deployment-document.timer`,
-and installs the observer Quadlet template. A release with
+and installs the observer Quadlet template. It also creates the empty
+[deploy status](../../docs/design/production-pull-deploy/status-and-threats.md)
+directory that both Caddy units mount read-only. A release with
 `aboutme-observer:<tag>-amd64` starts or restarts `aboutme-observer.service`
 after checking its provenance and single `linux/amd64` manifest. The observer
 stays up during maintenance. Deploys and rollbacks without that image keep the

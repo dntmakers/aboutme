@@ -23,6 +23,21 @@ attended deployment below `F` may remove this route; use SSH status and keep
 polling paused until a supported release returns. Status reports host claims,
 not independent attestation.
 
+The file is `/var/lib/aboutme/deploy-status/deploy-status.json`. `install.sh`
+creates its directory, owned by root with mode `0755`. Both Caddy units mount
+only that directory, read-only, at `/srv/deploy-status`. It stays apart from the
+observer's public directory, which the observer container can write, and from
+the journals in `/srv/data/deployments`. The route answers GET and HEAD, returns
+405 to other methods, and sends `Cache-Control: no-store` on every answer.
+
+Decided: the host writes no status file before enrollment, and the route answers
+404 while the file is absent. `expectation` and `expected_state` need an epoch,
+generation, revision and installed set that only enrollment creates, so any
+earlier file would carry invented values. A missing route or file keeps pull
+paused. Durable state writes the file from the first enrolled state on: at most
+4 KiB, mode `0644`, through a temporary file in the same directory, file fsync,
+atomic rename and directory fsync.
+
 Retain at most 100 completed journals for at most 180 days. Never expire
 unresolved state or epoch/generation records. Disable Ansible diffs and verbose
 tracing. Logs and alerts contain fixed outcomes and public release identifiers,

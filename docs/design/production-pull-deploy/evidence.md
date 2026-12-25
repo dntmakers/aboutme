@@ -121,11 +121,13 @@ run. Fix forward with another patch release.
 | `release`                               | `Publish release`: success                       |
 | `observer-image-amd64`                  | `Build observer amd64`: required for replacement |
 
-Assign these names before releasing `F`, retaining job IDs. Require exactly one
-of each required job, with no skipped or missing result. Overall failure is
-acceptable only when all non-observer jobs succeeded and failure is confined to
-observer jobs. Reject cancellation or ambiguity. `Publication` identifies this
-workflow, run, and attempt.
+`release-images.yml` assigns these names, and
+`scripts/test/workflow-contract.test.mjs` pins each to its job ID and matrix.
+Releases before `F` may carry other names. Require exactly one of each required
+job, with no skipped or missing result. Overall failure is acceptable only when
+all non-observer jobs succeeded and failure is confined to observer jobs. Reject
+cancellation or ambiguity. `Publication` identifies this workflow, run, and
+attempt.
 
 The unique `digests.txt` asset must match `digests_asset_hash` and contain
 exactly the three requested index and six platform digests, plus optional
