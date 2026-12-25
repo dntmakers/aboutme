@@ -125,15 +125,16 @@ async function createResume(page: Page): Promise<string> {
         method: 'POST',
       });
       const body = await response.json() as {
-        data?: { metadata?: { id?: string } };
+        data?: { id?: string };
       };
-      return { status: response.status, id: body.data?.metadata?.id };
+      return { status: response.status, id: body.data?.id };
     },
     { schemaVersion: SCHEMA_VERSION, token },
   );
   createdID = created.id;
   expect(created.status).toBe(201);
-  return created.id ?? '';
+  if (created.id === undefined) throw new Error('create returned no id');
+  return created.id;
 }
 
 async function blockIDs(page: Page): Promise<string[]> {
