@@ -55,6 +55,9 @@ func dispatch(args []string) error {
 	if len(args) > 0 && args[0] == totpKeyReencryptCommandName {
 		return runTOTPKeyReencrypt(args[1:])
 	}
+	if len(args) > 0 && args[0] == totpKeyStatusCommandName {
+		return runTOTPKeyStatus(args[1:])
+	}
 	if len(args) > 0 && args[0] == accountDeleteCommandName {
 		return runAccountDelete(args[1:])
 	}

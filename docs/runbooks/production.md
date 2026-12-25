@@ -73,8 +73,56 @@ reconciliation. An unresolved write retains the operation fence and capacity.
 Known, quiescent deletion releases them before public proof and the media sweep.
 The daily `aboutme-operation-retention.timer` erases expired personal evidence
 at 180 days; abort can close an evidence-expired request only after quiescence.
-Ordinary installation refuses unresolved requests and preserves saved state. Key
-rotations and their repair/archive procedures ship separately.
+Ordinary installation refuses unresolved requests and preserves saved state.
+
+### Key rotations
+
+Rotations need a live release of v0.10.6 or later and the matching host bundle.
+Until the [browser proof modes](../design/vietnam-host-operations-proofs.md) are
+available, a rotation stops at its first proof, before maintenance. Do not start
+one yet.
+
+- **TOTP:** follow [TOTP key rotation](totp-keys.md#key-rotation).
+- **View pass:** ends every viewer's pass at once. Account sessions stay. It
+  uses the same preparation, recovery copy, and `status` and `resume` loop, with
+  one maintenance window and no `retire`:
+
+```sh
+bash deploy/vn/scripts/operations.sh plan view-pass-rotate
+bash deploy/vn/scripts/operations.sh apply <id> --confirm 'end-all-view-passes:<id>:<tag>'
+```
+
+The view-pass proofs keep one old pass and compare it with a fresh one after the
+change. If that old pass is lost or expires, run `abort`: the new key stays live
+and the request closes `unverified`. Plan another rotation to get the proof. The
+old key never returns.
+
+### Repair a rotation that cannot serve
+
+Use this only when `resume` cannot start the saved release or the installed
+runner is broken. The fence and maintenance page stay up throughout.
+
+1. From clean, current reviewed `main` with green CI, copy the eight
+   `host/operation-*.sh` helpers, and any reviewed optional file, into one flat
+   directory on the host. Make it root-owned, mode 0700.
+2. For a new image, verify the tag's eligibility and provenance, then pull it on
+   the host with the deployer's `pull` step. Do not run a deploy.
+3. Write a JSON file that lists each file name and SHA-256, the reason, and the
+   new release record, or null to keep the image. Run:
+
+   ```sh
+   sudo bash <bundle>/operation-repair.sh apply <id> <bundle> <repair.json
+   ```
+
+4. Continue with `resume`, which asks for a new `maintenance` proof. After the
+   serving proof passes, or a view-pass request closes, record the result:
+
+   ```sh
+   sudo /usr/local/lib/aboutme/operation-repair.sh verify <id>
+   ```
+
+A failed repair keeps the fence. Run the same command with the same bundle.
+Repair never changes a key or the release floor.
 
 ## Failed deploy
 
@@ -107,6 +155,27 @@ claim a completed drill from backup configuration alone. It reads the repository
 and touches nothing in production. Nothing prints row data, a key, or the
 decrypted archive, and the temporary directory and container go away on failure
 too.
+
+### Restore rotation keys
+
+A database restore can need a TOTP key that a rotation retired. Under
+maintenance, on the restored host, decrypt a retained recovery copy with the
+separately held age identity. Pipe the plaintext into a new root-only directory;
+never write it to a file or a terminal:
+
+```sh
+sudo install -d -m 0700 /etc/aboutme/key-restore
+<decrypt-command> | sudo /usr/local/lib/aboutme/operation-archive.sh unpack /etc/aboutme/key-restore
+<key-id-query> | sudo /usr/local/lib/aboutme/operation-archive.sh ring /etc/aboutme/key-restore
+```
+
+`<key-id-query>` prints the distinct key IDs of every credential and enrollment
+row, including expired enrollments, and nothing else. `ring` prints the active
+and previous slots to install, or refuses when the copy does not cover those
+rows. Then try another retained copy; never combine two. The archive restores no
+view-pass key: generate a new one. Follow the
+[restore contract](../design/vietnam-host-operations-recovery.md#recovery-archive)
+before the host serves, and delete the directory afterwards.
 
 The
 [CrowdSec reset procedure](crowdsec-postgresql.md#reset-after-a-cluster-restore)

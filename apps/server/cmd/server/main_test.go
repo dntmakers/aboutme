@@ -13,6 +13,7 @@ func TestHostOperationCommandDispatch(t *testing.T) {
 	}{
 		{[]string{"account-delete", "status", "invalid"}, accountDeleteUsage, 2},
 		{[]string{"media-deletion-status", "extra"}, "usage: server media-deletion-status", 2},
+		{[]string{"totp-key-status", "extra"}, "usage: server totp-key-status", 2},
 		{[]string{"totp-key-reencrypt", "extra"}, "usage: server totp-key-reencrypt", 1},
 	} {
 		err := dispatch(test.args)

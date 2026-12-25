@@ -7,6 +7,10 @@ lib=/usr/local/lib/aboutme
 source "$lib/operation-state.sh"
 # shellcheck source=deploy/vn/host/operation-account.sh
 source "$lib/operation-account.sh"
+# shellcheck source=deploy/vn/host/operation-keys.sh
+source "$lib/operation-keys.sh"
+# shellcheck source=deploy/vn/host/operation-rotation.sh
+source "$lib/operation-rotation.sh"
 
 refuse() { printf '%s\n' "${1:-refused}" >&2; exit "${2:-1}"; }
 request_lock() {
@@ -20,13 +24,14 @@ request_lock() {
 }
 request_unit_stopped() {
   local unit_state
-  unit_state=$(systemctl show --property=ActiveState --property=Job "aboutme-operation@$id.service" 2>/dev/null) || return 1
-  [[ $(wc -l <<<"$unit_state") == 2 ]] && grep -qxE 'ActiveState=(inactive|failed)' <<<"$unit_state" && grep -qxF 'Job=0' <<<"$unit_state"
+  unit_state=$(systemctl show --all --property=ActiveState --property=Job "aboutme-operation@$id.service" 2>/dev/null) || return 1
+  [[ $(wc -l <<<"$unit_state") == 2 ]] && grep -qxE 'ActiveState=(inactive|failed)' <<<"$unit_state" && grep -qxF 'Job=' <<<"$unit_state"
 }
 request_fence() {
-  local tag
+  local tag kind
   tag=$(jq -r .release.release_tag <<<"$state")
-  "$lib/fence.sh" lock-for account_delete "$tag" "$id" >/dev/null 2>&1 || return 1
+  kind=$(jq -r '{"account-delete":"account_delete","totp-rotate":"totp_reencrypt","view-pass-rotate":"view_pass_rotate"}[.kind]' <<<"$state")
+  "$lib/fence.sh" lock-for "$kind" "$tag" "$id" >/dev/null 2>&1 || return 1
   state=$(jq '.fenceHeld=true | .reserved=true' <<<"$state")
   operation_save
 }
@@ -34,7 +39,7 @@ request_release() {
   request_unit_stopped && account_attempts_stopped || return 1
   local held owner
   held=$(jq -r .fenceHeld <<<"$state")
-  state=$(jq '.fenceHeld=false | .reserved=(.phase=="planned") | .closureQuiescent=true | .intent="none" | .pendingVerb="none"' <<<"$state")
+  state=$(jq '.fenceHeld=false | .reserved=(.phase=="planned" or .outcome=="suspended") | .closureQuiescent=true | .intent="none" | .pendingVerb="none"' <<<"$state")
   operation_save || return 1
   owner=$("$lib/fence.sh" read 2>/dev/null | jq -er '.operation_id // "none"') || return 1
   if [[ $owner == "$id" ]]; then
@@ -42,6 +47,11 @@ request_release() {
   elif [[ $owner != none && $held == true ]]; then
     return 1
   fi
+}
+request_settle() {
+  local owner
+  owner=$("$lib/fence.sh" read 2>/dev/null | jq -r '.operation_id // "none"') || return 1
+  if [[ $(jq -r .fenceHeld <<<"$state") == true || $owner == "$id" ]]; then request_finish; fi
 }
 request_start() {
   request_unit_stopped || refuse
@@ -65,6 +75,9 @@ request_new() {
      attemptCount:0,attempts:[],intent:"none",pendingVerb:"show",fenceHeld:false,reserved:true,closureQuiescent:true,evidenceAt:$now,
      challenge:null,recoveryCopy:null,proofReceipt:null,
      action:{userId:null,reportedSlug:$slug,shownSlugs:[],returnedSlugs:null,writeOutcome:"not_started",publicVerification:"pending",physicalCleanup:"pending"}}')
+  request_plan
+}
+request_plan() {
   state=$(operation_state new '' 3<<<"$state") || refuse
   request_lock
   request_start
@@ -79,8 +92,9 @@ request_new() {
     request_lock
     request_finish || refuse
   fi
-  if [[ $(jq -r .outcome <<<"$state") == refused && $(jq -r .action.writeOutcome <<<"$state") == not_found ]]; then
-    refuse not_found 4
+  if [[ $(jq -r .outcome <<<"$state") == refused ]]; then
+    [[ $(jq -r .action.writeOutcome <<<"$state") != not_found ]] || refuse not_found 4
+    ! rotation_is || refuse
   fi
   operation_output "$id"
 }
@@ -100,6 +114,7 @@ request_challenge() {
 }
 request_finish() {
   local outcome phase
+  if rotation_is; then rotation_finish; return; fi
   request_unit_stopped && account_attempts_stopped || return 1
   phase=$(jq -r .phase <<<"$state") outcome=$(jq -r .action.writeOutcome <<<"$state")
   if [[ $phase == planned ]]; then
@@ -154,6 +169,8 @@ request_finish() {
 request_existing() {
   local verb=$1 confirmation=${2:-} phase write
   request_lock
+  if rotation_is; then rotation_request "$verb" "$confirmation"; return; fi
+  case $verb in retire | rebind) refuse invalid_request 2 ;; esac
   phase=$(jq -r .phase <<<"$state") write=$(jq -r .action.writeOutcome <<<"$state")
   if [[ $verb == apply ]]; then
     [[ $(jq -r .action.userId <<<"$state") != null && $confirmation == "delete-account:$id:$(jq -r .action.userId <<<"$state"):$(jq -r .action.reportedSlug <<<"$state")" ]] || refuse invalid_request 2
@@ -174,7 +191,7 @@ request_existing() {
     operation_output "$id"; return
   fi
   if [[ $phase == closed ]]; then
-    if [[ $(jq -r .fenceHeld <<<"$state") == true ]]; then request_finish || refuse; fi
+    request_settle || refuse
     operation_output "$id"; return
   fi
   if [[ $write == evidence_expired && $verb != abort ]]; then refuse; fi
@@ -234,6 +251,7 @@ request_existing() {
 
 request_proof() {
   request_lock
+  if rotation_is; then rotation_proof; return; fi
   [[ $(jq -r .challenge.nonce <<<"$state") == $(jq -r .nonce <<<"$envelope") &&
     $(jq -r .challenge.phase <<<"$state") == $(jq -r .phase <<<"$envelope") &&
     $(date -u +%s) -lt $(date -u -d "$(jq -r .challenge.expiresAt <<<"$state")" +%s) ]] || refuse
@@ -256,6 +274,7 @@ request_proof() {
 
 operation_effect() {
   operation_initialize || refuse
+  if rotation_is; then rotation_effect || refuse; return; fi
   account_live && request_fence || refuse
   account_attempts_stopped || refuse
   local verb rc=0
@@ -317,19 +336,33 @@ operation_main() {
       id=$(jq -r '.requestId // empty' <<<"$envelope")
       case $(jq -r .verb <<<"$envelope") in
         show) request_new "$(jq -r .slug <<<"$envelope")" ;;
+        plan) rotation_new "$(jq -r .kind <<<"$envelope")" ;;
         status) operation_output "$id" ;;
-        apply) request_existing apply "$(jq -r .confirmation <<<"$envelope")" ;;
-        resume | verify | abort) request_existing "$(jq -r .verb <<<"$envelope")" ;;
+        apply | rebind) request_existing "$(jq -r .verb <<<"$envelope")" "$(jq -r .confirmation <<<"$envelope")" ;;
+        resume | verify | abort | retire) request_existing "$(jq -r .verb <<<"$envelope")" ;;
         proof) request_proof ;;
+        recovery-copy)
+          request_lock
+          rotation_is || refuse invalid_request 2
+          rotation_receipt
+          ;;
       esac
       ;;
     2:run)
       id=$2
       operation_id_valid "$id" || refuse invalid_request 2
       request_lock
+      [[ $(jq -r .pendingVerb <<<"$state") != none ]] || refuse
       request_fence || refuse
+      ! rotation_is || rotation_drain || refuse
       "$lib/workload-lock.sh" 60 bash -c \
         'source /usr/local/lib/aboutme/operation-run.sh; id=$1; operation_load "$id"; operation_effect' bash "$id"
+      ;;
+    2:export)
+      id=$2
+      operation_id_valid "$id" || refuse invalid_request 2
+      request_lock
+      rotation_export_stream
       ;;
     1:prune) operation_prune ;;
     *) refuse invalid_request 2 ;;

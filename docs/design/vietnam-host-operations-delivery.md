@@ -149,6 +149,14 @@ its dispatch role. Split shell helpers before the 700-line limit.
 | TOTP rotation      | `deploy/vn/host/operation-keys.sh`, `deploy/vn/host/env/operations.json.example`; `apps/server/cmd/server/totp_key_status.go`, `totp_key_status_test.go`; `apps/server/internal/secondfactor/totp_status.go`, `totp_status_test.go`; `deploy/vn/tests/host-operations-keys-test.sh`; `deploy/dev-https-browser/host-operations-production.spec.ts`                                                                                                                                                                                                                                                                 | Shared runner/state/wrapper/fence/install and proof wrapper; `deploy/vn/scripts/deploy-host.sh`, `deploy-safety.sh`, `secrets-host.sh`, `secrets.sh`; `deploy/vn/host/job-run.sh`; `apps/server/cmd/server/main.go`, `main_test.go`, `totp_keys_test.go`; `apps/server/internal/secondfactor/totp_rotation_test.go`; `deploy/dev-https-browser/run.sh`, `spec-sources.txt`, `static-test.sh`, `production.config.ts` |
 | View-pass rotation | `deploy/vn/tests/host-operations-view-pass-test.sh`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Shared runner/key/state/wrapper/proof files and tests, host installer, secret helpers and browser spec                                                                                                                                                                                                                                                                                                               |
 
+Rotation uses these further helpers, so that each stays below the shell length
+limit: `deploy/vn/host/operation-rotation.sh` (request steps and maintenance
+effects), `operation-archive.sh` (archive build, validation and ring selection),
+`operation-reload.sh` (the `reload-live` step), and `operation-repair.sh`
+(quiescent repair). `deploy/vn/tests/host-operations-rotation-fixture.sh` holds
+the shared test host, and `host-operations-guards-test.sh` tests the fence,
+secret import, and secret sync guards.
+
 Use existing store queries where possible. A new account existence read belongs
 in `internal/accountapi/operator_status.go` as a parameterized `SELECT EXISTS`
 in the read-only transaction, returning no personal row data. TOTP status
@@ -159,11 +167,11 @@ required by this proposal.
 
 `operation-state.sh` owns version/field validation, safe IO, reservations,
 retention and closed output. `operation-account.sh` owns deletion and cleanup
-reconciliation; `operation-keys.sh` owns rotation. Install all helpers as root
-owned, non-writable by other users; unit and script hashes join the allowlist.
-Modify `fence.sh release` as well as clear/check so direct supported release
-cannot bypass an unresolved mutation. Generic commands accept no caller-supplied
-"already locked" escape that skips ownership checks.
+reconciliation; `operation-keys.sh` owns key custody, snapshots and exports.
+Install all helpers as root owned, non-writable by other users; unit and script
+hashes join the allowlist. Modify `fence.sh release` as well as clear/check so
+direct supported release cannot bypass an unresolved mutation. Generic commands
+accept no caller-supplied "already locked" escape that skips ownership checks.
 
 ## Required tests and CI ownership
 

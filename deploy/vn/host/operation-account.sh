@@ -2,6 +2,7 @@
 set -euo pipefail
 
 declare lib id operations_dir
+operation_secrets=() operation_timeout=150 operation_limit=4096 operation_result=''
 
 account_secret_id() {
   local metadata
@@ -73,7 +74,7 @@ account_attempts_stopped() {
 }
 
 account_container() {
-  local intent=$1 number name app image tag release_number result rc=0
+  local intent=$1 number name app image tag release_number result rc=0 status
   shift
   account_live || return 1
   account_attempts_stopped || return 1
@@ -87,7 +88,7 @@ account_container() {
   state=$(jq --arg i "$intent" --argjson n "$number" --arg c "$name" --arg a "$app" --arg t "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
     '.intent=$i | .attemptCount=$n | .closureQuiescent=false | .attempts += [{number:$n,container:$c,applicationName:$a,startedAt:$t,stopped:false}]' <<<"$state")
   operation_save || return 1
-  result="$operations_dir/$id/output"
+  result=${operation_result:-$operations_dir/$id/output}
   [[ ! -L $result ]] || return 1
   rm -f "$result"
   (umask 077; : >"$result")
@@ -97,10 +98,13 @@ account_container() {
     --volume /run/postgresql:/run/postgresql --tmpfs /tmp:rw,noexec,nosuid,nodev,size=16m \
     --env DATABASE_URL="postgres://aboutme_app@/aboutme?host=/run/postgresql&application_name=$app" \
     --env DEPLOY_RELEASE_TAG="$tag" --env DEPLOY_RELEASE_NUMBER="$release_number" \
-    --secret db-app-password,type=env,target=PGPASSWORD "$image" "$@" >/dev/null 2>&1 || rc=125
+    --secret db-app-password,type=env,target=PGPASSWORD "${operation_secrets[@]}" "$image" "$@" >/dev/null 2>&1 || rc=125
   if ((rc == 0)); then
     "$lib/fence.sh" checkpoint "$id" "$tag" >/dev/null 2>&1 || return 1
-    (ulimit -f 4; timeout 150 podman start --attach "$name" >"$result" 2>/dev/null) || rc=$?
+    timeout "$operation_timeout" podman start --attach "$name" 2>/dev/null | head -c "$operation_limit" >"$result" || {
+      status=("${PIPESTATUS[@]}") rc=${status[0]}
+      ((rc != 0)) || rc=125
+    }
   fi
   command_rc=$rc command_output=$result
   account_attempts_stopped || return 1

@@ -154,3 +154,81 @@ epoch is inconclusive: restore readiness, close `unverified`, then make a new
 plan/witness and rotate again. Do not claim revocation proof. Recovery manifests
 mark every exported view key retired for restore; restore always generates a
 fresh view key instead of loading any historical copy.
+
+## Decided execution rules
+
+These rules settle points the contracts above leave open. Each gives its reason.
+
+### Admission
+
+- Rotation needs live release v0.10.6 (numeric 10006) or later, because v0.10.5
+  is the last tag without `server totp-key-status`. The wrapper and the host
+  both check it. That release and every later one form the rotation contract
+  allowlist; a later incompatible command must raise the number.
+- `plan` refuses while any rotation of either kind is unresolved or suspended.
+  Two rotations would share one flags file, one marker, and one fence.
+- `plan` refuses without `age` or a valid `ageRecipient`, so a missing recipient
+  stops the work before a key exists.
+- `verify` on an open rotation issues a fresh challenge when a proof is due and
+  otherwise refuses. On a closed request it returns saved state. A `proof` only
+  records its result; `resume` or `retire` consumes it. One verb therefore owns
+  each effect.
+- The wrapper downloads and acknowledges a recovery copy on `resume` and
+  `retire`, then repeats that verb. `status` never exports, because it must not
+  change state.
+
+### Maintenance and restart
+
+- Both TOTP maintenance windows need their own external 503 proof. The proof of
+  the first window says nothing about the second.
+- If the host reboots or serves again after quiescence, `resume` stops it again
+  and asks for a new maintenance proof.
+- `reload-live` runs only at the saved `starting` step with a matching marker.
+  Re-entry to that step writes the marker again before any unit changes, so a
+  crash after the marker cleared cannot leave a half-rendered start unguarded.
+- While the marker exists the fence admits only `aboutme-maintenance` and the
+  PostgreSQL cluster. Recovery after a reboot needs both; neither serves users.
+- Generic `podman-sync` and `generate` skip the three rotation keys once a
+  release record exists, instead of failing. The other secrets still need them.
+  Import and replacement of those keys refuse.
+
+### Evidence
+
+- A later nonzero snapshot clears both zero results and the serving proof and
+  returns to re-encryption. The older evidence no longer describes the rows.
+- A replaced view key is not archived on the host. No recovery path may load it;
+  the encrypted export keeps the retired copy the archive format requires.
+- Re-encryption failures keep at most 100 row IDs and the full count. The host
+  removes them 30 days after the failed run. A key-rotation record itself is
+  removed 30 days after its event.
+- The runner bounds container output with a pipe, not a file size limit. A file
+  size limit also applies to Podman's own state files and can stop Podman.
+
+### Abort and closure
+
+| Saved point                                  | `abort` result                                                     |
+| -------------------------------------------- | ------------------------------------------------------------------ |
+| Before active writes, switch window          | Discards staging, restores serving and timers, closes `aborted`.   |
+| TOTP active writes until the ring serves     | Refuses; `resume` finishes the switch.                             |
+| TOTP `serving` through `archived`            | Closes `suspended` with both keys after ring and readiness checks. |
+| TOTP retirement window, before its writes    | Restores serving and closes `suspended`.                           |
+| TOTP retirement after its writes             | Refuses; `resume` finishes the retirement.                         |
+| View-pass replacement started                | Finishes safe serving with the new key and closes `unverified`.    |
+| View-pass `serving` with no accepted witness | Closes `unverified`.                                               |
+
+- A unit that closes a request keeps the fence until the next `resume` or
+  `abort` proves the unit stopped and releases it. A unit cannot prove its own
+  exit.
+- Closure saves its outcome before it releases the fence. A later `resume` or
+  `abort` finishes an interrupted release only when that request still owns the
+  fence.
+- Resuming a suspended request repeats a bounded re-encryption pass and both
+  zero snapshots. It keeps the switch time on the same boot, because the ring
+  did not change. `rebind` always restarts the wait.
+- `rebind` runs under the request lock with the fence proved free, and saves the
+  new binding in one write. It changes nothing outside the request record, so it
+  needs no unit.
+- Exports stay in the request's staging directory, outside the 64 MiB request
+  quota. A crashed export is adopted by its saved hash, and closure removes it.
+  Retirement deletes an older retirement export first, because its ring and
+  archive contents may be stale.
