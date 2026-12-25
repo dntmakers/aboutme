@@ -9,11 +9,20 @@ migrate_consumers=(aboutme-caddy.service aboutme-maintenance.service
   aboutme-crowdsec-retention.service aboutme-crowdsec-vacuum.service
   aboutme-crowdsec-retention-startup.service aboutme-watch.timer aboutme-watch.service
   aboutme-crowdsec-retention-failure.service)
+migrate_provision_checks='arguments|library|lock|config|auth|inventory|role-create|role|role-settings|authority|stopped|database-owner|connections|database-drop|database-create|schema-owner|package|runtime-dir|empty|vendor-bouncers|policy|ready|vendor-config|final-empty'
 
 migrate_at() {
   migrate_step=$1
   shift
   "$@"
+}
+migrate_provision() {
+  local refusal
+  if refusal=$("$lib/crowdsec-provision.sh" "$1" 2>&1 >/dev/null </dev/null); then return 0; fi
+  if [[ $refusal =~ ^crowdsec_provision_refused\ check=($migrate_provision_checks)$ ]]; then
+    migrate_provision_refusal=$refusal
+  fi
+  return 1
 }
 migrate_lock() {
   local path=$migrate_bundle_path parent
@@ -80,7 +89,6 @@ migrate_stop() {
   source "$lib/crowdsec-retention-fail.sh"
   local systemctl_cmd=/usr/bin/systemctl unit
   local -a protected_units=()
-  # Stop and join every trigger before cancelling its queued failure response.
   for unit in "${migrate_consumers[@]}"; do
     [[ $unit == aboutme-crowdsec-retention-failure.service ]] || protected_units+=("$unit")
   done
@@ -136,7 +144,6 @@ migrate_firewall_register() {
   [[ -s $temp ]] || { rm -f -- "$temp"; return 1; }
   chmod 0600 "$temp" && mv -fT -- "$temp" "$destination" || return 1
   local conf=/etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml.local
-  # Preserve the reviewed bouncer settings and replace only its private key.
   sed '/^api_key:/d' "$lib/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml.local" >"${conf}.new" || return 1
   printf 'api_key: %s\n' "$(cat "$destination")" >>"${conf}.new" || return 1
   chmod 0600 "${conf}.new" && mv -fT -- "${conf}.new" "$conf"
@@ -180,7 +187,7 @@ migrate_main() {
   migrate_changed=yes
   migrate_at stop migrate_stop || return 1
   if [[ $mode == fresh ]]; then migrate_at fresh-admission migrate_fresh_admission || return 1; fi
-  migrate_at provision "$lib/crowdsec-provision.sh" "$mode" </dev/null || return 1
+  migrate_at provision migrate_provision "$mode" || return 1
   migrate_at activate migrate_activate && migrate_at discard-sqlite migrate_remove_sqlite || return 1
   migrate_at machine "$lib/crowdsec-db.sh" preflight-ready </dev/null || return 1
   cscli machines add -a --force --error || return 1
@@ -204,6 +211,7 @@ migrate_main() {
     migrate_at watch systemctl enable --now aboutme-watch.timer
 }
 migrate_failure() {
+  [[ -z ${migrate_provision_refusal:-} ]] || printf '%s\n' "$migrate_provision_refusal" >&2
   if [[ ${migrate_changed:-no} == yes ]]; then
     rm -f -- /run/aboutme/crowdsec-retention-ok
     printf 'retention-failed\n' >/run/aboutme/crowdsec-retention-failed
@@ -216,7 +224,7 @@ migrate_failure() {
   return 1
 }
 migrate_run() {
-  local migrate_changed=no migrate_no_edge=no migrate_error_fd migrate_step=arguments
+  local migrate_changed=no migrate_no_edge=no migrate_error_fd migrate_step=arguments migrate_provision_refusal=''
   [[ $EUID == 0 && ( $# == 0 || ( $# == 1 && $1 == --reset ) ) ]] || {
     migrate_failure; return 1;
   }

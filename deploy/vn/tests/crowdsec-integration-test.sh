@@ -256,14 +256,19 @@ for unit in aboutme-crowdsec-retention.timer aboutme-crowdsec-vacuum.timer about
   touch "$retention_fixture/enabled/$unit" "$retention_fixture/active/$unit"
 done
 
+provision_checks='arguments|library|lock|config|auth|inventory|role-create|role|role-settings|authority|stopped|database-owner|connections|database-drop|database-create|schema-owner|package|runtime-dir|empty|vendor-bouncers|policy|ready|vendor-config|final-empty'
 migration_run() {
-  local status=0 diagnostic
+  local status=0 diagnostic step_line
   : >"$retention_fixture/control-log"
   "$lib/crowdsec-migrate.sh" "$@" >"$retention_fixture/migrate-out" 2>"$retention_fixture/migrate-err" || status=$?
   if ((status)); then
     diagnostic=$(cat "$retention_fixture/migrate-err")
-    if [[ $diagnostic =~ ^crowdsec_migrate_refused\ step=(arguments|lock|idle|notice|stop|fresh-admission|provision|activate|activate-config|activate-offline|activate-gate|activate-config-proof|activate-detection|activate-files|discard-sqlite|machine|startup-admission|startup-retention|maintenance-timers|unmask|enable|engine|caddy-register|firewall-register|firewall-start|firewall-ready|edge-start|lapi|final-gate|lease|watch)$ ||
-      $diagnostic == crowdsec_migrate_stop_failed ]]; then
+    step_line=$diagnostic
+    if [[ $diagnostic =~ ^crowdsec_provision_refused\ check=($provision_checks)$'\n'(crowdsec_migrate_refused\ step=provision|crowdsec_migrate_stop_failed)$ ]]; then
+      step_line=${BASH_REMATCH[2]}
+    fi
+    if [[ $step_line =~ ^crowdsec_migrate_refused\ step=(arguments|lock|idle|notice|stop|fresh-admission|provision|activate|activate-config|activate-offline|activate-gate|activate-config-proof|activate-detection|activate-files|discard-sqlite|machine|startup-admission|startup-retention|maintenance-timers|unmask|enable|engine|caddy-register|firewall-register|firewall-start|firewall-ready|edge-start|lapi|final-gate|lease|watch)$ ||
+      $step_line == crowdsec_migrate_stop_failed ]]; then
       printf '%s\n' "$diagnostic" >&2
     else
       printf 'crowdsec_migrate_diagnostic_invalid\n' >&2

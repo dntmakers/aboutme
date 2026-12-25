@@ -27,6 +27,7 @@ SH
 cat >"$lib/crowdsec-provision.sh" <<'SH'
 #!/usr/bin/env bash
 printf 'provision %s\n' "$1" >>"$MIGRATE_CALLS"
+[[ -z ${PROVISION_STDERR:-} ]] || printf '%s\n' "$PROVISION_STDERR" >&2
 [[ ${MIGRATE_FAIL:-} != provision ]]
 SH
 cat >"$lib/secrets-host.sh" <<'SH'
@@ -188,6 +189,16 @@ MIGRATE_FAIL=provision refused provision
 migrate_run
 grep -qxF 'provision fresh' "$MIGRATE_CALLS"
 printf 'PASS pre-schema-retry\n'
+: >"$MIGRATE_CALLS"
+if (PROVISION_STDERR='crowdsec_provision_refused check=connections' MIGRATE_FAIL=provision migrate_run --reset) \
+  >"$work/out" 2>"$work/err"; then exit 1; fi
+[[ ! -s $work/out && $(cat "$work/err") == $'crowdsec_provision_refused check=connections\ncrowdsec_migrate_refused step=provision' ]]
+for untrusted in 'crowdsec_provision_refused check=unlisted' 'ERROR: untrusted-diagnostic' \
+  $'crowdsec_provision_refused check=auth\nuntrusted-diagnostic'; do
+  : >"$MIGRATE_CALLS"
+  PROVISION_STDERR=$untrusted MIGRATE_FAIL=provision refused provision --reset
+done
+printf 'PASS provision-refusal-names-only-listed-checks\n'
 for fault in provision:provision activate:activate discard:discard-sqlite machine:machine \
   startup:startup-retention timers:maintenance-timers unmask:unmask enable:enable \
   engine:engine caddy:caddy-register firewall:firewall-register bouncer:firewall-start \

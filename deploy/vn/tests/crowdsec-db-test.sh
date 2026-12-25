@@ -304,6 +304,9 @@ SQL
   check service-invocation-invalidates-epoch invocation_invalidates
   check restart-invalidates-epoch restart_invalidates
   check restore-replaces-only-crowdsec restore_isolated
+  check held-client-refuses-reset held_client_refused
+  check departing-client-admits-reset departing_client_admitted
+  check autovacuum-worker-admits-reset autovacuum_worker_admitted
   check recovery-closes-gate recovery_rejected
   check empty-outside-provisioner-stays-empty empty_refused_without_mutation
   check malformed-epoch-refused malformed_epoch
@@ -360,10 +363,10 @@ SQL
 provision() { timeout 45 bash /usr/local/lib/aboutme/crowdsec-provision.sh "$1" </dev/null; }
 active_consumer_refused() {
   printf 'active\n' >"$scratch/consumer-state"
-  local rc=0
-  provision fresh || rc=$?
+  local output rc=0
+  output=$(provision fresh 2>&1) || rc=$?
   printf 'inactive\n' >"$scratch/consumer-state"
-  ((rc != 0))
+  ((rc != 0)) && [[ $output == 'crowdsec_provision_refused check=stopped' ]]
 }
 source_cannot_bypass() {
   ! bash -c 'source /usr/local/lib/aboutme/crowdsec-db.sh; crowdsec_db_provisioning=yes; crowdsec_db_empty'
@@ -513,6 +516,83 @@ restore_isolated() {
   [[ $(runtime <<<'SELECT count(*) FROM public.events;') == 0 ]] || return 1
   gate preflight-ready </dev/null
 }
+client_connected() {
+  [[ $(admin postgres <<<"SELECT count(*) FROM pg_stat_activity WHERE datname = 'crowdsec' AND backend_type = 'client backend';") == 1 ]]
+}
+probe_worker_runs() {
+  [[ $(admin postgres <<<"SELECT count(*) FROM pg_stat_activity WHERE datname = 'crowdsec' AND backend_type = 'autovacuum worker' AND query LIKE '%public.vacuum_probe%';") == 1 ]]
+}
+await_true() {
+  local _
+  for _ in {1..300}; do
+    ! "$@" || return 0
+    sleep 0.1
+  done
+  return 1
+}
+hold_client() {
+  rm -f "$scratch/trace/release" "$scratch/trace/first-poll"
+  { until [[ -e $scratch/trace/release ]]; do sleep 0.05; done; } | runtime >/dev/null 2>&1 &
+  holder=$!
+  await_true client_connected && return 0
+  release_client
+  return 1
+}
+release_client() {
+  local status=0
+  touch "$scratch/trace/release"
+  wait "$holder" || status=$?
+  rm "$scratch/trace/release"
+  return "$status"
+}
+database_identity() { admin postgres <<<"SELECT oid FROM pg_database WHERE datname = 'crowdsec';"; }
+held_client_refused() {
+  local before output status=0
+  before=$(database_identity)
+  hold_client || return 1
+  output=$(provision restore-reset 2>&1) || status=$?
+  release_client || return 1
+  ((status != 0)) && [[ $output == 'crowdsec_provision_refused check=connections' ]] &&
+    [[ $(database_identity) == "$before" ]]
+}
+departing_client_admitted() {
+  local before status=0
+  before=$(database_identity)
+  hold_client || return 1
+  touch "$scratch/trace/release-after-poll"
+  provision restore-reset || status=$?
+  rm -f "$scratch/trace/release-after-poll"
+  touch "$scratch/trace/release"
+  wait "$holder" || return 1
+  ((status == 0)) && [[ $(<"$scratch/trace/first-poll") == 1 ]] &&
+    [[ $(database_identity) != "$before" ]] && gate preflight-ready </dev/null
+}
+busy_vacuum_worker_reset() {
+  local before
+  before=$(database_identity)
+  admin >/dev/null <<'SQL' || return 1
+CREATE TABLE public.vacuum_probe (filler text) WITH (autovacuum_vacuum_threshold = 0,
+  autovacuum_vacuum_scale_factor = 0, autovacuum_vacuum_cost_delay = 100, autovacuum_vacuum_cost_limit = 1);
+INSERT INTO public.vacuum_probe SELECT repeat('x', 100) FROM generate_series(1, 100000);
+DELETE FROM public.vacuum_probe;
+SQL
+  admin postgres >/dev/null <<'SQL' || return 1
+ALTER SYSTEM SET autovacuum_naptime = '1s';
+SELECT pg_reload_conf();
+SQL
+  await_true probe_worker_runs && provision restore-reset &&
+    [[ $(database_identity) != "$before" ]] && gate preflight-ready </dev/null
+}
+autovacuum_worker_admitted() {
+  local status=0
+  busy_vacuum_worker_reset || status=1
+  admin postgres >/dev/null <<'SQL' || status=1
+ALTER SYSTEM RESET autovacuum_naptime;
+SELECT pg_reload_conf();
+SQL
+  admin >/dev/null <<<'DROP TABLE IF EXISTS public.vacuum_probe;' || status=1
+  return "$status"
+}
 recovery_rejected() {
   runuser -u postgres -- "$pgbin/pg_ctl" -D "$scratch/data" -m fast -w stop >/dev/null 2>&1
   touch "$scratch/data/standby.signal"
@@ -547,7 +627,15 @@ input=$(mktemp "$fixture/trace/sql.XXXXXX")
 trap 'rm -f "$input"' EXIT
 cat >"$input"
 rm -f "$fixture/trace/read-only"
-"$fixture/bin/psql-real" "$@" <"$input"
+if [[ -e $fixture/trace/release-after-poll ]] && grep -q 'FROM pg_stat_activity' "$input"; then
+  result=$("$fixture/bin/psql-real" "$@" <"$input")
+  printf '%s\n' "$result"
+  rm "$fixture/trace/release-after-poll"
+  printf '%s\n' "$result" >"$fixture/trace/first-poll"
+  touch "$fixture/trace/release"
+else
+  "$fixture/bin/psql-real" "$@" <"$input"
+fi
 if grep -qE '^BEGIN .*READ ONLY;' "$input"; then
   printf 'read-only\n' >"$fixture/trace/read-only"
 fi
