@@ -392,7 +392,7 @@ export interface paths {
         };
         /**
          * Download the caller’s portable account data
-         * @description Downloads one complete version-6 JSON bundle of the account profile, up to three current-version resume documents with checkpoint history from the last 30 days at accepted versions (unconvertible history is skipped), the private project library, and the reviews the account received and wrote with its blocks, including hidden/private content and incomplete drafts. Strings are not HTML-escaped. Each normalized photo is separate standard-base64 data with its crop; document.personalDetails.photo is removed. No backend object keys, provider subjects, password/session/CSRF/OAuth credentials or cleanup data appear. Reads account and documents in one database snapshot and buffers the complete attachment before success. A referenced photo that is missing, invalid or over 2 MiB fails the export. Complete response cap: 31,457,280 bytes. No body, query, schema, conditional or idempotency input is accepted. Separate 5/minute account-and-client-IP limit.
+         * @description Downloads one complete version-6 JSON bundle of the account profile, up to three current-version resume documents with checkpoint history from the last 30 days at accepted versions (unconvertible history is skipped), the private project library, and the reviews the account received and wrote with its blocks and the records of reviews deleted in the last 7 days, including hidden/private content and incomplete drafts. Strings are not HTML-escaped. Each normalized photo is separate standard-base64 data with its crop; document.personalDetails.photo is removed. No backend object keys, provider subjects, password/session/CSRF/OAuth credentials or cleanup data appear. Reads account and documents in one database snapshot and buffers the complete attachment before success. A referenced photo that is missing, invalid or over 2 MiB fails the export. Complete response cap: 31,457,280 bytes. No body, query, schema, conditional or idempotency input is accepted. Separate 5/minute account-and-client-IP limit.
          */
         get: operations["getAccountExport"];
         put?: never;
@@ -1277,7 +1277,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a review the caller wrote
-         * @description Removes the review for both people, also after the resume stops taking reviews. No request body or precondition.
+         * @description Removes the review for both people, also after the resume stops taking reviews. The text is deleted at once. The resume's owner sees a record without text for 7 days, and it still counts toward the writer's limits in that time. No request body or precondition.
          */
         delete: operations["deleteWrittenReview"];
         options?: never;
@@ -1314,7 +1314,7 @@ export interface paths {
         };
         /**
          * List the reviews of an owned resume
-         * @description Newest save first, with every comment, without paging. Works whether or not the resume takes new reviews. The writer appears only by the name they typed. Reading marks nothing as seen.
+         * @description Newest save first, with every comment, without paging, and a record without text of each review deleted in the last 7 days. Works whether or not the resume takes new reviews. The writer appears only by the name they typed. Reading marks nothing as seen.
          */
         get: operations["listReceivedReviews"];
         put?: never;
@@ -1357,7 +1357,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a received review
-         * @description Removes the review for both people. The writer may write again. No request body or precondition.
+         * @description Removes the review for both people. The writer may write again. The text is deleted at once. The owner sees a record without text for 7 days, and it still counts toward the writer's limits in that time. No request body or precondition.
          */
         delete: operations["deleteReceivedReview"];
         options?: never;
@@ -1396,7 +1396,7 @@ export interface paths {
         put?: never;
         /**
          * Block the writer of a review
-         * @description Deletes every review that account wrote on any of the owner's resumes and refuses new ones. No request body or precondition. A repeat answers `404`, because the review is gone.
+         * @description Deletes every review that account wrote on any of the owner's resumes and refuses new ones. Works from a review or, for 7 days, from a deleted one. No request body or precondition. A repeat in that time answers `204`.
          */
         post: operations["blockReviewer"];
         delete?: never;
@@ -2989,7 +2989,7 @@ export interface components {
             updatedAt: string;
             /**
              * Format: date-time
-             * @description 180 days after `updatedAt`.
+             * @description When the daily sweep may delete it, 178 days after `updatedAt`.
              */
             expiresAt: string;
         };
@@ -3015,12 +3015,33 @@ export interface components {
             updatedAt: string;
             /**
              * Format: date-time
-             * @description 180 days after `updatedAt`.
+             * @description When the daily sweep may delete it, 178 days after `updatedAt`.
              */
             expiresAt: string;
             comments: components["schemas"]["ReviewComment"][];
         };
-        /** @description The whole review. Text is trimmed and normalized to NFC. Control characters other than line feed, bidirectional controls, and text holding `://` or `www.` are `review_invalid`. All comment text together is at most 8 KiB of UTF-8. */
+        /** @description A record, without text, that a review existed. The owner can block its writer until it expires. */
+        RemovedReview: {
+            /**
+             * Format: uuid
+             * @description The deleted review's id.
+             */
+            id: string;
+            /** @description The name the writer typed. Not verified. */
+            reviewerName: string;
+            /** @enum {string} */
+            removedBy: "writer" | "owner";
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            removedAt: string;
+            /**
+             * Format: date-time
+             * @description 7 days after `removedAt`.
+             */
+            expiresAt: string;
+        };
+        /** @description The whole review. Text is trimmed and normalized to NFC. Control characters other than line feed, line and paragraph separators, invisible characters other than U+200D, U+FE0E and U+FE0F, and text holding `://` or `www.` are `review_invalid`. All comment text together is at most 8 KiB of UTF-8. */
         SaveReviewRequest: {
             /** @description The name the owner sees, 1 to 80 characters on one line. */
             reviewerName: string;
@@ -3113,6 +3134,8 @@ export interface components {
                 projects: components["schemas"]["AccountExportProject"][];
                 /** @description Reviews the account wrote on other people's resumes. */
                 writtenReviews: components["schemas"]["WrittenReview"][];
+                /** @description Records of deleted reviews the account wrote. */
+                removedReviews: components["schemas"]["RemovedReview"][];
                 reviewBlocks: components["schemas"]["ReviewBlock"][];
                 /** @description Present only when a GitHub account is connected for evidence: its GitHub user id, login and connected time. Never holds a token. */
                 githubConnection?: components["schemas"]["GitHubConnection"];
@@ -3137,6 +3160,8 @@ export interface components {
         AccountExportResume: components["schemas"]["ResumeSummary"] & {
             /** @description Reviews received on this resume. */
             reviews: components["schemas"]["ReceivedReview"][];
+            /** @description Records of deleted reviews received on this resume. */
+            removedReviews: components["schemas"]["RemovedReview"][];
             showcase?: null | components["schemas"]["AccountExportShowcase"];
             document: components["schemas"]["AccountExportDocument"];
             photo: components["schemas"]["AccountExportPhoto"];
@@ -4741,7 +4766,7 @@ export interface components {
                  *         "resolvedCount": 0,
                  *         "createdAt": "2026-12-20T09:00:00Z",
                  *         "updatedAt": "2026-12-20T09:00:00Z",
-                 *         "expiresAt": "2027-06-18T09:00:00Z",
+                 *         "expiresAt": "2027-06-16T09:00:00Z",
                  *         "reviewerName": "Ada",
                  *         "comments": [
                  *           {
@@ -4778,7 +4803,7 @@ export interface components {
                  *         "revision": "1",
                  *         "createdAt": "2026-12-20T09:00:00Z",
                  *         "updatedAt": "2026-12-20T09:00:00Z",
-                 *         "expiresAt": "2027-06-18T09:00:00Z",
+                 *         "expiresAt": "2027-06-16T09:00:00Z",
                  *         "comments": [
                  *           {
                  *             "id": "018f5b6a-9a3e-7c21-8b1e-0000000000b1",
@@ -8002,6 +8027,7 @@ export interface operations {
                      *         "resumes": [],
                      *         "projects": [],
                      *         "writtenReviews": [],
+                     *         "removedReviews": [],
                      *         "reviewBlocks": []
                      *       }
                      *     }
@@ -11034,7 +11060,7 @@ export interface operations {
                      *           "resolvedCount": 1,
                      *           "createdAt": "2026-12-20T09:00:00Z",
                      *           "updatedAt": "2026-12-21T09:00:00Z",
-                     *           "expiresAt": "2027-06-19T09:00:00Z"
+                     *           "expiresAt": "2027-06-17T09:00:00Z"
                      *         }
                      *       ]
                      *     }
@@ -11159,7 +11185,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The reviews received. */
+            /** @description The reviews received and the records of deleted ones. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -11167,29 +11193,45 @@ export interface operations {
                 content: {
                     /**
                      * @example {
-                     *       "data": [
-                     *         {
-                     *           "id": "018f5b6a-9a3e-7c21-8b1e-0000000000a1",
-                     *           "reviewerName": "Ada",
-                     *           "state": "new",
-                     *           "revision": "1",
-                     *           "createdAt": "2026-12-20T09:00:00Z",
-                     *           "updatedAt": "2026-12-20T09:00:00Z",
-                     *           "expiresAt": "2027-06-18T09:00:00Z",
-                     *           "comments": [
-                     *             {
-                     *               "id": "018f5b6a-9a3e-7c21-8b1e-0000000000b1",
-                     *               "anchor": null,
-                     *               "body": "Clear and short.",
-                     *               "resolved": false
-                     *             }
-                     *           ]
-                     *         }
-                     *       ]
+                     *       "data": {
+                     *         "reviews": [
+                     *           {
+                     *             "id": "018f5b6a-9a3e-7c21-8b1e-0000000000a1",
+                     *             "reviewerName": "Ada",
+                     *             "state": "new",
+                     *             "revision": "1",
+                     *             "createdAt": "2026-12-20T09:00:00Z",
+                     *             "updatedAt": "2026-12-20T09:00:00Z",
+                     *             "expiresAt": "2027-06-16T09:00:00Z",
+                     *             "comments": [
+                     *               {
+                     *                 "id": "018f5b6a-9a3e-7c21-8b1e-0000000000b1",
+                     *                 "anchor": null,
+                     *                 "body": "Clear and short.",
+                     *                 "resolved": false
+                     *               }
+                     *             ]
+                     *           }
+                     *         ],
+                     *         "removed": [
+                     *           {
+                     *             "id": "018f5b6a-9a3e-7c21-8b1e-0000000000a2",
+                     *             "reviewerName": "Grace",
+                     *             "removedBy": "writer",
+                     *             "createdAt": "2026-12-19T09:00:00Z",
+                     *             "removedAt": "2026-12-20T10:00:00Z",
+                     *             "expiresAt": "2026-12-27T10:00:00Z"
+                     *           }
+                     *         ]
+                     *       }
                      *     }
                      */
                     "application/json": components["schemas"]["Envelope"] & {
-                        data?: components["schemas"]["ReceivedReview"][];
+                        data?: {
+                            reviews: components["schemas"]["ReceivedReview"][];
+                            /** @description Reviews deleted in the last 7 days, newest first, without those of blocked writers. */
+                            removed: components["schemas"]["RemovedReview"][];
+                        };
                     };
                 };
             };
