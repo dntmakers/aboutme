@@ -186,9 +186,6 @@ func (s *Service) issueNativeSession(ctx context.Context, qtx *store.Queries, us
 	if err != nil {
 		return nativeTokens{}, fmt.Errorf("bound native sessions: %w", err)
 	}
-	if ended > 0 {
-		s.sessionMgr.AccountSessionsEndedLocked(use.user.ID)
-	}
 	sess, err := qtx.CreateNativeSession(ctx, store.CreateNativeSessionParams{
 		UserID: use.user.ID, CSRFSecret: csrfSecret, CreatedAt: use.now, ReauthenticatedAt: use.code.ReauthenticatedAt,
 		AbsoluteExpiresAt: use.now.Add(absoluteTimeout), UA: stringParam(ua), IP: address,
@@ -202,7 +199,14 @@ func (s *Service) issueNativeSession(ctx context.Context, qtx *store.Queries, us
 	}); err != nil {
 		return nativeTokens{}, fmt.Errorf("record native code session: %w", err)
 	}
-	return issueNativePair(ctx, qtx, sess, nativePairOrigin{generation: 1}, use.now)
+	issued, err := issueNativePair(ctx, qtx, sess, nativePairOrigin{generation: 1}, use.now)
+	if err != nil {
+		return nativeTokens{}, err
+	}
+	if ended > 0 {
+		s.sessionMgr.AccountSessionsEndedLocked(use.user.ID)
+	}
+	return issued, nil
 }
 
 func (s *Service) reauthNative(ctx context.Context, caller store.Session, attempt nativeCodeAttempt) error {

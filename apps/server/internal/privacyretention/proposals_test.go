@@ -62,7 +62,7 @@ func TestRetentionExpiresAndDropsResumeProposals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := worker.Retain(ctx); err != nil {
+	if _, err = worker.Retain(ctx); err != nil {
 		t.Fatalf("Retain: %v", err)
 	}
 	states := map[uuid.UUID]string{}
@@ -74,10 +74,13 @@ func TestRetentionExpiresAndDropsResumeProposals(t *testing.T) {
 	for rows.Next() {
 		var id uuid.UUID
 		var state string
-		if err := rows.Scan(&id, &state); err != nil {
+		if err = rows.Scan(&id, &state); err != nil {
 			t.Fatal(err)
 		}
 		states[id] = state
+	}
+	if err = rows.Err(); err != nil {
+		t.Fatal(err)
 	}
 	want := map[uuid.UUID]string{expired: "expired", live: "pending", kept: "decided"}
 	if len(states) != len(want) || states[dropped] != "" {

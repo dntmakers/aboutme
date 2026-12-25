@@ -34,12 +34,9 @@ func (s *Service) refreshNative(ctx context.Context, rawToken string) (nativeTok
 		if lockErr != nil {
 			return lockErr
 		}
-		sess, now, lockErr := lockCallerSessionAt(ctx, qtx, user, owner.SessionID, s.sessionMgr.now)
+		sess, lockErr := lockCallerSessionRow(ctx, qtx, user, owner.SessionID)
 		if lockErr != nil {
 			return lockErr
-		}
-		if !now.Before(sess.AbsoluteExpiresAt) {
-			return ErrSessionInvalid
 		}
 		presented, readErr := qtx.GetNativeSessionTokensForUpdate(ctx, store.GetNativeSessionTokensForUpdateParams{
 			RefreshDigest: digest, SessionID: sess.ID,
@@ -56,6 +53,13 @@ func (s *Service) refreshNative(ctx context.Context, rawToken string) (nativeTok
 		latest, reused, readErr := lockLatestNativePair(ctx, qtx, presented)
 		if readErr != nil {
 			return readErr
+		}
+		now := s.sessionMgr.now()
+		if liveErr := RequireLiveSession(sess, now); liveErr != nil {
+			return liveErr
+		}
+		if !now.Before(sess.AbsoluteExpiresAt) {
+			return ErrSessionInvalid
 		}
 		if reused || latest.Generation >= nativeSessionPairLimit {
 			ended = true

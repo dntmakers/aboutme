@@ -68,7 +68,7 @@ type projectToolWorld struct {
 
 func storeProjectToolGrantScopes(t *testing.T, h *bearerHarness, scopes string) {
 	t.Helper()
-	parsed, parseErr := oauthsrv.ParseScopes(scopes)
+	parsed, parseErr := grantableScopes(scopes)
 	stored := scopes
 	if parseErr == nil {
 		stored = parsed.String()
@@ -83,6 +83,13 @@ func storeProjectToolGrantScopes(t *testing.T, h *bearerHarness, scopes string) 
 		t.Fatalf("setup: scope registry refuses grant scopes %q: %v", scopes, parseErr)
 	}
 	h.grant = grant
+}
+
+func grantableScopes(raw string) (oauthsrv.Scopes, error) {
+	if offered, err := oauthsrv.ParseScopes(raw); err == nil {
+		return offered, nil
+	}
+	return oauthsrv.ParseStoredScopes(raw)
 }
 
 func newProjectToolHarness(t *testing.T, scopes string) *bearerHarness {
@@ -116,7 +123,7 @@ func startToolServer(t *testing.T, h *bearerHarness, changeReview bool) toolServ
 	if err != nil {
 		t.Fatalf("GetPublicState: %v", err)
 	}
-	coordinator, err := publicstate.NewCoordinator(publicstate.CoordinatorConfig{DiscoveryGeneration: public.DiscoveryGeneration})
+	coordinator, err := publicstate.NewCoordinator(publicstate.CoordinatorConfig{DiscoveryGeneration: public.DiscoveryGeneration, Now: h.clock.Now})
 	if err != nil {
 		t.Fatalf("NewCoordinator: %v", err)
 	}
@@ -187,7 +194,7 @@ func newToolWorld(t *testing.T, scopes string, changeReview bool) *projectToolWo
 func (w *projectToolWorld) grantSession(t *testing.T, scopes string) *mcp.ClientSession {
 	t.Helper()
 	ctx := context.Background()
-	parsed, err := oauthsrv.ParseScopes(scopes)
+	parsed, err := grantableScopes(scopes)
 	if err != nil {
 		t.Fatalf("setup: scope registry refuses grant scopes %q: %v", scopes, err)
 	}
@@ -437,7 +444,7 @@ func narrowGrantWhileCallWaits(t *testing.T, h *bearerHarness, scopes string,
 	call func() (*mcp.CallToolResult, error),
 ) projectToolCallOutcome {
 	t.Helper()
-	parsed, err := oauthsrv.ParseScopes(scopes)
+	parsed, err := grantableScopes(scopes)
 	if err != nil {
 		t.Fatalf("setup: scope registry refuses narrowed scopes %q: %v", scopes, err)
 	}

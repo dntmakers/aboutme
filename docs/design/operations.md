@@ -87,6 +87,11 @@ commands take PostgreSQL advisory overlap locks, every command has a bounded run
 and fixed numeric result fields, and none starts the HTTP listeners or Chromium.
 A failed scheduled run raises an alarm.
 
+The privacy sweep works through its categories one by one. A category that fails
+does not stop the others: the sweep logs its name and SQLSTATE, continues, and
+then reports the run as failed with the number of failed categories. Only the
+end of the run's time or a lost connection stops it early.
+
 Session IP and user agent are redacted two days before the session's absolute
 expiry, so no later than 90 days after the original sign-in; rotation and
 reissue never extend that expiry, so a redaction cannot be outrun by staying
@@ -98,6 +103,12 @@ and leaves a session it cannot fully lock for a later page, so it takes no user
 lock and cannot deadlock with sign-in, rotation, revocation or account deletion.
 That holds because every path that creates a pending authentication, passkey
 ceremony or TOTP enrollment first locks its session and requires it live.
+
+A native app session can hold 10,000 token pairs, so before it deletes sessions
+the sweep deletes the pairs of every ended one, up to 5,000 in a statement, and
+a session that still holds a pair waits for the next run. No single delete then
+depends on how often an app refreshed.
+
 Lifecycle events contain only a generated event ID, fixed kind, occurrence time
 and an optional media-job ID. Account deletion and media overdue/completion
 events are durable; audit insertion and the state they describe commit together.

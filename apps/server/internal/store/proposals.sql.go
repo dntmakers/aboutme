@@ -874,7 +874,7 @@ func (q *Queries) UpdateResumeProposalChange(ctx context.Context, arg UpdateResu
 	return result.RowsAffected(), nil
 }
 
-const withdrawResumeProposalsForGrant = `-- name: WithdrawResumeProposalsForGrant :execrows
+const withdrawResumeProposalsForGrant = `-- name: WithdrawResumeProposalsForGrant :one
 WITH closed AS (
     UPDATE resume_proposals AS p
     SET state = 'withdrawn', closed_at = $1::timestamptz, updated_at = $1::timestamptz, byte_size = 0, claims = NULL
@@ -882,11 +882,13 @@ WITH closed AS (
     WHERE r.id = p.resume_id AND r.user_id = $2 AND p.grant_id = $3::uuid
         AND p.state = 'pending'
     RETURNING p.id
+), cleared AS (
+    UPDATE resume_proposal_changes AS c
+    SET state = 'withdrawn', decided_at = $1::timestamptz, parts = NULL, projects = NULL
+    FROM closed
+    WHERE c.proposal_id = closed.id AND c.state = 'pending'
 )
-UPDATE resume_proposal_changes AS c
-SET state = 'withdrawn', decided_at = $1::timestamptz, parts = NULL, projects = NULL
-FROM closed
-WHERE c.proposal_id = closed.id AND c.state = 'pending'
+SELECT count(*)::bigint AS proposals FROM closed
 `
 
 type WithdrawResumeProposalsForGrantParams struct {
@@ -896,9 +898,8 @@ type WithdrawResumeProposalsForGrantParams struct {
 }
 
 func (q *Queries) WithdrawResumeProposalsForGrant(ctx context.Context, arg WithdrawResumeProposalsForGrantParams) (int64, error) {
-	result, err := q.db.Exec(ctx, withdrawResumeProposalsForGrant, arg.Now, arg.UserID, arg.GrantID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+	row := q.db.QueryRow(ctx, withdrawResumeProposalsForGrant, arg.Now, arg.UserID, arg.GrantID)
+	var proposals int64
+	err := row.Scan(&proposals)
+	return proposals, err
 }

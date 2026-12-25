@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -46,8 +47,8 @@ func (h *toolHarness) newAgent(t *testing.T) AgentPrincipal {
 func (h *toolHarness) moveTo(t *testing.T, now time.Time) {
 	t.Helper()
 	h.at(now)
-	if _, err := h.pool.Exec(h.ctx, `UPDATE oauth_tokens SET created_at = $2, expires_at = $2 + interval '1 hour',
-		family_expires_at = $2 + interval '1 day', last_used_at = NULL WHERE grant_id = $1`, h.agent.GrantID(), now); err != nil {
+	if _, err := h.pool.Exec(h.ctx, `UPDATE oauth_tokens SET created_at = $2::timestamptz, expires_at = $2::timestamptz + interval '1 hour',
+		family_expires_at = $2::timestamptz + interval '1 day', last_used_at = NULL WHERE grant_id = $1`, h.agent.GrantID(), now); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -185,14 +186,14 @@ func TestProposedAnswerReplaysAndConflictsLikeASave(t *testing.T) {
 func TestRefusedToolsWriteNothing(t *testing.T) {
 	h := newToolHarness(t)
 	before := rowsOf(t, h)
-	resumes := h.snapshotUserTable(t, "resumes")
+	resumes, slug := h.snapshotUserTable(t, "resumes"), *h.current(t).Slug
 	h.refused(t, AgentUploadPhoto, AgentCall{File: []byte("not an image")}, http.StatusConflict, "owner_review_required")
 	h.refused(t, AgentDeleteResume, AgentCall{}, http.StatusConflict, "owner_review_required")
 	objects, _, err := h.service.blobs.ListPage(h.ctx, "resumes/"+h.resumeID.String()+"/", "", 10)
 	if err != nil || len(objects) != 0 {
 		t.Fatalf("upload left objects %v, %v", objects, err)
 	}
-	if tombstones := h.count(t, `SELECT count(*) FROM slug_tombstones WHERE released_by_user_id = $1`, h.userID); tombstones != 0 {
+	if tombstones := h.count(t, `SELECT count(*) FROM slug_tombstones WHERE slug = $1`, slug); tombstones != 0 {
 		t.Fatalf("%d tombstones", tombstones)
 	}
 	if rowsOf(t, h) != before || h.snapshotUserTable(t, "resumes") != resumes {
@@ -362,9 +363,27 @@ func (h *toolHarness) proposals(t *testing.T) AgentProposals {
 	if err := json.Unmarshal(response.Body, &body); err != nil || response.Status != http.StatusOK {
 		t.Fatalf("list_proposals = %d %s, %v", response.Status, response.Body, err)
 	}
-	for _, private := range []string{"Private headline", "Private title", "digest", "photo-", "reviewEnabled", "client"} {
-		if strings.Contains(string(response.Body), private) {
-			t.Fatalf("list_proposals shows %q: %s", private, response.Body)
+	outside := body.Data
+	outside.Proposals = slices.Clone(outside.Proposals)
+	for i, listed := range outside.Proposals {
+		changes := slices.Clone(listed.Changes)
+		for j, change := range changes {
+			if change.Claims != nil && change.State != "pending" && change.State != "stale" {
+				t.Fatalf("a %s change keeps claims: %s", change.State, response.Body)
+			}
+			changes[j].Claims = nil
+		}
+		outside.Proposals[i].Changes = changes
+	}
+	for place, text := range map[string]string{"outside claims": string(mustResumeTestJSON(t, outside)), "": string(response.Body)} {
+		private := []string{"The owner's", "digest", "photo-", "reviewEnabled", "client", `"key"`, `"part"`}
+		if place != "" {
+			private = append(private, "Private headline", "Private title")
+		}
+		for _, value := range private {
+			if strings.Contains(text, value) {
+				t.Fatalf("list_proposals shows %q %s: %s", value, place, response.Body)
+			}
 		}
 	}
 	return body.Data
@@ -410,7 +429,7 @@ func TestListProposalsFollowsEachOutcome(t *testing.T) {
 	if got := h.reject(t, *pending, pending.Changes[1]); got.status != http.StatusNoContent {
 		t.Fatalf("reject = %d %s", got.status, got.body)
 	}
-	h.wantOutcomes(t, "pending", "accepted", "rejected", "pending")
+	h.wantOutcomes(t, "pending", "accepted", "dismissed", "pending")
 	h.moveTo(t, start.Add(proposal.PendingLifetime+time.Hour))
 	h.wantOutcomes(t, "expired", "expired")
 	h.moveTo(t, start.Add(proposal.PendingLifetime+proposal.OutcomeRetention+time.Hour))

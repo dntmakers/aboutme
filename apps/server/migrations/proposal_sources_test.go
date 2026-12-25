@@ -14,7 +14,7 @@ func TestProposalSourcesMigrationUpDownUp(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(t.Context(), 2*harnessTimeout)
 	defer cancel()
-	conn, up, down := openProposalDatabase(ctx, t, 24)
+	conn, up, down := openProposalDatabase(ctx, t, newTestDatabase(t), 24)
 	owner := createTestUser(ctx, t, conn)
 	grant := insertOAuthGrant(ctx, t, conn, owner, insertOAuthClient(ctx, t, conn))
 	resumeID := insertReviewRow(ctx, t, conn, insertReviewResume, owner)
@@ -82,7 +82,7 @@ func TestProposalSourcesMigrationGivesUpOnAHeldLock(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(t.Context(), 4*harnessTimeout)
 	defer cancel()
-	conn, up, down := openProposalDatabase(ctx, t, 24)
+	conn, up, down := openProposalDatabase(ctx, t, newTestDatabase(t), 24)
 	for _, step := range []struct {
 		name string
 		run  func(int64) error

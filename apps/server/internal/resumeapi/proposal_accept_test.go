@@ -2,6 +2,7 @@ package resumeapi
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -27,8 +28,13 @@ func TestAcceptSavesTheSelectedChangesOnce(t *testing.T) {
 	key := uuid.New()
 	input := proposalDecisionInput{ResumeID: h.resumeID, ProposalID: pending.ID, Changes: decisions(pending.Changes[0])}
 	first := h.decide(t, true, key, input, before.Revision)
-	if first.status != http.StatusOK || !strings.Contains(string(first.body), `"reviewEnabled":true`) {
-		t.Fatalf("accept = %d %s", first.status, first.body)
+	var answer struct {
+		Data struct {
+			ReviewEnabled bool `json:"reviewEnabled"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(first.body, &answer); err != nil || first.status != http.StatusOK || !answer.Data.ReviewEnabled {
+		t.Fatalf("accept = %d %s, %v", first.status, first.body, err)
 	}
 	saved := h.current(t)
 	if saved.Revision != before.Revision+1 || saved.Title != before.Title || *saved.Doc.PersonalDetails.Headline != "Analyst" {
@@ -76,8 +82,8 @@ func TestDecisionRefusalsWriteNothing(t *testing.T) {
 		status int
 		code   string
 	}{
-		{"old revision", false, func(_ *testing.T, _ *proposalHarness, _ proposal.Proposal, _ *proposalDecisionInput, revision *int64) {
-			*revision--
+		{"old revision", false, func(t *testing.T, h *proposalHarness, _ proposal.Proposal, _ *proposalDecisionInput, _ *int64) {
+			h.owner(t, func(doc *schema.Resume) { doc.PersonalDetails.FullName = stringPointer("Ada King") })
 		}, http.StatusPreconditionFailed, "revision_mismatch"},
 		{"unknown proposal", false, func(_ *testing.T, _ *proposalHarness, _ proposal.Proposal, in *proposalDecisionInput, _ *int64) {
 			in.ProposalID = uuid.New()

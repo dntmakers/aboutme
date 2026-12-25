@@ -3,6 +3,7 @@ package trackapi
 import (
 	"encoding/json"
 	"net/http"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -49,7 +50,11 @@ func TestRoutes_SuccessShapes(t *testing.T) {
 	}
 
 	deleted := h.request(t, http.MethodDelete, path, "", uuid.NewString(), `"r2"`)
-	if deleted.Code != 200 || deleted.Body.String() != `{"data":{"id":"`+entry.ID.String()+`","deleted":true}}` {
+	var removal struct {
+		Data map[string]any `json:"data"`
+	}
+	if err := json.Unmarshal(deleted.Body.Bytes(), &removal); err != nil || deleted.Code != 200 ||
+		!reflect.DeepEqual(removal.Data, map[string]any{"id": entry.ID.String(), "deleted": true}) {
 		t.Fatalf("delete = %d %s", deleted.Code, deleted.Body)
 	}
 	assertCode(t, h.request(t, http.MethodGet, path, "", "", ""), 404, "track_entry_not_found")

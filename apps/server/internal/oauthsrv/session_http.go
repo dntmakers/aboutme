@@ -319,14 +319,14 @@ func (s *Service) revokeAgentGrant(ctx context.Context, userID, grantID uuid.UUI
 		return errAgentGrantNotFound
 	}
 	if grant.RevokedAt == nil {
-		if _, err := q.RevokeOAuthGrantForUser(ctx, store.RevokeOAuthGrantForUserParams{
+		if _, err = q.RevokeOAuthGrantForUser(ctx, store.RevokeOAuthGrantForUserParams{
 			ID: grantID, UserID: userID, RevokedAt: now,
 		}); errors.Is(err, pgx.ErrNoRows) {
 			return errAgentGrantNotFound
 		} else if err != nil {
 			return err
 		}
-		if _, err := q.RevokeOAuthTokensForGrant(ctx, store.RevokeOAuthTokensForGrantParams{
+		if _, err = q.RevokeOAuthTokensForGrant(ctx, store.RevokeOAuthTokensForGrantParams{
 			GrantID: grantID, RevokedAt: now,
 		}); err != nil {
 			return err

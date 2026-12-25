@@ -60,24 +60,26 @@ func readable(r rune) rune {
 	case r == '\u066c':
 		return ','
 	case r >= utf8.RuneSelf && unicode.IsDigit(r):
-		return '0' + digitValue(r)
+		return asciiDigit(r)
 	default:
 		return r
 	}
 }
 
-func digitValue(r rune) rune {
+func asciiDigit(r rune) rune {
+	const digits = "0123456789"
 	for _, block := range unicode.Nd.R16 {
 		if r >= rune(block.Lo) && r <= rune(block.Hi) {
-			return (r - rune(block.Lo)) % 10
+			return rune(digits[(r-rune(block.Lo))%10])
 		}
 	}
+	at := int64(r)
 	for _, block := range unicode.Nd.R32 {
-		if r >= rune(block.Lo) && r <= rune(block.Hi) {
-			return (r - rune(block.Lo)) % 10
+		if at >= int64(block.Lo) && at <= int64(block.Hi) {
+			return rune(digits[(at-int64(block.Lo))%10])
 		}
 	}
-	return 0
+	return '0'
 }
 
 func joinsDigits(line string, i int) bool {

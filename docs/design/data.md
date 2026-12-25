@@ -124,10 +124,10 @@ cannot change its bytes.
 
 The database lock order is: the canonical-email advisory lock, the pending
 `password_registrations` row, the `users` row, the slug-claim advisory locks in
-sorted slug order, the `resumes` rows (`FOR NO KEY UPDATE`, taken by writes that
-record a checkpoint or a review and by assistant proposals), the `public_state`
-row, `resume_reviews` rows in ID order, `review_removals` rows in ID order,
-`review_blocks` rows in ID order, then a `resume_proposals` or
+sorted slug order, the `public_state` row, the `resumes` rows
+(`FOR NO KEY UPDATE`, taken by writes that record a checkpoint or a review and
+by assistant proposals), `resume_reviews` rows in ID order, `review_removals`
+rows in ID order, `review_blocks` rows in ID order, then a `resume_proposals` or
 `project_proposals` row. A path that needs two `users` rows, or several
 `resumes` rows, takes them in ID order. An agent revocation locks its grant
 after the `users` row and before the grant's proposals. Every path follows this
@@ -138,12 +138,13 @@ account locks its reviews, markers and blocks itself; its proposals follow by
 cascade, which keeps them last. The retention sweeps lock one table at a time
 and skip locked rows.
 
-Account deletion alone takes `public_state` before the `resumes` rows. No cycle
-can form: every other transaction that holds both also holds the owner's `users`
-row, which deletion takes first, and a review save, which locks another
-account's resume, never takes `public_state`. The operator `account-delete`
-command runs outside the server's in-process fences, so this order alone keeps
-it from deadlocking with a concurrent publish.
+Publish, rename, deletion of a published resume and account deletion take both
+`public_state` and `resumes` rows, always in that order. A review save, which
+locks another account's resume, never takes `public_state`. The operator
+`account-delete` command runs outside the server's in-process fences, so this
+order alone keeps it from deadlocking with a concurrent publish. The resume API
+tests trace every transaction they run and fail when one locks a `resumes` row
+before `public_state`.
 
 Database constraints enforce global slug uniqueness and format, valid publish
 flag combinations, and the three-resume cap. Resume creation also locks the

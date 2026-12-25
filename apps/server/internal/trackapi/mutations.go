@@ -85,8 +85,9 @@ func (s *Service) mutateAs(w http.ResponseWriter, r *http.Request, actorOf func(
 		return
 	}
 	call := mutation{method: r.Method, actor: actor, id: id, revision: headers.revision, input: input}
-	result, err := s.idempotency.Execute(r.Context(), actor.owner, operation, headers.key, fingerprint,
-		func(q *store.Queries) (resume.StoredResponse, error) { return s.apply(r.Context(), q, call) })
+	ctx := r.Context()
+	result, err := s.idempotency.Execute(ctx, actor.owner, operation, headers.key, fingerprint,
+		func(q *store.Queries) (resume.StoredResponse, error) { return s.apply(ctx, q, call) })
 	if err != nil {
 		writeError(w, mapError(err))
 		return

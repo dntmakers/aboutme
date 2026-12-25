@@ -58,6 +58,20 @@ func (w *reviewWorld) unsourced(t *testing.T, tool string, arguments map[string]
 	return out.UnsourcedClaims
 }
 
+func (w *reviewWorld) storedPersonalDetails(t *testing.T) map[string]any {
+	t.Helper()
+	raw, err := json.Marshal(w.resume.Doc.PersonalDetails)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var details map[string]any
+	if err = json.Unmarshal(raw, &details); err != nil {
+		t.Fatal(err)
+	}
+	delete(details, "photo")
+	return details
+}
+
 func TestReviewSources_ResumeClaimsAreStoredListedAndCleared(t *testing.T) {
 	w := newReviewWorld(t)
 	const value = "Led 40 migrations"
@@ -87,15 +101,15 @@ func TestReviewSources_ResumeClaimsAreStoredListedAndCleared(t *testing.T) {
 	if w.count(t, stored, w.resume.ID) != 1 {
 		t.Fatal("a write stored no claims")
 	}
-	w.unsourced(t, "update_personal_details", w.headline("", nil))
-	if w.count(t, stored, w.resume.ID) != 0 {
-		t.Fatal("an emptied proposal keeps claims")
+	w.unsourced(t, "update_personal_details", w.write(map[string]any{"personal_details": w.storedPersonalDetails(t)}))
+	if left := w.count(t, `SELECT count(*) FROM resume_proposals WHERE resume_id = $1`, w.resume.ID); left != 0 {
+		t.Fatalf("an edit back to the stored values left %d proposals", left)
 	}
 }
 
 func TestReviewSources_DirectSaveKeepsNoTrace(t *testing.T) {
 	w := newReviewWorld(t)
-	w.exec(t, `UPDATE resumes SET live = false, review_enabled = false WHERE id = $1`, w.resume.ID)
+	w.exec(t, `UPDATE resumes SET live = false, seo_geo_enabled = false, review_enabled = false WHERE id = $1`, w.resume.ID)
 	bad := w.headline("Led 40 migrations", map[string]any{"kind": "resume", "note": "see https://x.example"})
 	requireProjectToolError(t, w.session, "update_personal_details", bad, "validation_failed")
 	if stored := w.storedResume(t); stored.Revision != w.resume.Revision {

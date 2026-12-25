@@ -22,7 +22,7 @@ func newReviewWorld(t *testing.T) *reviewWorld {
 	w := &reviewWorld{newToolWorld(t, staticAllScopes, true)}
 	photo := base64.StdEncoding.EncodeToString(testPhotoPNG(t))
 	requireProjectToolSuccess(t, w.session, "upload_photo", w.write(map[string]any{"data_base64": photo}))
-	w.exec(t, `UPDATE resumes SET slug = $2, live = true, review_enabled = true, seo_geo_enabled = true, revision = revision + 1 WHERE id = $1`,
+	w.exec(t, `UPDATE resumes SET slug = $2, live = true, review_enabled = true, seo_geo_enabled = true WHERE id = $1`,
 		w.resume.ID, "review-"+uuid.NewString()[:8])
 	w.exec(t, `INSERT INTO resume_showcase (resume_id, requested_at, role, card_version)
 		VALUES ($1, now(), 'backend', '0123456789abcdef')`, w.resume.ID)
@@ -69,9 +69,9 @@ func (w *reviewWorld) publicState(t *testing.T) string {
 		UNION ALL SELECT 'discovery ' || g::text FROM public_state g
 		UNION ALL SELECT 'media ' || m::text FROM media_deletion_jobs m WHERE m.resume_id = $1
 		UNION ALL SELECT 'hold ' || h::text FROM project_slug_holds h WHERE h.user_id = $3
-		UNION ALL SELECT 'tombstone ' || b::text FROM slug_tombstones b WHERE b.released_by_user_id = $3
+		UNION ALL SELECT 'tombstone ' || b::text FROM slug_tombstones b WHERE b.slug = $4
 		UNION ALL SELECT 'checkpoint ' || k.id::text FROM resume_checkpoints k WHERE k.resume_id = $1
-	) rows`, w.resume.ID, []uuid.UUID{w.atlas.ID, w.beacon.ID, w.carto.ID}, w.h.user.ID).Scan(&state)
+	) rows`, w.resume.ID, []uuid.UUID{w.atlas.ID, w.beacon.ID, w.carto.ID}, w.h.user.ID, w.resume.Slug).Scan(&state)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,8 +165,8 @@ func (w *reviewWorld) requireProposed(t *testing.T, step toolStep) {
 	held := got["outcome"] == "proposed"
 	switch step.tool {
 	case "update_project":
-		stored, _ := got["project"].(map[string]any)
-		held = held && got["view"] != nil && stored["revision"] == step.arguments["revision"] && reflect.DeepEqual(got["changed_resumes"], []any{})
+		stored, found := got["project"].(map[string]any)
+		held = held && found && got["view"] != nil && stored["revision"] == step.arguments["revision"] && reflect.DeepEqual(got["changed_resumes"], []any{})
 	case "delete_project":
 		held = held && got["deleted"] == false && reflect.DeepEqual(got["changed_resumes"], []any{})
 	default:

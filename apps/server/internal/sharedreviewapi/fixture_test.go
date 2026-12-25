@@ -12,13 +12,14 @@ import (
 
 	"github.com/google/uuid"
 
+	schema "danny.vn/aboutme/packages/schema/gen/go"
+
 	"danny.vn/aboutme/apps/server/internal/auth"
 	"danny.vn/aboutme/apps/server/internal/resume"
 	"danny.vn/aboutme/apps/server/internal/resume/docmigrate"
 	"danny.vn/aboutme/apps/server/internal/sharedreview"
 	"danny.vn/aboutme/apps/server/internal/store"
 	"danny.vn/aboutme/apps/server/internal/testutil"
-	schema "danny.vn/aboutme/packages/schema/gen/go"
 )
 
 const origin = "https://review-api.example.test"
@@ -86,8 +87,8 @@ func (f *fixture) account(t *testing.T) account {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		if _, err := f.pool.Exec(context.Background(), "DELETE FROM users WHERE id = $1", user.ID); err != nil {
-			t.Error(err)
+		if _, deleteErr := f.pool.Exec(context.Background(), "DELETE FROM users WHERE id = $1", user.ID); deleteErr != nil {
+			t.Error(deleteErr)
 		}
 	})
 	token, session, err := f.sessions.Issue(t.Context(), user.ID, "", "127.0.0.1")

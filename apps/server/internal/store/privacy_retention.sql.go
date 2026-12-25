@@ -64,6 +64,38 @@ func (q *Queries) DeleteCompletedMediaJobsPage(ctx context.Context, arg DeleteCo
 	return result.RowsAffected(), nil
 }
 
+const deleteEndedNativeSessionTokensPage = `-- name: DeleteEndedNativeSessionTokensPage :execrows
+WITH doomed AS MATERIALIZED (
+    SELECT held.id
+    FROM sessions AS session
+    CROSS JOIN LATERAL (
+        SELECT pair.id
+        FROM native_session_tokens AS pair
+        WHERE pair.session_id = session.id
+        LIMIT LEAST($1::int, 5000)
+        FOR UPDATE SKIP LOCKED
+    ) AS held
+    WHERE session.client = 'native'
+      AND (session.revoked_at <= $2::timestamptz OR session.absolute_expires_at <= $2::timestamptz)
+    LIMIT LEAST($1::int, 5000)
+)
+DELETE FROM native_session_tokens
+WHERE id = ANY (ARRAY(SELECT doomed.id FROM doomed))
+`
+
+type DeleteEndedNativeSessionTokensPageParams struct {
+	LimitRows int32
+	Now       time.Time
+}
+
+func (q *Queries) DeleteEndedNativeSessionTokensPage(ctx context.Context, arg DeleteEndedNativeSessionTokensPageParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteEndedNativeSessionTokensPage, arg.LimitRows, arg.Now)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteExpiredProjectSlugHoldsPage = `-- name: DeleteExpiredProjectSlugHoldsPage :execrows
 WITH doomed AS (
     SELECT user_id, slug FROM project_slug_holds
@@ -94,6 +126,7 @@ WITH candidates AS MATERIALIZED (
     SELECT id
     FROM sessions
     WHERE absolute_expires_at <= $1::timestamptz
+      AND NOT EXISTS (SELECT 1 FROM native_session_tokens AS pair WHERE pair.session_id = sessions.id)
     ORDER BY absolute_expires_at, id
     LIMIT LEAST($2::int, 1000)
     FOR UPDATE SKIP LOCKED

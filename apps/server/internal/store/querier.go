@@ -110,6 +110,7 @@ type Querier interface {
 	DeleteCompletedMediaJobsPage(ctx context.Context, arg DeleteCompletedMediaJobsPageParams) (int64, error)
 	DeleteDecidedResumeProposalChangesPage(ctx context.Context, arg DeleteDecidedResumeProposalChangesPageParams) (int64, error)
 	DeleteEmptyResumeProposal(ctx context.Context, arg DeleteEmptyResumeProposalParams) (int64, error)
+	DeleteEndedNativeSessionTokensPage(ctx context.Context, arg DeleteEndedNativeSessionTokensPageParams) (int64, error)
 	DeleteExpiredIdempotencyRecordForKey(ctx context.Context, arg DeleteExpiredIdempotencyRecordForKeyParams) (DeleteExpiredIdempotencyRecordForKeyRow, error)
 	DeleteExpiredIdempotencyRecordsForUser(ctx context.Context, arg DeleteExpiredIdempotencyRecordsForUserParams) (DeleteExpiredIdempotencyRecordsForUserRow, error)
 	DeleteExpiredIdempotencyRecordsGlobal(ctx context.Context, arg DeleteExpiredIdempotencyRecordsGlobalParams) ([]DeleteExpiredIdempotencyRecordsGlobalRow, error)
@@ -312,6 +313,7 @@ type Querier interface {
 	GetWebAuthnCredentialForUpdate(ctx context.Context, arg GetWebAuthnCredentialForUpdateParams) (WebauthnCredential, error)
 	GetWrittenReviewResume(ctx context.Context, arg GetWrittenReviewResumeParams) (uuid.UUID, error)
 	HasReviewBlock(ctx context.Context, arg HasReviewBlockParams) (bool, error)
+	HasUnrevokedNativeSession(ctx context.Context, now time.Time) (bool, error)
 	HoldProjectSlug(ctx context.Context, arg HoldProjectSlugParams) error
 	InsertAccountDeletedAuditEvent(ctx context.Context, arg InsertAccountDeletedAuditEventParams) (LifecycleAuditEvent, error)
 	InsertIdentityUnlinkedAuditEvent(ctx context.Context, occurredAt time.Time) error
@@ -485,6 +487,7 @@ type Querier interface {
 	RetirePrivacyNoticeCampaign(ctx context.Context, arg RetirePrivacyNoticeCampaignParams) (int64, error)
 	RevokeAllSessions(ctx context.Context, arg RevokeAllSessionsParams) (int64, error)
 	RevokeLeastRecentNativeSessions(ctx context.Context, arg RevokeLeastRecentNativeSessionsParams) (int64, error)
+	RevokeNativeSessionsPage(ctx context.Context, arg RevokeNativeSessionsPageParams) (int64, error)
 	RevokeOAuthGrant(ctx context.Context, arg RevokeOAuthGrantParams) (int64, error)
 	// The settings-page revocation. Ownership is part of the predicate, so a
 	// missing, already-revoked, and differently owned grant all return

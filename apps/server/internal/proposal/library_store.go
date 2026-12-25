@@ -77,16 +77,20 @@ func SaveProjectTx(ctx context.Context, q *store.Queries, input ProjectInput) (b
 	if err = CheckLimits(1, size, total-held); err != nil {
 		return false, err
 	}
+	bytes, err := storedBytes(size)
+	if err != nil {
+		return false, err
+	}
 	if current == nil {
 		_, err = q.InsertProjectProposal(ctx, store.InsertProjectProposalParams{
 			UserID: input.UserID, GrantID: input.GrantID, ProjectID: input.ProjectID, Kind: input.Kind,
-			BaseRevision: input.BaseRevision, Result: result, Claims: claims, ByteSize: int32(size),
+			BaseRevision: input.BaseRevision, Result: result, Claims: claims, ByteSize: bytes,
 			CreatedAt: input.Now, ExpiresAt: input.Now.Add(PendingLifetime),
 		})
 	} else {
 		_, err = q.UpdateProjectProposal(ctx, store.UpdateProjectProposalParams{
 			UserID: input.UserID, ProposalID: current.ID, Kind: input.Kind, BaseRevision: input.BaseRevision,
-			Result: result, Claims: claims, ByteSize: int32(size), UpdatedAt: input.Now,
+			Result: result, Claims: claims, ByteSize: bytes, UpdatedAt: input.Now,
 		})
 	}
 	if errors.Is(err, pgx.ErrNoRows) {

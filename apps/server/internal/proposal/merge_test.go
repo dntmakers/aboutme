@@ -377,7 +377,7 @@ func TestMergeNeverStartsAProposalOnPhotoReplacement(t *testing.T) {
 	if _, err := Merge(MergeInput{Stored: f.stored, Result: result, Now: f.now}); !errors.Is(err, ErrPhotoReplaced) {
 		t.Fatalf("error = %v", err)
 	}
-	f.tool(func(v *Values) { v.object("personalDetails", "photo")["crop"].(map[string]any)["width"] = 0.5 })
+	f.tool(func(v *Values) { v.object("personalDetails", "photo", "crop")["width"] = 0.5 })
 	f.tool(func(v *Values) { delete(v.object("personalDetails"), "photo") })
 	f.wantKeys([]string{"photo:object"})
 	f.owner(func(v *Values) { v.object("personalDetails", "photo")["key"] = "replaced.jpg" })

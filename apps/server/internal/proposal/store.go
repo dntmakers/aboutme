@@ -248,37 +248,41 @@ func SaveTx(ctx context.Context, q *store.Queries, input SaveInput) (*Proposal, 
 }
 
 func openTx(ctx context.Context, q *store.Queries, input SaveInput, next int64, size, changes int) (*Proposal, error) {
+	bytes, err := storedBytes(size)
+	if err != nil {
+		return nil, err
+	}
 	if input.Current == nil {
 		if changes == 0 {
 			return nil, nil
 		}
-		row, err := q.InsertResumeProposal(ctx, store.InsertResumeProposalParams{
+		row, insertErr := q.InsertResumeProposal(ctx, store.InsertResumeProposalParams{
 			UserID: input.UserID, GrantID: input.GrantID, ResumeID: input.ResumeID,
-			NextSequence: next, ByteSize: int32(size), Claims: input.Claims,
+			NextSequence: next, ByteSize: bytes, Claims: input.Claims,
 			CreatedAt: input.Now, ExpiresAt: input.Now.Add(PendingLifetime),
 		})
-		if errors.Is(err, pgx.ErrNoRows) {
+		if errors.Is(insertErr, pgx.ErrNoRows) {
 			return nil, ErrNotFound
 		}
-		if err != nil {
-			return nil, fmt.Errorf("proposal: insert: %w", err)
+		if insertErr != nil {
+			return nil, fmt.Errorf("proposal: insert: %w", insertErr)
 		}
 		saved := fromRow(row)
 		return &saved, nil
 	}
 	saved := *input.Current
 	if removed := input.Merged.Removed; len(removed) > 0 {
-		deleted, err := q.DeleteResumeProposalChanges(ctx, store.DeleteResumeProposalChangesParams{
+		deleted, deleteErr := q.DeleteResumeProposalChanges(ctx, store.DeleteResumeProposalChangesParams{
 			UserID: input.UserID, ProposalID: saved.ID, ChangeIds: removed,
 		})
-		if err != nil {
-			return nil, fmt.Errorf("proposal: delete changes: %w", err)
+		if deleteErr != nil {
+			return nil, fmt.Errorf("proposal: delete changes: %w", deleteErr)
 		}
 		if deleted != int64(len(removed)) {
 			return nil, ErrChanged
 		}
 	}
-	saved.NextSequence, saved.ByteSize, saved.UpdatedAt = next, int32(size), input.Now
+	saved.NextSequence, saved.ByteSize, saved.UpdatedAt = next, bytes, input.Now
 	saved.Claims = input.Claims
 	if changes == 0 {
 		return &saved, nil
