@@ -69,8 +69,7 @@ describe('knowledge content rules', () => {
   });
 });
 
-// Awaiting the articles: these run once the first module exists.
-describe.runIf(articleModuleNames.length > 0)('knowledge articles', () => {
+describe('knowledge articles', () => {
   it('has a module in both languages for every manifest article', () => {
     expect(missingModules(slugs, articleModuleNames)).toEqual([]);
     expect(unlistedModules(slugs, articleModuleNames)).toEqual([]);
