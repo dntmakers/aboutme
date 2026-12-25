@@ -117,6 +117,13 @@ describe('privacy and terms pages', () => {
       + 'chỉ DNS (DNS-only), không dùng proxy.',
     );
     expect(wrapper.text()).toContain(
+      'Chúng tôi giữ góp ý tối đa 180 ngày kể từ lần lưu cuối, và xóa sớm '
+      + 'hơn khi CV hoặc tài khoản của một trong hai người bị xóa. Khi một '
+      + 'trong hai người xóa góp ý, nội dung bị xóa ngay. Trong 7 ngày, '
+      + 'chúng tôi giữ lại thông tin là góp ý đó từng tồn tại: tên đã nhập, '
+      + 'các thời điểm và ai đã xóa.',
+    );
+    expect(wrapper.text()).toContain(
       'Bản xuất gồm hồ sơ, các CV kèm lịch sử, ảnh trong CV, và các góp ý '
       + 'bạn đã gửi và đã nhận. '
       + 'Để lấy lịch sử phiên đăng nhập, hãy liên hệ qua email.',
@@ -265,6 +272,13 @@ describe('privacy and terms pages', () => {
     expect(wrapper.text()).toContain(
       'Cloudflare provides authoritative DNS. Every record is DNS-only, '
       + 'with no proxying.',
+    );
+    expect(wrapper.text()).toContain(
+      'We keep feedback for up to 180 days after it was last saved, and '
+      + 'delete it earlier when the resume or either person\'s account is '
+      + 'deleted. When one of you deletes feedback, its text goes at once. '
+      + 'For 7 days we keep a record that it existed: the typed name, the '
+      + 'times and who deleted it.',
     );
     expect(wrapper.text()).toContain(
       'The export includes your profile, your resumes with their history, '

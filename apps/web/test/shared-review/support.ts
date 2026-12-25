@@ -79,6 +79,24 @@ export function received(
   } as ReceivedReview;
 }
 
+export function removedReview(id: string, by: 'writer' | 'owner' = 'writer') {
+  return {
+    id,
+    reviewerName: `Reader ${id}`,
+    removedBy: by,
+    createdAt: '2026-12-01T00:00:00Z',
+    removedAt: '2026-12-03T00:00:00Z',
+    expiresAt: '2026-12-10T00:00:00Z',
+  };
+}
+
+export function inbox(
+  reviews: ReceivedReview[] = [],
+  removed: ReturnType<typeof removedReview>[] = [],
+) {
+  return ok({ reviews, removed });
+}
+
 export const published = {
   slug: 'sample-person',
   revision: '1',
@@ -108,7 +126,7 @@ export function fakeApi(overrides: Partial<SharedReviewApi> = {}) {
     writtenOne: vi.fn(async () => ok(written())),
     deleteWritten: vi.fn(async () => ok(undefined)),
     counts: vi.fn(async () => ok([])),
-    received: vi.fn(async () => ok([])),
+    received: vi.fn(async () => inbox()),
     seen: vi.fn(async () => ok(undefined)),
     deleteReceived: vi.fn(async () => ok(undefined)),
     resolve: vi.fn(async () => ok(received('a'))),

@@ -52,6 +52,7 @@ mcp) evidence_prefix=mcp ;;
 mcp-ts-sdk) evidence_prefix=mcp-ts-sdk ;;
 entry) evidence_prefix=entry ;;
 publish) evidence_prefix=publish ;;
+shared-review) evidence_prefix=shared-review ;;
 exports) evidence_prefix=exports ;;
 privacy) evidence_prefix=privacy ;;
 sample-start) evidence_prefix=sample-start ;;
@@ -71,7 +72,7 @@ totp)
   ;;
 *)
   TARGET=dev-https-check
-  fail 'usage: dev-https-check.sh auth|transport|editor|public|password-auth|mcp|mcp-ts-sdk|entry|publish|exports|privacy|sample-start|linkedin|linkedin-import|passkey|totp'
+  fail 'usage: dev-https-check.sh auth|transport|editor|public|password-auth|mcp|mcp-ts-sdk|entry|publish|shared-review|exports|privacy|sample-start|linkedin|linkedin-import|passkey|totp'
   ;;
 esac
 
@@ -445,7 +446,7 @@ elif [ "$MODE" = entry ]; then
     go build -o "$REPO/.dev/bin/dev-seed" ./cmd/dev-seed) ||
     fail 'dev-seed build failed'
   "$REPO/.dev/bin/dev-seed" seed --database-url "$NATIVE_DSN"
-elif [ "$MODE" = publish ]; then
+elif [ "$MODE" = publish ] || [ "$MODE" = shared-review ]; then
   install -d -m 0700 "$REPO/.dev/bin"
   (cd "$REPO/apps/server" &&
     go build -o "$REPO/.dev/bin/dev-seed" ./cmd/dev-seed) ||

@@ -30,9 +30,11 @@ export function useWrittenReviews(deps: WrittenReviewsDeps) {
   const deleting = ref<string | null>(null);
   const deleteFailed = ref(false);
   const deleted = ref(false);
+  let ownerId = '';
 
   async function load(): Promise<void> {
     view.value = 'loading';
+    ownerId ||= deps.auth.user.value?.id ?? '';
     const result = await api.written();
     if (result.kind === 'ok') {
       items.value = result.value;
@@ -72,7 +74,6 @@ export function useWrittenReviews(deps: WrittenReviewsDeps) {
     deleting.value = id;
     deleteFailed.value = false;
     deleted.value = false;
-    const ownerId = deps.auth.user.value?.id ?? '';
     const result = await sendReviewWrite(deps.auth, ownerId, (token) =>
       api.deleteWritten(id, token));
     deleting.value = null;

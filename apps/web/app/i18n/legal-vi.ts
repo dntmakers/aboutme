@@ -253,11 +253,15 @@ export const legalVi: LegalCopy = {
           + 'đặt và chọn giữ hay xóa các mục đã gắn. Kết nối và các mục này '
           + 'có trong bản xuất dữ liệu của bạn và bị xóa cùng tài khoản.',
           'Bạn có thể sửa hoặc xóa góp ý đã gửi, và xóa góp ý đã nhận, bất '
-          + 'cứ lúc nào. Chúng tôi xóa góp ý sau 180 ngày kể từ lần lưu cuối, '
-          + 'và khi CV hoặc tài khoản của một trong hai người bị xóa. Bạn có '
-          + 'thể tắt góp ý cho từng CV trong phần xuất bản. Nếu chủ CV báo cáo '
-          + 'một góp ý vi phạm nghiêm trọng Điều khoản, chúng tôi đọc góp ý đó '
-          + 'để kiểm tra báo cáo.',
+          + 'cứ lúc nào. Chúng tôi giữ góp ý tối đa 180 ngày kể từ lần lưu '
+          + 'cuối, và xóa sớm hơn khi CV hoặc tài khoản của một trong hai '
+          + 'người bị xóa. Khi một trong hai người xóa góp ý, nội dung bị xóa '
+          + 'ngay. Trong 7 ngày, chúng tôi giữ lại thông tin là góp ý đó từng '
+          + 'tồn tại: tên đã nhập, các thời điểm và ai đã xóa. Chủ CV có thể '
+          + 'dùng thông tin này để chặn người gửi, và góp ý đó vẫn tính vào '
+          + 'giới hạn của người gửi. Bạn có thể tắt góp ý cho từng CV trong '
+          + 'phần xuất bản. Nếu chủ CV báo cáo một góp ý vi phạm nghiêm trọng '
+          + 'Điều khoản, chúng tôi đọc góp ý đó để kiểm tra báo cáo.',
           'Khi bạn xóa tài khoản:',
         ],
         items: [

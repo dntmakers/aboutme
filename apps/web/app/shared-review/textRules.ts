@@ -8,11 +8,16 @@ export const COUNTER_FROM = 100;
 export type TextIssue
   = 'required' | 'too_long' | 'invalid_characters' | 'link_not_allowed';
 
-const BIDI = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/u;
-const CONTROL_EXCEPT_LF = /(?!\n)\p{Cc}/u;
+const JOINERS = /\u200D|\uFE0E|\uFE0F/gu;
+const HIDDEN = new RegExp(
+  '(?!\\n|\\u200D|\\uFE0E|\\uFE0F)[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}\\p{DI}]',
+  'u',
+);
+const BLANK = /^(?:\s|\u0085|\u2800|\u200D|\uFE0E|\uFE0F)*$/u;
+const EDGES = /^[\s\u0085]+|[\s\u0085]+$/gu;
 
 export function normalizeText(raw: string): string {
-  return raw.replace(/\r\n?/gu, '\n').trim().normalize('NFC');
+  return raw.replace(/\r\n/gu, '\n').replace(EDGES, '').normalize('NFC');
 }
 
 export function characterCount(value: string): number {
@@ -29,13 +34,11 @@ export function textIssue(
   singleLine = false,
 ): TextIssue | null {
   const text = normalizeText(raw);
-  if (text === '') return 'required';
-  if (
-    CONTROL_EXCEPT_LF.test(text)
-    || BIDI.test(text)
-    || (singleLine && text.includes('\n'))
-  ) return 'invalid_characters';
-  const folded = text.normalize('NFKC').toLowerCase();
+  if (BLANK.test(text)) return 'required';
+  if (HIDDEN.test(text) || (singleLine && text.includes('\n'))) {
+    return 'invalid_characters';
+  }
+  const folded = text.replace(JOINERS, '').normalize('NFKC').toLowerCase();
   if (folded.includes('://') || folded.includes('www.')) {
     return 'link_not_allowed';
   }

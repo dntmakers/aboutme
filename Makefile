@@ -440,6 +440,10 @@ dev-https-entry-check: dev-https-status ## Prove the landing, sign-in, and signe
 dev-https-publish-check: dev-https-status ## Prove publish UX, discovery, and revocation over native HTTPS with bounded local evidence
 	@bash scripts/dev-https-check.sh publish
 
+.PHONY: dev-https-shared-review-check
+dev-https-shared-review-check: dev-https-status ## Prove feedback from publish to turn-off over trusted HTTPS
+	@bash scripts/dev-https-check.sh shared-review
+
 dev-https-exports-check: dev-https-status ## Prove owner PDF and public export gates over trusted HTTPS
 	@bash scripts/dev-https-check.sh exports
 

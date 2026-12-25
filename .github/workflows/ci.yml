@@ -619,7 +619,7 @@ jobs:
           - group: editor
             proofs: editor exports
           - group: entry
-            proofs: entry publish linkedin-import
+            proofs: entry publish shared-review linkedin-import
           - group: account
             proofs: password privacy transport
           - group: mcp

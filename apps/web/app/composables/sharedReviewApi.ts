@@ -14,6 +14,18 @@ export type WrittenReviewSummary = Schemas['WrittenReviewSummary'];
 export type WrittenReview = Schemas['WrittenReview'];
 export type ReceivedReview = Schemas['ReceivedReview'];
 export type SaveReviewBody = Schemas['SaveReviewRequest'];
+export interface LocalReceivedList {
+  readonly reviews: ReceivedReview[];
+  readonly removed: {
+    readonly id: string;
+    readonly reviewerName: string;
+    readonly removedBy: 'writer' | 'owner';
+    readonly createdAt: string;
+    readonly removedAt: string;
+    readonly expiresAt: string;
+  }[];
+}
+export type RemovedReview = LocalReceivedList['removed'][number];
 export type ReviewCount = Schemas['ReviewCount'];
 export type ReviewBlock = Schemas['ReviewBlock'];
 export type PublicResume = Schemas['PublicResume'];
@@ -150,6 +162,9 @@ export function createSharedReviewApi(fetcher: typeof fetch = fetch) {
   }
 
   const list = (value: unknown): boolean => Array.isArray(value);
+  const inbox = (value: unknown): boolean => isObject(value)
+    && list((value as LocalReceivedList).reviews)
+    && list((value as LocalReceivedList).removed);
   const review = (value: unknown): boolean => isObject(value)
     && Array.isArray((value as { comments?: unknown }).comments);
   const target = (value: unknown): boolean => isObject(value)
@@ -184,8 +199,8 @@ export function createSharedReviewApi(fetcher: typeof fetch = fetch) {
     deleteWritten: (id: string, csrfToken: string) => request<undefined>(
       `/reviews/${segment(id)}`, { method: 'DELETE', csrfToken }, null),
     counts: () => request<ReviewCount[]>('/review-counts', {}, list),
-    received: (resumeId: string) => request<ReceivedReview[]>(
-      `/resumes/${segment(resumeId)}/reviews`, {}, list),
+    received: (resumeId: string) => request<LocalReceivedList>(
+      `/resumes/${segment(resumeId)}/reviews`, {}, inbox),
     seen: (
       resumeId: string,
       reviews: readonly { id: string; revision: string }[],

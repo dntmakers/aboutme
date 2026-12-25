@@ -245,11 +245,16 @@ export const legalEn: LegalCopy = {
           + 'attached. The connection and its items are in your data export '
           + 'and are deleted with your account.',
           'You can edit or delete feedback you sent, and delete feedback you '
-          + 'received, at any time. We delete feedback 180 days after it was '
-          + 'last saved, and when the resume or either person\'s account is '
-          + 'deleted. You can turn feedback off for each resume when you '
-          + 'publish. If an owner reports feedback to us as a serious breach '
-          + 'of the Terms, we read that feedback to check the report.',
+          + 'received, at any time. We keep feedback for up to 180 days after '
+          + 'it was last saved, and delete it earlier when the resume or '
+          + 'either person\'s account is deleted. When one of you deletes '
+          + 'feedback, its text goes at once. For 7 days we keep a record '
+          + 'that it existed: the typed name, the times and who deleted it. '
+          + 'The owner can use it to block the sender, and it counts toward '
+          + 'the sender\'s limits. You can turn feedback off for each resume '
+          + 'when you publish. If an owner reports feedback to us as a '
+          + 'serious breach of the Terms, we read that feedback to check the '
+          + 'report.',
           'When you delete your account:',
         ],
         items: [

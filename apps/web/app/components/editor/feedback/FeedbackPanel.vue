@@ -9,7 +9,10 @@ import type {
   ReceivedReview,
   SharedReviewApi,
 } from '../../../composables/sharedReviewApi';
-import { useReceivedReviews } from '../../../composables/useReceivedReviews';
+import {
+  useReceivedReviews,
+  type ReviewWriter,
+} from '../../../composables/useReceivedReviews';
 import { useReviewCounts } from '../../../composables/useReviewCounts';
 import { canonicalPublicPath } from '../../../editor/publishApi';
 import { editorShellCopy } from '../../../i18n/editor-shell';
@@ -19,6 +22,7 @@ import { useResumeStore, type ResumeRecord } from '../../../stores/resumes';
 import InspectorPanel from '../InspectorPanel.vue';
 import FeedbackBlocked from './FeedbackBlocked.vue';
 import FeedbackCard from './FeedbackCard.vue';
+import FeedbackRemoved from './FeedbackRemoved.vue';
 import FeedbackReportDialog from './FeedbackReportDialog.vue';
 
 const REVIEW_LIMIT = 50;
@@ -51,7 +55,7 @@ const panel = useReceivedReviews({
   onSeen: () => void counts.refresh(),
 });
 const {
-  view, reviews, blocks, badges, notes, resolving, busy, status,
+  view, reviews, removed, blocks, badges, notes, resolving, busy, status,
 } = panel;
 
 const open = computed(() => metadata.value.live
@@ -66,10 +70,11 @@ const publicPath = computed(() => (metadata.value.live
 
 const root = ref<HTMLElement | null>(null);
 const reporting = ref<string | null>(null);
-const removing = ref<{
-  kind: 'delete' | 'block';
-  review: ReceivedReview;
-} | null>(null);
+const removing = ref<
+  | { kind: 'delete'; review: ReceivedReview }
+  | { kind: 'block'; review: ReviewWriter }
+  | null
+>(null);
 const removeError = ref<string>();
 const linkCopied = ref(false);
 
@@ -80,9 +85,13 @@ const statusText = computed(() => {
   return current.kind === 'gone' ? copy.value.reviewGone : copy.value.deleted;
 });
 
-function ask(kind: 'delete' | 'block', review: ReceivedReview): void {
+function ask(kind: 'delete', review: ReceivedReview): void;
+function ask(kind: 'block', review: ReviewWriter): void;
+function ask(kind: 'delete' | 'block', review: ReviewWriter): void {
   removeError.value = undefined;
-  removing.value = { kind, review };
+  removing.value = kind === 'delete'
+    ? { kind, review: review as ReceivedReview }
+    : { kind, review };
 }
 
 function focusAfter(id: string | null): void {
@@ -266,6 +275,13 @@ onMounted(() => void panel.load());
           {{ copy.retention }}
         </p>
       </template>
+      <FeedbackRemoved
+        v-if="ready && removed.length > 0"
+        :busy="busy"
+        :locale="locale"
+        :removed="removed"
+        @block="ask('block', $event)"
+      />
       <FeedbackBlocked
         v-if="ready && blocks.length > 0"
         :blocks="blocks"

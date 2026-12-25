@@ -98,6 +98,10 @@ export type SharedReviewCopy = {
   readonly reviewChanged: string;
   readonly reviewGone: string;
   readonly retention: string;
+  readonly removedTitle: (count: number) => string;
+  readonly removedLead: string;
+  readonly removedByWriter: (time: string) => string;
+  readonly removedByOwner: (time: string) => string;
   readonly emptyTitle: string;
   readonly emptyOpen: string;
   readonly copyLink: string;
@@ -131,8 +135,8 @@ export const sharedReviewCopy: WorkspaceCopy<SharedReviewCopy> = {
     resolved: 'Đã xử lý',
     resolvedHint:
       'Nếu bạn lưu thay đổi này, góp ý sẽ trở lại trạng thái chưa xử lý.',
-    privacyNote: 'Viết văn bản thường, không kèm đường dẫn. Góp ý tự xóa '
-      + 'sau 180 ngày kể từ lần lưu cuối.',
+    privacyNote: 'Viết văn bản thường, không kèm đường dẫn. Góp ý được giữ '
+      + 'tối đa 180 ngày kể từ lần lưu cuối.',
     send: 'Gửi góp ý',
     sending: 'Đang gửi…',
     save: 'Lưu thay đổi',
@@ -201,9 +205,11 @@ export const sharedReviewCopy: WorkspaceCopy<SharedReviewCopy> = {
     menuLabel: (name) => `Thao tác với góp ý của ${name}`,
     report: 'Báo cáo',
     reportTitle: 'Báo cáo góp ý này?',
-    reportBody: 'Hãy gửi email cho chúng tôi và cho biết có vấn đề gì. Đừng '
-      + 'xóa góp ý trước khi chúng tôi trả lời, vì chúng tôi cần kiểm tra bản '
-      + 'gốc. Với góp ý khiếm nhã hoặc spam, bạn có thể tự xóa và chặn ngay.',
+    reportBody: 'Hãy gửi email cho chúng tôi, cho biết có vấn đề gì và kèm '
+      + 'ảnh chụp màn hình góp ý, vì người viết có thể sửa hoặc xóa góp ý. '
+      + 'Đừng xóa góp ý trước khi chúng tôi trả lời, vì chúng tôi cần kiểm '
+      + 'tra bản gốc. Với góp ý khiếm nhã hoặc spam, bạn có thể tự xóa và '
+      + 'chặn ngay.',
     reportId: 'Mã góp ý',
     copyId: 'Sao chép mã',
     openEmail: 'Mở email',
@@ -222,7 +228,13 @@ export const sharedReviewCopy: WorkspaceCopy<SharedReviewCopy> = {
     actionFailed: 'Chưa thực hiện được. Hãy thử lại.',
     reviewChanged: 'Người viết vừa sửa góp ý này. Đây là bản mới nhất.',
     reviewGone: 'Góp ý này không còn nữa.',
-    retention: 'Góp ý tự xóa sau 180 ngày kể từ lần lưu cuối của người viết.',
+    retention: 'Góp ý được giữ tối đa 180 ngày kể từ lần lưu cuối của người '
+      + 'viết.',
+    removedTitle: (count) => `Góp ý vừa bị xóa (${count})`,
+    removedLead: 'Nội dung không còn nữa. Bạn vẫn có thể chặn người viết '
+      + 'trong 7 ngày sau khi góp ý bị xóa.',
+    removedByWriter: (time) => `Người viết đã xóa · ${time}`,
+    removedByOwner: (time) => `Bạn đã xóa · ${time}`,
     emptyTitle: 'Chưa có góp ý nào',
     emptyOpen: 'Trang CV công khai có nút Góp ý. Gửi đường dẫn cho người bạn '
       + 'muốn hỏi ý kiến.',
@@ -253,9 +265,8 @@ export const sharedReviewCopy: WorkspaceCopy<SharedReviewCopy> = {
     oneEntry: '(one entry)',
     resolved: 'Done',
     resolvedHint: 'Saving this change reopens the comment.',
-    privacyNote:
-      'Plain text only, no links. Feedback is deleted 180 days after you last '
-      + 'save it.',
+    privacyNote: 'Plain text only, no links. Feedback is kept for up to 180 '
+      + 'days after you last save it.',
     send: 'Send feedback',
     sending: 'Sending…',
     save: 'Save changes',
@@ -325,9 +336,10 @@ export const sharedReviewCopy: WorkspaceCopy<SharedReviewCopy> = {
     menuLabel: (name) => `Actions for feedback from ${name}`,
     report: 'Report',
     reportTitle: 'Report this feedback?',
-    reportBody: 'Email us and say what is wrong. Keep the feedback until we '
-      + 'answer, because we check the original. For rude or spam feedback, you '
-      + 'can delete it and block the writer right away.',
+    reportBody: 'Email us, say what is wrong and attach a screenshot of the '
+      + 'feedback, because the writer can edit or delete it. Keep the '
+      + 'feedback until we answer, because we check the original. For rude or '
+      + 'spam feedback, you can delete it and block the writer right away.',
     reportId: 'Feedback ID',
     copyId: 'Copy ID',
     openEmail: 'Open email',
@@ -347,7 +359,13 @@ export const sharedReviewCopy: WorkspaceCopy<SharedReviewCopy> = {
     reviewChanged:
       'The writer just edited this feedback. This is the latest version.',
     reviewGone: 'This feedback is gone.',
-    retention: 'Feedback is deleted 180 days after the writer last saved it.',
+    retention: 'Feedback is kept for up to 180 days after the writer last '
+      + 'saved it.',
+    removedTitle: (count) => `Recently deleted feedback (${count})`,
+    removedLead: 'The text is gone. You can still block the writer for 7 days '
+      + 'after the feedback was deleted.',
+    removedByWriter: (time) => `Deleted by the writer · ${time}`,
+    removedByOwner: (time) => `Deleted by you · ${time}`,
     emptyTitle: 'No feedback yet',
     emptyOpen: 'Your public page has a Feedback button. Send the '
       + 'link to people whose opinion you want.',

@@ -15,8 +15,10 @@ import {
   failed,
   fakeApi,
   fakeAuth,
+  inbox,
   ok,
   received,
+  removedReview,
   summary,
 } from './support';
 
@@ -39,7 +41,7 @@ describe('useReceivedReviews', () => {
   it('marks only unseen reviews as seen after a second', async () => {
     vi.useFakeTimers();
     const api = fakeApi({
-      received: async () => ok([received('a', 'new'), received('b')]),
+      received: async () => inbox([received('a', 'new'), received('b')]),
     });
     const { controller, onSeen } = panel(api);
     await controller.load();
@@ -56,7 +58,7 @@ describe('useReceivedReviews', () => {
     const note = comment('c1', 'Text', 'work');
     const review = received('a', 'seen', [note]);
     const api = fakeApi({
-      received: async () => ok([review]),
+      received: async () => inbox([review]),
       resolve: async () => failed(412),
     });
     const { controller } = panel(api);
@@ -70,8 +72,8 @@ describe('useReceivedReviews', () => {
     const list = [received('a'), received('b')];
     const { controller } = panel(fakeApi({
       received: vi.fn()
-        .mockResolvedValueOnce(ok(list))
-        .mockResolvedValue(ok([list[1]!])),
+        .mockResolvedValueOnce(inbox(list))
+        .mockResolvedValue(inbox([list[1]!])),
     }));
     await controller.load();
     expect(await controller.remove(list[0]!))
@@ -83,7 +85,7 @@ describe('useReceivedReviews', () => {
   it('reports the block limit and a lost session', async () => {
     const review = received('a');
     const { controller, onSessionLost } = panel(fakeApi({
-      received: async () => ok([review]),
+      received: async () => inbox([review]),
       block: async () => failed(409, 'review_block_limit'),
       deleteReceived: async () => failed(401, 'session_required'),
     }));
@@ -91,6 +93,28 @@ describe('useReceivedReviews', () => {
     expect(await controller.block(review)).toEqual({ kind: 'limit' });
     expect(await controller.remove(review)).toEqual({ kind: 'failed' });
     expect(onSessionLost).toHaveBeenCalled();
+    controller.dispose();
+  });
+
+  it('lists removed reviews and blocks a writer from one', async () => {
+    vi.useFakeTimers();
+    const row = removedReview('gone');
+    const api = fakeApi({
+      received: vi.fn()
+        .mockResolvedValueOnce(inbox([], [row]))
+        .mockResolvedValue(inbox()),
+    });
+    const { controller } = panel(api);
+    await controller.load();
+    expect(controller.removed.value).toEqual([row]);
+    await vi.advanceTimersByTimeAsync(SEEN_DELAY_MS);
+    expect(api.seen).not.toHaveBeenCalled();
+    expect(await controller.block(row))
+      .toEqual({ kind: 'done', focus: null });
+    expect(api.block).toHaveBeenCalledWith('resume-1', 'gone', 'token');
+    expect(controller.status.value)
+      .toEqual({ kind: 'blocked', name: 'Reader gone' });
+    expect(controller.removed.value).toEqual([]);
     controller.dispose();
   });
 
@@ -127,6 +151,47 @@ describe('useWrittenReviews', () => {
     expect(await list.remove('review-1')).toBe(false);
     expect(list.items.value).toHaveLength(1);
     expect(list.deleteFailed.value).toBe(true);
+  });
+});
+
+describe('a write after another account signed in', () => {
+  function switched(auth: ReturnType<typeof fakeAuth>): void {
+    auth.user.value = { ...auth.user.value!, id: 'user-2' };
+  }
+
+  it('sends no delete from the written list', async () => {
+    const auth = fakeAuth();
+    const api = fakeApi();
+    const onSignedOut = vi.fn();
+    const list = useWrittenReviews({ auth, api, onSignedOut });
+    await list.load();
+    switched(auth);
+    expect(await list.remove('review-1')).toBe(false);
+    expect(api.deleteWritten).not.toHaveBeenCalled();
+    expect(onSignedOut).toHaveBeenCalled();
+  });
+
+  it('sends no owner action from the panel', async () => {
+    const auth = fakeAuth();
+    const review = received('a', 'seen');
+    const api = fakeApi({ received: vi.fn(async () => inbox([review])) });
+    const onSessionLost = vi.fn();
+    const controller = useReceivedReviews({
+      resumeId: 'resume-1',
+      auth,
+      api,
+      onSessionLost,
+    });
+    await controller.load();
+    switched(auth);
+    expect(await controller.block(review)).toEqual({ kind: 'failed' });
+    expect(await controller.remove(review)).toEqual({ kind: 'failed' });
+    expect(await controller.unblock('block-1')).toBe(false);
+    expect(api.block).not.toHaveBeenCalled();
+    expect(api.deleteReceived).not.toHaveBeenCalled();
+    expect(api.unblock).not.toHaveBeenCalled();
+    expect(onSessionLost).toHaveBeenCalled();
+    controller.dispose();
   });
 });
 

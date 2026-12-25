@@ -34,6 +34,7 @@ make dev-https-mcp-check
 make dev-https-entry-check
 make dev-https-public-check
 make dev-https-publish-check
+make dev-https-shared-review-check
 make dev-https-password-check
 make dev-https-exports-check
 make dev-https-sample-start-check

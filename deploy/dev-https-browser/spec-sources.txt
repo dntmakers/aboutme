@@ -18,6 +18,7 @@ mcp-sdk.spec.ts
 mcp-ts-sdk.spec.ts
 entry.spec.ts
 publish.spec.ts
+shared-review.spec.ts
 exports.spec.ts
 privacy.spec.ts
 sample-start.spec.ts

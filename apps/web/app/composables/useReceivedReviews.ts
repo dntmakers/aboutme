@@ -10,6 +10,7 @@ import {
   sendReviewWrite,
   type ApiResult,
   type ReceivedReview,
+  type RemovedReview,
   type ReviewAuth,
   type ReviewBlock,
   type ReviewComment,
@@ -32,6 +33,8 @@ export type ActionResult
     | { readonly kind: 'limit' }
     | { readonly kind: 'failed' };
 
+export type ReviewWriter = Pick<ReceivedReview, 'id' | 'reviewerName'>;
+
 export interface ReceivedReviewsDeps {
   readonly resumeId: string;
   readonly auth: ReviewAuth;
@@ -45,6 +48,7 @@ export function useReceivedReviews(deps: ReceivedReviewsDeps) {
   const { resumeId } = deps;
   const view = ref<ReceivedView>('loading');
   const reviews = shallowRef<readonly ReceivedReview[]>([]);
+  const removed = shallowRef<readonly RemovedReview[]>([]);
   const blocks = shallowRef<readonly ReviewBlock[]>([]);
   const badges = ref<Record<string, CardBadge>>({});
   const notes = ref<Record<string, CardNote>>({});
@@ -54,6 +58,7 @@ export function useReceivedReviews(deps: ReceivedReviewsDeps) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let generation = 0;
   let disposed = false;
+  let ownerId = '';
 
   function dispose(): void {
     disposed = true;
@@ -61,12 +66,10 @@ export function useReceivedReviews(deps: ReceivedReviewsDeps) {
   }
   if (getCurrentScope() !== undefined) onScopeDispose(dispose);
 
-  const ownerId = (): string => deps.auth.user.value?.id ?? '';
-
   function write<T>(
     send: (csrfToken: string) => Promise<ApiResult<T>>,
   ): Promise<ApiResult<T>> {
-    return sendReviewWrite(deps.auth, ownerId(), send);
+    return sendReviewWrite(deps.auth, ownerId, send);
   }
 
   function sessionLost(result: ApiResult<unknown>): boolean {
@@ -86,6 +89,7 @@ export function useReceivedReviews(deps: ReceivedReviewsDeps) {
 
   async function load(): Promise<void> {
     const current = ++generation;
+    ownerId ||= deps.auth.user.value?.id ?? '';
     clearTimeout(timer);
     const [received, blocked] = await Promise.all([
       api.received(resumeId),
@@ -98,14 +102,16 @@ export function useReceivedReviews(deps: ReceivedReviewsDeps) {
       if (view.value !== 'ready') view.value = 'failed';
       return;
     }
+    const { reviews: listed } = received.value;
     const next = { ...badges.value };
-    for (const item of received.value) {
+    for (const item of listed) {
       if (item.state !== 'seen') next[item.id] = item.state;
     }
     badges.value = next;
-    reviews.value = received.value;
+    reviews.value = listed;
+    removed.value = received.value.removed;
     view.value = 'ready';
-    timer = setTimeout(() => void markSeen(received.value), SEEN_DELAY_MS);
+    timer = setTimeout(() => void markSeen(listed), SEEN_DELAY_MS);
   }
 
   function retry(): Promise<void> {
@@ -115,6 +121,7 @@ export function useReceivedReviews(deps: ReceivedReviewsDeps) {
 
   function neighbor(id: string): string | null {
     const index = reviews.value.findIndex((item) => item.id === id);
+    if (index < 0) return null;
     return (reviews.value[index + 1] ?? reviews.value[index - 1])?.id ?? null;
   }
 
@@ -123,8 +130,13 @@ export function useReceivedReviews(deps: ReceivedReviewsDeps) {
     notes.value = value === null ? rest : { ...rest, [id]: value };
   }
 
-  async function gone(id: string): Promise<void> {
+  function drop(id: string): void {
     reviews.value = reviews.value.filter((item) => item.id !== id);
+    removed.value = removed.value.filter((item) => item.id !== id);
+  }
+
+  async function gone(id: string): Promise<void> {
+    drop(id);
     status.value = { kind: 'gone' };
     await load();
   }
@@ -173,7 +185,7 @@ export function useReceivedReviews(deps: ReceivedReviewsDeps) {
     if (disposed) return { kind: 'failed' };
     if (result.kind === 'ok') {
       const focus = neighbor(id);
-      reviews.value = reviews.value.filter((item) => item.id !== id);
+      drop(id);
       status.value = done;
       await load();
       return { kind: 'done', focus };
@@ -198,7 +210,7 @@ export function useReceivedReviews(deps: ReceivedReviewsDeps) {
     );
   }
 
-  function block(review: ReceivedReview): Promise<ActionResult> {
+  function block(review: ReviewWriter): Promise<ActionResult> {
     return removal(
       review.id,
       (token) => api.block(resumeId, review.id, token),
@@ -226,6 +238,7 @@ export function useReceivedReviews(deps: ReceivedReviewsDeps) {
   return {
     view,
     reviews,
+    removed,
     blocks,
     badges,
     notes,
