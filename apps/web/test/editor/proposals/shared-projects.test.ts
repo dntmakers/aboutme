@@ -1,6 +1,6 @@
 import { flushPromises } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
-import { effectScope, ref } from 'vue';
+import { effectScope, nextTick, ref } from 'vue';
 
 import { useSharedProjects } from '../../../app/composables/useSharedProjects';
 
@@ -26,12 +26,15 @@ function setup(linkedTo: (id: string) => Promise<readonly string[] | null>) {
 }
 
 describe('projects another public resume shows', () => {
-  it('counts every project as shared until the answers arrive', async () => {
+  it('says nothing until the answers arrive', async () => {
     const t = setup(async (id) => id === 'one' ? ['r1', 'r2'] : ['r1']);
-    expect([...t.shared.value]).toEqual(['one', 'two']);
+    expect(t.shared.value.size).toBe(0);
     await flushPromises();
     expect([...t.shared.value]).toEqual(['one']);
     expect(t.library.linkedTo).toHaveBeenCalledTimes(2);
+    t.ids.value = ['one', 'three'];
+    await nextTick();
+    expect([...t.shared.value]).toEqual(['one']);
     t.scope.stop();
   });
 

@@ -21,6 +21,7 @@ import type {
   ProposalListState,
   ResultBanner,
   ResultContent,
+  ResultPlace,
 } from './proposalState';
 import {
   createProposalsApi,
@@ -29,8 +30,8 @@ import {
   type ProposalWrite,
   type ProposalWriteResult,
 } from './proposalsApi';
-import { parseRevision } from './revision';
-import type { EditorRuntime } from './types';
+import { compareRevision, parseRevision } from './revision';
+import type { EditorRuntime, Revision } from './types';
 
 export interface ProposalsControllerDeps {
   readonly resumeId: string;
@@ -70,7 +71,7 @@ export interface ProposalsController {
   start(): void;
   stop(): void;
   open(): void;
-  close(): void;
+  close(options?: { readonly keepMarks: boolean }): void;
   reload(): Promise<void>;
   frame(): void;
   revisionChanged(): void;
@@ -170,9 +171,9 @@ export function createProposalsController(
     groups.value = { ...groups.value, [id]: { alert } };
   }
 
-  function setBanner(next: ResultContent): void {
+  function setBanner(next: ResultContent, at?: ResultPlace): void {
     bannerId += 1;
-    banner.value = { ...next, id: bannerId };
+    banner.value = { ...next, id: bannerId, ...(at && { at }) };
   }
 
   function reset(): void {
@@ -202,10 +203,13 @@ export function createProposalsController(
       const last = Math.max(0, ...before.map((change) => change.sequence));
       for (const change of proposal.changes) {
         const old = before.find((item) => item.id === change.id);
-        if (old === undefined) {
-          if (change.sequence > last) added.push(proposal);
-        } else if (differs(old, change)) {
+        const moved = old === undefined
+          ? successors([change], before).length > 0
+          : differs(old, change);
+        if (moved) {
           cards.value = { ...cards.value, [change.id]: { updated: true } };
+        } else if (old === undefined && change.sequence > last) {
+          added.push(proposal);
         }
       }
     }
@@ -291,6 +295,13 @@ export function createProposalsController(
     await reload();
   }
 
+  function seenRevision(listed: Revision): Revision {
+    const held = deps.store.recordFor(deps.resumeId)?.accepted.revision;
+    return held !== undefined && compareRevision(held, listed) > 0
+      ? held
+      : listed;
+  }
+
   function frozen(action: Action, ownerId: string): ProposalWrite | null {
     const key = [
       action.operation,
@@ -304,7 +315,7 @@ export function createProposalsController(
     let revision;
     if (action.operation === 'accept') {
       if (list.value.kind !== 'ready') return null;
-      revision = list.value.revision;
+      revision = seenRevision(list.value.revision);
     }
     const write = freezeProposalWrite(
       {
@@ -327,8 +338,15 @@ export function createProposalsController(
     }
   }
 
-  function removeLocal(action: Action): void {
-    if (list.value.kind !== 'ready') return;
+  function removeLocal(
+    action: Action,
+    result: ResultContent,
+    revision?: Revision,
+  ): void {
+    if (list.value.kind !== 'ready') {
+      setBanner(result);
+      return;
+    }
     const gone = new Set(action.changes.map((change) => change.id));
     const shown = proposals();
     const group = shown.find((item) => item.id === action.proposalId);
@@ -337,11 +355,15 @@ export function createProposalsController(
     const next = rest[Math.min(index, rest.length - 1)];
     list.value = {
       ...list.value,
+      revision: revision ?? list.value.revision,
       proposals: shown.flatMap((proposal) => {
         if (proposal.id !== action.proposalId) return [proposal];
         return rest.length === 0 ? [] : [{ ...proposal, changes: rest }];
       }),
     };
+    setBanner(result, next === undefined
+      ? undefined
+      : { proposalId: action.proposalId, before: rest[index]?.id ?? null });
     focusRequest.value = next === undefined
       ? { kind: 'banner' }
       : { kind: 'card', changeId: next.id };
@@ -395,15 +417,17 @@ export function createProposalsController(
         deps.store.adoptComplete(deps.resumeId, result.resume);
         deps.store.setTemplateState(deps.resumeId, null);
         dialog.value = null;
-        removeLocal(action);
-        setBanner({ kind: 'accepted', count: action.changes.length });
+        removeLocal(
+          action,
+          { kind: 'accepted', count: action.changes.length },
+          result.resume.revision,
+        );
         await freshRead();
         return;
       case 'done':
         forget(write);
         dialog.value = null;
-        removeLocal(action);
-        setBanner(action.kind === 'dismiss'
+        removeLocal(action, action.kind === 'dismiss'
           ? { kind: 'dismissed' }
           : { kind: 'rejected', count: action.changes.length });
         await freshRead();
@@ -451,6 +475,12 @@ export function createProposalsController(
           [action.all ? action.proposalId : single]: result.issues,
         };
         report(action, 'invalid', { kind: 'invalidAll' });
+        focusGroup(action);
+        return;
+      case 'project-linked':
+        forget(write);
+        dialog.value = null;
+        report(action, 'projectLinked', { kind: 'projectLinkedAll' });
         focusGroup(action);
         return;
       case 'gone':
@@ -611,7 +641,7 @@ export function createProposalsController(
       announcement.value = null;
       void reload();
     },
-    close() {
+    close(options) {
       panelOpen = false;
       banner.value = null;
       announcement.value = null;
@@ -619,7 +649,11 @@ export function createProposalsController(
       focusRequest.value = null;
       groups.value = {};
       issues.value = {};
-      cards.value = {};
+      cards.value = options?.keepMarks === true
+        ? Object.fromEntries(Object.entries(cards.value)
+            .filter(([, card]) => card.updated)
+            .map(([id]) => [id, { updated: true }]))
+        : {};
       flushQueued();
     },
     reload,

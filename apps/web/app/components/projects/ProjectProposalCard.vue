@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { Bot, Unlink } from '@lucide/vue';
-import { computed, useId } from 'vue';
+import { computed, ref, useId } from 'vue';
 
 import { Button } from '@/components/ui/button';
+import { useActionFocus } from '../../composables/useActionFocus';
 import type {
   ProjectProposal,
   ProjectProposalContent,
@@ -18,11 +19,15 @@ import { projectsCopy } from '../../i18n/projects';
 import StatusBanner from '../app/StatusBanner.vue';
 import ProposalClaims from '../editor/ProposalClaims.vue';
 import { formatAbsolute } from '../editor/history/historyFormat';
+import { expiryText } from '../editor/proposals/proposalFormat';
 import ProposalRichPair from '../editor/proposals/ProposalRichPair.vue';
 import ProposalRichText from '../editor/proposals/ProposalRichText.vue';
 import ProposalShortRow from '../editor/proposals/ProposalShortRow.vue';
 import ProposalValuePair from '../editor/proposals/ProposalValuePair.vue';
-import { projectProposalParts } from './projectProposalParts';
+import {
+  projectProposalParts,
+  type ProjectPartRow,
+} from './projectProposalParts';
 
 const INFO_ALERTS: ReadonlySet<ProjectCardAlert> = new Set(
   ['changed', 'staleNow'],
@@ -58,6 +63,17 @@ const name = computed(
 const time = computed(() => formatAbsolute(
   props.proposal.updatedAt, locale.value, props.now,
 ));
+const effect = computed(() => {
+  const titles = props.publicTitles;
+  if (titles.length === 0) return copy.value.privateEffect;
+  return props.proposal.kind === 'delete'
+    ? copy.value.deleteEffect(titles.length, titles)
+    : copy.value.publicEffect(titles.length, titles);
+});
+const standing = computed(() => [
+  expiryText(props.proposal.expiresAt, props.now, locale.value),
+  ...(props.proposal.assistant.connected ? [] : [shared.value.disconnected]),
+].join(' · '));
 const rows = computed(() => props.proposal.proposed === null
   ? []
   : projectProposalParts(
@@ -106,13 +122,30 @@ function label(kind: 'accept' | 'reject' | 'dismiss'): string {
   return shared.value[kind];
 }
 
+const root = ref<HTMLElement | null>(null);
+useActionFocus(root, () => props.state?.busy, 'project-proposal');
+const asked = ref(false);
+const blockedNote = computed(() => (asked.value && props.acceptBlocked
+  ? copy.value.acceptBlockedDirty
+  : ''));
+
+function technologySummary(
+  row: Extract<ProjectPartRow, { form: 'technologies' }>,
+): string {
+  const marked = (side: typeof row.current) =>
+    side.filter((item) => item.marked).length;
+  return shared.value.itemSummary(marked(row.proposed), 0, marked(row.current));
+}
+
 function accept(): void {
+  asked.value = props.acceptBlocked;
   if (!props.acceptBlocked) emit('accept', props.proposal.id);
 }
 </script>
 
 <template>
   <article
+    ref="root"
     :aria-busy="state?.busy !== undefined || undefined"
     :aria-labelledby="titleId"
     class="grid min-w-0 gap-3 rounded-[10px] border p-4 max-sm:p-3"
@@ -138,9 +171,16 @@ function accept(): void {
         data-updated-tag
       >{{ shared.updatedTag }}</span>
     </div>
+    <p
+      class="-mt-2 text-xs text-muted-foreground"
+      data-proposal-standing
+    >
+      {{ standing }}
+    </p>
     <h3
       :id="titleId"
-      class="text-sm leading-normal font-bold [overflow-wrap:anywhere]"
+      class="scroll-mt-44 text-sm leading-normal font-bold
+        [overflow-wrap:anywhere]"
       :data-change-title="proposal.id"
       tabindex="-1"
     >
@@ -167,9 +207,6 @@ function accept(): void {
       >
         {{ project.deleteLinked(linkedCount) }}
       </p>
-      <p class="text-sm">
-        {{ copy.deletePages }}
-      </p>
     </template>
     <p
       v-else-if="proposal.proposed === null"
@@ -180,7 +217,7 @@ function accept(): void {
     <component
       :is="stale ? 'details' : 'div'"
       v-else
-      class="min-w-0"
+      class="@container min-w-0"
       data-project-changes
     >
       <summary
@@ -226,6 +263,7 @@ function accept(): void {
             v-else-if="row.form === 'technologies'"
             :lang="current.defaultLanguage"
             :proposed-only="stale"
+            :summary="technologySummary(row)"
           >
             <template
               v-for="side in (['current', 'proposed'] as const)"
@@ -237,16 +275,22 @@ function accept(): void {
                   v-for="item in row[side]"
                   :key="item.name"
                   class="rounded-full border border-border px-2 text-xs"
-                  :class="[
-                    item.marked && side === 'current'
-                      ? 'text-muted-foreground line-through' : '',
-                    item.marked && side === 'proposed' && !stale
-                      ? 'border-l-[3px] border-l-foreground' : '',
-                  ]"
                   :data-mark="!item.marked || stale ? undefined
                     : side === 'current' ? 'removed' : 'changed'"
                 >
-                  <bdi>{{ item.name }}</bdi>
+                  <component
+                    :is="!item.marked || stale ? 'span'
+                      : side === 'current' ? 'del' : 'ins'"
+                    :class="item.marked && side === 'current'
+                      ? 'text-muted-foreground line-through'
+                      : item.marked && !stale
+                        ? 'bg-accent font-semibold underline '
+                          + 'decoration-foreground decoration-2 '
+                          + 'underline-offset-[3px]'
+                        : 'no-underline'"
+                  >
+                    <bdi>{{ item.name }}</bdi>
+                  </component>
                 </li>
                 <li
                   v-if="row[side].length === 0"
@@ -257,29 +301,44 @@ function accept(): void {
               </ul>
             </template>
           </ProposalValuePair>
-          <dl
-            v-else-if="row.form === 'languageAdded'"
-            class="grid gap-2 text-sm"
+          <component
+            :is="row.form === 'languageRemoved' ? 'details' : 'div'"
+            v-else-if="(row.form === 'languageAdded'
+              || (row.form === 'languageRemoved' && !stale))
+              && row.fields.length > 0"
+            class="min-w-0 text-sm"
+            :data-language-fields="row.form"
           >
-            <div
-              v-for="field in row.fields"
-              :key="field.key"
+            <summary
+              v-if="row.form === 'languageRemoved'"
+              class="cursor-pointer font-semibold"
             >
-              <dt class="text-xs font-semibold text-muted-foreground">
-                {{ field.label }}
-              </dt>
-              <dd
-                class="[overflow-wrap:anywhere]"
-                :lang="row.lang"
+              {{ copy.languageRemovedShow }}
+            </summary>
+            <dl
+              class="grid gap-2"
+              :class="row.form === 'languageRemoved' ? 'mt-2' : ''"
+            >
+              <div
+                v-for="field in row.fields"
+                :key="field.key"
               >
-                <ProposalRichText
-                  v-if="field.rich"
-                  :html="field.value"
-                />
-                <bdi v-else>{{ field.value }}</bdi>
-              </dd>
-            </div>
-          </dl>
+                <dt class="text-xs font-semibold text-muted-foreground">
+                  {{ field.label }}
+                </dt>
+                <dd
+                  class="[overflow-wrap:anywhere]"
+                  :lang="row.lang"
+                >
+                  <ProposalRichText
+                    v-if="field.rich"
+                    :html="field.value"
+                  />
+                  <bdi v-else>{{ field.value }}</bdi>
+                </dd>
+              </div>
+            </dl>
+          </component>
         </div>
       </div>
     </component>
@@ -287,13 +346,12 @@ function accept(): void {
     <ProposalClaims
       :claims="proposal.claims"
       :heading-id="claimsId"
+      heading-tag="h4"
     />
 
     <div class="grid gap-1">
-      <p class="text-sm font-semibold">
-        {{ publicTitles.length > 0
-          ? copy.publicEffect(publicTitles.length, publicTitles)
-          : copy.privateEffect }}
+      <p class="text-sm font-semibold [overflow-wrap:anywhere]">
+        {{ effect }}
       </p>
       <p class="text-sm text-muted-foreground">
         {{ copy.noUndo }}
@@ -351,5 +409,12 @@ function accept(): void {
         </Button>
       </template>
     </div>
+    <p
+      class="text-sm text-muted-foreground empty:hidden"
+      data-blocked-note
+      role="status"
+    >
+      {{ blockedNote }}
+    </p>
   </article>
 </template>

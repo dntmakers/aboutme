@@ -107,3 +107,25 @@ func TestProposalDataStaysInPrivatePackages(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestProposalPresentsAnUnreadableStructureAsNull(t *testing.T) {
+	t.Parallel()
+	index := &proposalIndex{}
+	key := proposal.Key{Kind: proposal.KindStructure}
+	for name, value := range map[string]string{"absent": ``, "wrong shape": `["work"]`, "wrong column": `{"main":"work","sidebar":[]}`} {
+		got, err := index.present(key, []byte(value))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != nil {
+			t.Errorf("%s structure = %s, want null", name, got)
+		}
+	}
+	got, err := index.present(key, []byte(`{"main":["work"],"sidebar":[]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `{"main":[{"key":"work","sectionType":"work","displayName":""}],"sidebar":[]}`; string(got) != want {
+		t.Fatalf("structure = %s, want %s", got, want)
+	}
+}

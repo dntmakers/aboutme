@@ -75,6 +75,11 @@ const REAUTH_KINDS = new Set([
   'no-reauth-method',
 ]);
 
+const CARD_FAILURES: ReadonlySet<ProjectProposalWriteResult['kind']> = new Set([
+  'invalid', 'slug-taken', 'slug-held', 'network', 'rate-limited',
+  'public-state-busy', 'failed',
+] as const);
+
 export function useProjectProposals(inputs: ProjectProposalsInputs) {
   const api = inputs.api ?? createProjectProposalsApi();
   const auth = inputs.auth ?? useAuth();
@@ -413,10 +418,12 @@ export function useProjectProposals(inputs: ProjectProposalsInputs) {
 
   const settled = (): ProjectProposalWriteResult | null => outcome.value;
 
-  function releaseStep(step: () => Promise<void>): Promise<void> {
+  async function releaseStep(step: () => Promise<void>): Promise<void> {
     const current = target;
-    if (current === null) return Promise.resolve();
-    return attempt('accept', current.item, async () => {
+    if (current === null) return;
+    const asked = confirmation.value !== null;
+    let refused = false;
+    await attempt('accept', current.item, async () => {
       outcome.value = null;
       await step();
       const answer = settled();
@@ -430,9 +437,17 @@ export function useProjectProposals(inputs: ProjectProposalsInputs) {
         return null;
       }
       closeConfirmation();
-      return answer
+      const result: ProjectProposalWriteResult = answer
         ?? { kind: kind === 'session-lost' ? kind : 'failed' };
+      refused = CARD_FAILURES.has(result.kind);
+      return result;
     });
+    if (asked && refused) {
+      focusRequest.value = {
+        kind: coolingDown.value ? 'card' : 'accept',
+        proposalId: current.item.id,
+      };
+    }
   }
 
   function closeConfirmation(): void {

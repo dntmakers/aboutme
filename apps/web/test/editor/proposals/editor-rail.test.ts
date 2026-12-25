@@ -41,12 +41,18 @@ describe('editor rail', () => {
   it('fits eight tools across a narrow screen', async () => {
     const wrapper = await mount({ changeReview: true });
     expect(actions(wrapper)).toHaveLength(8);
-    expect(wrapper.classes()).toEqual(expect.arrayContaining([
-      'max-[27.5rem]:gap-1', 'max-[23.5rem]:gap-0', 'max-[23.5rem]:px-0',
-    ]));
+    expect(wrapper.get('[data-region="app-rail"]').classes())
+      .toContain('@container');
+    expect(wrapper.get('[data-rail-tools]').classes())
+      .toEqual(expect.arrayContaining([
+        'max-[72rem]:@max-[27.5rem]:gap-1',
+        'max-[72rem]:@max-[23.5rem]:gap-0',
+        'max-[72rem]:@max-[23.5rem]:px-0',
+      ]));
     for (const tool of wrapper.findAll('button')) {
       expect(tool.classes()).toEqual(
-        expect.arrayContaining(['size-11', 'max-[27.5rem]:w-10']));
+        expect.arrayContaining(
+          ['size-11', 'max-[72rem]:@max-[27.5rem]:w-10']));
     }
   });
 
@@ -70,9 +76,12 @@ describe('editor rail', () => {
     expect(badge.attributes('aria-hidden')).toBe('true');
   });
 
-  it('reads an announcement in a polite status', async () => {
-    const wrapper = await mount(
-      { changeReview: true, announcement: 'Two new changes' });
+  it('reads an announcement outside the rail Preview hides', async () => {
+    const wrapper = await mount({
+      changeReview: true, announcement: 'Two new changes', narrowActive: false,
+    });
+    expect(wrapper.get('[data-region="app-rail"]')
+      .find('[role="status"]').exists()).toBe(false);
     const status = wrapper.get('[role="status"]');
     expect(status.attributes('aria-live')).toBe('polite');
     expect(status.text()).toBe('Two new changes');

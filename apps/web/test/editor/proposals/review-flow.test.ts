@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime';
 import { CURRENT_VERSION } from '@aboutme/schema/released';
 import { flushPromises } from '@vue/test-utils';
@@ -12,6 +14,7 @@ import type {
   ResumeProposal,
   ResumeProposalChange,
 } from '../../../app/editor/proposalsApi';
+import { parseCurrentDocument } from '../../../app/editor/documentValidation';
 import { parseRevision } from '../../../app/editor/revision';
 import { editorProposalsCopy } from '../../../app/i18n/editor-proposals';
 import { editorShellCopy } from '../../../app/i18n/editor-shell';
@@ -80,6 +83,30 @@ function withClaim(id: string): ResumeProposalChange {
     }],
   });
 }
+
+const fullDocument = (() => {
+  const value = JSON.parse(readFileSync(
+    '../../packages/schema/fixtures/full.json', 'utf8')) as {
+    personalDetails: Record<string, unknown>;
+  };
+  delete value.personalDetails.photo;
+  return parseCurrentDocument(value);
+})();
+const [workKey, workSection] = Object.entries(fullDocument.content)
+  .find(([, section]) => section.sectionType === 'work')!;
+const workEntry = workSection.entries[0]!.id;
+const inWork = {
+  key: `entry:${workKey}:${workEntry}:city`,
+  kind: 'entryField',
+  status: 'pending',
+  target: {
+    section: { key: workKey, sectionType: 'work', displayName: 'Work' },
+    entry: { id: workEntry, label: 'Engineer' },
+    field: 'city',
+  },
+  current: 'London',
+  proposed: 'Hanoi',
+} as const;
 
 function drop(ids: readonly string[]): void {
   server.proposals = server.proposals
@@ -167,6 +194,7 @@ const mounted: { unmount: () => void }[] = [];
 async function mountEditor(options: {
   changeReview?: boolean;
   panel?: boolean;
+  full?: boolean;
 } = {}) {
   registerCapabilities({
     providerLogin: false,
@@ -175,6 +203,7 @@ async function mountEditor(options: {
   });
   const base = acceptedFixture();
   useResumeStore().initialize(acceptedFixture({
+    ...(options.full ? { document: structuredClone(fullDocument) } : {}),
     revision: parseRevision(server.revision),
     metadata: { ...base.metadata, live: true, slug: 'sample' },
   }));
@@ -394,7 +423,12 @@ describe('reviewing proposed changes in the editor', () => {
     const before = server.reads;
     server.proposals = [
       apiProposal('p1', [
-        waiting('a'), waiting('b'), waiting('c', { sequence: 2 }),
+        waiting('a'), waiting('b'), waiting('c', {
+          sequence: 2,
+          items: [{
+            ...headline(), key: 'personal:fullName', kind: 'fullName',
+          }] as never,
+        }),
       ]),
     ];
     signal.notify();
@@ -403,6 +437,73 @@ describe('reviewing proposed changes in the editor', () => {
     expect(wrapper.get('[data-proposals-badge]').text()).toBe('3');
     expect(wrapper.get('[data-rail-status]').text())
       .toBe(copy.arrived(1, 'Assistant p1'));
+  });
+
+  it('opens the entry of a card and comes back to the same card',
+    async () => {
+      server.proposals = [apiProposal('p1', [
+        waiting('a'),
+        apiChange('work', { sequence: 2, items: [inWork] as never }),
+      ])];
+      const wrapper = await mountEditor({ full: true });
+      const scroller = document.querySelector<HTMLElement>(
+        '[data-region="inspector"]')!;
+      scroller.scrollTop = 240;
+      await press(inCard('work', 'proposal-open-place'));
+      expect(wrapper.find('#proposals-title').exists()).toBe(false);
+      const entry = document.querySelector(`[data-entry-id="${workEntry}"]`);
+      expect(focused()).toBe(entry);
+      const notices = entry!.querySelectorAll('[data-waiting-notice]');
+      expect(notices).toHaveLength(1);
+      expect(notices[0]!.textContent).toContain(copy.entryWaiting);
+      expect(document.querySelectorAll('[data-waiting-notice]'))
+        .toHaveLength(1);
+
+      scroller.scrollTop = 0;
+      await press('[data-action="open-proposals"]');
+      expect(focused()?.getAttribute('data-change-title')).toBe('work');
+      expect(scroller.scrollTop).toBe(240);
+    });
+
+  it('keeps an open disclosure over a visit to another tool', async () => {
+    server.proposals = [apiProposal('p1', [waiting('a', { status: 'stale' })])];
+    await mountEditor();
+    const details = () => document.querySelector<HTMLDetailsElement>(
+      '[data-stale-proposed]')!;
+    details().open = true;
+    await press('[data-action="open-photo"]');
+    expect(details()).toBeNull();
+    await press('[data-action="open-proposals"]');
+    expect(details().open).toBe(true);
+  });
+
+  it('leads from the notice in an entry to its card', async () => {
+    server.proposals = [apiProposal('p1', [
+      waiting('a'),
+      apiChange('work', { sequence: 2, items: [inWork] as never }),
+      apiChange('old', {
+        sequence: 3, status: 'stale', items: [inWork] as never,
+      }),
+    ])];
+    await mountEditor({ panel: false, full: true });
+    await press(`[data-outline-key="${inWork.target.section.key}"]`);
+    await press('[data-action="show-waiting-change"]');
+    expect(document.querySelector('#proposals-title')).not.toBeNull();
+    expect(focused()?.getAttribute('data-change-title')).toBe('work');
+  });
+
+  it('says in words that changes wait, and where they open', async () => {
+    const wrapper = await mountEditor({ panel: false });
+    const link = wrapper.get('[data-action="open-waiting-changes"]');
+    expect(link.text()).toBe('2 changes to review');
+    expect(link.classes()).toContain('min-[72rem]:hidden');
+    expect(wrapper.find('[data-action="open-sections"]').exists()).toBe(true);
+    await press('[data-action="open-waiting-changes"]');
+    expect(wrapper.find('[data-action="open-waiting-changes"]').exists())
+      .toBe(false);
+    expect(wrapper.find('[data-action="open-sections"]').exists())
+      .toBe(false);
+    expect(focused()?.getAttribute('data-action')).toBe('open-proposals');
   });
 
   it('renders and reads nothing while the flag is off', async () => {

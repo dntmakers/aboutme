@@ -15,9 +15,9 @@ const props = defineProps<{
 const emit = defineEmits<{ 'update:modelValue': [value: boolean] }>();
 
 const review = computed(() => props.copy.review);
-const description = computed(() => (props.live
-  ? review.value.help
-  : `${review.value.help} ${review.value.needsPublic}`));
+const description = computed(
+  () => (props.live ? review.value.help : review.value.needsPublic),
+);
 const turningOff = computed(() => props.stored && !props.modelValue);
 </script>
 

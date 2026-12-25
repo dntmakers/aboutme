@@ -124,7 +124,12 @@ function onEscape(event: Event): void {
         <AlertDialogDescription v-if="description !== undefined">
           {{ description }}
         </AlertDialogDescription>
-        <slot name="header-actions" />
+        <div
+          v-if="$slots['header-actions']"
+          class="flex justify-center sm:justify-start"
+        >
+          <slot name="header-actions" />
+        </div>
         <HeldWorkNotice />
       </AlertDialogHeader>
       <StatusBanner

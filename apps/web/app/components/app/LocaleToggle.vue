@@ -35,7 +35,7 @@ const localeClass = cn(
 
 <template>
   <div
-    class="flex items-center gap-0.5 rounded-full bg-surface-mist p-[3px]"
+    class="flex w-fit items-center gap-0.5 rounded-full bg-surface-mist p-[3px]"
     role="group"
     :aria-label="label"
     :data-testid="testId"

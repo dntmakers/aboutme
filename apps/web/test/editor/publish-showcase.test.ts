@@ -21,6 +21,7 @@ mockNuxtImport('useLocale', () => () => ({ locale }));
 const signInToViewCapability = ref(false);
 mockNuxtImport('useCapabilities', () => () => ({
   signInToView: computed(() => signInToViewCapability.value),
+  changeReview: computed(() => false),
 }));
 
 const mounted: VueWrapper[] = [];

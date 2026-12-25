@@ -42,6 +42,12 @@ const name = computed(() =>
   props.project === null
     ? ''
     : projectName(props.project).trim() || props.copy.untitled);
+const title = computed(() => {
+  if (props.kind === 'delete') return props.copy.deleteTitle;
+  return props.proposedSlug === undefined
+    ? props.copy.addressTitle
+    : props.copy.proposalAddressTitle;
+});
 const slugError = computed(() => {
   if (props.kind !== 'address') return undefined;
   if (!isProjectSlug(slug.value)) return props.copy.addressInvalid;
@@ -111,7 +117,7 @@ useHeldWork(() => props.open && props.kind === 'address'
 <template>
   <FormDialog
     :open="open"
-    :title="kind === 'address' ? copy.addressTitle : copy.deleteTitle"
+    :title="title"
     :description="kind === 'delete' ? copy.deleteDescription(name) : undefined"
     :submit-label="kind === 'address' ? copy.changeAddress : copy.deleteProject"
     :cancel-label="copy.cancel"
@@ -126,7 +132,7 @@ useHeldWork(() => props.open && props.kind === 'address'
         id="project-new-address"
         v-model="slug"
         :label="copy.newAddress"
-        :hint="copy.addressHint"
+        :hint="proposedSlug === undefined ? copy.addressHint : undefined"
         :error="slugError"
         :disabled="busy || reauthStep || proposedSlug !== undefined"
         autocomplete="off"

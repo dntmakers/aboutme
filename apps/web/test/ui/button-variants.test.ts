@@ -54,6 +54,20 @@ describe('button variant guard', () => {
       expect(classes).not.toMatch(/\bbg-seal\b/);
     });
 
+  it.each([
+    ['default', 'aria-disabled:hover:bg-primary'],
+    ['seal', 'aria-disabled:hover:bg-seal'],
+    ['destructive', 'aria-disabled:hover:bg-transparent'],
+    ['outline', 'aria-disabled:hover:bg-transparent'],
+    ['secondary', 'aria-disabled:hover:bg-secondary'],
+    ['ghost', 'aria-disabled:hover:bg-transparent'],
+    ['link', 'aria-disabled:hover:no-underline'],
+  ] as const)('dims an aria-disabled %s button and holds its fill',
+    (variant, held) => {
+      expect(buttonVariants({ variant }).split(' ')).toEqual(
+        expect.arrayContaining(['aria-disabled:opacity-50', held]));
+    });
+
   it('draws the outline variant in ink with an accent hover', () => {
     const classes = buttonVariants({ variant: 'outline' });
 

@@ -122,7 +122,7 @@ function onOpenAutoFocus(event: Event): void {
   >
     <AlertDialogContent
       :aria-busy="busy || undefined"
-      class="max-w-[32rem] sm:max-w-[32rem]"
+      class="sm:max-w-[32rem]"
       @escape-key-down="guardBusy"
       @interact-outside="guardBusy"
       @open-auto-focus="onOpenAutoFocus"

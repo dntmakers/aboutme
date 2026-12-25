@@ -28,7 +28,8 @@ const fields = computed(
 
 <template>
   <details
-    class="min-w-0 rounded-[10px] border border-border px-3 py-2.5 text-sm"
+    class="group/entry min-w-0 rounded-[10px] border border-border px-3
+      py-2.5 text-sm"
     data-proposal-object
     :open="open"
   >
@@ -37,7 +38,9 @@ const fields = computed(
         class="font-semibold"
         :lang="context.lng"
       >{{ title }}</bdi>
-      <span class="ml-2 text-muted-foreground">{{ copy.entryDetails }}</span>
+      <span
+        class="ml-2 text-muted-foreground group-open/entry:hidden"
+      >{{ copy.entryDetails }}</span>
     </summary>
     <p
       v-if="snapshot.entry.isHidden"

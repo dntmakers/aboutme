@@ -92,19 +92,31 @@ describe('project list page', () => {
   });
 
   it('links a project with waiting proposals to its section', async () => {
+    registerSignedIn({ changeReview: true });
     api.list.mockResolvedValue(ok([
       project({ id: 'waiting', pendingProposalCount: 2 }),
       project({ id: 'quiet', pendingProposalCount: 0 }),
       project({ id: 'older-server' }),
     ]));
     const wrapper = await mountList();
-    const links = wrapper.findAll('[data-project-pending]');
+    const links = await vi.waitUntil(() => {
+      const found = wrapper.findAll('[data-project-pending]');
+      return found.length > 0 && found;
+    });
     expect(links).toHaveLength(1);
     expect(links[0]!.attributes('href'))
       .toBe('/app/projects/waiting#project-proposals');
     expect(links[0]!.text()).toBe(projectsCopy.en.pending(2));
     expect(links[0]!.attributes('aria-label'))
       .toBe(projectsCopy.en.pendingName(2, 'Shop site'));
+  });
+
+  it('shows no waiting count while review is off', async () => {
+    api.list.mockResolvedValue(ok([
+      project({ id: 'waiting', pendingProposalCount: 2 }),
+    ]));
+    const wrapper = await mountList();
+    expect(wrapper.find('[data-project-pending]').exists()).toBe(false);
   });
 
   it('shows three skeleton rows while loading', async () => {

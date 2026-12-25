@@ -691,8 +691,8 @@ describe('sessions.vue capability gating', () => {
   });
 
   it(
-    'hides Connected agents and never requests the grant list when agentAccess '
-    + 'is false',
+    'hides connected assistants and never requests the grant list when '
+    + 'agentAccess is false',
     async () => {
       let agentRequests = 0;
       registerEndpoint('/api/v1/me/agents', () => {
@@ -702,7 +702,7 @@ describe('sessions.vue capability gating', () => {
       registerCapabilities({ providerLogin: true, agentAccess: false });
       const wrapper = await mountSuspended(SessionsPage);
       await flushPromises();
-      expect(wrapper.text()).not.toContain('Connected agents');
+      expect(wrapper.text()).not.toContain('Connected AI assistants');
       expect(agentRequests).toBe(0);
       expect(wrapper.text()).toContain('Signed-in devices');
       expect(wrapper.text()).toContain('Password');
@@ -808,7 +808,7 @@ describe('sessions.vue capability gating', () => {
       );
       const wrapper = await mountSuspended(SessionsPage);
       expect(wrapper.text()).not.toContain('Add another sign-in provider');
-      expect(wrapper.text()).not.toContain('Connected agents');
+      expect(wrapper.text()).not.toContain('Connected AI assistants');
       release({
         data: {
           providerLogin: true,
@@ -819,7 +819,7 @@ describe('sessions.vue capability gating', () => {
       await flushPromises();
       await flushPromises();
       expect(wrapper.text()).toContain('Add another sign-in provider');
-      expect(wrapper.text()).toContain('Connected agents');
+      expect(wrapper.text()).toContain('Connected AI assistants');
     },
   );
 
@@ -829,6 +829,6 @@ describe('sessions.vue capability gating', () => {
     const wrapper = await mountSuspended(SessionsPage);
     await flushPromises();
     expect(wrapper.text()).toContain('Add another sign-in provider');
-    expect(wrapper.text()).toContain('Connected agents');
+    expect(wrapper.text()).toContain('Connected AI assistants');
   });
 });

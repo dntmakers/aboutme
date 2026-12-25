@@ -134,6 +134,7 @@ Current behavior lives in code, deployment configuration, and
 | Other   | [UI: projects workspace](ui/projects.md)                               | Project list and project editor screens                                             |
 | Other   | [UI: resume history](ui/resume-history.md)                             | Editor History panel, version preview, restore and delete dialogs                   |
 | Other   | [UI: proposed changes](ui/proposed-changes.md)                         | Editor panel for assistant proposals: entry, cards, actions, states, layout         |
+| Other   | [UI: proposed changes layout](ui/proposed-changes-layout.md)           | Sizes, breakpoints, mockups and files of the panel                                  |
 | Other   | [UI: proposed change cards](ui/proposed-changes-cards.md)              | Current beside proposed for each kind of change, marks, and the source row          |
 | Other   | [UI: proposed changes copy](ui/proposed-changes-copy.md)               | Vietnamese and English text of the Proposed changes panel                           |
 | Other   | [UI: review on other screens](ui/proposed-changes-surfaces.md)         | Counts in the lists, the review setting, and the project editor review              |

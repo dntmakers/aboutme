@@ -1,5 +1,6 @@
 import { commonPairs } from '../../../editor/proposalMarks';
 import { readDate } from '../../../editor/proposalParts';
+import { ENTRY_FIELDS } from '../../../editor/proposalValues';
 import type {
   EntrySnapshot,
   FieldRef,
@@ -9,6 +10,7 @@ import type {
   ProposalPart,
   ProposalValue,
 } from '../../../editor/proposals/types';
+import type { ResultBanner } from '../../../editor/proposalState';
 import { formatLength } from '../../../editor/pageSettings';
 import { editorControlsCopy } from '../../../i18n/editor-controls';
 import { editorFieldsCopy } from '../../../i18n/editor-fields';
@@ -107,6 +109,7 @@ export function refLabel(field: FieldRef, locale: Locale): string {
       return fieldLabel(locale, field.path);
     default: {
       if (field.field === 'isHidden') return fields.entryCard.hidden;
+      if (field.field === 'projectId') return fields.entryCard.libraryMark;
       const labels = fields.entry[field.sectionType] as
         Readonly<Record<string, string>>;
       return labels[field.field]
@@ -124,6 +127,67 @@ function levelLabel(
   const labels = sectionType === 'language' ? levels.language : levels.skill;
   const label = labels[level];
   return label === undefined ? String(level) : `${level} · ${label}`;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export function expiryText(
+  expiresAt: string,
+  now: Date,
+  locale: Locale,
+): string {
+  const copy = editorProposalsCopy[locale];
+  const end = new Date(expiresAt);
+  if (end.toDateString() === now.toDateString()) return copy.expiresToday;
+  const days = Math.ceil((end.getTime() - now.getTime()) / DAY_MS);
+  return days <= 0 ? copy.expiresToday : copy.expires(days);
+}
+
+export function resultText(
+  banner: ResultBanner,
+  publicLink: string | null,
+  locale: Locale,
+): string {
+  const copy = editorProposalsCopy[locale];
+  switch (banner.kind) {
+    case 'accepted':
+      return publicLink === null
+        ? copy.acceptedPrivate(banner.count)
+        : copy.acceptedPublic(banner.count, publicLink);
+    case 'rejected':
+      return copy.rejected(banner.count);
+    case 'dismissed':
+      return copy.dismissed;
+    default:
+      return copy.gone;
+  }
+}
+
+export interface OpenablePlace {
+  readonly sectionKey: string;
+  readonly entryId: string | null;
+}
+
+export function openablePlace(
+  places: readonly PartPlace[],
+  held: ProposalContext['places'],
+): OpenablePlace | null {
+  const first = places[0];
+  if (first?.area !== 'entry' && first?.area !== 'section') return null;
+  const { sectionKey } = first;
+  const entries = held.get(sectionKey);
+  if (
+    entries === undefined
+    || !places.every((place) => (place.area === 'entry'
+      || place.area === 'section') && place.sectionKey === sectionKey)
+  ) return null;
+  const entryId = first.area === 'entry'
+    && entries.has(first.entryId)
+    && places.every((place) => place.area === 'entry'
+      && place.entryId === first.entryId)
+    ? first.entryId
+    : null;
+  return { sectionKey, entryId };
 }
 
 const HEX = /^#[0-9a-f]{6}$/iu;
@@ -156,6 +220,10 @@ export function formatValue(
       return { text: languageName(value.lng, locale) };
     case 'hidden':
       return { text: value.hidden ? copy.hidden : copy.shown };
+    case 'linked':
+      return {
+        text: value.linked ? copy.projectIsLinked : copy.projectNotLinked,
+      };
     case 'icon': {
       const labels = editorSectionsCopy[locale].iconLabels as
         Readonly<Record<string, string>>;
@@ -184,24 +252,6 @@ export function formatValue(
   }
 }
 
-const ENTRY_ORDER: Readonly<Record<string, readonly string[]>> = {
-  profile: ['text'],
-  work: [
-    'jobTitle', 'employer', 'employerLink', 'city', 'country', 'dates',
-    'description',
-  ],
-  education: [
-    'degree', 'school', 'schoolLink', 'city', 'country', 'dates',
-    'description',
-  ],
-  skill: ['name', 'level', 'infoHtml'],
-  language: ['name', 'level'],
-  certificate: ['title', 'titleLink', 'issuer', 'date', 'description'],
-  project: ['title', 'subtitle', 'link', 'dates', 'description'],
-  custom: [
-    'title', 'titleLink', 'subtitle', 'city', 'dates', 'description',
-  ],
-};
 const RICH_FIELDS = new Set(['text', 'description', 'infoHtml']);
 
 export function entryFields(
@@ -211,7 +261,7 @@ export function entryFields(
 ): readonly EntryField[] {
   const record = snapshot.entry as unknown as Record<string, unknown>;
   const result: EntryField[] = [];
-  for (const key of ENTRY_ORDER[snapshot.sectionType] ?? []) {
+  for (const key of ENTRY_FIELDS[snapshot.sectionType]) {
     const raw = record[key];
     if (raw === undefined || raw === null || raw === '') continue;
     const field: FieldRef = {
@@ -225,9 +275,11 @@ export function entryFields(
       if (date === null) continue;
       value = { type: 'date', date };
     } else if (key === 'level') {
-      value = { type: 'level', level: Number(raw) };
+      if (typeof raw !== 'number') continue;
+      value = { type: 'level', level: raw };
     } else {
-      value = { type: 'text', text: String(raw) };
+      if (typeof raw !== 'string') continue;
+      value = { type: 'text', text: raw };
     }
     result.push({
       key,

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ChevronDown } from '@lucide/vue';
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, provide, ref } from 'vue';
 import { Button } from '@/components/ui/button';
 import {
   Collapsible,
@@ -28,6 +28,7 @@ import { useFeedbackLink } from '../../composables/useFeedbackLink';
 import { linkedEntry, type EntryLocation } from '../../editor/projectLinks';
 import { canonicalPublicPath } from '../../editor/publishApi';
 import type { SaveState } from '../../editor/types';
+import { WaitingNoticesKey } from '../../editor/proposals/waiting';
 import type { ResumeRecord } from '../../stores/resumes';
 import { saveState as recordSaveState } from '../../stores/resumeRecord';
 import AccountMenu from '../app/AccountMenu.vue';
@@ -40,7 +41,9 @@ import HistoryPreview from './history/HistoryPreview.vue';
 import PhotoPanel from './photo/PhotoPanel.vue';
 import StructurePanel from './structure/StructurePanel.vue';
 import TemplatePanel from './templates/TemplatePanel.vue';
+import type { OpenablePlace } from './proposals/proposalFormat';
 import ProposalsPanel from './proposals/ProposalsPanel.vue';
+import WaitingLink from './proposals/WaitingLink.vue';
 import EditorRail from './EditorRail.vue';
 import ConflictPanel from './ConflictPanel.vue';
 import HeldWriteAlert from './HeldWriteAlert.vue';
@@ -163,7 +166,10 @@ const {
   pending: pendingCount,
   railStatus,
   panel: proposalsPanel,
+  waiting,
   openProposals,
+  visitPlace,
+  showChange,
 } = useEditorProposals({
   inspector,
   saveState,
@@ -172,6 +178,34 @@ const {
   actions: props.actions,
   openFirst: route.query.panel === 'proposals',
 });
+provide(WaitingNoticesKey, {
+  places: waiting,
+  show: (changeId) => void showChange(changeId),
+});
+
+async function openPlace(
+  { sectionKey, entryId }: OpenablePlace,
+  changeId: string,
+): Promise<void> {
+  visitPlace(changeId);
+  if (entryId !== null) {
+    selectEntry({ sectionKey, entryId });
+    return;
+  }
+  selectOutline(sectionKey);
+  await nextTick();
+  const section = globalThis.document.querySelector<HTMLElement>(
+    `[data-section-key="${CSS.escape(sectionKey)}"]`);
+  section?.closest('[data-region="inspector"]')?.scrollTo?.({ top: 0 });
+  section?.focus({ preventScroll: true });
+}
+
+async function openWaiting(): Promise<void> {
+  openProposals();
+  await nextTick();
+  globalThis.document.querySelector<HTMLElement>(
+    '[data-action="open-proposals"]')?.focus();
+}
 
 useFeedbackLink(() => (inspector.value = { kind: 'feedback' }));
 const openedProject = route.query.project;
@@ -460,7 +494,14 @@ function openInspector(
       data-responsive-region="editor"
       :data-narrow-active="narrowRegion === 'editor'"
     >
-      <Sheet>
+      <WaitingLink
+        v-if="changeReview && pendingCount > 0
+          && inspector.kind !== 'proposals'"
+        class="mb-2"
+        :count="pendingCount"
+        @open="openWaiting"
+      />
+      <Sheet v-if="inspector.kind !== 'proposals'">
         <SheetTrigger as-child>
           <Button
             class="mb-4 w-full justify-between min-[42rem]:hidden"
@@ -551,77 +592,83 @@ function openInspector(
         :actions="actions"
         :record="record"
       />
-      <PersonalDetailsPanel
-        v-if="inspector.kind === 'personal'"
-        :actions="actions"
-        :lng="record.current.metadata.lng"
-        :personal="document.personalDetails"
-      />
-      <SectionPanel
-        v-else-if="
-          inspector.kind === 'section' && selectedSection !== undefined
-        "
-        :actions="actions"
-        :section="selectedSection"
-        :section-key="inspector.key"
-        :selected-entry-id="selectedEntry"
-        @select-entry="selectEntry"
-      />
-      <StructurePanel
-        v-else-if="inspector.kind === 'structure'"
-        :actions="actions"
-        @open-section="selectOutline"
-      />
-      <CustomizationPanel
-        v-else-if="inspector.kind === 'customization'"
-        :actions="actions"
-        :record="record"
-      />
-      <TemplatePanel
-        v-else-if="inspector.kind === 'templates'"
-        :actions="actions"
-        :record="record"
-      />
-      <PhotoPanel
-        v-else-if="inspector.kind === 'photo'"
-        :actions="actions"
-        :record="record"
-      />
-      <FeedbackPanel
-        v-else-if="inspector.kind === 'feedback'"
-        :record="record"
-        @open-part="
-          (key, entryId) => entryId === null
-            ? selectOutline(key)
-            : selectEntry({ sectionKey: key, entryId })
-        "
-        @open-publish="publishOpen = true"
-      />
-      <HistoryPanel
-        v-else-if="inspector.kind === 'history'"
-        :controller="history"
-        :record="record"
-        :restore-blocked="restoreBlocked"
-        @escape="escapeHistory"
-      />
-      <ProposalsPanel
-        v-else-if="inspector.kind === 'proposals'"
-        v-bind="proposalsPanel"
-        @accept="proposals.accept"
-        @accept-all="proposals.openAcceptAll"
-        @cancel-all="proposals.closeDialog"
-        @confirm-all="proposals.confirmAll"
-        @dismiss="proposals.reject"
-        @focus-handled="proposals.ackFocus"
-        @open-history="openHistory"
-        @open-publish="publishOpen = true"
-        @reject="proposals.reject"
-        @reject-all="proposals.openRejectAll"
-        @retry-load="proposals.reload"
-      />
+      <KeepAlive include="ProposalsPanel">
+        <PersonalDetailsPanel
+          v-if="inspector.kind === 'personal'"
+          :actions="actions"
+          :lng="record.current.metadata.lng"
+          :personal="document.personalDetails"
+        />
+        <SectionPanel
+          v-else-if="
+            inspector.kind === 'section' && selectedSection !== undefined
+          "
+          :actions="actions"
+          :section="selectedSection"
+          :section-key="inspector.key"
+          :selected-entry-id="selectedEntry"
+          @select-entry="selectEntry"
+        />
+        <StructurePanel
+          v-else-if="inspector.kind === 'structure'"
+          :actions="actions"
+          @open-section="selectOutline"
+        />
+        <CustomizationPanel
+          v-else-if="inspector.kind === 'customization'"
+          :actions="actions"
+          :record="record"
+        />
+        <TemplatePanel
+          v-else-if="inspector.kind === 'templates'"
+          :actions="actions"
+          :record="record"
+        />
+        <PhotoPanel
+          v-else-if="inspector.kind === 'photo'"
+          :actions="actions"
+          :record="record"
+        />
+        <FeedbackPanel
+          v-else-if="inspector.kind === 'feedback'"
+          :record="record"
+          @open-part="
+            (key, entryId) => entryId === null
+              ? selectOutline(key)
+              : selectEntry({ sectionKey: key, entryId })
+          "
+          @open-publish="publishOpen = true"
+        />
+        <HistoryPanel
+          v-else-if="inspector.kind === 'history'"
+          :controller="history"
+          :record="record"
+          :restore-blocked="restoreBlocked"
+          @escape="escapeHistory"
+        />
+        <ProposalsPanel
+          v-else-if="inspector.kind === 'proposals'"
+          v-bind="proposalsPanel"
+          @accept="proposals.accept"
+          @accept-all="proposals.openAcceptAll"
+          @cancel-all="proposals.closeDialog"
+          @confirm-all="proposals.confirmAll"
+          @dismiss="proposals.reject"
+          @focus-handled="proposals.ackFocus"
+          @open-history="openHistory"
+          @open-place="openPlace"
+          @open-publish="publishOpen = true"
+          @reject="proposals.reject"
+          @reject-all="proposals.openRejectAll"
+          @retry-load="proposals.reload"
+        />
+      </KeepAlive>
     </aside>
 
-    <EditorRegionTabs v-model="narrowRegion" />
+    <EditorRegionTabs
+      v-model="narrowRegion"
+      :waiting="pendingCount"
+    />
 
     <SessionLostDialog
       :actions="actions"

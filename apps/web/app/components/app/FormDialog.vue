@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import HeldWorkNotice from './HeldWorkNotice.vue';
+import { useMutationObserver } from '@vueuse/core';
 import { ref } from 'vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -43,12 +44,43 @@ function onSubmit(): void {
 function onOpenChange(open: boolean): void {
   if (!open && !props.busy) emit('cancel');
 }
-function onOpenAutoFocus(event: Event): void {
-  event.preventDefault();
-  form.value
-    ?.querySelector<HTMLElement>('input, select, textarea, button')
-    ?.focus();
+let lastFocused: HTMLElement | null = null;
+
+function firstEnabled(): HTMLElement | null {
+  return form.value?.querySelector<HTMLElement>(
+    ':is(input:not([type="hidden"]), select, textarea, button)'
+    + ':not(:disabled)',
+  ) ?? null;
 }
+function onOpenAutoFocus(event: Event): void {
+  lastFocused = null;
+  const first = firstEnabled();
+  if (first === null) return;
+  event.preventDefault();
+  first.focus();
+}
+function onFocusIn(event: FocusEvent): void {
+  if (event.target instanceof HTMLElement) lastFocused = event.target;
+}
+function keepFocus(): void {
+  const dialog = form.value?.closest<HTMLElement>(
+    '[data-slot="dialog-content"]');
+  if (!props.open || !dialog) return;
+  const active = document.activeElement;
+  const lost = active === null || active === document.body
+    || active === dialog || active.matches(':disabled');
+  if (!lost) return;
+  const last = lastFocused?.isConnected && !lastFocused.matches(':disabled')
+    ? lastFocused
+    : null;
+  (last ?? firstEnabled() ?? dialog).focus();
+}
+useMutationObserver(form, keepFocus, {
+  attributes: true,
+  attributeFilter: ['disabled'],
+  childList: true,
+  subtree: true,
+});
 function onCloseAutoFocus(event: Event): void {
   if (!props.restoreFocus) event.preventDefault();
 }
@@ -73,13 +105,19 @@ function onCloseAutoFocus(event: Event): void {
             description
           }}
         </DialogDescription>
-        <slot name="header-actions" />
+        <div
+          v-if="$slots['header-actions']"
+          class="flex justify-center sm:justify-start"
+        >
+          <slot name="header-actions" />
+        </div>
         <HeldWorkNotice />
       </DialogHeader>
       <form
         ref="form"
         class="grid gap-4 [&_[data-slot=native-select-wrapper]]:w-full"
         novalidate
+        @focusin="onFocusIn"
         @submit.prevent="onSubmit"
       >
         <slot />

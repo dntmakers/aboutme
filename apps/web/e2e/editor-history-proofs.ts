@@ -116,7 +116,7 @@ test.describe('editor History panel mutations', () => {
     test.setTimeout(60_000);
     await openHistoryEditor(page, 'vi', 320);
     await proveMutation(() => expectRailGap(page, 320),
-      () => applyStyleMutation(page.locator('[data-region="app-rail"]'),
+      () => applyStyleMutation(page.locator('[data-rail-tools]'),
         { gap: '8px' }), 'History rail gap.');
   });
 
@@ -125,7 +125,7 @@ test.describe('editor History panel mutations', () => {
       test.setTimeout(60_000);
       await openHistoryEditor(page, 'en', 320);
       await proveMutation(() => expectRailFit(page),
-        () => applyStyleMutation(page.locator('[data-region="app-rail"]'), {
+        () => applyStyleMutation(page.locator('[data-rail-tools]'), {
           'padding-left': '60px', 'padding-right': '60px',
         }), 'History rail fit.');
     });

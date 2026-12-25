@@ -93,7 +93,7 @@ describe('ConnectedAgents', () => {
       const wrapper = await mountSuspended(ConnectedAgents);
       await flushPromises();
       expect(wrapper.get('[data-testid="connected-agents"] h2').text()).toBe(
-        'Connected agents',
+        'Connected AI assistants',
       );
       expect(
         wrapper.find('[data-testid="connected-agents"] [as]').exists(),
@@ -113,27 +113,62 @@ describe('ConnectedAgents', () => {
   );
 
   it(
-    'renders closed scopes and deterministic times including ' + 'Never',
+    'renders closed scopes, the date and an unused assistant',
     async () => {
       const wrapper = await mountSuspended(ConnectedAgents);
       await flushPromises();
       expect(wrapper.text()).toContain('Read resumes');
       expect(wrapper.text()).toContain('Write resumes');
       expect(wrapper.text()).toContain('Created September 1, 2026');
-      expect(wrapper.text()).toContain('Last used Never');
+      expect(wrapper.text()).toContain('Never used');
       expect(wrapper.get('[datetime]').attributes('datetime')).toBe(
         grant.createdAt,
       );
     },
   );
 
-  it('renders Vietnamese copy and UTC dates', async () => {
+  it('shows the date of the time zone the person is in', async () => {
+    vi.stubEnv('TZ', 'Asia/Ho_Chi_Minh');
+    registerCommon([{
+      ...grant,
+      createdAt: '2026-09-01T18:30:00Z',
+      lastUsedAt: '2026-09-30T17:05:00Z',
+    }]);
+    const wrapper = await mountSuspended(ConnectedAgents);
+    await flushPromises();
+    vi.unstubAllEnvs();
+    expect(wrapper.text()).toContain('Created September 2, 2026');
+    expect(wrapper.text()).toContain('Last used October 1, 2026');
+  });
+
+  it('names the assistant on its button and in the question', async () => {
+    registerCommon([
+      { ...grant, id: 'one', clientName: 'Claude' },
+      { ...grant, clientName: 'Writer', connected: false },
+    ]);
+    const wrapper = await mountSuspended(ConnectedAgents, {
+      attachTo: document.body,
+    });
+    await flushPromises();
+    const buttons = wrapper.findAll('[data-testid="agent-revoke"]');
+    expect(buttons.map((button) => button.attributes('aria-label')))
+      .toEqual(['Revoke Claude\'s access', 'Withdraw changes from Writer']);
+    expect(wrapper.get('[data-testid="agent-row"]').classes())
+      .toContain('justify-items-start');
+    await buttons[0]!.trigger('click');
+    await flushPromises();
+    expect(document.body.querySelector('[role="alertdialog"]')?.textContent)
+      .toContain('Revoke Claude\'s access?');
+    wrapper.unmount();
+  });
+
+  it('renders Vietnamese copy and local dates', async () => {
     setSiteLocale('vi');
     const wrapper = await mountSuspended(ConnectedAgents);
     await flushPromises();
 
     expect(wrapper.get('[data-testid="connected-agents"] h2').text()).toBe(
-      'Tác nhân đã kết nối',
+      'Trợ lý AI đã kết nối',
     );
     expect(wrapper.text()).toContain('Đọc CV');
     expect(wrapper.text()).toContain('Chỉnh sửa CV');
@@ -155,7 +190,7 @@ describe('ConnectedAgents', () => {
       agentHandler = () => ({ data: { grants: [] } });
       const wrapper = await mountSuspended(ConnectedAgents);
       await flushPromises();
-      expect(wrapper.text()).toContain('connect through MCP');
+      expect(wrapper.text()).toContain('connects through MCP');
       const link = wrapper.get('[data-testid="agents-guide-link"]');
       expect(link.attributes('href')).toBe('/guide/mcp');
       expect(link.text()).toBe('See how to connect an AI assistant');
@@ -189,9 +224,10 @@ describe('ConnectedAgents', () => {
         error: { code: 'other', message: 'secret raw error' },
       });
       const wrapper = await mountSuspended(ConnectedAgents);
-      expect(wrapper.text()).toContain('Loading connected agents');
+      expect(wrapper.text()).toContain('Loading connected AI assistants');
       await flushPromises();
-      expect(wrapper.text()).toContain('Connected agents are unavailable');
+      expect(wrapper.text())
+        .toContain('Couldn\'t load your connected AI assistants');
       expect(wrapper.text()).not.toContain('secret raw error');
       expect(
         wrapper.get('[data-testid="agents-retry"]').attributes('data-slot'),
@@ -449,7 +485,12 @@ describe('ConnectedAgents', () => {
       await flushPromises();
       expect(deletes).toBe(1);
       expect(wrapper.find('[data-testid="agent-row"]').exists()).toBe(true);
-      expect(wrapper.text()).toContain('Connected agents are unavailable');
+      const dialog = document.body.querySelector('[role="alertdialog"]')!;
+      expect(dialog.querySelector('[role="alert"]')?.textContent)
+        .toContain('That didn\'t work. Try again.');
+      expect(wrapper.find('[data-testid="agents-error"]').exists())
+        .toBe(false);
+      wrapper.unmount();
     },
   );
 
