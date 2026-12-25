@@ -2902,7 +2902,7 @@ export interface components {
             live: boolean;
             downloadEnabled: boolean;
             seoGeoEnabled: boolean;
-            /** @description Public page title. Omitted keeps the stored value; empty or white-space-only clears it to the default "<full name> — Resume". Otherwise the trimmed value must be at most 70 grapheme clusters (`too_long`) and hold no control or format characters other than U+200D ZERO WIDTH JOINER (`invalid_characters`). It is text; the page escapes it. */
+            /** @description Public page title. Omitted keeps the stored value; empty or white-space-only clears it to the default "<full name> — CV" when the resume language is Vietnamese, else "<full name> — Resume". Otherwise the trimmed value must be at most 70 grapheme clusters (`too_long`) and hold no control or format characters other than U+200D ZERO WIDTH JOINER (`invalid_characters`). It is text; the page escapes it. */
             publicTitle?: string;
             /** @description Public page icon. Omitted keeps the stored value; empty clears it. Otherwise the trimmed value must be exactly one emoji grapheme: an Extended_Pictographic base with only modifiers, variation selectors, ZWJ, and tags after it, or one Regional Indicator flag (`invalid_emoji`). */
             faviconEmoji?: string;
@@ -4112,7 +4112,7 @@ export interface components {
             downloadEnabled: boolean;
             /** @description Whether this live resume participates in discovery. */
             seoGeoEnabled: boolean;
-            /** @description The public page's browser-tab title, or null for the default "<full name> — Resume". Public, like the slug. */
+            /** @description The public page's browser-tab title, or null for the default "<full name> — CV" when the resume language is Vietnamese, else "<full name> — Resume". Public, like the slug. */
             publicTitle: string | null;
             /** @description One emoji shown as the public page's icon, or null for none. Public, like the slug. */
             faviconEmoji: string | null;

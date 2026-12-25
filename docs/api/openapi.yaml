@@ -11408,7 +11408,8 @@ components:
           type: string
           description: >-
             Public page title. Omitted keeps the stored value; empty or
-            white-space-only clears it to the default "<full name> — Resume".
+            white-space-only clears it to the default "<full name> — CV" when
+            the resume language is Vietnamese, else "<full name> — Resume".
             Otherwise the trimmed value must be at most 70 grapheme clusters
             (`too_long`) and hold no control or format characters other than
             U+200D ZERO WIDTH JOINER (`invalid_characters`). It is text; the
@@ -14378,6 +14379,7 @@ components:
           type: [string, "null"]
           description: >-
             The public page's browser-tab title, or null for the default
+            "<full name> — CV" when the resume language is Vietnamese, else
             "<full name> — Resume". Public, like the slug.
         faviconEmoji:
           type: [string, "null"]

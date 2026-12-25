@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -11,6 +14,16 @@ import {
 } from '../../app/editor/publicPageMeta';
 import { parseSummary } from '../../app/editor/resumeApiParsing';
 import { CURRENT_VERSION } from '@aboutme/schema/released';
+
+const defaultTitleCases = JSON.parse(readFileSync(resolve(
+  process.cwd(),
+  '../server/internal/publicpage/testdata/default-title-cases.json',
+), 'utf8')) as {
+  name: string;
+  fullName: string;
+  lng?: string;
+  title: string;
+}[];
 
 const char = (code: number): string => String.fromCodePoint(code);
 const ZWJ = char(0x200d);
@@ -38,10 +51,15 @@ describe('page title', () => {
     expect(publicTitleIssue(`Danny 👩${ZWJ}💻`)).toBeNull();
   });
 
-  it('defaults to the full name', () => {
-    expect(defaultPublicTitle('Ada Lovelace')).toBe('Ada Lovelace — Resume');
-    expect(defaultPublicTitle('  ')).toBe('Resume');
-    expect(defaultPublicTitle(undefined)).toBe('Resume');
+  it.each(defaultTitleCases)('defaults in the resume language: $name', (
+    { fullName, lng, title },
+  ) => {
+    expect(defaultPublicTitle(fullName, lng)).toBe(title);
+  });
+
+  it('defaults to Resume when nothing is known', () => {
+    expect(defaultPublicTitle(undefined, undefined)).toBe('Resume');
+    expect(defaultPublicTitle(undefined, 'vi')).toBe('CV');
   });
 });
 

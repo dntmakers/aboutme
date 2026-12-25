@@ -125,9 +125,9 @@ the [mobile app](mobile-app.md). It offers these choices:
    ([shared review](shared-review.md#the-setting)).
 
 It also sets two optional page details: the browser-tab title (default
-`<full name> — Resume`) and one emoji shown as the page icon (default none).
-Both are public, like the slug
-([ADR 0014](../adr/0014-public-page-head-and-link-preview.md)).
+`<full name> — CV` for a Vietnamese resume and `<full name> — Resume` for any
+other) and one emoji shown as the page icon (default none). Both are public,
+like the slug ([ADR 0014](../adr/0014-public-page-head-and-link-preview.md)).
 
 | State                    | Public behavior                                                                                                                                 |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |

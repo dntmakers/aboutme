@@ -131,7 +131,7 @@ func TestPublicHTMLAcceptsExactlyThePreviewHead(t *testing.T) {
 	}
 	tags := previewTags(public, page.Preview, "https://aboutme.example")
 	head := previewHead(public, page.Preview, "https://aboutme.example")
-	valid := strings.Replace(pageWithHead(public, head), "<title>Ada — Resume</title>", "<title>"+stdhtml.EscapeString(page.Title)+"</title>", 1)
+	valid := strings.Replace(pageWithHead(public, head), "<title>Ada — CV</title>", "<title>"+stdhtml.EscapeString(page.Title)+"</title>", 1)
 	if rule := publicHTMLRejectionForPage([]byte(valid), public, page, origin, jsonLD, false); rule != "" {
 		t.Fatalf("exact preview head rejected by %q", rule)
 	}
@@ -243,7 +243,7 @@ func TestPublicHTMLSendsThePreviewAndServesItsHead(t *testing.T) {
 	if want.Title != title {
 		t.Fatalf("preview title = %q, want the public title", want.Title)
 	}
-	body := strings.Replace(pageWithHead(public, previewHead(public, want, "https://aboutme.example")), "<title>Ada — Resume</title>", "<title>"+title+"</title>", 1)
+	body := strings.Replace(pageWithHead(public, previewHead(public, want, "https://aboutme.example")), "<title>Ada — CV</title>", "<title>"+title+"</title>", 1)
 	var sent struct {
 		Preview previewmeta.Meta `json:"preview"`
 	}
@@ -381,7 +381,7 @@ func TestPublicHTMLNamesTheCurrentCardVersion(t *testing.T) {
 	want.ImageURL = "https://aboutme.example/api/v1/public/resumes/ada/og/" + cardVersion + ".png"
 	titled := func(head string) string {
 		title := stdhtml.EscapeString(expectedPublicPage(public, nil, nil).Title)
-		return strings.Replace(pageWithHead(public, head), "<title>Ada — Resume</title>", "<title>"+title+"</title>", 1)
+		return strings.Replace(pageWithHead(public, head), "<title>Ada — CV</title>", "<title>"+title+"</title>", 1)
 	}
 	versioned := titled(previewHead(public, want, "https://aboutme.example"))
 	unversioned := want

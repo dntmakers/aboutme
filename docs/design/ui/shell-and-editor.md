@@ -219,12 +219,14 @@ word must match, Escape or the clear button empties it, and a polite status line
 gives the count or a no-match message.
 
 The publish dialog is a scrollable modal with the `aboutme.vn/` slug prefix. It
-presents optional fields for the browser-tab title and emoji icon, followed by
-the Public resume, PDF download, SEO and GEO, and, when offered, Require sign-in
-to view switches with explanations, then the
-[showcase block](landing-and-library.md#publish-dialog-block). PDF download and
-SEO and GEO are disabled until Public resume is enabled. The primary action is
-Publish, Unpublish, or Update publication according to the current state. The
+presents optional fields for the browser-tab title and emoji icon (the title
+placeholder is the
+[default title](../../adr/0014-public-page-head-and-link-preview.md#title-and-favicon)
+in the resume language), followed by the Public resume, PDF download, SEO and
+GEO, and, when offered, Require sign-in to view switches with explanations, then
+the [showcase block](landing-and-library.md#publish-dialog-block). PDF download
+and SEO and GEO are disabled until Public resume is enabled. The primary action
+is Publish, Unpublish, or Update publication according to the current state. The
 dialog follows the [dialog rule](typography-and-tokens.md#controls); its
 language toggle is as wide as its two choices, centered under the title on a
 phone. The slug prefix sits in a `--surface-mist` cell inside the input,

@@ -107,6 +107,7 @@ const slugDescribedBy = computed(() => [
 ].join(' '));
 const defaultTitle = computed(() => defaultPublicTitle(
   props.record.current.document.personalDetails.fullName,
+  props.record.current.metadata.lng,
 ));
 const showSignInToView = computed(
   () => signInToViewCapability.value || storedSignInToView.value,
