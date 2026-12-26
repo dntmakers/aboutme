@@ -50,20 +50,24 @@ DEPLOY_HOST=<host> bash deploy/vn/scripts/deploy.sh <tag>
 The deployer checks tag-bound build provenance and requires the installed
 `fence.sh`, `deploy-host.sh`, `deploy-safety.sh`, and `image-prune.sh` to match
 the checkout. If they differ, install the reviewed host bundle before retrying.
+This applies to rollbacks too.
 
 The deployer then:
 
 1. Refuses unless the host sees one held HTTPS request from the SSH client
    address, which the CrowdSec smoke bans; when the site does not answer or on a
    first deploy, it checks once maintenance serves (step 5). Takes the host
-   operation lock and rejects a tag below the release floor.
+   operation lock and rejects a tag below the release floor. Then runs the
+   [database check](../design/deployment.md#database-check), except on a first
+   deploy.
 2. Pulls images while the old release serves and checks every referenced secret
    by name.
 3. Takes a pgBackRest incremental backup annotated with the tag.
 4. Stops job timers and active jobs. Starts maintenance beside Caddy with shared
    ports and certificate storage, then stops serving Caddy and Go.
 5. Requires the marked 503 maintenance page from outside the host.
-6. Renders the new units. When the candidate's
+6. Repeats the database check now that the app is down (on a first deploy, runs
+   it after `db-setup`). Renders the new units. When the candidate's
    `apps/server/migrations/schema-floor` names a release above the fence, raises
    the fence to it; from then on a failure fails closed. Runs migrations and
    requires exit 0. Reads the highest id and row count of `goose_db_version` as
@@ -124,10 +128,22 @@ DEPLOY_HOST=<host> bash deploy/vn/scripts/deploy.sh --rollback <previous-tag>
 ```
 
 Rollback uses the same lock and maintenance path, with no backup or migration.
-It keeps the current maintenance image. Rollback is safe only when the failed
-release applied no migration, the tag meets the release floor, and the older
-server can read every stored document version. No tool lowers newer document
-rows for an older server. Fix forward when those conditions do not hold.
+It keeps the current maintenance image. The tag must meet the release floor and
+pass the [database check](../design/deployment.md#database-check). No tool
+lowers migrations or newer document rows for an older server.
+
+A refused check prints each uncovered number, for example:
+
+```text
+deploy: refused: the database holds migrations that v0.1.1 does not have: 4 5
+deploy: refused: the database holds document versions that v0.1.1 does not read: 3
+deploy: refused: the database lacks migrations that v0.1.1 needs and a rollback runs none: 3
+```
+
+Fix forward, or restore the database. `could not read the database versions` or
+`malformed or empty database state` means the check itself failed: repair the
+database or its access first. A refusal before downtime changes nothing on the
+host; one after the app stops restores the running release.
 
 A rollback keeps the current keys and key slots. Never restore an old TOTP ring
 or view-pass key with it. A suspended rotation needs a release that supports

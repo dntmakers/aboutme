@@ -204,6 +204,56 @@ rm "$secrets/db-migrator-password"
 if (step_migration_state) >"$work/migration-state.out" 2>&1; then release_failures=1; fi
 grep -q 'cannot read migrator password' "$work/migration-state.out" || release_failures=1
 ((release_failures == 0)) || { echo 'release or migration-state regression failed' >&2; exit 1; }
+printf '%s' synthetic >"$secrets/db-migrator-password"
+sed -n '/^step_database_versions() {/,/^}/p' "$root/deploy/vn/scripts/deploy-safety.sh" >"$work/database-function"
+# shellcheck disable=SC1091
+source "$work/database-function"
+psql() {
+  [[ $# == 7 && $5 == 'host=/run/postgresql dbname=aboutme user=aboutme_migrator' && $6 == -c ]] || return 2
+  printf '%s\n' "$7" >>"$work/database-sql"
+  case $7 in
+    *to_regclass*) [[ $DB_CASE != unreadable ]] || return 1; printf '%s\n' "${DB_PRESENT-t}" ;;
+    *goose_db_version*) [[ $DB_CASE != migrations-unreadable ]] || return 1; printf '%s\n' "${DB_MIGRATIONS-1,2,28}" ;;
+    *pg_attribute*)
+      [[ $DB_CASE != tables-unreadable ]] || return 1
+      printf '%s\n' "${DB_TABLES-$'public.resume_checkpoints\npublic.resumes'}" ;;
+    *' UNION '* | *'FROM public.resumes'*)
+      [[ $DB_CASE != documents-unreadable ]] || return 1
+      printf '%s\n' "${DB_DOCUMENTS-5,6}" ;;
+    *) return 2 ;;
+  esac
+}
+database_failures=0
+database_case() {
+  : >"$work/database-sql"
+  status=0
+  (step_database_versions) >"$work/database.out" 2>"$work/database.err" || status=$?
+}
+grep -qxF '  database-versions:0) step_database_versions ;;' "$host" || database_failures=1
+DB_CASE=good
+database_case
+[[ $status == 0 && $(cat "$work/database.out") == 'migrations=1,2,28;documents=5,6' ]] || database_failures=1
+grep -qF 'SELECT schema_version AS v FROM public.resume_checkpoints UNION SELECT schema_version AS v FROM public.resumes' \
+  "$work/database-sql" || database_failures=1
+grep -qF 'SET row_security = off;' "$work/database-sql" || database_failures=1
+DB_DOCUMENTS='' database_case
+[[ $status == 0 && $(cat "$work/database.out") == 'migrations=1,2,28;documents=' ]] || database_failures=1
+DB_PRESENT=f DB_TABLES='' database_case
+[[ $status == 0 && $(cat "$work/database.out") == 'migrations=;documents=' ]] || database_failures=1
+for DB_CASE in unreadable migrations-unreadable tables-unreadable documents-unreadable; do
+  database_case
+  [[ $status != 0 && ! -s $work/database.out ]] || database_failures=1
+done
+DB_CASE=good
+for bad in 'DB_PRESENT=x' 'DB_MIGRATIONS=1,x' $'DB_MIGRATIONS=1\n2' 'DB_MIGRATIONS=-1' 'DB_DOCUMENTS=null' \
+  'DB_DOCUMENTS=0' 'DB_TABLES=public.resumes; DROP TABLE users' 'DB_TABLES="Odd".resumes' 'DB_TABLES='; do
+  declare "$bad"
+  database_case
+  [[ $status != 0 && ! -s $work/database.out ]] || { echo "database answer accepted: $bad" >&2; database_failures=1; }
+  unset "${bad%%=*}"
+done
+((database_failures == 0)) || { echo 'database-versions step regression failed' >&2; exit 1; }
+rm "$secrets/db-migrator-password"
 sed -n '/^render_observer() {/,/^}/p; /^image_ok() {/,/^}/p' "$host" >"$work/observer-functions"
 # shellcheck disable=SC1091
 source "$work/observer-functions"

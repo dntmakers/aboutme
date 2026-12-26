@@ -657,6 +657,7 @@ case "$step:$#" in
   db-setup:0) step_oneshot aboutme-db-setup ;;
   migrate:0) step_oneshot aboutme-migrate ;;
   migration-state:0) step_migration_state ;;
+  database-versions:0) step_database_versions ;;
   app-up:0) step_app_up ;;
   reload-live:0)
     # shellcheck source=../host/operation-reload.sh
