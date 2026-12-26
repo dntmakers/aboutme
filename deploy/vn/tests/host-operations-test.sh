@@ -496,12 +496,16 @@ rc=0
 ACK_RC=1 at_terminal account-delete show-review "$review" || rc=$?
 [[ $rc == 1 && ! -s $work/output ]] || fail 'unconfirmed display reported a plan'
 [[ ! -e $work/pwned ]] || fail 'review text reached a shell'
-for bad in escape status missing; do
+cp "$work/review-plan" "$work/reply"
+rm -f "$work/envelopes"
+at_terminal account-delete show-review "$review" || fail "undelivered plan hid its request: $(<"$work/error")"
+[[ $(jq -cS . "$work/output") == "$(jq -cS . "$work/review-plan")" && ! -s $work/error && $(jq -r .verb "$work/envelopes") == show-review ]] ||
+  fail 'undelivered plan was confirmed as shown'
+for bad in escape status; do
   cat "$work/review-plan" "$work/good-review" >"$work/reply"
   case $bad in
     escape) printf 'comment "\033]0;owned\007"\n' >>"$work/reply" ;;
     status) printf 'not_found\n' >>"$work/reply" ;;
-    missing) cp "$work/review-plan" "$work/reply" ;;
   esac
   rc=0
   rm -f "$work/envelopes"

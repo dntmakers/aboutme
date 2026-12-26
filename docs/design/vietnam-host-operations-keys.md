@@ -106,26 +106,29 @@ failed query, health check, skip count, or elapsed enrollment lifetime.
 | Before active writes    | Resume same staging/proof; abort discards staging and restores saved serving/timers if stopped. Retained ciphertext remains encrypted.                                                  |
 | During switch or reload | Reconcile forward to staged active plus old previous. Abort is refused until that ring serves safely. Never return to the old-only ring.                                                |
 | During re-encryption    | Prove stopped, retain both keys, continue bounded batches on resume. Abort may close as `suspended` after ring/readiness checks; it releases the fence but keeps request and both keys. |
-| Suspended               | Owner can repair a failing factor through passkey/recovery. Resume reacquires fence at the same release/ring; drift refuses. A new rotation is refused until this request retires.      |
+| Suspended               | Owner can repair a failing factor through passkey/recovery. Resume reacquires the fence; drift refuses until `rebind` adopts it. A new rotation is refused until this request retires.  |
 | During retirement       | Reconcile new active and archived previous, repeat zero/readiness/proof checks. Never discard either file on an uncertain result.                                                       |
 | Completed               | Resume/retire return saved outcome without writes; verify may repeat reads.                                                                                                             |
 
-A suspended request may permit an image fix after quiescence and safe serving. A
-normal deploy must preserve both ring mappings and derived IDs and meet all
-floors. Automatic resume refuses release drift. `rebind` requires exact
+A suspended request holds no fence, so normal work continues: an image fix, a
+deployed flag change, a replaced database secret. A normal deploy must preserve
+both ring mappings and derived IDs and meet all floors. Automatic resume refuses
+drift of the release, flags or database secret. `rebind` requires exact
 `resume-totp:<id>:<new-tag>:<active-key-id>:<previous-key-id>` confirmation,
 fresh eligibility/provenance and installed-hash checks, and a healthy live
 release in the wrapper's tested rotation-contract allowlist. Under locks, prove
-old attempts stopped and the live ring matches the saved ring. Atomically save
-the new release record, invalidate proof nonces and zero snapshots, and restart
-the ten-minute wait. No key, flag, floor or row changes. Duplicate identical
-rebind succeeds; other drift refuses. Resume then runs the same bounded
-re-encryption and fresh proofs. An image with an incompatible command contract
-needs a forward fix that preserves this contract before rebind. A decrypt
-failure leaves the row unavailable with `503 authentication_unavailable`;
-passkeys, recovery, and `/readyz` continue. Only the account owner can
-replace/remove the factor. Never reset credentials as an operator
-([ADR 0017](../adr/0017-second-factor-authentication.md)).
+old attempts stopped, the ring mappings and key secret IDs match the saved ones
+and the [flags preflight](#flags-preflight) passes. Atomically save the current
+release record, flags hash and database secret ID, invalidate proof nonces and
+zero snapshots, and restart the ten-minute wait; `<new-tag>` is the live tag
+even when the release did not change. No key, flag, floor or row changes.
+Duplicate identical rebind succeeds; ring or key drift refuses. Resume then runs
+the same bounded re-encryption and fresh proofs. An image with an incompatible
+command contract needs a forward fix that preserves this contract before rebind.
+A decrypt failure leaves the row unavailable with
+`503 authentication_unavailable`; passkeys, recovery, and `/readyz` continue.
+Only the account owner can replace/remove the factor. Never reset credentials as
+an operator ([ADR 0017](../adr/0017-second-factor-authentication.md)).
 
 Keep derived-ID archives and encrypted copies for every dependent backup/WAL
 restore target, at least 30 days. These releases do not implement key pruning;
@@ -202,7 +205,8 @@ a host that has none.
 
 After acceptance the saved flags hash binds the file, and only the rotation's
 own slot lines change. Recovery never needs a flags edit: if someone changes the
-file during maintenance, restore the saved content and `resume`. If a repair
+file during maintenance, restore the saved content and `resume`. A suspended
+request is the exception: `rebind` adopts a deployed change. If a repair
 installs a release or deployer that refuses a value the old one served, the way
 forward is another quiescent repair, not a flags edit.
 

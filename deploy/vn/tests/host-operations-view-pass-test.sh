@@ -45,16 +45,25 @@ flags_before=$(sha256sum <"$FIXTURE/etc/flags.env")
   cp "$FIXTURE/etc/flags.env" "$FIXTURE/flags.good"
   plan view-pass-rotate || fail 'plan before a refused apply'
   confirmation="end-all-view-passes:$id:v0.10.9"
+  planned_flags=$(saved .flagsHash)
   for case in value secret record; do
     case $case in
-      value) echo CHANGE_REVIEW_ENABLED=yes >>"$FIXTURE/etc/flags.env" ;;
+      value)
+        echo CHANGE_REVIEW_ENABLED=yes >>"$FIXTURE/etc/flags.env"
+        fixture_served
+        edit_saved ".flagsHash=\"$(<"$FIXTURE/state/flags.served.sha256")\""
+        ;;
       secret) mv "$FIXTURE/podman/smtp-password.id" "$FIXTURE/smtp.id" ;;
       record) mv "$FIXTURE/state/flags.served.sha256" "$FIXTURE/served" ;;
     esac
     if confirm apply "$confirmation"; then fail "apply accepted after the $case turned bad"; fi
     [[ $(saved .phase) == planned ]] && stops_nothing || fail "a refused apply stopped something: $case"
     case $case in
-      value) cp "$FIXTURE/flags.good" "$FIXTURE/etc/flags.env" ;;
+      value)
+        cp "$FIXTURE/flags.good" "$FIXTURE/etc/flags.env"
+        fixture_served
+        edit_saved ".flagsHash=\"$planned_flags\""
+        ;;
       secret) mv "$FIXTURE/smtp.id" "$FIXTURE/podman/smtp-password.id" ;;
       record) mv "$FIXTURE/served" "$FIXTURE/state/flags.served.sha256" ;;
     esac

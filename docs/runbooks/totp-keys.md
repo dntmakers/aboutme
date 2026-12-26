@@ -76,8 +76,13 @@ A decrypt failure stops at `reencrypting` with both keys configured. `abort` to
 suspend, and let the account owner prove a passkey or recovery code and replace
 or remove TOTP. An operator never deletes or rewrites a credential
 ([ADR 0003](../adr/0003-public-namespace-and-no-operator-surface.md)). Then
-`resume` the same request. If a new release was deployed while it was suspended,
-bind it first:
+`resume` the same request.
+
+While a request is suspended you may deploy a new release, change `flags.env`
+and deploy it, or replace the database password secret. The key ring mappings
+and key secrets must stay as they are. After any of these, `resume` refuses
+until you bind the current state; `<new-tag>` is the live tag, also when it did
+not change:
 
 ```sh
 bash deploy/vn/scripts/operations.sh rebind <id> --confirm 'resume-totp:<id>:<new-tag>:<active-key-id>:<previous-key-id>'

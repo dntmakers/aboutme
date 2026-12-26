@@ -32,6 +32,7 @@ import {
   PROOF_IDENTITY_FIELD,
   PROOF_IDENTITY_VALUE,
   retryUntil,
+  settlesBy,
   withDeadline,
 } from './host-operations-guards';
 import {
@@ -541,6 +542,7 @@ test('proves a key rotation from outside the host', async ({ browser }) => {
   const failures: string[] = [];
   let finish: Challenge | null = null;
   let cleaned = true;
+  let phaseWork: Promise<void> = Promise.resolve();
 
   try {
     for (;;) {
@@ -556,14 +558,13 @@ test('proves a key rotation from outside the host', async ({ browser }) => {
       }
       stage(`phase-${phase}`);
       try {
-        await withDeadline(
+        phaseWork =
           phase === 'maintenance'
             ? proveMaintenance(browser)
             : totp
               ? proveTotp(browser, request, totpWitness, phase)
-              : proveViewPass(browser, request.slug, passWitness, phase),
-          deadline,
-        );
+              : proveViewPass(browser, request.slug, passWitness, phase);
+        await withDeadline(phaseWork, deadline);
         await reply(challenge, 'pass');
       } catch {
         stage(`fail-at-${phase}`);
@@ -578,11 +579,13 @@ test('proves a key rotation from outside the host', async ({ browser }) => {
     stage('cleanup');
     if (totp) {
       const end = Date.now() + CLEANUP_BUDGET_MS;
-      cleaned = await retryUntil(
+      const settled = await settlesBy(phaseWork, end);
+      const removed = await retryUntil(
         () => withDeadline(removeTotp(browser, totpWitness), end),
         end,
         CLEANUP_PAUSE_MS,
       );
+      cleaned = settled && removed;
     }
     if (!cleaned) stage('fail-factor-remains');
   }

@@ -23,8 +23,10 @@ request_lock() {
   operation_load "$id" || refuse
 }
 request_refuse_plan() {
-  state=$(jq '.phase="closed" | .outcome="refused" | .expiresAt=null | .confirmation=null | .reserved=false | .pendingVerb="none" | .intent="none"' <<<"$state")
-  operation_save
+  request_unit_stopped && account_attempts_stopped || return 1
+  account_review_clear || return 1
+  state=$(jq '.phase="closed" | .outcome="refused" | .expiresAt=null | .confirmation=null' <<<"$state")
+  operation_save && request_release
 }
 request_shown() {
   request_lock
@@ -102,11 +104,13 @@ request_plan() {
     if [[ $(jq -r .phase <<<"$state") != planning ]] && request_unit_stopped; then break; fi
     sleep 1
   done
-  if request_unit_stopped; then
-    request_lock
-    ! account_by_review || review_text=$(account_review_read)
-    request_finish || refuse
+  if ! request_unit_stopped; then
+    operation_output "$id"
+    return
   fi
+  request_lock
+  ! account_by_review || review_text=$(account_review_read)
+  request_finish || refuse
   if [[ $(jq -r .outcome <<<"$state") == refused ]]; then
     [[ $(jq -r .action.writeOutcome <<<"$state") != not_found ]] || refuse not_found 4
     ! rotation_is || refuse

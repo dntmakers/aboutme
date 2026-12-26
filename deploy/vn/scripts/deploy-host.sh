@@ -637,6 +637,7 @@ shift 3
   die "'$tag' is not a strict vMAJOR.MINOR.PATCH tag"
 secrets_block=""
 flags="{}"
+restoring=""
 
 case "$step:$#" in
   status:0) step_status ;;
