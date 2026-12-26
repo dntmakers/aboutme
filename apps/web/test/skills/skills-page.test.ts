@@ -168,6 +168,29 @@ describe('skills page', () => {
       .toEqual({ resumeId: 'r2' }));
   });
 
+  it('keeps the latest choice when the address catches up late', async () => {
+    api.read.mockResolvedValue(ok());
+    const wrapper = await mountPage();
+    const lost: number[] = [];
+
+    for (let turns = 0; turns < 40; turns += 1) {
+      await wrapper.get('[data-filter="none"]').trigger('keydown', {
+        key: 'End',
+      });
+      for (let turn = 0; turn < turns; turn += 1) await Promise.resolve();
+      wrapper.get('[data-filter="none"]').element.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+      await flushPromises();
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      if (wrapper.get('[aria-checked="true"]').attributes('data-filter')
+        !== 'all') lost.push(turns);
+      await wrapper.get('[data-filter="all"]').trigger('click');
+      await flushPromises();
+    }
+
+    expect(lost).toEqual([]);
+  });
+
   it('opens with the choice the address names', async () => {
     api.read.mockResolvedValue(ok());
     const wrapper = await mountPage(

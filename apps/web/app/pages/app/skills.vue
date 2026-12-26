@@ -25,8 +25,10 @@ useHead({ title: computed(() => workspaceTitles[locale.value].skills) });
 
 const route = useRoute();
 const router = useRouter();
+const addressed = shallowRef(parseSkillQuery(route.query));
+let written: ReturnType<typeof skillRouteQuery> | null = null;
 const evidence = useSkillEvidence({
-  choice: computed(() => parseSkillQuery(route.query)),
+  choice: addressed,
   returnPath: () => route.fullPath,
 });
 const {
@@ -36,15 +38,35 @@ const {
 const root = ref<HTMLElement | null>(null);
 
 watch(locale, () => evidence.clearAnnouncement());
+watch(() => route.query, (query) => {
+  if (written === null) addressed.value = parseSkillQuery(query);
+}, { flush: 'sync' });
 watch([view, resumeId, filter, () => route.query], () => {
   if (view.value !== 'ready' || route.path !== '/app/skills') return;
   const query = skillRouteQuery({
     resumeId: resumeId.value, filter: filter.value,
   });
-  if (!sameSkillQuery(route.query, query)) {
-    void router.replace({ path: '/app/skills', query });
-  }
+  if (sameSkillQuery(written ?? route.query, query)) return;
+  void write(query);
 });
+
+async function write(
+  query: ReturnType<typeof skillRouteQuery>,
+): Promise<void> {
+  written = query;
+  try {
+    await router.replace({ path: '/app/skills', query });
+    await nextTick();
+  } finally {
+    if (written === query) {
+      written = null;
+      if (route.path === '/app/skills'
+        && !sameSkillQuery(route.query, query)) {
+        addressed.value = parseSkillQuery(route.query);
+      }
+    }
+  }
+}
 
 const hasSkills = computed(() => data.value !== null
   && data.value.resumes.length > 0 && data.value.skills.length > 0);

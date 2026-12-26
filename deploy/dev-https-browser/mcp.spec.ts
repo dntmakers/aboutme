@@ -430,8 +430,9 @@ test('proves MCP agent access over trusted HTTPS', async ({
     await expect(permissions).toContainText('Write projects');
     await expect(page.getByTestId('consent-review')).toHaveText(
       'On a published resume, this assistant\'s changes wait until you accept '
-        + 'them in the editor. On an unpublished resume, or one where you turned '
-        + 'review off, changes are saved at once.',
+        + 'them in the editor, and it cannot delete that resume. On an '
+        + 'unpublished resume, or one where you turned review off, changes are '
+        + 'saved at once, deletions included.',
     );
     await expect(page.getByTestId('consent-projects-public')).toHaveText(
       'A change to a project shown on a resume with review on also waits until '

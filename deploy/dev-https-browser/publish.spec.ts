@@ -1437,10 +1437,11 @@ test("proves native HTTPS publish, discovery, and revocation", async ({
     });
     const dialogLayout = await updateDialog.evaluate((element) => {
       const bounds = element.getBoundingClientRect();
+      const body = element.querySelector('[data-slot="dialog-body"]')!;
       return {
         bottom: bounds.bottom,
-        clientHeight: element.clientHeight,
-        scrollHeight: element.scrollHeight,
+        clientHeight: body.clientHeight,
+        scrollHeight: body.scrollHeight,
         top: bounds.top,
       };
     });
