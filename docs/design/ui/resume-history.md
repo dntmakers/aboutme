@@ -135,7 +135,8 @@ before is dropped. History stays open on Current version and the list reloads
 with the new `restore` row on top. A success `StatusBanner` at the top of the
 panel takes focus with `restoredPublic` or `restoredPrivate` and Undo, which
 opens this dialog for that new row; it stays until the next History action or
-until History closes. Narrow layouts switch to Edit so the banner shows.
+until History closes. While Undo is blocked, `restoreBlocked` reads under it and
+describes it. Narrow layouts switch to Edit so the banner shows.
 
 ## Delete and clear
 
@@ -220,7 +221,7 @@ tool and the panel. Try again, Close, and the relative words reuse
 | `versionGone`                         | Phiên bản này không còn trong lịch sử. Có thể nó đã quá 30 ngày hoặc đã bị xóa.                                                                      | This version is no longer in history. It may be over 30 days old or deleted.                                                                                             |
 | `backToEditing`                       | Quay lại chỉnh sửa                                                                                                                                   | Back to editing                                                                                                                                                          |
 | `restore`                             | Khôi phục                                                                                                                                            | Restore                                                                                                                                                                  |
-| `restoreBlocked`                      | Hãy lưu hoặc giải quyết các thay đổi và chờ kiểm tra phiên thành công trước khi khôi phục.                                                           | Save or resolve changes and wait for the session check to succeed before restoring.                                                                                      |
+| `restoreBlocked`                      | Chờ CV lưu xong rồi mới khôi phục được. Nếu có thông báo ở trên hoặc một ô bạn điền chưa xong, hãy xử lý trước.                                      | You can restore once the resume is saved. If a notice shows above, or you left a field half filled in, finish that first.                                                |
 | `deleteVersionLabel`                  | Xóa phiên bản này                                                                                                                                    | Delete this version                                                                                                                                                      |
 | `restoreTitle(time)`                  | Khôi phục phiên bản lúc {time}?                                                                                                                      | Restore the version from {time}?                                                                                                                                         |
 | `restorePublic(link)`                 | CV này đang công khai. Người mở {link} sẽ thấy phiên bản này ngay khi bạn khôi phục.                                                                 | This resume is public. Anyone who opens {link} sees this version as soon as you restore it.                                                                              |

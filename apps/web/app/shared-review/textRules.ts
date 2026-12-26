@@ -1,3 +1,5 @@
+import { normalizeLines } from '../utils/plainText';
+
 export const NAME_LIMIT = 80;
 export const OVERALL_LIMIT = 2000;
 export const COMMENT_LIMIT = 1000;
@@ -13,7 +15,7 @@ const HIDDEN_CLASS
   = '(?!\\n|\\u200D|\\uFE0E|\\uFE0F)[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}\\p{DI}]';
 const HIDDEN = new RegExp(HIDDEN_CLASS, 'u');
 const ALL_HIDDEN = new RegExp(HIDDEN_CLASS, 'gu');
-const LINE_ENDS = /\r\n|[\r\v\f\u0085\u2028\u2029]/gu;
+const LINE_ENDS = /[\v\f\u0085\u2028\u2029]/gu;
 const BLANKS = /[\t\u3164\uFFA0]/gu;
 const BLANK = /^(?:\s|\u0085|\u2800|\u200D|\uFE0E|\uFE0F)*$/u;
 const EDGES = /^[\s\u0085]+|[\s\u0085]+$/gu;
@@ -23,7 +25,7 @@ export function normalizeText(raw: string): string {
 }
 
 export function cleanText(raw: string, singleLine = false): string {
-  const text = raw.replace(LINE_ENDS, '\n').replace(BLANKS, ' ')
+  const text = normalizeLines(raw).replace(LINE_ENDS, '\n').replace(BLANKS, ' ')
     .replace(ALL_HIDDEN, '');
   return singleLine ? text.replace(/\n+/gu, ' ') : text;
 }

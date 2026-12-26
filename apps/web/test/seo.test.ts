@@ -222,7 +222,7 @@ describe('page titles and noindex', () => {
   });
 
   it.each([
-    ['/authorize', 'Authorize an agent · aboutme.vn'],
+    ['/authorize', 'Authorize an AI assistant · aboutme.vn'],
     ['/app/settings/sessions', 'Settings · aboutme.vn'],
   ])('titles %s in English and keeps it out of search', async (
     route,
@@ -235,7 +235,7 @@ describe('page titles and noindex', () => {
   });
 
   it.each([
-    ['/authorize', 'Cấp quyền cho tác nhân · aboutme.vn'],
+    ['/authorize', 'Cấp quyền cho trợ lý AI · aboutme.vn'],
     ['/app/settings/sessions', 'Cài đặt · aboutme.vn'],
   ])('uses Vietnamese for an invalid cookie on %s', async (route, title) => {
     setSiteLocale('fr');

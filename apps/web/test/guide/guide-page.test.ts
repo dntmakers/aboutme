@@ -211,9 +211,9 @@ describe('guide mcp page structure', () => {
         + 'nhập lại.',
       approve: 'Cho phép',
       remove: 'Để gỡ, chạy claude mcp remove aboutme, rồi vào Cài đặt > '
-        + 'Tác nhân đã kết nối trên aboutme.vn để thu hồi quyền của Claude '
+        + 'Trợ lý AI đã kết nối trên aboutme.vn để thu hồi quyền của Claude '
         + 'Code.',
-      settings: ['Cài đặt', 'Tác nhân đã kết nối'],
+      settings: ['Cài đặt', 'Trợ lý AI đã kết nối'],
       requirements: 'Để dùng https://aboutme.vn/mcp, trợ lý AI cần hỗ trợ '
         + 'MCP từ xa (Streamable HTTP) và đăng nhập OAuth. Trợ lý phải '
         + 'tự đăng ký hoặc dùng tài liệu mô tả ứng dụng (client ID metadata '
@@ -227,8 +227,9 @@ describe('guide mcp page structure', () => {
         + 'each time you sign in again.',
       approve: 'Allow',
       remove: 'To remove it, run claude mcp remove aboutme, then revoke '
-        + 'Claude Code\'s access in aboutme.vn Settings > Connected agents.',
-      settings: ['Settings', 'Connected agents'],
+        + 'Claude Code\'s access in aboutme.vn Settings > Connected AI '
+        + 'assistants.',
+      settings: ['Settings', 'Connected AI assistants'],
       requirements: 'To use https://aboutme.vn/mcp, an AI assistant needs '
         + 'remote MCP support (Streamable HTTP) and OAuth sign-in. It must '
         + 'support automatic client registration or use a client ID metadata '

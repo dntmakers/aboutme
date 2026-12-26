@@ -23,6 +23,9 @@ The first rule that fits gives the title:
 | Photo crop or photo removal                                 | `editorShell.photo`                                                        |
 | Anything else                                               | `titleSeveral`                                                             |
 
+A title uses the words of the field it stands over: the resume's title is “Tên
+CV”, because “Tiêu đề” is the headline.
+
 An entry's title is the text the inspector's entry card shows for it, or
 `entryUntitled`. Section and entry names are resume text: they render as text in
 the resume's language and are never translated.
@@ -34,24 +37,25 @@ heading at 14 px weight 600 and one of these forms. Field labels come from the
 catalogs the editor's forms already use (`editorFields`, `editorControls`,
 `editorSections`), so a part reads as its field does.
 
-| Kind of change                                                                   | Part heading                           | Current                                                                           | Proposed                                                                                                |
-| -------------------------------------------------------------------------------- | -------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Plain field: title, name, headline, job title, employer, city, issuer, link text | The field's label                      | Block with the text, or `empty`                                                   | Block with the text and [word marks](#marks), or `empty`                                                |
-| Short value: date or date range, level, language, hidden, icon, link address     | The field's label                      | Short row, left of the arrow                                                      | Short row, right of the arrow                                                                           |
-| Rich text: description, profile text, skill notes                                | The field's label                      | Block with sanitized text                                                         | Block with sanitized text and [block marks](#marks)                                                     |
-| Contact details                                                                  | `editorFields.personal.contactDetails` | Rows of type, value and label                                                     | Rows with a mark on each added or changed row; removed rows are struck in Current                       |
-| Inserted entry                                                                   | `newEntry` and the entry's title       | None                                                                              | The whole entry as a field list, then `position(n, total)`                                              |
-| Deleted entry                                                                    | `deletedEntry` and the entry's title   | The whole entry as a field list, closed                                           | None; `deleteEntryNote` in its place                                                                    |
-| Reordering                                                                       | `editorControls.entryOrder`            | Numbered entry titles                                                             | Numbered entry titles; a moved row ends with `movedFrom(n)` and carries the changed-block bar           |
-| Section setting: name, heading icon                                              | The control's label                    | Short row                                                                         | Short row                                                                                               |
-| Inserted section                                                                 | `newSection` and its name              | None                                                                              | Type, column and position, then its entries as closed field lists under `sectionEntries(n)`             |
-| Deleted section                                                                  | `deletedSection` and its name          | Type, then its entries as closed field lists                                      | None; `deleteSectionNote(n)` in its place                                                               |
-| Section placement                                                                | `placement`                            | Main column and side column as numbered name lists                                | The same two lists; a moved section ends with `movedFrom` naming its old column and place               |
-| Style: any customization path                                                    | `editorControls.customization[path]`   | Short row                                                                         | Short row                                                                                               |
-| Photo crop                                                                       | `photoCrop`                            | The photo under its current crop, or `noCrop`                                     | The same photo under the proposed crop, or `noCrop`                                                     |
-| Photo removal                                                                    | `photoDelete`                          | The photo under its current crop                                                  | A dashed empty frame reading `noPhoto`, then `photoDeleteNote`                                          |
-| Project link                                                                     | `projectLink(name)`                    | None                                                                              | The new entry as a field list, `position`, then the [project content](#project-content)                 |
-| Project refresh                                                                  | `projectRefresh(name)`                 | The entry's title, subtitle, link, dates, description, each in its own form above | The same fields from the library, then `projectRefreshNote` and the [project content](#project-content) |
+| Kind of change                                                                   | Part heading                           | Current                                                                           | Proposed                                                                                                                                                       |
+| -------------------------------------------------------------------------------- | -------------------------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Plain field: title, name, headline, job title, employer, city, issuer, link text | The field's label                      | Block with the text, or `empty`                                                   | Block with the text and [word marks](#marks), or `empty`                                                                                                       |
+| Short value: date or date range, level, language, hidden, icon, link address     | The field's label                      | Short row, left of the arrow                                                      | Short row, right of the arrow                                                                                                                                  |
+| Rich text: description, profile text, skill notes                                | The field's label                      | Block with sanitized text                                                         | Block with sanitized text and [block marks](#marks)                                                                                                            |
+| Contact details                                                                  | `editorFields.personal.contactDetails` | Rows of type, value and label                                                     | Rows with a mark on each added or changed row, as `ins`; removed rows are struck `del` in Current; a changed row also names its display form when that differs |
+| Library link removed or set without a pin                                        | `entryCard.libraryMark`                | Short row, `projectIsLinked` or `projectNotLinked`                                | Short row                                                                                                                                                      |
+| Inserted entry                                                                   | `newEntry` and the entry's title       | None                                                                              | The whole entry as a field list, then `position(n, total)`                                                                                                     |
+| Deleted entry                                                                    | `deletedEntry` and the entry's title   | The whole entry as a field list, closed                                           | None; `deleteEntryNote` in its place                                                                                                                           |
+| Reordering                                                                       | `editorControls.entryOrder`            | Numbered entry titles                                                             | Numbered entry titles; a moved row ends with `movedFrom(n)` and carries the changed-block bar                                                                  |
+| Section setting: name, heading icon                                              | The control's label                    | Short row                                                                         | Short row                                                                                                                                                      |
+| Inserted section                                                                 | `newSection` and its name              | None                                                                              | Type, column and position, then its entries as closed field lists under `sectionEntries(n)`                                                                    |
+| Deleted section                                                                  | `deletedSection` and its name          | Type, then its entries as closed field lists                                      | None; `deleteSectionNote(n)` in its place                                                                                                                      |
+| Section placement                                                                | `placement`                            | Main column and side column as numbered name lists                                | The same two lists; a moved section ends with `movedFrom` naming its old column and place                                                                      |
+| Style: any customization path                                                    | `editorControls.customization[path]`   | Short row                                                                         | Short row                                                                                                                                                      |
+| Photo crop                                                                       | `photoCrop`                            | The photo under its current crop, or `noCrop`                                     | The same photo under the proposed crop, or `noCrop`                                                                                                            |
+| Photo removal                                                                    | `photoDelete`                          | The photo under its current crop                                                  | A dashed empty frame reading `noPhoto`, then `photoDeleteNote`                                                                                                 |
+| Project link                                                                     | `projectLink(name)`                    | None                                                                              | The new entry as a field list, `position`, then the [project content](#project-content)                                                                        |
+| Project refresh                                                                  | `projectRefresh(name)`                 | The entry's title, subtitle, link, dates, description, each in its own form above | The same fields from the library, then `projectRefreshNote` and the [project content](#project-content)                                                        |
 
 - **Blocks.** 10 px radius, 10 by 12 px padding, 14/1.5 text, each under its
   label `current` or `proposed` at 12 px weight 600 in `--muted-foreground`.
@@ -68,15 +72,17 @@ catalogs the editor's forms already use (`editorFields`, `editorControls`,
 - **Field lists.** A `dl` of label and value for each field with content, in the
   form's order; rich text is sanitized, a hidden entry starts with the `hidden`
   tag, and a library-linked entry names its project. Closed, a list shows the
-  entry's title and `entryDetails`; a card with one inserted entry opens it.
+  entry's title and `entryDetails`, which hides while it is open; a card with
+  one inserted entry opens it.
 - **Order with inserts.** When an entry-order part differs from the current
   order only by the entries this change inserts or deletes, the card shows no
   order comparison; `position` on the inserted entry says it.
 - **Photo.** Thumbnails are 96 px squares, 80 px below 42 rem, with a 10 px
   radius and a 1 px `--border` edge, built from the editor's own photo read.
   While that read is loading the frames show skeletons; when it is unavailable
-  both frames are dashed and `photoUnavailable` reads under them. The proposal
-  holds no photo and never loads one.
+  the frames are dashed and `photoUnavailable` reads under them, or
+  `photoLoadFailed` on a removal or a stale card, where no crop would change.
+  The proposal holds no photo and never loads one.
 
 ### Project content
 
@@ -92,7 +98,12 @@ addresses as text. `projectPinned(time)` reads above it. Notes follow:
   (`projects.sharedPublic`, `projects.sharedReader`) in a `--surface-mist` note
   with a 10 px radius when the resume is public and another public resume of the
   account already shows the project. The card is where the owner makes that
-  choice, so no second question follows Accept.
+  choice, so no second question follows Accept. The note waits for the answer
+  about the other resumes, so it never flashes on a card it does not concern; an
+  answer that fails counts as shown.
+
+A stale card leaves both notes and `projectRefreshNote` out, since it cannot be
+accepted.
 
 A project the library no longer holds, or holds at another revision, makes the
 change stale.
@@ -101,13 +112,14 @@ change stale.
 
 Marks show where the proposed value differs. They are shapes, not colors:
 
-| Mark          | Where                  | Look                                                                                        |
-| ------------- | ---------------------- | ------------------------------------------------------------------------------------------- |
-| Added words   | `ins` in Proposed      | `--accent` fill with a 2 px radius and a 2 px `--foreground` underline, 3 px below the text |
-| Removed words | `del` in Current       | A 1 px strike and `--muted-foreground` text                                                 |
-| Changed block | Proposed, rich text    | A 3 px `--foreground` bar at the block's start edge, 9 px from the text                     |
-| Removed block | Current, rich text     | A 3 px `--control` bar at the block's start edge, 9 px from the text                        |
-| Added row     | Lists and contact rows | The changed-block bar                                                                       |
+| Mark          | Where                    | Look                                                                                                                                          |
+| ------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Added words   | `ins` in Proposed        | `--accent` fill with a 2 px radius and a 2 px `--foreground` underline, 3 px below the text                                                   |
+| Removed words | `del` in Current         | A 1 px strike and `--muted-foreground` text                                                                                                   |
+| Changed block | Proposed, rich text      | A 3 px `--foreground` bar, 9 px from the text and 12 px inside the box; every line of a marked text moves 12 px in, so the lines stay aligned |
+| Removed block | Current, rich text       | A 3 px `--control` bar at the block's start edge, 9 px from the text                                                                          |
+| Added row     | Lists and contact rows   | The changed-block bar                                                                                                                         |
+| Added tag     | Technologies in Proposed | The added-words mark on the tag's text; no bar, which would bend into a bracket on a round tag                                                |
 
 - Plain fields compare by word. Words split on white space, so a Vietnamese
   syllable with its tone marks stays whole.
@@ -118,13 +130,16 @@ Marks show where the proposed value differs. They are shapes, not colors:
   with no new dependency. They stop past 800 words in the two values together,
   or 200 blocks; the blocks then show without marks and `marksSkipped` reads
   under the pair.
-- Every comparison ends with a visually hidden `markSummary` or `blockSummary`.
+- Every comparison ends with a visually hidden `markSummary`, `blockSummary` or,
+  for contact details and technologies, `itemSummary`.
+- In a numbered list the bar stands between the number and the name. A row that
+  is new is an `ins`; a moved row says where it was.
 
 ## Long content
 
 - A block taller than 240 px shows its first 240 px, cut by a `--border` bottom
   rule, with `showMore` under it; both blocks of a pair open and close together.
-  `showMore` adds `marksBelow` when a mark sits below the cut. Nothing scrolls
+  `showMore` adds `marksBelow` when a mark ends below the cut. Nothing scrolls
   inside a card.
 - Text wraps anywhere a long word or address needs it
   (`overflow-wrap: anywhere`). Names in titles and meta lines truncate under the
@@ -158,8 +173,10 @@ Everything on a card except its labels is an assistant's input
   `bdi`. No value picks a class, a URL, an icon outside the icon list, or a
   color outside a validated hex value; an invalid value reads as its raw text.
 - The card loads nothing a proposal names: no image, font or address.
-- A stale value may have a shape no current form fits. It is left out, or the
-  card reads `staleUnreadable` when nothing is left.
+- A stale value may have a shape no current form fits. It is left out and the
+  card says so with `stalePartUnreadable`, or reads `staleUnreadable` when
+  nothing is left. It never shows as empty or as a raw object. A pending value
+  that does not fit fails the whole list.
 
 ## Decisions
 

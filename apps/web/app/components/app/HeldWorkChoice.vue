@@ -14,6 +14,7 @@ const { locale } = useLocale();
 const copy = computed(() => shellCopy[locale.value]);
 const names = useAccountNames();
 const textId = `held-work-${useId()}`;
+const text = ref<HTMLElement | null>(null);
 const signIn = ref<HTMLElement | null>(null);
 
 function writing(): boolean {
@@ -22,15 +23,26 @@ function writing(): boolean {
   ) ?? false;
 }
 
-onMounted(() => signIn.value?.focus());
+function show(): void {
+  text.value?.scrollIntoView({ block: 'center' });
+}
+
+function offer(): void {
+  signIn.value?.focus({ preventScroll: true });
+  show();
+}
+
+onMounted(offer);
 watch(useAccountRefusals(), () => {
-  if (!writing()) signIn.value?.focus();
+  if (!writing()) offer();
+  else if (text.value?.closest('[role$="dialog"]')) show();
 });
 </script>
 
 <template>
   <p
     :id="textId"
+    ref="text"
     class="[overflow-wrap:anywhere]"
   >
     {{ copy.accountChangedHeld(names.own, names.other) }}

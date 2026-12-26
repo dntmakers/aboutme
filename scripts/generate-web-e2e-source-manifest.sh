@@ -52,6 +52,9 @@ source_roots=(
   package.json
   pnpm-lock.yaml
   pnpm-workspace.yaml
+  scripts/licences
+  third_party/licences
+  THIRD_PARTY_NOTICES.md
 )
 
 required_files=(
@@ -70,6 +73,9 @@ required_files=(
   package.json
   pnpm-lock.yaml
   pnpm-workspace.yaml
+  scripts/licences/generate.mjs
+  third_party/licences/vendored.json
+  THIRD_PARTY_NOTICES.md
 )
 
 git ls-files --cached --others --exclude-standard -z -- \

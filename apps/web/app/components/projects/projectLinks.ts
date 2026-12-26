@@ -177,6 +177,16 @@ export function createProjectLinker(
   };
 }
 
+const started = new Set<string>();
+
+export function rememberStarted(projectId: string): void {
+  started.add(projectId);
+}
+
+export function takeStarted(projectId: string): boolean {
+  return started.delete(projectId);
+}
+
 const unlinked = new Map<string, readonly string[]>();
 
 export function rememberUnlinked(

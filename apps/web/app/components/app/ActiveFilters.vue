@@ -109,4 +109,11 @@ function onRemove(kind: string): void {
   color: var(--link);
   text-decoration: underline;
 }
+
+@media (pointer: coarse) {
+  .showcase-chip,
+  .showcase-clear-all {
+    height: 44px;
+  }
+}
 </style>

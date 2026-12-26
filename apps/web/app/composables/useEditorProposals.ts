@@ -1,5 +1,5 @@
 import {
-  computed, getCurrentScope, inject, onScopeDispose, watch,
+  computed, getCurrentScope, inject, nextTick, onScopeDispose, watch,
   type Ref,
 } from 'vue';
 
@@ -7,11 +7,13 @@ import type {
   ProjectLibrary,
 } from '../components/editor/forms/projectLibrary';
 import type { PhotoSource, ProposalContext } from '../editor/proposals/types';
+import { itemPlace } from '../editor/proposalParts';
 import type { ProposalListState, ReviewState } from '../editor/proposalState';
 import {
   createProposalsController,
   type ProposalsController,
 } from '../editor/proposalsController';
+import type { WaitingPlaces } from '../editor/proposals/waiting';
 import { canonicalPublicPath } from '../editor/publishApi';
 import type { SaveState } from '../editor/types';
 import { editorProposalsCopy } from '../i18n/editor-proposals';
@@ -75,7 +77,10 @@ export function useEditorProposals<T extends Kinded>(
     const news = proposals.announcement.value;
     return panelOpen.value || news?.kind !== 'arrived'
       ? ''
-      : editorProposalsCopy[locale.value].arrived(news.count, news.name);
+      : editorProposalsCopy[locale.value].arrived(
+          news.count,
+          news.name || editorProposalsCopy[locale.value].assistantUnnamed,
+        );
   });
 
   const reviewState = computed<ReviewState>(() => {
@@ -110,6 +115,30 @@ export function useEditorProposals<T extends Kinded>(
     },
     library: inputs.library,
   });
+  const places = computed<ProposalContext['places']>(() => new Map(
+    Object.entries(inputs.record().current.document.content)
+      .map(([key, section]) =>
+        [key, new Set(section.entries.map((entry) => entry.id))]),
+  ));
+  const waiting = computed<WaitingPlaces>(() => {
+    const entries = new Map<string, string>();
+    let personal: string | null = null;
+    const shown = proposals.list.value;
+    const changes = !enabled.value || shown.kind !== 'ready'
+      ? []
+      : shown.proposals.flatMap((proposal) => proposal.changes);
+    for (const change of changes) {
+      if (change.status !== 'pending') continue;
+      for (const place of change.items.map(itemPlace)) {
+        if (place.area === 'personal') personal ??= change.id;
+        else if (
+          place.area === 'entry' && place.entryExists
+          && !entries.has(place.entryId)
+        ) entries.set(place.entryId, change.id);
+      }
+    }
+    return { entries, personal };
+  });
   const context = computed<ProposalContext>(() => {
     const { document, metadata } = accepted();
     return {
@@ -119,6 +148,7 @@ export function useEditorProposals<T extends Kinded>(
       publicLink: publicLink.value,
       photo: photo.value,
       sharedProjectIds: sharedProjectIds.value,
+      places: places.value,
     };
   });
 
@@ -149,6 +179,35 @@ export function useEditorProposals<T extends Kinded>(
     dialog: proposals.dialog.value,
     focusRequest: proposals.focusRequest.value,
   }));
+
+  const scroller = (): HTMLElement | null =>
+    document.querySelector<HTMLElement>('[data-region="inspector"]');
+  let scrollTop = 0;
+  let visitedFrom: string | null = null;
+
+  function visitPlace(changeId: string): void {
+    visitedFrom = changeId;
+  }
+
+  async function comeBack(changeId: string | null): Promise<void> {
+    await nextTick();
+    const element = scroller();
+    if (element === null) return;
+    element.scrollTop = scrollTop;
+    if (changeId === null) return;
+    element.querySelector<HTMLElement>(
+      `[data-change-title="${CSS.escape(changeId)}"]`,
+    )?.focus({ preventScroll: true });
+  }
+
+  async function showChange(changeId: string): Promise<void> {
+    visitedFrom = null;
+    openProposals();
+    await nextTick();
+    if (panelOpen.value) {
+      proposals.focusRequest.value = { kind: 'card', changeId };
+    }
+  }
 
   let before: T = inspector.value;
   function openProposals(): void {
@@ -182,8 +241,14 @@ export function useEditorProposals<T extends Kinded>(
       if (orphan) inspector.value = toolBefore();
     });
   watch(panelOpen, (open) => {
-    if (open) proposals.open();
-    else proposals.close();
+    if (open) {
+      proposals.open();
+      void comeBack(visitedFrom);
+      visitedFrom = null;
+      return;
+    }
+    scrollTop = scroller()?.scrollTop ?? 0;
+    proposals.close({ keepMarks: visitedFrom !== null });
   });
   if (panelOpen.value) proposals.open();
   if (frames !== undefined) watch(frames, () => proposals.frame());
@@ -215,6 +280,9 @@ export function useEditorProposals<T extends Kinded>(
     pending,
     railStatus,
     panel,
+    waiting,
     openProposals,
+    visitPlace,
+    showChange,
   };
 }

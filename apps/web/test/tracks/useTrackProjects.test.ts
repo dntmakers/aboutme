@@ -2,6 +2,7 @@ import { effectScope } from 'vue';
 import { describe, expect, it, vi } from 'vitest';
 
 import { useTrackProjects } from '../../app/composables/useTrackProjects';
+import { takeStarted } from '../../app/components/projects/projectLinks';
 import {
   failed as projectFailed,
   fakeApi,
@@ -45,6 +46,8 @@ describe('start a project from an entry', () => {
       'csrf-1',
     );
     expect(navigate).toHaveBeenCalledWith('/app/projects/new');
+    expect(takeStarted('new')).toBe(true);
+    expect(takeStarted('new')).toBe(false);
   });
 
   it('offers to link again when only the link fails', async () => {
@@ -86,6 +89,20 @@ describe('add an entry to a project', () => {
     await context.controller.load();
     return context;
   }
+
+  it('says when the projects could not be read', async () => {
+    const { projects, controller } = setup();
+    projects.list.mockResolvedValueOnce(projectFailed('unavailable'));
+
+    await controller.load();
+    expect(controller.loadFailed.value).toBe(true);
+    expect(controller.loaded.value).toBe(false);
+
+    projects.list.mockResolvedValue(projectOk([project()]));
+    await controller.load();
+    expect(controller.loadFailed.value).toBe(false);
+    expect(controller.loaded.value).toBe(true);
+  });
 
   it('only links by default', async () => {
     const { api, projects, controller } = await loaded();

@@ -9,7 +9,7 @@ import { sectionTypeLabelsForLocale }
 import { editorSectionsCopy } from '../i18n/editor-sections';
 import type { Locale } from '../i18n/locale';
 import { sharedReviewCopy } from '../i18n/shared-review';
-import { plainText } from '../utils/plainText';
+import { htmlText } from '../utils/htmlText';
 
 export const PART_LABEL_LIMIT = 60;
 
@@ -86,7 +86,7 @@ function shownText(entry: object): string {
     if (heading.length > 0) return heading.join(' · ');
   }
   for (const field of TEXT_FIELDS) {
-    const body = plainText(text(field));
+    const body = htmlText(text(field));
     if (body !== '') return body;
   }
   return '';

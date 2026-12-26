@@ -1,4 +1,8 @@
 import type { components } from '@/api/generated/openapi';
+import {
+  httpsAddressProblem,
+  normalizeHttpsScheme,
+} from '../../utils/httpsAddress';
 
 export type Project = components['schemas']['Project'];
 export type ProjectRequest = components['schemas']['ReplaceProjectRequest'];
@@ -12,6 +16,7 @@ export const PROJECT_LIMIT = 30;
 export const LANGUAGE_LIMIT = 4;
 export const TECHNOLOGY_LIMIT = 20;
 export const TECHNOLOGY_LENGTH = 40;
+export const LINK_LENGTH = 2048;
 export const DESCRIPTION_BYTES = 16384;
 export const TEXT_LIMITS = {
   name: 120,
@@ -168,13 +173,8 @@ export function sameDocument(left: ProjectDraft, right: ProjectDraft): boolean {
 }
 
 function validLink(value: string): boolean {
-  if (value === '') return true;
-  if (!value.startsWith('https://')) return false;
-  try {
-    return new URL(value).hostname !== '';
-  } catch {
-    return false;
-  }
+  return value === '' || (httpsAddressProblem(value) === null
+    && characterCount(normalizeHttpsScheme(value)) <= LINK_LENGTH);
 }
 
 function utf8Bytes(value: string): number {

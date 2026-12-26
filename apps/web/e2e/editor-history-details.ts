@@ -239,7 +239,8 @@ async function measureRail(page: Page) {
     });
     const doc = document.documentElement;
     return {
-      horizontal: getComputedStyle(rail).flexDirection === 'row',
+      horizontal: getComputedStyle(
+        rail.querySelector('[data-rail-tools]')!).flexDirection === 'row',
       left: box.left, right: box.right, top: box.top, bottom: box.bottom,
       scrollWidth: rail.scrollWidth, clientWidth: rail.clientWidth,
       scrollHeight: rail.scrollHeight, clientHeight: rail.clientHeight,
@@ -249,9 +250,15 @@ async function measureRail(page: Page) {
   }, RAIL_ACTIONS);
 }
 
-function railSizes(width: number) {
-  if (width < 376) return { tool: 40, gap: 0, side: 0 };
-  if (width < 440) return { tool: 40, gap: 4, side: 12 };
+function railSizes(viewport: number) {
+  const beside = isNarrowHistory(viewport) && !isCompactBar(viewport);
+  const width = beside ? viewport - 264 : viewport;
+  if (isNarrowHistory(viewport) && width < 376) {
+    return { tool: 40, gap: 0, side: 0 };
+  }
+  if (isNarrowHistory(viewport) && width < 440) {
+    return { tool: 40, gap: 4, side: 12 };
+  }
   return { tool: 44, gap: 8, side: 12 };
 }
 

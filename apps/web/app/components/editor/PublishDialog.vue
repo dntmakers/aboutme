@@ -228,7 +228,8 @@ function command(): PublishCommand {
     ...(signInToView.value === storedSignInToView.value
       ? {}
       : { signInToView: signInToView.value }),
-    ...(reviewEnabled.value === storedReviewEnabled.value
+    ...(!changeReview.value
+      || reviewEnabled.value === storedReviewEnabled.value
       ? {}
       : { reviewEnabled: reviewEnabled.value }),
     ...showcase.fields(),

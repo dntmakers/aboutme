@@ -111,6 +111,8 @@ describe.each(['vi', 'en'] as const)('showcase legal text (%s)', (lng) => {
       .paragraphs!;
     expect(paragraphs).toHaveLength(4);
     expect(paragraphs[1]).toBe(text[lng].content);
+    expect(paragraphs[2])
+      .toMatch(/^(Khi gửi góp ý|When you send feedback)/u);
     expect(paragraphs[3]).toContain(headings[lng].contentNext);
   });
 

@@ -97,6 +97,7 @@ export type ProjectsCopy = {
   readonly reload: string;
   readonly saveInvalid: string;
   readonly addressTitle: string;
+  readonly proposalAddressTitle: string;
   readonly newAddress: string;
   readonly addressHint: string;
   readonly addressNote: string;
@@ -121,6 +122,7 @@ export type ProjectsCopy = {
   readonly leaveTitle: string;
   readonly stay: string;
   readonly leave: string;
+  readonly notOnResume: string;
   readonly showOnResumes: string;
   readonly publicMark: string;
   readonly draftMark: string;
@@ -239,6 +241,7 @@ export const projectsCopy: WorkspaceCopy<ProjectsCopy> = {
     saveInvalid:
       'Không thể lưu dự án này. Hãy kiểm tra các trường rồi thử lại.',
     addressTitle: 'Đổi địa chỉ',
+    proposalAddressTitle: 'Xác nhận chấp nhận đề xuất và đổi địa chỉ',
     newAddress: 'Địa chỉ mới',
     addressHint:
       'Từ 2 đến 40 ký tự: chữ thường không dấu, số và dấu gạch ngang đơn.',
@@ -287,6 +290,7 @@ export const projectsCopy: WorkspaceCopy<ProjectsCopy> = {
     leaveTitle: 'Bạn có thay đổi chưa lưu.',
     stay: 'Ở lại',
     leave: 'Rời đi không lưu',
+    notOnResume: 'Dự án này chưa có trên CV nào. Bước tiếp theo:',
     showOnResumes: 'Hiển thị trên CV',
     publicMark: 'Công khai',
     draftMark: 'Bản nháp',
@@ -401,6 +405,7 @@ export const projectsCopy: WorkspaceCopy<ProjectsCopy> = {
     saveInvalid:
       'This project could not be saved. Check the fields and try again.',
     addressTitle: 'Change address',
+    proposalAddressTitle: 'Confirm the proposal and the address change',
     newAddress: 'New address',
     addressHint:
       '2 to 40 characters: lowercase letters, digits and single hyphens.',
@@ -450,6 +455,7 @@ export const projectsCopy: WorkspaceCopy<ProjectsCopy> = {
     leaveTitle: 'You have unsaved changes.',
     stay: 'Stay',
     leave: 'Leave without saving',
+    notOnResume: 'This project is not on any resume yet. Next step:',
     showOnResumes: 'Show on resumes',
     publicMark: 'Public',
     draftMark: 'Draft',

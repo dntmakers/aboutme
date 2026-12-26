@@ -1,11 +1,12 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { flushPromises } from '@vue/test-utils';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import ProposalsPanel
   from '../../../app/components/editor/proposals/ProposalsPanel.vue';
 import { editorProposalsCopy } from '../../../app/i18n/editor-proposals';
 import { editorShellCopy } from '../../../app/i18n/editor-shell';
+import { proposalClaimsCopy } from '../../../app/i18n/proposal-claims';
 import { setSiteLocale } from '../../support/locale';
 import {
   NOW,
@@ -90,8 +91,21 @@ describe('proposals panel states', () => {
     expect(wrapper.find('article').exists()).toBe(true);
     const accept = wrapper.get('[data-action="proposal-accept"]');
     expect(accept.attributes('aria-disabled')).toBe('true');
+    const offline = document.getElementById('proposals-offline')!;
+    expect(offline.textContent).toContain('offline');
+    for (const action of ['proposal-accept', 'proposal-reject']) {
+      expect(wrapper.get(`[data-action="${action}"]`)
+        .attributes('aria-describedby')).toContain(offline.id);
+    }
     await accept.trigger('click');
     expect(wrapper.emitted('accept')).toBeUndefined();
+    expect(wrapper.get('article [data-blocked-note]').text())
+      .toBe(copy.offlineBlocked);
+  });
+
+  it('keeps the effect line for a list with changes', async () => {
+    const wrapper = await mountPanel(ready());
+    expect(wrapper.find('[data-proposals-effect]').exists()).toBe(false);
   });
 
   it('counts changes across assistants', async () => {
@@ -126,8 +140,13 @@ describe('proposals panel accessibility', () => {
     const line = wrapper.get('[data-accept-blocked]');
     expect(accept.attributes('aria-describedby'))
       .toContain(line.attributes('id'));
+    const note = wrapper.get('article [data-blocked-note]');
+    expect(note.text()).toBe('');
     await accept.trigger('click');
     expect(wrapper.emitted('accept')).toBeUndefined();
+    expect(note.text()).toBe(copy.acceptBlocked);
+    await wrapper.setProps({ acceptBlocked: false });
+    expect(note.text()).toBe('');
     await wrapper.get('[data-action="proposal-reject"]').trigger('click');
     expect(wrapper.emitted('reject')).toEqual([['p1', 'c1']]);
   });
@@ -150,6 +169,9 @@ describe('proposals panel accessibility', () => {
     await wrapper.setProps(
       { announcement: { kind: 'arrived', count: 2, name: 'Sample agent' } });
     expect(status.text()).toBe(copy.arrived(2, 'Sample agent'));
+    await wrapper.setProps(
+      { announcement: { kind: 'arrived', count: 1, name: '' } });
+    expect(status.text()).toBe(copy.arrived(1, copy.assistantUnnamed));
     await wrapper.setProps({ announcement: { kind: 'withdrawn' } });
     expect(status.text()).toBe(copy.withdrawn);
   });
@@ -172,6 +194,178 @@ describe('proposals panel accessibility', () => {
 });
 
 describe('proposal cards', () => {
+  it('names the resume title in the words of its field', async () => {
+    setSiteLocale('vi');
+    const wrapper = await mountPanel(ready(proposal([change('c1', [{
+      key: 'metadata:title',
+      kind: 'title',
+      status: 'pending',
+      target: { section: null, entry: null, field: null },
+      current: 'CV cũ',
+      proposed: 'CV mới',
+    }])])));
+    expect(wrapper.get('[data-change-title]').text())
+      .toBe('Tên và ngôn ngữ CV');
+    expect(wrapper.get('[data-part-heading]').text()).toBe('Tên CV');
+  });
+
+  const contact = (id: string, value: string) =>
+    ({ id, type: 'email', value, isHidden: false }) as const;
+
+  it('says in text which contact details change', async () => {
+    const wrapper = await mountPanel(ready(proposal([change('c1', [{
+      key: 'personal:details',
+      kind: 'details',
+      status: 'pending',
+      target: { section: null, entry: null, field: null },
+      current: [
+        contact('a', 'a@one.example'), contact('b', 'b@one.example'),
+        contact('c', 'c@one.example'),
+      ],
+      proposed: [
+        contact('a', 'a@one.example'), contact('b', 'b@two.example'),
+        contact('d', 'd@one.example'),
+      ],
+    }])])));
+    expect(wrapper.findAll('del').map((row) => row.text()))
+      .toEqual([expect.stringContaining('c@one.example')]);
+    expect(wrapper.findAll('ins').map((row) => row.text())).toEqual([
+      expect.stringContaining('b@two.example'),
+      expect.stringContaining('d@one.example'),
+    ]);
+    expect(wrapper.get('[data-mark-summary]').text())
+      .toBe('The proposal adds 1 item, changes 1 item and removes 1 item.');
+  });
+
+  it('opens the place of a card that still exists', async () => {
+    const wrapper = await mountPanel(ready(proposal([
+      change('entry', [description('<p>a</p>', '<p>b</p>')]),
+      change('personal'),
+    ])));
+    const open = wrapper.findAll('[data-action="proposal-open-place"]');
+    expect(open.map((button) => button.text())).toEqual([copy.openEntry]);
+    await open[0]!.trigger('click');
+    expect(wrapper.emitted('open-place')).toEqual([
+      [{ sectionKey: 'work', entryId: 'one' }, 'entry'],
+    ]);
+    await wrapper.setProps({
+      context: { ...context, places: new Map([['work', new Set()]]) },
+    } as never);
+    expect(wrapper.get('[data-action="proposal-open-place"]').text())
+      .toBe(copy.openSection);
+    await wrapper.setProps(
+      { context: { ...context, places: new Map() } } as never);
+    expect(wrapper.find('[data-action="proposal-open-place"]').exists())
+      .toBe(false);
+  });
+
+  it('shows the result where the decided card was', async () => {
+    const wrapper = await mountPanel({
+      ...ready(proposal([change('a'), change('b')])),
+      banner: {
+        id: 1, kind: 'accepted', count: 1,
+        at: { proposalId: 'p1', before: 'b' },
+      },
+    });
+    const items = () => wrapper.findAll('section ul > li').map((row) => [
+      row.find('[data-proposals-banner]').exists(),
+      row.find('[data-change-title]').attributes('data-change-title'),
+    ]);
+    expect(wrapper.findAll('[data-proposals-banner]')).toHaveLength(1);
+    expect(items()).toEqual([[false, 'a'], [true, 'b']]);
+    await wrapper.get('[data-action="proposal-open-history"]')
+      .trigger('click');
+    expect(wrapper.emitted('open-history')).toHaveLength(1);
+    await wrapper.setProps({ banner: {
+      id: 2, kind: 'rejected', count: 1,
+      at: { proposalId: 'p1', before: null },
+    } } as never);
+    expect(wrapper.findAll('[data-proposals-banner]')).toHaveLength(1);
+    expect(wrapper.findAll('section ul > li').at(-1)!
+      .find('[data-proposals-banner]').exists()).toBe(true);
+  });
+
+  it('keeps the rest of a long stale card inside its disclosure',
+    async () => {
+      const items = Array.from({ length: 8 }, (_, index) => ({
+        ...headline(), key: `personal:headline-${index}`,
+      }));
+      const wrapper = await mountPanel(ready(proposal(
+        [change('c1', items, { status: 'stale', unreadable: true })])));
+      const details = wrapper.get('[data-stale-proposed]');
+      const more = wrapper.findAll('[data-action="proposal-more-parts"]');
+      expect(more).toHaveLength(1);
+      expect(details.element.contains(more[0]!.element)).toBe(true);
+      expect(details.get('[data-stale-part-unreadable]').text())
+        .toBe(copy.stalePartUnreadable);
+    });
+
+  it('claims no effect of accepting on a stale photo or project card',
+    async () => {
+      const photo = {
+        key: 'photo:crop',
+        kind: 'photoCrop',
+        status: 'stale',
+        target: { section: null, entry: null, field: null },
+        current: null,
+        proposed: { x: 0, y: 0, width: 1, height: 1 },
+      } as const;
+      const linked = {
+        ...description('<p>a</p>', '<p>b</p>'), status: 'stale' as const,
+      };
+      const wrapper = await mountPanel(ready(proposal([
+        change('photo', [photo], { status: 'stale' }),
+        change('project', [linked], { status: 'stale', projects: [{
+          id: 'p', entryId: 'one', slug: 'shop', revision: '1',
+          updatedAt: '2026-12-01T00:00:00Z', status: 'missing',
+          defaultLanguage: 'en', text: { en: { name: 'Shop' } },
+        }] as never }),
+      ])));
+      expect(wrapper.get('[data-photo-unavailable]').text())
+        .toBe(copy.photoLoadFailed);
+      expect(wrapper.find('[data-project-content]').exists()).toBe(true);
+      expect(wrapper.find('[data-project-public]').exists()).toBe(false);
+      expect(wrapper.text()).not.toContain(copy.projectRefreshNote);
+    });
+
+  it('says only that the photo did not load on a removal', async () => {
+    const wrapper = await mountPanel(ready(proposal([change('c1', [{
+      key: 'photo:object',
+      kind: 'photo',
+      status: 'pending',
+      target: { section: null, entry: null, field: null },
+      current: true,
+      proposed: false,
+    }])])));
+    expect(wrapper.get('[data-photo-unavailable]').text())
+      .toBe(copy.photoLoadFailed);
+  });
+
+  it('hides Show details while an entry is open', async () => {
+    const wrapper = await mountPanel(ready(proposal(
+      [change('c1', [deletedEntry()])])));
+    const object = wrapper.get('[data-proposal-object]');
+    expect(object.classes()).toContain('group/entry');
+    expect(object.get('summary span').classes())
+      .toContain('group-open/entry:hidden');
+  });
+
+  it('counts a mark that ends below the cut', async () => {
+    const real = HTMLElement.prototype.getBoundingClientRect;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        return this.tagName === 'INS'
+          ? { top: 200, bottom: 280 } as DOMRect
+          : { ...real.call(this), top: 0, bottom: 300 };
+      });
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+      .mockReturnValue(300);
+    const wrapper = await mountPanel();
+    expect(wrapper.get('[data-action="proposal-show-more"]').text())
+      .toBe(`${copy.showMore} · ${copy.marksBelow}`);
+    vi.restoreAllMocks();
+  });
+
   it('shows current and proposed with word marks', async () => {
     const wrapper = await mountPanel();
     expect(wrapper.get('[data-side="current"]').text()).toContain('Engineer');
@@ -273,6 +467,55 @@ describe('proposal groups and dialogs', () => {
   ]));
 
   const dialog = () => document.body.querySelector('[role="alertdialog"]');
+
+  it('tells the expiry, the unsourced count and a lost connection apart',
+    async () => {
+      const [group] = two().list.proposals;
+      const wrapper = await mountPanel(ready({
+        ...group!, assistant: { name: 'Sample agent', connected: false },
+      }));
+      expect(wrapper.get('[data-group-meta]').text()).toBe([
+        copy.expires(13),
+        proposalClaimsCopy.en.count(1),
+        copy.disconnected,
+      ].join(' · '));
+    });
+
+  it('shows the first card before anything that acts on the group',
+    async () => {
+      const wrapper = await mountPanel(two());
+      const order = wrapper.findAll('button, article')
+        .map((element) => element.attributes('data-action')
+          ?? element.element.tagName);
+      expect(order[0]).toBe('ARTICLE');
+      expect(order.slice(-2))
+        .toEqual(['proposal-accept-all', 'proposal-reject-all']);
+    });
+
+  it('renders a card past the first page when it is asked for', async () => {
+    const wrapper = await mountPanel(ready(proposal(
+      Array.from({ length: 45 }, (_, index) => change(`c${index}`)))));
+    expect(wrapper.findAll('article')).toHaveLength(20);
+    await wrapper.setProps(
+      { focusRequest: { kind: 'card', changeId: 'c30' } } as never);
+    await flushPromises();
+    expect(wrapper.findAll('article')).toHaveLength(40);
+    expect(document.activeElement?.getAttribute('data-change-title'))
+      .toBe('c30');
+  });
+
+  it('says why a blocked confirmation cannot be pressed', async () => {
+    await mountPanel({
+      ...two(),
+      acceptBlocked: true,
+      dialog: { kind: 'accept', proposalId: 'p1', phase: 'confirm' },
+    });
+    const confirm = document.body.querySelector(
+      '[data-action="proposal-dialog-confirm"]')!;
+    expect(document.getElementById(
+      confirm.getAttribute('aria-describedby')!)?.textContent?.trim())
+      .toBe(copy.acceptBlocked);
+  });
 
   it('offers Accept all and Reject all and asks to open them', async () => {
     const wrapper = await mountPanel(two());

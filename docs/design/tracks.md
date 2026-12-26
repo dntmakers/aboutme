@@ -29,7 +29,7 @@ release is built; the pages and the second release are not.
 
 | Field          | Rule                                                                                              |
 | -------------- | ------------------------------------------------------------------------------------------------- |
-| `date`         | A calendar date, `YYYY-MM-DD`, from 1970-01-01 to the day after the server's UTC date             |
+| `date`         | A calendar date, `YYYY-MM-DD`, from 1970-01-01 to tomorrow, as below                              |
 | `kind`         | One of `learning`, `work`, `project`, `achievement`, `note`                                       |
 | `title`        | Plain text, 1 to 120 characters after trimming, on one line                                       |
 | `body`         | Plain text, at most 8,192 UTF-8 bytes; line breaks are kept; may be empty                         |
@@ -42,6 +42,11 @@ The server adds `id`, `revision`, `createdBy`, `updatedBy`, `createdAt` and
 `agent` for an assistant token; no request sets them. A session of the
 [mobile app](mobile-auth.md) is the owner's.
 
+- **Date.** A person may choose up to tomorrow by the clock of their own device.
+  The server does not know that clock, so it accepts any date up to the latest
+  local tomorrow on earth: the UTC time plus 14 hours, plus one day. An entry
+  dated later than the device's tomorrow, which another time zone or an
+  assistant can write, keeps its date when it is edited.
 - **Kinds.** `learning` is a course, a book or a concept; `work` is something
   done in a job; `project` is progress on a side, school or open source project;
   `achievement` is an award, a certificate, a promotion or a talk; `note` is

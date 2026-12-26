@@ -15,7 +15,9 @@ the editor's Proposed changes panel. Sibling pages own the rest:
 - [other screens](proposed-changes-surfaces.md): the counts in the resume list
   and the project library, the review setting, and the project editor's review;
 - [notices](proposed-changes-notices.md): the consent screen, MCP guide, privacy
-  notice and Terms.
+  notice and Terms;
+- [layout and components](proposed-changes-layout.md): sizes, breakpoints,
+  mockups and the files that hold the panel.
 
 It reuses the History panel's parts ([resume history](resume-history.md)):
 `InspectorPanel`, `StatusBanner`, `ConfirmDialog`, the time format, the skeleton
@@ -48,20 +50,47 @@ becomes `toolName(n)`. A pressed tool keeps its badge.
 The rail then holds eight tools; its sizes on narrow screens are in
 [shell and editor](shell-and-editor.md#tool-rail).
 
+An icon with a number does not say what waits, so the words appear where a
+person first meets them:
+
+- the resume list's link reads `resumeList.pending(n)` beside the same icon;
+- below 72 rem, where the rail is a row of icons, the inspector starts with a
+  text button that has the icon and the same words while changes wait and
+  another tool is open. It opens the panel and moves focus to the rail tool, so
+  the words and the badge meet;
+- from 72 rem the rail tool's tooltip says its name.
+
+While Preview is open below 72 rem the rail is hidden, so the Edit tab carries
+the coin with the count, `aria-hidden`, and a visually hidden `countName(n)`
+after its label.
+
 Opening `/app/resumes/{id}?panel=proposals` opens the editor on this panel; the
 resume list's count links there. The editor reads the count when it opens and
 again on each owner stream frame that names this resume's proposals. When a
-frame raises the count while the panel is closed, a polite status in the rail
-reads `arrived`; nothing else moves.
+frame raises the count while the panel is closed, a polite status reads
+`arrived`; nothing else moves. That status sits beside the rail, not inside it,
+because the rail is hidden while Preview is open and a hidden live region is
+silent.
 
 ## Panel
 
-The panel uses `InspectorPanel`: the h2 `editorShell.proposals`, `count(n)` in
-muted 14 px at the end of the heading row, and the lead line. Under the lead,
-one line states the effect of accepting, weight 600: `publicNote` with the
-display link as text while the resume is public, else `privateNote`. When
+The person opens this to see what changed, so the first card comes before
+everything that can wait. On a 390 by 844 screen the first card shows its
+current and proposed text and its Accept button without scrolling. At 320 by 640
+it shows the card's title, its current text and the start of the proposed text;
+the count is 12 px there so the heading keeps one line.
+
+The panel uses `InspectorPanel`: the h2 `editorShell.proposals` with `count(n)`
+in muted 14 px at the end of the heading row, on one line. Under it one line at
+weight 600 carries both facts a person needs before deciding: nothing is saved
+until they accept, and where an accepted change shows (`publicNote` with the
+display link as text while the resume is public, else `privateNote`). It shows
+while the list loads and while changes wait; the empty state says its own. When
 changes wait and review is not effective, an info `StatusBanner` reads
 `reviewOffNote` (published, setting off) or `unpublishedNote`.
+
+Below 42 rem the Sections button of the inspector is hidden while this panel is
+open, because the panel has no sections; the Document tool brings it back.
 
 While the panel is open, errors, conflicts, the held-write banner and the
 session banner stay above it, the top bar is unchanged, and the preview keeps
@@ -75,14 +104,18 @@ browser comes back online; one read at a time, and never while a request or a
 dialog of the panel is open. A reload keeps each card in place with its open
 disclosures. New cards join the end of their group, and a polite status reads
 `arrived`. A card whose sequence or set of parts moved gains the `updatedTag`. A
-card that is gone leaves, and the status reads `withdrawn`.
+card that is gone leaves, and the status reads `withdrawn`. An assistant without
+a name is called `assistantUnnamed` there too.
 
 The server joins related changes when it answers the list and when it decides
 ([proposal merge](../proposal-merge-contract.md)), so one card can hold several
 stored changes, and an edit can join or split cards:
 
 - a card counts as arrived only when its sequence is above every one its
-  proposal showed before; a card a split brings back is not new;
+  proposal showed before and none of its parts was on an earlier card; a card a
+  split brings back is not new;
+- a card with an id not seen before that holds a part of an earlier card is that
+  card, updated: it gains the `updatedTag` and no arrival is read;
 - a card counts as withdrawn only when no card of its proposal holds any of its
   parts; a photo's crop and removal are one place;
 - after a `409` or `412`, the alert and the focus go to the card that now holds
@@ -97,10 +130,15 @@ contract returns them. A group is a `section` named by its h3:
 - row 1: a 16 px muted `Bot` icon, the assistant's copied display name in a
   `bdi` at 14 px weight 700, truncated, then `groupCount(n)` in muted text. An
   empty name reads `assistantUnnamed`;
-- row 2, 12 px muted: `expires(days)` or `expiresToday`, then `disconnected`
-  when the assistant's grant no longer exists;
-- row 3: Accept all (outline pill) while two or more of its changes are pending,
-  and Reject all (ghost pill) while it holds two or more changes.
+- row 2, 12 px muted, its items joined by “ · ”: `expires(days)` or
+  `expiresToday`, the
+  [count of changes with no source](../proposal-sources.md#on-the-review-screen)
+  when there is one, and `disconnected` when the assistant's grant no longer
+  exists;
+- the cards;
+- last, Accept all (outline pill) while two or more of its changes are pending,
+  and Reject all (ghost pill) while it holds two or more changes. They follow
+  the cards, so a person reaches them after reading.
 
 The second and later groups start 24 px lower with a `--border` top rule and 16
 px above the heading. Under the last group, 24 px down, the `retention` line in
@@ -119,6 +157,8 @@ changes. Card parts, in order:
 2. the meta line, 12/1.5 muted, one line, truncated: the assistant name, “ · ”,
    the absolute time the change was last proposed in `<time datetime>`, and “ ·
    ” with the relative time while it is under 7 days old, in History's formats;
+   then `openEntry` or `openSection` as a link button when the card's entry or
+   section is in the resume ([open the place](#open-the-place));
 3. the parts, each with its heading and comparison
    ([forms](proposed-changes-cards.md#forms));
 4. the new-content marks, when the change carries claims
@@ -128,24 +168,50 @@ changes. Card parts, in order:
 
 A stale card has a 1 px dashed `--control` border, a 16 px muted `Unlink` icon
 before `stale`, its proposed values under the closed `staleShow` disclosure with
-no current values and no marks, and one action, Dismiss (outline pill). When the
-server can no longer read what was proposed, the card reads `staleUnreadable` in
-place of the disclosure and keeps the title of its place. A pending change the
-panel cannot show in full is never shown in part: the list reads `loadFailed`.
+no current values and no marks, and one action, Dismiss (outline pill). It
+claims no effect of accepting. Its “show more” button sits inside the
+disclosure. When nothing of what was proposed can be read, the card reads
+`staleUnreadable` in place of the disclosure and keeps the title of its place;
+when only a part cannot, the disclosure ends with `stalePartUnreadable`. A
+pending change the panel cannot show in full is never shown in part: the list
+reads `loadFailed`. The browser checks the shape of every value of every kind
+before it shows a card.
+
+### Open the place
+
+A card for one entry or section that the resume holds opens it in the editor, so
+the owner can read what is around it before deciding. An entry opens as from
+Feedback, with focus on its card; a section opens at its top. A visit to another
+tool keeps the panel's scroll position, open disclosures and “show more” state.
+Coming back from this button also keeps each `updatedTag` and moves focus to the
+card it was on.
+
+The other way round, an entry with a pending change shows one `--surface-mist`
+note, 10 px radius, above its fields: `entryWaiting` and `showChange`, which
+opens the panel on that card. Personal details shows `personalWaiting` in the
+same form. There is one note however many changes wait, it is not announced, and
+it blocks nothing.
 
 ## Actions
 
 Accept and Accept all send the selected changes of one proposal with the
 sequence number each card showed, `If-Match` with the accepted revision, and a
-new idempotency key. Reject, Reject all and Dismiss send the same selection with
-no `If-Match`. A retry after a network failure reuses the key and the revision.
-One request runs at a time.
+new idempotency key. The accepted revision is the newer of the one the list was
+read at and the one the editor holds: an accept moves both on with its answer,
+so the next Accept can be pressed at once, before the list is read again.
+Reject, Reject all and Dismiss send the same selection with no `If-Match`. A
+retry after a network failure reuses the key and the revision. One request runs
+at a time.
 
 Accept and Accept all are `aria-disabled` while save state is not Saved, a
 conflict or held write shows, or the session check fails, so `If-Match` names a
 revision the owner has seen. One `acceptBlocked` line then shows under the
-panel's lead, and each blocked button is described by it. Reject and Dismiss
-stay enabled.
+effect line, and each blocked button is described by it. Reject and Dismiss stay
+enabled. A blocked button looks [disabled](typography-and-tokens.md#controls);
+pressing it sends nothing and shows its reason under the buttons it belongs to,
+`acceptBlocked` or, without a connection, `offlineBlocked`, because the line at
+the top may be off screen. A confirmation that is blocked says the same above
+its buttons.
 
 Accept has no confirmation: the card shows what is written, the panel states the
 public effect, and History holds the version before. Accept all and Reject all
@@ -163,10 +229,12 @@ Cancel:
 
 ### After an action
 
-A result banner, a `StatusBanner` at the top of the panel, shows the last
-result. It stays until the next action or until the panel closes. Alerts on a
-card sit 12 px above its actions: failures are error banners, `changed`,
-`staleNow` and `revisionChanged` are info banners.
+A result banner, a `StatusBanner`, shows the last result where the person is
+looking: in the place of the card that left, above the next one, or after the
+last card. When the assistant has no card left, or the banner is `gone`, it
+shows at the top of the panel and takes focus. It stays until the next action or
+until the panel closes. Alerts on a card sit 12 px above its actions: failures
+are error banners, `changed`, `staleNow` and `revisionChanged` are info banners.
 
 | Outcome                      | What the person sees                                                                                                                                                                                                                                                                                      |
 | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -178,6 +246,7 @@ card sit 12 px above its actions: failures are error banners, `changed`,
 | `409 proposal_stale`         | Nothing is saved. The panel reloads; the card turns stale and shows `staleNow`. After Accept all the dialog closes and the group shows `staleAll(n)`; the next Accept all selects the changes still pending                                                                                               |
 | `412` revision mismatch      | The editor reconciles with the response's resume, as for any 412; the card or group shows `revisionChanged`; the list reloads; the next Accept uses the new revision and a new key                                                                                                                        |
 | `422 document_invalid`       | Nothing is saved. The card shows `invalid` and keeps Accept, since an edit elsewhere in the resume can clear the cause. After Accept all the dialog closes and the group shows `invalidAll`. The answer's `details.issues` point into the resulting document, so the panel does not mark a part from them |
+| `409 project_already_linked` | Nothing is saved. The card shows `projectLinked`; after Accept all the dialog closes and the group shows `projectLinkedAll`                                                                                                                                                                               |
 | `404 resume_not_found`       | The proposal or resume is missing: the panel reloads and an error banner reads `gone`. A proposal that is closed, expired or already decided answers `409 proposal_changed` instead                                                                                                                       |
 | Network failure or no answer | The card or dialog shows `network`; the pressed button reads Try again and resends the same request                                                                                                                                                                                                       |
 | Rate limited or unavailable  | `busy`; the action buttons stay disabled until any `Retry-After` passes                                                                                                                                                                                                                                   |
@@ -188,49 +257,33 @@ Open History opens the History panel, whose top row is the version before the
 accept (`causeAccept`). When cards leave, focus moves to the next card's title
 in the group, else the previous one, else the result banner. A reload after a
 `409` or `412` moves focus to the title of the card acted on, or to the group
-heading after Accept all or Reject all.
+heading after Accept all or Reject all. After any other failure focus returns to
+the button that was pressed, or to the card's title while the button cannot be
+pressed.
 
 ## States
 
-| State               | What the panel shows                                                                                                                                                                                                                                                          |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Loading             | The heading and lead, then three 96 px skeleton cards with a 10 px radius; no count and no badge                                                                                                                                                                              |
-| Empty               | A bordered 10 px panel with `emptyTitle` as an h3 (`tabindex="-1"`) and one body: `emptyOn` while review is effective, `emptyUnpublished` for an unpublished resume, or `emptyOff` with Open publish settings (outline pill) for a published resume whose setting is off      |
-| Load failed         | An error `StatusBanner` with `loadFailed` and Try again; no cards. The rail badge keeps its last count                                                                                                                                                                        |
-| Offline             | While the browser reports that it is offline, an info `StatusBanner` reads `offline(time)` with the time of the last read; the loaded cards stay readable and every action button is `aria-disabled`. Back online, the panel reloads. With nothing loaded, it is `loadFailed` |
-| Session lost        | The editor's sign-in dialog; the list reads again after sign-in                                                                                                                                                                                                               |
-| Very long content   | Blocks collapse, cards page by 20, and marks stop past their bounds ([long content](proposed-changes-cards.md#long-content)); names and links wrap or truncate and nothing scrolls sideways                                                                                   |
-| Assistant untrusted | Display names, proposed values and source text are an assistant's input: they render as text or through the sanitizer ([untrusted content](proposed-changes-cards.md#untrusted-content))                                                                                      |
-| Flag turned off     | The tool and panel leave on the next capability read; an open panel returns the inspector to the tool open before it                                                                                                                                                          |
-
-## Layout
-
-| Width                  | Layout                                                                                                                                                                               |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| From 72 rem (1440 px)  | Panel in the inspector column, 22 rem, draggable to 48 rem; the preview shows the current resume                                                                                     |
-| 42 to 72 rem           | Horizontal rail; panel in the editor region beside the outline; the Preview tab shows the current resume                                                                             |
-| Below 42 rem (390 px)  | As above, full width. Card padding 12 px; 40 px buttons; Accept and Reject share the card's row equally, and Accept all and Reject all share the group's row; photo thumbnails 80 px |
-| Panel content ≥ 36 rem | A container query sets Current and Proposed side by side in two equal columns, 12 px apart; narrower, Proposed sits under Current, 8 px apart                                        |
-
-- Card: `--background`, a 1 px `--border` edge, 10 px radius, 16 px padding, 12
-  px between its parts, 16 px above the actions, 8 px between buttons. Buttons
-  keep their labels on one line from 360 px and let them wrap below it; nothing
-  is truncated.
-- The card title wraps to two lines, then clamps under the 0.3 em padding rule
-  of the [type scale](typography-and-tokens.md#type). The `updatedTag` is a 20
-  px `--surface-mist` pill at 12 px weight 600.
-- The group heading and its action row stay in the flow; nothing is sticky.
-- Dialog paragraphs: 14/1.5, 12 px apart. Nothing overflows from 320 px.
+| State               | What the panel shows                                                                                                                                                                                                                                                                     |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Loading             | The heading and lead, then three 96 px skeleton cards with a 10 px radius; no count and no badge                                                                                                                                                                                         |
+| Empty               | No effect line. A bordered 10 px panel with `emptyTitle` as an h3 (`tabindex="-1"`) and one body: `emptyOn` while review is effective, `emptyUnpublished` for an unpublished resume, or `emptyOff` with Open publish settings (outline pill) for a published resume whose setting is off |
+| Load failed         | An error `StatusBanner` with `loadFailed` and Try again; no cards. The rail badge keeps its last count                                                                                                                                                                                   |
+| Offline             | While the browser reports that it is offline, an info `StatusBanner` reads `offline(time)` with the time of the last read; the loaded cards stay readable and every action button is `aria-disabled`. Back online, the panel reloads. With nothing loaded, it is `loadFailed`            |
+| Session lost        | The editor's sign-in dialog; the list reads again after sign-in                                                                                                                                                                                                                          |
+| Very long content   | Blocks collapse, cards page by 20, and marks stop past their bounds ([long content](proposed-changes-cards.md#long-content)); names and links wrap or truncate and nothing scrolls sideways                                                                                              |
+| Assistant untrusted | Display names, proposed values and source text are an assistant's input: they render as text or through the sanitizer ([untrusted content](proposed-changes-cards.md#untrusted-content))                                                                                                 |
+| Flag turned off     | The tool and panel leave on the next capability read; an open panel returns the inspector to the tool open before it                                                                                                                                                                     |
 
 ## Keyboard, screen readers, contrast and motion
 
 - Cards are a `ul` named `groupLabel(name)`, of `article`s each named by its
   title; groups are `section`s named by their h3. Tab order follows the DOM:
-  group actions, then each card's disclosures, Accept, Reject. There is no
+  each card's disclosures, Accept, Reject, then the group actions. There is no
   roving focus and no single-key shortcut, so no keystroke accepts by accident.
 - Accept, Reject and Dismiss keep their visible label as their name and are
   described by the card title, so a screen reader hears which change a button
-  decides. An `aria-disabled` button stays focusable.
+  decides. An `aria-disabled` button stays focusable and is described by every
+  reason that applies, the offline banner included.
 - One polite `role="status"` region in the panel carries arrivals and
   withdrawals. Results are read from the result banner when it takes focus, and
   otherwise from the same region. Card and group failures are `role="alert"`.
@@ -279,94 +332,6 @@ them by meaning:
 - per change: the claims of
   [proposal sources](../proposal-sources.md#attaching-a-source).
 
-## Components
-
-| File                                                | Holds                                                               |
-| --------------------------------------------------- | ------------------------------------------------------------------- |
-| `components/editor/EditorRail.vue`                  | The rail, moved out of `EditorShell.vue`, with the badge and status |
-| `components/editor/proposals/ProposalsPanel.vue`    | Panel, banners, states, dialogs                                     |
-| `components/editor/proposals/ProposalGroup.vue`     | One assistant's heading, actions and card list                      |
-| `components/editor/proposals/ProposalCard.vue`      | Title, meta, parts, claims, alerts, actions                         |
-| `components/editor/proposals/ProposalPart.vue`      | Chooses the form for one part                                       |
-| `components/editor/proposals/ProposalValuePair.vue` | Current and Proposed blocks, collapse, marks                        |
-| `components/editor/proposals/ProposalRichText.vue`  | Sanitized rich text with block marks and inert links                |
-| `components/editor/proposals/ProposalRichPair.vue`  | A rich-text pair with its block marks, shared with the project card |
-| `components/editor/proposals/ProposalShortRow.vue`  | One-line values, swatches, enums                                    |
-| `components/editor/proposals/ProposalObject.vue`    | A whole entry or section as a field list                            |
-| `components/editor/proposals/ProposalOrder.vue`     | Entry order and section placement lists                             |
-| `components/editor/proposals/ProposalPhoto.vue`     | Crop and removal thumbnails                                         |
-| `components/editor/proposals/ProposalProject.vue`   | Pinned project page content and its notes                           |
-| `components/editor/ProposalClaims.vue`              | The new-content marks, shared with the project card                 |
-| `components/editor/proposals/ProposalAllDialog.vue` | Accept all and Reject all confirmations                             |
-| `components/editor/proposals/proposalFormat.ts`     | Titles, labels and value text from parts                            |
-| `editor/proposalsApi.ts`                            | List, accept and reject requests and their closed outcomes          |
-| `editor/proposalsController.ts`                     | List, action, banner, focus and reload state                        |
-| `editor/proposalParts.ts`                           | Part places to the display model                                    |
-| `editor/proposalState.ts`                           | The list, card, group, dialog and focus state types                 |
-| `editor/proposalDisplay.ts`                         | API proposals to the props the components take                      |
-| `editor/proposals/types.ts`                         | The props the components take                                       |
-| `editor/proposalGuards.ts`                          | Shape checks both proposal APIs share                               |
-| `editor/proposalMarks.ts`                           | Word and block marks within their bounds                            |
-| `composables/useEditorProposals.ts`                 | Wires the controller to the shell, the count, and the deep link     |
-| `composables/useSharedProjects.ts`                  | The projects another public resume shows                            |
-| `i18n/editor-proposals.ts`                          | The `editorProposals` catalog                                       |
-
-`EditorShell.vue` gains only the `proposals` inspector kind and the panel mount.
-`useCapabilities` gains the review capability. Tests sit beside each file under
-the [naming rules](../../standards/engineering.md#naming).
-
-## Mockups
-
-Desktop, 1440 px (`P*` pressed tool, `(3)` coin badge, `~` word mark):
-
-```text
-+---+-----------+------------------------------+-----------------------------+
-| D | CV     v +|                              | Thay đổi được đề xuất  3 chờ |
-| S | Thông tin |   +----------------------+   | Trợ lý AI đề xuất các thay...|
-| T | Kinh ngh. |   | Nguyễn Văn An        |   | CV này đang công khai. Thay  |
-| M | Học vấn   |   | Backend Engineer     |   | đổi bạn chấp nhận sẽ hiện... |
-| P | Dự án     |   +----------------------+   | [b] Claude · 3 thay đổi      |
-|   |           |                              | Hết hạn sau 9 ngày           |
-|P* |           |                              | (Chấp nhận tất cả) Từ chối.. |
-|(3)|           |                              | +--------------------------+ |
-| H |           |                              | | Kinh nghiệm › Backend En.| |
-|   |           |                              | | Claude · 14:05, 21 thg 11| |
-|   |           |                              | | Mô tả                    | |
-|   |           |                              | | Hiện tại                 | |
-|   |           |                              | | [ Xây dựng API thanh... ]| |
-|   |           |                              | | Đề xuất                  | |
-|   |           |                              | | [ Xây dựng ~và vận hành~]| |
-|   |           |                              | | ((Chấp nhận)) (Từ chối)  | |
-|   |           |                              | +--------------------------+ |
-+---+-----------+------------------------------+-----------------------------+
-```
-
-Phone, 390 px, Edit tab, with a stale card:
-
-```text
-+----------------------------+
-| (a) v Đã lưu         VI|EN |
-|   (Tải PDF) (Xuất bản)  O  |
-| [D][S][T][M][P]  [P*(3)][H]|
-| Thay đổi được đề xuất 3 chờ|
-| [b] Claude · 3 thay đổi    |
-| (Chấp nhận tất cả)(Từ chối)|
-| +------------------------+ |
-| | Thiết kế               | |
-| | Màu chính              | |
-| | o #594BAD -> o #1A1650 | |
-| |((Chấp nhận)) (Từ chối) | |
-| +------------------------+ |
-| + - - - - - - - - - - - -+ |
-| | Thông tin cá nhân      | |
-| | Không còn áp dụng được | |
-| | (Bỏ qua)               | |
-| + - - - - - - - - - - - -+ |
-+----------------------------+
-| ((Chỉnh sửa))  (Xem trước) |
-+----------------------------+
-```
-
 ## Decisions
 
 1. The tool is present for every resume while the flag is on. A tool that comes
@@ -386,8 +351,10 @@ Phone, 390 px, Edit tab, with a stale card:
 6. The preview shows no proposal. Accept writes the stored values, and a preview
    built in the browser from parts would be a second copy of the server's rule
    that could show something accept does not save.
-7. The editor's forms carry no proposal marks. The panel is the one place a
-   proposal is read and decided.
+7. The editor's forms carry no proposed text and no marks. The panel is the one
+   place a proposal is read and decided. An entry only says that a change waits
+   for it, because an edit made first is the commonest way a good proposal goes
+   stale.
 8. Absolute times use the browser's time zone, as in History: this panel is
    owner-only.
 9. The count is a coin. The main color acts, ink selects and the red publishes
@@ -395,3 +362,9 @@ Phone, 390 px, Edit tab, with a stale card:
    “waiting”.
 10. A pending change the panel cannot show in full fails the list, because
     Accept writes the whole change and the owner must see all of it.
+11. Accept all and Reject all come after the cards. At the top they pushed the
+    first change below the fold of a phone and offered a decision before there
+    was anything to read.
+12. The words for the badge are a button in the inspector, not a one-time tip. A
+    tip needs storage and is gone when a person needs it; the words show exactly
+    while something waits.

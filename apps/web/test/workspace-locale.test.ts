@@ -110,10 +110,10 @@ describe('workspace locale', () => {
     expect(workspaceTitles.vi.settings).toBe('Cài đặt · aboutme.vn');
     expect(workspaceTitles.en.settings).toBe('Settings · aboutme.vn');
     expect(workspaceTitles.vi.authorize).toBe(
-      'Cấp quyền cho tác nhân · aboutme.vn',
+      'Cấp quyền cho trợ lý AI · aboutme.vn',
     );
     expect(workspaceTitles.en.authorize).toBe(
-      'Authorize an agent · aboutme.vn',
+      'Authorize an AI assistant · aboutme.vn',
     );
   });
 });

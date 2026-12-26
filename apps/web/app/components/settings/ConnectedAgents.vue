@@ -26,26 +26,27 @@ const unavailable = ref(false);
 const selected = ref<AgentGrant | null>(null);
 const withdrawing = ref(false);
 const revokePending = ref(false);
+const actionFailed = ref(false);
 const heading = ref<HTMLElement | null>(null);
 const { locale } = useLocale();
 const copy = computed(() => agentSettingsCopy[locale.value]);
+const selectedName = computed(() => selected.value?.clientName ?? '');
 const dialog = computed(() => withdrawing.value
   ? {
       title: copy.value.withdrawTitle,
-      description: copy.value.withdrawDescription,
+      description: copy.value.withdrawDescription(selectedName.value),
       confirm: copy.value.withdraw,
     }
   : {
       title: copy.value.revokeTitle,
       description: changeReview.value
-        ? copy.value.revokeDescriptionReview
-        : copy.value.revokeDescription,
+        ? copy.value.revokeDescriptionReview(selectedName.value)
+        : copy.value.revokeDescription(selectedName.value),
       confirm: copy.value.revokeConfirm,
     });
 
 function formatTime(value: string): string {
   return new Intl.DateTimeFormat(locale.value === 'vi' ? 'vi-VN' : 'en-US', {
-    timeZone: 'UTC',
     year: 'numeric',
     month: 'long',
     day: 'numeric',
@@ -85,6 +86,7 @@ watch(accountChanged, (changed) => {
 
 function openConfirmation(grant: AgentGrant): void {
   withdrawing.value = !grant.connected;
+  actionFailed.value = false;
   selected.value = grant;
 }
 
@@ -96,6 +98,7 @@ function closeConfirmation(): void {
 async function confirmRevoke(): Promise<void> {
   if (revokePending.value || selected.value === null) return;
   revokePending.value = true;
+  actionFailed.value = false;
   const grant = selected.value;
   try {
     await revoke(grant.id);
@@ -116,8 +119,7 @@ async function confirmRevoke(): Promise<void> {
       await focusHeadingWithout(grant.id);
       return;
     }
-    unavailable.value = true;
-    closeAfterAction();
+    actionFailed.value = true;
   } finally {
     revokePending.value = false;
   }
@@ -208,7 +210,8 @@ async function refreshAfterAction(): Promise<void> {
           v-for="grant in grants"
           :key="grant.id"
           data-testid="agent-row"
-          class="grid gap-3 border-b py-4 last:border-b-0"
+          class="grid justify-items-start gap-3 border-b py-4
+            last:border-b-0"
         >
           <h3 class="font-medium [overflow-wrap:anywhere]">
             <bdi>{{ grant.clientName }}</bdi>
@@ -251,6 +254,9 @@ async function refreshAfterAction(): Promise<void> {
             <span v-else>{{ copy.neverUsed }}</span>
           </p>
           <Button
+            :aria-label="grant.connected
+              ? copy.revokeName(grant.clientName)
+              : copy.withdrawName(grant.clientName)"
             data-testid="agent-revoke"
             :disabled="!csrfToken || revokePending"
             type="button"
@@ -276,7 +282,9 @@ async function refreshAfterAction(): Promise<void> {
       :description="dialog.description"
       :confirm-label="dialog.confirm"
       :cancel-label="copy.cancel"
+      class="[overflow-wrap:anywhere]"
       destructive
+      :error="actionFailed ? copy.actionFailed : undefined"
       :busy="revokePending"
       confirm-action="agent-revoke-confirm"
       cancel-action="agent-revoke-cancel"

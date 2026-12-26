@@ -85,6 +85,46 @@ describe('technology chips', () => {
     expect(chips(wrapper)).toHaveLength(20);
     expect(chips(wrapper).at(-1)).toBe('last');
     expect(wrapper.text()).toContain('All 20 technologies are used.');
+    expect((input.element as HTMLInputElement).value).toBe('extra');
+  });
+
+  it('reports typed text and commits it on request', async () => {
+    const wrapper = await mountChips(['Go']);
+    const input = wrapper.get('[data-testid="project-technology-input"]');
+    const commit = () =>
+      (wrapper.vm as unknown as { commit: () => string | null }).commit();
+
+    await input.setValue('PostgreSQL');
+    expect(wrapper.emitted('update:text')?.at(-1)).toEqual(['PostgreSQL']);
+    expect(commit()).toBeNull();
+    await flushPromises();
+    expect(chips(wrapper)).toEqual(['Go', 'PostgreSQL']);
+
+    await input.setValue('x'.repeat(41));
+    expect(commit()).toBe('maxLength');
+    await flushPromises();
+    expect(chips(wrapper)).toEqual(['Go', 'PostgreSQL']);
+    expect((input.element as HTMLInputElement).value).toHaveLength(41);
+    expect(wrapper.get('[role="alert"]').text())
+      .toBe('Each technology is at most 40 characters.');
+  });
+
+  it('leaves Enter to the keyboard while a word is composed', async () => {
+    const wrapper = await mountChips();
+    const input = wrapper.get('[data-testid="project-technology-input"]');
+    await input.setValue('Du');
+
+    await input.trigger('keydown', { key: 'Enter', isComposing: true });
+
+    expect(chips(wrapper)).toEqual([]);
+  });
+
+  it('locks the chips and the field while disabled', async () => {
+    const wrapper = await mountChips(['Go']);
+    await wrapper.setProps({ disabled: true });
+
+    expect(wrapper.get('input').attributes('disabled')).toBeDefined();
+    expect(wrapper.get('button').attributes('disabled')).toBeDefined();
   });
 });
 

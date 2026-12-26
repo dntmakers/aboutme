@@ -3,6 +3,7 @@ import { Unlink } from '@lucide/vue';
 import { computed, ref, useId } from 'vue';
 
 import { Button } from '@/components/ui/button';
+import { useActionFocus } from '../../../composables/useActionFocus';
 import { displayParts, itemPlace } from '../../../editor/proposalParts';
 import type {
   ProposalChange,
@@ -20,7 +21,12 @@ import {
   formatAbsolute,
   formatRelativeUnderWeek,
 } from '../history/historyFormat';
-import { changeTitle, visibleParts } from './proposalFormat';
+import {
+  changeTitle,
+  openablePlace,
+  visibleParts,
+  type OpenablePlace,
+} from './proposalFormat';
 import ProposalPart from './ProposalPart.vue';
 import ProposalClaims from '../ProposalClaims.vue';
 
@@ -37,13 +43,15 @@ const props = defineProps<{
   readonly acceptBlocked: boolean;
   readonly blockedId: string;
   readonly offline: boolean;
+  readonly offlineId: string;
   readonly locked: boolean;
   readonly now: Date;
 }>();
 const emit = defineEmits<{
-  accept: [changeId: string];
-  reject: [changeId: string];
-  dismiss: [changeId: string];
+  'accept': [changeId: string];
+  'reject': [changeId: string];
+  'dismiss': [changeId: string];
+  'open-place': [place: OpenablePlace];
 }>();
 
 const { locale } = useLocale();
@@ -53,6 +61,8 @@ const claimsId = `${titleId}-claims`;
 const unsourced = computed(
   () => props.change.claims.some((claim) => claim.source === null),
 );
+const root = ref<HTMLElement | null>(null);
+useActionFocus(root, () => props.state?.busy, 'proposal');
 const allParts = ref(false);
 const stale = computed(() => props.change.status === 'stale');
 const parts = computed(
@@ -67,12 +77,13 @@ const openEntry = computed(
     || (part.kind === 'projectLink' && part.entry !== undefined),
   ).length === 1,
 );
-const title = computed(() => changeTitle(
-  parts.value.length > 0
-    ? parts.value.map((part) => part.place)
-    : props.change.items.map(itemPlace),
-  locale.value,
-));
+const places = computed(() => parts.value.length > 0
+  ? parts.value.map((part) => part.place)
+  : props.change.items.map(itemPlace));
+const title = computed(() => changeTitle(places.value, locale.value));
+const openable = computed(
+  () => openablePlace(places.value, props.context.places),
+);
 const time = computed(
   () => formatAbsolute(props.change.updatedAt, locale.value, props.now),
 );
@@ -104,29 +115,45 @@ function label(kind: ProposalActionKind): string {
 }
 
 const acceptDisabled = computed(() => props.acceptBlocked || props.offline);
+const offlineIds = computed(() => (props.offline ? [props.offlineId] : []));
 const acceptDescribedBy = computed(() => [
   titleId,
   ...(unsourced.value ? [claimsId] : []),
   ...(props.acceptBlocked ? [props.blockedId] : []),
+  ...offlineIds.value,
 ].join(' '));
+const describedBy = computed(() => [titleId, ...offlineIds.value].join(' '));
 const disabled = computed(
   () => props.locked || props.state?.busy !== undefined,
 );
+const moreClass = 'h-auto min-h-9 justify-self-start px-0 text-left '
+  + 'whitespace-normal';
 const actionClass = 'h-9 max-[42rem]:h-10 max-[42rem]:flex-1';
 
+const asked = ref<'accept' | 'reject' | null>(null);
+const blockedNote = computed(() => {
+  if (asked.value === null) return '';
+  if (props.offline) return copy.value.offlineBlocked;
+  return asked.value === 'accept' && props.acceptBlocked
+    ? copy.value.acceptBlocked
+    : '';
+});
+
 function accept(): void {
+  asked.value = acceptDisabled.value ? 'accept' : null;
   if (!acceptDisabled.value) emit('accept', props.change.id);
 }
-function reject(): void {
-  if (!props.offline) emit('reject', props.change.id);
-}
-function dismiss(): void {
-  if (!props.offline) emit('dismiss', props.change.id);
+function refuse(kind: 'reject' | 'dismiss'): void {
+  asked.value = props.offline ? 'reject' : null;
+  if (props.offline) return;
+  if (kind === 'reject') emit('reject', props.change.id);
+  else emit('dismiss', props.change.id);
 }
 </script>
 
 <template>
   <article
+    ref="root"
     :aria-busy="state?.busy !== undefined || undefined"
     :aria-labelledby="titleId"
     class="grid min-w-0 gap-3 rounded-[10px] border p-4 max-[42rem]:p-3"
@@ -138,8 +165,8 @@ function dismiss(): void {
       <div class="flex min-w-0 items-start gap-2">
         <h4
           :id="titleId"
-          class="-mt-[0.3em] line-clamp-2 min-w-0 pt-[0.3em] text-sm
-            leading-normal font-bold [overflow-wrap:anywhere]"
+          class="-mt-[0.3em] line-clamp-2 min-w-0 scroll-mt-44 pt-[0.3em]
+            text-sm leading-normal font-bold [overflow-wrap:anywhere]"
           :data-change-title="change.id"
           tabindex="-1"
           :title="title"
@@ -165,6 +192,19 @@ function dismiss(): void {
           · {{ relative }}
         </template>
       </p>
+      <Button
+        v-if="openable !== null"
+        :aria-describedby="titleId"
+        class="h-auto min-h-6 px-0 text-left whitespace-normal
+          pointer-coarse:min-h-11"
+        data-action="proposal-open-place"
+        size="sm"
+        type="button"
+        variant="link"
+        @click="emit('open-place', openable)"
+      >
+        {{ openable.entryId === null ? copy.openSection : copy.openEntry }}
+      </Button>
     </div>
 
     <template v-if="stale">
@@ -198,6 +238,24 @@ function dismiss(): void {
             :part="part"
             proposed-only
           />
+          <p
+            v-if="change.unreadable"
+            class="text-sm text-muted-foreground"
+            data-stale-part-unreadable
+          >
+            {{ copy.stalePartUnreadable }}
+          </p>
+          <Button
+            v-if="!allParts && parts.length > PART_LIMIT"
+            :class="moreClass"
+            data-action="proposal-more-parts"
+            size="sm"
+            type="button"
+            variant="link"
+            @click="allParts = true"
+          >
+            {{ copy.moreParts(parts.length - PART_LIMIT) }}
+          </Button>
         </div>
       </details>
     </template>
@@ -209,18 +267,18 @@ function dismiss(): void {
         :open-entry="openEntry"
         :part="part"
       />
+      <Button
+        v-if="!allParts && parts.length > PART_LIMIT"
+        :class="moreClass"
+        data-action="proposal-more-parts"
+        size="sm"
+        type="button"
+        variant="link"
+        @click="allParts = true"
+      >
+        {{ copy.moreParts(parts.length - PART_LIMIT) }}
+      </Button>
     </template>
-    <Button
-      v-if="!allParts && parts.length > PART_LIMIT"
-      class="justify-self-start"
-      data-action="proposal-more-parts"
-      size="sm"
-      type="button"
-      variant="link"
-      @click="allParts = true"
-    >
-      {{ copy.moreParts(parts.length - PART_LIMIT) }}
-    </Button>
 
     <ProposalClaims
       :claims="change.claims"
@@ -237,14 +295,14 @@ function dismiss(): void {
     <div class="mt-1 flex gap-2 max-[22.5rem]:flex-wrap">
       <Button
         v-if="stale"
-        :aria-describedby="titleId"
+        :aria-describedby="describedBy"
         :aria-disabled="offline ? 'true' : undefined"
         :class="actionClass"
         data-action="proposal-dismiss"
         :disabled="disabled"
         type="button"
         variant="outline"
-        @click="dismiss"
+        @click="refuse('dismiss')"
       >
         {{ label('dismiss') }}
       </Button>
@@ -261,18 +319,25 @@ function dismiss(): void {
           {{ label('accept') }}
         </Button>
         <Button
-          :aria-describedby="titleId"
+          :aria-describedby="describedBy"
           :aria-disabled="offline ? 'true' : undefined"
           :class="actionClass"
           data-action="proposal-reject"
           :disabled="disabled"
           type="button"
           variant="outline"
-          @click="reject"
+          @click="refuse('reject')"
         >
           {{ label('reject') }}
         </Button>
       </template>
     </div>
+    <p
+      class="text-sm text-muted-foreground empty:hidden"
+      data-blocked-note
+      role="status"
+    >
+      {{ blockedNote }}
+    </p>
   </article>
 </template>

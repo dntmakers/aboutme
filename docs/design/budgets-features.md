@@ -31,7 +31,7 @@ view stores nothing, so it has no retention row.
 | Track entry title and body                              | 120 characters; 8,192 UTF-8 bytes                        | Track validation and database checks  |
 | Track entry technologies                                | 10, each at most 40 characters                           | Track validation                      |
 | Track entry links                                       | 5; HTTPS address at most 1,024 bytes; label at most 80   | Track validation                      |
-| Track entry date                                        | 1970-01-01 to the day after the server's UTC date        | Track validation                      |
+| Track entry date                                        | 1970-01-01 to one day after UTC now plus 14 hours        | Track validation                      |
 | Track list page, search text, technology names returned | 1 to 100, default 50; 1 to 80 characters; 200            | Tracks list route                     |
 | Track request body                                      | 65,536 bytes                                             | Tracks transport                      |
 | Track reads and writes                                  | Count against resume reads and writes per account and IP | Resume route limiters, same instances |

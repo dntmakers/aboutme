@@ -88,7 +88,9 @@ function click(selector: string): void {
 }
 
 const controller = () => ({
-  library: ref([project()]),
+  library: ref([project(), project({ id: 'project-2' })]),
+  loaded: ref(true),
+  loadFailed: ref(false),
   resumes: ref([]),
   busy: ref(false),
   startNotice: ref(null),
@@ -196,10 +198,20 @@ describe('a form that is open when another account signs in', () => {
       .not.toBeNull();
     const save = document.body
       .querySelector<HTMLElement>('[data-action="track-save"]')!;
+    expect(save.getAttribute('aria-disabled')).toBe('true');
+    expect(document.getElementById(save.getAttribute('aria-describedby')!)
+      ?.textContent).toContain('signed in to another account');
+    const scroll = vi.spyOn(document.body.querySelector(
+      `[role="dialog"] ${notice} p`)!, 'scrollIntoView');
+    document.body.querySelector<HTMLElement>('#track-title')!.focus();
+    save.click();
+    await settle();
+    expect(scroll).toHaveBeenCalledOnce();
     save.focus();
     expect(document.activeElement).toBe(save);
     save.click();
     await settle();
+    expect(scroll).toHaveBeenCalledTimes(2);
     expect(document.activeElement).toBe(document.body.querySelector(
       `${notice} [data-testid="account-changed-sign-in"]`));
     expect(api.create).not.toHaveBeenCalled();
@@ -217,6 +229,29 @@ describe('a form that is open when another account signs in', () => {
     ]);
     expect(document.body.querySelector('#track-title')).toBeNull();
   });
+
+  it.each([
+    ['start a project', TrackToProjectDialog, 'track-project-create'],
+    ['add to a project', TrackAddToProjectDialog, 'track-add-submit'],
+  ] as const)('says why the action to %s is off',
+    async (_name, component, action) => {
+      await mount(component, { props: {
+        entry: entry(), controller: controller(), copy: tracksCopy.en,
+        locale: 'en',
+      } });
+      const submit = document.body
+        .querySelector(`[data-action="${action}"]`)!;
+      expect(submit.getAttribute('aria-describedby')).toBeNull();
+
+      useState('aboutme-account-pin').value = 'ada';
+      useState('aboutme-account-seen').value = 'bob';
+      await flushPromises();
+
+      expect(submit.getAttribute('aria-disabled')).toBe('true');
+      expect(document.getElementById(
+        submit.getAttribute('aria-describedby')!)?.textContent)
+        .toContain('signed in to another account');
+    });
 
   it('keeps typed feedback and sends it once for its writer', async () => {
     const save = vi.fn(async (..._args: unknown[]) =>

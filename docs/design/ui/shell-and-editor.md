@@ -112,10 +112,11 @@ again as {email} in another tab, then continue here. Reloading discards unsaved
 work.” One place shows it at a time: a dialog or form that shows the notice
 hides the one under the header. Open sign-in in another tab (“Mở trang đăng nhập
 trong thẻ khác”) is the main pill, comes first and takes focus. Reload and
-discard (“Tải lại và bỏ thay đổi”) is a destructive outline pill after it. A
-save tried while the change stands brings focus back to the first link, unless
-the person is in a text field. Save stays enabled, because trying it is how the
-page learns that the first account is back.
+discard (“Tải lại và bỏ thay đổi”) is a destructive outline pill after it. The
+notice scrolls to the middle of the page or dialog when it appears and after
+each refused save, and focus returns to its first link unless the person is in a
+text field. Save stays usable, because trying it is how the page learns that the
+first account is back.
 
 A page that held nothing reloads, then says: “Trình duyệt này đã chuyển sang tài
 khoản {email}, nên trang đã tải lại. Thao tác bạn vừa làm, nếu có, chưa được
@@ -172,14 +173,16 @@ names its project ([projects workspace](projects.md#in-the-resume-editor)).
 The horizontal rail holds seven tools and its spacer, eight while change review
 is on, and fits them in 320 px without scrolling:
 
-| Viewport             | Tool width | Gap  | Side padding |
+| Rail width           | Tool width | Gap  | Side padding |
 | -------------------- | ---------- | ---- | ------------ |
 | 27.5 rem and wider   | 44 px      | 8 px | 12 px        |
 | 23.5 rem to 27.5 rem | 40 px      | 4 px | 12 px        |
 | Below 23.5 rem       | 40 px      | none | none         |
 
-Tools stay 44 px high. Eight 44 px wide targets need 352 px, so a tool is 40 px
-wide on a narrow screen, above the 24 px minimum of
+The rail measures itself with a container query: from 42 to 72 rem the outline
+sits beside it, so it is 264 px narrower than the screen. Tools stay 44 px high.
+Eight 44 px wide targets need 352 px, so a tool is 40 px wide on a narrow
+screen, above the 24 px minimum of
 [responsive and accessibility](responsive-and-accessibility.md).
 
 The top bar, rail, outline, and inspector sit on `--background` with `--border`
@@ -272,15 +275,16 @@ to view switches with explanations, then the
 [showcase block](landing-and-library.md#publish-dialog-block). PDF download and
 SEO and GEO are disabled until Public resume is enabled. The primary action is
 Publish, Unpublish, or Update publication according to the current state. The
-dialog follows the [dialog rule](typography-and-tokens.md#controls). The slug
-prefix sits in a `--surface-mist` cell inside the input, switches turn on in the
-main color, and the actions are the primary action as the seal button, then
-Cancel as an outline pill, stacked full width below 640 px. Unpublish is the
-destructive outline instead of the seal button. Success shows the seal ticket
-alone with `--seal-text`, then the public link in a mist pill with Copy link.
-When reauthentication finds a second factor, the dialog stays open, links that
-step in a new tab, and sends the same request once more when the owner chooses
-Continue.
+dialog follows the [dialog rule](typography-and-tokens.md#controls); its
+language toggle is as wide as its two choices, centered under the title on a
+phone. The slug prefix sits in a `--surface-mist` cell inside the input,
+switches turn on in the main color, and the actions are the primary action as
+the seal button, then Cancel as an outline pill, stacked full width below 640
+px. Unpublish is the destructive outline instead of the seal button. Success
+shows the seal ticket alone with `--seal-text`, then the public link in a mist
+pill with Copy link. When reauthentication finds a second factor, the dialog
+stays open, links that step in a new tab, and sends the same request once more
+when the owner chooses Continue.
 
 Settings is a narrow, left-aligned page divided by `--border` top rules, with
 section titles at 20/1.4 weight 700. Revoke, Disconnect, Remove (passkey or
@@ -288,9 +292,10 @@ authenticator app), Log out of one device, and Delete account are destructive
 outline pills; Log out everywhere is an outline pill. Signed-in devices show the
 device description, relative last-seen time, This device, and Log out or Revoke
 actions, with Log out everywhere below. Password settings are always present.
-Account export and deletion appear in the Privacy section. Connected agents,
-sign-in providers and [GitHub evidence](../github-evidence.md#connection) appear
-only when their capabilities are enabled. Connected agents links the
+Account export and deletion appear in the Privacy section. Connected AI
+assistants, sign-in providers and
+[GitHub evidence](../github-evidence.md#connection) appear only when their
+capabilities are enabled. Connected AI assistants links the
 [MCP guide](../mcp-guide.md) at `/guide/mcp` from its empty state (“Xem cách kết
 nối trợ lý AI” or “See how to connect an AI assistant”) and again under the
 grant list when it has entries.
@@ -346,9 +351,9 @@ interface language; checklist rows run from Sentences to Created.
 | Zalo detail removed                                   | Gợi ý Zalo đã được bỏ khỏi bản tiếng Anh.                                                                                                 | The Zalo hint was left off the English copy.                                                                                                                |
 | Unrecognized heading retained                         | Một số tiêu đề mục không nằm trong danh sách chuẩn. Hãy đọc lại.                                                                          | Some section headings are outside the standard list. Read them again.                                                                                       |
 | Created, always last                                  | CV này được tạo dưới dạng bản sao chưa công khai.                                                                                         | This resume was created as an unpublished copy.                                                                                                             |
-| Agent with `resumes:write`                            | Tác nhân đã kết nối có thể viết lại câu. Tác nhân không thể đăng CV này.                                                                  | A connected agent can rewrite the sentences. It cannot publish this copy.                                                                                   |
-| Otherwise, including failed grant read                | Sửa câu tại đây, hoặc kết nối một tác nhân rồi dán hướng dẫn.                                                                             | Edit the sentences here, or connect an agent and paste the instructions.                                                                                    |
-| Link after that fallback, to `/app/settings/sessions` | Tác nhân đã kết nối                                                                                                                       | Connected agents                                                                                                                                            |
+| Agent with `resumes:write`                            | Trợ lý AI đã kết nối có thể viết lại câu. Trợ lý không thể đăng CV này.                                                                   | A connected AI assistant can rewrite the sentences. It cannot publish this copy.                                                                            |
+| Otherwise, including failed grant read                | Sửa câu tại đây, hoặc kết nối một trợ lý AI rồi dán hướng dẫn.                                                                            | Edit the sentences here, or connect an AI assistant and paste the instructions.                                                                             |
+| Link after that fallback, to `/app/settings/sessions` | Trợ lý AI đã kết nối                                                                                                                      | Connected AI assistants                                                                                                                                     |
 | Copy button, then success                             | Sao chép hướng dẫn / Đã sao chép                                                                                                          | Copy instructions / Copied                                                                                                                                  |
 | Outline dismiss button                                | Đã xem xong                                                                                                                               | Done reviewing                                                                                                                                              |
 | Rewrite prompt                                        | `Viết lại CV "<title>" sang <language>. Giữ chức danh và tên công nghệ bằng tiếng Anh. Dùng cách viết số của ngôn ngữ đó. Không đăng CV.` | `Rewrite the resume "<title>" into <language>. Keep English job titles and technology names. Use that language's number format. Do not publish the resume.` |

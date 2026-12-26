@@ -34,7 +34,7 @@ strings.
 - Landing “Bring your own AI” card
   - vi: Xem cách kết nối
   - en: See how to connect
-- Settings, Connected agents
+- Settings, Connected AI assistants
   - vi: Xem cách kết nối trợ lý AI
   - en: See how to connect an AI assistant
 
@@ -197,10 +197,10 @@ strings.
        access and you return to an assistant on this computer (localhost), then
        choose **Allow**. You need to allow it each time you sign in again.
      - Command block: `claude mcp login aboutme`
-  3. - vi: Để gỡ, chạy `claude mcp remove aboutme`, rồi vào **Cài đặt** > **Tác
-       nhân đã kết nối** trên aboutme.vn để thu hồi quyền của Claude Code.
+  3. - vi: Để gỡ, chạy `claude mcp remove aboutme`, rồi vào **Cài đặt** > **Trợ
+       lý AI đã kết nối** trên aboutme.vn để thu hồi quyền của Claude Code.
      - en: To remove it, run `claude mcp remove aboutme`, then revoke Claude
-       Code's access in aboutme.vn **Settings** > **Connected agents**.
+       Code's access in aboutme.vn **Settings** > **Connected AI assistants**.
 - Command copy button name
   - vi: Sao chép lệnh
   - en: Copy command
@@ -276,10 +276,10 @@ strings.
        sách của dịch vụ đó. Xem [Chính sách quyền riêng tư].
      - en: Content the assistant reads goes to the AI service you chose, under
        that service's policy. See the [Privacy Policy].
-  5. - vi: Thu hồi bất cứ lúc nào trong [Cài đặt] > Tác nhân đã kết nối. Yêu cầu
-       tiếp theo của trợ lý sẽ bị từ chối; các thay đổi đã lưu vẫn còn.
-     - en: Revoke any time in [Settings] > Connected agents. The assistant's
-       next request is refused; changes it already saved stay.
+  5. - vi: Thu hồi bất cứ lúc nào trong [Cài đặt] > Trợ lý AI đã kết nối. Yêu
+       cầu tiếp theo của trợ lý sẽ bị từ chối; các thay đổi đã lưu vẫn còn.
+     - en: Revoke any time in [Settings] > Connected AI assistants. The
+       assistant's next request is refused; changes it already saved stay.
 
 ## Other AI assistants
 
@@ -320,10 +320,10 @@ strings.
        đã được dùng. Bắt đầu kết nối lại từ trợ lý.
      - en: The approval page says the request is invalid. / The request expired
        or was already used. Start the connection again from your assistant.
-  3. - vi: Trang báo bạn đã có 10 trợ lý được kết nối. / Thu hồi một trợ lý cũ
-       trong [Cài đặt], rồi kết nối lại.
-     - en: The page says you already have 10 connected agents. / Revoke an old
-       one in [Settings], then connect again.
+  3. - vi: Trang báo bạn đã có 10 trợ lý AI được kết nối. / Thu hồi một trợ lý
+       cũ trong [Cài đặt], rồi kết nối lại.
+     - en: The page says you already have 10 connected AI assistants. / Revoke
+       an old one in [Settings], then connect again.
   4. - vi: Báo quá nhiều lần thử. / aboutme.vn giới hạn số lần trợ lý đăng ký và
        đăng nhập. Đợi đến một giờ rồi thử lại.
      - en: It says there were too many attempts. / aboutme.vn limits how often

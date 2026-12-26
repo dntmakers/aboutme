@@ -1,84 +1,73 @@
-import type { PersonalDetail, PhotoCrop, Section } from '@aboutme/schema';
-
-import { defaultSectionNames } from '../components/editor/sectionTypes';
-import { isRecord } from './proposalGuards';
 import type {
   Proposal,
   ProposalChange,
-  ProposalEntry,
   ProposalItem,
+  ProposalItemKind,
 } from './proposals/types';
+import { valueReader, type ReadValue } from './proposalValues';
 import type {
   ResumeProposal,
   ResumeProposalChange,
   ResumeProposalItem,
 } from './proposalsApi';
 
-function isEntry(value: unknown): value is ProposalEntry {
-  return isRecord(value) && typeof value.id === 'string';
+interface ReadItem {
+  readonly item: ProposalItem;
+  readonly fits: boolean;
+  readonly readable: boolean;
 }
 
-function isSection(value: unknown): value is Section {
-  return isRecord(value)
-    && typeof value.sectionType === 'string'
-    && Object.hasOwn(defaultSectionNames, value.sectionType)
-    && Array.isArray(value.entries)
-    && value.entries.every(isEntry);
-}
+const EMPTY_SIDE: Readonly<Partial<Record<ProposalItemKind, unknown>>> = {
+  photo: false,
+  structure: { main: [], sidebar: [] },
+};
 
-function isDetails(value: unknown): value is PersonalDetail[] {
-  return Array.isArray(value) && value.every((detail) => isRecord(detail)
-    && typeof detail.id === 'string'
-    && typeof detail.type === 'string'
-    && typeof detail.value === 'string');
-}
-
-function isCrop(value: unknown): value is PhotoCrop {
-  return isRecord(value) && [value.x, value.y, value.width, value.height]
-    .every((side) => typeof side === 'number');
-}
-
-function sides<T>(
-  item: { readonly current: unknown; readonly proposed: unknown },
-  fits: (value: unknown) => value is T,
-): { current: T | null; proposed: T | null } | null {
-  const { current, proposed } = item;
-  return (current === null || fits(current))
-    && (proposed === null || fits(proposed))
-    ? { current, proposed }
-    : null;
-}
-
-function displayItem(item: ResumeProposalItem): ProposalItem | null {
+function readItem(item: ResumeProposalItem): ReadItem {
   const { key, status, target } = item;
-  switch (item.kind) {
-    case 'details': {
-      const values = sides(item, isDetails);
-      return values && { key, status, target, kind: 'details', ...values };
-    }
-    case 'photoCrop': {
-      const values = sides(item, isCrop);
-      return values && { key, status, target, kind: 'photoCrop', ...values };
-    }
-    case 'section': {
-      const values = sides(item, isSection);
-      return values && { key, status, target, kind: 'section', ...values };
-    }
-    case 'entry': {
-      const values = sides(item, isEntry);
-      return values && { key, status, target, kind: 'entry', ...values };
-    }
-    default:
-      return item;
+  const kind = item.kind as ProposalItemKind;
+  const read = valueReader(
+    kind, target.section?.sectionType ?? null, target.field);
+  const current = read(item.current);
+  const proposed = kind === 'photo' && item.proposed !== false
+    ? null
+    : read(item.proposed);
+  const nothing = (kind === 'section' || kind === 'entry')
+    && status !== 'applied'
+    && proposed?.value === null
+    && (current === null || current.value === null);
+  if (proposed === null || nothing) {
+    return {
+      item: { key, status, target, kind: 'unreadable', was: kind },
+      fits: false,
+      readable: false,
+    };
   }
+  const shown = (side: ReadValue | null) =>
+    side === null ? EMPTY_SIDE[kind] ?? null : side.value;
+  return {
+    item: {
+      key,
+      status,
+      target,
+      kind,
+      current: shown(current),
+      proposed: proposed.value,
+    } as ProposalItem,
+    fits: proposed.whole && current?.whole === true,
+    readable: proposed.whole,
+  };
 }
 
 function displayChange(change: ResumeProposalChange): ProposalChange | null {
-  const items = change.items.map(displayItem)
-    .filter((item): item is ProposalItem => item !== null);
-  return change.status === 'pending' && items.length < change.items.length
-    ? null
-    : { ...change, items };
+  const read = change.items.map(readItem);
+  if (change.status === 'pending' && !read.every((item) => item.fits)) {
+    return null;
+  }
+  return {
+    ...change,
+    items: read.map(({ item }) => item),
+    ...(read.every((item) => item.readable) ? {} : { unreadable: true }),
+  };
 }
 
 export function displayProposals(

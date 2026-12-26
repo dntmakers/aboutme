@@ -23,6 +23,7 @@ const fieldId = computed(() => props.id ?? `field-${generated}`);
     <Switch
       v-bind="$attrs"
       :id="fieldId"
+      class="p-0"
       :model-value="modelValue"
       :disabled="disabled"
       @update:model-value="(value) => emit('update:modelValue', Boolean(value))"

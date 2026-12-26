@@ -201,8 +201,12 @@ every truncated or clamped chrome text takes `padding-block-start: 0.3em` with
   with an `--accent` hover. `secondary` fills with `--secondary`; on
   `--surface-mist` in light theme, where the fills match, the outline variant
   takes its place. `ghost` has an `--accent` hover. `link` and `destructive`
-  follow the rules above. `default`, `link`, `seal`, and `destructive` are the
-  guarded edits of [ADR 0019](../../adr/0019-application-ui-toolkit.md).
+  follow the rules above. A `disabled` or `aria-disabled` button is at 50%
+  opacity and takes no hover fill; an `aria-disabled` one stays focusable and
+  names its reason
+  ([accessibility](responsive-and-accessibility.md#accessibility)). `default`,
+  `link`, `seal`, and `destructive` are the guarded edits of
+  [ADR 0019](../../adr/0019-application-ui-toolkit.md).
 - Inputs, selects, and textareas: `--background` fill, 1 px `--input` border, 10
   px radius, 40 px high and 44 under `pointer: coarse`, a 2 px `--ring` on
   focus. An invalid field takes a `--destructive` border and its message.

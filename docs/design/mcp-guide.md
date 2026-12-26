@@ -271,9 +271,10 @@ and the page must come down in the same release.
 5. **Claude first; other clients only after proof.** Approved (2026-09-27): one
    working path beats a list that fails. Visual Studio Code is the next
    candidate.
-6. **Public copy says “trợ lý AI”; Settings keeps “Tác nhân đã kết nối”.**
-   Approved (2026-09-27): the landing page and privacy policy already say “trợ
-   lý AI”; the guide quotes the Settings label as the screen shows it.
+6. **Every screen says “trợ lý AI”, Settings too.** Approved for public copy
+   (2026-09-27) and extended to Settings (2026-12-25): the section is “Trợ lý AI
+   đã kết nối” and “Connected AI assistants”, and the guide quotes that label as
+   the screen shows it.
 7. **Ship the compatibility fix first, as its own release, and the guide after
    an owner-run Claude proof in production.** Approved (2026-09-27): the guide
    must not teach steps that fail. Alternative: ship the guide with only the

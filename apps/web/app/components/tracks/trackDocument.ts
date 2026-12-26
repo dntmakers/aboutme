@@ -6,6 +6,18 @@ import {
   isRecord,
   isRevision,
 } from '@/components/projects/projectDocument';
+import {
+  httpsAddressProblem,
+  normalizeHttpsScheme,
+} from '@/utils/httpsAddress';
+import {
+  foldCase,
+  hasSpaceOrControl,
+  isPlainLine,
+  isPlainText,
+  normalizeLines,
+  trimText,
+} from '@/utils/plainText';
 
 export type TrackEntry = components['schemas']['TrackEntry'];
 export type TrackEntryContent = components['schemas']['TrackEntryContent'];
@@ -25,7 +37,6 @@ export const LINK_LIMIT = 5;
 export const URL_LENGTH = 1024;
 export const LABEL_LENGTH = 80;
 export const FIRST_DATE = '1970-01-01';
-const DAY_MS = 86_400_000;
 
 export interface TrackLinkDraft {
   url: string;
@@ -43,12 +54,15 @@ export interface TrackDraft {
 }
 
 export type TrackIssueField
-  = 'date' | 'title' | 'body' | 'technologies' | 'links';
+  = 'date' | 'kind' | 'title' | 'body' | 'technologies' | 'links';
+export type TrackLinkPart = 'url' | 'label';
 
 export interface TrackIssue {
   readonly field: TrackIssueField;
-  readonly code: 'required' | 'maxLength' | 'format' | 'maxItems' | 'range';
+  readonly code: 'required' | 'maxLength' | 'format' | 'scheme'
+    | 'characters' | 'duplicate' | 'maxItems' | 'range';
   readonly index?: number;
+  readonly part?: TrackLinkPart;
 }
 
 function twoDigits(value: number): string {
@@ -63,8 +77,9 @@ export function localToday(now: Date): string {
   ].join('-');
 }
 
-export function latestDate(now: Date): string {
-  return new Date(now.getTime() + DAY_MS).toISOString().slice(0, 10);
+export function localTomorrow(now: Date): string {
+  return localToday(
+    new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
 }
 
 export function utf8Bytes(value: string): number {
@@ -97,20 +112,20 @@ export function draftFromEntry(entry: TrackEntry): TrackDraft {
 }
 
 function blankLink(link: TrackLinkDraft): boolean {
-  return link.url.trim() === '' && link.label.trim() === '';
+  return trimText(link.url) === '' && trimText(link.label) === '';
 }
 
 export function contentFromDraft(draft: TrackDraft): TrackEntryContent {
   return {
     date: draft.date,
     kind: draft.kind,
-    title: draft.title.trim(),
-    body: draft.body.replace(/\r\n?/gu, '\n'),
-    technologies: [...draft.technologies],
-    links: draft.links.filter((link) => !blankLink(link)).map((link) => ({
-      url: link.url.trim(),
-      ...(link.label.trim() === '' ? {} : { label: link.label.trim() }),
-    })),
+    title: trimText(draft.title),
+    body: normalizeLines(draft.body),
+    technologies: draft.technologies.map(trimText),
+    links: draft.links.filter((link) => !blankLink(link)).map((link) => {
+      const label = trimText(link.label);
+      return { url: trimText(link.url), ...(label === '' ? {} : { label }) };
+    }),
     projectId: draft.projectId,
   };
 }
@@ -127,50 +142,80 @@ export function contentOf(
   return contentFromDraft({ ...draftFromEntry(entry), projectId });
 }
 
-export function validLink(value: string): boolean {
-  if (!value.startsWith('https://') || value.length > URL_LENGTH) return false;
-  try {
-    return new URL(value).hostname !== '';
-  } catch {
-    return false;
-  }
-}
-
-function validDate(value: string, now: Date): boolean {
+function validDate(value: string, latest: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/u.test(value)) return false;
-  return value >= FIRST_DATE && value <= latestDate(now);
+  const time = Date.parse(`${value}T00:00:00Z`);
+  return Number.isFinite(time)
+    && new Date(time).toISOString().startsWith(value)
+    && value >= FIRST_DATE
+    && value <= latest;
 }
 
-export function validateTrack(draft: TrackDraft, now: Date): TrackIssue[] {
+function titleIssue(value: string): TrackIssue['code'] | null {
+  const title = trimText(value);
+  if (title === '') return 'required';
+  if (!isPlainLine(title)) return 'characters';
+  return characterCount(title) > TITLE_LENGTH ? 'maxLength' : null;
+}
+
+function bodyIssue(value: string): TrackIssue['code'] | null {
+  const body = normalizeLines(value);
+  if (utf8Bytes(body) > BODY_BYTES) return 'maxLength';
+  return isPlainText(body) ? null : 'characters';
+}
+
+function technologiesIssue(
+  values: readonly string[],
+): TrackIssue['code'] | null {
+  if (values.length > ENTRY_TECHNOLOGY_LIMIT) return 'maxItems';
+  const names = values.map(trimText);
+  if (names.includes('')) return 'required';
+  if (!names.every(isPlainLine)) return 'characters';
+  if (names.some((name) => characterCount(name) > ENTRY_TECHNOLOGY_LENGTH)) {
+    return 'maxLength';
+  }
+  return new Set(names.map(foldCase)).size < names.length ? 'duplicate' : null;
+}
+
+function addressIssue(value: string): TrackIssue['code'] | null {
+  const address = trimText(value);
+  if (address === '') return 'required';
+  const problem = httpsAddressProblem(address);
+  if (problem === 'scheme') return 'scheme';
+  if (problem !== null || hasSpaceOrControl(address)) return 'format';
+  return utf8Bytes(normalizeHttpsScheme(address)) > URL_LENGTH
+    ? 'maxLength'
+    : null;
+}
+
+function labelIssue(value: string): TrackIssue['code'] | null {
+  const label = trimText(value);
+  if (!isPlainLine(label)) return 'characters';
+  return characterCount(label) > LABEL_LENGTH ? 'maxLength' : null;
+}
+
+export function validateTrack(
+  draft: TrackDraft,
+  latest: string,
+): TrackIssue[] {
   const issues: TrackIssue[] = [];
-  if (!validDate(draft.date, now)) {
-    issues.push({ field: 'date', code: 'range' });
-  }
-  const title = draft.title.trim();
-  if (title === '') {
-    issues.push({ field: 'title', code: 'required' });
-  } else if (characterCount(title) > TITLE_LENGTH) {
-    issues.push({ field: 'title', code: 'maxLength' });
-  }
-  if (utf8Bytes(draft.body) > BODY_BYTES) {
-    issues.push({ field: 'body', code: 'maxLength' });
-  }
-  if (draft.technologies.length > ENTRY_TECHNOLOGY_LIMIT) {
-    issues.push({ field: 'technologies', code: 'maxItems' });
-  } else if (draft.technologies.some((item) =>
-    characterCount(item) > ENTRY_TECHNOLOGY_LENGTH)) {
-    issues.push({ field: 'technologies', code: 'maxLength' });
-  }
-  if (draft.links.length > LINK_LIMIT) {
-    issues.push({ field: 'links', code: 'maxItems' });
-  }
+  const check = (
+    issue: Omit<TrackIssue, 'code'>,
+    code: TrackIssue['code'] | null,
+  ): void => {
+    if (code !== null) issues.push({ ...issue, code });
+  };
+  check({ field: 'date' }, validDate(draft.date, latest) ? null : 'range');
+  check({ field: 'kind' }, isTrackKind(draft.kind) ? null : 'format');
+  check({ field: 'title' }, titleIssue(draft.title));
+  check({ field: 'body' }, bodyIssue(draft.body));
+  check({ field: 'technologies' }, technologiesIssue(draft.technologies));
+  check(
+    { field: 'links' }, draft.links.length > LINK_LIMIT ? 'maxItems' : null);
   draft.links.forEach((link, index) => {
     if (blankLink(link)) return;
-    if (!validLink(link.url.trim())) {
-      issues.push({ field: 'links', code: 'format', index });
-    } else if (characterCount(link.label.trim()) > LABEL_LENGTH) {
-      issues.push({ field: 'links', code: 'maxLength', index });
-    }
+    check({ field: 'links', index, part: 'url' }, addressIssue(link.url));
+    check({ field: 'links', index, part: 'label' }, labelIssue(link.label));
   });
   return issues;
 }

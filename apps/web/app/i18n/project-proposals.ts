@@ -7,8 +7,11 @@ type ProjectProposalsCopy = {
   readonly changedFields: (count: number) => string;
   readonly languageAdded: (language: string) => string;
   readonly languageRemoved: (language: string) => string;
+  readonly languageRemovedShow: string;
   readonly defaultLanguage: string;
-  readonly deletePages: string;
+  readonly deleteEffect: (
+    count: number, titles: readonly string[],
+  ) => string;
   readonly publicEffect: (
     count: number, titles: readonly string[],
   ) => string;
@@ -40,9 +43,12 @@ export const projectProposalsCopy: WorkspaceCopy<ProjectProposalsCopy> = {
     changedFields: (count) => `${count} trường thay đổi`,
     languageAdded: (language) => `Thêm ngôn ngữ ${language}`,
     languageRemoved: (language) =>
-      `Bỏ ngôn ngữ ${language} cùng nội dung của nó`,
+      `Bỏ ngôn ngữ ${language} và toàn bộ nội dung bằng ngôn ngữ này`,
+    languageRemovedShow: 'Xem nội dung sẽ bị xóa',
     defaultLanguage: 'Ngôn ngữ mặc định',
-    deletePages: 'Các trang dự án công khai của nó sẽ ngừng hoạt động.',
+    deleteEffect: (count, titles) => `Dự án đang hiện trên ${count} CV công `
+      + `khai (${quoted(titles)}). Khi bạn chấp nhận, trang dự án ở đó ngừng `
+      + 'hoạt động ngay.',
     publicEffect: (count, titles) => `Dự án đang hiện trên ${count} CV công `
       + `khai (${quoted(titles)}). Khi bạn chấp nhận, trang dự án ở các CV `
       + 'đó đổi ngay.',
@@ -61,11 +67,11 @@ export const projectProposalsCopy: WorkspaceCopy<ProjectProposalsCopy> = {
     acceptedPublic: (count) => 'Đã chấp nhận. Dự án đã được cập nhật, và '
       + `${count} CV công khai đang hiển thị nội dung mới.`,
     deletedByAccept: (name) =>
-      `Đã xóa dự án ${name} theo đề xuất bạn chấp nhận.`,
+      `Đã xóa dự án “${name}” theo đề xuất bạn đã chấp nhận.`,
     rejected: 'Đã từ chối đề xuất. Dự án không thay đổi.',
     dismissed: 'Đã bỏ qua đề xuất không còn áp dụng được.',
-    invalid: 'Không thể chấp nhận vì dự án sau thay đổi không đạt các kiểm '
-      + 'tra hiện tại. Dự án không thay đổi.',
+    invalid: 'Chưa chấp nhận được đề xuất này: nếu áp dụng, dự án sẽ thiếu '
+      + 'thông tin bắt buộc hoặc vượt giới hạn cho phép. Dự án không thay đổi.',
     loadFailed: 'Không tải được các đề xuất cho dự án này.',
   },
   en: {
@@ -79,9 +85,14 @@ export const projectProposalsCopy: WorkspaceCopy<ProjectProposalsCopy> = {
       : `${count} fields change`,
     languageAdded: (language) => `Add the language ${language}`,
     languageRemoved: (language) =>
-      `Remove the language ${language} and its text`,
+      `Remove ${language} and its text`,
+    languageRemovedShow: 'Show the text to be deleted',
     defaultLanguage: 'Default language',
-    deletePages: 'Its public project pages stop working.',
+    deleteEffect: (count, titles) => count === 1
+      ? `This project is shown on 1 public resume (${quoted(titles)}). When `
+      + 'you accept, its page there stops working at once.'
+      : `This project is shown on ${count} public resumes (${quoted(titles)}).`
+        + ' When you accept, its pages there stop working at once.',
     publicEffect: (count, titles) => count === 1
       ? `This project is shown on 1 public resume (${quoted(titles)}). When `
       + 'you accept, its page on it changes at once.'
@@ -104,11 +115,11 @@ export const projectProposalsCopy: WorkspaceCopy<ProjectProposalsCopy> = {
       : `Accepted. The project is updated, and ${count} public resumes now `
         + 'show it.',
     deletedByAccept: (name) =>
-      `Deleted the project ${name}, as the proposal you accepted asked.`,
+      `Accepted the proposal and deleted “${name}”.`,
     rejected: 'Rejected the proposal. The project didn\'t change.',
     dismissed: 'Dismissed the proposal that no longer applied.',
-    invalid: 'This can\'t be accepted because the project wouldn\'t pass the '
-      + 'current checks with it. Nothing changed.',
+    invalid: 'This proposal can\'t be accepted: the project would be missing '
+      + 'a required field or go over a limit. The project didn\'t change.',
     loadFailed: 'Couldn\'t load the proposals for this project.',
   },
 };

@@ -1,6 +1,6 @@
 import type { ProjectEntry } from '@aboutme/schema';
 
-import { plainText } from '../../utils/plainText';
+import { htmlText } from '../../utils/htmlText';
 import {
   characterCount,
   isLanguageKey,
@@ -32,7 +32,7 @@ export function projectFromEntry(
   language: string,
 ): CreateProjectRequest {
   const role = entry.subtitle?.trim() ?? '';
-  const summary = cut(plainText(entry.description ?? ''), TEXT_LIMITS.summary);
+  const summary = cut(htmlText(entry.description ?? ''), TEXT_LIMITS.summary);
   const link = httpsLink(entry.link);
   return {
     defaultLanguage: language,

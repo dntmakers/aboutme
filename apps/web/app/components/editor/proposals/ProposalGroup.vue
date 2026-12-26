@@ -1,19 +1,25 @@
 <script setup lang="ts">
 import { Bot } from '@lucide/vue';
-import { computed, ref, useId } from 'vue';
+import { computed, ref, useId, watch } from 'vue';
 
 import { Button } from '@/components/ui/button';
 import type {
   Proposal,
   ProposalContext,
 } from '../../../editor/proposals/types';
-import type { CardState, GroupState } from '../../../editor/proposalState';
+import type {
+  CardState,
+  GroupState,
+  ResultBanner,
+} from '../../../editor/proposalState';
 import { editorProposalsCopy } from '../../../i18n/editor-proposals';
+import { proposalClaimsCopy } from '../../../i18n/proposal-claims';
 import StatusBanner from '../../app/StatusBanner.vue';
 import ProposalCard from './ProposalCard.vue';
+import { expiryText, type OpenablePlace } from './proposalFormat';
+import ProposalResult from './ProposalResult.vue';
 
 const PAGE = 20;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 const props = defineProps<{
   readonly proposal: Proposal;
@@ -23,6 +29,9 @@ const props = defineProps<{
   readonly acceptBlocked: boolean;
   readonly blockedId: string;
   readonly offline: boolean;
+  readonly offlineId: string;
+  readonly result: ResultBanner | null;
+  readonly reveal?: string;
   readonly locked: boolean;
   readonly now: Date;
 }>();
@@ -32,6 +41,8 @@ const emit = defineEmits<{
   'dismiss': [proposalId: string, changeId: string];
   'accept-all': [proposalId: string];
   'reject-all': [proposalId: string];
+  'open-history': [];
+  'open-place': [place: OpenablePlace, changeId: string];
 }>();
 
 const { locale } = useLocale();
@@ -44,14 +55,22 @@ const name = computed(
 const shown = computed(() => props.proposal.changes.slice(0, limit.value));
 const pendingCount = computed(() => props.proposal.changes
   .filter((change) => change.status === 'pending').length);
-const expiry = computed(() => {
-  const end = new Date(props.proposal.expiresAt);
-  if (end.toDateString() === props.now.toDateString()) {
-    return copy.value.expiresToday;
-  }
-  const days = Math.ceil((end.getTime() - props.now.getTime()) / DAY_MS);
-  return days <= 0 ? copy.value.expiresToday : copy.value.expires(days);
-});
+const unsourcedCount = computed(() => props.proposal.changes
+  .filter((change) => change.status === 'pending'
+    && change.claims.some((claim) => claim.source === null)).length);
+const meta = computed(() => [
+  expiryText(props.proposal.expiresAt, props.now, locale.value),
+  ...(unsourcedCount.value > 0
+    ? [proposalClaimsCopy[locale.value].count(unsourcedCount.value)]
+    : []),
+  ...(props.proposal.assistant.connected ? [] : [copy.value.disconnected]),
+].join(' · '));
+const resultAtEnd = computed(() => props.result !== null
+  && !shown.value.some((change) => change.id === props.result?.at?.before));
+watch(() => props.reveal, (id) => {
+  const at = props.proposal.changes.findIndex((change) => change.id === id);
+  if (at >= limit.value) limit.value = Math.ceil((at + 1) / PAGE) * PAGE;
+}, { immediate: true });
 const alert = computed(() => {
   const value = props.state?.alert;
   if (value === undefined) return undefined;
@@ -59,6 +78,7 @@ const alert = computed(() => {
     case 'staleAll':
       return { kind: 'info' as const, text: copy.value.staleAll(value.count) };
     case 'invalidAll':
+    case 'projectLinkedAll':
     case 'failed':
       return { kind: 'error' as const, text: copy.value[value.kind] };
     default:
@@ -68,10 +88,25 @@ const alert = computed(() => {
 const acceptDisabled = computed(() => props.acceptBlocked || props.offline);
 const actionClass = 'h-9 max-[42rem]:h-10 max-[42rem]:flex-1';
 
+const asked = ref<'accept' | 'reject' | null>(null);
+const blockedNote = computed(() => {
+  if (asked.value === null) return '';
+  if (props.offline) return copy.value.offlineBlocked;
+  return asked.value === 'accept' && props.acceptBlocked
+    ? copy.value.acceptBlocked
+    : '';
+});
+const reasonIds = (accept: boolean) => [
+  ...(accept && props.acceptBlocked ? [props.blockedId] : []),
+  ...(props.offline ? [props.offlineId] : []),
+].join(' ') || undefined;
+
 function acceptAll(): void {
+  asked.value = acceptDisabled.value ? 'accept' : null;
   if (!acceptDisabled.value) emit('accept-all', props.proposal.id);
 }
 function rejectAll(): void {
+  asked.value = props.offline ? 'reject' : null;
   if (!props.offline) emit('reject-all', props.proposal.id);
 }
 </script>
@@ -102,41 +137,12 @@ function rejectAll(): void {
           {{ copy.groupCount(proposal.changes.length) }}
         </span>
       </h3>
-      <p class="text-xs text-muted-foreground">
-        {{ expiry }}
-        <template v-if="!proposal.assistant.connected">
-          {{ copy.disconnected }}
-        </template>
-      </p>
-      <div
-        v-if="proposal.changes.length >= 2"
-        class="flex gap-2 max-[22.5rem]:flex-wrap"
+      <p
+        class="text-xs text-muted-foreground"
+        data-group-meta
       >
-        <Button
-          v-if="pendingCount >= 2"
-          :aria-describedby="acceptBlocked ? blockedId : undefined"
-          :aria-disabled="acceptDisabled ? 'true' : undefined"
-          :class="actionClass"
-          data-action="proposal-accept-all"
-          :disabled="locked"
-          type="button"
-          variant="outline"
-          @click="acceptAll"
-        >
-          {{ copy.acceptAll }}
-        </Button>
-        <Button
-          :aria-disabled="offline ? 'true' : undefined"
-          :class="actionClass"
-          data-action="proposal-reject-all"
-          :disabled="locked"
-          type="button"
-          variant="ghost"
-          @click="rejectAll"
-        >
-          {{ copy.rejectAll }}
-        </Button>
-      </div>
+        {{ meta }}
+      </p>
     </div>
     <StatusBanner
       v-if="alert"
@@ -151,8 +157,14 @@ function rejectAll(): void {
       <li
         v-for="change in shown"
         :key="change.id"
-        class="min-w-0"
+        class="grid min-w-0 gap-3"
       >
+        <ProposalResult
+          v-if="result !== null && result.at?.before === change.id"
+          :banner="result"
+          :public-link="context.publicLink"
+          @open-history="emit('open-history')"
+        />
         <ProposalCard
           :accept-blocked="acceptBlocked"
           :assistant-name="name"
@@ -162,10 +174,22 @@ function rejectAll(): void {
           :locked="locked"
           :now="now"
           :offline="offline"
+          :offline-id="offlineId"
           :state="cards[change.id]"
           @accept="emit('accept', proposal.id, $event)"
           @dismiss="emit('dismiss', proposal.id, $event)"
+          @open-place="emit('open-place', $event, change.id)"
           @reject="emit('reject', proposal.id, $event)"
+        />
+      </li>
+      <li
+        v-if="result !== null && resultAtEnd"
+        class="min-w-0"
+      >
+        <ProposalResult
+          :banner="result"
+          :public-link="context.publicLink"
+          @open-history="emit('open-history')"
         />
       </li>
     </ul>
@@ -179,5 +203,42 @@ function rejectAll(): void {
     >
       {{ copy.moreCards(proposal.changes.length - limit) }}
     </Button>
+    <div
+      v-if="proposal.changes.length >= 2"
+      class="flex gap-2 max-[22.5rem]:flex-wrap"
+    >
+      <Button
+        v-if="pendingCount >= 2"
+        :aria-describedby="reasonIds(true)"
+        :aria-disabled="acceptDisabled ? 'true' : undefined"
+        :class="actionClass"
+        data-action="proposal-accept-all"
+        :disabled="locked"
+        type="button"
+        variant="outline"
+        @click="acceptAll"
+      >
+        {{ copy.acceptAll }}
+      </Button>
+      <Button
+        :aria-describedby="reasonIds(false)"
+        :aria-disabled="offline ? 'true' : undefined"
+        :class="actionClass"
+        data-action="proposal-reject-all"
+        :disabled="locked"
+        type="button"
+        variant="ghost"
+        @click="rejectAll"
+      >
+        {{ copy.rejectAll }}
+      </Button>
+    </div>
+    <p
+      class="text-sm text-muted-foreground empty:hidden"
+      data-blocked-note
+      role="status"
+    >
+      {{ blockedNote }}
+    </p>
   </section>
 </template>

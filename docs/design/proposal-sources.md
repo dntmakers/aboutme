@@ -282,33 +282,37 @@ none. Copy is in `apps/web/app/i18n/proposal-claims.ts`.
  Nguồn trợ lý nêu: tài liệu bạn đưa, “2025 annual report”
 ```
 
-| Element        | Value                                                                                                                                 |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Block          | 16 px above, a 1 px `--hairline` top rule, 12 px padding above the heading; full width at every breakpoint                            |
-| Heading        | `h4`, 14/1.5, weight 600, `--foreground`                                                                                              |
-| List           | `ul`; unsourced claims first, then stored order; items separated by 12 px; five shown, the rest behind a `link` button                |
-| No source chip | Pill, 1 px `--input` border, no fill, 12/1.5 weight 600, `--foreground`, 2 px by 8 px padding, `CircleHelp` icon 14 px, `aria-hidden` |
-| Numbers        | After the chip, 12/1.5, weight 600, tabular digits, 8 px gap, wrapping; joined by a comma and a space                                 |
-| Line           | 14/1.5, weight 500, wraps with `overflow-wrap: anywhere`; plain text only, never HTML                                                 |
-| Source line    | 14/1.5, `--muted-foreground`                                                                                                          |
-| Panel summary  | One line above the changes when any pending change has an unsourced claim, 14/1.5, `role="status"`                                    |
+| Element           | Value                                                                                                                                                                 |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Block             | 16 px above, a 1 px `--hairline` top rule, 12 px padding above the heading; full width at every breakpoint                                                            |
+| Heading           | `h5` inside a resume card, `h4` inside a project card, one level under the card's title; 14/1.5, weight 600, `--foreground`                                           |
+| Check line        | `check` under the heading when any claim has no source, 14/1.5, `--muted-foreground`                                                                                  |
+| List              | `ul`; unsourced claims first, then stored order; items separated by 12 px; five shown, the rest behind a `link` button                                                |
+| No source chip    | Pill, 1 px `--input` border, no fill and no icon, 12/1.5 weight 600, `--foreground`, 2 px by 8 px padding                                                             |
+| Numbers           | After the chip, 12/1.5, weight 600, tabular digits, 8 px gap, wrapping; joined by a comma and a space                                                                 |
+| Line              | 14/1.5, weight 500, wraps with `overflow-wrap: anywhere`; plain text only, never HTML                                                                                 |
+| Source line       | 14/1.5, `--muted-foreground`                                                                                                                                          |
+| Assistant's count | `count(n)` in the assistant's second line, after the expiry, when any of its pending changes has an unsourced claim ([assistants](ui/proposed-changes.md#assistants)) |
 
-The chip uses a border, an icon and words, with no color of its own, because a
-state is a mark and never a color ([tokens](ui/typography-and-tokens.md#rules)).
-It is not a warning: Accept, Reject and Accept all work the same with or without
-it. The Accept button of a change with unsourced claims gains `aria-describedby`
+The chip uses a border and words, with no color of its own, because a state is a
+mark and never a color ([tokens](ui/typography-and-tokens.md#rules)). It carries
+no icon: a question mark in a pill reads as a help button. It names the
+assistant, so the owner does not take it for a missing link on the resume. It is
+not a warning: Accept, Reject and Accept all work the same with or without it.
+The Accept button of a change with unsourced claims gains `aria-describedby`
 naming the block's heading. A stale change still shows its claims.
 
-| Key                      | Vietnamese                                                                    | English                                                                                    |
-| ------------------------ | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `heading`                | Nội dung mới                                                                  | New content                                                                                |
-| `unsourced`              | Chưa có nguồn                                                                 | No source                                                                                  |
-| `summary(n)`             | {n} thay đổi có nội dung mới chưa có nguồn. Hãy kiểm tra trước khi chấp nhận. | {n} changes add content with no source. Check them before you accept. (1: `1 change adds`) |
-| `source.owner_statement` | Nguồn trợ lý nêu: bạn nói trong cuộc trò chuyện                               | Source named by the assistant: you said it in the chat                                     |
-| `source.owner_document`  | Nguồn trợ lý nêu: tài liệu bạn đưa, “{note}”                                  | Source named by the assistant: a document you gave, “{note}”                               |
-| `source.resume`          | Nguồn trợ lý nêu: CV khác của bạn, “{note}”                                   | Source named by the assistant: another resume of yours, “{note}”                           |
-| `source.library_project` | Nguồn trợ lý nêu: dự án “{note}” trong thư viện                               | Source named by the assistant: library project “{note}”                                    |
-| `more(n)`                | Xem thêm {n} mục                                                              | Show {n} more                                                                              |
+| Key                      | Vietnamese                                                  | English                                                          |
+| ------------------------ | ----------------------------------------------------------- | ---------------------------------------------------------------- |
+| `heading`                | Nội dung mới                                                | New content                                                      |
+| `unsourced`              | Trợ lý chưa nêu nguồn                                       | No source named                                                  |
+| `check`                  | Hãy kiểm tra xem có đúng với bạn không trước khi chấp nhận. | Check that it is true for you before you accept.                 |
+| `count(n)`               | {n} thay đổi chưa nêu nguồn                                 | {n} changes with no source named (1: `1 change`)                 |
+| `source.owner_statement` | Nguồn trợ lý nêu: bạn nói trong cuộc trò chuyện             | Source named by the assistant: you said it in the chat           |
+| `source.owner_document`  | Nguồn trợ lý nêu: tài liệu bạn đưa, “{note}”                | Source named by the assistant: a document you gave, “{note}”     |
+| `source.resume`          | Nguồn trợ lý nêu: CV khác của bạn, “{note}”                 | Source named by the assistant: another resume of yours, “{note}” |
+| `source.library_project` | Nguồn trợ lý nêu: dự án “{note}” trong thư viện             | Source named by the assistant: library project “{note}”          |
+| `more(n)`                | Xem thêm {n} mục                                            | Show {n} more                                                    |
 
 A note renders in its own `bdi`, so a name written right to left cannot reorder
 the words around it. The screen cuts a line past 200 characters and a note past

@@ -38,7 +38,7 @@ export function sectionName(section: SectionRef): string {
 
 export function itemPlace(item: ProposalItem): PartPlace {
   const { section, entry } = item.target;
-  switch (item.kind) {
+  switch (item.kind === 'unreadable' ? item.was : item.kind) {
     case 'title':
     case 'language':
       return { area: 'metadata' };
@@ -76,7 +76,8 @@ export function itemPlace(item: ProposalItem): PartPlace {
 
 function isYearMonth(value: unknown): value is YearMonth {
   return typeof value === 'object' && value !== null && 'y' in value
-    && typeof value.y === 'number';
+    && typeof value.y === 'number'
+    && (!('m' in value) || typeof value.m === 'number');
 }
 
 export function readDate(value: unknown): DateRange | YearMonth | null {
@@ -96,6 +97,7 @@ function fieldValue(field: string, value: unknown): ProposalValue | null {
   if (field === 'isHidden') {
     return { type: 'hidden', hidden: value === true };
   }
+  if (field === 'projectId') return { type: 'linked', linked: value !== null };
   if (value === null || value === undefined || value === '') return null;
   if (field === 'dates' || field === 'date') {
     const date = readDate(value);
@@ -104,14 +106,14 @@ function fieldValue(field: string, value: unknown): ProposalValue | null {
   if (field === 'level') {
     return typeof value === 'number' ? { type: 'level', level: value } : null;
   }
-  return { type: 'text', text: String(value) };
+  return typeof value === 'string' ? { type: 'text', text: value } : null;
 }
 
 function entryFieldPart(item: ProposalItem): FieldPart | null {
   if (item.kind !== 'entryField') return null;
   const field = item.target.field;
   const section = item.target.section;
-  if (field === null || section === null || field === 'projectId') return null;
+  if (field === null || section === null) return null;
   const ref = {
     area: 'entry',
     sectionType: section.sectionType,
@@ -129,7 +131,8 @@ function entryFieldPart(item: ProposalItem): FieldPart | null {
   }
   if (
     field === 'dates' || field === 'date' || field === 'level'
-    || field === 'isHidden' || LINK_FIELDS.has(field)
+    || field === 'isHidden' || field === 'projectId'
+    || LINK_FIELDS.has(field)
   ) {
     return {
       kind: 'short',
@@ -411,7 +414,8 @@ export function displayParts(
     );
     const links = inserted !== undefined
       || own.some((item) => item.target.field === 'projectId');
-    const fields = own.map(entryFieldPart)
+    const fields = own.filter((item) => item.target.field !== 'projectId')
+      .map(entryFieldPart)
       .filter((part): part is FieldPart => part !== null);
     const pin = projectPin(project, context);
     const at = itemPlace(first);

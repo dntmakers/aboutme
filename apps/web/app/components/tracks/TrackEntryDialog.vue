@@ -13,22 +13,32 @@ import { characterCount, COUNTER_WINDOW }
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { useAccountChanged } from '@/composables/useAuth';
+import { useRevealedKeys } from '@/composables/useRevealedKeys';
 import type { TrackEditorController } from '@/composables/useTracks';
 import type { Locale } from '@/i18n/locale';
 import { projectsCopy } from '@/i18n/projects';
 import type { TracksCopy } from '@/i18n/tracks';
+import { trimText } from '@/utils/plainText';
 import { formatRelativeTime } from '@/utils/relativeTime';
 import {
   BODY_BYTES,
   BODY_WARNING_BYTES,
   ENTRY_TECHNOLOGY_LIMIT,
   FIRST_DATE,
-  latestDate,
   TITLE_LENGTH,
   utf8Bytes,
   type TrackEntry,
-  type TrackIssueField,
+  type TrackIssue,
+  type TrackLinkPart,
 } from './trackDocument';
+import {
+  issueControl,
+  issueKey,
+  issueMessage,
+  keyAfterLinkRemoval,
+  linkKey,
+} from './trackIssues';
 import TrackKindControl from './TrackKindControl.vue';
 import TrackLinksField from './TrackLinksField.vue';
 
@@ -50,14 +60,27 @@ const base = computed(() => props.editor.base.value);
 const notice = computed(() => props.editor.notice.value);
 const saving = computed(() => props.editor.saving.value);
 const issues = computed(() => props.editor.issues.value);
-const titleLength = computed(() => characterCount(draft.value.title));
+const latest = computed(() => props.editor.latest.value);
+const { technologyText } = props.editor;
+const accountChanged = useAccountChanged();
+const technologies
+  = ref<InstanceType<typeof ProjectTechnologies> | null>(null);
+const revealed = useRevealedKeys(() => issues.value.map(issueKey));
+const titleLength = computed(
+  () => characterCount(trimText(draft.value.title)));
 const bytes = computed(() => utf8Bytes(draft.value.body));
-const has = (field: TrackIssueField) =>
-  issues.value.some((issue) => issue.field === field);
-const bodyHint = computed(() =>
-  bytes.value >= BODY_WARNING_BYTES && bytes.value <= BODY_BYTES
-    ? `${props.copy.bodyHint} ${props.copy.bodyNearLimit}`
-    : props.copy.bodyHint);
+const bodyHint = computed(() => {
+  if (bytes.value < BODY_WARNING_BYTES || errorOf('body') !== undefined) {
+    return props.copy.bodyHint;
+  }
+  return `${props.copy.bodyHint} ${bytes.value > BODY_BYTES
+    ? props.copy.bodyOverLimit
+    : props.copy.bodyNearLimit}`;
+});
+const technologiesError = computed(() => {
+  const issue = issueOf('technologies');
+  return issue === undefined ? undefined : messageOf(issue);
+});
 const agentLine = computed(() =>
   base.value !== null && base.value.updatedBy === 'agent'
     ? props.copy.editedByAssistant(
@@ -85,6 +108,34 @@ const projectOptions = computed(() => {
   ];
 });
 
+function issueOf(key: string): TrackIssue | undefined {
+  return issues.value.find((issue) => issueKey(issue) === key);
+}
+
+function messageOf(issue: TrackIssue): string {
+  return issueMessage(issue, props.copy, latest.value, props.locale);
+}
+
+function errorOf(key: string): string | undefined {
+  const issue = issueOf(key);
+  return issue !== undefined && revealed.shows(key)
+    ? messageOf(issue)
+    : undefined;
+}
+
+function left(key: string): void {
+  if (issueOf(key)?.code !== 'required') revealed.reveal(key);
+}
+
+function linkRemoving(index: number): void {
+  revealed.rename((key) => keyAfterLinkRemoval(key, index));
+}
+
+function linkError(index: number, part: TrackLinkPart): string | undefined {
+  return errorOf(linkKey(index, part));
+}
+
+watch([open, base], () => revealed.reset());
 watch(notice, async (next) => {
   if (next === null) return;
   await nextTick();
@@ -102,7 +153,23 @@ function cancel(): void {
   else close();
 }
 
+function firstBlocked(): string | null {
+  const held = technologies.value?.commit() ?? null;
+  const first = issues.value[0];
+  if (held !== null && (first === undefined || first.field === 'links')) {
+    return 'track-technologies';
+  }
+  return first === undefined ? null : issueControl(first);
+}
+
 async function save(): Promise<void> {
+  const blocked = firstBlocked();
+  if (blocked !== null) {
+    revealed.reveal(...issues.value.map(issueKey));
+    await nextTick();
+    document.getElementById(blocked)?.focus();
+    return;
+  }
   await props.editor.save();
   if (!props.editor.open.value) emit('closed');
 }
@@ -120,9 +187,11 @@ async function reload(): Promise<void> {
     :close-label="copy.close"
     :open="open"
     :restore-focus="false"
+    :submit-note="accountChanged ? copy.otherAccount : undefined"
     :submit-label="copy.save"
     :title="base === null ? copy.newTitle : copy.editTitle"
     class="sm:max-w-[36rem]"
+    pinned-actions
     @cancel="cancel"
     @submit="save"
   >
@@ -139,10 +208,10 @@ async function reload(): Promise<void> {
       kind="error"
       testid="track-notice"
     >
-      {{ message }}
+      <p>{{ message }}</p>
       <Button
         v-if="notice === 'changed-elsewhere'"
-        class="mt-2"
+        class="mt-2 pointer-coarse:h-11"
         data-action="track-reload"
         size="sm"
         type="button"
@@ -154,7 +223,7 @@ async function reload(): Promise<void> {
     </StatusBanner>
     <FormField
       id="track-date"
-      :error="has('date') ? copy.dateInvalid : undefined"
+      :error="errorOf('date')"
       :label="copy.date"
       name="date"
     >
@@ -165,10 +234,11 @@ async function reload(): Promise<void> {
           :aria-describedby="describedBy"
           :aria-invalid="invalid"
           :disabled="saving"
-          :max="latestDate(now)"
+          :max="latest"
           :min="FIRST_DATE"
           required
           type="date"
+          @blur="left('date')"
         />
       </template>
     </FormField>
@@ -181,6 +251,7 @@ async function reload(): Promise<void> {
         class="text-sm font-medium"
       >{{ copy.kind }}</span>
       <TrackKindControl
+        :disabled="saving"
         :kinds="copy.kinds"
         :label="copy.kind"
         :model-value="draft.kind"
@@ -189,20 +260,22 @@ async function reload(): Promise<void> {
     </div>
     <FormField
       id="track-title"
+      :error="errorOf('title')"
       :hint="copy.titleHint"
       :label="copy.entryTitle"
       name="title"
       required
     >
-      <template #default="{ id, describedBy }">
+      <template #default="{ id, describedBy, invalid }">
         <Input
           :id="id"
           v-model="draft.title"
           :aria-describedby="describedBy"
-          :aria-invalid="titleLength > TITLE_LENGTH || undefined"
+          :aria-invalid="invalid"
           :disabled="saving"
           autocomplete="off"
           required
+          @blur="left('title')"
         />
         <span
           v-if="titleLength >= TITLE_LENGTH - COUNTER_WINDOW"
@@ -216,7 +289,7 @@ async function reload(): Promise<void> {
     </FormField>
     <FormField
       id="track-body"
-      :error="has('body') ? copy.bodyOverLimit : undefined"
+      :error="errorOf('body')"
       :hint="bodyHint"
       :label="copy.body"
       name="body"
@@ -228,15 +301,20 @@ async function reload(): Promise<void> {
           :aria-describedby="describedBy"
           :aria-invalid="invalid"
           :disabled="saving"
-          :rows="6"
-          class="max-h-[25rem] min-h-40"
+          :rows="4"
+          class="max-h-[25rem] min-h-28"
+          @blur="left('body')"
         />
       </template>
     </FormField>
     <ProjectTechnologies
       id="track-technologies"
+      ref="technologies"
       v-model="draft.technologies"
+      v-model:text="technologyText"
       :copy="projectsCopy[locale]"
+      :disabled="saving"
+      :error="technologiesError"
       :limit="ENTRY_TECHNOLOGY_LIMIT"
       :suggestions="suggestions"
       ignore-case
@@ -245,7 +323,9 @@ async function reload(): Promise<void> {
       v-model="draft.links"
       :copy="copy"
       :disabled="saving"
-      :issues="issues"
+      :error-for="linkError"
+      @left="(index, part) => left(linkKey(index, part))"
+      @removing="linkRemoving"
     />
     <SelectField
       id="track-project"
@@ -256,11 +336,11 @@ async function reload(): Promise<void> {
       name="projectId"
       @update:model-value="draft.projectId = $event === '' ? null : $event"
     />
-    <template #footer>
+    <template #footer="{ noteId }">
       <Button
         v-if="base !== null"
         :disabled="saving"
-        class="sm:mr-auto"
+        class="pointer-coarse:h-11 sm:mr-auto"
         data-action="track-dialog-delete"
         type="button"
         variant="destructive"
@@ -270,6 +350,7 @@ async function reload(): Promise<void> {
       </Button>
       <Button
         :disabled="saving"
+        class="pointer-coarse:h-11"
         data-action="track-cancel"
         type="button"
         variant="outline"
@@ -278,7 +359,10 @@ async function reload(): Promise<void> {
         {{ copy.cancel }}
       </Button>
       <Button
+        :aria-describedby="noteId"
+        :aria-disabled="accountChanged || undefined"
         :disabled="!editor.canSave.value"
+        class="aria-disabled:opacity-50 pointer-coarse:h-11"
         data-action="track-save"
         type="submit"
       >

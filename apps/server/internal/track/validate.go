@@ -54,7 +54,7 @@ func validDate(value string, now time.Time) bool {
 	if !ok {
 		return false
 	}
-	year, month, day := now.UTC().Date()
+	year, month, day := now.UTC().Add(easternmostOffset).Date()
 	latest := time.Date(year, month, day+1, 0, 0, 0, 0, time.UTC)
 	earliest := time.Date(1970, time.January, 1, 0, 0, 0, 0, time.UTC)
 	return !date.Before(earliest) && !date.After(latest)
