@@ -374,7 +374,8 @@ export const editorFieldsCopy: WorkspaceCopy<EditorFieldsCopy> = {
       shortAddress: 'Short address',
       fullAddress: 'Full address',
       labelDisplay: 'Label',
-      labelHint: 'Shows the label you set, or the type\'s name when there is none.',
+      labelHint:
+        'Shows the label you set, or the type\'s name when there is none.',
       email: 'Email',
       phone: 'Phone',
       location: 'Location',
