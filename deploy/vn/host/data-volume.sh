@@ -41,9 +41,8 @@ if mountpoint -q "$mnt" && [ "$(findmnt -no SOURCE "$mnt")" = "$dev" ]; then
 fi
 
 if [ "$already_ours" = no ]; then
-  if lsblk -nro MOUNTPOINT "$dev" | grep -q .; then
-    die "$dev or one of its partitions is mounted"
-  fi
+  mounts=$(lsblk -nro MOUNTPOINT "$dev") || die "cannot inspect the mounts of $dev"
+  [ -z "$mounts" ] || die "$dev or one of its partitions is mounted"
   root_src=$(findmnt -no SOURCE /)
   root_disk=$(lsblk -no PKNAME "$root_src" 2>/dev/null | head -n1 || true)
   if [ -n "$root_disk" ]; then

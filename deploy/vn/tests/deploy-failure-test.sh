@@ -918,7 +918,7 @@ unset OWNER_FILE
 [[ -s $work/ssh-calls.log ]] || { echo "deploy.sh reached no SSH call" >&2; exit 1; }
 hash_failures=0
 mapfile -t required_files < <(sed -n '/^for required in /,/; do$/p' "$repo_root/deploy/vn/host/install.sh" | tr ' ;\\' '\n\n\n' | grep -E '^(host|scripts)/')
-((${#required_files[@]} >= 4)) && printf '%s\n' "${required_files[@]}" | grep -qxF scripts/image-prune.sh ||
+((${#required_files[@]} >= 4)) && grep -qxF scripts/image-prune.sh < <(printf '%s\n' "${required_files[@]}") ||
   { echo "install.sh required list parsed wrongly" >&2; exit 1; }
 for required in "${required_files[@]}"; do
   [[ $required == scripts/* && $required != scripts/crowdsec-privacy-notice.sh ]] || continue

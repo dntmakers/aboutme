@@ -398,8 +398,8 @@ if aboutme_edge_transition aboutme_stop_edge aboutme-caddy; then fail 'accepted 
 rm "$ABOUTME_TEST_STATE/transition-persists" "$work/run/crowdsec-retention-failed"
 
 for helper in step_maintenance_up step_app_down render_all step_app_up step_maintenance_down; do
-  sed -n "/^$helper() {/,/^}/p" "$root/deploy/vn/scripts/deploy-host.sh" |
-    grep -qE 'aboutme_edge_(transition|start)' || fail "$helper lacks edge serialization"
+  grep -qE 'aboutme_edge_(transition|start)' \
+    < <(sed -n "/^$helper() {/,/^}/p" "$root/deploy/vn/scripts/deploy-host.sh") || fail "$helper lacks edge serialization"
 done
 
 for unit in aboutme-caddy aboutme-server aboutme-web \
