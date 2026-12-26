@@ -37,6 +37,17 @@ export async function withDeadline<T>(
   }
 }
 
+export async function settlesBy(
+  work: Promise<unknown>,
+  deadline: number,
+): Promise<boolean> {
+  const settled = work.then(
+    () => true,
+    () => true,
+  );
+  return withDeadline(settled, deadline).catch(() => false);
+}
+
 export interface Clock {
   readonly now: () => number;
   readonly sleep: (ms: number) => Promise<void>;

@@ -154,13 +154,16 @@ rotation_rebind() {
   tag=$(jq -r .release_tag <<<"$live_release")
   [[ $confirmation == "resume-totp:$id:$tag:$(rotation_get .action.activeKeyId):$(rotation_get .action.previousKeyId)" ]] || refuse invalid_request 2
   [[ $("$lib/fence.sh" read 2>/dev/null | jq -r '.operation_id // "none"') == none ]] || refuse
-  if [[ $(jq -cS .release <<<"$state") == "$(jq -cS . <<<"$live_release")" ]]; then
+  rotation_preflight "$tag" || refuse
+  if jq -e --argjson live "$live_release" --arg flags "$flags_hash" --arg secret "$db_secret_id" \
+    '.release==$live and .flagsHash==$flags and .dbSecretId==$secret' <<<"$state" >/dev/null; then
     rotation_live || refuse
     operation_output "$id"
     return
   fi
   clock=$(rotation_clock) || refuse
-  rotation_set --argjson live "$live_release" --arg boot "${clock% *}" --argjson at "${clock#* }" '.release=$live | .challenge=null |
+  rotation_set --argjson live "$live_release" --arg flags "$flags_hash" --arg secret "$db_secret_id" --arg boot "${clock% *}" \
+    --argjson at "${clock#* }" '.release=$live | .flagsHash=$flags | .dbSecretId=$secret | .challenge=null |
     .proofReceipt=null | .action.credentialsOffActive=null | .action.enrollmentsOffActive=null | .rotation.zeroFirst=false |
     .rotation.zeroSecond=false | .rotation.proofs.serving=false | .rotation.switchBootId=$boot | .rotation.switchMonotonic=$at' || refuse
   rotation_live && operation_save || refuse

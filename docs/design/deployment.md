@@ -194,6 +194,10 @@ floor of any setting introduced after that release. It keeps the floors of
 settings the release reads, the release fence, the line grammar, the key slots
 and the secret references.
 
+That rule assumes each release floor is the first release that reads its
+setting, and a new floor must keep it so: `CHANGE_REVIEW_ENABLED` has the floor
+v0.10.7, the first release that reads it.
+
 The TOTP key ring uses two host secret slots, selected in
 `/etc/aboutme/flags.env`; the [key-management design](totp-key-management.md)
 owns the application key-ring contract.

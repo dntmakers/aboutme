@@ -276,7 +276,10 @@ an audit file, the journal or CI:
   guarantee.
 - After printing, the wrapper sends `shown` for the request, and only then
   outputs the plan. Without that record `apply` and `resume` close the plan as
-  `refused`. The host also closes it when it cannot write the reply.
+  `refused`. The host also closes it when it cannot write the reply. A host
+  still busy after 60 seconds returns the request without text; the same rule
+  keeps it from being applied. That request may still hold the fence until
+  `abort`, or a refused `apply` or `resume`, releases it.
 - This one step is bounded at 64 KiB and 24 lines. JSON escaping turns `<`, `>`
   and `&` into six bytes, so the 8 KiB of comment text can reach 48 KiB; the
   name, account line and framing add under 2 KiB. The 24 lines are the account
