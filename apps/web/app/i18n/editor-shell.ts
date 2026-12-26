@@ -43,8 +43,8 @@ export type EditorShellCopy = {
   readonly editorView: string;
   readonly sessionLostTitle: string;
   readonly sessionLostDescription: string;
+  readonly sessionLostClean: string;
   readonly discardAndSignIn: string;
-  readonly openSignIn: string;
   readonly resumeAfterSignIn: string;
   readonly checkFields: string;
   readonly issueRequired: string;
@@ -108,9 +108,9 @@ export const editorShellCopy: WorkspaceCopy<EditorShellCopy> = {
     editorView: 'Chế độ chỉnh sửa',
     sessionLostTitle: 'Đăng nhập để tiếp tục chỉnh sửa',
     sessionLostDescription: 'Bản nháp chưa lưu vẫn mở trong thẻ này.',
+    sessionLostClean: 'Phiên đăng nhập đã kết thúc. CV vẫn mở trong thẻ này.',
     discardAndSignIn: 'Bỏ bản nháp và đăng nhập',
-    openSignIn: 'Mở trang đăng nhập trong thẻ khác',
-    resumeAfterSignIn: 'Tiếp tục sau khi đăng nhập',
+    resumeAfterSignIn: 'Tôi đã đăng nhập, tiếp tục',
     checkFields: 'Kiểm tra các trường này',
     issueRequired: 'Thêm giá trị bắt buộc.',
     issueLimit: 'Giá trị này vượt quá giới hạn cho phép.',
@@ -203,9 +203,10 @@ export const editorShellCopy: WorkspaceCopy<EditorShellCopy> = {
     editorView: 'Editor view',
     sessionLostTitle: 'Sign in to continue editing',
     sessionLostDescription: 'Your unsaved work is still open in this tab.',
+    sessionLostClean: 'Your session ended. The resume is still open in this '
+      + 'tab.',
     discardAndSignIn: 'Discard and sign in',
-    openSignIn: 'Open sign-in in another tab',
-    resumeAfterSignIn: 'Resume after sign-in',
+    resumeAfterSignIn: 'I signed in, continue',
     checkFields: 'Check these fields',
     issueRequired: 'Add the required value.',
     issueLimit: 'This value is over the allowed limit.',

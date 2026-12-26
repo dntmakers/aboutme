@@ -44,6 +44,9 @@ const startMonth = ref(
 );
 const startYear = ref(restored?.startYear ?? toText(props.modelValue?.start.y));
 
+const nothingToClear = computed(() =>
+  props.modelValue === undefined && allEmpty() && !present.value);
+
 watch(
   [dirty, startYear, startMonth, endYear, endMonth, present],
   () => {
@@ -281,10 +284,12 @@ function toText(value: number | undefined): string {
       "
     />
     <Button
+      class="justify-self-start pointer-coarse:min-h-11"
       type="button"
       data-action="unset"
+      :disabled="nothingToClear"
       size="sm"
-      variant="ghost"
+      variant="outline"
       @click="unset"
     >
       {{ copy.remove }}

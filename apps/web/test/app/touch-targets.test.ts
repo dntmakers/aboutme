@@ -41,7 +41,7 @@ describe('touch targets under a coarse pointer', () => {
   it.each(['FormDialog.vue', 'ConfirmDialog.vue'])(
     'the actions of %s are 44 px high', (path) => {
       expect(webSource(`app/components/app/${path}`)
-        .match(/pointer-coarse:h-11/gu)).toHaveLength(2);
+        .match(/pointer-coarse:min-h-11/gu)).toHaveLength(2);
     });
 
   it('a dialog is closed with a 44 px button its title stays clear of',
@@ -91,8 +91,8 @@ describe('touch targets under a coarse pointer', () => {
       .toMatch(/actionClass = 'h-9 [^;]*pointer-coarse:h-11/u);
   });
 
-  it('a technology is removed with a 44 px button', () => {
+  it('a technology is removed with a 44 px target on a short chip', () => {
     expect(webSource('app/components/projects/ProjectTechnologies.vue'))
-      .toContain('pointer-coarse:size-11');
+      .toContain('pointer-coarse:after:-inset-2.5');
   });
 });

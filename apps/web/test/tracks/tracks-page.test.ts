@@ -498,8 +498,8 @@ describe('linking again', () => {
     await click('#track-add-text');
     await submitDialog();
     await vi.waitFor(() => expect(wrapper.find(again).exists()).toBe(true));
-    await vi.waitFor(() => expect(
-      document.activeElement?.hasAttribute('data-track-actions')).toBe(true));
+    await vi.waitFor(() => expect(document.activeElement
+      ?.getAttribute('data-track-actions')).toBe(item.id));
     return { wrapper, item };
   }
 

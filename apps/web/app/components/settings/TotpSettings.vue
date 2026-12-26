@@ -7,10 +7,12 @@ import StatusBanner from '../app/StatusBanner.vue';
 import { Button } from '../ui/button';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogIntro,
   DialogTitle,
 } from '../ui/dialog';
 import { Input } from '../ui/input';
@@ -317,87 +319,93 @@ async function confirmRemove(): Promise<void> {
       >
         <DialogHeader>
           <DialogTitle>{{ setupTitle }}</DialogTitle>
-          <DialogDescription>{{ copy.setupDescription }}</DialogDescription>
-          <HeldWorkNotice />
         </DialogHeader>
-        <p
-          v-if="replacing"
-          class="text-sm text-muted-foreground"
-          data-testid="totp-replace-notice"
-        >
-          {{ copy.replaceNotice }}
-        </p>
-        <svg
-          v-if="qr"
-          :aria-label="copy.qrAlt"
-          :viewBox="`0 0 ${qr.size} ${qr.size}`"
-          class="size-48 justify-self-center"
-          data-testid="totp-qr"
-          role="img"
-        >
-          <path
-            :d="qr.path"
-            fill="currentColor"
-          />
-        </svg>
-        <div class="grid gap-1.5">
-          <p class="text-sm font-medium">
-            {{ copy.secretLabel }}
-          </p>
-          <p
-            class="rounded-md border p-2 font-mono text-sm"
-            data-testid="totp-secret"
-          >
-            {{ secret ?? '' }}
-          </p>
-          <Button
-            class="justify-self-start"
-            data-testid="totp-secret-copy"
-            type="button"
-            variant="outline"
-            @click="copySecret"
-          >
-            {{ copy.copySecret }}
-          </Button>
-          <StatusBanner
-            v-if="secretCopied"
-            kind="success"
-            testid="totp-secret-copied"
-          >
-            {{ copy.secretCopied }}
-          </StatusBanner>
-        </div>
         <form
+          class="flex min-h-0 flex-auto flex-col
+            [@media(height<26rem)]:shrink-0"
           data-testid="totp-code-form"
           novalidate
           @submit.prevent="submitCode"
         >
-          <FormField
-            id="totp-code"
-            v-slot="{ id: fieldId, describedBy, invalid }"
-            :error="localFormatError ? copy.invalidFormat : undefined"
-            :label="copy.codeLabel"
-          >
-            <Input
-              :id="fieldId"
-              v-model="code"
-              :aria-describedby="describedBy"
-              :aria-invalid="invalid"
-              autocomplete="one-time-code"
-              data-testid="totp-code-input"
-              inputmode="numeric"
-              maxlength="6"
-              pattern="[0-9]*"
-            />
-          </FormField>
-          <StatusBanner
-            v-if="completeError"
-            kind="error"
-            testid="totp-setup-error"
-            focus-on-mount
-          >
-            {{ copy.errors[completeError] }}
-          </StatusBanner>
+          <DialogBody>
+            <DialogIntro>
+              <DialogDescription>{{ copy.setupDescription }}</DialogDescription>
+              <HeldWorkNotice />
+            </DialogIntro>
+            <p
+              v-if="replacing"
+              class="text-sm text-muted-foreground"
+              data-testid="totp-replace-notice"
+            >
+              {{ copy.replaceNotice }}
+            </p>
+            <svg
+              v-if="qr"
+              :aria-label="copy.qrAlt"
+              :viewBox="`0 0 ${qr.size} ${qr.size}`"
+              class="size-48 justify-self-center"
+              data-testid="totp-qr"
+              role="img"
+            >
+              <path
+                :d="qr.path"
+                fill="currentColor"
+              />
+            </svg>
+            <div class="grid gap-1.5">
+              <p class="text-sm font-medium">
+                {{ copy.secretLabel }}
+              </p>
+              <p
+                class="rounded-md border p-2 font-mono text-sm"
+                data-testid="totp-secret"
+              >
+                {{ secret ?? '' }}
+              </p>
+              <Button
+                class="justify-self-start"
+                data-testid="totp-secret-copy"
+                type="button"
+                variant="outline"
+                @click="copySecret"
+              >
+                {{ copy.copySecret }}
+              </Button>
+              <StatusBanner
+                v-if="secretCopied"
+                kind="success"
+                testid="totp-secret-copied"
+              >
+                {{ copy.secretCopied }}
+              </StatusBanner>
+            </div>
+            <FormField
+              id="totp-code"
+              v-slot="{ id: fieldId, describedBy, invalid }"
+              :error="localFormatError ? copy.invalidFormat : undefined"
+              :label="copy.codeLabel"
+            >
+              <Input
+                :id="fieldId"
+                v-model="code"
+                :aria-describedby="describedBy"
+                :aria-invalid="invalid"
+                autocomplete="one-time-code"
+                data-testid="totp-code-input"
+                inputmode="numeric"
+                maxlength="6"
+                pattern="[0-9]*"
+              />
+            </FormField>
+            <StatusBanner
+              v-if="completeError"
+              kind="error"
+              testid="totp-setup-error"
+              focus-on-mount
+            >
+              {{ copy.errors[completeError] }}
+            </StatusBanner>
+          </DialogBody>
           <DialogFooter>
             <Button
               data-testid="totp-setup-cancel"

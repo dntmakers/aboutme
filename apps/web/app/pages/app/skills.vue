@@ -217,8 +217,9 @@ async function tryAgain(): Promise<void> {
           >
             {{ copy.emptyLibrary }}
             <NuxtLink
-              class="inline-flex items-center font-semibold text-link underline
-                underline-offset-4 pointer-coarse:min-h-11"
+              class="relative inline-block font-semibold text-link underline
+                underline-offset-4 pointer-coarse:after:absolute
+                pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-3"
               to="/app/projects"
             >
               {{ copy.openProjects }}

@@ -162,6 +162,8 @@ export function useTrackProjects(
     resumesLoading.value = false;
     if (accountChanged.value) return;
     resumes.value = result.kind === 'ready' ? result.items : null;
+    if (result.kind === 'session-lost') addNotice.value = 'session-lost';
+    else if (addNotice.value === 'session-lost') addNotice.value = null;
   }
 
   function adopt(project: Project): void {

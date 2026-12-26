@@ -39,8 +39,8 @@ defineProps<{
         <td
           v-for="(cell, column) in row"
           :key="column"
-          class="px-3 py-2.5 align-top text-base wrap-anywhere
-            max-[42rem]:grid max-[42rem]:grid-cols-[6.5rem_minmax(0,1fr)]
+          class="px-3 py-2.5 align-top text-base max-[42rem]:grid
+            max-[42rem]:grid-cols-[6.5rem_minmax(0,1fr)]
             max-[42rem]:gap-x-3 max-[42rem]:p-0"
         >
           <span

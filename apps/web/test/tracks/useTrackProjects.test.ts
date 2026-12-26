@@ -24,7 +24,7 @@ function setup() {
   const controller = effectScope().run(() => useTrackProjects(list, {
     api, projects, auth, navigate, linker, uuid: sequence(),
   }))!;
-  return { api, projects, navigate, list, controller };
+  return { api, projects, navigate, list, linker, controller };
 }
 
 const body = { defaultLanguage: 'en', text: { en: { name: 'Indexing' } } };
@@ -172,5 +172,20 @@ describe('add an entry to a project', () => {
     await controller.add(entry(), 'project-1', addition);
 
     expect(api.replace.mock.calls.map((call) => call[1])).toEqual(['1', '2']);
+  });
+});
+
+describe('reading the resumes of a project', () => {
+  it('says the session ended until a read succeeds', async () => {
+    const { linker, controller } = setup();
+    linker.resumes.mockResolvedValue({ kind: 'session-lost' });
+    await controller.loadResumes();
+    expect(controller.addNotice.value).toBe('session-lost');
+    expect(controller.resumes.value).toBeNull();
+
+    linker.resumes.mockResolvedValue({ kind: 'ready', items: [] });
+    await controller.loadResumes();
+    expect(controller.addNotice.value).toBeNull();
+    expect(controller.resumes.value).toEqual([]);
   });
 });

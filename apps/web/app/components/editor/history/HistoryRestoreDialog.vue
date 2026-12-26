@@ -4,10 +4,12 @@ import { computed, ref } from 'vue';
 import HeldWorkNotice from '@/components/app/HeldWorkNotice.vue';
 import {
   AlertDialog,
+  AlertDialogBody,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
+  AlertDialogIntro,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
@@ -129,44 +131,48 @@ function onOpenAutoFocus(event: Event): void {
     >
       <AlertDialogHeader>
         <AlertDialogTitle>{{ copy.restoreTitle(time) }}</AlertDialogTitle>
-        <AlertDialogDescription
-          as="div"
-          class="grid gap-3 text-sm leading-normal"
-        >
-          <p class="font-semibold text-foreground">
-            <template v-if="link !== null">
-              {{ copy.restorePublic(link) }}
-            </template>
-            <template v-else>
-              {{ copy.restorePrivate }}
-            </template>
-          </p>
-          <p>{{ copy.restoreWhat(time) }}</p>
-          <p v-if="newTitle !== null">
-            {{ copy.restoreNewTitle(newTitle) }}
-          </p>
-          <p v-if="newLanguage !== null">
-            {{ copy.restoreNewLanguage(newLanguage) }}
-          </p>
-          <p>{{ copy.restoreKept }}</p>
-          <p>{{ copy.restoreUndoNote }}</p>
-        </AlertDialogDescription>
-        <HeldWorkNotice />
       </AlertDialogHeader>
-      <StatusBanner
-        v-if="alert !== null"
-        class="mt-0"
-        kind="error"
-      >
-        {{ alert }}
-      </StatusBanner>
-      <StatusBanner
-        v-if="restoreBlocked"
-        class="mt-0"
-        kind="error"
-      >
-        {{ copy.restoreBlocked }}
-      </StatusBanner>
+      <AlertDialogBody>
+        <AlertDialogIntro>
+          <AlertDialogDescription
+            as="div"
+            class="grid gap-3 text-left text-sm leading-normal"
+          >
+            <p class="font-semibold text-foreground">
+              <template v-if="link !== null">
+                {{ copy.restorePublic(link) }}
+              </template>
+              <template v-else>
+                {{ copy.restorePrivate }}
+              </template>
+            </p>
+            <p>{{ copy.restoreWhat(time) }}</p>
+            <p v-if="newTitle !== null">
+              {{ copy.restoreNewTitle(newTitle) }}
+            </p>
+            <p v-if="newLanguage !== null">
+              {{ copy.restoreNewLanguage(newLanguage) }}
+            </p>
+            <p>{{ copy.restoreKept }}</p>
+            <p>{{ copy.restoreUndoNote }}</p>
+          </AlertDialogDescription>
+          <HeldWorkNotice />
+        </AlertDialogIntro>
+        <StatusBanner
+          v-if="alert !== null"
+          class="mt-0"
+          kind="error"
+        >
+          {{ alert }}
+        </StatusBanner>
+        <StatusBanner
+          v-if="restoreBlocked"
+          class="mt-0"
+          kind="error"
+        >
+          {{ copy.restoreBlocked }}
+        </StatusBanner>
+      </AlertDialogBody>
       <AlertDialogFooter>
         <Button
           ref="cancelButton"

@@ -192,16 +192,20 @@ function refuse(kind: 'reject' | 'dismiss'): void {
         >{{ copy.updatedTag }}</span>
       </div>
       <p
-        class="truncate text-xs leading-normal text-muted-foreground"
+        class="flex min-w-0 gap-x-1 text-xs leading-normal
+          text-muted-foreground"
         data-change-meta
         :title="meta"
       >
-        <bdi>{{ assistantName }}</bdi>
-        ·
-        <time :datetime="change.updatedAt">{{ time }}</time>
-        <template v-if="relative !== null">
-          · {{ relative }}
-        </template>
+        <bdi class="-mt-[0.3em] min-w-0 truncate pt-[0.3em]">{{
+          assistantName
+        }}</bdi>
+        <span class="shrink-0">·
+          <time :datetime="change.updatedAt">{{ time }}</time>
+          <template v-if="relative !== null">
+            · {{ relative }}
+          </template>
+        </span>
       </p>
       <Button
         v-if="openable !== null"

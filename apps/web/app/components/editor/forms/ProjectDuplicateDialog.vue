@@ -4,10 +4,12 @@ import { ref } from 'vue';
 import HeldWorkNotice from '@/components/app/HeldWorkNotice.vue';
 import {
   AlertDialog,
+  AlertDialogBody,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
+  AlertDialogIntro,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
@@ -42,11 +44,15 @@ function onOpenChange(open: boolean): void {
     <AlertDialogContent @open-auto-focus="onOpenAutoFocus">
       <AlertDialogHeader>
         <AlertDialogTitle>{{ title }}</AlertDialogTitle>
-        <AlertDialogDescription class="break-words">
-          {{ question }}
-        </AlertDialogDescription>
-        <HeldWorkNotice />
       </AlertDialogHeader>
+      <AlertDialogBody>
+        <AlertDialogIntro>
+          <AlertDialogDescription class="break-words">
+            {{ question }}
+          </AlertDialogDescription>
+          <HeldWorkNotice />
+        </AlertDialogIntro>
+      </AlertDialogBody>
       <AlertDialogFooter>
         <Button
           data-action="cancel-duplicate-entry"

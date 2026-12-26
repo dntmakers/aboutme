@@ -8,10 +8,12 @@ import {
 } from 'vue';
 import {
   AlertDialog,
+  AlertDialogBody,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
+  AlertDialogIntro,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
@@ -123,40 +125,44 @@ function onEscape(event: Event): void {
     >
       <AlertDialogHeader>
         <AlertDialogTitle>{{ title }}</AlertDialogTitle>
-        <AlertDialogDescription v-if="description !== undefined">
-          {{ description }}
-        </AlertDialogDescription>
-        <div
-          v-if="$slots['header-actions']"
-          class="flex justify-center sm:justify-start"
-        >
-          <slot name="header-actions" />
-        </div>
-        <HeldWorkNotice />
       </AlertDialogHeader>
-      <StatusBanner
-        v-if="error !== undefined"
-        kind="error"
-      >
-        {{ error }}
-        <slot name="error-action" />
-      </StatusBanner>
-      <div
-        v-if="confirmText !== undefined"
-        class="grid gap-1.5"
-      >
-        <Label :for="confirmId">{{ inputLabel }}</Label>
-        <Input
-          :id="confirmId"
-          v-model="typed"
-          autocomplete="off"
-          :disabled="busy"
-        />
-      </div>
+      <AlertDialogBody>
+        <AlertDialogIntro>
+          <AlertDialogDescription v-if="description !== undefined">
+            {{ description }}
+          </AlertDialogDescription>
+          <div
+            v-if="$slots['header-actions']"
+            class="flex justify-center sm:justify-start"
+          >
+            <slot name="header-actions" />
+          </div>
+          <HeldWorkNotice />
+        </AlertDialogIntro>
+        <StatusBanner
+          v-if="error !== undefined"
+          kind="error"
+        >
+          {{ error }}
+          <slot name="error-action" />
+        </StatusBanner>
+        <div
+          v-if="confirmText !== undefined"
+          class="grid gap-1.5"
+        >
+          <Label :for="confirmId">{{ inputLabel }}</Label>
+          <Input
+            :id="confirmId"
+            v-model="typed"
+            autocomplete="off"
+            :disabled="busy"
+          />
+        </div>
+      </AlertDialogBody>
       <AlertDialogFooter>
         <Button
           ref="cancelButton"
-          class="pointer-coarse:h-11"
+          class="pointer-coarse:min-h-11"
           :data-action="cancelAction"
           :disabled="busy"
           type="button"
@@ -167,7 +173,7 @@ function onEscape(event: Event): void {
         </Button>
         <Button
           ref="confirmButton"
-          class="pointer-coarse:h-11"
+          class="pointer-coarse:min-h-11"
           :data-action="confirmAction"
           :disabled="!canConfirm"
           type="button"

@@ -185,7 +185,7 @@ async function reload(): Promise<void> {
     :title="base === null ? copy.newTitle : copy.editTitle"
     :unsaved="editor.dirty.value"
     class="sm:max-w-[36rem]"
-    pinned-actions
+    actions-in-row
     @cancel="close"
     @submit="save"
   >
@@ -335,7 +335,7 @@ async function reload(): Promise<void> {
       <Button
         v-if="base !== null"
         :disabled="saving"
-        class="pointer-coarse:h-11 sm:mr-auto"
+        class="pointer-coarse:min-h-11 sm:mr-auto"
         data-action="track-dialog-delete"
         type="button"
         variant="destructive"
@@ -345,7 +345,7 @@ async function reload(): Promise<void> {
       </Button>
       <Button
         :disabled="saving"
-        class="pointer-coarse:h-11"
+        class="pointer-coarse:min-h-11"
         data-action="track-cancel"
         type="button"
         variant="outline"
@@ -357,7 +357,7 @@ async function reload(): Promise<void> {
         :aria-describedby="noteId"
         :aria-disabled="accountChanged || undefined"
         :disabled="!editor.canSave.value"
-        class="aria-disabled:opacity-50 pointer-coarse:h-11"
+        class="aria-disabled:opacity-50 pointer-coarse:min-h-11"
         data-action="track-save"
         type="submit"
       >

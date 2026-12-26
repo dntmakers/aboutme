@@ -6,7 +6,7 @@ defineProps<{
   readonly allTo: string;
 }>();
 
-const linkClass = 'inline-flex items-center underline-offset-4 wrap-anywhere '
+const linkClass = 'inline-flex items-center text-link underline-offset-4 '
   + 'hover:underline focus-visible:underline pointer-coarse:min-h-11';
 </script>
 

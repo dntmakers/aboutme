@@ -140,10 +140,12 @@ function toText(value: number | undefined): string {
       </template>
     </FormField>
     <Button
+      class="justify-self-start pointer-coarse:min-h-11"
       type="button"
       data-action="unset"
+      :disabled="modelValue === undefined"
       size="sm"
-      variant="ghost"
+      variant="outline"
       @click="unset"
     >
       {{ copy.remove }}

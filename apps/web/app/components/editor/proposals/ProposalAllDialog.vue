@@ -4,10 +4,12 @@ import { computed, onBeforeMount, ref, useId, watch } from 'vue';
 import HeldWorkNotice from '@/components/app/HeldWorkNotice.vue';
 import {
   AlertDialog,
+  AlertDialogBody,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
+  AlertDialogIntro,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
@@ -140,53 +142,57 @@ function onCloseAutoFocus(event: Event): void {
     >
       <AlertDialogHeader>
         <AlertDialogTitle>{{ title }}</AlertDialogTitle>
-        <AlertDialogDescription
-          as="div"
-          class="grid gap-3 text-sm leading-normal"
-        >
-          <template v-if="accepting">
-            <p class="font-semibold text-foreground">
-              {{ publicLink === null ? copy.acceptAllPrivate
-                : copy.acceptAllPublic(publicLink) }}
-            </p>
-            <p v-if="staleCount > 0">
-              {{ copy.acceptAllStale(staleCount) }}
-            </p>
-            <p v-if="unsourced > 0">
-              {{ copy.acceptAllUnsourced(unsourced) }}
-            </p>
-            <p
-              v-if="sharedNames.length > 0"
-              class="rounded-[10px] bg-surface-mist px-3 py-2.5
-                text-foreground"
-              data-dialog-shared
-            >
-              {{ copy.acceptAllShared(sharedNames) }}
-              {{ projectsCopy[locale].sharedReader }}
-            </p>
-            <p>{{ copy.undoNote }}</p>
-          </template>
-          <p v-else>
-            {{ copy.rejectAllBody }}
-          </p>
-        </AlertDialogDescription>
-        <HeldWorkNotice />
       </AlertDialogHeader>
-      <StatusBanner
-        v-if="dialog?.phase === 'network' || dialog?.phase === 'later'"
-        class="mt-0"
-        kind="error"
-      >
-        {{ dialog.phase === 'network' ? copy.network : copy.busy }}
-      </StatusBanner>
-      <p
-        :id="reasonId"
-        class="text-sm text-muted-foreground empty:hidden"
-        data-dialog-blocked
-        role="status"
-      >
-        {{ reason }}
-      </p>
+      <AlertDialogBody>
+        <AlertDialogIntro>
+          <AlertDialogDescription
+            as="div"
+            class="grid gap-3 text-left text-sm leading-normal"
+          >
+            <template v-if="accepting">
+              <p class="font-semibold text-foreground">
+                {{ publicLink === null ? copy.acceptAllPrivate
+                  : copy.acceptAllPublic(publicLink) }}
+              </p>
+              <p v-if="staleCount > 0">
+                {{ copy.acceptAllStale(staleCount) }}
+              </p>
+              <p v-if="unsourced > 0">
+                {{ copy.acceptAllUnsourced(unsourced) }}
+              </p>
+              <p
+                v-if="sharedNames.length > 0"
+                class="rounded-[10px] bg-surface-mist px-3 py-2.5
+                  text-foreground"
+                data-dialog-shared
+              >
+                {{ copy.acceptAllShared(sharedNames) }}
+                {{ projectsCopy[locale].sharedReader }}
+              </p>
+              <p>{{ copy.undoNote }}</p>
+            </template>
+            <p v-else>
+              {{ copy.rejectAllBody }}
+            </p>
+          </AlertDialogDescription>
+          <HeldWorkNotice />
+        </AlertDialogIntro>
+        <StatusBanner
+          v-if="dialog?.phase === 'network' || dialog?.phase === 'later'"
+          class="mt-0"
+          kind="error"
+        >
+          {{ dialog.phase === 'network' ? copy.network : copy.busy }}
+        </StatusBanner>
+        <p
+          :id="reasonId"
+          class="text-sm text-muted-foreground empty:hidden"
+          data-dialog-blocked
+          role="status"
+        >
+          {{ reason }}
+        </p>
+      </AlertDialogBody>
       <AlertDialogFooter>
         <Button
           ref="cancelButton"

@@ -246,8 +246,9 @@ Headings and the title suffix follow
 The review checklist uses a bordered card, standard radius, 16 px padding, 12 px
 bottom offset, 50vh maximum height, and scrolling. Below 640 px: 12 px side
 margins, 32 rem maximum width; from 640 px: 24 rem wide, 16 px from the right.
-At every width it sits above the preview and below dialogs. Copy follows
-interface language; checklist rows run from Sentences to Created.
+At every width it sits above the preview and below dialogs, and up to 72 rem it
+sits 12 px above the Edit and Preview tabs. Copy follows interface language;
+checklist rows run from Sentences to Created.
 
 | Element or condition                                  | Vietnamese interface                                                                                                                      | English interface                                                                                                                                           |
 | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |

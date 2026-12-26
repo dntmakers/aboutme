@@ -72,14 +72,17 @@ lại”. Editor unavailable is shown only when the first load fails.
 
 When the session is lost, a dialog covers the editor with three full-width
 pills, in this order: Open sign-in in another tab (“Mở trang đăng nhập trong thẻ
-khác”), the main pill, which takes focus; Resume after sign-in (“Tiếp tục sau
-khi đăng nhập”), an outline pill; and Discard and sign in (“Bỏ bản nháp và đăng
+khác”), the main pill, which takes focus; I signed in, continue (“Tôi đã đăng
+nhập, tiếp tục”), an outline pill; and Discard and sign in (“Bỏ bản nháp và đăng
 nhập”), the destructive outline. The dialog opens by itself while the person may
 be typing, so its first Enter must not discard the draft. When the cause is
 [another account](shell-and-editor.md#another-account), the title reads “Trình
 duyệt đã chuyển sang tài khoản khác” or “This browser switched accounts” and the
-description is that notice, in place of the usual ones. The dialog scrolls
-inside itself when it is taller than the window.
+description is that notice, in place of the usual ones. When nothing is unsaved,
+the description reads “Phiên đăng nhập đã kết thúc. CV vẫn mở trong thẻ này.” or
+“Your session ended. The resume is still open in this tab.” and the discard pill
+is left out. An open publish dialog steps aside while this one shows and comes
+back with what the person typed.
 
 The preview opens with a transparent toolbar on the canvas holding a PDF and Web
 toggle: a `--card` pill track whose active mode is an ink pill. The choice is

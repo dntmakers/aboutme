@@ -4,7 +4,7 @@ import {
   mountSuspended,
 } from '@nuxt/test-utils/runtime';
 import { flushPromises } from '@vue/test-utils';
-import { defineComponent, h } from 'vue';
+import { defineComponent, h, ref } from 'vue';
 import { useAccountNoticeCovered }
   from '../app/composables/useAccountNotice';
 import SessionLostDialog from
@@ -278,6 +278,33 @@ describe('the editor sign-in dialog', () => {
       actions[2]!.click();
       expect(discard).toHaveBeenCalledOnce();
     });
+
+  it.each([
+    ['en', 'Your session ended. The resume is still open', 'I signed in'],
+    ['vi', 'Phiên đăng nhập đã kết thúc. CV vẫn mở', 'Tôi đã đăng nhập'],
+  ] as const)('warns about no draft when the editor is clean in %s', async (
+    locale, text, recheck,
+  ) => {
+    setSiteLocale(locale);
+    const record = ref({
+      pending: [], attempt: null, conflicts: [], issues: {},
+      templateState: null, completeReadRequired: false, discarded: false,
+      sessionLost: true, opaquePhotoOutcome: null,
+    });
+    const dialog = await open({ record });
+    const actions = () => [...dialog.querySelectorAll<HTMLElement>(
+      '[data-slot="alert-dialog-footer"] [data-action]')];
+
+    expect(dialog.textContent).toContain(text);
+    expect(actions().map((action) => action.dataset.action))
+      .toEqual(['open-sign-in', 'resume-after-auth']);
+    expect(actions()[1]!.textContent).toContain(recheck);
+
+    record.value = { ...record.value, issues: { slug: [{}] } as never };
+    await flushPromises();
+    expect(actions()).toHaveLength(3);
+    expect(dialog.textContent).not.toContain(text);
+  });
 
   it.each([
     ['en', 'sign in again as ada@example.com', 'switched accounts'],

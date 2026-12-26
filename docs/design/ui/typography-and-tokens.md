@@ -224,4 +224,15 @@ every truncated or clamped chrome text takes `padding-block-start: 0.3em` with
 Dialogs share one rhythm: 24 px between the header, the body, and the actions; 6
 px from title to description; and 16 px between fields, with hints 6 px under
 their control. Inputs and selects fill the dialog width. Actions sit
-right-aligned from 640 px up and stack full-width below it, primary first.
+right-aligned from 640 px up and stack full-width below it, primary first; a
+label too long for its button wraps.
+
+A dialog is at most the screen height less 32 px and has three parts. The title
+with the close button and the actions stay in place; the body between them, with
+the description, notices and fields, scrolls. A `--hairline` rule marks an edge
+of the body that hides content. A title taller than 40 percent of the screen
+scrolls in its own part. An error banner added to the body scrolls into view.
+The body is a tab stop only when it scrolls and holds no control. On a screen
+under 26 rem high the whole dialog scrolls instead. `components/ui/dialog` owns
+these parts, and a sheet with long content uses the same body. A description of
+several paragraphs is left-aligned at every width.

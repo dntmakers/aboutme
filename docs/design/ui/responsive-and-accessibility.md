@@ -21,6 +21,15 @@ the secondary fill and semibold `--link` text. The preview uses a fit zoom
 calculated from the available width minus 32 px on phone screens; larger narrow
 layouts use 0.72 and wide layouts use 0.84 unless full zoom is requested.
 
+Text that a person or an assistant writes, such as a title, name, address or
+note, never widens a page or a dialog. `base.css` holds the rule: a word too
+long for its line breaks, and an implicit grid column may be narrower than its
+content. A table keeps whole words, so its columns take the width they need.
+
+Under `pointer: coarse` a target is 44 px high. A link inside a line of text and
+the button on a chip reach it with a pseudo-element, so the line and the chip
+keep their height.
+
 ## Interaction and motion
 
 Text fields commit on blur or Enter; rich text also commits after a 400 ms pause

@@ -12,7 +12,7 @@ import { onBeforeRouteLeave } from 'vue-router';
 import type { ResumeRecord } from '../stores/resumes';
 import type { FieldDrafts } from './useFieldDrafts';
 
-export function hasUnsafeWork(record: ResumeRecord | undefined): boolean {
+export function hasUnsavedEdits(record: ResumeRecord | undefined): boolean {
   return (
     record !== undefined
     && (record.pending.length > 0
@@ -21,9 +21,12 @@ export function hasUnsafeWork(record: ResumeRecord | undefined): boolean {
       || Object.keys(record.issues).length > 0
       || record.templateState?.kind === 'partial'
       || (record.completeReadRequired && !record.discarded)
-      || record.sessionLost
       || record.opaquePhotoOutcome !== null)
   );
+}
+
+export function hasUnsafeWork(record: ResumeRecord | undefined): boolean {
+  return record?.sessionLost === true || hasUnsavedEdits(record);
 }
 
 export function shouldRetainEditorOnSessionLoss(

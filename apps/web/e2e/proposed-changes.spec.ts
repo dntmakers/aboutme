@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve as resolvePath } from 'node:path';
 
+import { expectDialogWhole, expectNoSidewaysScroll } from './page-fit';
 import {
   applyStyleMutation,
   mutationTest,
@@ -309,6 +310,26 @@ test('Accept all asks first and returns focus on Escape', async ({ page }) => {
   await expect(page.locator('[data-proposals-banner]')).toBeFocused();
   expect(writes[0]!.changes.map((item) => item.id)).toEqual(['c1', 'c2']);
 });
+
+for (const locale of ['vi', 'en'] as const) {
+  test(`Accept all keeps its title and answers in view at 320x568 in ${
+    locale}`, async ({ page }) => {
+    await openPanel(page, locale, 320);
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.locator('[data-action="proposal-accept-all"]').click();
+    const dialog = page.getByRole('alertdialog');
+    await expect(dialog).toContainText(ASSISTANT);
+    await expectDialogWhole(dialog);
+    await expectNoSidewaysScroll(page, 'Accept all');
+    await page.setViewportSize({ width: 320, height: 450 });
+    const body = dialog.locator('[data-slot="dialog-body"]');
+    await expect(body).toHaveAttribute('tabindex', '0');
+    await body.focus();
+    await page.keyboard.press('End');
+    await expect.poll(() => body.evaluate((element) => element.scrollTop))
+      .toBeGreaterThan(0);
+  });
+}
 
 test('the panel is absent while the review flag is off', async ({ page }) => {
   const { reads } = await openPanel(page, 'en', 390, false);

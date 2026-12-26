@@ -25,7 +25,7 @@ defineProps<{
         :key="section.id"
       >
         <a
-          class="inline-flex items-center text-base font-semibold wrap-anywhere
+          class="inline-flex items-center text-base font-semibold text-link
             underline-offset-4 hover:underline focus-visible:underline
             pointer-coarse:min-h-11"
           :href="`#${section.id}`"

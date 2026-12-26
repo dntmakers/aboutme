@@ -82,7 +82,7 @@ test('a visit writes no cookie', async ({ page }) => {
   expect(await page.context().cookies(ORIGIN)).toEqual([]);
 });
 
-for (const width of [320, 390, 1440]) {
+for (const width of [320, 390, 672, 1440]) {
   test(`every table column shows at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await denyExternalRequests(page);
@@ -97,6 +97,18 @@ for (const width of [320, 390, 1440]) {
           return wide > 0 && left >= 0
             && right <= document.documentElement.clientWidth;
         })))).toBe(true);
+      expect(await tables.evaluateAll((all) => all.flatMap((table) =>
+        [...table.querySelectorAll('[data-cell]')].flatMap((cell) => {
+          const text = cell.firstChild!;
+          return [...text.textContent!.matchAll(/[\p{L}\p{N}]+/gu)]
+            .filter((word) => {
+              const range = document.createRange();
+              range.setStart(text, word.index);
+              range.setEnd(text, word.index + word[0].length);
+              return range.getClientRects().length > 1;
+            })
+            .map((word) => word[0]);
+        }))), `Broken words in ${slug}.`).toEqual([]);
       await expect(tables.first().locator('[data-column-name]').first())
         .toBeVisible({ visible: width < 672 });
       expect(await overflow(page)).toBeLessThanOrEqual(0);

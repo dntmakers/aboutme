@@ -81,6 +81,7 @@ const props = defineProps<{
         v-if="props.resume.live && props.resume.slug"
         state="public"
         :link="`/${props.resume.slug}`"
+        wrap
       />
       <StateMark
         v-else

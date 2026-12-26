@@ -64,7 +64,7 @@ const GUARDS: Record<string, Guard> = {
   'switch/Switch.vue': {
     has: [
       'data-[state=checked]:bg-primary data-[state=unchecked]:bg-input',
-      FOCUS_RING, 'rounded-full',
+      FOCUS_RING, 'rounded-full', 'p-0',
     ],
     lacks: [
       'focus-visible:border-ring', 'focus-visible:ring-ring/50',
@@ -75,7 +75,7 @@ const GUARDS: Record<string, Guard> = {
   'checkbox/Checkbox.vue': {
     has: [
       'data-[state=checked]:bg-primary', FOCUS_RING,
-      'aria-invalid:border-destructive', 'border bg-background',
+      'aria-invalid:border-destructive', 'border bg-background p-0',
     ],
     lacks: [
       'focus-visible:border-ring', 'focus-visible:ring-ring/50',
