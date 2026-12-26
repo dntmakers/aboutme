@@ -185,11 +185,11 @@ class _AgentRow extends StatelessWidget {
                   : messages.agentsWithdrawTitle,
               paragraphs: [
                 if (!agent.isConnected)
-                  messages.agentsWithdrawDescription
+                  messages.agentsWithdrawDescription(agent.name)
                 else if (state.offers.changeReview)
-                  messages.agentsRevokeDescriptionReview
+                  messages.agentsRevokeDescriptionReview(agent.name)
                 else
-                  messages.agentsRevokeDescription,
+                  messages.agentsRevokeDescription(agent.name),
               ],
               action: agent.isConnected
                   ? messages.agentsRevokeConfirm
