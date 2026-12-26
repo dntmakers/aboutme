@@ -6,8 +6,8 @@ See the [design overview](README.md) for scope and approval.
 
 Every listed property is required. `?` permits JSON `null`, never omission.
 Reject additional properties, duplicate keys, invalid enums, noninteger numbers
-where integers are required, and noncanonical JSON. Arrays contain unique
-entries.
+where integers are required, integers outside their type's range, and
+noncanonical JSON. Arrays contain unique entries.
 
 `U` is an integer from 0 through `2^53−1`; `ID` is a positive `U`; `H` is
 `sha256:` plus 64 lowercase hex digits; `SHA` is 40 lowercase hex digits; `UUID`
@@ -43,7 +43,7 @@ Installed = {
   toolchain_hash:H, minimum_tag:Tag, config_revision:U, applied_config_revision:U
 }
 Expectation = { epoch:UUID, generation:U, revision:U, paused:boolean, installed:Installed }
-Binding = { operation_id:UUID, request_hash:H, generation:ID }
+Binding = { deployment_id:UUID, request_hash:H, generation:ID }
 Completion = { binding:Binding, installed:Installed, outcome:TerminalOutcome, committed_at:T }
 ConfigChange = {
   change_id:UUID, previous_revision:U, next_revision:U, started_at:T, recovery_binding:Binding?
@@ -57,17 +57,27 @@ Step = "prepare"|"backup"|"quiesce"|"host_apply"|"render"|"migrate"|"start"
 Outcome = "in_progress"|"succeeded"|"failed"|"unknown"|"manual_required"|"aborted"|"restored"|"repaired"
 TerminalOutcome = "succeeded"|"aborted"|"restored"|"repaired"
 Executor = { boot_id:UUID, invocation_id:string, recovery_attempt:U }
+RecoveryAction = "abort_unchanged"|"restore_previous"|"settle_repaired"
 Recovery = {
-  action:"abort_unchanged"|"restore_previous"|"settle_repaired",
-  evidence_hash:H, proposed_installed:Installed?
+  action:RecoveryAction,
+  evidence_hash:H, proposed_installed:Installed?, migrate:boolean
 }
+RecoveryRecord = {
+  schema:1, binding:Binding, recovery_attempt:ID,
+  recovery_action:RecoveryAction,
+  proposed_installed:Installed?, migrate:boolean,
+  reason:string, written_at:T
+}
+MigrationRun = { recovery_attempt:U, source_commit:SHA, dispatched_at:T }
 Journal = {
   schema:1, binding:Binding, request:Request, previous:Installed,
-  phase:Phase, pending_step:Step?, outcome:Outcome, executor:Executor?,
+  target:Installed, phase:Phase, pending_step:Step?, outcome:Outcome, executor:Executor?,
   quiesce_intent:boolean, host_write_intent:boolean, render_intent:boolean,
   migration_intent:boolean, startup_intent:boolean, activation_intent:boolean,
-  backup_label:string?, proofs:H[], recovery:Recovery?, proposed_installed:Installed?,
-  cleanup:"pending"|"running"|"done"|"unknown", created_at:T, updated_at:T
+  migration:MigrationRun?, backup_label:string?, proofs:H[],
+  recovery:Recovery?, finished_steps:Step[],
+  cleanup:"pending"|"running"|"done"|"unknown", maintenance_failed:boolean,
+  created_at:T, updated_at:T
 }
 ```
 
@@ -77,7 +87,8 @@ respective fields, using the target release's owner under the
 own tag's owner in `ghcr.io/<owner>/aboutme-caddy` and may retain a different
 owner on rollback. Observer replacement takes its own tag's owner in
 `ghcr.io/<owner>/aboutme-observer` and cannot be null. `keep` equals the
-installed observer, including null when absent.
+installed observer, including null when absent; a denied one is then
+[removed](recovery.md#acceptance-check).
 
 `tag_object` records the fetched tag ref’s object ID, whether annotated or
 lightweight. `nonce` contains 256 random bits. GitHub requests use run creation
@@ -85,18 +96,49 @@ time; SSH requests use creation time checked against host time. Expiry is
 exactly 24 hours later. Admission requires synchronized time, no future creation
 time, and an unexpired request.
 
+`server`, `web`, `caddy` and `ObserverState.digest` in `Installed` are amd64
+image digests, which are what the units run. `Request.images` also carries the
+index and arm64 digests.
+
+`bundle_hash` hashes the canonical list of installed host files that the managed
+manifest names, `policy_hash` the canonical object
+`{allowed_signers:H,policy:H}` over those two files, and `toolchain_hash` the
+bytes of the Ansible lock file. `control_version` is the integer compiled into
+the host program.
+[Measured hashes](implementation-interfaces.md#measured-hashes) gives the exact
+inputs on the request side and on the host. Admission refuses, without a write,
+unless all four equal what the host measures.
+
+`deployment_id` names one deployment. The fence's existing `operation_id` is a
+different value, the [fence token](implementation-interfaces.md#names).
+
+`target` is the result that admission accepted; its release equals the
+request's. `migration` names the latest dispatch; it is written before the unit
+starts, with `recovery_attempt` 0 for the deployment itself. One attempt
+dispatches at most once. `Recovery.migrate` records that the operator asked for
+a migration. `finished_steps` lists the steps that the current executor
+finished, and a new executor starts with none. `RecoveryRecord` is the private
+record behind `evidence_hash`, which hashes its canonical bytes;
+`recovery_action` equals `Recovery.action`, and shared fields must agree.
+
 `migration_manifest` hashes canonical sorted `{path,sha256}` entries for
 migration SQL bytes. Supported document versions come from the target release
-contract. The host independently measures live compatibility.
-`rollback_evidence_hash` is non-null for rollback and null otherwise; it binds a
-reviewed compatibility record, never an unchecked assertion.
+contract. The host compares both with the live database in the
+[database check](recovery.md#database-check). `rollback_evidence_hash` is
+non-null for rollback and null otherwise; it binds a reviewed compatibility
+record, never an unchecked assertion.
 
 Store `DeliveryState` in the existing fence’s `delivery` extension, preserving
 other fields and authorities. `minimum_tag` agrees with the existing monotonic
-security floor. `expected_state` hashes canonical `Expectation`; request
-generation equals consumed generation plus one. Refuse integer exhaustion.
+security floor; only `fence.sh raise` changes either, in one rename. Compare a
+snapshot with `previous` without `minimum_tag`, which never decreases, the two
+configuration revisions, `policy_hash` and `toolchain_hash`. The control program
+may be replaced during an operation, and `abort_unchanged` must still succeed.
+`expected_state` hashes canonical `Expectation`; request generation equals
+consumed generation plus one. Refuse integer exhaustion.
 
-Journals occupy root-only `/srv/data/deployments/<operation-id>/`, with 0700
+Journals occupy root-only `/srv/data/deployments/<deployment-id>/`, with 0700
 directories, 0600 files, at most 64 KiB per journal, and at most six proof
-hashes. State writes use file fsync, atomic rename, and parent-directory fsync.
-Reject symlinks and unexpected mounts.
+hashes, all from the current executor. A new executor starts with none. State
+writes use file fsync, atomic rename, and parent-directory fsync. Reject
+symlinks and unexpected mounts.

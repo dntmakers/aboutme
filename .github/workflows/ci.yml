@@ -175,6 +175,11 @@ jobs:
       - if: ${{ !cancelled() }}
         run: make api-check
       - if: ${{ !cancelled() }}
+        name: Compare the pull deployment control versions
+        env:
+          BASE_SHA: ${{ needs.preflight.outputs.base_sha }}
+        run: bash scripts/check-control-version.sh "$BASE_SHA"
+      - if: ${{ !cancelled() }}
         name: Install the pinned gitleaks (8.30.1)
         run: |
           go install github.com/zricethezav/gitleaks/v8@v8.30.1
@@ -263,15 +268,16 @@ jobs:
 
   # The Go build/vet/test/lint gate, the sqlc-drift and route-table gates,
   # govulncheck, the media package's slow normalization corpus test (which
-  # runs in the background beside the rest), and the deployment transparency
-  # observer's own build/vet/test/lint/govulncheck (deploy/observer/README.md,
+  # runs in the background beside the rest), and the own build/vet/test/lint/
+  # govulncheck of the deployment transparency observer
+  # (deploy/observer/README.md) and of pull deployment (deploy/vn/pull), both
   # packages of the root Go module with no database, browser, or live AWS
   # access needed; its platform adapters and S3 publisher are tested against
   # httptest servers).
   #
   # govulncheck runs in source mode for apps/server, packages/schema/gen/go,
-  # and deploy/observer in the root module, and for the separate Caddy build
-  # module, which pins its own Caddy version. It fails only on a vulnerability
+  # deploy/observer and deploy/vn/pull in the root module, and for the separate
+  # Caddy build module, which pins its own Caddy version. It fails only on a vulnerability
   # reachable from the scanned packages' own call graph, not on every
   # dependency with a known advisory. The module-level advisory GO-2026-5932
   # (x/crypto/openpgp; no fix exists) is known and not reachable. If it
@@ -378,6 +384,27 @@ jobs:
         name: govulncheck deploy/observer
         run: govulncheck ./...
         working-directory: deploy/observer
+      - if: ${{ !cancelled() }}
+        name: pull deployment build
+        run: go build ./...
+        working-directory: deploy/vn/pull
+      - if: ${{ !cancelled() }}
+        name: pull deployment vet
+        run: go vet ./...
+        working-directory: deploy/vn/pull
+      - if: ${{ !cancelled() }}
+        name: pull deployment test
+        run: go test -race ./...
+        working-directory: deploy/vn/pull
+      - if: ${{ !cancelled() }}
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          working-directory: deploy/vn/pull
+          install-mode: none
+      - if: ${{ !cancelled() }}
+        name: govulncheck deploy/vn/pull
+        run: govulncheck ./...
+        working-directory: deploy/vn/pull
       - if: ${{ !cancelled() }}
         name: Wait for the media corpus test
         run: bash scripts/ci-background.sh wait media-corpus 1200

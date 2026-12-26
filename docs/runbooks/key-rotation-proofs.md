@@ -46,20 +46,24 @@ Approve the account, the slug, the rotation kind and these steps before the
 first run. Users see 503 in each maintenance window.
 
 1. `operations.sh plan totp-rotate` or `plan view-pass-rotate`.
-2. `operations.sh apply <id> --confirm <text from the plan>`.
+2. `operations.sh apply <id> --confirm <text from the plan>`. Read `status`
+   until it shows `prepared`.
 3. In a second terminal, run `bash scripts/host-operations-proof.sh <id> <slug>`
    and leave it running. Finish the steps within 45 minutes, including the
-   ten-minute wait. Cleanup has a further 30 minutes.
-4. `resume`. The script reports `prepared pass`. TOTP enrolls a temporary factor
-   and signs in with it. View-pass keeps one pass in memory.
-5. `resume` until `status` shows `maintenance`, then `resume` once more for the
-   challenge. The script reports `maintenance pass`.
-6. `resume` to switch. View-pass: the script reports `serving pass`; run
-   `resume`, and go to step 9.
-7. TOTP: `resume` until `status` shows `waiting`. The script reports
-   `serving pass`. After ten minutes, `resume`, then `retire`.
-8. TOTP: `resume` through the second window. The script reports
-   `maintenance pass`, then `retired pass`. Run `resume`.
+   ten-minute wait. Cleanup has a further 30 minutes. The script requests each
+   challenge itself.
+4. The script reports `prepared pass`. TOTP enrolls a temporary factor and signs
+   in with it. View-pass keeps one pass in memory. Run `resume`: it saves the
+   recovery copy and opens maintenance.
+5. The script reports `maintenance pass`. Run `resume`: it switches the key and
+   ends maintenance.
+6. View-pass: the script reports `serving pass`. Run `resume`, and go to step 9.
+7. TOTP: run `resume` until `status` shows `waiting`. The script reports
+   `serving pass`. Ten minutes after the switch, run `resume`, then `retire`.
+   Read `status` until it shows `retiring` with `recoveryCopy.received` `false`.
+8. TOTP: run `resume`: it saves the second recovery copy and opens the second
+   window. The script reports `maintenance pass`; run `resume`. The script
+   reports `retired pass`; run `resume`.
 9. The script sees `closed`, removes its temporary factor, logs out and reports
    `cleanup pass`. Confirm it exits 0.
 
@@ -71,6 +75,8 @@ first run. Users see 503 in each maintenance window.
 - `cleanup fail`, or a message that the temporary factor remains, means the
   browser could not remove it. Follow
   [Recover a proof account](#recover-a-proof-account).
+- After a [repair](production.md#repair-a-rotation-that-cannot-serve) with a new
+  image, stop the script and start it again: it still proves the old image.
 - If the browser is gone, start the script again. TOTP after the switch needs
   `--replacement-witness` and another factorless fictional account or a removed
   factor; that proves sign-in under the new ring, not an old factor. View-pass

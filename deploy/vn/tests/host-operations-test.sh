@@ -83,16 +83,33 @@ done
 for text in '--secret db-app-password,type=env,target=PGPASSWORD' '--volume /run/postgresql:/run/postgresql' '--restart no'; do
   grep -qF -- "$text" "$here/host/operation-account.sh" || fail 'container authority changed'
 done
-for text in operation-run.sh operation-state.sh operation-account.sh operation-keys.sh operation-rotation.sh operation-archive.sh \
-  operation-reload.sh operation-repair.sh secrets-host.sh aboutme-operation@.service aboutme-operation-retention.service aboutme-operation-retention.timer; do
-  grep -qF "$text" "$here/scripts/operations.sh" || fail 'bundle hash omission'
+# shellcheck source=deploy/vn/host/operation-repair.sh
+source <(sed -n '/^operation_files=(/,/^)/p; /^operation_file_target() {/,/^}/p; /^repair_install() {/,/^}/p' "$here/host/operation-repair.sh")
+listed=$(printf '%s\n' "${operation_files[@]}")
+[[ $(sed 's|.*/||' <<<"$listed" | sort | uniq -d) == '' ]] || fail 'two operation files share a name in the flat repair bundle'
+((${#operation_files[@]} <= 64)) || fail 'the saved repair record holds at most 64 files'
+while IFS= read -r file; do
+  grep -qxF "$file" <<<"$listed" || fail "the operation file list omits $file"
+done < <(cd "$here" && printf '%s\n' host/operation-*.sh host/quadlet/* host/etc/systemd/system/aboutme-operation* | grep -vF aboutme-observer
+  cat "${operation_files[@]}" | grep -oE '(\$lib|\$here|/usr/local/lib/aboutme)/(\.\./)?[a-z-]+\.sh' | sed 's|.*/||' | sort -u |
+    grep -vE '^(secrets|crowdsec-.*)\.sh$' | while IFS= read -r name; do git ls-files "host/$name" "host/bin/$name" "scripts/$name"; done)
+for file in "${operation_files[@]}"; do
+  [[ -f $here/$file ]] || fail "the operation file list names a missing file: $file"
+  case $file in
+    host/quadlet/*) installed='for f in "$bundle"/host/quadlet/*; do' ;;
+    host/etc/systemd/system/*) installed='copy_tree "$etc" /etc \' ;;
+    host/bin/*) installed='for f in "$bundle"/host/bin/*.sh; do' ;;
+    *crowdsec-privacy-notice-host.sh) installed='for required in host/crowdsec-privacy-notice-host.sh host/workload-lock.sh \' ;;
+    *) installed="copy_script \"\$bundle/$file\"" ;;
+  esac
+  sed 's/^ *//' "$here/host/install.sh" | grep -xF -- "$installed" >/dev/null || fail "install.sh does not install $file"
 done
 mapfile -t required_files < <(sed -n '/^for required in /,/; do$/p' "$here/host/install.sh" | tr ' ;\\' '\n\n\n' | grep -E '^scripts/')
 ((${#required_files[@]} >= 4)) && grep -qxF scripts/image-prune.sh <<<"$(printf '%s\n' "${required_files[@]}")" ||
   fail 'install.sh required list parsed wrongly'
 for required in "${required_files[@]}"; do
   [[ $required != scripts/crowdsec-privacy-notice.sh ]] || continue
-  grep -qwF "$required" <<<"$(sed -n '/^files=(/,/^)/p' "$here/scripts/operations.sh")" || fail "operations.sh omits $required from its hash list"
+  grep -qxF "$required" <<<"$listed" || fail "the operation file list omits $required"
 done
 grep -qF 'mountpoint -q /srv/data' "$here/scripts/fence.sh" || fail 'missing mount accepted'
 grep -qF 'key-change.json' "$here/scripts/fence.sh" || fail 'marker not checked'
@@ -165,10 +182,12 @@ case $command in
     [[ ${REJECT_HASH:-0} == 0 ]] || { echo wrong; exit 0; }
     target=${command#sha256sum }
     name=${target##*/}
+    printf '%s\n' "$target" >>"$CLIENT_FIXTURE/hashed"
+    [[ $name != "${LOSE_FILE:-}" ]] || exit "$LOSE_RC"
     match=$(find "$CLIENT_FIXTURE/client/deploy/vn" -type f -name "$name" -print -quit)
     sha256sum "$match"
     ;;
-  *'deploy-host.sh - - release-json') cat "$CLIENT_FIXTURE/release" ;;
+  *'deploy-host.sh - - release-json') cat "$CLIENT_FIXTURE/release"; exit "${RELEASE_RC:-0}" ;;
   *'operation-run.sh request')
     cat >"$CLIENT_FIXTURE/envelope"
     cat "$CLIENT_FIXTURE/envelope" >>"$CLIENT_FIXTURE/envelopes"
@@ -310,6 +329,24 @@ post_ssh_refused() {
   grep -qx ssh "$work/calls" || fail "$1 refused before SSH"
 }
 REJECT_HASH=1 post_ssh_refused 'wrong bundle hash' refused
+for file in operation-keys.sh aboutme-server.container.in; do
+  LOSE_FILE=$file LOSE_RC=1 post_ssh_refused "an installed bundle without $file" refused
+  LOSE_FILE=$file LOSE_RC=255 post_ssh_refused "a lost connection at $file" transport_failed
+done
+RELEASE_RC=1 post_ssh_refused 'a host without a release record' refused
+RELEASE_RC=255 post_ssh_refused 'a lost connection at the release record' transport_failed
+(
+  rm -f "$work/hashed"
+  bash "$wrapper" status "$valid_id" >/dev/null 2>&1 || fail 'status refused'
+  repair_lib=$work/repair/lib repair_units=$work/repair/units bundle=$work/repair/bundle
+  mkdir -p "$repair_lib/quadlet" "$repair_units" "$bundle"
+  for file in "${operation_files[@]}"; do cp "$here/$file" "$bundle/"; done
+  systemctl() { :; }
+  repair_install || fail 'the repair installer failed'
+  find "$repair_lib" "$repair_units" -type f | sed -e "s|^$repair_lib|/usr/local/lib/aboutme|" -e "s|^$repair_units|/etc/systemd/system|" | sort >"$work/repairable"
+  sort "$work/hashed" | cmp -s - "$work/repairable" || fail 'the wrapper hashes a file that a repair does not install, or the reverse'
+)
+echo 'host operation file list passed'
 REJECT_TAG_ELIGIBILITY=1 post_ssh_refused 'ineligible deployed tag' refused
 [[ $(call_order) == 'eligibility --deploy-checkout ssh eligibility --deploy-checkout v0.8.29 ' ]] || fail 'deployed tag eligibility not checked'
 REGISTRY_DIGEST=1 post_ssh_refused 'registry digest mismatch' refused
@@ -361,7 +398,12 @@ echo 'host operation release gate and post-SSH checks passed'
 #!/usr/bin/env bash
 set -euo pipefail
 case ${!#} in
-  *'secrets-host.sh operation-copy '*) printf 'copy\n' >>"$CLIENT_FIXTURE/verbs"; cat "$CLIENT_FIXTURE/ciphertext" ;;
+  *'secrets-host.sh operation-copy '*)
+    printf 'copy\n' >>"$CLIENT_FIXTURE/verbs"
+    [[ -z ${COPY_RC:-} ]] || exit "$COPY_RC"
+    cat "$CLIENT_FIXTURE/ciphertext"
+    [[ -z ${COPY_HANG:-} ]] || { touch "$CLIENT_FIXTURE/copying"; sleep 30; }
+    ;;
   *'operation-run.sh request')
     verb=$(jq -r .verb)
     printf '%s\n' "$verb" >>"$CLIENT_FIXTURE/verbs"
@@ -391,6 +433,19 @@ STUB
   ABOUTME_INFRA_DIR=$work/infra bash "$wrapper" retire "$valid_id" >/dev/null 2>&1 || fail 'saved recovery copy not reused'
   [[ $(tr '\n' ' ' <"$work/verbs") == 'retire recovery-copy retire ' ]] || fail 'saved recovery copy exported again'
   rm -f "$work/received" "$work/verbs" "$copy"
+  for rc in 1:refused 255:transport_failed; do
+    if COPY_RC=${rc%:*} ABOUTME_INFRA_DIR=$work/infra bash "$wrapper" resume "$valid_id" >/dev/null 2>"$work/error"; then fail 'failed export accepted'; fi
+    [[ $(<"$work/error") == "${rc#*:}" ]] || fail "failed export reported $(<"$work/error")"
+  done
+  mkdir "$work/interrupted"
+  for signal in HUP INT TERM KILL; do
+    rm -f "$work/copying"
+    COPY_HANG=1 TMPDIR=$work/interrupted ABOUTME_INFRA_DIR=$work/infra python3 "$here/tests/lib/signal-group.py" "$signal" "$work/copying" bash "$wrapper" resume "$valid_id" ||
+      fail "the wrapper did not stop on $signal"
+    [[ $signal == KILL || -z $(find "$work/infra" "$work/interrupted" -mindepth 1) ]] || fail "$signal left a download or the saved reply"
+  done
+  [[ -n $(ls -A "$work/infra") ]] || fail 'SIGKILL left nothing to clean'
+  rm -rf "$work/interrupted"
   printf 'other bytes' >"$work/ciphertext"
   if ABOUTME_INFRA_DIR=$work/infra bash "$wrapper" resume "$valid_id" >/dev/null 2>"$work/error"; then fail 'wrong ciphertext accepted'; fi
   [[ $(<"$work/error") == protocol_failed && -z $(ls -A "$work/infra") && $(tail -n1 "$work/verbs") == copy ]] || fail 'wrong ciphertext acknowledged or kept'
@@ -535,6 +590,9 @@ STUB
 chmod +x "$work/bin/gh"
 client() { git -C "$work/client" "$@"; }
 release_repo() { git -C "$work/release.git" "$@"; }
+mkdir -p "$work/client/apps/server/migrations" "$work/client/packages/schema"
+touch "$work/client/apps/server/migrations/"{00001_first,00002_second}.sql
+printf '{"acceptedVersions":[1,2]}\n' >"$work/client/packages/schema/released-versions.json"
 client init -q -b main
 client add -A
 client commit -q -m fixture
@@ -574,6 +632,34 @@ post_ssh_refused 'off-main deployed tag' refused
 release_fixture v0.8.29 8029
 CI_CONCLUSION=failure post_ssh_refused 'red deployed tag CI' refused
 echo 'host operation checkout proof passed'
+
+(
+  # shellcheck source=deploy/vn/host/operation-repair.sh
+  source <(sed -n '/^repair_read() {/,/^}/p; /^repair_files_match() {/,/^}/p' "$here/host/operation-repair.sh")
+  stat() { if [[ $2 == %u ]]; then echo 0; else command stat "$@"; fi; }
+  bundle_script=$work/client/deploy/vn/scripts/repair-bundle.sh
+  for tag in '' v0.8.29; do
+    bundle=$work/repair-bundle${tag:+-$tag}
+    mkdir "$bundle"
+    bash "$bundle_script" "$bundle" 'image does not start' ${tag:+"$tag"} 2>"$work/error" || fail "repair bundle refused: $(<"$work/error")"
+    repair_read && repair_files_match "$bundle" "$(jq -c .files <<<"$repair")" || fail 'the host refuses the bundle that the laptop wrote'
+    [[ $(command stat -c %a "$bundle") == 700 ]] || fail 'the repair bundle is readable by others'
+    if [[ -z $tag ]]; then jq -e '.release==null' <<<"$repair" >/dev/null || fail 'a bundle without a tag names a release'
+    else
+      jq -e --arg zero "$zero" '.release=={release_tag:"v0.8.29",migrations:[1,2],documents:[1,2],server_image:("ghcr.io/dannyota/aboutme-server@sha256:"+$zero),
+        web_image:("ghcr.io/dannyota/aboutme-web@sha256:"+$zero),caddy_image:("ghcr.io/dannyota/aboutme-caddy@sha256:"+$zero)}' <<<"$repair" >/dev/null || fail 'repair release record'
+    fi
+    if bash "$bundle_script" "$bundle" 'image does not start' 2>/dev/null; then fail 'a repair bundle was written over another'; fi
+  done
+  mkdir "$work/repair-refused"
+  for args in 'bad$reason v0.8.29' 'reason v0.8.30' 'reason v0.99.0'; do
+    read -r -a words <<<"$args"
+    if bash "$bundle_script" "$work/repair-refused" "${words[@]}" 2>/dev/null; then fail "repair bundle accepted: $args"; fi
+  done
+  if REJECT_PROVENANCE=1 bash "$bundle_script" "$work/repair-refused" reason v0.8.29 2>/dev/null; then fail 'repair bundle accepted wrong provenance'; fi
+  [[ -z $(ls -A "$work/repair-refused") ]] || fail 'a refused repair bundle left files'
+)
+echo 'host operation repair bundle passed'
 
 install_guard=$(sed -n '/^operation_units=/,/^# Validate the saved protocol/p' "$here/host/install.sh" | sed '$d')
 for unit_state in inactive failed active activating deactivating unknown; do

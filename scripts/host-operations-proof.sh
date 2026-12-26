@@ -12,7 +12,7 @@ forward_proof() {
       "aboutme-admin@${DEPLOY_HOST:?}" 'sudo /usr/local/lib/aboutme/operation-run.sh request' 2>/dev/null
 }
 
-say() { printf 'host-operations-proof: %s\n' "$*" >&2; }
+say() { printf 'host-operations-proof: %s\n' "$*" >&2 || true; }
 stop() { say "$*"; exit 1; }
 
 post_challenge() {
@@ -67,6 +67,7 @@ finish_browser() {
 cleanup_rotation() {
   local status=$?
   trap - EXIT INT TERM
+  trap '' HUP
   finish_browser
   rm -rf -- "$run"
   rm -f -- "$input/request.json"
@@ -165,6 +166,7 @@ rotation_proof() {
   run=$(mktemp -d "$root/.dev/host-operations/run.XXXXXX")
   browser=''
   trap cleanup_rotation EXIT
+  trap 'exit 129' HUP
   trap 'exit 130' INT TERM
   install -d -m 0700 "$run/spec" "$run/control" "$run/reply" "$run/evidence"
   rm -f -- "$input/request.json"

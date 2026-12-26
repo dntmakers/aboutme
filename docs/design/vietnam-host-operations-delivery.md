@@ -158,10 +158,13 @@ Rotation uses these further helpers, so that each stays below the shell length
 limit: `deploy/vn/host/operation-rotation.sh` (request steps and maintenance
 effects), `operation-archive.sh` (archive build, validation and ring selection),
 `operation-reload.sh` (the `reload-live` step), and `operation-repair.sh`
-(quiescent repair). `deploy/vn/tests/host-operations-rotation-fixture.sh` holds
-the shared test host, and `host-operations-guards-test.sh` tests the fence,
-secret import, secret sync, and age-copy guards, and the units the marker
-admits. The rotation suites run the real `fence.sh`.
+(quiescent repair and the operation file list).
+`deploy/vn/scripts/repair-bundle.sh` writes a repair bundle on the laptop;
+`release-image.sh` holds the registry and provenance check that it shares with
+`operations.sh`. `deploy/vn/tests/host-operations-rotation-fixture.sh` holds the
+shared test host, and `host-operations-guards-test.sh` tests the fence, secret
+import, secret sync, and age-copy guards, and the units the marker admits. The
+rotation suites run the real `fence.sh`.
 
 Use existing store queries where possible. A new account existence read belongs
 in `internal/accountapi/operator_status.go` as a parameterized `SELECT EXISTS`
@@ -174,10 +177,12 @@ required by this proposal.
 `operation-state.sh` owns version/field validation, safe IO, reservations,
 retention and closed output. `operation-account.sh` owns deletion and cleanup
 reconciliation; `operation-keys.sh` owns key custody, snapshots and exports.
-Install all helpers as root owned, non-writable by other users; unit and script
-hashes join the allowlist. Modify `fence.sh release` as well as clear/check so
-direct supported release cannot bypass an unresolved mutation. Generic commands
-accept no caller-supplied "already locked" escape that skips ownership checks.
+Install all helpers as root owned, non-writable by other users; units and
+scripts join the
+[operation file list](vietnam-host-operations-recovery.md#one-file-list). Modify
+`fence.sh release` as well as clear/check so direct supported release cannot
+bypass an unresolved mutation. Generic commands accept no caller-supplied
+"already locked" escape that skips ownership checks.
 
 ## Required tests and CI ownership
 

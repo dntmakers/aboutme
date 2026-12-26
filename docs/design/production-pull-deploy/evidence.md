@@ -40,9 +40,15 @@ round for the same unchanged terminal observation needs no new 60-second wait.
 
 The combined evidence-age bound at admission is 180 seconds: at most 60 seconds
 of anonymous cache age plus at most 120 seconds from revalidation to admission.
-Require response freshness metadata to establish cache age at receipt of at most
-60 seconds; missing, contradictory, longer-lived, or stale evidence defers
-admission. Do not reuse a local response or a `304` to reset its age. This is an
+Decided: the age of a response is its receipt time minus its `Date` header. On
+2026-12-25, live anonymous reads had no `Age` header, and a cached answer kept
+the `Date` of the first one. Record that `Date` and the receipt time in the
+proof. Accept an age from 0 to 60 seconds, and up to five seconds of `Date` in
+the future as clock skew. A missing, malformed, repeated, older or more skewed
+`Date` refuses the round without a write, and so does an unsynchronized host
+clock. An `Age` header above 60 also refuses. An intermediary that rewrites
+`Date` would hide age, which is one reason the 60-second wait above stays
+separate. Do not reuse a local response or a `304` to reset its age. This is an
 admission freshness bound, not a deployment completion deadline or instant
 revocation guarantee. A later rerun or review can remain unseen within that
 bound. Host pause and trust revocation remain attended controls; admitted
@@ -66,8 +72,11 @@ trusted administration; `minhmq` may approve without becoming a source signer.
 
 Signer addition, rotation, revocation, policy changes, and control upgrades
 require paused attended administration and a state-revision increment before
-polling resumes. Revoke administrative keys through trusted administration.
-Never obtain trust keys from GitHub profiles or candidate checkouts.
+polling resumes; `resume_polling` makes that increment and records the new
+policy hash. Revoke administrative keys through trusted administration. Never
+obtain trust keys from GitHub profiles or candidate checkouts. The laptop's own
+signer file, outside every checkout, authenticates the copy that the control
+package embeds.
 
 For every authorization and mode, fetch canonical refs without hooks,
 submodules, credential helpers, or repository-controlled execution. Verify the
@@ -87,19 +96,20 @@ satisfies modern evidence rules. Record its actual tag, commit, and digests
 after attended installation and proof. Do not assume v0.8.13 qualifies. `F` is
 distinct from the monotonic security floor.
 
-| Authorization and mode          | Target restriction                                               | Evidence and `publication`                                  |
-| ------------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------- |
-| GitHub `deploy`                 | Target ≥ installed tag and ≥ `F`                                 | Modern; non-null                                            |
-| GitHub `rollback` or `activate` | Refused; automatic rollback allowlist is empty                   | No admission                                                |
-| SSH `deploy`                    | Target ≥ installed tag                                           | Modern and non-null at/above `F`; legacy and null below `F` |
-| SSH `rollback`                  | Target < installed tag; reviewed compatibility evidence required | Modern and non-null at/above `F`; legacy and null below `F` |
-| SSH `activate`                  | Exact installed release and application digests                  | Modern and non-null at/above `F`; legacy and null below `F` |
+| Authorization and mode          | Target restriction                                    | Evidence and `publication`                                  |
+| ------------------------------- | ----------------------------------------------------- | ----------------------------------------------------------- |
+| GitHub `deploy`                 | Target ≥ installed tag and ≥ `F`                      | Modern; non-null                                            |
+| GitHub `rollback` or `activate` | Refused; automatic rollback allowlist is empty        | No admission                                                |
+| SSH `deploy`                    | Target ≥ installed tag                                | Modern and non-null at/above `F`; legacy and null below `F` |
+| SSH `rollback`                  | Target < installed tag; reviewed compatibility record | Modern and non-null at/above `F`; legacy and null below `F` |
+| SSH `activate`                  | Exact installed release and application digests       | Modern and non-null at/above `F`; legacy and null below `F` |
 
-Every target must meet the current security floor and existing privacy,
-document, migration, and CIMD guards. Recheck release ordering under admission
-locks. Equal-tag deployment permits configuration reapplication but requires the
-same tag object, source, and application digests. A lower target can never enter
-through `deploy`, even when migration manifests match.
+Every target must pass the [acceptance check](recovery.md#acceptance-check), the
+current security floor, and existing privacy and CIMD guards. Recheck release
+ordering under admission locks. Equal-tag deployment permits configuration
+reapplication but requires the same tag object, source, and application digests.
+A lower target can never enter through `deploy`, even when migration manifests
+match.
 
 Common image checks require the published, non-draft, non-prerelease GitHub
 Release identified by the request, exact tag/source binding, requested manifest
@@ -121,11 +131,13 @@ run. Fix forward with another patch release.
 | `release`                               | `Publish release`: success                       |
 | `observer-image-amd64`                  | `Build observer amd64`: required for replacement |
 
-Assign these names before releasing `F`, retaining job IDs. Require exactly one
-of each required job, with no skipped or missing result. Overall failure is
-acceptable only when all non-observer jobs succeeded and failure is confined to
-observer jobs. Reject cancellation or ambiguity. `Publication` identifies this
-workflow, run, and attempt.
+`release-images.yml` assigns these names, and
+`scripts/test/workflow-contract.test.mjs` pins each to its job ID and matrix.
+Releases before `F` may carry other names. Require exactly one of each required
+job, with no skipped or missing result. Overall failure is acceptable only when
+all non-observer jobs succeeded and failure is confined to observer jobs. Reject
+cancellation or ambiguity. `Publication` identifies this workflow, run, and
+attempt.
 
 The unique `digests.txt` asset must match `digests_asset_hash` and contain
 exactly the three requested index and six platform digests, plus optional
@@ -155,20 +167,21 @@ invalid evidence refuse admission.
 
 This is the complete legacy exception. Newer releases cannot claim it because
 evidence is missing; null publication never skips common checks. Legacy
-operations use current controls and the enrolled maintenance image, never
-scripts from the old release.
+operations use current controls and the maintenance image of the
+[acceptance check](recovery.md#acceptance-check), never scripts from the old
+release.
 
 For deploy and rollback, an absent target observer tag permits keeping the
-installed observer. A present target requires replacement with valid amd64
-configuration and provenance; modern evidence additionally requires its
-successful job, release digest entry, and SBOM. Registry errors or invalid
-evidence refuse admission. Activation keeps the observer without reinstalling
-it.
+installed observer, unless it is denied. A present target requires replacement
+with valid amd64 configuration and provenance; modern evidence additionally
+requires its successful job, release digest entry, and SBOM. Registry errors or
+invalid evidence refuse admission. Activation keeps the observer without
+reinstalling it.
 
 Apply the [freshness contract](#anonymous-approval-and-freshness) before
-admission. Reverify cached immutable bytes under current policy and
-commit/workflow/digest denial lists. No tag-signature requirement is added.
-Release assets and observer display caches never replace cryptographic evidence.
+admission. Reverify cached immutable bytes under current policy and denied
+source commits. No tag-signature requirement is added. Release assets and
+observer display caches never replace cryptographic evidence.
 
 ## References
 

@@ -67,13 +67,15 @@ The deployer then:
    ports and certificate storage, then stops serving Caddy and Go.
 5. Requires the marked 503 maintenance page from outside the host.
 6. Repeats the database check now that the app is down (on a first deploy, runs
-   it after `db-setup`). Renders the new units. When the candidate's
+   it after `db-setup`). Sets the
+   [database-change marker](../design/deployment.md#database-change-marker),
+   then renders the new units. When the candidate's
    `apps/server/migrations/schema-floor` names a release above the fence, raises
    the fence to it; from then on a failure fails closed. Runs migrations and
    requires exit 0. Reads the highest id and row count of `goose_db_version` as
    `aboutme_migrator`, never as a superuser, before and after; any applied
    migration changes that pair. `--first-deploy` runs `db-setup` after any raise
-   and before migrations.
+   and before migrations. Removes the marker.
 7. Restarts Nuxt, starts Go, and waits for `/readyz` at `127.0.0.1:8080` on the
    host. Starts Caddy, then stops maintenance and proves it stopped.
 8. Starts the four job timers. Checks public health, readiness, TLS, HSTS,
@@ -106,14 +108,42 @@ Before migrations and any schema-floor raise, failure restores the previous
 release and job timers through maintenance; first deploy failures keep
 maintenance up. A later failure also restores the previous release when both
 version reads succeed and match, no schema-floor raise ran, the deploy is not a
-first deploy, and `packages/schema/released-versions.json` is identical at the
-new tag and the previous release's tag
+first deploy, `packages/schema/released-versions.json` is identical at the new
+tag and the previous release's tag, and no earlier deploy left the marker
 ([ADR 0004](../adr/0004-resume-document-contract.md): a release that stores a
 new document version cannot roll back). The deployer prints
 `migrate applied no migration` and `document versions unchanged`. After an
-applied migration, changed document versions, or an unknown state, fix forward
-or restore with the app and jobs stopped. Failed recovery retains the operation
-lock; inspect units and the host journal before retrying.
+applied migration, changed document versions, or an unknown state, the deploy
+ends in enforced maintenance. Failed recovery retains the operation lock;
+inspect units and the host journal before retrying.
+
+The last two lines of a failed deploy name the state and the next step:
+
+```text
+deploy: state: a migration or schema-floor raise may have run: maintenance is up and the app stays stopped, also after a reboot; the operation lock is released
+deploy: next: deploy a fixed release, or --rollback to one that fits the database (docs/runbooks/deploy.md, "Failed deploy")
+```
+
+In enforced maintenance `/var/lib/aboutme/database-change.json` blocks the app
+and its jobs, whatever starts them. Take one way out:
+
+- **Fix forward:** deploy a release with a corrected migration.
+- **Roll back:** `deploy.sh --rollback <tag>`. The database check accepts it
+  only when the failed deploy applied no migration that the tag lacks.
+- **Restore:** when neither fits, restore the database to a point before the
+  deploy with the app stopped, then roll back. A raised schema floor still
+  refuses older tags; fix forward then.
+
+Until one succeeds, every failed deploy leaves the app stopped. Never delete the
+marker: `fence.sh clear` frees a stale lock and keeps it.
+
+After a reboot in this state the site refuses connections: the 503 page does not
+start by itself, and hourly job alerts arrive. The deploy or rollback above
+works from there. To show the page sooner, run on the host:
+
+```sh
+sudo systemctl start aboutme-maintenance
+```
 
 A deploy refuses while a key rotation owns the fence. Finish or
 [abort the rotation](totp-keys.md#key-rotation) first; never clear its lock.
@@ -143,7 +173,8 @@ deploy: refused: the database lacks migrations that v0.1.1 needs and a rollback 
 Fix forward, or restore the database. `could not read the database versions` or
 `malformed or empty database state` means the check itself failed: repair the
 database or its access first. A refusal before downtime changes nothing on the
-host; one after the app stops restores the running release.
+host; one after the app stops restores the running release, unless an earlier
+deploy left the marker.
 
 A rollback keeps the current keys and key slots. Never restore an old TOTP ring
 or view-pass key with it. A suspended rotation needs a release that supports
@@ -186,6 +217,11 @@ release state, unit state, the fence, and any mutation marker. On the host:
 ```sh
 sudo /usr/local/lib/aboutme/fence.sh clear '<reason>'
 ```
+
+Never delete a `.lock` file under `/var/lib/aboutme`, `/srv/data` or
+`/run/aboutme` to free a held lock. The kernel frees it when its process ends,
+and a deleted file lets two processes each hold a different one and lose a
+write.
 
 The clear records its reason and never lowers the floor. For an account deletion
 or a key rotation, release and clear also refuse an unresolved request, active

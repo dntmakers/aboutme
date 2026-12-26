@@ -4,6 +4,8 @@ OnFailure=aboutme-alert@%N.service
 Description=aboutme Caddy
 ConditionPathExists=!/srv/data/host-operations/key-change.json
 ConditionPathIsSymbolicLink=!/srv/data/host-operations/key-change.json
+ConditionPathExists=!/var/lib/aboutme/database-change.json
+ConditionPathIsSymbolicLink=!/var/lib/aboutme/database-change.json
 After=aboutme-server.service crowdsec.service
 Requires=aboutme-crowdsec-retention-startup.service
 After=aboutme-crowdsec-retention-startup.service
@@ -18,6 +20,7 @@ Environment=DEPLOY_RELEASE_NUMBER=@RELEASE_NUMBER@
 Secret=crowdsec-bouncer-key,type=env,target=CROWDSEC_API_KEY
 Volume=/var/lib/aboutme-caddy:/data
 Volume=/var/lib/aboutme/deployment:/srv/deployment:ro
+Volume=/var/lib/aboutme/deploy-status:/srv/deploy-status:ro
 Volume=/run/aboutme/caddy-log:/var/log/caddy
 PodmanArgs=--memory=128m
 LogDriver=journald

@@ -7,6 +7,8 @@ source "$root/deploy/caddy/production/test/direct_maintenance.sh"
 source "$root/deploy/caddy/production/test/crowdsec_feed.sh"
 # shellcheck source=deploy/caddy/production/test/deployment_document.sh
 source "$root/deploy/caddy/production/test/deployment_document.sh"
+# shellcheck source=deploy/caddy/production/test/deploy_status.sh
+source "$root/deploy/caddy/production/test/deploy_status.sh"
 # shellcheck source=deploy/caddy/production/test/waf_stderr.sh
 source "$root/deploy/caddy/production/test/waf_stderr.sh"
 # shellcheck source=deploy/caddy/production/test/grace_period.sh
@@ -191,8 +193,8 @@ refuse "an unknown edge value cloudflare" -e EDGES=cloudflare
 dport=20453
 hport=20454
 bouncer_key=stand-in
-mkdir -p "$work/deployment"
-chmod 0755 "$work/deployment"
+mkdir -p "$work/deployment" "$work/deploy-status"
+chmod 0755 "$work/deployment" "$work/deploy-status"
 direct_echo='{
 	admin off
 }
@@ -216,6 +218,7 @@ start_direct() {
   podman run -d --name "$name" -p "127.0.0.1:$dport:443" -p "127.0.0.1:$hport:80" \
     --tmpfs /run/caddy "${unprivileged[@]}" --cap-add NET_BIND_SERVICE \
     -v "$waf_volume:/var/log/caddy:U" -v "$work/deployment:/srv/deployment:ro" \
+    -v "$work/deploy-status:/srv/deploy-status:ro" \
     -e DIRECT_TLS=internal "$@" "$image" >/dev/null
   wait_started "$name"
   podman run -d --name "$name-echo" --network "container:$name" -e ECHO="$direct_echo" -e BAN="$ban_all" \
@@ -254,6 +257,7 @@ forged=(-H 'X-Forwarded-For: 5.5.5.5' -H 'X-Real-IP: 6.6.6.6' -H 'Forwarded: for
 start_direct -e EDGES=direct
 test_direct_grace_period
 test_direct_deployment_document
+test_direct_deploy_status
 check_unprivileged "$name" "0050 01BB 1F90 1F9A" 0000000000000400
 
 got=$(dcurl "${forged[@]}" "https://aboutme.vn:$dport/api/v1/probe")
@@ -358,6 +362,7 @@ test_direct_maintenance_log_isolation
 start_direct -e EDGES=direct -e MAINTENANCE=1
 wait_direct 503
 test_direct_deployment_document
+test_direct_deploy_status
 printf '%s\n' '{"marker":"maintenance"}' >"$work/deployment/deployment.json"
 chmod 0644 "$work/deployment/deployment.json"
 dcurl -D "$work/document.headers" -o "$work/document.body" \

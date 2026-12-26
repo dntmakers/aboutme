@@ -75,7 +75,7 @@ Current behavior lives in code, deployment configuration, and
 | Other   | [Scaling](scaling/README.md)                                           | What a second serving replica needs                                                 |
 | Other   | [Link previews](link-previews.md)                                      | Page tags, preview card, and platform rules for shared links                        |
 | Other   | [Link-preview card](link-preview-card.md)                              | Card and publish-dialog preview visuals                                             |
-| Other   | [Production pull deployment](production-pull-deploy/README.md)         | Proposed host-initiated deployment and approval controls                            |
+| Other   | [Production pull deployment](production-pull-deploy/README.md)         | Accepted host-initiated deployment and approval controls, not built                            |
 | Other   | [Deployment transparency](deployment-transparency/README.md)           | Running digests, signed provenance, SBOMs, and the verify page                      |
 | Other   | [Repository transfer](repository-transfer.md)                          | Move to the dntmakers organization: images, signatures, workflows and links         |
 | Other   | [LinkedIn sign-in](linkedin-sign-in.md)                                | LinkedIn OIDC flow, account linking, and app setup                                  |

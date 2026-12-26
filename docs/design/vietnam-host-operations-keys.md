@@ -195,13 +195,19 @@ These rules settle points the contracts above leave open. Each gives its reason.
 ### Flags preflight
 
 A rotation starts only from flags the app has served. Each successful `app-up`
-records the SHA-256 of `flags.env` in `/var/lib/aboutme/flags.served.sha256`.
-`plan`, `apply` and the resume of a suspended rotation require the current file
-to match that record and to pass the deployer's `secrets-check` for the running
-release. An edited but undeployed value, including one only the server
-validates, is therefore refused while the app still serves. After such a
-refusal, deploy the current release again, which also writes the first record on
-a host that has none.
+records the SHA-256 of `flags.env` in `/var/lib/aboutme/flags.served.sha256`
+while the file still matches the last render; otherwise it removes the record,
+and `plan` refuses until a deploy. `plan`, `apply` and the resume of a suspended
+rotation require the current file to match that record and to pass the
+deployer's `secrets-check` for the running release. An edited but undeployed
+value, including one only the server validates, is therefore refused while the
+app still serves. After such a refusal, deploy the current release again, which
+also writes the first record on a host that has none.
+
+The preflight also renders both slot lines for every ring a rotation can write
+and compares the result with the file. It refuses when any other line would
+change, so the switch cannot meet a file it would damage. The writer adds a
+missing final newline before it appends a slot line.
 
 After acceptance the saved flags hash binds the file, and only the rotation's
 own slot lines change. Recovery never needs a flags edit: if someone changes the
@@ -235,6 +241,9 @@ forward is another quiescent repair, not a flags edit.
   exists. A refused `ExecStartPre` would make systemd retry it every five
   seconds, and an edge between states makes the retention pass fail closed.
   `plan` refuses until a deploy has rendered a unit with this condition.
+- `aboutme-caddy` carries the same conditions for the
+  [database-change marker](deployment.md#database-change-marker). While that one
+  exists, `fence.sh lock-for` refuses new requests.
 - After a reboot under the marker nothing serves, not even the 503 page, until
   `resume` or `repair` starts maintenance. Only the owning request may decide
   that the host is safe to answer.

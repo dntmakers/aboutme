@@ -1,4 +1,4 @@
-# shellcheck shell=bash disable=SC2154
+# shellcheck shell=bash disable=SC2034,SC2154
 
 known_migrations=' '
 known_documents=' '
@@ -47,12 +47,14 @@ check_database() {
   local mode=$1 state list='([1-9][0-9]{0,8}(,[1-9][0-9]{0,8})*)?' shape
   local applied documents number unknown='' unread='' missing='' covered=1
   state=$(step database-versions) || {
+    next_step="check PostgreSQL on the host with 'sudo systemctl status postgresql@18-main', then run the same command again"
     database_refuse "could not read the database versions"
     return 1
   }
   shape="^migrations=$list;documents=$list\$"
   [[ $state =~ $shape ]] && applied=${BASH_REMATCH[1]} documents=${BASH_REMATCH[3]} &&
     [[ -n $applied || $mode == first-deploy ]] || {
+    next_step="check the aboutme database on the host, then run the same command again"
     database_refuse "the host sent a malformed or empty database state"
     return 1
   }
@@ -79,5 +81,9 @@ check_database() {
     say "refused: the database lacks migrations that $tag needs and a rollback runs none:$missing"
     covered=0
   fi
-  ((covered))
+  if ((!covered)); then
+    next_step="deploy a release that has every version named above, or restore the database first (docs/runbooks/deploy.md, \"Rollback\")"
+    [[ -n $unknown$unread ]] || next_step="run deploy.sh $tag without --rollback, which applies them"
+    return 1
+  fi
 }

@@ -978,6 +978,52 @@ test("server runtime is pinned Ubuntu noble with only Playwright's Chromium", ()
   }
 });
 
+const publicationJobs = {
+  eligibility: { name: "Release eligibility" },
+  build: { name: "Build ${{ matrix.name }} ${{ matrix.arch }}", matrix: { name: ["server", "web", "caddy"], arch: ["arm64", "amd64"] } },
+  image: { name: "Index ${{ matrix.name }}", matrix: { name: ["server", "web", "caddy"] } },
+  release: { name: "Publish release" },
+  "observer-image-amd64": { name: "Build observer amd64" },
+};
+
+function checkPublicationNames(release) {
+  for (const [id, want] of Object.entries(publicationJobs)) {
+    const job = release.jobs[id];
+    assert.equal(job?.name, want.name, `${id}: publication name`);
+    if (!want.matrix) {
+      assert.equal(job.strategy, undefined, `${id}: publication matrix`);
+      continue;
+    }
+    const { include = [], ...axes } = job.strategy.matrix;
+    assert.deepEqual(axes, want.matrix, `${id}: publication matrix`);
+    for (const entry of include) {
+      const keys = Object.keys(want.matrix).filter((key) => key in entry);
+      assert.ok(keys.length > 0 && keys.every((key) => want.matrix[key].includes(entry[key])), `${id}: publication matrix include adds a job`);
+    }
+  }
+  for (const [id, job] of Object.entries(release.jobs)) {
+    if (id in publicationJobs) continue;
+    assert.doesNotMatch(job.name, /^(Release eligibility|Publish release|Build |Index )/, `${id}: borrows a publication name`);
+  }
+}
+
+test("release jobs keep the publication names a verifier matches", () => {
+  checkPublicationNames(readWorkflow("release-images"));
+  for (const [name, mutate, diagnostic] of [
+    ...Object.keys(publicationJobs).map((id) => [`${id} renamed`, (release) => { release.jobs[id].name = `${release.jobs[id].name} job`; }, /publication name/]),
+    ["build id changed", (release) => { release.jobs.images = release.jobs.build; delete release.jobs.build; }, /publication name/],
+    ["build component dropped", (release) => { release.jobs.build.strategy.matrix.name.pop(); }, /publication matrix/],
+    ["index component added", (release) => { release.jobs.image.strategy.matrix.name.push("observer"); }, /publication matrix/],
+    ["extra build through include", (release) => { release.jobs.build.strategy.matrix.include.push({ name: "observer" }); }, /include adds a job/],
+    ["matrix on a single job", (release) => { release.jobs.release.strategy = { matrix: { arch: ["amd64"] } }; }, /publication matrix/],
+    ["borrowed name", (release) => { release.jobs["trivy-db"].name = "Publish release"; }, /borrows a publication name/],
+  ]) {
+    const release = readWorkflow("release-images");
+    mutate(release);
+    assert.throws(() => checkPublicationNames(release), diagnostic, name);
+  }
+});
+
 test("app release gate accepts observer-only failures and rejects app failures", () => {
   const release = readWorkflow("release-images").jobs.release;
   assert.equal(release.if, "${{ !cancelled() && needs.image.result == 'success' }}");
@@ -1735,6 +1781,29 @@ test("VN keeps database migration in the PostgreSQL job", () => {
   const step = job.steps.find((entry) => entry.run === "sudo bash deploy/vn/tests/crowdsec-migrate-test.sh");
   assert.ok(step, "migration test step");
   assert.ok(!step.if && !step["continue-on-error"], "migration test must block");
+});
+
+function checkSharedFenceStep(vn) {
+  const steps = vn.jobs.check.steps;
+  const step = steps.find((entry) => entry.name === "Test the fence that Go and shell share");
+  assert.ok(step, "shared fence step");
+  assert.ok(!step.if && !step["continue-on-error"], "shared fence test must block");
+  assert.match(step.run, /^sudo bash deploy\/vn\/tests\/pull-fence-test\.sh "\$RUNNER_TEMP\/aboutme-deploy"$/m, "shared fence test runs as root");
+  const loop = steps.find((entry) => entry.name === "Test deployment safety").run;
+  assert.match(loop, /\[ "\$test" = deploy\/vn\/tests\/pull-fence-test\.sh \]/, "the unprivileged loop must leave the root test out");
+}
+
+test("VN runs the shared fence test as root and nowhere else", () => {
+  checkSharedFenceStep(readWorkflow("vn-infra"));
+  for (const mutate of [
+    (steps) => steps.splice(steps.findIndex((step) => step.name === "Test the fence that Go and shell share"), 1),
+    (steps) => { const step = steps.find((entry) => entry.name === "Test the fence that Go and shell share"); step.run = step.run.replace("sudo ", ""); },
+    (steps) => { steps.find((entry) => entry.name === "Test the fence that Go and shell share").if = "false"; },
+  ]) {
+    const vn = readWorkflow("vn-infra");
+    mutate(vn.jobs.check.steps);
+    assert.throws(() => checkSharedFenceStep(vn), /shared fence/);
+  }
 });
 
 const keysSuite = "deploy/vn/tests/host-operations-keys-test.sh";

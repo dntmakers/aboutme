@@ -72,7 +72,7 @@ jobs:
         run: bash .release-trusted/scripts/release-eligibility.sh "$TAG" "$COMMIT" "$OWNER"
 
   build:
-    name: Release images (${{ matrix.name }}, ${{ matrix.arch }})
+    name: Build ${{ matrix.name }} ${{ matrix.arch }}
     needs: [eligibility, trivy-db]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
@@ -185,7 +185,7 @@ jobs:
           if-no-files-found: error
 
   image:
-    name: Release index (${{ matrix.name }})
+    name: Index ${{ matrix.name }}
     needs: build
     if: github.event_name == 'push'
     runs-on: ubuntu-24.04
@@ -265,7 +265,7 @@ jobs:
           if-no-files-found: error
 
   observer-image-amd64:
-    name: Release observer (amd64)
+    name: Build observer amd64
     needs: [eligibility, trivy-db]
     runs-on: ubuntu-24.04
     timeout-minutes: 20

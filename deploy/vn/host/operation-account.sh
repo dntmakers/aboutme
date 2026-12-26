@@ -71,8 +71,7 @@ account_attempts_stopped() {
     esac
     account_backend_stopped "$app" || return 1
   done < <(jq -c '.attempts[]' <<<"$state")
-  state=$(jq '.attempts |= map(.stopped=true) | .closureQuiescent=true' <<<"$state")
-  operation_save
+  operation_change '.attempts |= map(.stopped=true) | .closureQuiescent=true'
 }
 
 account_container() {
@@ -87,9 +86,8 @@ account_container() {
   tag=$(jq -r .release.release_tag <<<"$state")
   release_number=$(jq -r .release.release_number <<<"$state")
   "$lib/fence.sh" checkpoint "$id" "$tag" >/dev/null 2>&1 || return 1
-  state=$(jq --arg i "$intent" --argjson n "$number" --arg c "$name" --arg a "$app" --arg t "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-    '.intent=$i | .attemptCount=$n | .closureQuiescent=false | .attempts += [{number:$n,container:$c,applicationName:$a,startedAt:$t,stopped:false}]' <<<"$state")
-  operation_save || return 1
+  operation_change --arg i "$intent" --argjson n "$number" --arg c "$name" --arg a "$app" --arg t "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    '.intent=$i | .attemptCount=$n | .closureQuiescent=false | .attempts += [{number:$n,container:$c,applicationName:$a,startedAt:$t,stopped:false}]' || return 1
   result=${operation_result:-$operations_dir/$id/output}
   [[ ! -L $result ]] || return 1
   rm -f "$result"
@@ -122,7 +120,11 @@ account_review_read() {
   [[ -f $file && ! -L $file ]] && operation_review_lines_valid "$file" "$(account_reference)" || return 0
   cat "$file"
 }
+account_review_open() {
+  [[ ! -L $operation_review_dir ]] && install -d -m 0700 "$operation_review_dir" && (umask 077; : >"$(account_review_file)")
+}
 account_review_clear() { rm -f "$operation_review_dir/$id.review" "$operation_review_dir/$id.output"; }
+account_output_clear() { rm -f "$operation_review_dir/$id.output" "/run/aboutme/operation-$id" "$operations_dir/$id/output"; }
 
 account_parse_write() {
   local rc=$1 file=$2 user=$3 target=$4 form=${5:-slug} line slugs outcome=unknown returned=null mismatch
@@ -177,17 +179,14 @@ account_plan() {
   slugs=$(jq -cn --arg s "$slugs" '$s|split(",")')
   account_slugs_valid "$slugs" || return 1
   [[ $(date -u +%s) -lt $(date -u -d "$(jq -r .planningDeadline <<<"$state")" +%s) ]] || return 1
-  state=$(jq --arg u "$user" --argjson s "$slugs" --arg t "$(account_confirmation_target)" \
+  operation_change --arg u "$user" --argjson s "$slugs" --arg t "$(account_confirmation_target)" \
     '.action.userId=$u | .action.shownSlugs=$s | .phase="planned" | .pendingVerb="none" | .intent="none" |
-     .confirmation=("delete-account:"+.requestId+":"+$u+":"+$t)' <<<"$state")
-  operation_save
+     .confirmation=("delete-account:"+.requestId+":"+$u+":"+$t)'
 }
 account_show_review() {
   local review user slugs lines file operation_limit=65536 operation_result
   review=$(account_reference)
-  [[ ! -L $operation_review_dir ]] || return 1
-  install -d -m 0700 "$operation_review_dir" || return 1
-  account_review_clear || return 1
+  [[ -d $operation_review_dir && ! -L $operation_review_dir ]] || return 1
   operation_result=$operation_review_dir/$id.output
   account_container show account-delete show-review "$review" || return 1
   [[ $command_rc == 0 && $(wc -c <"$command_output") -le 65536 ]] || return 1
@@ -196,7 +195,8 @@ account_show_review() {
   [[ $(head -n 1 "$command_output") =~ ^account\ user=([0-9a-f-]{36})\ slugs=([a-z0-9,-]*)$ ]] || return 1
   user=${BASH_REMATCH[1]} slugs=${BASH_REMATCH[2]}
   file=$(account_review_file)
-  (umask 077; head -n "$((lines - 1))" "$command_output" | tail -n +2 >"$file") || return 1
+  [[ -f $file && ! -L $file ]] || return 1
+  head -n "$((lines - 1))" "$command_output" | tail -n +2 | dd of="$file" conv=nocreat status=none 2>/dev/null || return 1
   if ! operation_review_lines_valid "$file" "$review" || ! account_plan "$user" "$slugs"; then
     rm -f "$file"
     return 1
@@ -218,8 +218,7 @@ account_delete() {
   if account_by_review; then verb=confirm-review form=review; fi
   account_container delete account-delete "$verb" "$target" "$user" || return 1
   parsed=$(account_parse_write "$command_rc" "$command_output" "$user" "$target" "$form")
-  state=$(jq --argjson r "$parsed" '.action += $r | .outcome=(if $r.writeOutcome=="unknown" then "unknown" else "pending" end)' <<<"$state")
-  operation_save
+  operation_change --argjson r "$parsed" '.action += $r | .outcome=(if $r.writeOutcome=="unknown" then "unknown" else "pending" end)'
 }
 account_reconcile() {
   local user presence
@@ -229,11 +228,10 @@ account_reconcile() {
   [[ $command_rc == 0 && $(wc -c <"$command_output") -le 1024 ]] || return 1
   presence=$(account_parse_status "$(<"$command_output")") || return 1
   if [[ $presence == absent ]]; then
-    state=$(jq '.action.writeOutcome="absent_after_unknown" | .outcome="absent_after_unknown"' <<<"$state")
+    operation_change '.action.writeOutcome="absent_after_unknown" | .outcome="absent_after_unknown"'
   else
-    state=$(jq '.action.writeOutcome="present" | .outcome="refused"' <<<"$state")
+    operation_change '.action.writeOutcome="present" | .outcome="refused"'
   fi
-  operation_save
 }
 account_cleanup() {
   local pending slug
@@ -241,8 +239,7 @@ account_cleanup() {
   while IFS= read -r slug; do
     account_container show-verify account-delete show "$slug" || return 1
     if [[ $command_rc != 4 || $(wc -c <"$command_output") -gt 1024 || $(wc -l <"$command_output") != 2 || $(head -n1 "$command_output") != "not found: $slug" || $(tail -n1 "$command_output") != 'account-delete: end' ]]; then
-      state=$(jq '.action.publicVerification="failed"' <<<"$state")
-      operation_save
+      operation_change '.action.publicVerification="failed"'
       return 1
     fi
   done < <(jq -r '(.action.shownSlugs+(.action.returnedSlugs//[]))|unique|.[]' <<<"$state")
@@ -251,6 +248,5 @@ account_cleanup() {
   account_container queue media-deletion-status || return 1
   [[ $command_rc == 0 ]] || return 1
   pending=$(account_parse_queue "$(<"$command_output")") || return 1
-  if [[ $pending == 0 ]]; then state=$(jq '.action.physicalCleanup="complete"' <<<"$state"); fi
-  operation_save
+  operation_change --argjson pending "$pending" 'if $pending==0 then .action.physicalCleanup="complete" else . end'
 }
