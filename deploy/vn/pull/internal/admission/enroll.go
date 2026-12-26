@@ -127,10 +127,14 @@ func (d Deps) ownedJournal(ctx context.Context, s protocol.DeliveryState) (*prot
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}
-	if err == nil && j.Binding == *s.Owner {
+	switch {
+	case err == nil && j.Binding == *s.Owner:
 		return &j, nil
+	case err == nil || state.Damaged(err):
+		return nil, nil
+	default:
+		return nil, fmt.Errorf("admission: read journal: %w", err)
 	}
-	return nil, nil
 }
 
 func candidateAgrees(c protocol.Candidate, m Measured, minimum protocol.Tag) error {

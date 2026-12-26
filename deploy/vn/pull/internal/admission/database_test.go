@@ -4,6 +4,7 @@ import (
 	"io"
 	"strings"
 	"testing"
+	"time"
 
 	"danny.vn/aboutme/deploy/vn/pull/internal/admission"
 	"danny.vn/aboutme/deploy/vn/pull/internal/delivery"
@@ -153,4 +154,26 @@ func TestBegin_StopsTheConsumersBesideTheOpenChangeOfItsRepair(t *testing.T) {
 	x.seed(x.ownerOperation("rollback"))
 	_, err = x.deps().Begin(t.Context(), stopped, protocol.StepRender, nil)
 	wantCode(t, err, protocol.CodeUnsafeState)
+}
+
+func TestDatabaseRead_CountsAgainstTheAgeOfTheEvidence(t *testing.T) {
+	slow := func(x *fixture) { x.host.onVersions = func() { x.now = x.now.Add(91 * time.Second) } }
+	t.Run("admission", func(t *testing.T) {
+		x := newFixture(t).seed()
+		slow(x)
+		wantCode(t, admitOnce(x), protocol.CodeEvidenceUnavailable)
+		x.wantUntouched()
+	})
+	t.Run("recovery", func(t *testing.T) {
+		x := newFixture(t)
+		j := x.own()
+		j.Phase, j.Outcome, j.Cleanup = protocol.PhaseFailed, protocol.OutcomeFailed, protocol.CleanupDone
+		e := x.evidenceFor(x.request)
+		x.evidence.known = map[protocol.SHA]protocol.Versions{e.Release.SourceCommit: e.Known}
+		i := e.Installs(x.policy, protocol.ModeDeploy, x.state.Expectation.Installed)
+		r := protocol.Recovery{Action: protocol.ActionSettleRepaired, EvidenceHash: digest("6"), ProposedInstalled: &i}
+		slow(x)
+		_, err := x.deps().Recover(t.Context(), x.state, j, x.state.Expectation.Revision, r, "v0.10.0", &e)
+		wantCode(t, err, protocol.CodeEvidenceUnavailable)
+	})
 }

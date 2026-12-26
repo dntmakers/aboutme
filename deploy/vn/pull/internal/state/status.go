@@ -12,6 +12,18 @@ import (
 
 var ErrStatus = errors.New("state: public status not written")
 
+func Damaged(err error) bool {
+	for _, cause := range []error{
+		fs.ErrNotExist, ErrUnsafe,
+		protocol.ErrSize, protocol.ErrSyntax, protocol.ErrCanonical, protocol.ErrInvalid,
+	} {
+		if errors.Is(err, cause) {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *Store) WriteStatus(ctx context.Context) (err error) {
 	if err = s.mountedData(); err != nil {
 		return err
@@ -41,7 +53,11 @@ func (s *Store) publish(ctx context.Context, fence Fence) error {
 	}
 	var journal *protocol.Journal
 	if owner := fence.Delivery.Owner; owner != nil {
-		if j, err := s.Journal(ctx, owner.DeploymentID); err == nil && j.Binding == *owner {
+		j, err := s.Journal(ctx, owner.DeploymentID)
+		if err != nil && !Damaged(err) {
+			return err
+		}
+		if err == nil && j.Binding == *owner {
 			journal = &j
 		}
 	}

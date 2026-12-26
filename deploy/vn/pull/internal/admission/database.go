@@ -14,7 +14,7 @@ func (d Deps) Recover(
 	ctx context.Context, s protocol.DeliveryState, j protocol.Journal, revision uint64, r protocol.Recovery,
 	tracked protocol.Tag, e *delivery.Evidence,
 ) (protocol.Journal, error) {
-	o := delivery.Offer{Policy: d.Policy, Evidence: e, Tracked: tracked, Now: d.Now()}
+	o := delivery.Offer{Policy: d.Policy, Evidence: e, Tracked: tracked}
 	if r.Action != protocol.ActionAbortUnchanged {
 		release := s.Expectation.Installed.Release
 		if r.ProposedInstalled != nil {
@@ -25,6 +25,7 @@ func (d Deps) Recover(
 			return protocol.Journal{}, err
 		}
 	}
+	o.Now = d.Now()
 	return delivery.Recover(s, j, revision, r, o)
 }
 
@@ -65,8 +66,8 @@ func (d Deps) live(ctx context.Context) (protocol.Versions, error) {
 	return live, nil
 }
 
-func (d Deps) accept(ctx context.Context, r protocol.Request, enrolled protocol.Installed, tracked protocol.Tag, e delivery.Evidence) error {
-	o := delivery.Offer{Policy: d.Policy, Evidence: &e, Tracked: tracked, Now: d.Now()}
+func (d Deps) accept(ctx context.Context, r protocol.Request, enrolled, target protocol.Installed, tracked protocol.Tag, e delivery.Evidence) error {
+	o := delivery.Offer{Policy: d.Policy, Evidence: &e, Tracked: tracked}
 	if r.Mode != protocol.ModeActivate {
 		live, err := d.live(ctx)
 		if err != nil {
@@ -74,6 +75,6 @@ func (d Deps) accept(ctx context.Context, r protocol.Request, enrolled protocol.
 		}
 		o.Database = delivery.Database{Release: r.Release, Known: e.Known, Live: live}
 	}
-	target := delivery.Claims(r).Installs(r.Mode, enrolled)
+	o.Now = d.Now()
 	return delivery.Accept(r.Mode, enrolled, target, r.Mode == protocol.ModeDeploy, o)
 }

@@ -40,21 +40,40 @@ func Claims(r protocol.Request) Evidence {
 	}
 }
 
-func (e Evidence) Installs(mode protocol.Mode, enrolled protocol.Installed) protocol.Installed {
+func (e Evidence) Installs(p protocol.Policy, mode protocol.Mode, enrolled protocol.Installed) protocol.Installed {
 	next := enrolled
 	next.Release = e.Release
 	next.Server, next.Web, next.Caddy = e.Images.Server.AMD64Digest, e.Images.Web.AMD64Digest, e.Images.Caddy.AMD64Digest
 	if mode == protocol.ModeActivate {
 		return next
 	}
+	next = retained(p, next)
 	next.BundleCommit, next.BundleHash = e.BundleCommit, e.BundleHash
 	if e.Observer.Action == protocol.ObserverReplace {
 		next.Observer = copied(e.Observer.Image)
 	}
 	if mode == protocol.ModeDeploy {
-		next.Maintenance = protocol.ObserverState{Tag: e.Release.Tag, SourceCommit: e.Release.SourceCommit, Digest: next.Caddy}
+		next.Maintenance = ownMaintenance(next)
 	}
 	return next
+}
+
+func retained(p protocol.Policy, i protocol.Installed) protocol.Installed {
+	if denied(p, i.Maintenance.SourceCommit) {
+		i.Maintenance = ownMaintenance(i)
+	}
+	if i.Observer != nil && denied(p, i.Observer.SourceCommit) {
+		i.Observer = nil
+	}
+	return i
+}
+
+func ownMaintenance(i protocol.Installed) protocol.ObserverState {
+	return protocol.ObserverState{Tag: i.Release.Tag, SourceCommit: i.Release.SourceCommit, Digest: i.Caddy}
+}
+
+func denied(p protocol.Policy, commit protocol.SHA) bool {
+	return slices.Contains(p.DeniedCommits, commit)
 }
 
 func EvidenceMode(enrolled protocol.Installed, tag protocol.Tag) protocol.Mode {
@@ -65,11 +84,11 @@ func EvidenceMode(enrolled protocol.Installed, tag protocol.Tag) protocol.Mode {
 }
 
 func Accept(mode protocol.Mode, enrolled, target protocol.Installed, migrates bool, o Offer) error {
-	if err := Permitted(o.Policy, mode, target, o.Evidence); err != nil {
+	if err := Permitted(o.Policy, mode, enrolled, target, o.Evidence); err != nil {
 		return err
 	}
 	if o.Evidence == nil {
-		if migrates || !sameSnapshot(target, enrolled) {
+		if migrates || !sameSnapshot(target, retained(o.Policy, enrolled)) {
 			return Refusal{Code: protocol.CodeEvidenceRefused}
 		}
 	} else if err := o.Evidence.supports(mode, enrolled, target, o); err != nil {
@@ -81,26 +100,13 @@ func Accept(mode protocol.Mode, enrolled, target protocol.Installed, migrates bo
 	return nil
 }
 
-func Permitted(p protocol.Policy, mode protocol.Mode, target protocol.Installed, e *Evidence) error {
-	commits := []protocol.SHA{target.Release.SourceCommit, target.Maintenance.SourceCommit, target.BundleCommit}
-	digests := []protocol.Hash{target.Server, target.Web, target.Caddy, target.Maintenance.Digest}
-	observers := []*protocol.ObserverState{target.Observer}
-	if e != nil {
-		commits = append(commits, e.BundleCommit)
-		for _, i := range []protocol.Image{e.Images.Server, e.Images.Web, e.Images.Caddy} {
-			digests = append(digests, i.IndexDigest, i.AMD64Digest, i.ARM64Digest)
-		}
-		observers = append(observers, e.Observer.Image)
-	}
-	for _, o := range observers {
-		if o != nil {
-			commits, digests = append(commits, o.SourceCommit), append(digests, o.Digest)
-		}
-	}
-	denied := intersects(p.DeniedCommits, commits) || intersects(p.DeniedDigests, digests)
+func Permitted(p protocol.Policy, mode protocol.Mode, enrolled, target protocol.Installed, e *Evidence) error {
+	refused := denied(p, target.Release.SourceCommit) || denied(p, target.Maintenance.SourceCommit) ||
+		target.Observer != nil && denied(p, target.Observer.SourceCommit) ||
+		target.BundleCommit != enrolled.BundleCommit && denied(p, target.BundleCommit)
 	proved := e == nil || published(p, target.Release.Tag, e.Publication) &&
 		(mode == protocol.ModeRollback) == (e.RollbackEvidence != nil)
-	if denied || !proved {
+	if refused || !proved {
 		return Refusal{Code: protocol.CodeEvidenceRefused}
 	}
 	return nil
@@ -110,7 +116,7 @@ func (e Evidence) supports(mode protocol.Mode, enrolled, target protocol.Install
 	if err := e.Fresh(o.Now); err != nil {
 		return err
 	}
-	want := e.Installs(mode, enrolled)
+	want := e.Installs(o.Policy, mode, enrolled)
 	keeps := want
 	keeps.BundleCommit, keeps.BundleHash = enrolled.BundleCommit, enrolled.BundleHash
 	if !sameSnapshot(target, want) && !sameSnapshot(target, keeps) || e.SchemaFloor != nil && e.SchemaFloor.Validate() != nil {
@@ -143,10 +149,5 @@ func published(p protocol.Policy, tag protocol.Tag, publication *protocol.Public
 	if !Modern(p, tag) {
 		return publication == nil
 	}
-	return publication != nil && p.ReleaseWorkflowID != nil && *p.ReleaseWorkflowID == publication.WorkflowID &&
-		!slices.Contains(p.DeniedRuns, publication.RunID)
-}
-
-func intersects[T comparable](denied, used []T) bool {
-	return slices.ContainsFunc(used, func(v T) bool { return slices.Contains(denied, v) })
+	return publication != nil && p.ReleaseWorkflowID != nil && *p.ReleaseWorkflowID == publication.WorkflowID
 }

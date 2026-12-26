@@ -67,6 +67,7 @@ type Journal struct {
 	Binding           Binding       `json:"binding"`
 	Request           Request       `json:"request"`
 	Previous          Installed     `json:"previous"`
+	Target            Installed     `json:"target"`
 	Phase             Phase         `json:"phase"`
 	PendingStep       *Step         `json:"pending_step"`
 	Outcome           Outcome       `json:"outcome"`
@@ -91,7 +92,7 @@ type Journal struct {
 func (j Journal) Validate() error {
 	return cmp.Or(
 		schemaOne(j.Schema), j.Binding.Validate(), j.Request.Validate(), j.validateBinding(),
-		j.Previous.Validate(), j.Phase.Validate(), optional(j.PendingStep), j.Outcome.Validate(),
+		j.Previous.Validate(), j.Target.Validate(), require(j.Target.Release == j.Request.Release, "journal target"), j.Phase.Validate(), optional(j.PendingStep), j.Outcome.Validate(),
 		optional(j.Executor), optional(j.Migration),
 		optionalText(j.BackupLabel), require(len(j.Proofs) <= maxProofs, "proof count"),
 		each(j.Proofs), unique(j.Proofs, same), optional(j.Recovery),

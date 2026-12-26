@@ -107,12 +107,13 @@ backup, convergence, rendering, migration, restart, or flag changes. The journal
 sets `activation_intent` only with the write directly before that raise. The
 floor never decreases.
 
-Attended rollback uses current controls and maintenance image, skips backup and
-migration, and passes the [acceptance check](#acceptance-check). It never
-rewrites document versions or restores the database automatically. A database
-restore explicitly names its recovery target and loss of later writes. Restoring
-delivery state or a host snapshot, or losing a journal, requires fresh paused
-enrollment with a new epoch.
+Attended rollback uses current controls, keeps the maintenance image unless it
+is denied, skips backup and migration, and passes the
+[acceptance check](#acceptance-check). It never rewrites document versions or
+restores the database automatically. A database restore explicitly names its
+recovery target and loss of later writes. Restoring delivery state or a host
+snapshot, or losing a journal, requires fresh paused enrollment with a new
+epoch.
 
 Recovery requires pause, exact binding/revision, terminated prior executor and
 cleanup, and proof that matching migrators, containers, queued starts, and
@@ -186,9 +187,9 @@ One rule decides whether a release may become the installed one. Admission,
 `restore_previous` and `settle_repaired` all apply it; `abort_unchanged` changes
 nothing. It refuses unless all of these hold:
 
-1. **Denials.** The policy denies none of the source commits, nor any digest of
-   the release: index, amd64 and arm64 of each image, the observer and the
-   maintenance image. The publication run is not denied either.
+1. **Denials.** The policy denies no source commit of what the result runs: the
+   release, the maintenance image and the observer. It also denies no commit of
+   new host files.
 2. **Evidence.** It is at most 120 seconds old, its publication fits the
    release, and it holds a rollback record exactly for a release older than the
    installed one.
@@ -199,20 +200,30 @@ nothing. It refuses unless all of these hold:
 5. **Database.** The [database check](#database-check) passes, except for
    activation.
 
-| Field of the result | Deploy                                           | Rollback  | Activate  |
-| ------------------- | ------------------------------------------------ | --------- | --------- |
-| Release, images     | From the evidence                                | The same  | The same  |
-| Observer            | From the evidence, or unchanged when it is kept  | The same  | Unchanged |
-| Host files          | Commit and hash together, from the evidence      | The same  | Unchanged |
-| Maintenance         | The release's tag, source commit and Caddy image | Unchanged | Unchanged |
+| Field of the result | Deploy                                                                                     | Rollback                                        | Activate  |
+| ------------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------- | --------- |
+| Release, images     | From the evidence                                                                          | The same                                        | The same  |
+| Observer            | From the evidence; when the request keeps the installed one, that, or none if it is denied | The same                                        | Unchanged |
+| Host files          | Commit and hash together, from the evidence                                                | The same                                        | Unchanged |
+| Maintenance         | The release's tag, source commit and Caddy image                                           | Unchanged, or the release's own if it is denied | Unchanged |
 
-A repair may also keep the enrolled host files. Commit compares the measured
-host with the same result.
+A repair may also keep the enrolled host files. Admission records the result as
+the journal's `target`, a proposal states it, and commit compares the measured
+host with it.
 
 Evidence is absent in one case: the enrolled release with the enrolled host
-files, without a migration. The host then knows only the installed amd64
-digests, so an index digest alone cannot deny it. A denial therefore always
-lists the source commit too.
+files, without a migration. A denied maintenance image or observer changes there
+as for a rollback. `restore_previous` renders nothing, so it cannot change them
+and refuses; `settle_repaired` with the same release does it, without network.
+
+**Leaving a denied release.** A denial names a source commit and nothing else.
+Evidence ties every image and publication run to one commit, so this covers all
+of them, and no list can be forgotten. A denial never blocks leaving that
+release: an image of it that an operation would keep is replaced, by the
+target's own Caddy image for maintenance and by nothing for an observer.
+Enrolled host files stay usable, because they come from the coordinator's
+commit, which is often the same as a release's, and the next deployment replaces
+them. A release that shares a denied commit needs a new commit.
 
 ## Database check
 

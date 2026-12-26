@@ -2,7 +2,6 @@ package admission
 
 import (
 	"errors"
-	"io/fs"
 
 	"danny.vn/aboutme/deploy/vn/pull/internal/delivery"
 	"danny.vn/aboutme/deploy/vn/pull/internal/protocol"
@@ -28,18 +27,6 @@ func Code(err error) protocol.ErrorCode {
 }
 
 func refuse(code protocol.ErrorCode) error { return delivery.Refusal{Code: code} }
-
-func damaged(err error) bool {
-	for _, cause := range []error{
-		fs.ErrNotExist, state.ErrUnsafe,
-		protocol.ErrSize, protocol.ErrSyntax, protocol.ErrCanonical, protocol.ErrInvalid,
-	} {
-		if errors.Is(err, cause) {
-			return true
-		}
-	}
-	return false
-}
 
 func refuseUnless(ok bool, code protocol.ErrorCode) error {
 	if ok {

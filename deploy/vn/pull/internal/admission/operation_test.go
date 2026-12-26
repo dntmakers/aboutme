@@ -105,6 +105,12 @@ func TestReleaseOwner(t *testing.T) {
 	}
 }
 
+func (x *fixture) keepDeniedMaintenance(j *protocol.Journal) {
+	kept := protocol.ObserverState{Tag: "v0.9.10", SourceCommit: "abababababababababababababababababababab", Digest: digest("4")}
+	x.state.Expectation.Installed.Maintenance, j.Previous.Maintenance = kept, kept
+	x.policy.DeniedCommits = []protocol.SHA{kept.SourceCommit}
+}
+
 func TestRecover_AcceptsWhatAdmissionAccepts(t *testing.T) {
 	type input struct {
 		x       *fixture
@@ -145,15 +151,15 @@ func TestRecover_AcceptsWhatAdmissionAccepts(t *testing.T) {
 			returning(in)
 			in.x.policy.DeniedCommits = []protocol.SHA{in.j.Previous.Release.SourceCommit}
 		}},
-		{"restoring a denied image", protocol.CodeEvidenceRefused, func(in *input) {
+		{"restoring beside a denied maintenance image", protocol.CodeEvidenceRefused, func(in *input) {
 			restoring(in)
-			in.x.policy.DeniedDigests = []protocol.Hash{in.j.Previous.Web}
+			in.x.keepDeniedMaintenance(in.j)
 		}},
-		{"denied index", protocol.CodeEvidenceRefused, func(in *input) {
-			in.x.policy.DeniedDigests = []protocol.Hash{in.e.Images.Server.IndexDigest}
-		}},
-		{"denied arm64 image", protocol.CodeEvidenceRefused, func(in *input) {
-			in.x.policy.DeniedDigests = []protocol.Hash{in.e.Images.Web.ARM64Digest}
+		{"returning without the denied maintenance image", "", func(in *input) {
+			in.x.keepDeniedMaintenance(in.j)
+			back := in.j.Previous
+			back.Maintenance = protocol.ObserverState{Tag: back.Release.Tag, SourceCommit: back.Release.SourceCommit, Digest: back.Caddy}
+			in.r.ProposedInstalled, in.e = &back, nil
 		}},
 		{"older release that migrates above the tracked floor", protocol.CodePrecondition, func(in *input) {
 			older(in)
@@ -178,7 +184,7 @@ func TestRecover_AcceptsWhatAdmissionAccepts(t *testing.T) {
 			x.evidence.known = map[protocol.SHA]protocol.Versions{
 				j.Previous.Release.SourceCommit: e.Known, e.Release.SourceCommit: e.Known,
 			}
-			i := e.Installs(protocol.ModeDeploy, x.state.Expectation.Installed)
+			i := e.Installs(x.policy, protocol.ModeDeploy, x.state.Expectation.Installed)
 			in := input{x, &j, &protocol.Recovery{Action: protocol.ActionSettleRepaired, EvidenceHash: digest("6"), ProposedInstalled: &i}, &e, "v0.10.0"}
 			tc.edit(&in)
 			_, err := x.deps().Recover(t.Context(), x.state, j, x.state.Expectation.Revision, *in.r, in.tracked, in.e)

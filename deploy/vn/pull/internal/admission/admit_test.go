@@ -38,6 +38,9 @@ func TestAdmit_ConsumesTheGenerationInOneFenceWrite(t *testing.T) {
 	raw, _ := x.disk.Get(journalPath(b.DeploymentID, "journal.json"))
 	j, err := protocol.Decode[protocol.Journal](raw)
 	must(t, err)
+	if hashOf(t, j.Target) != hashOf(t, x.evidence.evidence.Installs(x.policy, protocol.ModeDeploy, x.state.Expectation.Installed)) {
+		t.Errorf("target = %+v", j.Target)
+	}
 	if j.Phase != protocol.PhaseAdmitted || j.Executor != nil || j.Binding != b ||
 		hashOf(t, j.Previous) != hashOf(t, x.state.Expectation.Installed) {
 		t.Errorf("journal = %+v", j)
@@ -68,6 +71,13 @@ func TestAdmit_AcceptsEachMode(t *testing.T) {
 		}},
 		{"activation", func(x *fixture) { x.installedRequest(protocol.ModeActivate) }},
 		{"rollback", func(x *fixture) { rollback(x) }},
+		{"rollback from a denied release", func(x *fixture) {
+			rollback(x)
+			x.request.Observer = protocol.Observer{Action: protocol.ObserverKeep, Image: x.state.Expectation.Installed.Observer}
+			x.rebind()
+			i := x.state.Expectation.Installed
+			x.policy.DeniedCommits = []protocol.SHA{i.Observer.SourceCommit, i.Release.SourceCommit}
+		}},
 		{"release without a schema floor", func(x *fixture) { x.evidence.evidence.SchemaFloor = nil }},
 		{"no observer", func(x *fixture) {
 			x.state.Expectation.Installed.Observer = nil
@@ -186,16 +196,6 @@ func requestRefusals() []refusal {
 		}},
 		{"denied commit", protocol.CodeEvidenceRefused, func(x *fixture) {
 			x.policy.DeniedCommits = []protocol.SHA{x.request.Coordinator.Commit}
-		}},
-		{"denied approval run", protocol.CodeEvidenceRefused, func(x *fixture) {
-			approved(x)
-			x.policy.DeniedRuns = []protocol.ID{x.request.Authorization.RunID}
-		}},
-		{"denied run", protocol.CodeEvidenceRefused, func(x *fixture) {
-			x.policy.DeniedRuns = []protocol.ID{x.request.Publication.RunID}
-		}},
-		{"denied digest", protocol.CodeEvidenceRefused, func(x *fixture) {
-			x.policy.DeniedDigests = []protocol.Hash{x.request.Images.Caddy.ARM64Digest}
 		}},
 	}
 }
@@ -600,4 +600,37 @@ func TestAdmit_RefusesEveryRequestWithoutAVerifier(t *testing.T) {
 	_, err := admission.Admit(t.Context(), d, x.request)
 	wantCode(t, err, protocol.CodeEvidenceRefused)
 	x.wantUntouched()
+}
+
+func TestAdmit_RecordsWhatReplacesTheDeniedImages(t *testing.T) {
+	x := newFixture(t)
+	i := x.state.Expectation.Installed
+	rollback(x)
+	x.request.Observer = protocol.Observer{Action: protocol.ObserverKeep, Image: i.Observer}
+	x.rebind()
+	x.policy.DeniedCommits = []protocol.SHA{i.Observer.SourceCommit, i.Release.SourceCommit}
+	x.seed()
+	b, err := admission.Admit(t.Context(), x.deps(), x.request)
+	must(t, err)
+	j, err := x.deps().Store.Journal(t.Context(), b.DeploymentID)
+	must(t, err)
+	want := protocol.ObserverState{
+		Tag: "v0.9.8", SourceCommit: x.request.Release.SourceCommit, Digest: x.request.Images.Caddy.AMD64Digest,
+	}
+	if j.Target.Maintenance != want || j.Target.Observer != nil || j.Previous.Maintenance != i.Maintenance {
+		t.Errorf("target = %+v", j.Target)
+	}
+}
+
+func TestAdmit_RefusesBesideAJournalThatItCannotRead(t *testing.T) {
+	x := newFixture(t).seed()
+	staged := x.own()
+	x.state.Owner = nil
+	staged.Binding.DeploymentID = "0000000a-0000-4000-8000-00000000000a"
+	x.putJournal(staged)
+	x.files.stuck = filepath.Dir(journalPath(staged.Binding.DeploymentID, "journal.json"))
+	wantCode(t, admitOnce(x), protocol.CodeInternal)
+	if !bytes.Equal(x.fenceBytes(), x.seeded) {
+		t.Error("the fence changed")
+	}
 }

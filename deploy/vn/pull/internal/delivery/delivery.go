@@ -184,7 +184,7 @@ func delivers(before protocol.Installed, j protocol.Journal, measured protocol.I
 	latest := measured.AppliedConfigRevision == measured.ConfigRevision
 	kept := measured.AppliedConfigRevision == before.AppliedConfigRevision
 	if j.Recovery == nil {
-		return latest && sameSnapshot(Claims(j.Request).Installs(j.Request.Mode, before), measured)
+		return latest && sameSnapshot(j.Target, measured)
 	}
 	switch j.Recovery.Action {
 	case protocol.ActionAbortUnchanged:

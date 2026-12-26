@@ -35,6 +35,14 @@ type tracedFiles struct {
 	state.Files
 	trace   *[]string
 	written func(path string)
+	stuck   string
+}
+
+func (f tracedFiles) SyncDir(dir string) error {
+	if dir == f.stuck {
+		return io.ErrUnexpectedEOF
+	}
+	return f.Files.SyncDir(dir)
 }
 
 type tracedLock struct {
@@ -78,6 +86,7 @@ type fakeHost struct {
 	enabled    map[string]bool
 	failEnable map[string]bool
 	onMeasure  func()
+	onVersions func()
 	live       protocol.Versions
 	liveErr    error
 	err        error
@@ -107,6 +116,9 @@ func (h *fakeHost) Unit(_ context.Context, name string) (protocol.QuiescenceUnit
 
 func (h *fakeHost) Versions(context.Context) (protocol.Versions, error) {
 	*h.trace = append(*h.trace, "read database")
+	if h.onVersions != nil {
+		h.onVersions()
+	}
 	return h.live, h.liveErr
 }
 
@@ -346,7 +358,10 @@ func (x *fixture) own() protocol.Journal {
 	}
 	x.state.Owner = &b
 	x.state.Expectation.Generation = uint64(b.Generation)
-	return delivery.NewJournal(x.request, b, x.state.Expectation.Installed, protocol.NewTime(x.now))
+	return delivery.NewJournal(
+		x.request, b, x.state.Expectation.Installed,
+		delivery.Claims(x.request).Installs(x.policy, x.request.Mode, x.state.Expectation.Installed), protocol.NewTime(x.now),
+	)
 }
 
 func (x *fixture) ownerOperation(kind string) string {

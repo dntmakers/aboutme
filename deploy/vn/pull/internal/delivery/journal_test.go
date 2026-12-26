@@ -12,7 +12,7 @@ func TestNewJournal_WaitsForItsFirstExecutor(t *testing.T) {
 	f := load(t)
 	s, j := f.owned(t, protocol.ModeDeploy)
 	want := journal{
-		Schema: protocol.SchemaVersion, Binding: *s.Owner, Request: j.Request, Previous: s.Expectation.Installed,
+		Schema: protocol.SchemaVersion, Binding: *s.Owner, Request: j.Request, Previous: s.Expectation.Installed, Target: delivery.Claims(j.Request).Installs(f.policy, protocol.ModeDeploy, s.Expectation.Installed),
 		Phase: protocol.PhaseAdmitted, Outcome: protocol.OutcomeInProgress, Proofs: []protocol.Hash{}, FinishedSteps: []protocol.Step{},
 		Cleanup: protocol.CleanupPending, CreatedAt: now, UpdatedAt: now,
 	}

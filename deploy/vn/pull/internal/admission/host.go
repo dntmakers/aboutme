@@ -124,7 +124,7 @@ func (d Deps) inputs(ctx context.Context) (protocol.Baseline, error) {
 
 func (d Deps) inputsUnchanged(ctx context.Context, e protocol.Expectation) error {
 	enrolled, err := d.Store.Baseline(ctx, e.Epoch, e.Installed.ConfigRevision)
-	if damaged(err) {
+	if state.Damaged(err) {
 		return refuse(protocol.CodeUnsafeState)
 	}
 	if err != nil {

@@ -65,7 +65,7 @@ func BeginConfig(s protocol.DeliveryState, epoch protocol.UUID, revision uint64,
 func FinishConfig(s protocol.DeliveryState, epoch protocol.UUID, revision uint64, f FinishedConfig, j *protocol.Journal) (protocol.DeliveryState, error)
 func Commit(s protocol.DeliveryState, j protocol.Journal, c protocol.Completion) (protocol.DeliveryState, error)
 func Release(s protocol.DeliveryState, b protocol.Binding) (protocol.DeliveryState, error)
-func NewJournal(r protocol.Request, b protocol.Binding, previous protocol.Installed, now protocol.Time) protocol.Journal
+func NewJournal(r protocol.Request, b protocol.Binding, previous, target protocol.Installed, now protocol.Time) protocol.Journal
 func Claim(j protocol.Journal, e protocol.Executor) (protocol.Journal, error)
 func Begin(s protocol.DeliveryState, j protocol.Journal, step protocol.Step, run *protocol.MigrationRun, db Database) (protocol.Journal, error)
 func Finish(j protocol.Journal, phase protocol.Phase, proof *protocol.Hash) (protocol.Journal, error)
@@ -74,9 +74,9 @@ func StoppedWithoutMaintenance(j protocol.Journal) (protocol.Journal, error)
 func Recover(s protocol.DeliveryState, j protocol.Journal, revision uint64, r protocol.Recovery, o Offer) (protocol.Journal, error)
 func Settle(j protocol.Journal, outcome protocol.Outcome) (protocol.Journal, error)
 func Accept(mode protocol.Mode, enrolled, target protocol.Installed, migrates bool, o Offer) error
-func Permitted(p protocol.Policy, mode protocol.Mode, target protocol.Installed, e *Evidence) error
+func Permitted(p protocol.Policy, mode protocol.Mode, enrolled, target protocol.Installed, e *Evidence) error
 func Claims(r protocol.Request) Evidence
-func (e Evidence) Installs(mode protocol.Mode, enrolled protocol.Installed) protocol.Installed
+func (e Evidence) Installs(p protocol.Policy, mode protocol.Mode, enrolled protocol.Installed) protocol.Installed
 func (e Evidence) Fresh(now time.Time) error
 func Modern(p protocol.Policy, tag protocol.Tag) bool
 func EvidenceMode(enrolled protocol.Installed, tag protocol.Tag) protocol.Mode
@@ -118,6 +118,7 @@ type Paths struct{ Fence, Data, Status string }
 var ErrUnsafe, ErrStatus error
 
 func OS() Files
+func Damaged(err error) bool
 func DefaultPaths() Paths
 func Open(f Files, paths Paths, now func() time.Time) *Store
 func (s *Store) Fence(context.Context) (Fence, error)
@@ -236,7 +237,7 @@ func Handle(context.Context, Deps, []byte) (reply []byte, exit int)
 - `BeginConfig` and `FinishConfig` of a repair need the owner's journal in the
   state that recovery describes.
 - `Commit` needs a ready journal with a live executor and refuses with `drift`
-  unless the measured snapshot is what the request or the proposal names.
+  unless the measured snapshot is the journal's `target` or the proposal.
 - `Cleanup` takes the fence's completion. With the owner's completion it never
   marks the journal failed, so a cut between the two commit writes stays a
   success. A journal and a completion that contradict each other refuse.
@@ -258,6 +259,9 @@ func Handle(context.Context, Deps, []byte) (reply []byte, exit int)
 - `Fence`, both `With` functions and every write refuse with `ErrUnsafe`, which
   maps to `unsafe_state`, unless `/srv/data` and the fence's directory are mount
   points. A mount at or below `deployments` or `deployment-config` is refused.
+- A journal or baseline counts as missing only when `Damaged` says so: it does
+  not exist, is unsafe or does not decode. Any other read error is returned, and
+  public status then stays old.
 - `ErrStatus` means that the fence or journal write is durable and only public
   status is old. `Admit` then succeeds, because the host is owned. Other
   commands answer `internal`, and `pause` and `unenroll` still change their

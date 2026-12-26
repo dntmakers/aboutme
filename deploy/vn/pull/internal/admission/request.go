@@ -19,10 +19,10 @@ func (d Deps) next(f state.Fence, r protocol.Request, b protocol.Binding, now ti
 	if err != nil {
 		return protocol.DeliveryState{}, err
 	}
-	claims := delivery.Claims(r)
+	claims, installed := delivery.Claims(r), s.Expectation.Installed
 	return admitted, cmp.Or(
 		unowned(f), lifetime(r, now),
-		delivery.Permitted(d.Policy, r.Mode, claims.Installs(r.Mode, s.Expectation.Installed), &claims),
+		delivery.Permitted(d.Policy, r.Mode, installed, claims.Installs(d.Policy, r.Mode, installed), &claims),
 		approval(d.Policy, r),
 	)
 }
@@ -51,8 +51,7 @@ func approval(p protocol.Policy, r protocol.Request) error {
 		return nil
 	}
 	known := enrolledID(p.ApprovalWorkflowID, r.Authorization.WorkflowID) &&
-		enrolledID(p.EnvironmentID, r.Authorization.EnvironmentID) &&
-		!slices.Contains(p.DeniedRuns, r.Authorization.RunID)
+		enrolledID(p.EnvironmentID, r.Authorization.EnvironmentID)
 	return cmp.Or(
 		refuseUnless(delivery.Modern(p, r.Release.Tag), protocol.CodePrecondition),
 		refuseUnless(known, protocol.CodeEvidenceRefused),

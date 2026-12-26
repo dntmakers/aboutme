@@ -99,10 +99,11 @@ func (d Deps) admit(ctx context.Context, r protocol.Request, b protocol.Binding,
 	if err := d.inputsUnchanged(ctx, expected); err != nil {
 		return b, err
 	}
-	if err := d.accept(ctx, r, expected.Installed, m.TrackedFloor, e); err != nil {
+	target := delivery.Claims(r).Installs(d.Policy, r.Mode, expected.Installed)
+	if err := d.accept(ctx, r, expected.Installed, target, m.TrackedFloor, e); err != nil {
 		return b, err
 	}
-	if err := d.stage(ctx, r, b, expected.Installed, m.ReleaseJSON); err != nil {
+	if err := d.stage(ctx, r, b, expected.Installed, target, m.ReleaseJSON); err != nil {
 		return b, err
 	}
 	return b, d.consume(ctx, r, b, e, session)
@@ -126,14 +127,14 @@ func hostMatches(r protocol.Request, i protocol.Installed, m Measured, minimum p
 	)
 }
 
-func (d Deps) stage(ctx context.Context, r protocol.Request, b protocol.Binding, previous protocol.Installed, record []byte) error {
+func (d Deps) stage(ctx context.Context, r protocol.Request, b protocol.Binding, previous, target protocol.Installed, record []byte) error {
 	if err := d.discardStaged(ctx); err != nil {
 		return err
 	}
 	if err := d.Store.PutPrivate(ctx, b.DeploymentID, previousRelease, record); err != nil {
 		return fmt.Errorf("admission: write previous release: %w", err)
 	}
-	err := d.Store.PutJournal(ctx, delivery.NewJournal(r, b, previous, d.today()))
+	err := d.Store.PutJournal(ctx, delivery.NewJournal(r, b, previous, target, d.today()))
 	if err != nil && !errors.Is(err, state.ErrStatus) {
 		return fmt.Errorf("admission: write journal: %w", err)
 	}
@@ -195,6 +196,9 @@ func (d Deps) staged(ctx context.Context, id protocol.UUID) (bool, error) {
 	j, err := d.Store.Journal(ctx, id)
 	if ctx.Err() != nil {
 		return false, ctx.Err()
+	}
+	if err != nil && !state.Damaged(err) {
+		return false, fmt.Errorf("admission: read journal: %w", err)
 	}
 	unclaimed := err == nil && j.Phase == protocol.PhaseAdmitted && j.Executor == nil
 	return unclaimed || errors.Is(err, fs.ErrNotExist), nil

@@ -21,6 +21,7 @@ const (
 )
 
 type fixture struct {
+	policy    protocol.Policy
 	installed protocol.Installed
 	request   protocol.Request
 }
@@ -141,7 +142,7 @@ func (f fixture) owned(tb testing.TB, mode protocol.Mode) (protocol.DeliveryStat
 	if err != nil {
 		tb.Fatal(err)
 	}
-	return next, delivery.NewJournal(r, b, s.Expectation.Installed, now)
+	return next, delivery.NewJournal(r, b, s.Expectation.Installed, delivery.Claims(r).Installs(f.policy, mode, s.Expectation.Installed), now)
 }
 
 func (f fixture) target(r protocol.Request) protocol.Installed {

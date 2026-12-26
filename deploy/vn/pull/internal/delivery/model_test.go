@@ -29,6 +29,8 @@ type world struct {
 	j     *journal
 	truth truth
 	first truth
+
+	denied []protocol.SHA
 }
 
 type edge struct {
@@ -225,15 +227,15 @@ type repair struct {
 
 func (h host) repairs(w world) []repair {
 	j := *w.j
-	target, previous := h.f.target(j.Request), j.Previous
+	target, previous := withoutDenied(h.f.target(j.Request), w.denied), withoutDenied(j.Previous, w.denied)
 	at := func(tag protocol.Tag) protocol.Installed {
 		i := target
-		i.Release.Tag, i.Release.SourceCommit = tag, newCommit
-		i.Maintenance = protocol.ObserverState{Tag: tag, SourceCommit: newCommit, Digest: i.Caddy}
+		i.Release.Tag, i.Release.SourceCommit, i.Observer = tag, source(tag), observerOf(tag)
+		i.Maintenance = protocol.ObserverState{Tag: tag, SourceCommit: source(tag), Digest: i.Caddy}
 		if tag.Compare(previous.Release.Tag) < 0 {
-			i.Maintenance = previous.Maintenance
+			i.Maintenance = j.Previous.Maintenance
 		}
-		return i
+		return withoutDenied(i, w.denied)
 	}
 	newer := at(newest(h.tb, w))
 	planned := h.proposal(w, newer, true)
@@ -272,7 +274,8 @@ func (h host) operatorEdges(w world, journalled func(string, journal, error)) {
 	for _, action := range delivery.AllowedActions(w.s, *w.j) {
 		if action != protocol.ActionSettleRepaired {
 			next, err := h.recover(w, plain(action))
-			safe := action == protocol.ActionAbortUnchanged || h.runs(w, w.j.Previous.Release.Tag)
+			safe := action == protocol.ActionAbortUnchanged ||
+				h.runs(w, w.j.Previous.Release.Tag) && !runsDenied(w.j.Previous, w.denied)
 			h.requireRule(w, string(action), err == nil, safe)
 			journalled("recover "+string(action), next, err)
 			continue
@@ -280,7 +283,8 @@ func (h host) operatorEdges(w world, journalled func(string, journal, error)) {
 		for _, r := range h.repairs(w) {
 			next, err := h.recover(w, r.record)
 			tag := r.record.ProposedInstalled.Release.Tag
-			safe := tag.Compare(w.s.Expectation.Installed.MinimumTag) >= 0 && h.accepts(w, tag, r.record.Migrate) && h.permits(tag)
+			safe := tag.Compare(w.s.Expectation.Installed.MinimumTag) >= 0 && h.accepts(w, tag, r.record.Migrate) && h.permits(tag) &&
+				!slices.Contains(w.denied, r.record.ProposedInstalled.Release.SourceCommit)
 			h.requireRule(w, r.name, err == nil, safe)
 			journalled("recover "+r.name, next, err)
 		}
@@ -520,6 +524,10 @@ func (h host) stateEdges(w world, add func(string, world)) {
 		h.tb.Fatalf("proved_commit: Commit = %v from %s", err, describe(w))
 	}
 	if err == nil {
+		aborted := j.Recovery != nil && j.Recovery.Action == protocol.ActionAbortUnchanged
+		if !aborted && runsDenied(committed.Expectation.Installed, w.denied) {
+			h.tb.Fatalf("safe_release: a commit keeps a denied image, from %s", describe(w))
+		}
 		next.s = committed
 		add("commit", next)
 	}
@@ -536,6 +544,9 @@ func (h host) measured(w world) protocol.Completion {
 			c.Installed.Maintenance = installed.Maintenance
 		case protocol.ModeActivate:
 			c.Installed = installed
+		}
+		if w.j.Request.Mode != protocol.ModeActivate {
+			c.Installed = withoutDenied(c.Installed, w.denied)
 		}
 	case w.j.Recovery.Action == protocol.ActionAbortUnchanged:
 		c.Outcome = protocol.TerminalAborted

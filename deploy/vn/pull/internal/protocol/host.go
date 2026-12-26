@@ -100,8 +100,6 @@ type Policy struct {
 	MaintainerIDs      []ID   `json:"maintainer_ids"`
 	Floor              *Floor `json:"floor"`
 	DeniedCommits      []SHA  `json:"denied_commits"`
-	DeniedRuns         []ID   `json:"denied_runs"`
-	DeniedDigests      []Hash `json:"denied_digests"`
 }
 
 func (p Policy) Validate() error {
@@ -110,8 +108,6 @@ func (p Policy) Validate() error {
 		optional(p.ReleaseWorkflowID), optional(p.ApprovalWorkflowID), optional(p.EnvironmentID),
 		each(p.MaintainerIDs), ascending(p.MaintainerIDs, same), optional(p.Floor),
 		each(p.DeniedCommits), ascending(p.DeniedCommits, same),
-		each(p.DeniedRuns), ascending(p.DeniedRuns, same),
-		each(p.DeniedDigests), ascending(p.DeniedDigests, same),
 	)
 }
 

@@ -19,6 +19,8 @@ func TestEvidenceMode(t *testing.T) {
 	}
 }
 
+func denying(commits ...protocol.SHA) protocol.Policy { return protocol.Policy{DeniedCommits: commits} }
+
 func TestInstalls(t *testing.T) {
 	f := load(t)
 	claims := delivery.Claims(f.request)
@@ -26,20 +28,27 @@ func TestInstalls(t *testing.T) {
 	kept.Observer.Image = nil
 	target := with(f.target(f.request), func(i *protocol.Installed) { i.AppliedConfigRevision = 2 })
 	for _, tc := range []struct {
-		name string
-		mode protocol.Mode
-		e    delivery.Evidence
-		edit func(*protocol.Installed)
+		name   string
+		mode   protocol.Mode
+		e      delivery.Evidence
+		policy protocol.Policy
+		edit   func(*protocol.Installed)
 	}{
-		{"deploy", protocol.ModeDeploy, claims, func(*protocol.Installed) {}},
-		{"deploy that keeps the observer", protocol.ModeDeploy, kept, func(i *protocol.Installed) { i.Observer = f.installed.Observer }},
-		{"rollback keeps the maintenance image", protocol.ModeRollback, claims, func(i *protocol.Installed) { i.Maintenance = f.installed.Maintenance }},
-		{"activation changes no file", protocol.ModeActivate, claims, func(i *protocol.Installed) {
+		{"deploy", protocol.ModeDeploy, claims, protocol.Policy{}, func(*protocol.Installed) {}},
+		{"deploy that keeps the observer", protocol.ModeDeploy, kept, protocol.Policy{}, func(i *protocol.Installed) { i.Observer = f.installed.Observer }},
+		{"rollback keeps the maintenance image", protocol.ModeRollback, claims, protocol.Policy{}, func(i *protocol.Installed) { i.Maintenance = f.installed.Maintenance }},
+		{"activation changes no file", protocol.ModeActivate, claims, protocol.Policy{}, func(i *protocol.Installed) {
 			i.Maintenance, i.Observer = f.installed.Maintenance, f.installed.Observer
 			i.BundleCommit, i.BundleHash = f.installed.BundleCommit, f.installed.BundleHash
 		}},
+		{"rollback leaves a denied maintenance image", protocol.ModeRollback, claims, denying(f.installed.Maintenance.SourceCommit), func(*protocol.Installed) {}},
+		{"rollback removes a denied observer", protocol.ModeRollback, kept, denying(f.installed.Observer.SourceCommit), func(i *protocol.Installed) {
+			i.Maintenance, i.Observer = f.installed.Maintenance, nil
+		}},
+		{"deploy removes a denied observer", protocol.ModeDeploy, kept, denying(f.installed.Observer.SourceCommit), func(i *protocol.Installed) { i.Observer = nil }},
+		{"requested observer stays named when it is denied", protocol.ModeDeploy, claims, denying(f.request.Observer.Image.SourceCommit), func(*protocol.Installed) {}},
 	} {
-		if got, want := tc.e.Installs(tc.mode, f.installed), with(target, tc.edit); hash(t, got) != hash(t, want) {
+		if got, want := tc.e.Installs(tc.policy, tc.mode, f.installed), with(target, tc.edit); hash(t, got) != hash(t, want) {
 			t.Errorf("%s: Installs = %+v, want %+v", tc.name, got, want)
 		}
 	}
@@ -61,9 +70,6 @@ func TestAccept(t *testing.T) {
 		return input{delivery.EvidenceMode(enrolled, tag), i, false, delivery.Offer{
 			Evidence: e, Tracked: "v0.10.1", Now: clock, Database: current(i.Release),
 		}}
-	}
-	deny := func(digest func(*input) protocol.Hash) func(*input) {
-		return func(in *input) { in.o.Policy.DeniedDigests = []protocol.Hash{digest(in)} }
 	}
 	denyCommit := func(commit func(*input) protocol.SHA) func(*input) {
 		return func(in *input) { in.o.Policy.DeniedCommits = []protocol.SHA{commit(in)} }
@@ -92,22 +98,25 @@ func TestAccept(t *testing.T) {
 		{"enrolled release without evidence", "v0.10.1", "", returning},
 		{"schema floor at the release and the tracked floor", "v0.10.1", "", floor("v0.10.1", "v0.10.1")},
 
-		{"denied index", "v0.10.1", protocol.CodeEvidenceRefused, deny(func(in *input) protocol.Hash { return in.o.Evidence.Images.Web.IndexDigest })},
-		{"denied arm64 image", "v0.10.1", protocol.CodeEvidenceRefused, deny(func(in *input) protocol.Hash { return in.o.Evidence.Images.Server.ARM64Digest })},
-		{"denied amd64 image", "v0.10.1", protocol.CodeEvidenceRefused, deny(func(in *input) protocol.Hash { return in.target.Caddy })},
-		{"denied observer", "v0.10.1", protocol.CodeEvidenceRefused, deny(func(in *input) protocol.Hash { return in.target.Observer.Digest })},
-		{"denied maintenance image", "v0.9.8", protocol.CodeEvidenceRefused, deny(func(*input) protocol.Hash { return enrolled.Maintenance.Digest })},
 		{"denied source", "v0.9.8", protocol.CodeEvidenceRefused, denyCommit(func(in *input) protocol.SHA { return in.target.Release.SourceCommit })},
-		{"denied host files", "v0.10.1", protocol.CodeEvidenceRefused, denyCommit(func(in *input) protocol.SHA { return in.target.BundleCommit })},
+		{"denied new host files", "v0.10.1", protocol.CodeEvidenceRefused, denyCommit(func(in *input) protocol.SHA { return in.target.BundleCommit })},
+		{"denied host files that stay enrolled", "v0.10.1", "", func(in *input) {
+			in.target.BundleCommit, in.target.BundleHash = enrolled.BundleCommit, enrolled.BundleHash
+			in.o.Policy = denying(enrolled.BundleCommit)
+		}},
+		{"denied maintenance image that is replaced", "v0.9.8", "", func(in *input) {
+			in.o.Policy = denying(enrolled.Maintenance.SourceCommit)
+			in.target.Maintenance = protocol.ObserverState{Tag: "v0.9.8", SourceCommit: newCommit, Digest: in.target.Caddy}
+		}},
+		{"denied kept observer that is removed", "v0.9.8", "", func(in *input) {
+			in.o.Policy = denying(enrolled.Observer.SourceCommit)
+			in.o.Evidence.Observer, in.target.Observer = protocol.Observer{Action: protocol.ObserverKeep, Image: enrolled.Observer}, nil
+		}},
 		{"denied observer source", "v0.10.1", protocol.CodeEvidenceRefused, denyCommit(func(in *input) protocol.SHA { return in.target.Observer.SourceCommit })},
 		{"denied maintenance source", "v0.9.8", protocol.CodeEvidenceRefused, denyCommit(func(*input) protocol.SHA { return enrolled.Maintenance.SourceCommit })},
 		{"denied enrolled release", "v0.10.1", protocol.CodeEvidenceRefused, func(in *input) {
 			returning(in)
 			in.o.Policy.DeniedCommits = []protocol.SHA{enrolled.Release.SourceCommit}
-		}},
-		{"denied publication run", "v0.10.1", protocol.CodeEvidenceRefused, func(in *input) {
-			modern(in)
-			in.o.Policy.DeniedRuns = []protocol.ID{f.request.Publication.RunID}
 		}},
 		{"modern release without publication", "v0.10.1", protocol.CodeEvidenceRefused, func(in *input) {
 			modern(in)
@@ -161,13 +170,32 @@ func TestAccept(t *testing.T) {
 		claims := delivery.Claims(f.request)
 		claims.Publication, claims.OldestRead = nil, clock
 		o := delivery.Offer{Evidence: &claims, Tracked: "v0.9.9", Now: clock}
-		target := claims.Installs(protocol.ModeActivate, enrolled)
+		target := claims.Installs(o.Policy, protocol.ModeActivate, enrolled)
 		if err := delivery.Accept(protocol.ModeActivate, enrolled, target, false, o); refusal(t, err) != protocol.CodePrecondition {
 			t.Errorf("Accept = %v", err)
 		}
-		o.Tracked = "v0.10.0"
+		o.Tracked, o.Policy = "v0.10.0", denying(enrolled.Maintenance.SourceCommit)
+		if err := delivery.Accept(protocol.ModeActivate, enrolled, target, false, o); refusal(t, err) != protocol.CodeEvidenceRefused {
+			t.Errorf("Accept beside a denied maintenance image = %v", err)
+		}
+		o.Policy = protocol.Policy{}
 		if err := delivery.Accept(protocol.ModeActivate, enrolled, target, false, o); err != nil {
 			t.Errorf("Accept = %v", err)
 		}
 	})
+}
+
+func TestAccept_ReturnsWithoutTheDeniedImagesThatAnEarlierRollbackKept(t *testing.T) {
+	f := load(t)
+	enrolled, denied := f.installed, source("v0.9.10")
+	enrolled.Maintenance = protocol.ObserverState{Tag: "v0.9.10", SourceCommit: denied, Digest: proofHash(30)}
+	enrolled.Observer = &protocol.ObserverState{Tag: "v0.9.10", SourceCommit: denied, Digest: proofHash(31)}
+	o := delivery.Offer{Policy: denying(denied), Now: clock, Database: current(enrolled.Release)}
+	if err := delivery.Accept(protocol.ModeDeploy, enrolled, enrolled, false, o); refusal(t, err) != protocol.CodeEvidenceRefused {
+		t.Errorf("Accept of the snapshot that keeps them = %v", err)
+	}
+	back := withoutDenied(enrolled, o.Policy.DeniedCommits)
+	if err := delivery.Accept(protocol.ModeDeploy, enrolled, back, false, o); err != nil || back.Observer != nil || back.Maintenance.Tag != "v0.9.9" {
+		t.Errorf("Accept of %+v = %v", back, err)
+	}
 }

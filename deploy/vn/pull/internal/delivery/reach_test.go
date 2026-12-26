@@ -112,38 +112,55 @@ func TestEveryReachableState_LeadsToAReleasedOwner(t *testing.T) {
 	f := load(t)
 	older, previous, between, target := protocol.Tag("v0.9.8"), protocol.Tag("v0.9.9"), protocol.Tag("v0.9.10"), protocol.Tag("v0.10.0")
 	for _, tc := range []struct {
-		name  string
-		mode  protocol.Mode
-		knows func(protocol.Tag) contract
-		rules rules
+		name   string
+		mode   protocol.Mode
+		knows  func(protocol.Tag) contract
+		rules  rules
+		denies protocol.Tag
 	}{
 		{"deploy a release that changes the database", protocol.ModeDeploy, catalog(
 			known{older, contract{1, 1}}, known{previous, contract{2, 2}}, known{between, contract{2, 3}},
 			known{target, contract{3, 3}}, known{"v0.10.1", contract{4, 3}},
-		), rules{denied: []protocol.Tag{between}}},
-		{"deploy after a release that changed the database", protocol.ModeDeploy, catalog(
+		), rules{denied: []protocol.Tag{between}}, ""},
+		{"deploy after a denied release was rolled back", protocol.ModeDeploy, catalog(
 			known{older, contract{1, 1}}, known{previous, contract{2, 2}},
-		), rules{}},
+		), rules{}, between},
 		{"roll back over new documents", protocol.ModeRollback, catalog(
 			known{older, contract{1, 1}}, known{previous, contract{1, 2}}, known{"v0.9.10", contract{2, 2}},
-		), rules{}},
-		{"activate", protocol.ModeActivate, catalog(known{older, contract{1, 1}}, known{"v0.9.10", contract{2, 2}}), rules{}},
+		), rules{}, ""},
+		{"activate", protocol.ModeActivate, catalog(known{older, contract{1, 1}}, known{"v0.9.10", contract{2, 2}}), rules{}, ""},
 		{"repair a host that never ran its migrations", protocol.ModeDeploy, catalog(
 			known{older, contract{2, 1}}, known{previous, contract{3, 1}},
-		), rules{floors: map[protocol.Tag]protocol.Tag{older: older}, tracked: "v0.9.7"}},
+		), rules{floors: map[protocol.Tag]protocol.Tag{older: older}, tracked: "v0.9.7"}, ""},
+		{"leave a denied release", protocol.ModeRollback, catalog(known{older, contract{1, 1}}, known{"v0.9.10", contract{2, 2}}), rules{}, previous},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			h := host{tb: t, f: f, knows: tc.knows, rules: tc.rules}
-			s, j := f.owned(t, tc.mode)
+			if tc.denies != "" {
+				h.f = f.denying(tc.denies)
+			}
+			s, j := h.f.owned(t, tc.mode)
 			first := h.settled(previous, contract{tc.knows(previous).migrations, 1})
 			if tc.rules.floors != nil {
 				first = stopped(first)
 				first.holds.migrations = 1
 			}
-			explore(t, h, world{s: s, j: &j, truth: first, first: first})
+			explore(t, h, world{s: s, j: &j, truth: first, first: first, denied: h.f.policy.DeniedCommits})
 		})
 	}
+}
+
+func (f fixture) denying(tag protocol.Tag) fixture {
+	commit := source(tag)
+	if tag == f.installed.Release.Tag {
+		commit = f.installed.Release.SourceCommit
+	}
+	f.policy.DeniedCommits = []protocol.SHA{commit}
+	kept := protocol.ObserverState{Tag: tag, SourceCommit: commit, Digest: proofHash(33)}
+	f.installed.Maintenance, f.installed.Observer = kept, &kept
+	f.request.Observer = protocol.Observer{Action: protocol.ObserverKeep, Image: &kept}
+	return f
 }
 
 func explore(t *testing.T, h host, first world) {
@@ -190,7 +207,7 @@ func explore(t *testing.T, h host, first world) {
 	if stuck := len(before) - countLeadingTo(before, ends); stuck != 0 {
 		t.Errorf("exit: ownership can never end from %d states", stuck)
 	}
-	restorable := h.runs(first, first.j.Previous.Release.Tag)
+	restorable := h.runs(first, first.j.Previous.Release.Tag) && !runsDenied(first.j.Previous, first.denied)
 	if outcomes[protocol.OutcomeRestored] != restorable || !outcomes[protocol.OutcomeSucceeded] ||
 		!outcomes[protocol.OutcomeAborted] || !outcomes[protocol.OutcomeRepaired] {
 		t.Errorf("outcomes reached = %v", outcomes)
@@ -295,7 +312,7 @@ func choose(random *rand.Rand, edges []edge) edge {
 			"begin host_apply", "begin render", "begin migrate", "begin start", "begin switch_edge", "begin ban", "begin activate") {
 			ahead = append(ahead, e)
 		}
-		if !hasPrefix(e.name, "cleanup running", "record", "maintenance failed", "begin config") {
+		if !hasPrefix(e.name, "cleanup running", "record", "maintenance failed", "begin config", "deny") {
 			level = append(level, e)
 		}
 	}
@@ -341,6 +358,12 @@ func (h host) administrativeEdges(w world) []edge {
 			out[len(out)-1].next.truth.config = finished.Expectation.Installed.ConfigRevision
 		}
 	}
+	idle := w.j == nil || (w.j.Cleanup == protocol.CleanupDone || w.j.Cleanup == protocol.CleanupUnknown) && w.j.Phase != protocol.PhaseRecovering
+	if commit := installed.Release.SourceCommit; idle && !slices.Contains(w.denied, commit) {
+		next := w
+		next.denied = append(slices.Clone(w.denied), commit)
+		out = append(out, edge{"deny the installed release", next})
+	}
 	if w.j != nil && w.j.Phase != protocol.PhaseComplete {
 		return out
 	}
@@ -356,16 +379,22 @@ func (h host) admissionEdges(w world) []edge {
 			for _, tag := range h.targets(installed, mode) {
 				r := h.f.requestFor(h.tb, w.s, mode)
 				r.Release.Tag = tag
+				if mode != protocol.ModeActivate {
+					r.Release.SourceCommit = source(tag)
+					r.Observer = protocol.Observer{Action: protocol.ObserverKeep, Image: installed.Observer}
+				}
 				if github {
 					r.Authorization = h.f.request.Authorization
+					r.Observer = protocol.Observer{Action: protocol.ObserverReplace, Image: observerOf(tag)}
 				}
 				b := bind(h.tb, r)
 				admitted, err := delivery.Admit(w.s, r, b)
-				if err != nil || !h.admits(w, r) {
+				target, permitted := h.admits(w, r)
+				if err != nil || !permitted {
 					continue
 				}
-				j := delivery.NewJournal(r, b, installed, now)
-				next := world{s: admitted, j: &j, truth: w.truth}
+				j := delivery.NewJournal(r, b, installed, target, now)
+				next := world{s: admitted, j: &j, truth: w.truth, denied: w.denied}
 				next.truth.dispatched, next.truth.renewed = nil, renewal{}
 				next.first = next.truth
 				out = append(out, edge{"admit " + string(mode), next})

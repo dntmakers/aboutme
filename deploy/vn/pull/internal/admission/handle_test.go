@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"path/filepath"
 	"testing"
 
 	"danny.vn/aboutme/deploy/vn/pull/internal/admission"
@@ -156,4 +157,61 @@ func TestCode_MapsEachError(t *testing.T) {
 			t.Errorf("Code(%v) = %s, want %s", tc.err, got, tc.code)
 		}
 	}
+}
+
+func TestCommands_ReportNothingThatTheyCannotSync(t *testing.T) {
+	journalDir := filepath.Dir(journalPath("00000002-0000-4000-8000-000000000002", "journal.json"))
+	for name, dir := range map[string]string{"journal": journalDir, "fence": filepath.Dir(paths().Fence)} {
+		t.Run(name, func(t *testing.T) {
+			x := newFixture(t)
+			j := x.own()
+			j.Phase, j.Outcome, j.Cleanup = protocol.PhaseFailed, protocol.OutcomeFailed, protocol.CleanupDone
+			x.putJournal(j)
+			x.seed(x.ownerOperation("deploy"))
+			x.files.stuck = dir
+			reply, exit := x.admin(protocol.AdminCommand{Verb: protocol.VerbStatus})
+			x.wantRefusal(reply, exit, protocol.CodeInternal)
+			_, err := admission.RefreshStatus(t.Context(), x.deps())
+			wantCode(t, err, protocol.CodeInternal)
+			c := candidate(x)
+			_, err = admission.Enroll(t.Context(), x.deps(), c, hashOf(t, c), string(x.state.Expectation.Epoch))
+			wantCode(t, err, protocol.CodeInternal)
+			x.wantUntouched()
+		})
+	}
+	t.Run("hold and pause", func(t *testing.T) {
+		x := newFixture(t).polling().seed()
+		x.files.stuck = filepath.Dir(paths().Fence)
+		_, err := admission.Hold(t.Context(), x.deps())
+		wantCode(t, err, protocol.CodeInternal)
+		reply, exit := x.admin(x.command(protocol.VerbPause))
+		x.wantRefusal(reply, exit, protocol.CodeInternal)
+		x.wantUntouched()
+	})
+	t.Run("hold and pause beside the journal", func(t *testing.T) {
+		for name, run := range map[string]func(*fixture) error{
+			"hold": func(x *fixture) error {
+				_, err := admission.Hold(x.t.Context(), x.deps())
+				return err
+			},
+			"pause": func(x *fixture) error {
+				if reply, _ := x.admin(x.command(protocol.VerbPause)); reply.Error != protocol.CodeInternal {
+					x.t.Errorf("pause = %+v", reply)
+				}
+				if enabled, changed := x.host.enabled[timer]; enabled || !changed {
+					x.t.Error("the timer still runs")
+				}
+				return io.ErrUnexpectedEOF
+			},
+		} {
+			x := newFixture(t).polling()
+			x.putJournal(x.own())
+			x.seed(x.ownerOperation("deploy"))
+			x.files.stuck = journalDir
+			wantCode(t, run(x), protocol.CodeInternal)
+			if !x.fence().Delivery.Expectation.Paused {
+				t.Errorf("%s did not pause", name)
+			}
+		}
+	})
 }

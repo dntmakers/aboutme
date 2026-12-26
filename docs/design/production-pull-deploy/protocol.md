@@ -71,7 +71,7 @@ RecoveryRecord = {
 MigrationRun = { recovery_attempt:U, source_commit:SHA, dispatched_at:T }
 Journal = {
   schema:1, binding:Binding, request:Request, previous:Installed,
-  phase:Phase, pending_step:Step?, outcome:Outcome, executor:Executor?,
+  target:Installed, phase:Phase, pending_step:Step?, outcome:Outcome, executor:Executor?,
   quiesce_intent:boolean, host_write_intent:boolean, render_intent:boolean,
   migration_intent:boolean, startup_intent:boolean, activation_intent:boolean,
   migration:MigrationRun?, backup_label:string?, proofs:H[],
@@ -87,7 +87,8 @@ respective fields, using the target release's owner under the
 own tag's owner in `ghcr.io/<owner>/aboutme-caddy` and may retain a different
 owner on rollback. Observer replacement takes its own tag's owner in
 `ghcr.io/<owner>/aboutme-observer` and cannot be null. `keep` equals the
-installed observer, including null when absent.
+installed observer, including null when absent; a denied one is then
+[removed](recovery.md#acceptance-check).
 
 `tag_object` records the fetched tag ref’s object ID, whether annotated or
 lightweight. `nonce` contains 256 random bits. GitHub requests use run creation
@@ -111,13 +112,14 @@ unless all four equal what the host measures.
 `deployment_id` names one deployment. The fence's existing `operation_id` is a
 different value, the [fence token](implementation-interfaces.md#names).
 
-`migration` names the latest dispatch; it is written before the unit starts,
-with `recovery_attempt` 0 for the deployment itself. One attempt dispatches at
-most once. `Recovery.migrate` records that the operator asked for a migration.
-`finished_steps` lists the steps that the current executor finished, and a new
-executor starts with none. `RecoveryRecord` is the private record behind
-`evidence_hash`, which hashes its canonical bytes; `recovery_action` equals
-`Recovery.action`, and shared fields must agree.
+`target` is the result that admission accepted; its release equals the
+request's. `migration` names the latest dispatch; it is written before the unit
+starts, with `recovery_attempt` 0 for the deployment itself. One attempt
+dispatches at most once. `Recovery.migrate` records that the operator asked for
+a migration. `finished_steps` lists the steps that the current executor
+finished, and a new executor starts with none. `RecoveryRecord` is the private
+record behind `evidence_hash`, which hashes its canonical bytes;
+`recovery_action` equals `Recovery.action`, and shared fields must agree.
 
 `migration_manifest` hashes canonical sorted `{path,sha256}` entries for
 migration SQL bytes. Supported document versions come from the target release

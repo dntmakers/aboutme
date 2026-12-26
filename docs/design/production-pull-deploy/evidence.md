@@ -167,20 +167,21 @@ invalid evidence refuse admission.
 
 This is the complete legacy exception. Newer releases cannot claim it because
 evidence is missing; null publication never skips common checks. Legacy
-operations use current controls and the enrolled maintenance image, never
-scripts from the old release.
+operations use current controls and the maintenance image of the
+[acceptance check](recovery.md#acceptance-check), never scripts from the old
+release.
 
 For deploy and rollback, an absent target observer tag permits keeping the
-installed observer. A present target requires replacement with valid amd64
-configuration and provenance; modern evidence additionally requires its
-successful job, release digest entry, and SBOM. Registry errors or invalid
-evidence refuse admission. Activation keeps the observer without reinstalling
-it.
+installed observer, unless it is denied. A present target requires replacement
+with valid amd64 configuration and provenance; modern evidence additionally
+requires its successful job, release digest entry, and SBOM. Registry errors or
+invalid evidence refuse admission. Activation keeps the observer without
+reinstalling it.
 
 Apply the [freshness contract](#anonymous-approval-and-freshness) before
-admission. Reverify cached immutable bytes under current policy and
-commit/workflow/digest denial lists. No tag-signature requirement is added.
-Release assets and observer display caches never replace cryptographic evidence.
+admission. Reverify cached immutable bytes under current policy and denied
+source commits. No tag-signature requirement is added. Release assets and
+observer display caches never replace cryptographic evidence.
 
 ## References
 

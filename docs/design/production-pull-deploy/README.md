@@ -180,7 +180,7 @@ this order, with independent review and exact-commit CI for each release:
    `docs/design/deployment-transparency/verification.md`,
    `deploy/observer/internal/verify/`, `deploy/observer/evidence/`, and
    `docs/runbooks/continuous-deployment/`. Implement approval/freshness, release
-   and image checks, request inspection, denial lists, and budget accounting.
+   and image checks, request inspection, denied commits, and budget accounting.
    Use the accepted contract and evidence, not the retired probe as authority.
 7. **Approval workflow and polling integration.** Own
    `.github/workflows/production-approve.yml`,

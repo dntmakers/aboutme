@@ -218,6 +218,9 @@ New or changed steps:
 - `maintenance-up` takes the maintenance image and its tag, from the snapshot
   that the operation installs. Today it records the operation's tag even when a
   rollback keeps an older image.
+- `render` and `restore-previous` take the observer argument `none`, which stops
+  and removes its unit; today an empty one keeps it. `restore-previous` also
+  takes the maintenance image and tag, in place of the saved ones.
 - `app-down` also stops web.
 - `checkpoint` names its precondition `deploy-host-step`.
 
@@ -238,7 +241,7 @@ fence.
 Policy = {
   schema:1, repository_id:ID, ci_workflow_id:ID?, release_workflow_id:ID?,
   approval_workflow_id:ID?, environment_id:ID?, maintainer_ids:ID[], floor:Floor?,
-  denied_commits:SHA[], denied_runs:ID[], denied_digests:H[]
+  denied_commits:SHA[]
 }
 Floor = { tag:Tag, source_commit:SHA, server:H, web:H, caddy:H }
 Baseline = { schema:1, files:BaselineFile[], secrets:BaselineSecret[] }
@@ -314,7 +317,7 @@ The codes for cases that no other rule names:
 | Request created in the future, unsynchronized clock, no armed session, release order, floor, database check, marker, no host | `precondition`         |
 | Expired request                                                                                                              | `stale`                |
 | Evidence older than 120 seconds, or the database does not answer                                                             | `evidence_unavailable` |
-| `publication` does not fit the release, unknown workflow or environment, denied commit, run or digest                        | `evidence_refused`     |
+| `publication` does not fit the release, unknown workflow or environment, denied commit                                       | `evidence_refused`     |
 | Active deploy, converge or reconcile unit, migrator session                                                                  | `busy`                 |
 | A host operation holds the fence                                                                                             | `owned`                |
 | Serving differs from `release.json`                                                                                          | `drift`                |
@@ -335,3 +338,16 @@ when the database does not answer. `recover` refuses with `stale` unless the
 record's `recovery_attempt` is the next one, and it measures the database again.
 
 After a lost reply, read `status` before sending anything else.
+
+**When the disk cannot sync.** Every command syncs what it read before it
+answers. If that fails, it answers `internal` and shows nothing of what it read,
+because a power cut could still undo it. For the two directories this means:
+
+| Cannot sync                   | `status`, `refresh-status` | `hold`, `pause`                                                       | Public status |
+| ----------------------------- | -------------------------- | --------------------------------------------------------------------- | ------------- |
+| The fence's directory         | `internal`                 | `internal`; nothing changes, unless only the new write failed to sync | Stays old     |
+| The owner's journal directory | `internal`                 | `internal`, but the pause is written, and `pause` stops the timer     | Stays old     |
+
+Then stop polling with `systemctl disable --now aboutme-pull.timer`, and look at
+the fence with `fence.sh read`, which prints the file without a sync. Admission
+and every step fail the same way, so nothing new starts.

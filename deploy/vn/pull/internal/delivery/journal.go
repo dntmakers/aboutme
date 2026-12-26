@@ -6,9 +6,9 @@ import (
 	"danny.vn/aboutme/deploy/vn/pull/internal/protocol"
 )
 
-func NewJournal(r protocol.Request, b protocol.Binding, previous protocol.Installed, now protocol.Time) protocol.Journal {
+func NewJournal(r protocol.Request, b protocol.Binding, previous, target protocol.Installed, now protocol.Time) protocol.Journal {
 	return protocol.Journal{
-		Schema: protocol.SchemaVersion, Binding: b, Request: r, Previous: previous,
+		Schema: protocol.SchemaVersion, Binding: b, Request: r, Previous: previous, Target: target,
 		Phase: protocol.PhaseAdmitted, Outcome: protocol.OutcomeInProgress, Cleanup: protocol.CleanupPending,
 		Proofs: []protocol.Hash{}, FinishedSteps: []protocol.Step{}, CreatedAt: now, UpdatedAt: now,
 	}
@@ -181,7 +181,7 @@ func finished(j protocol.Journal, step protocol.Step) bool {
 func WantedRelease(j protocol.Journal) protocol.Release {
 	switch {
 	case j.Recovery == nil:
-		return j.Request.Release
+		return j.Target.Release
 	case j.Recovery.ProposedInstalled != nil:
 		return j.Recovery.ProposedInstalled.Release
 	default:

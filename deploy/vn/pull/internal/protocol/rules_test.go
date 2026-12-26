@@ -108,6 +108,7 @@ func TestDeliveryAndJournal_Rules(t *testing.T) {
 		{"repeated step", change(journal, func(j *J) { j.FinishedSteps = []protocol.Step{protocol.StepRender, protocol.StepRender} })},
 		{"unknown step", change(journal, func(j *J) { j.FinishedSteps = []protocol.Step{"reboot"} })},
 		{"other request", change(journal, func(j *J) { j.Request.Nonce = proofs[0] })},
+		{"target of another request", change(journal, func(j *J) { j.Target.Release.ReleaseID++ })},
 		{"other generation", change(journal, func(j *J) { j.Binding.Generation++ })},
 		{"repair without a snapshot", change(recovery, func(r *protocol.Recovery) { r.ProposedInstalled = nil })},
 		{"abort with a snapshot", change(recovery, func(r *protocol.Recovery) { r.Action = protocol.ActionAbortUnchanged })},
@@ -222,8 +223,6 @@ func TestLists_AreSortedAndUnique(t *testing.T) {
 	requireRefused(t, []rule{
 		{"maintainers", change(policy, func(p *P) { p.MaintainerIDs = []protocol.ID{2, 1} })},
 		{"denied commits", change(policy, func(p *P) { p.DeniedCommits = twice(p.DeniedCommits[0]) })},
-		{"denied runs", change(policy, func(p *P) { p.DeniedRuns = twice(p.DeniedRuns[0]) })},
-		{"denied digests", change(policy, func(p *P) { p.DeniedDigests = twice(p.DeniedDigests[0]) })},
 		{"managed files", change(managed, func(m *protocol.Managed) { m.Files = []protocol.ManagedFile{m.Files[1], m.Files[0]} })},
 		{"baseline files", change(baseline, func(b *protocol.Baseline) { b.Files = twice(b.Files[0]) })},
 		{"baseline secrets", change(baseline, func(b *protocol.Baseline) { b.Secrets = twice(b.Secrets[0]) })},
