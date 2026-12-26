@@ -140,7 +140,8 @@ Current behavior lives in code, deployment configuration, and
 | Other   | [UI: review on other screens](ui/proposed-changes-surfaces.md)         | Counts in the lists, the review setting, and the project editor review              |
 | Other   | [UI: review notices](ui/proposed-changes-notices.md)                   | Consent, MCP guide, privacy notice and Terms text while review is on                |
 | Other   | [UI: skills page](ui/skill-evidence.md)                                | Skills page layout, states, accessibility, copy, and MCP guide lines                |
-| Other   | [UI: shared review](ui/shared-review.md)                               | Public page link, review page, owner's Feedback panel, setting and copy             |
+| Other   | [UI: shared review](ui/shared-review.md)                               | Public page link, review page, owner's Feedback panel and setting                   |
+| Other   | [UI: shared review copy](ui/shared-review-copy.md)                     | Every string of shared review in Vietnamese and English                             |
 | Other   | [UI: project pages](ui/project-pages.md)                               | Public project list and project page layout and copy                                |
 | Other   | [UI: Knowledge pages](ui/knowledge.md)                                 | Knowledge index and article layout and copy                                         |
 | Other   | [UI: Tracks workspace](ui/tracks.md)                                   | Tracks page, entry and project dialogs, and copy                                    |

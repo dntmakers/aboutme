@@ -3,9 +3,12 @@ import type { Resume } from '@aboutme/schema';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
 import type { PublicResume } from '../../composables/sharedReviewApi';
+import { sharedReviewCopy } from '../../i18n/shared-review';
 import EditorPreview from '../editor/EditorPreview.vue';
 
 const props = defineProps<{ readonly resume: PublicResume }>();
+const { locale } = useLocale();
+const copy = computed(() => sharedReviewCopy[locale.value]);
 
 const root = ref<HTMLElement | null>(null);
 const document = computed((): Resume => {
@@ -62,6 +65,18 @@ onBeforeUnmount(() => observer?.disconnect());
       :document="document"
       :lng="resume.lng"
       :photo-url="photoUrl"
-    />
+    >
+      <template #unavailable>
+        {{ copy.resumeUnavailable }}
+        <a
+          class="inline-flex items-center text-link underline
+            underline-offset-4 pointer-coarse:min-h-11"
+          data-testid="review-unavailable-link"
+          :href="`/${encodeURIComponent(resume.slug)}`"
+          rel="noopener noreferrer"
+          target="_blank"
+        >{{ copy.viewPublic }}</a>
+      </template>
+    </EditorPreview>
   </div>
 </template>

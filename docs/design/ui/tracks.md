@@ -184,11 +184,13 @@ field is locked while it runs.
   above it, and the fields scroll behind it. The actions share one row at every
   width and wrap when they do not fit.
 - **Another account signed in.** When the browser changes account while one of
-  these dialogs is open, the held work notice scrolls into view and the main
-  action looks off, with the reason above it: “Không lưu được vì trình duyệt này
-  đã đăng nhập tài khoản khác.” or “You cannot save here because this browser
-  signed in to another account.” Pressing it checks the account again, so it
-  saves once the first account is back, and otherwise shows the notice again.
+  these dialogs is open, the
+  [held work notice](shell-and-editor.md#another-account) shows inside it and
+  the main action looks off, with the reason above it: “Không lưu được vì trình
+  duyệt này đã đăng nhập tài khoản khác.” or “You cannot save here because this
+  browser signed in to another account.” Pressing it checks the account again,
+  so it saves once the first account is back, and otherwise shows the notice
+  again.
 - **When an error shows.** An error appears under its field after the person
   leaves the field or presses Save, never while they type, and goes as soon as
   the value is right. A missing value is named only by Save. Save on an invalid

@@ -6,6 +6,7 @@ import {
 import { flushPromises } from '@vue/test-utils';
 import { defineComponent, h } from 'vue';
 import AppRoot from '../app/app.vue';
+import HeldWorkNotice from '../app/components/app/HeldWorkNotice.vue';
 import {
   useLeaveGuard,
 } from '../app/composables/useUnsavedNavigationGuard';
@@ -21,6 +22,7 @@ serveMe();
 
 const notice = '[data-testid="account-changed-notice"]';
 const button = '[data-testid="account-changed-reload"]';
+const signIn = '[data-testid="account-changed-sign-in"]';
 const mounted: { unmount: () => void }[] = [];
 let held = true;
 
@@ -59,9 +61,9 @@ afterEach(() => {
 
 describe('an account switch on a page with held work', () => {
   it.each([
-    ['en', 'Reload the page'],
-    ['vi', 'Tải lại trang'],
-  ] as const)('shows the focused notice and waits in %s', async (
+    ['en', 'Reload and discard'],
+    ['vi', 'Tải lại và bỏ thay đổi'],
+  ] as const)('focuses the way that keeps the work in %s', async (
     locale, label,
   ) => {
     setSiteLocale(locale);
@@ -69,7 +71,13 @@ describe('an account switch on a page with held work', () => {
     const { app } = await switchAccount();
 
     expect(reload).not.toHaveBeenCalled();
-    expect(document.activeElement).toBe(app.get(notice).element);
+    const keep = app.get(signIn);
+    expect(document.activeElement).toBe(keep.element);
+    expect(keep.attributes()).toMatchObject({
+      href: '/login', target: '_blank', rel: 'noopener noreferrer',
+    });
+    expect(keep.element.compareDocumentPosition(app.get(button).element)
+      & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(app.get(button).text()).toBe(label);
 
     await app.get(button).trigger('click');
@@ -77,8 +85,8 @@ describe('an account switch on a page with held work', () => {
   });
 
   it.each([
-    ['en', 'discards your unsaved changes', 'sign in again'],
-    ['vi', 'sẽ bỏ các thay đổi chưa lưu', 'đăng nhập lại'],
+    ['en', 'discards unsaved work', 'sign in again as ada@example.com'],
+    ['vi', 'sẽ bỏ nội dung chưa lưu', 'đăng nhập lại bằng ada@example.com'],
   ] as const)('says what keeps and loses the held edits in %s', async (
     locale, lose, keep,
   ) => {
@@ -88,6 +96,30 @@ describe('an account switch on a page with held work', () => {
 
     expect(app.get(notice).text()).toContain(lose);
     expect(app.get(notice).text()).toContain(keep);
+    expect(app.get(notice).text()).toContain('bob@example.com');
+  });
+
+  it('leaves the message to a dialog that shows it', async () => {
+    setSiteLocale('en');
+    const { app } = await switchAccount();
+    expect(app.find(notice).exists()).toBe(true);
+    const dialog = await mountSuspended(HeldWorkNotice);
+    await flushPromises();
+    expect(app.find(notice).exists()).toBe(false);
+    dialog.unmount();
+    await flushPromises();
+    expect(app.find(notice).exists()).toBe(true);
+  });
+
+  it('stops naming the other account once it signed out', async () => {
+    setSiteLocale('en');
+    const { app, page } = await switchAccount();
+    browser.account = null;
+    await page.vm.auth.refresh();
+    await flushPromises();
+
+    expect(app.get(notice).text()).not.toContain('bob@example.com');
+    expect(app.get(notice).text()).toContain('another account');
   });
 
   it('reloads once when the guard reports nothing held', async () => {

@@ -44,10 +44,11 @@ export const legalVi: LegalCopy = {
           'Trang Cộng đồng: nếu bạn bật tùy chọn này cho một CV, chúng tôi '
           + 'lưu thời điểm bạn bật và vị trí bạn chọn.',
           'Góp ý cho CV: nếu bạn gửi góp ý cho CV của người khác, chúng tôi '
-          + 'lưu tên bạn nhập, các góp ý, phần CV mà mỗi góp ý nói đến, địa '
-          + 'chỉ CV và thời điểm bạn lưu. Chủ CV thấy tên bạn nhập, các góp ý '
-          + 'và các thời điểm đó. Chúng tôi không cho họ thấy email, tên tài '
-          + 'khoản hay ID tài khoản của bạn. Chỉ bạn và chủ CV đọc được góp ý. '
+          + 'lưu tên bạn nhập, các nhận xét, phần CV mà mỗi nhận xét nói đến, '
+          + 'địa chỉ CV và thời điểm bạn lưu. Chủ CV thấy tên bạn nhập, các '
+          + 'nhận xét và các thời điểm đó. Chúng tôi không cho họ thấy email, '
+          + 'tên tài khoản hay ID tài khoản của bạn. Chỉ bạn và chủ CV đọc '
+          + 'được góp ý. '
           + 'Nếu bạn chặn một người gửi góp ý, chúng tôi lưu lệnh chặn và tên '
           + 'người đó đã nhập. Việc mở trang góp ý không được ghi lại.',
           'Phiên đăng nhập: thông tin trình duyệt (user-agent) và địa chỉ '
@@ -61,8 +62,8 @@ export const legalVi: LegalCopy = {
           + 'bí mật của ứng dụng xác thực (đã mã hoá), và mã băm của các '
           + 'mã khôi phục. Bất thường về bộ đếm passkey được giữ trong '
           + '180 ngày.',
-          'Trợ lý AI đã kết nối: tên ứng dụng, các địa chỉ chuyển hướng '
-          + '(redirect) của ứng dụng, quyền truy cập bạn đã cấp, và lần '
+          'Trợ lý AI đã kết nối: tên trợ lý, các địa chỉ chuyển hướng '
+          + '(redirect) của trợ lý, quyền truy cập bạn đã cấp, và lần '
           + 'dùng gần nhất. Token truy cập chỉ được lưu dưới dạng mã băm.',
           'Kết nối GitHub (không bắt buộc): nếu bạn kết nối GitHub để xác '
           + 'nhận công việc trong một dự án, chúng tôi lưu ID tài khoản '

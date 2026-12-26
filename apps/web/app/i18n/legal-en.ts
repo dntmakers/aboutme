@@ -60,7 +60,7 @@ export const legalEn: LegalCopy = {
           'Second factor: your passkey public keys, your authenticator-'
           + 'app secret (encrypted), and hashes of your recovery codes. '
           + 'Passkey counter anomalies are kept for 180 days.',
-          'Connected agents: the app name, its redirect addresses, the '
+          'Connected AI assistants: the name, its redirect addresses, the '
           + 'access you granted, and when it was last used. Access '
           + 'tokens are stored only as hashes.',
           'GitHub connection (optional): if you connect GitHub to confirm '
@@ -114,7 +114,7 @@ export const legalEn: LegalCopy = {
           + 'the resumes you create, keep the service secure, and send '
           + 'account emails. Optional features (publishing, search and '
           + 'AI indexing, the community showcase, sending feedback on a '
-          + 'resume or accepting it on yours, connected AI agents, '
+          + 'resume or accepting it on yours, connected AI assistants, '
           + 'Google or LinkedIn sign-in) run only when you turn them on, '
           + 'and you can turn them off at any time. You can end the '
           + 'agreement by deleting your account.',
@@ -227,13 +227,13 @@ export const legalEn: LegalCopy = {
         ],
       },
       {
-        heading: 'Connected AI agents',
+        heading: 'Connected AI assistants',
         paragraphs: [
-          'An AI agent you connect can do only what you allow: read your '
+          'An AI assistant you connect can do only what you allow: read your '
           + 'resumes and, with write access, create, edit, or delete '
           + 'resumes and photos. It cannot publish or unpublish, but '
           + 'deleting a published resume takes its link down. Content the '
-          + 'agent reads goes to the AI service you chose, which may be '
+          + 'assistant reads goes to the AI service you chose, which may be '
           + 'outside Vietnam. You decide this transfer. You can revoke '
           + 'access at any time in Settings.',
         ],
@@ -346,7 +346,7 @@ export const legalEn: LegalCopy = {
         heading: 'Your content',
         paragraphs: [
           'You own the content you create. You give aboutme.vn permission '
-          + 'to store, back up, render as PDF, send to AI agents you '
+          + 'to store, back up, render as PDF, send to AI assistants you '
           + 'connect, and display your content the way you choose, for '
           + 'example by publishing a resume. This permission ends when '
           + 'you delete the content, except for earlier versions in a '
@@ -391,7 +391,7 @@ export const legalEn: LegalCopy = {
           'You must be at least 16 years old.',
           'If we learn an account belongs to someone under 16, we will '
           + 'delete it.',
-          'You are responsible for what an AI agent you connect does '
+          'You are responsible for what an AI assistant you connect does '
           + 'with your account.',
         ],
       },

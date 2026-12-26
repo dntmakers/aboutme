@@ -10,6 +10,7 @@ import {
   projectName,
   TECHNOLOGY_LIMIT,
 } from '@/components/projects/projectDocument';
+import { useAccountChanged } from '@/composables/useAuth';
 import {
   publicResumeCount,
   type TrackProjectsController,
@@ -18,7 +19,6 @@ import { useHeldWork } from '@/composables/useUnsavedNavigationGuard';
 import type { Locale } from '@/i18n/locale';
 import { projectsCopy } from '@/i18n/projects';
 import type { TracksCopy } from '@/i18n/tracks';
-import { useDialogAccountChange } from './accountChange';
 import type { TrackEntry } from './trackDocument';
 import {
   appendedDescription,
@@ -67,8 +67,7 @@ useHeldWork(() => props.entry !== null && (
   (chosen.value !== null && chosen.value !== suggested.value)
   || addTechnologies.value || addText.value));
 
-const { changed: accountChanged, showNotice }
-  = useDialogAccountChange(() => props.entry !== null);
+const accountChanged = useAccountChanged();
 const languages = computed(() => {
   const current = project.value;
   if (current === undefined) return [];
@@ -132,10 +131,7 @@ async function submit(): Promise<void> {
     text: withText.value,
     language: chosenLanguage.value,
   });
-  if (outcome.kind === 'open') {
-    showNotice();
-    return;
-  }
+  if (outcome.kind === 'open') return;
   if (outcome.kind === 'linked') emit('linked', outcome.name);
   emit('close');
 }

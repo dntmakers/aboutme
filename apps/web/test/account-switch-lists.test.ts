@@ -285,7 +285,7 @@ describe('connected assistants while another account is signed in', () => {
     expect(wrapper.find('[data-testid="agents-error"]').exists()).toBe(false);
     expect(document.body.querySelector(
       '[role="alertdialog"] [data-testid="held-work-notice"]')?.textContent)
-      .toContain('another account');
+      .toContain('sign in again as ada@example.com');
     wrapper.unmount();
   });
 

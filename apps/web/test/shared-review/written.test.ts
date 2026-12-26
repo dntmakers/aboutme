@@ -51,4 +51,28 @@ describe.each(['en', 'vi'] as const)('a written review (%s)', (locale) => {
       .toBe('<img src=x onerror=alert(1)>');
     expect(wrapper.text()).toContain(copy.overallLabel);
   });
+
+  it('offers Edit while open and names the resume in each action', async () => {
+    const mount = (isOpen: boolean) => mountSuspended(WrittenReviewRow, {
+      props: {
+        item: summary('review-1', isOpen),
+        detail: undefined,
+        expanded: false,
+        locale,
+      },
+    });
+    const wrapper = await mount(true);
+    const edit = wrapper.get('[data-action="written-edit"]');
+    expect(edit.text()).toBe(copy.edit);
+    expect(edit.attributes('href')).toBe('/app/review/sample-person');
+    for (const name of ['written-edit', 'written-delete', 'written-toggle']) {
+      const button = wrapper.get(`[data-action="${name}"]`);
+      expect(button.attributes('aria-label')).toContain(button.text());
+      expect(button.attributes('aria-label'))
+        .toContain('aboutme.vn/sample-person');
+      expect(button.classes().join(' ')).toMatch(/pointer-coarse:min-h-11/);
+    }
+    expect((await mount(false)).find('[data-action="written-edit"]').exists())
+      .toBe(false);
+  });
 });

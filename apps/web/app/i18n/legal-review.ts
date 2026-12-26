@@ -86,33 +86,34 @@ const reviewText: Record<Locale, ReviewText> = {
     termsUpdatedReview: 'Last updated December 25, 2026',
     privacy: [
       {
-        heading: 'Connected AI agents',
+        heading: 'Connected AI assistants',
         change: (section) => ({
           ...section,
           paragraphs: [
-            'An AI agent you connect can do only what you allow: read your '
-            + 'resumes and, with write access, create, edit, or delete '
+            'An AI assistant you connect can do only what you allow: read '
+            + 'your resumes and, with write access, create, edit, or delete '
             + 'resumes and photos. It cannot publish or unpublish. Review is '
             + 'on for every published resume unless you turn it off: the '
-            + 'agent\'s changes are stored as proposals and reach the resume '
-            + 'only when you accept them in the editor, and the agent cannot '
-            + 'upload a photo to that resume or delete it. An agent can still '
-            + 'change these at once: an unpublished resume, including '
-            + 'deleting it; a published resume where you turned review off, '
-            + 'where deleting it takes its link down; and a library project '
-            + 'that no resume with review on shows.',
-            'We keep a proposal for up to 14 days from its first change, then '
-            + 'delete its content. Its outcome (accepted, rejected, expired, '
-            + 'or withdrawn), without the content, is kept for 7 more days so '
-            + 'the agent can read it. Each pending proposal also keeps the '
-            + 'source the assistant named for new content, as a kind and a '
-            + 'short name; it is deleted with the proposed text. Revoking an '
-            + 'agent discards its waiting '
-            + 'proposals, and deleting a resume or your account deletes its '
-            + 'proposals. An agent cannot read a resume\'s history or another '
-            + 'agent\'s proposals. Content the agent reads goes to the AI '
-            + 'service you chose, which may be outside Vietnam. You decide '
-            + 'this transfer. You can revoke access at any time in Settings.',
+            + 'assistant\'s changes are stored as proposals and reach the '
+            + 'resume only when you accept them in the editor, and the '
+            + 'assistant cannot upload a photo to that resume or delete it. '
+            + 'An assistant can still change these at once: an unpublished '
+            + 'resume, including deleting it; a published resume where you '
+            + 'turned review off, where deleting it takes its link down; and '
+            + 'a library project that no resume with review on shows.',
+            'We keep a proposal for up to 14 days from its first change, '
+            + 'then delete its content. Its outcome (accepted, rejected, '
+            + 'expired, or withdrawn), without the content, is kept for 7 '
+            + 'more days so the assistant can read it. Each pending proposal '
+            + 'also keeps the source the assistant named for new content, as '
+            + 'a kind and a short name; it is deleted with the proposed text. '
+            + 'Revoking an assistant discards its waiting proposals, and '
+            + 'deleting a resume or your account deletes its proposals. An '
+            + 'assistant cannot read a resume\'s history or another '
+            + 'assistant\'s proposals. Content the assistant reads goes to '
+            + 'the AI service you chose, which may be outside Vietnam. You '
+            + 'decide this transfer. You can revoke access at any time in '
+            + 'Settings.',
           ],
         }),
       },
@@ -131,9 +132,9 @@ const reviewText: Record<Locale, ReviewText> = {
         heading: 'Your content',
         change: paragraphs((text) => text.replace(
           'for example by publishing a resume.',
-          'for example by publishing a resume. Text an AI agent proposes for '
-          + 'your resume is stored under the same permission while it waits '
-          + 'for your decision, for up to 14 days.',
+          'for example by publishing a resume. Text an AI assistant '
+          + 'proposes for your resume is stored under the same permission '
+          + 'while it waits for your decision, for up to 14 days.',
         )),
       },
     ],

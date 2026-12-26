@@ -25,6 +25,8 @@ describe.each(['en', 'vi'] as const)('accept feedback (%s)', (locale) => {
         copy,
       },
     });
+    expect(copy.feedback.help).toContain(
+      locale === 'vi' ? 'nút Góp ý' : 'a Feedback button');
     expect(wrapper.text()).toContain(copy.feedback.label);
     expect(wrapper.get('[data-testid="publish-feedback-description"]').text())
       .toBe(text);

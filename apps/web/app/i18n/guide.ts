@@ -208,7 +208,7 @@ export const guideCopy: WorkspaceCopy<GuideCopy> = {
       },
       loginStep: {
         line: [t('Đăng nhập. Trên trang aboutme.vn, kiểm tra bên yêu cầu '
-          + 'truy cập là claude.ai và nơi quay lại là ứng dụng trên máy '
+          + 'truy cập là claude.ai và nơi quay lại là trợ lý trên máy '
           + 'tính này (localhost), rồi chọn '), b('Cho phép'),
         t('. Bạn cần cho phép mỗi lần đăng nhập lại.')],
         command: loginCommand,
@@ -249,7 +249,7 @@ export const guideCopy: WorkspaceCopy<GuideCopy> = {
       heading: 'Quyền riêng tư và quyền kiểm soát',
       points: [
         plain('Bạn duyệt từng kết nối trên aboutme.vn. Trang cấp quyền ghi '
-          + 'tên ứng dụng, nơi bạn sẽ quay lại, và hai quyền: Đọc CV và '
+          + 'tên trợ lý, nơi bạn sẽ quay lại, và hai quyền: Đọc CV và '
           + 'Chỉnh sửa CV.'),
         [t('Chỉ cho phép yêu cầu do chính bạn vừa bắt đầu. Nếu trang cấp '
           + 'quyền mở ra khi bạn không kết nối gì, hãy chọn '),
@@ -266,15 +266,15 @@ export const guideCopy: WorkspaceCopy<GuideCopy> = {
       ],
     },
     otherApps: {
-      heading: 'Ứng dụng khác',
+      heading: 'Trợ lý AI khác',
       requirements: [
         t('Để dùng '), c(mcpServerUrl),
-        t(', ứng dụng cần hỗ trợ MCP từ xa (Streamable HTTP) và đăng nhập '
-          + 'OAuth. Ứng dụng phải tự đăng ký hoặc dùng tài liệu mô tả ứng '
+        t(', trợ lý AI cần hỗ trợ MCP từ xa (Streamable HTTP) và đăng nhập '
+          + 'OAuth. Trợ lý phải tự đăng ký hoặc dùng tài liệu mô tả ứng '
           + 'dụng (client ID metadata document) qua HTTPS.'),
       ],
-      limits: plain('Ứng dụng chỉ chạy máy chủ MCP cục bộ, chỉ nhận khóa '
-        + 'API, hoặc quay về một địa chỉ riêng của ứng dụng thay vì https '
+      limits: plain('Trợ lý chỉ chạy máy chủ MCP cục bộ, chỉ nhận khóa '
+        + 'API, hoặc quay về một địa chỉ riêng của mình thay vì https '
         + 'hay localhost thì chưa kết nối được.'),
     },
     troubleshooting: {
@@ -298,7 +298,7 @@ export const guideCopy: WorkspaceCopy<GuideCopy> = {
         },
         {
           question: 'Báo quá nhiều lần thử.',
-          answer: plain('aboutme.vn giới hạn số lần ứng dụng đăng ký và '
+          answer: plain('aboutme.vn giới hạn số lần trợ lý đăng ký và '
             + 'đăng nhập. Đợi đến một giờ rồi thử lại.'),
         },
         {
@@ -395,7 +395,7 @@ export const guideCopy: WorkspaceCopy<GuideCopy> = {
           t(', choose it.')],
         [t('An aboutme.vn page opens. Sign in if asked, check that the '
           + 'request names Claude and returns to claude.ai, then choose '),
-        b('Approve'), t('.')],
+        b('Allow'), t('.')],
         [t('In a chat, choose '), b('+'), t(', then '), b('Connectors'),
           t(', and turn on aboutme.vn.')],
       ],
@@ -414,9 +414,9 @@ export const guideCopy: WorkspaceCopy<GuideCopy> = {
       },
       loginStep: {
         line: [t('Sign in. On the aboutme.vn page, check that claude.ai '
-          + 'is requesting access and approval returns to an app on this '
-          + 'computer (localhost), then choose '), b('Approve'),
-        t('. You need to approve each time you sign in again.')],
+          + 'is requesting access and you return to an assistant on this '
+          + 'computer (localhost), then choose '), b('Allow'),
+        t('. You need to allow it each time you sign in again.')],
         command: loginCommand,
         scrollLabel: 'Command to sign in to aboutme',
       },
@@ -456,9 +456,9 @@ export const guideCopy: WorkspaceCopy<GuideCopy> = {
       heading: 'Privacy and control',
       points: [
         plain('You approve each connection on aboutme.vn. The approval '
-          + 'page names the app, where you return, and two permissions: '
+          + 'page names the assistant, where you return, and two permissions: '
           + 'Read resumes and Write resumes.'),
-        [t('Approve only a request you just started. If an approval page '
+        [t('Allow only a request you just started. If an approval page '
           + 'opens when you did not connect anything, choose '),
         b('Deny'), t('.')],
         plain('The assistant never gets your password or sign-in session, '
@@ -472,15 +472,15 @@ export const guideCopy: WorkspaceCopy<GuideCopy> = {
       ],
     },
     otherApps: {
-      heading: 'Other apps',
+      heading: 'Other AI assistants',
       requirements: [
         t('To use '), c(mcpServerUrl),
-        t(', an app needs remote MCP support (Streamable HTTP) and OAuth '
-          + 'sign-in. It must support automatic client registration or '
+        t(', an AI assistant needs remote MCP support (Streamable HTTP) and '
+          + 'OAuth sign-in. It must support automatic client registration or '
           + 'use a client ID metadata document served over HTTPS.'),
       ],
-      limits: plain('Apps that only run local MCP servers, only accept '
-        + 'API keys, or return to an app-specific address instead of '
+      limits: plain('Assistants that only run local MCP servers, only '
+        + 'accept API keys, or return to an address of their own instead of '
         + 'https or localhost cannot connect yet.'),
     },
     troubleshooting: {
@@ -506,7 +506,7 @@ export const guideCopy: WorkspaceCopy<GuideCopy> = {
         },
         {
           question: 'It says there were too many attempts.',
-          answer: plain('aboutme.vn limits how often apps register and '
+          answer: plain('aboutme.vn limits how often assistants register and '
             + 'sign in. Wait up to an hour and try again.'),
         },
         {

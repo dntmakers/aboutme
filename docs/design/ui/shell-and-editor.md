@@ -67,26 +67,64 @@ PDF in A4 or Letter), and a decorative white sheet tilted 3 degrees, cropped by
 the panel's bottom edge, with a lock coin. The panel carries no seal. The page
 heading is 32/1.3 weight 800 with no rule below it. The submit button is a
 full-width 48 px main pill; provider buttons are full-width outline pills; text
-links in the form use `--link`. Copy, field order, and test ids are unchanged.
+links in the form use `--link`. Copy, field order, and test ids are unchanged,
+except the lead [on the way to a review](shared-review.md#public-page-link).
 
 The consent page at `/authorize` is one card on the plain ground, up to 32 rem
-wide, with `--radius-card`, a `--border` edge, and no shadow. Allow is the main
-pill and Deny an outline pill, since denying deletes nothing. Scope rows are
-separated by `--hairline`.
+wide, with `--radius-card`, a `--border` edge, and no shadow. The heading and
+the line under it say exactly what the scopes allow
+([consent](../mcp-cimd-authorization.md#consent)). Each scope row holds a name
+and its description, and `--hairline` separates the rows. Under them and the
+notes, in 14 px muted text: “Bạn có thể thu hồi quyền này bất cứ lúc nào trong
+Cài đặt.” or “You can revoke this access at any time in Settings.”, then “Đang
+đăng nhập bằng {email}” or “Signed in as {email}” with the email in
+`--foreground` at weight 500. Allow is the main pill, Deny an outline pill,
+since denying deletes nothing, and Use another account (“Dùng tài khoản khác”) a
+ghost pill, 12 px apart; the last signs out and returns to the request after
+sign-in. When the request cannot be read, the error has a Try again button (“Thử
+lại”) that reads it once more.
 
 The app approval page at `/authorize/app` uses the same card. Continue is the
 main pill, Use another account outline, and Cancel ghost
-([flow](../mobile-auth.md#sign-in-flow)). When the browser reports Android
-through User-Agent Client Hints, the page asks for the version before it reads
-the request. The `platform` parameter does not matter, since the app that
-started the flow chooses it. Below Android 12, the page shows one error notice,
-no button, and sends nothing, because an unverified app can receive the app's
-link there: “Ứng dụng aboutme cần Android 12 trở lên. Thiết bị này dùng phiên
-bản cũ hơn nên không thể đăng nhập vào ứng dụng.” or “The aboutme app needs
-Android 12 or later. This device runs an older version, so it cannot sign in to
-the app.” No button appears until the answer arrives. A browser without
-`userAgentData`, without a version, or that rejects the request proceeds. The
-page never reads the version from the `User-Agent` string, which Chrome freezes.
+([flow](../mobile-auth.md#sign-in-flow)). An account without a name shows its
+email alone. When the browser reports Android through User-Agent Client Hints,
+the page asks for the version before it reads the request. The `platform`
+parameter does not matter, since the app that started the flow chooses it. Below
+Android 12, the page shows one error notice, no button, and sends nothing,
+because an unverified app can receive the app's link there: “Ứng dụng aboutme
+cần Android 12 trở lên. Thiết bị này dùng phiên bản cũ hơn nên không thể đăng
+nhập vào ứng dụng.” or “The aboutme app needs Android 12 or later. This device
+runs an older version, so it cannot sign in to the app.” No button appears until
+the answer arrives. A browser without `userAgentData`, without a version, or
+that rejects the request proceeds. The page never reads the version from the
+`User-Agent` string, which Chrome freezes.
+
+### Another account
+
+When the browser [changes account](../security.md) under a page that holds
+unsaved work, a notice under the header, and one inside an open dialog, names
+both accounts: “Thẻ này đang mở bằng tài khoản {email}, nhưng trình duyệt vừa
+đăng nhập bằng {other}, nên chưa có gì được lưu. Để giữ nội dung đang viết, hãy
+đăng nhập lại bằng {email} trong thẻ khác rồi tiếp tục ở đây. Tải lại trang sẽ
+bỏ nội dung chưa lưu.” or “This tab is open as {email}, but the browser just
+signed in as {other}, so nothing was saved. To keep what you wrote, sign in
+again as {email} in another tab, then continue here. Reloading discards unsaved
+work.” One place shows it at a time: a dialog or form that shows the notice
+hides the one under the header. Open sign-in in another tab (“Mở trang đăng nhập
+trong thẻ khác”) is the main pill, comes first and takes focus. Reload and
+discard (“Tải lại và bỏ thay đổi”) is a destructive outline pill after it. The
+notice scrolls to the middle of the page or dialog when it appears and after
+each refused save, and focus returns to its first link unless the person is in a
+text field. Save stays usable, because trying it is how the page learns that the
+first account is back.
+
+A page that held nothing reloads, then says: “Trình duyệt này đã chuyển sang tài
+khoản {email}, nên trang đã tải lại. Thao tác bạn vừa làm, nếu có, chưa được
+lưu.” or “This browser switched to {email}, so the page reloaded. If you were
+doing something, it was not saved.” An email the page does not hold reads “tài
+khoản khác” or “another account”.
+
+### Resume list and editor
 
 The resume list is a desk of up to three paper cards: one column, three from 768
 px, with 24 px gaps and 32 px from 768 px. Each card is a `.paper-surface` sheet
@@ -165,7 +203,8 @@ weight 600 and, like the public link, follows the truncation rule of the
 [type scale](typography-and-tokens.md#type). Below 56 rem the logo shows the
 mark alone and the bar's gaps shrink from 16 to 8 px. When space runs short, the
 title and the public link truncate with an ellipsis before any control moves;
-the link's `title` attribute holds the whole address.
+the link's `title` attribute holds the whole address. Links from the editor and
+its publish dialog to public pages open in a new tab, so the draft stays.
 
 The save state reads “Đã lưu”, “Chưa lưu”, “Đang lưu…”, “Chưa lưu, đang thử lại”
 or “Lưu không thành công” (Saved, Unsaved, Saving…, Not saved, retrying, or Save
@@ -192,6 +231,17 @@ có kết nối trở lại.” (“Can't check your sign-in” and “Your chan
 tab and are saved when the connection is back.”), with Try again (“Thử lại”),
 which checks at once. While it shows, unsaved work reads “Chưa lưu, đang thử
 lại”. Editor unavailable is shown only when the first load fails.
+
+When the session is lost, a dialog covers the editor with three full-width
+pills, in this order: Open sign-in in another tab (“Mở trang đăng nhập trong thẻ
+khác”), the main pill, which takes focus; Resume after sign-in (“Tiếp tục sau
+khi đăng nhập”), an outline pill; and Discard and sign in (“Bỏ bản nháp và đăng
+nhập”), the destructive outline. The dialog opens by itself while the person may
+be typing, so its first Enter must not discard the draft. When the cause is
+[another account](#another-account), the title reads “Trình duyệt đã chuyển sang
+tài khoản khác” or “This browser switched accounts” and the description is that
+notice, in place of the usual ones. The dialog scrolls inside itself when it is
+taller than the window.
 
 The preview opens with a transparent toolbar on the canvas holding a PDF and Web
 toggle: a `--card` pill track whose active mode is an ink pill. The choice is

@@ -26,7 +26,7 @@ async function mountForm(locale: Locale, api = fakeApi()) {
       return () => h(ReviewForm, {
         controller,
         locale,
-        options: [{ value: 'work', label: 'Work' }],
+        options: [{ value: 'work', label: 'Work', sectionType: 'work' }],
       });
     },
   }), { attachTo: document.body });
@@ -51,7 +51,7 @@ describe.each(['en', 'vi'] as const)('the feedback form (%s)', (locale) => {
 
   it('lists the errors of an empty review', async () => {
     const { wrapper } = await mountForm(locale);
-    await wrapper.get('form').trigger('submit');
+    await wrapper.get('[data-action="review-send"]').trigger('click');
     await flushPromises();
     expect(wrapper.get('[data-banner="fixErrors"]').text())
       .toContain(copy.emptyReview);

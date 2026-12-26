@@ -17,7 +17,7 @@ import {
 } from '../composables/usePasswordAuth';
 import { pageTitle } from '@/i18n/meta';
 import { remember } from '@/utils/pendingReturnPath';
-import { validateReturnPath } from '@/utils/returnPath';
+import { isReviewPath, validateReturnPath } from '@/utils/returnPath';
 import { authPath, isIosAppFlow } from '@/utils/nativeApp';
 
 const route = useRoute();
@@ -116,8 +116,15 @@ async function onSubmit() {
     >
       {{ copy.createAccount }}
     </h1>
-    <p class="mt-4 text-base text-muted-foreground">
-      {{ copy.register.lead }}
+    <p
+      class="mt-4 text-base text-muted-foreground"
+      data-testid="register-lead"
+    >
+      {{
+        isReviewPath(explicitNext)
+          ? copy.register.reviewLead
+          : copy.register.lead
+      }}
     </p>
     <StatusBanner
       v-if="errorMessage"

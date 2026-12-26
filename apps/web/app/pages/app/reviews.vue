@@ -25,16 +25,26 @@ const list = useWrittenReviews({
   auth,
   onSignedOut: () => void navigateTo(signedOutRedirect('/app/reviews')),
 });
-const { view, items, details, deleting, deleteFailed, deleted } = list;
+const {
+  view, items, details, deleting, deleteFailed, deleted, gone,
+} = list;
 const expanded = ref<ReadonlySet<string>>(new Set());
 const pending = ref<string | null>(null);
 const heading = ref<HTMLElement | null>(null);
+const root = ref<HTMLElement | null>(null);
+
+async function read(id: string): Promise<void> {
+  await list.open(id);
+  if (gone.value === null) return;
+  await nextTick();
+  root.value?.querySelector<HTMLElement>('[data-review-gone]')?.focus();
+}
 
 function toggle(id: string): void {
   const next = new Set(expanded.value);
   if (!next.delete(id)) {
     next.add(id);
-    void list.open(id);
+    void read(id);
   }
   expanded.value = next;
 }
@@ -62,6 +72,7 @@ onMounted(() => {
 
 <template>
   <main
+    ref="root"
     class="mx-auto w-full max-w-[78rem] space-y-6 px-4 py-10 sm:py-12"
     data-testid="reviews-page"
   >
@@ -106,36 +117,66 @@ onMounted(() => {
         {{ editorShellCopy[locale].tryAgain }}
       </Button>
     </StatusBanner>
-    <div
-      v-else-if="items.length === 0"
-      class="rounded-[var(--radius-card)] border border-border bg-card p-8
-        text-center"
-      data-testid="reviews-empty"
-    >
-      <p class="font-medium">
-        {{ copy.writtenEmptyTitle }}
+    <template v-else>
+      <p
+        v-if="gone !== null && items.length === 0"
+        class="rounded-[var(--radius)] bg-surface-mist px-4 py-3 text-sm"
+        data-review-gone
+        tabindex="-1"
+      >
+        {{ copy.reviewGone }}
       </p>
-      <p class="mt-1 text-muted-foreground">
-        {{ copy.writtenEmptyBody }}
-      </p>
-    </div>
-    <ul
-      v-else
-      class="divide-y divide-hairline rounded-[var(--radius-card)] border
-        border-border bg-card"
-    >
-      <WrittenReviewRow
-        v-for="item in items"
-        :key="item.id"
-        :detail="details[item.id]"
-        :expanded="expanded.has(item.id)"
-        :item="item"
-        :locale="locale"
-        @delete="pending = item.id"
-        @retry="list.open(item.id)"
-        @toggle="toggle(item.id)"
-      />
-    </ul>
+      <div
+        v-if="items.length === 0"
+        class="rounded-[var(--radius-card)] border border-border bg-card p-8
+          text-center"
+        data-testid="reviews-empty"
+      >
+        <p class="font-medium">
+          {{ copy.writtenEmptyTitle }}
+        </p>
+        <p class="mt-1 text-muted-foreground">
+          {{ copy.writtenEmptyBody }}
+        </p>
+      </div>
+      <ul
+        v-else
+        class="divide-y divide-hairline rounded-[var(--radius-card)] border
+          border-border bg-card"
+      >
+        <template
+          v-for="item in items"
+          :key="item.id"
+        >
+          <li
+            v-if="gone?.before === item.id"
+            class="bg-surface-mist px-4 py-3 text-sm"
+            data-review-gone
+            tabindex="-1"
+          >
+            {{ copy.reviewGone }}
+          </li>
+          <WrittenReviewRow
+            :detail="details[item.id]"
+            :expanded="expanded.has(item.id)"
+            :item="item"
+            :locale="locale"
+            @delete="pending = item.id"
+            @retry="read(item.id)"
+            @toggle="toggle(item.id)"
+          />
+        </template>
+        <li
+          v-if="gone !== null && gone.before === null"
+          class="rounded-b-[var(--radius-card)] bg-surface-mist px-4 py-3
+            text-sm"
+          data-review-gone
+          tabindex="-1"
+        >
+          {{ copy.reviewGone }}
+        </li>
+      </ul>
+    </template>
     <p
       aria-live="polite"
       class="sr-only"

@@ -9,6 +9,7 @@ import TextField from '@/components/app/TextField.vue';
 import ProjectTechnologies
   from '@/components/projects/ProjectTechnologies.vue';
 import { PROJECT_LIMIT } from '@/components/projects/projectDocument';
+import { useAccountChanged } from '@/composables/useAuth';
 import type { TrackProjectsController }
   from '@/composables/useTrackProjects';
 import { useRevealedKeys } from '@/composables/useRevealedKeys';
@@ -16,7 +17,6 @@ import { useHeldWork } from '@/composables/useUnsavedNavigationGuard';
 import type { Locale } from '@/i18n/locale';
 import { projectsCopy } from '@/i18n/projects';
 import type { TracksCopy } from '@/i18n/tracks';
-import { useDialogAccountChange } from './accountChange';
 import { linkText, type TrackEntry } from './trackDocument';
 import {
   descriptionFits,
@@ -61,8 +61,7 @@ useHeldWork(() => props.entry !== null && (
   || useText.value !== (props.entry.body !== '')
   || repository.value !== '' || demo.value !== ''));
 
-const { changed: accountChanged, showNotice }
-  = useDialogAccountChange(() => props.entry !== null);
+const accountChanged = useAccountChanged();
 const hasText = computed(() => (props.entry?.body ?? '') !== '');
 const textFits = computed(() =>
   descriptionFits(descriptionFromText(props.entry?.body ?? '')));
@@ -104,7 +103,6 @@ async function submit(): Promise<void> {
     demoUrl: demo.value,
   }, props.locale));
   if (done) emit('close');
-  else showNotice();
 }
 </script>
 

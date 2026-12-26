@@ -13,6 +13,7 @@ import { characterCount, COUNTER_WINDOW }
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { useAccountChanged } from '@/composables/useAuth';
 import { useRevealedKeys } from '@/composables/useRevealedKeys';
 import type { TrackEditorController } from '@/composables/useTracks';
 import type { Locale } from '@/i18n/locale';
@@ -20,7 +21,6 @@ import { projectsCopy } from '@/i18n/projects';
 import type { TracksCopy } from '@/i18n/tracks';
 import { trimText } from '@/utils/plainText';
 import { formatRelativeTime } from '@/utils/relativeTime';
-import { useDialogAccountChange } from './accountChange';
 import {
   BODY_BYTES,
   BODY_WARNING_BYTES,
@@ -62,8 +62,7 @@ const saving = computed(() => props.editor.saving.value);
 const issues = computed(() => props.editor.issues.value);
 const latest = computed(() => props.editor.latest.value);
 const { technologyText } = props.editor;
-const { changed: accountChanged, showNotice }
-  = useDialogAccountChange(() => open.value);
+const accountChanged = useAccountChanged();
 const technologies
   = ref<InstanceType<typeof ProjectTechnologies> | null>(null);
 const revealed = useRevealedKeys(() => issues.value.map(issueKey));
@@ -172,7 +171,6 @@ async function save(): Promise<void> {
     return;
   }
   await props.editor.save();
-  showNotice();
   if (!props.editor.open.value) emit('closed');
 }
 

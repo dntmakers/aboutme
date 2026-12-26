@@ -19,6 +19,7 @@ import { pageTitle } from '@/i18n/meta';
 import {
   DEFAULT_RETURN_PATH,
   isAppRoute,
+  isReviewPath,
   validateReturnPath,
 } from '@/utils/returnPath';
 import { authPath, isIosAppFlow } from '@/utils/nativeApp';
@@ -140,8 +141,11 @@ async function onSubmit() {
     >
       {{ copy.signIn }}
     </h1>
-    <p class="mt-4 text-base text-muted-foreground">
-      {{ copy.login.lead }}
+    <p
+      class="mt-4 text-base text-muted-foreground"
+      data-testid="login-lead"
+    >
+      {{ isReviewPath(explicitNext) ? copy.login.reviewLead : copy.login.lead }}
     </p>
     <StatusBanner
       v-if="errorMessage"

@@ -25,11 +25,11 @@ English:
 Vietnamese:
 
 > Góp ý cho CV: nếu bạn gửi góp ý cho CV của người khác, chúng tôi lưu tên bạn
-> nhập, các góp ý, phần CV mà mỗi góp ý nói đến, địa chỉ CV và thời điểm bạn
-> lưu. Chủ CV thấy tên bạn nhập, các góp ý và các thời điểm đó. Chúng tôi không
-> cho họ thấy email, tên tài khoản hay ID tài khoản của bạn. Chỉ bạn và chủ CV
-> đọc được góp ý. Nếu bạn chặn một người gửi góp ý, chúng tôi lưu lệnh chặn và
-> tên người đó đã nhập. Việc mở trang góp ý không được ghi lại.
+> nhập, các nhận xét, phần CV mà mỗi nhận xét nói đến, địa chỉ CV và thời điểm
+> bạn lưu. Chủ CV thấy tên bạn nhập, các nhận xét và các thời điểm đó. Chúng tôi
+> không cho họ thấy email, tên tài khoản hay ID tài khoản của bạn. Chỉ bạn và
+> chủ CV đọc được góp ý. Nếu bạn chặn một người gửi góp ý, chúng tôi lưu lệnh
+> chặn và tên người đó đã nhập. Việc mở trang góp ý không được ghi lại.
 
 ### Why we use your data
 

@@ -6,6 +6,7 @@ import type {
 import { parsePart, partValue } from './anchors';
 import {
   byteLength,
+  cleanText,
   COMMENT_LIMIT,
   NAME_LIMIT,
   normalizeText,
@@ -75,7 +76,7 @@ export function resolvedChanged(comment: DraftComment): boolean {
 
 export function emptyDraft(name: string): ReviewDraft {
   return {
-    name: [...name].slice(0, NAME_LIMIT).join(''),
+    name: [...cleanText(name, true)].slice(0, NAME_LIMIT).join(''),
     overall: { body: '' },
     comments: [],
   };
@@ -104,6 +105,16 @@ export function draftFrom(
       }];
     }),
   };
+}
+
+export function cleanDraft(draft: ReviewDraft): void {
+  draft.name = cleanText(draft.name, true);
+  draft.overall.body = cleanText(draft.overall.body);
+  for (const comment of draft.comments) comment.body = cleanText(comment.body);
+}
+
+export function hasContent(comment: DraftComment): boolean {
+  return comment.part !== '' || cleanText(comment.body).trim() !== '';
 }
 
 export function draftFingerprint(draft: ReviewDraft): string {

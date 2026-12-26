@@ -94,22 +94,38 @@ See
 For a client ID URL, the consent page leads with the host, not the self-asserted
 name:
 
-- “**{host}** muốn truy cập CV của bạn.” / “**{host}** wants access to your
-  resumes.”
-- Under it: “Ứng dụng tự gọi là “{client_name}”.” / “The app calls itself
-  “{client_name}”.”
+- “**{host}** muốn {access}.” / “**{host}** wants to {access}.”
+- Under it: “Trợ lý AI tự gọi là “{client_name}”.” / “The AI assistant calls
+  itself “{client_name}”.”
 - Then the existing line naming where approval returns
   ([rule 6](mcp-client-compatibility.md#6-where-approval-returns)).
 - For a loopback redirect, a warning: “Chỉ cho phép nếu bạn vừa bắt đầu đăng
-  nhập từ một ứng dụng trên máy tính này.” / “Approve only if you just started
-  this sign-in from an app on this computer.”
+  nhập từ một trợ lý trên máy tính này.” / “Allow only if you just started this
+  sign-in from an assistant on this computer.”
 
 The host and name render as text, never markup or links. C6 approves both
 languages.
 
-**Project scopes** (owner, 2026-11-14). When a request includes a project scope,
-the headline names both: "muốn truy cập CV và dự án của bạn." / "wants access to
-your resumes and projects." The permission list adds:
+A DCR client has no host to lead with. Its headline is “Cho phép {name}
+{access}?” / “Allow {name} to {access}?”, and the line under it is “{name} đang
+yêu cầu quyền {access}.” / “{name} is asking to {access}.”
+
+**What access says.** `{access}` states exactly what the scopes allow, never
+more. Each family is resumes, projects or tracks (CV, dự án, nhật ký), in that
+order. A family with its `:write` scope is under “chỉnh sửa” or “edit”, one with
+only `:read` under “đọc” or “read”, and reading comes first:
+
+| Scopes                                  | vi                                         | en                                                   |
+| --------------------------------------- | ------------------------------------------ | ---------------------------------------------------- |
+| `resumes:read`                          | đọc CV của bạn                             | read your resumes                                    |
+| Resumes and projects, read and write    | chỉnh sửa CV và dự án của bạn              | edit your resumes and projects                       |
+| `resumes:read`, projects write          | đọc CV và chỉnh sửa dự án của bạn          | read your resumes and edit your projects             |
+| Resumes write, projects and tracks read | đọc dự án và nhật ký, chỉnh sửa CV của bạn | read your projects and tracks, and edit your resumes |
+
+Every resume change, deletion included, rides on `resumes:write`, so its row
+reads “Tạo, sửa và xóa CV của bạn.” / “Create, edit, and delete your resumes.”
+
+**Project scopes** (owner, 2026-11-14). The permission list adds:
 
 | Scope            | vi name         | vi description                                | en name        | en description                                     |
 | ---------------- | --------------- | --------------------------------------------- | -------------- | -------------------------------------------------- |
@@ -118,15 +134,8 @@ your resumes and projects." The permission list adds:
 
 Only with `projects:write`, one more line: "Thay đổi trên một dự án đang hiện
 trên CV đã xuất bản sẽ công khai ngay." / "A change to a project shown on a
-published resume is public at once." Settings > Connected agents uses the same
-names. Connected agents in Settings shows the same host beside the stored name.
-
-**Project scopes for a DCR client** (owner, 2026-11-14). Only when a request
-includes a project scope, the DCR headline reads "Cho phép {name} chỉnh sửa CV
-và dự án của bạn?" / "Allow {name} to edit your resumes and projects?" and the
-line under it reads "…đang yêu cầu quyền truy cập CV và dự án của bạn." / "…is
-requesting access to your resumes and projects." A request for resume scopes
-only keeps the existing lines.
+published resume is public at once." Settings uses the same names. The connected
+assistants in Settings show the same host beside the stored name.
 
 **Silent reauthorization.** An authorize request whose user already holds a live
 grant covering the scopes gets a code without the consent page. For a URL client

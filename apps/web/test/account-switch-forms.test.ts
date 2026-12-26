@@ -196,15 +196,24 @@ describe('a form that is open when another account signs in', () => {
     expect(reload).not.toHaveBeenCalled();
     expect(document.body.querySelector(`[role="dialog"] ${notice}`))
       .not.toBeNull();
-    const save = document.body.querySelector('[data-action="track-save"]')!;
+    const save = document.body
+      .querySelector<HTMLElement>('[data-action="track-save"]')!;
     expect(save.getAttribute('aria-disabled')).toBe('true');
     expect(document.getElementById(save.getAttribute('aria-describedby')!)
       ?.textContent).toContain('signed in to another account');
     const scroll = vi.spyOn(document.body.querySelector(
-      `[role="dialog"] ${notice}`)!, 'scrollIntoView');
-    click('[data-action="track-save"]');
+      `[role="dialog"] ${notice} p`)!, 'scrollIntoView');
+    document.body.querySelector<HTMLElement>('#track-title')!.focus();
+    save.click();
     await settle();
-    expect(scroll).toHaveBeenCalled();
+    expect(scroll).toHaveBeenCalledOnce();
+    save.focus();
+    expect(document.activeElement).toBe(save);
+    save.click();
+    await settle();
+    expect(scroll).toHaveBeenCalledTimes(2);
+    expect(document.activeElement).toBe(document.body.querySelector(
+      `${notice} [data-testid="account-changed-sign-in"]`));
     expect(api.create).not.toHaveBeenCalled();
     expect(document.body.querySelector('[data-testid="track-notice"]'))
       .toBeNull();
@@ -259,16 +268,26 @@ describe('a form that is open when another account signs in', () => {
     await settle();
     expect(reload).not.toHaveBeenCalled();
 
-    await wrapper.get('[data-testid="review-form"]').trigger('submit');
-    await settle();
-    expect(save).not.toHaveBeenCalled();
-    expect(wrapper.find('[data-banner]').exists()).toBe(false);
+    const send = () => wrapper.get('[data-action="review-send"]')
+      .trigger('click');
+    for (let tries = 0; tries < 2; tries += 1) {
+      wrapper.get<HTMLElement>('[data-review-overall]').element.focus();
+      await send();
+      await settle();
+      expect(save).not.toHaveBeenCalled();
+      expect(document.activeElement?.closest('[data-review-actions]'))
+        .not.toBeNull();
+    }
+    const kept = wrapper.get(`[data-review-actions] ${notice}`);
+    expect(kept.text()).toContain('ada@example.com');
+    expect(kept.text()).toContain('bob@example.com');
 
     browser.account = 'ada';
     browser.generation = 2;
-    await wrapper.get('[data-testid="review-form"]').trigger('submit');
+    await send();
     await settle();
 
+    expect(wrapper.find(notice).exists()).toBe(false);
     expect(save).toHaveBeenCalledOnce();
     expect(save.mock.calls[0]!.at(-1)).toBe('csrf-ada-2');
     expect(wrapper.find('[data-banner="saved"]').exists()).toBe(true);
@@ -318,6 +337,6 @@ describe('a dialog that covers the notice', () => {
     const shown = document.body.querySelector(notice);
     expect(shown?.closest('[role="dialog"], [role="alertdialog"]'))
       .not.toBeNull();
-    expect(shown?.textContent).toContain('discards your unsaved changes');
+    expect(shown?.textContent).toContain('Reloading discards unsaved work');
   });
 });

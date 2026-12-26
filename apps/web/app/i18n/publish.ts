@@ -167,8 +167,8 @@ export const publishCopy: WorkspaceCopy<PublishCopy> = {
       'Người xem đăng nhập bằng Google hoặc LinkedIn. Bạn không thấy họ là ai.',
     feedback: {
       label: 'Nhận góp ý',
-      help: 'Người đã đăng nhập có thể gửi góp ý cho CV này. Chỉ bạn và '
-        + 'người viết đọc được.',
+      help: 'Trang CV công khai sẽ có nút Góp ý. Ai có tài khoản aboutme '
+        + 'cũng gửi được góp ý; chỉ bạn và người viết đọc được.',
       needsPublic: 'Bật CV công khai để nhận góp ý.',
       needsOpenView: 'Không dùng được khi bật Yêu cầu đăng nhập để xem.',
       offKeeps: 'Góp ý đã nhận vẫn được giữ trong trình chỉnh sửa.',
@@ -324,8 +324,9 @@ export const publishCopy: WorkspaceCopy<PublishCopy> = {
       'Viewers sign in with Google or LinkedIn. You do not see who they are.',
     feedback: {
       label: 'Accept feedback',
-      help: 'Signed-in people can send feedback on this resume. Only you and '
-        + 'the writer can read it.',
+      help: 'Your public page shows a Feedback button. Anyone with an '
+        + 'aboutme account can send feedback; only you and the writer can '
+        + 'read it.',
       needsPublic: 'Turn on Public resume to accept feedback.',
       needsOpenView: 'Not available while Require sign-in to view is on.',
       offKeeps: 'Feedback you already received stays in the editor.',

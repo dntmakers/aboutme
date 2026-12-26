@@ -232,7 +232,7 @@ onMounted(() => {
     </StatusBanner>
     <Button
       v-if="state === 'rate-limited' || state === 'unavailable'"
-      class="mt-6"
+      class="mt-6 pointer-coarse:min-h-11"
       data-testid="authorize-app-retry"
       type="button"
       @click="load"
@@ -256,11 +256,18 @@ onMounted(() => {
         <dt class="text-xs text-muted-foreground">
           {{ copy.account }}
         </dt>
-        <dd class="mt-1 font-medium">
+        <dd
+          v-if="shown.name"
+          class="mt-1 font-medium"
+        >
           <bdi>{{ shown.name }}</bdi>
         </dd>
-        <dd class="text-sm text-muted-foreground">
-          {{ shown.email }}
+        <dd
+          :class="shown.name
+            ? 'text-sm text-muted-foreground'
+            : 'mt-1 font-medium'"
+        >
+          <bdi>{{ shown.email }}</bdi>
         </dd>
       </dl>
       <StatusBanner
@@ -270,8 +277,9 @@ onMounted(() => {
       >
         {{ copy.signOutFailed }}
       </StatusBanner>
-      <div class="flex flex-wrap gap-2">
+      <div class="flex flex-wrap gap-3">
         <Button
+          class="pointer-coarse:min-h-11"
           data-decision="approve"
           :disabled="pending || accountChanged"
           type="submit"
@@ -279,6 +287,7 @@ onMounted(() => {
           {{ pending ? copy.working : copy.approve }}
         </Button>
         <Button
+          class="pointer-coarse:min-h-11"
           data-testid="authorize-app-other-account"
           :disabled="pending || accountChanged"
           type="button"
@@ -288,6 +297,7 @@ onMounted(() => {
           {{ copy.otherAccount }}
         </Button>
         <Button
+          class="pointer-coarse:min-h-11"
           data-decision="deny"
           :disabled="pending || accountChanged"
           type="button"

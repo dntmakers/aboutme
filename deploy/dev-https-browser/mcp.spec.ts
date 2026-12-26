@@ -439,7 +439,7 @@ test('proves MCP agent access over trusted HTTPS', async ({
     await expect(permissions).toContainText('Đọc dự án');
     await expect(permissions).toContainText('Chỉnh sửa dự án');
     await page.getByTestId('landing-locale-en').click();
-    await expect(page.getByRole('button', { name: 'Approve', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Allow', exact: true })).toBeVisible();
     expect(consentRequests).toBe(0);
     page.off('request', countConsentRequests);
 
@@ -450,7 +450,7 @@ test('proves MCP agent access over trusted HTTPS', async ({
           url.origin === new URL(REDIRECT_URI).origin &&
           url.pathname === new URL(REDIRECT_URI).pathname,
       ),
-      page.getByRole('button', { name: 'Approve' }).click(),
+      page.getByRole('button', { name: 'Allow' }).click(),
     ]);
     expect(callbackURL).not.toBeNull();
     const code = callbackURL?.searchParams.get('code');

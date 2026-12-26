@@ -243,7 +243,7 @@ describe('evidence picker', () => {
     await nextTick();
 
     expect(inDocument('[data-testid="held-work-notice"]').textContent)
-      .toContain('discards your unsaved changes');
+      .toContain('Reloading discards unsaved work');
     expect(dialog().contains(inDocument('[data-testid="held-work-notice"]')))
       .toBe(true);
     clearNuxtState(['aboutme-account-pin', 'aboutme-account-seen']);

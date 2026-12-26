@@ -18,6 +18,23 @@ registerCapabilities();
 mockNuxtImport('navigateTo', () => vi.fn());
 
 describe('login.vue', () => {
+  it.each([
+    ['en', 'Sign in to send your feedback.'],
+    ['vi', 'Đăng nhập để góp ý cho CV này.'],
+  ] as const)('says why on the way to a review in %s', async (
+    locale, reason,
+  ) => {
+    setSiteLocale(locale);
+    const review = await mountSuspended(LoginPage, {
+      route: '/login?next=%2Fapp%2Freview%2Fsample-person',
+    });
+    expect(review.get('[data-testid="login-lead"]').text()).toBe(reason);
+    const other = await mountSuspended(LoginPage, {
+      route: '/login?next=%2Fapp%2Freviews',
+    });
+    expect(other.text()).not.toContain(reason);
+  });
+
   it('renders a real top-level link for each OAuth provider', async () => {
     const wrapper = await mountSuspended(LoginPage);
     await flushPromises();

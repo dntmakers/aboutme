@@ -160,8 +160,9 @@ describe('/authorize', () => {
       expect(wrapper.get('[data-testid="consent-error"]').text()).toBe(
         language === 'vi'
           ? 'Hãy đăng nhập lại, sau đó bắt đầu lại yêu cầu cấp quyền '
-          + 'từ ứng dụng của bạn.'
-          : 'Sign in again, then start authorization again from your app.',
+          + 'từ trợ lý AI của bạn.'
+          : 'Sign in again, then start authorization again from your AI '
+            + 'assistant.',
       );
       expect(wrapper.find('[data-testid="consent-form"]').exists())
         .toBe(false);
@@ -193,8 +194,8 @@ describe('/authorize', () => {
       await settle();
       expect(wrapper.get('[data-page-title]').text()).toBe(
         language === 'vi'
-          ? `${host} muốn truy cập CV của bạn.`
-          : `${host} wants access to your resumes.`,
+          ? `${host} muốn đọc CV của bạn.`
+          : `${host} wants to read your resumes.`,
       );
       expect(
         wrapper.get('[data-testid="consent-client-host"]').attributes('dir'),
@@ -203,17 +204,17 @@ describe('/authorize', () => {
         name,
       );
       expect(wrapper.get('p').text()).toBe(language === 'vi'
-        ? `Ứng dụng tự gọi là “${name}”.`
-        : `The app calls itself “${name}”.`);
+        ? `Trợ lý AI tự gọi là “${name}”.`
+        : `The AI assistant calls itself “${name}”.`);
       expect(wrapper.find('img').exists()).toBe(false);
       expect(
         wrapper.get('[data-testid="consent-loopback-warning"]').text(),
       ).toBe(
         language === 'vi'
           ? 'Chỉ cho phép nếu bạn vừa bắt đầu đăng nhập '
-          + 'từ một ứng dụng trên máy tính này.'
-          : 'Approve only if you just started this sign-in '
-            + 'from an app on this computer.',
+          + 'từ một trợ lý trên máy tính này.'
+          : 'Allow only if you just started this sign-in '
+            + 'from an assistant on this computer.',
       );
     });
   }
@@ -225,7 +226,8 @@ describe('/authorize', () => {
 
     const main = wrapper.get('[data-testid="authorize-page"]');
     expect(main.find('[data-slot="card"]').exists()).toBe(false);
-    expect(main.get('[data-page-title]').text()).toBe('Allow access');
+    expect(main.get('[data-page-title]').text())
+      .toBe('Authorize an AI assistant');
     expect(
       wrapper.get('[data-testid="consent-error"]').attributes('role'),
     ).toBe(
@@ -283,10 +285,10 @@ describe('/authorize', () => {
   );
 
   it.each([
-    ['en', 'cimd', 'agent.example wants access to your resumes and projects.'],
-    ['vi', 'cimd', 'agent.example muốn truy cập CV và dự án của bạn.'],
-    ['en', 'dcr', 'Allow Resume agent to edit your resumes and projects?'],
-    ['vi', 'dcr', 'Cho phép Resume agent chỉnh sửa CV và dự án của bạn?'],
+    ['en', 'cimd', 'agent.example wants to read your resumes and projects.'],
+    ['vi', 'cimd', 'agent.example muốn đọc CV và dự án của bạn.'],
+    ['en', 'dcr', 'Allow Resume agent to read your resumes and projects?'],
+    ['vi', 'dcr', 'Cho phép Resume agent đọc CV và dự án của bạn?'],
   ] as const)(
     'names resumes and projects for a project scope in %s (%s)',
     async (language, clientKind, headline) => {
@@ -308,22 +310,56 @@ describe('/authorize', () => {
     [
       'en', ['resumes:read', 'resumes:write'],
       'Allow Resume agent to edit your resumes?',
-      'Resume agent is requesting access to your resumes.',
+      'Resume agent is asking to edit your resumes.',
     ],
     [
       'vi', ['resumes:read', 'resumes:write'],
       'Cho phép Resume agent chỉnh sửa CV của bạn?',
-      'Resume agent đang yêu cầu quyền truy cập CV của bạn.',
+      'Resume agent đang yêu cầu quyền chỉnh sửa CV của bạn.',
     ],
     [
       'en', ['resumes:read', 'projects:write'],
-      'Allow Resume agent to edit your resumes and projects?',
-      'Resume agent is requesting access to your resumes and projects.',
+      'Allow Resume agent to read your resumes and edit your projects?',
+      'Resume agent is asking to read your resumes and edit your projects.',
     ],
     [
       'vi', ['resumes:read', 'projects:write'],
-      'Cho phép Resume agent chỉnh sửa CV và dự án của bạn?',
-      'Resume agent đang yêu cầu quyền truy cập CV và dự án của bạn.',
+      'Cho phép Resume agent đọc CV và chỉnh sửa dự án của bạn?',
+      'Resume agent đang yêu cầu quyền đọc CV và chỉnh sửa dự án của bạn.',
+    ],
+    [
+      'en', ['tracks:read'],
+      'Allow Resume agent to read your tracks?',
+      'Resume agent is asking to read your tracks.',
+    ],
+    [
+      'vi', ['resumes:read', 'tracks:read'],
+      'Cho phép Resume agent đọc CV và nhật ký của bạn?',
+      'Resume agent đang yêu cầu quyền đọc CV và nhật ký của bạn.',
+    ],
+    [
+      'en', ['resumes:write', 'projects:write', 'tracks:write'],
+      'Allow Resume agent to edit your resumes, projects, and tracks?',
+      'Resume agent is asking to edit your resumes, projects, and tracks.',
+    ],
+    [
+      'vi', ['resumes:write', 'projects:write', 'tracks:write'],
+      'Cho phép Resume agent chỉnh sửa CV, dự án và nhật ký của bạn?',
+      'Resume agent đang yêu cầu quyền chỉnh sửa CV, dự án và nhật ký của '
+      + 'bạn.',
+    ],
+    [
+      'en', ['resumes:write', 'projects:read', 'tracks:read'],
+      'Allow Resume agent to read your projects and tracks, and edit your '
+      + 'resumes?',
+      'Resume agent is asking to read your projects and tracks, and edit '
+      + 'your resumes.',
+    ],
+    [
+      'vi', ['resumes:write', 'projects:read', 'tracks:read'],
+      'Cho phép Resume agent đọc dự án và nhật ký, chỉnh sửa CV của bạn?',
+      'Resume agent đang yêu cầu quyền đọc dự án và nhật ký, chỉnh sửa CV '
+      + 'của bạn.',
     ],
   ] as const)(
     'shows the DCR headline and request line in %s for %j',
@@ -372,6 +408,9 @@ describe('/authorize', () => {
       await settle();
       const scopes = wrapper.get('[data-testid="consent-scopes"]');
       expect(scopes.findAll('dt').map((term) => term.text())).toEqual(names);
+      expect([...scopes.element.children].map((pair) =>
+        [...pair.children].map((part) => part.localName).join(' ')))
+        .toEqual(names.map(() => 'dt dd'));
       expect(scopes.text()).toContain(readDescription);
       expect(scopes.text()).toContain(writeDescription);
       expect(wrapper.get('[data-testid="consent-projects-public"]').text())
@@ -417,7 +456,7 @@ describe('/authorize', () => {
       await settle();
 
       expect(wrapper.get('[data-page-title]').text()).toContain(
-        'Allow Resume agent to edit your resumes?',
+        'Allow Resume agent to read your resumes?',
       );
       expect(consentMocks.get).toHaveBeenCalledTimes(1);
       expect(consentMocks.get).toHaveBeenLastCalledWith(query);
@@ -563,9 +602,9 @@ describe('/authorize', () => {
       expect(invalid.get('[data-testid="consent-error"]').text()).toBe(
         language === 'vi'
           ? 'Yêu cầu cấp quyền này đã hết hạn hoặc không hợp lệ. '
-          + 'Hãy bắt đầu lại từ ứng dụng của bạn.'
+          + 'Hãy bắt đầu lại từ trợ lý AI của bạn.'
           : 'This authorization request has expired or is invalid. '
-            + 'Start again from your app.',
+            + 'Start again from your AI assistant.',
       );
       expect(invalid.find('[data-testid="consent-sign-in-again"]').exists())
         .toBe(false);
@@ -585,6 +624,72 @@ describe('/authorize', () => {
       );
       expect(unavailable.find('[data-testid="consent-sign-in-again"]').exists())
         .toBe(false);
+      const retry = unavailable.get('[data-testid="consent-retry"]');
+      expect(retry.text()).toBe(language === 'vi' ? 'Thử lại' : 'Try again');
+      consentMocks.get.mockResolvedValue({
+        clientName: 'Resume agent', clientKind: 'dcr', clientHost: null,
+        scopes: ['resumes:read'],
+      });
+      await retry.trigger('click');
+      await settle();
+      expect(unavailable.find('[data-testid="consent-form"]').exists())
+        .toBe(true);
+      expect(unavailable.find('[data-testid="consent-retry"]').exists())
+        .toBe(false);
+    });
+
+    it(`says how to undo or switch the account in ${language}`, async () => {
+      setSiteLocale(language);
+      const signOut = vi.fn();
+      registerEndpoint('/api/v1/auth/logout', {
+        method: 'POST',
+        handler: (event) => {
+          signOut();
+          setResponseStatus(event, 204);
+          return null;
+        },
+      });
+      const wrapper = await mountSuspended(AuthorizePage, { route: route() });
+      await settle();
+      const copy = consentCopy[language];
+      expect(wrapper.get('[data-testid="consent-revoke-note"]').text())
+        .toBe(copy.revokeNote);
+      expect(wrapper.get('[data-testid="consent-account"] bdi').classes())
+        .toEqual(expect.arrayContaining(['font-medium', 'text-foreground']));
+      for (const action of wrapper.findAll('form button')) {
+        expect(action.classes()).toContain('pointer-coarse:min-h-11');
+      }
+      const other = wrapper.get('[data-testid="consent-other-account"]');
+      expect(other.text()).toBe(copy.otherAccount);
+      const currentPath = useRoute().fullPath;
+      await other.trigger('click');
+      await settle();
+      expect(signOut).toHaveBeenCalledOnce();
+      expect(consentMocks.decide).not.toHaveBeenCalled();
+      expect(vi.mocked(navigateTo)).toHaveBeenCalledWith(
+        `/login?next=${encodeURIComponent(currentPath)}`, { external: true },
+      );
+    });
+
+    it(`keeps the request when sign-out fails in ${language}`, async () => {
+      setSiteLocale(language);
+      registerEndpoint('/api/v1/auth/logout', {
+        method: 'POST',
+        handler: (event) => {
+          setResponseStatus(event, 503);
+          return { error: { code: 'unavailable', message: 'x' } };
+        },
+      });
+      const wrapper = await mountSuspended(AuthorizePage, { route: route() });
+      await settle();
+      await wrapper.get('[data-testid="consent-other-account"]')
+        .trigger('click');
+      await settle();
+      expect(wrapper.get('[data-testid="consent-sign-out-error"]').text())
+        .toBe(consentCopy[language].signOutFailed);
+      expect(vi.mocked(navigateTo)).not.toHaveBeenCalled();
+      expect(wrapper.get('[data-decision="approve"]').attributes('disabled'))
+        .toBeUndefined();
     });
   }
 
@@ -637,12 +742,12 @@ describe('consent return-to line', () => {
     [
       'en',
       'https://agent.example/callback',
-      'After you approve, you return to agent.example.',
+      'After you allow, you return to agent.example.',
     ],
     [
       'en',
       'https://agent.example:8443/callback',
-      'After you approve, you return to agent.example:8443.',
+      'After you allow, you return to agent.example:8443.',
     ],
     [
       'vi',
@@ -686,8 +791,9 @@ describe('consent return-to line', () => {
     const host = new URL(redirectURI).hostname;
     expect(wrapper.get('[data-testid="consent-return-to"]').text()).toBe(
       locale === 'en'
-        ? `After you approve, you return to an app on this computer (${host}).`
-        : 'Sau khi cho phép, bạn quay lại một ứng dụng trên máy tính này '
+        ? 'After you allow, you return to an assistant on this computer '
+        + `(${host}).`
+        : 'Sau khi cho phép, bạn quay lại một trợ lý trên máy tính này '
           + `(${host}).`,
     );
   });
@@ -727,7 +833,7 @@ describe('consent return-to line', () => {
       await settle();
       const line = wrapper.get('[data-testid="consent-return-to"]');
       expect(line.text()).toBe(
-        'After you approve, you return to good.example.',
+        'After you allow, you return to good.example.',
       );
       expect(descendantNames(wrapper.element)).not.toContain('script');
     },
@@ -751,10 +857,10 @@ describe('grant limit banner', () => {
       const link = banner.get('[data-testid="consent-settings-link"]');
       expect(link.attributes('href')).toBe('/app/settings/sessions');
       const expectedText = locale === 'en'
-        ? 'You already have 10 connected agents. Revoke one in Settings, '
-        + 'then try again.'
-        : 'Bạn đã có 10 trợ lý được kết nối. Thu hồi một trợ lý trong Cài '
-          + 'đặt rồi thử lại.';
+        ? 'You already have 10 connected AI assistants. Revoke one in '
+        + 'Settings, then try again.'
+        : 'Bạn đã có 10 trợ lý AI được kết nối. Thu hồi một trợ lý trong '
+          + 'Cài đặt rồi thử lại.';
       expect(banner.text().replace(/\s+/g, ' ').trim()).toBe(expectedText);
       expect(link.text()).toBe(locale === 'en' ? 'Settings' : 'Cài đặt');
     },
@@ -822,7 +928,7 @@ describe('login next preservation', () => {
       expect(consentMocks.decide).toHaveBeenCalledTimes(1);
       if (expired) {
         expect(resumed.get('[data-testid="consent-error"]').text()).toContain(
-          'Start again from your app.',
+          'Start again from your AI assistant.',
         );
         expect(resumed.find('[data-testid="consent-form"]').exists())
           .toBe(false);
@@ -1040,6 +1146,26 @@ describe('/authorize review notices', () => {
     const wrapper = await scopes(['resumes:write']);
     expect(wrapper.find('[data-testid="consent-form"]').exists())
       .toBe(false);
-    expect(wrapper.text()).toContain(consentCopy.en.loading);
+    expect(wrapper.get('[role="status"]').text())
+      .toBe(consentCopy.en.loading);
+  });
+});
+
+describe('the words for an assistant', () => {
+  it('names it one way in both languages', () => {
+    const texts = (value: unknown): string[] => {
+      if (typeof value === 'string') return [value];
+      return typeof value === 'object' && value !== null
+        ? Object.values(value).flatMap(texts)
+        : [];
+    };
+    const { returnToLoopback: vi } = consentCopy.vi;
+    const { returnToLoopback: en } = consentCopy.en;
+    for (const text of [...texts(consentCopy.vi), vi('localhost')]) {
+      expect(text).not.toMatch(/tác nhân|ứng dụng/iu);
+    }
+    for (const text of [...texts(consentCopy.en), en('localhost')]) {
+      expect(text).not.toMatch(/\bagents?\b|\bapps?\b|\bapprove/iu);
+    }
   });
 });
