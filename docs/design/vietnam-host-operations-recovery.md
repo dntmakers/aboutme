@@ -158,10 +158,10 @@ database, and no migration can run while the rotation owns the fence. The last
 two rows need a complete key ring, which an interrupted switch may not have; its
 marker already exists, and `resume` finishes the ring after the repair.
 
-The deployer's [database-change marker](deployment.md#database-check) cannot
-exist during a rotation or repair. Only the owner of the fence writes it, and a
-rotation owns the fence until it closes. A repair binds only a release whose
-migrations are all applied, so it never needs to set that marker.
+The deployer's [database-change marker](deployment.md#database-change-marker)
+cannot exist during a rotation or repair. Only the owner of the fence writes it,
+and a rotation owns the fence until it closes. A repair binds only a release
+whose migrations are all applied, so it never needs to set that marker.
 
 ## Decided repair and restore rules
 

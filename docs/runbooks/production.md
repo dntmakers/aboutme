@@ -377,15 +377,12 @@ budget, plus joined teardown. Inspect the journal and fence before restarting
 
 If `/srv/data/host-operations/key-change.json` exists after a reboot, a key
 change was interrupted. The app and the 503 page both stay down, while
-PostgreSQL and CrowdSec run. Do not start units or remove the marker. Read the
-request ID from `sudo /usr/local/lib/aboutme/fence.sh read`, then run
-`operations.sh resume <id>`; it starts maintenance, finishes the change, and
-starts the app. If that fails, use
-[repair](#repair-a-rotation-that-cannot-serve).
-
-If `/var/lib/aboutme/database-change.json` exists after a reboot, a deploy did
-not finish its migration and the edge stays stopped. Do not remove the file;
-follow [Failed deploy](deploy.md#failed-deploy).
+PostgreSQL and CrowdSec run. Read the request ID from
+`sudo /usr/local/lib/aboutme/fence.sh read`, then run
+`operations.sh resume <id>`; it finishes the change and starts the app. If that
+fails, use [repair](#repair-a-rotation-that-cannot-serve). If
+`/var/lib/aboutme/database-change.json` exists, a migration did not finish:
+follow [Failed deploy](deploy.md#failed-deploy). Remove neither marker by hand.
 
 ## Healthy state
 
