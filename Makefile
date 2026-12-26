@@ -39,7 +39,7 @@ check: ## Fast local subset; skips web checks, database-backed suites, media sto
 pre-push: ## Static checks on the files this branch changed (ESLint, Prettier, markdownlint, gofmt, golangci-lint, lengths, path case, shell) under the local-check lock and memory cap; run before every push
 	bash scripts/pre-push.sh
 
-scan: ## Scan secrets over full Git history with gitleaks
+scan: ## Scan the checked-out commit's full history for secrets with gitleaks
 	bash scripts/scan.sh
 
 tools-check: ## Verify local gate tools match .tool-versions (limit with ARGS="ci", "scan", "dev", or tool names)

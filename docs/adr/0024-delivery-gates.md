@@ -83,7 +83,8 @@ Forbidigo guards trusted HTML conversions. String-built pgx SQL has no blocking
 lint; queries come from sqlc static SQL files, and CodeQL runs SQL injection
 queries on main pushes and weekly. CodeQL covers insecure cookies. Full-history
 gitleaks, npm audit, and govulncheck retain their CI gates. `make scan` runs
-full-history gitleaks locally.
+full-history gitleaks locally. Both read the history of the checked-out commit
+only; each branch scans its own.
 
 `AGENTS.md` and `instructions/` carry the operational detail.
 
