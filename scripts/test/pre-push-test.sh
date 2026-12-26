@@ -29,6 +29,9 @@ stub gofmt "$stub_lib"'
 log "gofmt $*"
 fails gofmt && printf "%s\n" "${@: -1}"
 exit 0'
+stub gitleaks "$stub_lib"'
+log "gitleaks $*"
+! fails gitleaks'
 stub golangci-lint "$stub_lib"'
 if [[ $1 == version ]]; then echo "${STUB_GOLANGCI_VERSION:-2.15.0}"; exit 0; fi
 log "golangci-lint $* (in ${PWD##*/})"
@@ -169,6 +172,18 @@ has_line 'eslint +skip'
 has_line 'lengths +pass'
 has_line 'path-case +pass'
 no_call eslint
+
+has_line 'gitleaks +skip +no commits to push'
+no_call gitleaks
+
+git -C "$REPO" commit -q --allow-empty -m 'one more commit'
+base=$(git -C "$REPO" rev-parse HEAD^)
+check "$REPO" 0
+has_line 'gitleaks +pass +1 commit'
+has_call "gitleaks git --redact --no-banner --log-opts=--full-history --diff-filter=tuxdb $base..HEAD ."
+check "$REPO" 1 STUB_FAIL=gitleaks
+has_line 'gitleaks +FAIL'
+git -C "$REPO" reset -q --hard "$base"
 
 check "$REPO" 2 STUB_OWNED_STATUS=125
 has_line 'refused: watchdog could not start'

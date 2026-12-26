@@ -35,7 +35,7 @@ Test DSN: `postgres://aboutme:aboutme_dev@127.0.0.1:20432/aboutme?sslmode=disabl
 
 ## Pre-push check
 
-`make pre-push` (`scripts/pre-push.sh`) is allowed without a separate brief. It is static only: changed-source ESLint, gofmt, golangci-lint in each changed directory with its own configuration, human Markdown Prettier/markdownlint, lengths, `bash -n`, and shellcheck. It runs no tests, typechecks, builds, databases, stacks, or browsers.
+`make pre-push` (`scripts/pre-push.sh`) is allowed without a separate brief. It is static only: changed-source ESLint, gofmt, golangci-lint in each changed directory with its own configuration, human Markdown Prettier/markdownlint, lengths, `bash -n`, shellcheck, and gitleaks on the commits a push would publish. A missing gitleaks fails it: the repository is public, so CI would scan too late. It runs no tests, typechecks, builds, databases, stacks, or browsers.
 
 - Run before every push. Push only on exit 0, or exit 2 after the summary with each refused check named in the report.
 - Keep Bash 4+, Python 3, the shared parent-held lock, and the 600-second deadline. Exit 1 means failure; exit 2 before the summary means nothing ran and requires resolving the refusal. Exit 2 after the summary names checks refused for missing/stale tools or changed manifests; CI covers them.
