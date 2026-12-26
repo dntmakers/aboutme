@@ -263,6 +263,7 @@ metrics = '''set -eu
 test -f /sys/fs/cgroup/cgroup.controllers
 cat /sys/fs/cgroup/memory.max /sys/fs/cgroup/memory.swap.max /sys/fs/cgroup/cpu.max /sys/fs/cgroup/memory.peak
 cat /sys/fs/cgroup/memory.events
+printf 'child '
 '''
 child_state = 'if [ -f /control/exit ]; then cat /control/exit; else printf "running\\n"; fi'
 
@@ -287,9 +288,10 @@ def inspect(role):
 
 def capture(role):
     inspect(role)
-    _, raw = docker('exec', containers[role], 'sh', '-c', metrics)
+    _, raw = docker('exec', containers[role], 'sh', '-c', metrics + child_state)
     lines = raw.splitlines()
-    require(len(lines) >= 6, 'inspection_failed')
+    require(len(lines) >= 7 and lines[-1].startswith('child '), 'inspection_failed')
+    code = record_exit(role, lines.pop().removeprefix('child '))
     memory, swap, cpu, peak = lines[:4]
     require(memory.isdecimal() and swap.isdecimal() and peak.isdecimal() and
             re.fullmatch(r'(max|[0-9]+) [1-9][0-9]*', cpu), 'inspection_failed')
@@ -305,10 +307,10 @@ def capture(role):
     require(int(memory) == service['configured']['memory_max'] and int(swap) == 0 and
             cpu.split()[0] == 'max', 'limits_mismatch')
     require(current == service['oom_before'] and not any(current.values()), 'oom_increase')
+    return code
 
 
-def exit_code(role):
-    _, raw = docker('exec', containers[role], 'sh', '-c', child_state)
+def record_exit(role, raw):
     require(raw == 'running' or re.fullmatch(r'[0-9]{1,3}', raw), 'inspection_failed')
     code = None if raw == 'running' else int(raw)
     require(code is None or code <= 255, 'inspection_failed')
@@ -316,10 +318,14 @@ def exit_code(role):
     return code
 
 
+def exit_code(role):
+    _, raw = docker('exec', containers[role], 'sh', '-c', child_state)
+    return record_exit(role, raw)
+
+
 def health():
     for role in containers:
-        capture(role)
-        code = exit_code(role)
+        code = capture(role)
         require(code is None if role not in ('setup', 'migrate') else code == 0, 'early_exit')
 
 
@@ -384,16 +390,14 @@ def wait_ready(probe):
 def one_shot(role, values, binary):
     start(role, server_base, '256m', values, ['/artifacts/server/' + binary], server_mount)
     while True:
-        capture(role)
-        code = exit_code(role)
+        code = capture(role)
         if code is not None:
             require(code == 0, 'one_shot_failed')
             drained(role)
             docker('rm', '--force', containers[role])
             del containers[role]
             return
-        capture('postgres')
-        require(exit_code('postgres') is None, 'early_exit')
+        require(capture('postgres') is None, 'early_exit')
         pause()
 
 
@@ -420,8 +424,7 @@ def stop(role):
         require(exit_code(role) is None, 'early_exit')
         docker('exec', containers[role], 'sh', '-c', 'kill -TERM "$(cat /control/pid)"')
         while True:
-            capture(role)
-            code = exit_code(role)
+            code = capture(role)
             if code is not None:
                 require(code == 0, 'shutdown_failed')
                 drained(role)
@@ -462,8 +465,7 @@ def cleanup_owned():
     clean = True
     for role in reversed(list(containers)):
         try:
-            capture(role)
-            if exit_code(role) is None and role not in terminating:
+            if capture(role) is None and role not in terminating:
                 stop(role)
         except Exception:
             evidence['result'] = 'failed'
@@ -595,13 +597,11 @@ try:
         require(time.monotonic() < next_sample + 1, 'sample_deadline_exceeded')
         health()
         require(ready() and web_ready() and db_ready(), 'sample_failed')
-        health()
         evidence['samples'] += 1
     health()
     stop('server')
     for role in ('web', 'postgres'):
-        capture(role)
-        require(exit_code(role) is None, 'early_exit')
+        require(capture(role) is None, 'early_exit')
     evidence['result'] = 'passed'
     evidence['reason'] = 'healthy'
 except Refused as error:
@@ -640,7 +640,8 @@ finally:
 messages = {'base_references_must_be_digest_pinned': 'base references must be digest-pinned',
             'artifact_manifest_mismatch': 'artifact manifest mismatch',
             'linux_required': 'server runtime smoke requires Linux'}
-print(messages.get(evidence['reason'], 'server runtime smoke ' + evidence['result']), file=sys.stderr)
+print(messages.get(evidence['reason'],
+                   'server runtime smoke ' + evidence['result'] + ': ' + evidence['reason']), file=sys.stderr)
 sys.exit(0 if evidence['result'] == 'passed' else 1)
 PY
     ;;
