@@ -4,8 +4,9 @@ Status: Decided (2026-12-25) under the accepted [design](README.md). The durable
 state release is built under `deploy/vn/pull/`: types, transitions, store,
 admission, and the commands marked with that release below. Every admission
 refuses until a later release supplies the host, the verifier and attendance.
-Nothing is installed on production, and the other releases are not built. This
-page says how the host side is built; the other pages own the contract.
+The [Ansible](#ansible) files and `internal/converge` also exist, with no
+command that runs them yet. Nothing is installed on production. This page says
+how the host side is built; the other pages own the contract.
 [Host state](implementation-state.md) holds files, locks, units, crash results
 and recovery exits. [Host interfaces](implementation-interfaces.md) holds the
 shared JSON shapes and shell steps, and [Go interfaces](implementation-go.md)
@@ -208,7 +209,8 @@ moves one responsibility and gives it a handler if it needs one.
 **Managed files.**
 [`managed.json`](implementation-interfaces.md#measured-hashes) lists every file
 that `install.sh` copies unchanged and marks the five that Ansible converges.
-The execution release adds the list; the Ansible release reads it.
+`managed-manifest-test.sh` compares it with what `install.sh` copies. The
+execution release adds the line that installs the list itself.
 
 **Toolchain.** `deploy/vn/ansible/requirements.lock` pins `ansible-core` and all
 dependencies by version and hash. Start with 2.21.7: Ansible 2.22 needs Python
@@ -216,8 +218,10 @@ dependencies by version and hash. Start with 2.21.7: Ansible 2.22 needs Python
 November 2027. The laptop downloads the wheels; the host installs them without
 network through `pip install --no-index --require-hashes --only-binary :all:`
 into `/opt/aboutme/ansible/<lock-hash>/` and writes `.complete` last. A
-directory without it is rebuilt. `install.sh` adds the Ubuntu packages `git` and
-`python3-venv`. `requirements-lint.lock` pins `ansible-lint` for CI only.
+directory without it is rebuilt. `<lock-hash>` is the 64 hex digits without the
+`sha256:` prefix, because a colon would split `PATH`. `install.sh` adds the
+Ubuntu packages `git` and `python3-venv`. `requirements-lint.lock` pins
+`ansible-lint` for CI only.
 
 **Exact commit, no network.** Discovery or submission fetches into the bare
 `source.git` with system and global Git configuration off, hooks and credential

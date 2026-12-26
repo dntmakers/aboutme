@@ -473,3 +473,9 @@ crowdsec_expected=$(printf '%s\n' "crowdsec=$crowdsec_version" \
 [[ $(collect_pins 'crowdsec|crowdsec-firewall-bouncer-nftables') == "$crowdsec_expected" ]] ||
   fail 'CI package collection pins CrowdSec off the installer pins'
 printf 'PASS ci-package-collection-pins-match-installer-versions\n'
+
+toolchain_line=$(grep -E '^apt-get install -y -qq ca-certificates ' "$installer") || fail 'base package install line missing'
+for package in git python3-venv; do
+  grep -qE "[[:space:]]$package([[:space:]]|$)" <<<"$toolchain_line" || fail "installer does not install $package"
+done
+printf 'PASS installer-adds-the-toolchain-packages\n'

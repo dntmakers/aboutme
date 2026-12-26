@@ -10,20 +10,21 @@ v0.7.3, and AWS was removed. Cloudflare provides DNS-only records managed by
 
 ## Layout
 
-| Path                         | What                                                                          |
-| ---------------------------- | ----------------------------------------------------------------------------- |
-| `dns/`                       | OpenTofu root: Cloudflare DNS-only records                                    |
-| `prod/`                      | OpenTofu root: network, security group, server with floating IP, data volume  |
-| `host/cloud-init.yaml.tftpl` | First boot only: the admin user and SSH settings                              |
-| `host/data-volume.sh`        | Formats (on request) and mounts the encrypted data volume and its bind mounts |
-| `host/install.sh`            | Idempotent host install: pinned packages, config, units, scripts              |
-| `host/etc/`                  | Files copied to the host's `/etc`                                             |
-| `host/quadlet/`              | Quadlet templates that `deploy-host.sh` renders per release                   |
-| `host/env/`                  | Non-secret container settings; `*.example` files are copied once and kept     |
-| `host/keys/`                 | The apt signing keys `install.sh` trusts, checked against pinned fingerprints |
-| `edge/`                      | CrowdSec configuration and the vWAF escalation checklist                      |
-| `probe/`                     | Host fact checks                                                              |
-| `scripts/`                   | Deploy, fence, secrets, buckets, quotes, restore drill, data migration        |
+| Path                         | What                                                                           |
+| ---------------------------- | ------------------------------------------------------------------------------ |
+| `dns/`                       | OpenTofu root: Cloudflare DNS-only records                                     |
+| `prod/`                      | OpenTofu root: network, security group, server with floating IP, data volume   |
+| `host/cloud-init.yaml.tftpl` | First boot only: the admin user and SSH settings                               |
+| `host/data-volume.sh`        | Formats (on request) and mounts the encrypted data volume and its bind mounts  |
+| `host/install.sh`            | Idempotent host install: pinned packages, config, units, scripts               |
+| `host/etc/`                  | Files copied to the host's `/etc`                                              |
+| `host/quadlet/`              | Quadlet templates that `deploy-host.sh` renders per release                    |
+| `host/env/`                  | Non-secret container settings; `*.example` files are copied once and kept      |
+| `host/keys/`                 | The apt signing keys `install.sh` trusts, checked against pinned fingerprints  |
+| `ansible/`                   | Pinned Ansible: playbook, config, managed file list and locks; nothing runs it |
+| `edge/`                      | CrowdSec configuration and the vWAF escalation checklist                       |
+| `probe/`                     | Host fact checks                                                               |
+| `scripts/`                   | Deploy, fence, secrets, buckets, quotes, restore drill, data migration         |
 
 ## DNS root
 

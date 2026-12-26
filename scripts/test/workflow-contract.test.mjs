@@ -1775,7 +1775,7 @@ function checkPreflightBases(ci) {
 test("VN keeps database migration in the PostgreSQL job", () => {
   const vn = readWorkflow("vn-infra");
   assert.deepEqual(Object.keys(vn.jobs).sort(), [
-    "check", "crowdsec-integration", "crowdsec-postgresql", "crowdsec-privacy-notice", "key-rotation",
+    "ansible", "check", "crowdsec-integration", "crowdsec-postgresql", "crowdsec-privacy-notice", "key-rotation",
   ]);
   const job = vn.jobs["crowdsec-postgresql"];
   const step = job.steps.find((entry) => entry.run === "sudo bash deploy/vn/tests/crowdsec-migrate-test.sh");
@@ -1803,6 +1803,49 @@ test("VN runs the shared fence test as root and nowhere else", () => {
     const vn = readWorkflow("vn-infra");
     mutate(vn.jobs.check.steps);
     assert.throws(() => checkSharedFenceStep(vn), /shared fence/);
+  }
+});
+
+function checkAnsibleJob(vn) {
+  const job = vn.jobs.ansible;
+  assert.ok(job, "ansible job");
+  assert.equal(job["runs-on"], "ubuntu-24.04", "ansible runner");
+  assert.deepEqual(job.permissions, { contents: "read" }, "ansible permissions");
+  assert.equal(job["timeout-minutes"], 10, "ansible timeout");
+  assert.equal(job.if, undefined, "ansible job is unconditional");
+  assert.equal(job["continue-on-error"], undefined, "ansible job blocks");
+  for (const step of job.steps) {
+    assert.ok(!step.if && !step["continue-on-error"], "ansible steps block");
+    if (step.uses && !step.uses.startsWith("./")) assert.match(step.uses, /@[0-9a-f]{40}$/, "ansible action pin");
+  }
+  const run = job.steps.map((step) => step.run ?? "").join("\n");
+  for (const [name, command] of [
+    ["hashed lint install", /pip" install --require-hashes --only-binary :all: -r requirements-lint\.lock$/m],
+    ["syntax check", /^ansible-playbook --syntax-check -i localhost, site\.yml$/m],
+    ["lint", /^ansible-lint --offline site\.yml$/m],
+    ["hashed wheel download", /pip" download --require-hashes --only-binary :all:/],
+    ["converge test", /^sudo env GITHUB_ACTIONS=true bash deploy\/vn\/tests\/ansible-converge-test\.sh/m],
+  ]) assert.match(run, command, name);
+}
+
+test("VN lints the playbook and converges it offline with the pinned toolchain", () => {
+  checkAnsibleJob(readWorkflow("vn-infra"));
+  const drop = (text) => (job) => {
+    for (const step of job.steps) if (step.run) step.run = step.run.replace(text, "");
+  };
+  for (const [name, mutate, diagnostic] of [
+    ["wider permissions", (job) => { job.permissions.packages = "read"; }, /permissions/],
+    ["no timeout", (job) => { delete job["timeout-minutes"]; }, /timeout/],
+    ["optional step", (job) => { job.steps.at(-1)["continue-on-error"] = true; }, /steps block/],
+    ["moving action", (job) => { job.steps[0].uses = "actions/checkout@v7"; }, /action pin/],
+    ["unhashed lint", drop("--require-hashes "), /hashed lint install/],
+    ["no syntax check", drop("--syntax-check"), /syntax check/],
+    ["no lint", drop("ansible-lint --offline"), /lint/],
+    ["no converge test", drop("ansible-converge-test.sh"), /converge test/],
+  ]) {
+    const vn = readWorkflow("vn-infra");
+    mutate(vn.jobs.ansible);
+    assert.throws(() => checkAnsibleJob(vn), diagnostic, name);
   }
 });
 

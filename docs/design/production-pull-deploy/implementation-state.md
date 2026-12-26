@@ -13,7 +13,7 @@ other shapes, and [execution](execution.md) the required behavior.
 | `/srv/data/deployments/<deployment-id>/`       | root 0600, in 0700 | `journal.json`, `previous-release.json`, `recovery-<attempt>.json`, step logs     |
 | `/srv/data/deployment-config/<epoch>/<n>.json` | root 0600, in 0700 | Configuration baseline for revision `n` of that epoch                             |
 | `/etc/aboutme/pull/baseline.key`               | root 0400, in 0700 | Key for baseline fingerprints                                                     |
-| `/var/lib/aboutme-deploy/`                     | root 0700          | Bare `source.git`, `checkout/`, first observation, budget, TUF cache              |
+| `/var/lib/aboutme-deploy/`                     | root 0700          | Bare `source.git`, `checkout/`, `.ansible/`, first observation, budget, TUF cache |
 | `/run/aboutme-deploy/`                         | root 0700          | Session, challenge, receipt, ban decision ID, `permit.json`                       |
 | `/var/lib/aboutme/deploy-status/`              | root 0755, exists  | [Public status](status-and-threats.md), written after each fence or journal write |
 

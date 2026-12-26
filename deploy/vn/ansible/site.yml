@@ -1,0 +1,19 @@
+---
+- name: Converge the static host files
+  hosts: localhost
+  gather_facts: false
+  vars:
+    vn_root: "{{ playbook_dir }}/.."
+    managed: "{{ lookup('ansible.builtin.file', 'managed.json') | from_json }}"
+  tasks:
+    - name: Keep each converged file as the commit holds it
+      ansible.builtin.copy:
+        src: "{{ vn_root }}/{{ item.source }}"
+        dest: "{{ item.path }}"
+        owner: "{{ item.owner }}"
+        group: "{{ item.group }}"
+        mode: "{{ item.mode }}"
+        follow: false
+      loop: "{{ managed.files | selectattr('converge') | list }}"
+      loop_control:
+        label: "{{ item.path }}"

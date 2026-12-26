@@ -11,6 +11,7 @@
 |`internal/state/`|File access, locks, fence, journal, baseline, and status writes|
 |`internal/state/statetest/`|Simulated disk for `state.Files` with failed calls and power cuts, and the shared file contract|
 |`internal/admission/`|Admission, enrollment, configuration and polling commands, and the interfaces they need|
+|`internal/converge/`|Toolchain directory, `ansible-pull` run, recap, and the no-change proof; no command calls it yet|
 |`control/`|Embedded policy, allowed signers, and control versions|
 
 These packages belong to the root `go.mod` module as `danny.vn/aboutme/deploy/vn/pull`. They import nothing from `apps/server` or `deploy/observer/internal`. The program is not installed on production.

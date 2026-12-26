@@ -92,6 +92,39 @@ jobs:
           done
           exit "$failed"
 
+  ansible:
+    name: Pinned Ansible
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup-go
+        with:
+          light: "true"
+      - name: Lint and check the playbook syntax
+        working-directory: deploy/vn/ansible
+        run: |
+          /usr/bin/python3 -m venv "$RUNNER_TEMP/lint"
+          "$RUNNER_TEMP/lint/bin/pip" install --require-hashes --only-binary :all: -r requirements-lint.lock
+          export PATH="$RUNNER_TEMP/lint/bin:$PATH" ANSIBLE_CONFIG="$PWD/ansible.cfg"
+          ansible-playbook --syntax-check -i localhost, site.yml
+          ansible-lint --offline site.yml
+      - name: Download the pinned wheels
+        run: |
+          /usr/bin/python3 -m venv "$RUNNER_TEMP/download"
+          "$RUNNER_TEMP/download/bin/pip" download --require-hashes --only-binary :all: \
+            --dest "$RUNNER_TEMP/wheels" -r deploy/vn/ansible/requirements.lock
+      - name: Converge offline, unchanged twice and once altered
+        run: |
+          go test -c -o "$RUNNER_TEMP/converge.test" ./deploy/vn/pull/internal/converge
+          sudo env GITHUB_ACTIONS=true bash deploy/vn/tests/ansible-converge-test.sh \
+            "$RUNNER_TEMP/converge.test" "$RUNNER_TEMP/wheels"
+
   key-rotation:
     name: Key rotation (${{ matrix.section }})
     runs-on: ubuntu-24.04

@@ -335,6 +335,27 @@ the session: it names the request hash, and so does the owner's binding.
 `NoSessions` refuses every request until the execution release reads
 `/run/aboutme-deploy/`.
 
+## Pinned Ansible release
+
+```go
+package converge
+
+type Request struct {
+  Commit                    protocol.SHA
+  BundleHash, ToolchainHash protocol.Hash
+  Apply                     bool
+}
+type Report struct{ Changed int }
+
+func OnHost(controlDir string) Converger
+func (c Converger) Run(context.Context, Request) (Report, error)
+```
+
+`Run` reads the converged files from the commit's `managed.json` in
+`source.git`. In check mode a predicted change returns `ErrDrift` with the
+count. The `converge` command, its reply, and how the count reaches
+`Host.Converge` are not yet defined.
+
 ## Execution release
 
 The execution release adds `internal/run`, which wraps `admission.Host`:
