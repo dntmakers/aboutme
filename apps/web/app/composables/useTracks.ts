@@ -19,12 +19,13 @@ import {
   trackRouteQuery,
   type TrackFilterValues,
 } from '../components/tracks/trackQuery';
-import { signedOutRedirect } from '../utils/returnPath';
 import { isPinnedAccount, pinnedOwner } from './pinnedWrite';
 import { sendWithCsrf, type ProjectAuth } from './projectsApi';
 import { createTracksApi, type TracksApi } from './tracksApi';
 import { useAccountChanged, useAuth } from './useAuth';
-import { followSession, intentKeys, useDisposed } from './useProjects';
+import {
+  followSession, intentKeys, signInFrom, useDisposed,
+} from './useProjects';
 
 export interface TracksDeps {
   readonly api?: TracksApi;
@@ -40,25 +41,17 @@ interface ResolvedDeps {
   readonly auth: ProjectAuth;
   readonly uuid: () => string;
   readonly now: () => Date;
-  readonly signIn: () => Promise<void>;
-}
-
-function currentPath(): () => string {
-  const route = useRoute();
-  return () => route.fullPath;
+  readonly signIn: () => Promise<boolean>;
 }
 
 function resolve(deps: TracksDeps): ResolvedDeps {
   const navigate = deps.navigate ?? ((path: string) => navigateTo(path));
-  const returnPath = deps.returnPath ?? currentPath();
   return {
     api: deps.api ?? createTracksApi(),
     auth: deps.auth ?? useAuth(),
     uuid: deps.uuid ?? (() => crypto.randomUUID()),
     now: deps.now ?? (() => new Date()),
-    signIn: async () => {
-      await navigate(signedOutRedirect(returnPath()));
-    },
+    signIn: signInFrom(navigate, deps.returnPath),
   };
 }
 
@@ -71,6 +64,7 @@ export interface TrackListController {
   readonly nextCursor: Ref<string | null>;
   readonly total: Ref<number | null>;
   readonly technologies: Ref<readonly string[]>;
+  readonly refreshing: Ref<boolean>;
   readonly loadingMore: Ref<boolean>;
   readonly moreFailed: Ref<boolean>;
   retry(): Promise<void>;
@@ -97,14 +91,18 @@ function placed(
 
 export function useTrackList(
   filters: Readonly<Ref<TrackFilterValues>>,
-  deps: TracksDeps = {},
+  deps: TracksDeps & {
+    readonly served?: Readonly<Ref<boolean | null>>;
+  } = {},
 ): TrackListController {
+  const served = deps.served ?? ref(true);
   const { api, auth, signIn } = resolve(deps);
   const view = ref<TrackListView>('waiting-auth');
   const entries = ref<readonly TrackEntry[]>([]);
   const nextCursor = ref<string | null>(null);
   const total = ref<number | null>(null);
   const technologies = ref<readonly string[]>([]);
+  const refreshing = ref(false);
   const loadingMore = ref(false);
   const moreFailed = ref(false);
   const disposed = useDisposed();
@@ -119,12 +117,19 @@ export function useTrackList(
       await isPinnedAccount(auth);
       return;
     }
+    if (served.value !== true) {
+      view.value = served.value === null ? 'loading' : 'unavailable';
+      return;
+    }
     const mine = ++sequence;
     if (view.value !== 'ready') view.value = 'loading';
+    refreshing.value = true;
     loadingMore.value = false;
     moreFailed.value = false;
     const result = await api.list(trackRouteQuery(filters.value));
-    if (disposed.value || mine !== sequence || accountChanged.value) return;
+    if (disposed.value || mine !== sequence) return;
+    refreshing.value = false;
+    if (accountChanged.value) return;
     if (result.kind === 'ok') {
       shown = true;
       dropped.clear();
@@ -134,7 +139,7 @@ export function useTrackList(
       technologies.value = result.value.technologies;
       view.value = 'ready';
     } else if (result.kind === 'failed' && result.failure === 'session-lost') {
-      await signIn();
+      if (!(await signIn())) view.value = shown ? 'ready' : 'unavailable';
     } else {
       view.value = 'unavailable';
     }
@@ -151,12 +156,13 @@ export function useTrackList(
     failed: () => {
       view.value = 'unavailable';
     },
-    lost: () => {
-      signedIn = false;
-    },
+    lost: () => void signIn(),
     kept: () => {
       if (shown) view.value = 'ready';
     },
+  });
+  watch(served, () => {
+    if (signedIn) void load();
   });
   watch(
     () => JSON.stringify(trackRouteQuery(filters.value)),
@@ -179,7 +185,7 @@ export function useTrackList(
     loadingMore.value = false;
     if (accountChanged.value) return null;
     if (result.kind === 'failed' && result.failure === 'session-lost') {
-      await signIn();
+      moreFailed.value = !(await signIn());
       return null;
     }
     if (result.kind !== 'ok') {
@@ -222,6 +228,7 @@ export function useTrackList(
     nextCursor,
     total,
     technologies,
+    refreshing,
     loadingMore,
     moreFailed,
     retry: load,
@@ -413,7 +420,8 @@ export function useTrackEditor(
   };
 }
 
-export type TrackDeleteError = 'changed-elsewhere' | 'try-again' | null;
+export type TrackDeleteError
+  = 'changed-elsewhere' | 'try-again' | 'session-lost' | null;
 
 export interface TrackDeleteController {
   readonly target: Ref<TrackEntry | null>;
@@ -437,6 +445,11 @@ export function useTrackDelete(
   const disposed = useDisposed();
   const accountChanged = useAccountChanged();
 
+  async function loseSession(): Promise<void> {
+    if (accountChanged.value) return;
+    if (!(await signIn())) error.value = 'session-lost';
+  }
+
   async function confirm(): Promise<string | null> {
     const entry = target.value;
     if (entry === null || busy.value) return null;
@@ -446,6 +459,7 @@ export function useTrackDelete(
     if (disposed.value) return null;
     if (ownerId === null) {
       busy.value = false;
+      await loseSession();
       return null;
     }
     const key = keys.keyFor({
@@ -469,7 +483,7 @@ export function useTrackDelete(
       target.value = result.entry;
       error.value = 'changed-elsewhere';
     } else if (result.kind === 'failed' && result.failure === 'session-lost') {
-      if (!accountChanged.value) await signIn();
+      await loseSession();
     } else {
       error.value = 'try-again';
     }

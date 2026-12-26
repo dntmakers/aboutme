@@ -5,6 +5,7 @@ import { nextTick, provide } from 'vue';
 import EmptyState from '@/components/app/EmptyState.vue';
 import IconButton from '@/components/app/IconButton.vue';
 import LoadingState from '@/components/app/LoadingState.vue';
+import OpenSignIn from '@/components/app/OpenSignIn.vue';
 import StateMark from '@/components/app/StateMark.vue';
 import StatusBanner from '@/components/app/StatusBanner.vue';
 import TextField from '@/components/app/TextField.vue';
@@ -62,7 +63,7 @@ import {
   FieldDraftsKey,
 } from '@/composables/useFieldDrafts';
 import { useProjectEditor } from '@/composables/useProjects';
-import { useLeaveGuard } from '@/composables/useUnsavedNavigationGuard';
+import { useLeaveQuestion } from '@/composables/useUnsavedNavigationGuard';
 import { workspaceTitles } from '@/i18n/meta';
 import { projectsCopy } from '@/i18n/projects';
 
@@ -73,33 +74,21 @@ const copy = computed(() => projectsCopy[locale.value]);
 useHead({ title: computed(() => workspaceTitles[locale.value].projects) });
 
 const auth = useAuth();
-const { providerLogin, githubEvidence, changeReview } = useCapabilities();
+const {
+  providerLogin, githubEvidence, changeReview, tracks,
+} = useCapabilities();
 const api = createProjectsApi();
 const editor = useProjectEditor(id, { api, auth });
 const drafts = createFieldDrafts();
 provide(FieldDraftsKey, drafts);
-
-let leaving = false;
-const leaveChoice = ref<((leave: boolean) => void) | null>(null);
-
-function confirmLeave(): Promise<boolean> {
-  leaveChoice.value?.(false);
-  return new Promise((resolve) => {
-    leaveChoice.value = (leave) => {
-      leaveChoice.value = null;
-      resolve(leave);
-    };
-  });
-}
 
 const technologyText = ref('');
 const technologies
   = ref<InstanceType<typeof ProjectTechnologies> | null>(null);
 const holdsTechnology = computed(() => technologyText.value.trim() !== '');
 
-useLeaveGuard(() => !leaving && (drafts.flushAll()
-  || holdsTechnology.value || editor.dirty.value || editor.saving.value),
-confirmLeave);
+const leaving = useLeaveQuestion(() => drafts.flushAll()
+  || holdsTechnology.value || editor.dirty.value || editor.saving.value);
 
 const active = ref('');
 const languageOpen = ref(false);
@@ -164,7 +153,7 @@ const {
   api,
   auth,
   leave: () => {
-    leaving = true;
+    leaving.leaveFreely();
     return navigateTo('/app/projects');
   },
 });
@@ -212,7 +201,7 @@ const action = createReleaseAction({
       focusById('project-change-address');
       return;
     }
-    leaving = true;
+    leaving.leaveFreely();
     await navigateTo('/app/projects');
   },
   onStale: (project) => editor.markStale(project),
@@ -355,13 +344,7 @@ function closeRelease(): void {
         </Button>
       </template>
     </EmptyState>
-    <form
-      v-else
-      :key="editor.generation.value"
-      novalidate
-      data-testid="project-form"
-      @submit.prevent="save"
-    >
+    <template v-else>
       <h1
         ref="titleHeading"
         class="mb-6 text-2xl font-extrabold tracking-[-0.02em] break-words"
@@ -391,6 +374,7 @@ function closeRelease(): void {
         testid="project-notice"
       >
         {{ noticeText }}
+        <OpenSignIn v-if="editor.notice.value === 'session-lost'" />
         <Button
           v-if="editor.notice.value === 'changed-elsewhere'"
           class="mt-2"
@@ -428,7 +412,14 @@ function closeRelease(): void {
         @reject="proposals.reject"
         @retry-load="proposals.reload"
       />
-
+    </template>
+    <form
+      v-if="editor.view.value === 'ready' && draft !== null"
+      :key="editor.generation.value"
+      novalidate
+      data-testid="project-form"
+      @submit.prevent="save"
+    >
       <section
         aria-labelledby="project-text-title"
         class="border-t py-8"
@@ -578,6 +569,7 @@ function closeRelease(): void {
       />
 
       <ProjectTracks
+        v-if="tracks"
         :locale="locale"
         :project-id="id"
       />
@@ -669,10 +661,10 @@ function closeRelease(): void {
       @submit="addLanguage"
     />
     <ProjectLeaveDialog
-      :open="leaveChoice !== null"
+      :open="leaving.asking.value"
       :copy="copy"
-      @stay="leaveChoice?.(false)"
-      @leave="leaveChoice?.(true)"
+      @stay="leaving.answer(false)"
+      @leave="leaving.answer(true)"
     />
     <ProjectReleaseDialog
       :open="releaseKind !== null"

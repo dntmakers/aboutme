@@ -58,6 +58,7 @@ apps/web/app/components/app/HeldWorkNotice.vue
 apps/web/app/components/app/IconButton.vue
 apps/web/app/components/app/LoadingState.vue
 apps/web/app/components/app/LocaleToggle.vue
+apps/web/app/components/app/OpenSignIn.vue
 apps/web/app/components/app/PageHeader.vue
 apps/web/app/components/app/SelectField.vue
 apps/web/app/components/app/SiteFooter.vue
@@ -66,9 +67,11 @@ apps/web/app/components/app/StatusBanner.vue
 apps/web/app/components/app/SwitchField.vue
 apps/web/app/components/app/TextField.vue
 apps/web/app/components/app/ThemeToggle.vue
+apps/web/app/components/app/TracksNavLink.vue
 apps/web/app/components/app/footerRoutes.ts
 apps/web/app/components/app/sealLayout.ts
 apps/web/app/components/app/sealMark.ts
+apps/web/app/components/app/shellGutters.ts
 apps/web/app/components/auth/AuthLayout.vue
 apps/web/app/components/auth/PasswordField.vue
 apps/web/app/components/auth/PasswordSettings.vue
@@ -546,6 +549,7 @@ apps/web/app/editor/proposalMarks.ts
 apps/web/app/editor/proposalParts.ts
 apps/web/app/editor/proposalState.ts
 apps/web/app/editor/proposalValues.ts
+apps/web/app/editor/proposals/changeIdentity.ts
 apps/web/app/editor/proposals/types.ts
 apps/web/app/editor/proposals/waiting.ts
 apps/web/app/editor/proposalsApi.ts

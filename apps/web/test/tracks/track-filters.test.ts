@@ -111,3 +111,44 @@ describe('tracks search', () => {
     expect(sent()).toEqual([]);
   });
 });
+
+describe('filters below 1024 px', () => {
+  it('returns to Filters when Clear all removes the chips', async () => {
+    const wrapper = await mountSuspended(TrackFilters, {
+      attachTo: document.body,
+      props: {
+        filters: { kind: 'work' }, technologies: ['Go'], projects: [],
+        copy: tracksCopy.en, locale: 'en',
+      },
+    });
+    const clear = wrapper.get('[data-action="tracks-filters-clear-all"]');
+    (clear.element as HTMLElement).focus();
+    await clear.trigger('click');
+    await wrapper.setProps({ filters: {} });
+    await wrapper.vm.$nextTick();
+
+    expect(document.activeElement?.getAttribute('data-action'))
+      .toBe('tracks-filters-open');
+    wrapper.unmount();
+  });
+
+  it('labels the kind control in the sheet', async () => {
+    const wrapper = await mountSuspended(TrackFilters, {
+      attachTo: document.body,
+      props: {
+        filters: {}, technologies: ['Go'], projects: [],
+        copy: tracksCopy.en, locale: 'en',
+      },
+    });
+    await wrapper.get('[data-action="tracks-filters-open"]').trigger('click');
+    await vi.waitFor(() => expect(document.body.querySelector(
+      '[data-testid="tracks-filter-sheet"]')).not.toBeNull());
+    const sheet = document.body.querySelector(
+      '[data-testid="tracks-filter-sheet"]')!;
+
+    expect([...sheet.querySelectorAll('[data-field-label], label[for]')]
+      .map((label) => label.textContent?.trim()))
+      .toEqual(['Kind', 'Technology', 'Project']);
+    wrapper.unmount();
+  });
+});

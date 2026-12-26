@@ -64,6 +64,25 @@ describe('TextField commit rule (decisions U4)', () => {
     await input(wrapper).trigger('blur');
     expect(wrapper.emitted('intent')).toBeUndefined();
   });
+  it('leaves Escape to its dialog when there is nothing to revert',
+    async () => {
+      const wrapper = field('Ada');
+      const press = () => {
+        const event = new KeyboardEvent('keydown', {
+          key: 'Escape', bubbles: true, cancelable: true,
+        });
+        input(wrapper).element.dispatchEvent(event);
+        return event.defaultPrevented;
+      };
+      expect(press()).toBe(false);
+      await input(wrapper).setValue('Grace');
+      expect(press()).toBe(true);
+      await input(wrapper).setValue('Grace');
+      await wrapper.setProps({ modelValue: 'Grace' });
+      expect(press()).toBe(false);
+      expect((input(wrapper).element as HTMLInputElement).value)
+        .toBe('Grace');
+    });
   it('follows an external model change while clean', async () => {
     const wrapper = field('Ada');
     await wrapper.setProps({ modelValue: 'Grace' });

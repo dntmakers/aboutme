@@ -99,7 +99,10 @@ export async function mockSignedInSession(
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
-        data: { providerLogin: false, agentAccess: false, ...capabilities },
+        data: {
+          providerLogin: false, agentAccess: false, tracks: true,
+          ...capabilities,
+        },
       }),
     });
   });

@@ -26,7 +26,7 @@ const copy = computed(() => editorProposalsCopy[locale.value]);
     {{ resultText(banner, publicLink, locale) }}
     <Button
       v-if="banner.kind === 'accepted'"
-      class="mt-2 flex w-fit"
+      class="mt-2 flex w-fit pointer-coarse:h-11"
       data-action="proposal-open-history"
       size="sm"
       type="button"

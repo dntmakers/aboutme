@@ -1,6 +1,8 @@
 import { mount } from '@vue/test-utils';
+import { nextTick } from 'vue';
 import { describe, expect, it } from 'vitest';
 
+import FormDialog from '../../app/components/app/FormDialog.vue';
 import CheckboxField from '../../app/components/app/CheckboxField.vue';
 import { declared, sfcRules, webSource } from '../support/sfcStyles';
 
@@ -41,6 +43,53 @@ describe('touch targets under a coarse pointer', () => {
       expect(webSource(`app/components/app/${path}`)
         .match(/pointer-coarse:h-11/gu)).toHaveLength(2);
     });
+
+  it('a dialog is closed with a 44 px button its title stays clear of',
+    async () => {
+      const wrapper = mount(FormDialog, {
+        attachTo: document.body,
+        props: { open: true, title: 'New entry', submitLabel: 'Save' },
+      });
+      await nextTick();
+      const close = document.body.querySelector(
+        '[data-slot="dialog-close"]')!;
+      expect([...close.classList]).toEqual(expect.arrayContaining([
+        'inline-flex', 'size-8', 'top-2', 'right-2',
+        'pointer-coarse:size-11', 'pointer-coarse:top-0.5',
+        'pointer-coarse:right-0.5',
+      ]));
+      const title = document.body.querySelector(
+        '[data-slot="dialog-title"]')!;
+      expect([...title.classList])
+        .toEqual(expect.arrayContaining(['px-6', 'sm:pl-0']));
+      wrapper.unmount();
+    });
+
+  it('the built-in close of a sheet is 44 px', () => {
+    expect(webSource('app/components/ui/sheet/SheetContent.vue'))
+      .toContain('pointer-coarse:size-11');
+  });
+
+  it.each([
+    ['projects/ProjectTracks.vue', 'pointer-coarse:min-h-11'],
+    ['projects/ProjectList.vue', 'pointer-coarse:size-11'],
+    ['projects/ProjectProposals.vue', 'mt-2 flex w-fit pointer-coarse:h-11'],
+    ['editor/proposals/ProposalsPanel.vue',
+      'mt-2 flex w-fit pointer-coarse:h-11'],
+    ['editor/proposals/ProposalResult.vue',
+      'mt-2 flex w-fit pointer-coarse:h-11'],
+  ])('%s has a 44 px control', (path, name) => {
+    expect(webSource(`app/components/${path}`)).toContain(name);
+  });
+
+  it.each([
+    'editor/proposals/ProposalCard.vue',
+    'editor/proposals/ProposalGroup.vue',
+    'projects/ProjectProposalCard.vue',
+  ])('the decisions of %s are 44 px high', (path) => {
+    expect(webSource(`app/components/${path}`))
+      .toMatch(/actionClass = 'h-9 [^;]*pointer-coarse:h-11/u);
+  });
 
   it('a technology is removed with a 44 px button', () => {
     expect(webSource('app/components/projects/ProjectTechnologies.vue'))

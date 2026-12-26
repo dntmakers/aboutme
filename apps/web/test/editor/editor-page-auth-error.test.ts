@@ -28,6 +28,7 @@ const mocks = vi.hoisted(() => ({
 mockNuxtImport('useRoute', () => () => ({
   params: { id: 'resume-1' },
   query: {},
+  fullPath: '/app/resumes/resume-1',
 }));
 mockNuxtImport('navigateTo', () => vi.fn());
 mockNuxtImport('useCapabilities', () => () => ({

@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 
 import ConfirmDialog from '@/components/app/ConfirmDialog.vue';
+import OpenSignIn from '@/components/app/OpenSignIn.vue';
 import type { TrackDeleteController } from '@/composables/useTracks';
 import type { TracksCopy } from '@/i18n/tracks';
 
@@ -16,6 +17,7 @@ const error = computed(() => {
   switch (props.controller.error.value) {
     case 'changed-elsewhere': return props.copy.changedElsewhere;
     case 'try-again': return props.copy.tryAgain;
+    case 'session-lost': return props.copy.sessionLost;
     default: return undefined;
   }
 });
@@ -45,5 +47,9 @@ function cancel(): void {
     destructive
     @cancel="cancel"
     @confirm="confirm"
-  />
+  >
+    <template #error-action>
+      <OpenSignIn v-if="controller.error.value === 'session-lost'" />
+    </template>
+  </ConfirmDialog>
 </template>

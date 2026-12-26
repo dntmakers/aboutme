@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
 
+import { shellGutters } from '@/components/app/shellGutters';
 import StatusBanner from '@/components/app/StatusBanner.vue';
 import ProjectLeaveDialog
   from '@/components/projects/ProjectLeaveDialog.vue';
@@ -9,7 +10,7 @@ import ReviewResume from '@/components/shared-review/ReviewResume.vue';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useSharedReview } from '@/composables/useSharedReview';
-import { useLeaveGuard } from '@/composables/useUnsavedNavigationGuard';
+import { useLeaveQuestion } from '@/composables/useUnsavedNavigationGuard';
 import { editorShellCopy } from '@/i18n/editor-shell';
 import { pageTitle } from '@/i18n/meta';
 import { projectsCopy } from '@/i18n/projects';
@@ -65,17 +66,7 @@ async function onTabKey(event: KeyboardEvent): Promise<void> {
   document.querySelector<HTMLElement>(`[data-review-tab="${next}"]`)?.focus();
 }
 
-const leaveChoice = ref<((leave: boolean) => void) | null>(null);
-function confirmLeave(): Promise<boolean> {
-  leaveChoice.value?.(false);
-  return new Promise((resolve) => {
-    leaveChoice.value = (leave) => {
-      leaveChoice.value = null;
-      resolve(leave);
-    };
-  });
-}
-useLeaveGuard(() => dirty.value, confirmLeave);
+const leaving = useLeaveQuestion(() => dirty.value);
 
 let started = false;
 onMounted(() => {
@@ -99,9 +90,8 @@ function retry(): void {
 
 <template>
   <main
-    class="w-full space-y-6 px-[max(1rem,calc((100vw-75rem)/2))] py-6 sm:py-8
-      md:px-[max(1.5rem,calc((100vw-75rem)/2))]
-      lg:px-[max(2rem,calc((100vw-75rem)/2))] max-[72rem]:pb-24"
+    :class="shellGutters"
+    class="w-full space-y-6 py-6 sm:py-8 max-[72rem]:pb-24"
     data-testid="review-page"
   >
     <div
@@ -249,9 +239,9 @@ function retry(): void {
     </template>
     <ProjectLeaveDialog
       :copy="projectsCopy[locale]"
-      :open="leaveChoice !== null"
-      @leave="leaveChoice?.(true)"
-      @stay="leaveChoice?.(false)"
+      :open="leaving.asking.value"
+      @leave="leaving.answer(true)"
+      @stay="leaving.answer(false)"
     />
   </main>
 </template>

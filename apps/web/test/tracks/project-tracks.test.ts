@@ -1,6 +1,6 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { flushPromises } from '@vue/test-utils';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import ProjectTracks
   from '../../app/components/projects/ProjectTracks.vue';
@@ -21,8 +21,13 @@ const mountSection = async () => {
   return wrapper;
 };
 
+afterEach(() => {
+  clearNuxtState(['aboutme-account-pin', 'aboutme-account-seen']);
+});
+
 describe('related tracks in the project editor', () => {
   beforeEach(() => {
+    clearNuxtState(['aboutme-account-pin', 'aboutme-account-seen']);
     api = fakeTracksApi();
     fake.api = api;
   });
@@ -57,5 +62,52 @@ describe('related tracks in the project editor', () => {
     await flushPromises();
 
     expect(wrapper.text()).toContain('Indexing');
+  });
+
+  it('keeps what it shows when another account signs in', async () => {
+    api.list.mockResolvedValueOnce(failed('unavailable') as never);
+    const wrapper = await mountSection();
+    useState('aboutme-account-pin').value = 'ada';
+    useState('aboutme-account-seen').value = 'bob';
+    api.list.mockResolvedValue(page([]));
+
+    await wrapper.get('[data-action="project-tracks-retry"]').trigger('click');
+    await flushPromises();
+
+    expect(api.list).toHaveBeenCalledOnce();
+    expect(wrapper.text()).not.toContain('No track entries');
+    expect(wrapper.find('[role="alert"]').exists()).toBe(true);
+  });
+
+  it('drops an answer that arrives after another account signed in',
+    async () => {
+      let finish = (_: ReturnType<typeof page>): void => {};
+      api.list.mockReturnValueOnce(new Promise((resolve) => {
+        finish = resolve;
+      }));
+      const wrapper = await mountSection();
+      useState('aboutme-account-pin').value = 'ada';
+      useState('aboutme-account-seen').value = 'bob';
+      finish(page([]));
+      await flushPromises();
+
+      expect(wrapper.text()).not.toContain('No track entries');
+      expect(wrapper.find('[role="alert"]').exists()).toBe(true);
+    });
+
+  it('shows the newest answer when an older one arrives late', async () => {
+    let finish = (_: ReturnType<typeof page>): void => {};
+    api.list.mockReturnValueOnce(new Promise((resolve) => {
+      finish = resolve;
+    }));
+    const wrapper = await mountSection();
+    api.list.mockResolvedValueOnce(page([entry({ title: 'Other' })]));
+    await wrapper.setProps({ projectId: 'project-2' });
+    await flushPromises();
+    finish(page([entry()]));
+    await flushPromises();
+
+    expect(wrapper.text()).toContain('Other');
+    expect(wrapper.text()).not.toContain('Indexing');
   });
 });

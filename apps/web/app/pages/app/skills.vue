@@ -3,6 +3,7 @@ import { LoaderCircle, Lock, RotateCw } from '@lucide/vue';
 import { nextTick } from 'vue';
 
 import PageHeader from '@/components/app/PageHeader.vue';
+import { columnGutters } from '@/components/app/shellGutters';
 import StatusBanner from '@/components/app/StatusBanner.vue';
 import SkillEvidenceFilters
   from '@/components/skills/SkillEvidenceFilters.vue';
@@ -77,7 +78,8 @@ async function tryAgain(): Promise<void> {
 <template>
   <main
     ref="root"
-    class="mx-auto w-full max-w-[62rem] px-4 pt-8 pb-16 md:pt-12 md:pb-24"
+    :class="columnGutters"
+    class="w-full pt-8 pb-16 md:pt-12 md:pb-24"
     data-testid="skills-page"
   >
     <PageHeader

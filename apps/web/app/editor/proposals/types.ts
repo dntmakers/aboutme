@@ -254,5 +254,6 @@ export interface ProposalContext {
   readonly publicLink: string | null;
   readonly photo: PhotoSource;
   readonly sharedProjectIds: ReadonlySet<string>;
+  readonly checkingProjectIds: ReadonlySet<string>;
   readonly places: ReadonlyMap<string, ReadonlySet<string>>;
 }

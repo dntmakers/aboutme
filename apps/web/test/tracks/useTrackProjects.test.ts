@@ -19,7 +19,7 @@ function setup() {
   const projects = fakeApi();
   const { auth } = fakeAuth();
   const navigate = vi.fn();
-  const list = { upsert: vi.fn() };
+  const list = { upsert: vi.fn(), drop: vi.fn() };
   const linker = { resumes: vi.fn(), link: vi.fn() };
   const controller = effectScope().run(() => useTrackProjects(list, {
     api, projects, auth, navigate, linker, uuid: sequence(),
@@ -66,7 +66,9 @@ describe('start a project from an entry', () => {
 
     api.read.mockResolvedValue(ok(entry({ revision: '5' })));
     api.replace.mockResolvedValue(ok(entry({ projectId: 'new' })));
-    await expect(controller.linkAgain()).resolves.toBe('Shop site');
+    await expect(controller.linkAgain()).resolves.toEqual({
+      kind: 'linked', name: 'Shop site', entryId: entry().id,
+    });
     expect(api.replace.mock.lastCall?.[1]).toBe('5');
     expect(controller.unlinked.value).toBeNull();
   });

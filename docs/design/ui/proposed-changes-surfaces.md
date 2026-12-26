@@ -96,7 +96,8 @@ is absent when none wait. It has the section heading `title` at 20/1.4 weight
 1. the meta line: a 16 px `Bot` icon, the assistant's name and the time, as on a
    resume card, then `expires(days)` or `expiresToday` and, when the assistant's
    grant no longer exists, “ · ” and `disconnected`;
-2. the lead: `leadUpdate(name)` or `leadDelete(name)`;
+2. the lead: `leadUpdate(name)` or `leadDelete(name)`, or
+   `leadStale(name, kind)` on a stale card;
 3. for an update, `changedFields(n)`, then one part per field that differs
    between the saved project and the proposed one, in the form's order:
    - Name, Role, Summary and Outcome as plain fields and Description as rich
@@ -112,11 +113,13 @@ is absent when none wait. It has the section heading `title` at 20/1.4 weight
      differ are not shown. The address (`projects.addressLabel`) is a short row
      too, since an update can rename the project and move its public address.
      The evidence is not part of a proposal;
-4. for a delete, `projects.deleteLinked(count)` when resumes link the project;
+4. for a pending delete, `projects.deleteLinked(count)` when resumes link the
+   project;
 5. the effect, weight 600: `publicEffect(n, titles)` naming the public resumes
    that show the project, `deleteEffect(n, titles)` for a delete, whose pages
    stop instead of changing, else `privateEffect`; then `noUndo` in muted text,
-   and `several` when two or more cards show;
+   and `several` when two or more cards are pending. A stale card leaves the
+   effect out;
 6. Accept (main pill) and Reject (outline pill), or Dismiss alone on a stale
    card, which reads `stale` with the proposed values under `staleShow`, or
    `staleUnreadable` when the server can no longer read the update.
@@ -133,14 +136,18 @@ and after every save of the form. Loading shows one 96 px skeleton card; a
 failed read shows an error `StatusBanner` with `loadFailed` and Try again, and
 never blocks the form.
 
-Accept is `aria-disabled`, described by `acceptBlockedDirty`, while the form has
-unsaved changes or a save is in flight, so the owner compares against what is
-saved. Pressing it then shows `acceptBlockedDirty` under the card's buttons.
-Accept sends the proposal with its sequence number, the project revision the
-page loaded, and a new idempotency key. Accepting a delete opens the page's
-Delete confirmation, with its reauthentication step
-([project editor](projects.md#project-editor)); confirming there sends the
-accept. Accepting an update that changes the address can answer
+The section sits above the form, so a new version of the project never replaces
+it. When focus goes to another card after an accept, the section's polite status
+reads the banner's text.
+
+While a card is pending, Accept is `aria-disabled`, described by
+`acceptBlockedDirty`, while the form has unsaved changes or a save is in flight,
+so the owner compares against what is saved. Pressing it then shows
+`acceptBlockedDirty` under the card's buttons. Accept sends the proposal with
+its sequence number, the project revision the page loaded, and a new idempotency
+key. Accepting a delete opens the page's Delete confirmation, with its
+reauthentication step ([project editor](projects.md#project-editor)); confirming
+there sends the accept. Accepting an update that changes the address can answer
 `403 reauth_required` and uses the same step as changing the address. That
 dialog is titled `projects.proposalAddressTitle`, because confirming it applies
 the whole proposal, and shows the locked address without its format hint.
@@ -166,9 +173,9 @@ section's banner, else the page heading. When the confirmation closes on a
 failure the card shows, focus moves to the card's Accept, or to its first line
 while Accept cannot be pressed. Alerts on a card are `role="alert"`. Cards use
 the panel's card values: a 1 px `--border` edge, 10 px radius, 16 px padding, 12
-px below 640 px, where Accept and Reject are 40 px high and share the row. In
-the 48 rem column Current and Proposed sit side by side from 640 px and stack
-below it. Nothing overflows from 320 px.
+px below 640 px, where Accept and Reject are 40 px high and share the row; they
+are 44 px under `pointer: coarse`. In the 48 rem column Current and Proposed sit
+side by side from 640 px and stack below it. Nothing overflows from 320 px.
 
 ## Connected AI assistants
 
@@ -235,6 +242,7 @@ field labels of `projects`. English uses the singular for one.
 | `title`                                 | Thay đổi được đề xuất                                                                                                                                                    | Proposed changes                                                                                                                                                                               |
 | `leadUpdate(name)`                      | {name} đề xuất sửa dự án này. Dự án giữ nguyên cho đến khi bạn chấp nhận.                                                                                                | {name} proposed changes to this project. It stays as it is until you accept.                                                                                                                   |
 | `leadDelete(name)`                      | {name} đề xuất xóa dự án này. Dự án vẫn còn cho đến khi bạn chấp nhận.                                                                                                   | {name} proposed deleting this project. It stays until you accept.                                                                                                                              |
+| `leadStale(name, kind)`                 | {name} đã đề xuất sửa dự án này. · {name} đã đề xuất xóa dự án này.                                                                                                      | {name} proposed changes to this project. · {name} proposed deleting this project.                                                                                                              |
 | `changedFields(n)`                      | {n} trường thay đổi                                                                                                                                                      | {n} fields change                                                                                                                                                                              |
 | `languageAdded(language)`               | Thêm ngôn ngữ {language}                                                                                                                                                 | Add the language {language}                                                                                                                                                                    |
 | `languageRemoved(language)`             | Bỏ ngôn ngữ {language} và toàn bộ nội dung bằng ngôn ngữ này                                                                                                             | Remove {language} and its text                                                                                                                                                                 |

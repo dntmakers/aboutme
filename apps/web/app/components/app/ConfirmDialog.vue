@@ -62,7 +62,9 @@ function captureOpener(): void {
 }
 function restoreOpener(): void {
   const element = opener.value;
-  if (!element?.isConnected) {
+  const closing = Boolean(element?.closest(
+    '[data-slot="dialog-content"][data-state="closed"]'));
+  if (!element?.isConnected || closing) {
     restorePending.value = false;
     return;
   }
@@ -137,6 +139,7 @@ function onEscape(event: Event): void {
         kind="error"
       >
         {{ error }}
+        <slot name="error-action" />
       </StatusBanner>
       <div
         v-if="confirmText !== undefined"

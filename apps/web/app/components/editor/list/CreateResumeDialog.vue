@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { useHeldWork } from '@/composables/useUnsavedNavigationGuard';
 import type { Resume } from '@aboutme/schema';
 import { loadSample, type SampleLanguage } from '@aboutme/schema/samples';
 import type { OpaqueCreateOutcome } from '../../../editor/coordinator';
 import FormDialog from '@/components/app/FormDialog.vue';
 import FormField from '@/components/app/FormField.vue';
+import OpenSignIn from '@/components/app/OpenSignIn.vue';
 import SelectField from '@/components/app/SelectField.vue';
+import StatusBanner from '@/components/app/StatusBanner.vue';
 import KnowledgeLink from '@/components/knowledge/KnowledgeLink.vue';
 import SheetThumbnail from '@/components/templates/SheetThumbnail.vue';
 import { Button } from '@/components/ui/button';
@@ -28,6 +29,8 @@ const props = defineProps<{
   busy: boolean;
   retained: OpaqueCreateOutcome | null;
   resumeCount?: number;
+  message?: string | null;
+  sessionLost?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -149,13 +152,14 @@ function persona(templateId: string): string {
     : sampleRole(template, sampleLanguage.value, 'en') ?? '';
 }
 
-useHeldWork(() => props.open && (
+const unsaved = computed(() => props.open && (
   (titleEdited.value && title.value.trim() !== '')
   || otherLanguage.value.trim() !== ''));
 </script>
 
 <template>
   <FormDialog
+    :unsaved="unsaved"
     :open="open"
     :class="mode === 'sample' && retained === null
       ? 'create-resume-dialog--samples sm:max-w-[760px]'
@@ -297,6 +301,14 @@ useHeldWork(() => props.open && (
         </template>
       </FormField>
     </template>
+    <StatusBanner
+      v-if="retained === null && message"
+      kind="error"
+      testid="create-resume-error"
+    >
+      {{ message }}
+      <OpenSignIn v-if="sessionLost" />
+    </StatusBanner>
     <template
       v-if="retained !== null"
       #footer
@@ -319,7 +331,7 @@ useHeldWork(() => props.open && (
     </template>
     <template
       v-else
-      #footer
+      #footer="{ cancel }"
     >
       <div class="flex flex-col gap-2 sm:mr-auto sm:gap-1 sm:self-center">
         <NuxtLink
@@ -342,7 +354,7 @@ useHeldWork(() => props.open && (
         type="button"
         variant="outline"
         data-action="create-cancel"
-        @click="emit('close')"
+        @click="cancel"
       >
         {{ copy.cancel }}
       </Button>

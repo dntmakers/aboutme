@@ -85,8 +85,14 @@ const alert = computed(() => {
       return { kind: 'info' as const, text: copy.value[value.kind] };
   }
 });
-const acceptDisabled = computed(() => props.acceptBlocked || props.offline);
-const actionClass = 'h-9 max-[42rem]:h-10 max-[42rem]:flex-1';
+const checkingId = `${headingId}-checking`;
+const checking = computed(() => props.proposal.changes
+  .some((change) => change.status === 'pending' && change.projects
+    .some(({ id }) => props.context.checkingProjectIds.has(id))));
+const acceptDisabled = computed(
+  () => props.acceptBlocked || props.offline || checking.value);
+const actionClass = 'h-9 max-[42rem]:h-10 max-[42rem]:flex-1 '
+  + 'pointer-coarse:h-11';
 
 const asked = ref<'accept' | 'reject' | null>(null);
 const blockedNote = computed(() => {
@@ -99,6 +105,7 @@ const blockedNote = computed(() => {
 const reasonIds = (accept: boolean) => [
   ...(accept && props.acceptBlocked ? [props.blockedId] : []),
   ...(props.offline ? [props.offlineId] : []),
+  ...(accept && checking.value ? [checkingId] : []),
 ].join(' ') || undefined;
 
 function acceptAll(): void {
@@ -233,6 +240,14 @@ function rejectAll(): void {
         {{ copy.rejectAll }}
       </Button>
     </div>
+    <p
+      v-if="checking && pendingCount >= 2"
+      :id="checkingId"
+      class="text-sm text-muted-foreground"
+      data-project-checking
+    >
+      {{ copy.projectChecking }}
+    </p>
     <p
       class="text-sm text-muted-foreground empty:hidden"
       data-blocked-note

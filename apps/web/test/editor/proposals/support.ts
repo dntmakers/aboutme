@@ -28,6 +28,7 @@ export const context: ProposalContext = {
   publicLink: 'aboutme.vn/sample',
   photo: { kind: 'unavailable' },
   sharedProjectIds: new Set(),
+  checkingProjectIds: new Set(),
   places: new Map([['work', new Set(['one'])]]),
 };
 
@@ -86,6 +87,27 @@ export function deletedEntry(): ProposalItem {
     } as never,
     proposed: null,
   };
+}
+
+export function projectLink(
+  id: string,
+  projectId = 'p',
+): ProposalChange {
+  return change(id, [{
+    ...description('', ''),
+    key: 'entry:work:one:projectId',
+    target: {
+      section: workSection,
+      entry: { id: 'one', label: 'Engineer' },
+      field: 'projectId',
+    },
+    current: null,
+    proposed: projectId,
+  } as never], { projects: [{
+    id: projectId, entryId: 'one', slug: 'shop', revision: '1',
+    updatedAt: '2026-12-01T00:00:00Z', status: 'current',
+    defaultLanguage: 'en', text: { en: { name: 'Shop' } },
+  }] as never });
 }
 
 export function change(

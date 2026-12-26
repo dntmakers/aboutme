@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import ConfirmDialog from './ConfirmDialog.vue';
 import HeldWorkNotice from './HeldWorkNotice.vue';
 import { useMutationObserver } from '@vueuse/core';
-import { ref, useId } from 'vue';
+import { computed, ref, useId, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -11,6 +12,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { useHeldWork } from '@/composables/useUnsavedNavigationGuard';
+import { shellCopy } from '@/i18n/shell';
 import { cn } from '@/lib/utils';
 
 const props = withDefaults(
@@ -25,6 +28,7 @@ const props = withDefaults(
     readonly submitDisabled?: boolean;
     readonly submitNote?: string;
     readonly pinnedActions?: boolean;
+    readonly unsaved?: boolean;
     readonly restoreFocus?: boolean;
     readonly showCloseButton?: boolean;
     readonly submitAction?: string;
@@ -41,11 +45,27 @@ const props = withDefaults(
 const emit = defineEmits<{ submit: []; cancel: [] }>();
 const form = ref<HTMLFormElement | null>(null);
 const noteId = useId();
+const { locale } = useLocale();
+const copy = computed(() => shellCopy[locale.value]);
+const asking = ref(false);
+useHeldWork(() => props.open && props.unsaved);
+watch(() => props.open, () => {
+  asking.value = false;
+});
+function requestCancel(): void {
+  if (props.busy) return;
+  if (props.unsaved) asking.value = true;
+  else emit('cancel');
+}
+function discard(): void {
+  asking.value = false;
+  emit('cancel');
+}
 function onSubmit(): void {
   if (!props.busy) emit('submit');
 }
 function onOpenChange(open: boolean): void {
-  if (!open && !props.busy) emit('cancel');
+  if (!open) requestCancel();
 }
 let lastFocused: HTMLElement | null = null;
 
@@ -149,6 +169,7 @@ function onCloseAutoFocus(event: Event): void {
           >
             <slot
               name="footer"
+              :cancel="requestCancel"
               :note-id="submitNote === undefined ? undefined : noteId"
             >
               <Button
@@ -157,7 +178,7 @@ function onCloseAutoFocus(event: Event): void {
                 :disabled="busy"
                 type="button"
                 variant="outline"
-                @click="emit('cancel')"
+                @click="requestCancel"
               >
                 {{ cancelLabel }}
               </Button>
@@ -179,4 +200,15 @@ function onCloseAutoFocus(event: Event): void {
       </form>
     </DialogContent>
   </Dialog>
+  <ConfirmDialog
+    :cancel-label="copy.keepEditing"
+    :confirm-label="copy.discard"
+    :open="open && asking"
+    :title="copy.discardTitle"
+    cancel-action="dialog-keep-editing"
+    confirm-action="dialog-discard"
+    destructive
+    @cancel="asking = false"
+    @confirm="discard"
+  />
 </template>

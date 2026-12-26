@@ -85,6 +85,8 @@ const proposals = computed(
 );
 const count = computed(() => proposals.value
   .reduce((sum, proposal) => sum + proposal.changes.length, 0));
+const pending = computed(() => proposals.value.some((proposal) =>
+  proposal.changes.some((change) => change.status === 'pending')));
 const offline = computed(() => props.offlineSince !== null);
 const publicLink = computed(() => props.context?.publicLink ?? null);
 const emptyBody = computed(() => ({
@@ -162,7 +164,7 @@ watch(() => props.focusRequest, async (request) => {
       </template>
 
       <p
-        v-if="context && (list.kind === 'loading' || count > 0)"
+        v-if="context && (list.kind === 'loading' || pending)"
         class="text-sm font-semibold [overflow-wrap:anywhere]"
         data-proposals-effect
       >
@@ -170,7 +172,7 @@ watch(() => props.focusRequest, async (request) => {
           : copy.publicNote(publicLink) }}
       </p>
       <p
-        v-if="acceptBlocked"
+        v-if="acceptBlocked && (list.kind !== 'ready' || pending)"
         :id="blockedId"
         class="text-sm text-muted-foreground"
         data-accept-blocked
@@ -223,7 +225,7 @@ watch(() => props.focusRequest, async (request) => {
       >
         {{ copy.loadFailed }}
         <Button
-          class="mt-2 flex w-fit"
+          class="mt-2 flex w-fit pointer-coarse:h-11"
           data-action="proposals-retry"
           size="sm"
           type="button"
@@ -298,6 +300,7 @@ watch(() => props.focusRequest, async (request) => {
         :dialog="dialog"
         :locked="locked"
         :offline="offline"
+        :projects="context"
         :proposal="dialogProposal"
         :public-link="publicLink"
         @cancel="emit('cancel-all')"

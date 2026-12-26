@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { useRevealedKeys } from '@/composables/useRevealedKeys';
-import { useHeldWork } from '@/composables/useUnsavedNavigationGuard';
 import { computed, ref, watch } from 'vue';
 
 import CheckboxField from '@/components/app/CheckboxField.vue';
 import FormDialog from '@/components/app/FormDialog.vue';
+import OpenSignIn from '@/components/app/OpenSignIn.vue';
 import StatusBanner from '@/components/app/StatusBanner.vue';
 import TextField from '@/components/app/TextField.vue';
 import type { CreateState } from '@/composables/useProjects';
@@ -66,12 +66,13 @@ function choose(resumeId: string, checked: boolean): void {
     others.includes(id) || (checked && id === resumeId));
 }
 
-useHeldWork(() => props.open
+const unsaved = computed(() => props.open
   && (name.value.trim() !== '' || chosen.value.length > 0));
 </script>
 
 <template>
   <FormDialog
+    :unsaved="unsaved"
     :open="open"
     :title="copy.createTitle"
     :submit-label="copy.create"
@@ -132,6 +133,7 @@ useHeldWork(() => props.open
       testid="project-create-error"
     >
       {{ message }}
+      <OpenSignIn v-if="state === 'session-lost'" />
     </StatusBanner>
   </FormDialog>
 </template>

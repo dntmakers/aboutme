@@ -18,6 +18,7 @@ const props = defineProps<{
   readonly copy: TracksCopy;
   readonly locale: Locale;
   readonly filtered: boolean;
+  readonly refreshing: boolean;
   readonly more: boolean;
   readonly loadingMore: boolean;
   readonly moreFailed: boolean;
@@ -37,6 +38,11 @@ const emit = defineEmits<{
   remove: [entry: TrackEntry];
 }>();
 
+const waiting = computed(() => props.view === 'waiting-auth'
+  || props.view === 'loading'
+  || (props.view === 'ready' && props.refreshing
+    && props.entries.length === 0));
+
 const months = computed(() => {
   const groups: { key: string; entries: TrackEntry[] }[] = [];
   for (const entry of props.entries) {
@@ -51,7 +57,7 @@ const months = computed(() => {
 
 <template>
   <div
-    v-if="view === 'waiting-auth' || view === 'loading'"
+    v-if="waiting"
     class="divide-y divide-hairline rounded-[var(--radius-card)] border
       border-border bg-card"
     data-testid="tracks-loading"

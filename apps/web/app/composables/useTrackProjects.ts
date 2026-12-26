@@ -47,6 +47,21 @@ export type StartNotice
 export type AddNotice
   = 'changed' | 'try-again' | 'session-lost' | null;
 
+export type LinkNotice = 'try-again' | 'session-lost' | null;
+
+export type LinkAgainOutcome
+  = | {
+    readonly kind: 'linked';
+    readonly name: string;
+    readonly entryId: string;
+  }
+  | { readonly kind: 'entry-gone'; readonly entryId: string }
+  | { readonly kind: 'project-gone'; readonly entryId: string }
+  | { readonly kind: 'open' };
+
+type LinkResult = 'linked' | 'entry-gone' | 'project-gone'
+  | 'session-lost' | 'failed';
+
 export interface UnlinkedAlert {
   readonly kind: 'created' | 'updated';
   readonly name: string;
@@ -66,11 +81,13 @@ export interface TrackProjectsController {
   readonly loaded: Ref<boolean>;
   readonly loadFailed: Ref<boolean>;
   readonly resumes: Ref<readonly ResumeSummary[] | null>;
+  readonly resumesLoading: Ref<boolean>;
   readonly atLimit: ComputedRef<boolean>;
   readonly busy: Ref<boolean>;
   readonly startNotice: Ref<StartNotice>;
   readonly addNotice: Ref<AddNotice>;
   readonly unlinked: Ref<UnlinkedAlert | null>;
+  readonly linkNotice: Ref<LinkNotice>;
   load(): Promise<void>;
   loadResumes(): Promise<void>;
   reset(): void;
@@ -80,7 +97,7 @@ export interface TrackProjectsController {
     projectId: string,
     addition: ProjectAddition,
   ): Promise<AddOutcome>;
-  linkAgain(): Promise<string | null>;
+  linkAgain(): Promise<LinkAgainOutcome>;
 }
 
 export function publicResumeCount(
@@ -92,7 +109,7 @@ export function publicResumeCount(
 }
 
 export function useTrackProjects(
-  list: Pick<TrackListController, 'upsert'>,
+  list: Pick<TrackListController, 'upsert' | 'drop'>,
   deps: TrackProjectsDeps = {},
 ): TrackProjectsController {
   const api = deps.api ?? createTracksApi();
@@ -105,15 +122,18 @@ export function useTrackProjects(
   const loaded = ref(false);
   const loadFailed = ref(false);
   const resumes = ref<readonly ResumeSummary[] | null>(null);
+  const resumesLoading = ref(false);
   const busy = ref(false);
   const startNotice = ref<StartNotice>(null);
   const addNotice = ref<AddNotice>(null);
   const unlinked = ref<UnlinkedAlert | null>(null);
+  const linkNotice = ref<LinkNotice>(null);
   const createKeys = intentKeys(uuid);
   const projectKeys = intentKeys(uuid);
   const linkKeys = intentKeys(uuid);
   const disposed = useDisposed();
   const accountChanged = useAccountChanged();
+  let resumeReads = 0;
   const atLimit = computed(() => library.value.length >= PROJECT_LIMIT);
 
   const lostNotice = (): 'session-lost' | null =>
@@ -134,8 +154,13 @@ export function useTrackProjects(
 
   async function loadResumes(): Promise<void> {
     if (accountChanged.value) return;
+    const mine = ++resumeReads;
+    resumes.value = null;
+    resumesLoading.value = true;
     const result = await linker.resumes();
-    if (disposed.value || accountChanged.value) return;
+    if (disposed.value || mine !== resumeReads) return;
+    resumesLoading.value = false;
+    if (accountChanged.value) return;
     resumes.value = result.kind === 'ready' ? result.items : null;
   }
 
@@ -150,7 +175,7 @@ export function useTrackProjects(
     projectId: string,
     entry: TrackEntry,
     retried = false,
-  ): Promise<boolean> {
+  ): Promise<LinkResult> {
     const body = contentOf(entry, projectId);
     const key = linkKeys.keyFor({
       ownerId, id: entry.id, revision: entry.revision, body,
@@ -160,13 +185,19 @@ export function useTrackProjects(
     if (result.kind === 'ok') {
       linkKeys.settle();
       list.upsert(result.value);
-      return true;
+      return 'linked';
     }
     if (result.kind === 'stale' && !retried) {
       linkKeys.settle();
       return link(ownerId, projectId, result.entry, true);
     }
-    return false;
+    if (result.kind === 'stale') return 'failed';
+    switch (result.failure) {
+      case 'not-found': return 'entry-gone';
+      case 'project-not-found': return 'project-gone';
+      case 'session-lost': return 'session-lost';
+      default: return 'failed';
+    }
   }
 
   async function start(
@@ -202,10 +233,11 @@ export function useTrackProjects(
     const linked = await link(ownerId, result.value.id, entry);
     busy.value = false;
     if (disposed.value) return true;
-    if (linked) {
+    if (linked === 'linked') {
       rememberStarted(result.value.id);
       await navigate(`/app/projects/${encodeURIComponent(result.value.id)}`);
     } else {
+      linkNotice.value = null;
       unlinked.value = {
         kind: 'created',
         name: projectName(result.value),
@@ -263,33 +295,46 @@ export function useTrackProjects(
     const linked = await link(ownerId, projectId, entry);
     busy.value = false;
     if (disposed.value) return STAYS_OPEN;
-    if (linked) return { kind: 'linked', name };
+    if (linked === 'linked') return { kind: 'linked', name };
     if (writes) {
+      linkNotice.value = null;
       unlinked.value = {
         kind: 'updated', name, entryId: entry.id, projectId,
       };
       return { kind: 'unlinked' };
     }
-    addNotice.value = accountChanged.value ? null : 'try-again';
+    if (accountChanged.value) return STAYS_OPEN;
+    addNotice.value = linked === 'session-lost' ? linked : 'try-again';
     return STAYS_OPEN;
   }
 
-  async function linkAgain(): Promise<string | null> {
-    const alert = unlinked.value;
-    if (alert === null || busy.value) return null;
-    busy.value = true;
+  async function linkOnce(alert: UnlinkedAlert): Promise<LinkResult> {
     const ownerId = await pinnedOwner(auth);
-    if (ownerId === null) {
-      busy.value = false;
-      return null;
-    }
+    if (ownerId === null) return 'session-lost';
     const read = await api.read(alert.entryId);
-    const linked = read.kind === 'ok'
-      && await link(ownerId, alert.projectId, read.value);
+    if (read.kind === 'ok') return link(ownerId, alert.projectId, read.value);
+    if (read.kind === 'stale') return 'failed';
+    if (read.failure === 'not-found') return 'entry-gone';
+    return read.failure === 'session-lost' ? 'session-lost' : 'failed';
+  }
+
+  async function linkAgain(): Promise<LinkAgainOutcome> {
+    const alert = unlinked.value;
+    if (alert === null || busy.value) return STAYS_OPEN;
+    busy.value = true;
+    linkNotice.value = null;
+    const result = await linkOnce(alert);
     busy.value = false;
-    if (disposed.value || !linked) return null;
+    if (disposed.value || accountChanged.value) return STAYS_OPEN;
+    if (result === 'session-lost' || result === 'failed') {
+      linkNotice.value = result === 'failed' ? 'try-again' : result;
+      return STAYS_OPEN;
+    }
     unlinked.value = null;
-    return alert.name;
+    const { entryId } = alert;
+    if (result === 'linked') return { kind: result, name: alert.name, entryId };
+    if (result === 'entry-gone') list.drop(entryId);
+    return { kind: result, entryId };
   }
 
   return {
@@ -297,11 +342,13 @@ export function useTrackProjects(
     loaded,
     loadFailed,
     resumes,
+    resumesLoading,
     atLimit,
     busy,
     startNotice,
     addNotice,
     unlinked,
+    linkNotice,
     load,
     loadResumes,
     reset() {

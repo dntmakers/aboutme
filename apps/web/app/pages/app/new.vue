@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { useHeldWork } from '@/composables/useUnsavedNavigationGuard';
+import { useLeaveQuestion } from '@/composables/useUnsavedNavigationGuard';
 import type { Resume } from '@aboutme/schema';
 import { computed, ref, watch } from 'vue';
 
 import LoadingState from '@/components/app/LoadingState.vue';
+import OpenSignIn from '@/components/app/OpenSignIn.vue';
 import StatusBanner from '@/components/app/StatusBanner.vue';
 import TextField from '@/components/app/TextField.vue';
+import ProjectLeaveDialog from '@/components/projects/ProjectLeaveDialog.vue';
 import SheetThumbnail from '@/components/templates/SheetThumbnail.vue';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { sampleRole } from '@/templates/catalog';
@@ -21,6 +23,7 @@ import {
   useResumeList,
 } from '../../composables/useResumeList';
 import { workspaceTitles } from '@/i18n/meta';
+import { projectsCopy } from '@/i18n/projects';
 import { resumeCreateCopy } from '@/i18n/resume-create';
 
 const route = useRoute();
@@ -28,7 +31,7 @@ const { locale } = useLocale();
 const openingLocale = locale.value;
 const copy = computed(() => resumeCreateCopy[locale.value]);
 useHead({ title: computed(() => workspaceTitles[locale.value].newResume) });
-const list = useResumeList();
+const list = useResumeList({ onOpening: () => leaving.leaveFreely() });
 const request = computed(() => parseNewResumeQuery(route.query, openingLocale));
 const document = ref<Resume>();
 const title = ref('');
@@ -106,7 +109,7 @@ async function create(): Promise<void> {
   notice.value = createNotice(result);
 }
 
-useHeldWork(() => document.value !== undefined
+const leaving = useLeaveQuestion(() => document.value !== undefined
   && request.value.kind !== 'invalid'
   && title.value !== suggestedTitle(request.value));
 </script>
@@ -199,6 +202,7 @@ useHeldWork(() => document.value !== undefined
           kind="error"
         >
           {{ message }}
+          <OpenSignIn v-if="notice === 'session-lost'" />
         </StatusBanner>
         <div
           class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"
@@ -219,5 +223,11 @@ useHeldWork(() => document.value !== undefined
         </div>
       </template>
     </form>
+    <ProjectLeaveDialog
+      :copy="projectsCopy[locale]"
+      :open="leaving.asking.value"
+      @leave="leaving.answer(true)"
+      @stay="leaving.answer(false)"
+    />
   </main>
 </template>
