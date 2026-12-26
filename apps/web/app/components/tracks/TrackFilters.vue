@@ -126,9 +126,18 @@ function clearSheet(): void {
   send({});
 }
 
+function focusOpenButton(): void {
+  void nextTick(() => openButton.value?.$el?.focus());
+}
+
 function remove(key: string, last: boolean): void {
   set(key as TrackFilterKey, undefined);
-  if (last) void nextTick(() => openButton.value?.$el?.focus());
+  if (last) focusOpenButton();
+}
+
+function clearChips(): void {
+  clearSheet();
+  focusOpenButton();
 }
 
 defineExpose({ clearSearch });
@@ -243,7 +252,7 @@ defineExpose({ clearSearch });
       :copy="controls"
       class="mt-2 lg:hidden"
       prefix="tracks"
-      @clear-all="clearSheet"
+      @clear-all="clearChips"
       @remove="remove"
     />
     <FilterSheet
@@ -257,13 +266,20 @@ defineExpose({ clearSearch });
       <div
         class="grid gap-4 [&_[data-slot=native-select-wrapper]]:w-full"
       >
-        <TrackKindControl
-          :all-label="copy.allKinds"
-          :kinds="copy.kinds"
-          :label="copy.kindLabel"
-          :model-value="filters.kind"
-          @update:model-value="set('kind', $event)"
-        />
+        <div class="grid gap-1.5">
+          <span
+            aria-hidden="true"
+            class="text-sm font-medium"
+            data-field-label
+          >{{ copy.kindLabel }}</span>
+          <TrackKindControl
+            :all-label="copy.allKinds"
+            :kinds="copy.kinds"
+            :label="copy.kindLabel"
+            :model-value="filters.kind"
+            @update:model-value="set('kind', $event)"
+          />
+        </div>
         <SelectField
           :label="copy.technologyFilter"
           :model-value="filters.technology ?? ''"

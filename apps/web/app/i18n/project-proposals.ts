@@ -4,6 +4,9 @@ type ProjectProposalsCopy = {
   readonly title: string;
   readonly leadUpdate: (name: string) => string;
   readonly leadDelete: (name: string) => string;
+  readonly leadStale: (
+    name: string, kind: 'update' | 'delete',
+  ) => string;
   readonly changedFields: (count: number) => string;
   readonly languageAdded: (language: string) => string;
   readonly languageRemoved: (language: string) => string;
@@ -40,6 +43,9 @@ export const projectProposalsCopy: WorkspaceCopy<ProjectProposalsCopy> = {
       + 'cho đến khi bạn chấp nhận.',
     leadDelete: (name) => `${name} đề xuất xóa dự án này. Dự án vẫn còn cho `
       + 'đến khi bạn chấp nhận.',
+    leadStale: (name, kind) => kind === 'delete'
+      ? `${name} đã đề xuất xóa dự án này.`
+      : `${name} đã đề xuất sửa dự án này.`,
     changedFields: (count) => `${count} trường thay đổi`,
     languageAdded: (language) => `Thêm ngôn ngữ ${language}`,
     languageRemoved: (language) =>
@@ -80,6 +86,9 @@ export const projectProposalsCopy: WorkspaceCopy<ProjectProposalsCopy> = {
       + 'as it is until you accept.',
     leadDelete: (name) =>
       `${name} proposed deleting this project. It stays until you accept.`,
+    leadStale: (name, kind) => kind === 'delete'
+      ? `${name} proposed deleting this project.`
+      : `${name} proposed changes to this project.`,
     changedFields: (count) => count === 1
       ? '1 field changes'
       : `${count} fields change`,

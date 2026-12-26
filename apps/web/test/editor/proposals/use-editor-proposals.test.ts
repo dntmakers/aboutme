@@ -21,7 +21,7 @@ import type {
 import { editorProposalsCopy } from '../../../app/i18n/editor-proposals';
 import { setSiteLocale } from '../../support/locale';
 import { acceptedFixture } from '../fixture';
-import { change, proposal } from './support';
+import { change, projectLink, proposal } from './support';
 
 function setup(openFirst = false) {
   setSiteLocale('en');
@@ -201,6 +201,39 @@ describe('useEditorProposals', () => {
     expect([...t.result.panel.value.context.sharedProjectIds])
       .toEqual(['shared']);
     expect(t.result.panel.value.context.publicLink).toBe('aboutme.vn/mine');
+    t.scope.stop();
+  });
+
+  it('holds a project link until the other resumes are known', async () => {
+    const t = setup();
+    t.record.accepted = acceptedFixture({
+      metadata: { ...acceptedFixture().metadata, live: true, slug: 'mine' },
+    });
+    let answer = (_: string[]): void => {};
+    t.library.linkedTo.mockReturnValue(new Promise((resolve) => {
+      answer = resolve;
+    }));
+    const link = projectLink('a', 'shared');
+    t.controller.list.value = {
+      kind: 'ready',
+      revision: parseRevision('1'),
+      proposals: [proposal([link])],
+    };
+    t.enabled.value = true;
+    t.result.openProposals();
+    await flushPromises();
+    const checking = () =>
+      [...t.result.panel.value.context.checkingProjectIds];
+    expect(checking()).toEqual(['shared']);
+    expect(t.result.changeBlocked(link)).toBe(true);
+    expect(t.result.changeBlocked(change('b'))).toBe(false);
+
+    answer(['resume-1', 'resume-2']);
+    await flushPromises();
+    expect(checking()).toEqual([]);
+    expect(t.result.changeBlocked(link)).toBe(false);
+    expect([...t.result.panel.value.context.sharedProjectIds])
+      .toEqual(['shared']);
     t.scope.stop();
   });
 });

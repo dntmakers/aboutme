@@ -34,6 +34,9 @@ export type ShellCopy = {
   readonly accountChangedTitle: string;
   readonly openSignIn: string;
   readonly reload: string;
+  readonly discardTitle: string;
+  readonly discard: string;
+  readonly keepEditing: string;
 };
 
 export const shellCopy: Record<Locale, ShellCopy> = {
@@ -75,6 +78,9 @@ export const shellCopy: Record<Locale, ShellCopy> = {
     accountChangedTitle: 'Trình duyệt đã chuyển sang tài khoản khác',
     openSignIn: 'Mở trang đăng nhập trong thẻ khác',
     reload: 'Tải lại và bỏ thay đổi',
+    discardTitle: 'Bỏ thay đổi chưa lưu?',
+    discard: 'Bỏ thay đổi',
+    keepEditing: 'Tiếp tục sửa',
   },
   en: {
     primaryNavigation: 'Primary navigation',
@@ -114,5 +120,8 @@ export const shellCopy: Record<Locale, ShellCopy> = {
     accountChangedTitle: 'This browser switched accounts',
     openSignIn: 'Open sign-in in another tab',
     reload: 'Reload and discard',
+    discardTitle: 'Discard unsaved changes?',
+    discard: 'Discard',
+    keepEditing: 'Keep editing',
   },
 };

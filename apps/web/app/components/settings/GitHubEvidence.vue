@@ -15,6 +15,7 @@ import { sendWithCsrf } from '../../composables/projectsApi';
 import { validateAuthorizeUrl } from '../../composables/providerAuthorization';
 import { useAccountChanged, useAuth } from '../../composables/useAuth';
 import { formatLocalDay } from '../../utils/localDay';
+import { signedOutRedirect } from '../../utils/returnPath';
 import {
   githubEvidenceSettingsCopy,
 } from '../../i18n/github-evidence-settings';
@@ -23,6 +24,8 @@ import { projectsCopy } from '../../i18n/projects';
 
 type Failure = Exclude<GitHubEvidenceFailure, 'session-lost'>;
 type Notice = 'connected' | 'failed' | 'different-account';
+
+const SIGN_IN = signedOutRedirect('/app/settings/sessions');
 
 const auth = useAuth();
 const { csrfToken } = auth;
@@ -85,7 +88,7 @@ async function refreshState(): Promise<void> {
     return;
   }
   if (result.failure === 'session-lost') {
-    await navigateTo('/login');
+    await navigateTo(SIGN_IN);
     return;
   }
   loadFailed.value = true;
@@ -115,7 +118,7 @@ async function perform<T>(
       return result;
     }
     if (result.failure === 'session-lost') {
-      if (!accountChanged.value) await navigateTo('/login');
+      if (!accountChanged.value) await navigateTo(SIGN_IN);
       return result;
     }
     failure.value = result.failure;

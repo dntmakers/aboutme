@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue';
 
 import CheckboxField from '@/components/app/CheckboxField.vue';
 import FormDialog from '@/components/app/FormDialog.vue';
+import OpenSignIn from '@/components/app/OpenSignIn.vue';
 import SelectField from '@/components/app/SelectField.vue';
 import StatusBanner from '@/components/app/StatusBanner.vue';
 import { Button } from '@/components/ui/button';
@@ -15,7 +16,6 @@ import {
   publicResumeCount,
   type TrackProjectsController,
 } from '@/composables/useTrackProjects';
-import { useHeldWork } from '@/composables/useUnsavedNavigationGuard';
 import type { Locale } from '@/i18n/locale';
 import { projectsCopy } from '@/i18n/projects';
 import type { TracksCopy } from '@/i18n/tracks';
@@ -63,7 +63,7 @@ const options = computed(() => [
   })),
 ]);
 
-useHeldWork(() => props.entry !== null && (
+const unsaved = computed(() => props.entry !== null && (
   (chosen.value !== null && chosen.value !== suggested.value)
   || addTechnologies.value || addText.value));
 
@@ -114,7 +114,7 @@ const message = computed(() => {
     case 'changed': return props.copy.addChanged;
     case 'try-again': return props.copy.tryAgain;
     case 'session-lost': return props.copy.sessionLost;
-    default: return publicUnknown.value ? props.copy.tryAgain : null;
+    default: return null;
   }
 });
 
@@ -149,6 +149,7 @@ async function submit(): Promise<void> {
     :submit-label="copy.addToProject"
     :submit-note="accountChanged ? copy.otherAccount : undefined"
     :title="copy.addTitle"
+    :unsaved="unsaved"
     class="sm:max-w-[36rem]"
     pinned-actions
     submit-action="track-add-submit"
@@ -241,12 +242,40 @@ async function submit(): Promise<void> {
     >
       {{ copy.publicResumes(publicCount) }}
     </StatusBanner>
+    <p
+      v-if="publicUnknown && controller.resumesLoading.value"
+      class="text-sm text-muted-foreground"
+      data-testid="track-add-checking"
+      role="status"
+    >
+      {{ copy.resumesChecking }}
+    </p>
+    <StatusBanner
+      v-else-if="publicUnknown"
+      kind="error"
+      testid="track-add-resumes-failed"
+    >
+      <p>{{ copy.resumesFailed }}</p>
+      <Button
+        class="mt-2 pointer-coarse:h-11"
+        data-action="track-add-resumes-retry"
+        size="sm"
+        type="button"
+        variant="outline"
+        @click="controller.loadResumes()"
+      >
+        {{ copy.retry }}
+      </Button>
+    </StatusBanner>
     <StatusBanner
       v-if="message !== null"
       kind="error"
       testid="track-add-error"
     >
       {{ message }}
+      <OpenSignIn
+        v-if="controller.addNotice.value === 'session-lost'"
+      />
     </StatusBanner>
   </FormDialog>
 </template>

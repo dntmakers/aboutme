@@ -4,6 +4,9 @@ import { describe, expect, it, vi } from 'vitest';
 
 import FormDialog from '../../app/components/app/FormDialog.vue';
 import { Dialog, DialogContent } from '../../app/components/ui/dialog';
+import {
+  holdsUnsavedWork,
+} from '../../app/composables/useUnsavedNavigationGuard';
 
 function open(
   props: Record<string, unknown> = {},
@@ -155,4 +158,30 @@ describe('FormDialog', () => {
     expect(event.preventDefault).toHaveBeenCalledOnce();
     wrapper.unmount();
   });
+
+  it('asks before it drops unsaved work, whichever way it closes',
+    async () => {
+      const wrapper = open({ unsaved: true, cancelAction: 'cancel' }, false);
+      await nextTick();
+      expect(holdsUnsavedWork()).toBe(true);
+      const ask = () => document.body.querySelector('[role="alertdialog"]');
+      const press = async (selector: string) => {
+        document.body.querySelector<HTMLElement>(selector)!.click();
+        await flushPromises();
+      };
+      await press('[data-action="cancel"]');
+      expect(ask()).not.toBeNull();
+      await press('[data-action="dialog-keep-editing"]');
+      expect(ask()).toBeNull();
+      expect(wrapper.emitted('cancel')).toBeUndefined();
+
+      await press('[data-slot="dialog-close"]');
+      expect(ask()).not.toBeNull();
+      await press('[data-action="dialog-discard"]');
+      expect(wrapper.emitted('cancel')).toHaveLength(1);
+
+      await wrapper.setProps({ open: false });
+      expect(holdsUnsavedWork()).toBe(false);
+      wrapper.unmount();
+    });
 });

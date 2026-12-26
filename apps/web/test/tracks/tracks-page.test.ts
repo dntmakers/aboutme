@@ -90,6 +90,22 @@ describe('tracks page', () => {
       .toBe('0 / 1,000');
   });
 
+  it('asks for no entries when the server has no tracks', async () => {
+    registerSignedIn({ tracks: false });
+    const wrapper = await mountPage();
+
+    expect(tracks.list).not.toHaveBeenCalled();
+    expect(wrapper.get('[data-testid="tracks-unavailable"]').text())
+      .toContain('Could not load your tracks.');
+    expect(wrapper.text()).not.toContain('No entries');
+
+    registerSignedIn();
+    tracks.list.mockResolvedValue(page([entry()]));
+    await wrapper.get('[data-action="tracks-retry"]').trigger('click');
+    await vi.waitFor(() => expect(
+      wrapper.find('[data-track-title]').exists()).toBe(true));
+  });
+
   it('groups rows by month and marks an assistant write', async () => {
     tracks.list.mockResolvedValue(page([
       entry({ id: 'b', date: '2026-12-02', updatedBy: 'agent' }),
@@ -129,6 +145,48 @@ describe('tracks page', () => {
       .toContain('No entries match these filters.');
   });
 
+  it('never says there are no entries while Clear filters loads',
+    async () => {
+      const item = entry();
+      tracks.list.mockImplementation(async (query) =>
+        page(query.kind === undefined ? [item] : [], { total: 1 }));
+      const wrapper = await mountPage('/app/tracks?kind=work');
+      let finish = (_: ReturnType<typeof page>): void => {};
+      tracks.list.mockReturnValue(new Promise((resolve) => {
+        finish = resolve;
+      }));
+      const clear = wrapper.get('[data-action="tracks-clear"]');
+      (clear.element as HTMLElement).focus();
+      await clear.trigger('click');
+      await vi.waitFor(() =>
+        expect(tracks.list).toHaveBeenLastCalledWith({}));
+      await flushPromises();
+
+      expect(wrapper.text()).not.toContain('No entries');
+      expect(wrapper.get('[data-testid="tracks-loading"]').text())
+        .toContain('Loading');
+      expect(document.activeElement).not.toBe(document.body);
+
+      finish(page([item], { total: 1 }));
+      await vi.waitFor(() => expect(document.activeElement)
+        .toBe(wrapper.get('[data-track-title]').element));
+    });
+
+  it('says nothing matches only once the answer is in', async () => {
+    tracks.list.mockResolvedValue(page([], { total: 3 }));
+    const wrapper = await mountPage('/app/tracks?kind=work');
+    tracks.list.mockReturnValue(new Promise(() => {}));
+    await wrapper.get('input[type="radio"][value="note"]').setValue(true);
+    await vi.waitFor(() =>
+      expect(tracks.list).toHaveBeenLastCalledWith({ kind: 'note' }));
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="tracks-no-match"]').exists())
+      .toBe(false);
+    expect(wrapper.find('[data-testid="tracks-loading"]').exists())
+      .toBe(true);
+  });
+
   it('shows an alert with Retry when the list fails', async () => {
     tracks.list.mockResolvedValueOnce(failed('unavailable') as never);
     const wrapper = await mountPage();
@@ -146,7 +204,7 @@ describe('tracks page', () => {
     await click('[data-action="track-cancel"]');
 
     expect(document.body.textContent).toContain('Discard unsaved changes?');
-    await click('[data-action="track-keep-editing"]');
+    await click('[data-action="dialog-keep-editing"]');
     expect(dialogText()).toContain('New entry');
   });
 
@@ -330,7 +388,7 @@ describe('entry dialog', () => {
 
     await click('[data-action="track-cancel"]');
     expect(document.body.textContent).toContain('Discard unsaved changes?');
-    await click('[data-action="track-keep-editing"]');
+    await click('[data-action="dialog-keep-editing"]');
 
     tracks.replace.mockResolvedValue(ok(entry()));
     await submitDialog();
@@ -387,6 +445,113 @@ describe('entry dialog', () => {
       .querySelectorAll<HTMLInputElement>('input, textarea, select')]
       .filter((field) => !field.disabled);
     expect(open).toEqual([]);
+  });
+});
+
+describe('linking again', () => {
+  const again = '[data-action="track-link-again"]';
+
+  beforeEach(() => {
+    setSiteLocale('en');
+    clearNuxtData();
+    registerSignedIn();
+    vi.mocked(navigateTo).mockClear();
+    tracks = fakeTracksApi();
+    projects = fakeApi();
+    fake.tracks = tracks;
+    fake.projects = projects;
+  });
+
+  async function unlinked() {
+    const item = entry({ body: 'Text' });
+    tracks.list.mockResolvedValue(page([item]));
+    projects.list.mockResolvedValue(projectOk([project()]));
+    projects.replace.mockResolvedValue(projectOk(project({ revision: '4' })));
+    const wrapper = await mountPage();
+    wrapper.getComponent(TrackList).vm.$emit('add', item);
+    await flushPromises();
+    await click('#track-add-text');
+    await submitDialog();
+    await vi.waitFor(() => expect(wrapper.find(again).exists()).toBe(true));
+    return { wrapper, item };
+  }
+
+  it('keeps focus while it runs and says each time it fails', async () => {
+    const { wrapper } = await unlinked();
+    let finish = (_: ReturnType<typeof ok>): void => {};
+    tracks.read.mockReturnValueOnce(new Promise((resolve) => {
+      finish = resolve as never;
+    }));
+    const button = wrapper.get(again);
+    (button.element as HTMLElement).focus();
+    await button.trigger('click');
+    await flushPromises();
+
+    expect(button.attributes('disabled')).toBeUndefined();
+    expect(button.attributes('aria-disabled')).toBe('true');
+    finish(failed('unavailable') as never);
+    await flushPromises();
+
+    expect(document.activeElement).toBe(button.element);
+    expect(wrapper.get('[data-testid="track-link-notice"]').text())
+      .toContain('Could not save. Try again in a moment.');
+    tracks.read.mockReturnValueOnce(new Promise(() => {}));
+    await button.trigger('click');
+    await flushPromises();
+    expect(wrapper.get('[data-testid="track-link-notice"]').text()).toBe('');
+  });
+
+  it('drops the offer when the entry is gone', async () => {
+    const { wrapper, item } = await unlinked();
+    tracks.read.mockResolvedValue(failed('not-found'));
+    await wrapper.get(again).trigger('click');
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="track-unlinked"]').exists())
+      .toBe(false);
+    expect(wrapper.get('[data-testid="track-status"]').text())
+      .toBe('This entry no longer exists.');
+    expect(wrapper.find(`[data-testid="track-row-${item.id}"]`).exists())
+      .toBe(false);
+    await vi.waitFor(() => expect(document.activeElement
+      ?.getAttribute('data-testid')).toMatch(/^new-entry/u));
+  });
+
+  it('drops the offer when the project is gone', async () => {
+    const { wrapper, item } = await unlinked();
+    tracks.read.mockResolvedValue(ok(item));
+    tracks.replace.mockResolvedValue(failed('project-not-found'));
+    await wrapper.get(again).trigger('click');
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="track-unlinked"]').exists())
+      .toBe(false);
+    expect(wrapper.get('[data-testid="track-status"]').text())
+      .toBe('That project was deleted, so the entry was not linked.');
+  });
+
+  it('offers sign-in beside the button when the session ended', async () => {
+    const { wrapper } = await unlinked();
+    tracks.read.mockResolvedValue(failed('session-lost'));
+    await wrapper.get(again).trigger('click');
+    await flushPromises();
+
+    expect(navigateTo).not.toHaveBeenCalled();
+    expect(wrapper.get('[data-testid="track-unlinked"] a[href="/login"]')
+      .attributes('target')).toBe('_blank');
+  });
+
+  it('moves to the entry once it is linked', async () => {
+    const { wrapper, item } = await unlinked();
+    tracks.read.mockResolvedValue(ok(item));
+    tracks.replace.mockResolvedValue(ok({ ...item, projectId: 'project-1' }));
+    await wrapper.get(again).trigger('click');
+    await flushPromises();
+
+    expect(wrapper.get('[data-testid="track-status"]').text())
+      .toBe('Entry linked to “Shop site”.');
+    await vi.waitFor(() => expect(document.activeElement)
+      .toBe(wrapper.get('[data-track-title]').element));
   });
 });
 

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import OpenSignIn from '@/components/app/OpenSignIn.vue';
 import StatusBanner from '@/components/app/StatusBanner.vue';
 import { Button, buttonVariants } from '@/components/ui/button';
 import type { ImportCopy } from '@/i18n/import';
@@ -17,6 +18,7 @@ const props = defineProps<{
   readonly schemaCheck: SchemaCheck;
   readonly creating: boolean;
   readonly createErrorMessage: string | null;
+  readonly sessionLost?: boolean;
   readonly uncertain: boolean;
 }>();
 
@@ -107,6 +109,7 @@ watch(() => props.sizeOver, (over, wasOver) => {
       kind="error"
     >
       {{ createErrorMessage }}
+      <OpenSignIn v-if="sessionLost" />
     </StatusBanner>
     <template v-if="uncertain">
       <StatusBanner

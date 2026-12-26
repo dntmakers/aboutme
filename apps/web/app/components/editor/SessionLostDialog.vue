@@ -16,12 +16,14 @@ import { useAccountChanged, useAccountNames } from '../../composables/useAuth';
 import type { ResumeEditorActions } from '../../composables/useResumeEditor';
 import { editorShellCopy } from '../../i18n/editor-shell';
 import { shellCopy } from '../../i18n/shell';
+import { signedOutRedirect } from '../../utils/returnPath';
 import LocaleToggle from '../app/LocaleToggle.vue';
 
 const props = defineProps<{
   readonly open: boolean;
   readonly actions: ResumeEditorActions;
 }>();
+const route = useRoute();
 const { locale } = useLocale();
 const copy = computed(() => editorShellCopy[locale.value]);
 const changed = useAccountChanged();
@@ -50,7 +52,7 @@ function onOpenAutoFocus(event: Event): void {
 
 async function discardAndSignIn(): Promise<void> {
   props.actions.discard();
-  await navigateTo('/login');
+  await navigateTo(signedOutRedirect(route.fullPath));
 }
 </script>
 

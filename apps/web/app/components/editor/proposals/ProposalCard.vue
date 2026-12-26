@@ -58,6 +58,7 @@ const { locale } = useLocale();
 const copy = computed(() => editorProposalsCopy[locale.value]);
 const titleId = `proposal-change-${useId()}`;
 const claimsId = `${titleId}-claims`;
+const checkingId = `${titleId}-checking`;
 const unsourced = computed(
   () => props.change.claims.some((claim) => claim.source === null),
 );
@@ -68,8 +69,13 @@ const stale = computed(() => props.change.status === 'stale');
 const parts = computed(
   () => visibleParts(displayParts(props.change, props.context)),
 );
+const hidesWarning = computed(() => parts.value.slice(PART_LIMIT)
+  .some((part) => 'pin' in part && part.pin.sharedPublic));
+const showsAll = computed(() => allParts.value
+  || parts.value.length <= PART_LIMIT
+  || (!stale.value && hidesWarning.value));
 const shown = computed(
-  () => (allParts.value ? parts.value : parts.value.slice(0, PART_LIMIT)),
+  () => (showsAll.value ? parts.value : parts.value.slice(0, PART_LIMIT)),
 );
 const openEntry = computed(
   () => parts.value.filter((part) =>
@@ -114,13 +120,17 @@ function label(kind: ProposalActionKind): string {
   return copy.value[kind];
 }
 
-const acceptDisabled = computed(() => props.acceptBlocked || props.offline);
+const checking = computed(() => !stale.value && props.change.projects
+  .some(({ id }) => props.context.checkingProjectIds.has(id)));
+const acceptDisabled = computed(
+  () => props.acceptBlocked || props.offline || checking.value);
 const offlineIds = computed(() => (props.offline ? [props.offlineId] : []));
 const acceptDescribedBy = computed(() => [
   titleId,
   ...(unsourced.value ? [claimsId] : []),
   ...(props.acceptBlocked ? [props.blockedId] : []),
   ...offlineIds.value,
+  ...(checking.value ? [checkingId] : []),
 ].join(' '));
 const describedBy = computed(() => [titleId, ...offlineIds.value].join(' '));
 const disabled = computed(
@@ -128,7 +138,8 @@ const disabled = computed(
 );
 const moreClass = 'h-auto min-h-9 justify-self-start px-0 text-left '
   + 'whitespace-normal';
-const actionClass = 'h-9 max-[42rem]:h-10 max-[42rem]:flex-1';
+const actionClass = 'h-9 max-[42rem]:h-10 max-[42rem]:flex-1 '
+  + 'pointer-coarse:h-11';
 
 const asked = ref<'accept' | 'reject' | null>(null);
 const blockedNote = computed(() => {
@@ -246,7 +257,7 @@ function refuse(kind: 'reject' | 'dismiss'): void {
             {{ copy.stalePartUnreadable }}
           </p>
           <Button
-            v-if="!allParts && parts.length > PART_LIMIT"
+            v-if="!showsAll"
             :class="moreClass"
             data-action="proposal-more-parts"
             size="sm"
@@ -268,7 +279,7 @@ function refuse(kind: 'reject' | 'dismiss'): void {
         :part="part"
       />
       <Button
-        v-if="!allParts && parts.length > PART_LIMIT"
+        v-if="!showsAll"
         :class="moreClass"
         data-action="proposal-more-parts"
         size="sm"
@@ -283,6 +294,7 @@ function refuse(kind: 'reject' | 'dismiss'): void {
     <ProposalClaims
       :claims="change.claims"
       :heading-id="claimsId"
+      :stale="stale"
     />
 
     <StatusBanner
@@ -332,6 +344,14 @@ function refuse(kind: 'reject' | 'dismiss'): void {
         </Button>
       </template>
     </div>
+    <p
+      v-if="checking"
+      :id="checkingId"
+      class="text-sm text-muted-foreground"
+      data-project-checking
+    >
+      {{ copy.projectChecking }}
+    </p>
     <p
       class="text-sm text-muted-foreground empty:hidden"
       data-blocked-note

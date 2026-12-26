@@ -3,6 +3,7 @@ import { nextTick } from 'vue';
 
 import ConfirmDialog from '@/components/app/ConfirmDialog.vue';
 import PageHeader from '@/components/app/PageHeader.vue';
+import { shellGutters } from '@/components/app/shellGutters';
 import StatusBanner from '@/components/app/StatusBanner.vue';
 import WrittenReviewRow
   from '@/components/shared-review/WrittenReviewRow.vue';
@@ -73,7 +74,8 @@ onMounted(() => {
 <template>
   <main
     ref="root"
-    class="mx-auto w-full max-w-[78rem] space-y-6 px-4 py-10 sm:py-12"
+    :class="shellGutters"
+    class="w-full space-y-6 py-10 sm:py-12"
     data-testid="reviews-page"
   >
     <div

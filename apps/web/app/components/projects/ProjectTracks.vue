@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, shallowRef } from 'vue';
+import { computed, onMounted, ref, shallowRef, watch } from 'vue';
 
 import StatusBanner from '@/components/app/StatusBanner.vue';
 import { Button } from '@/components/ui/button';
@@ -7,6 +7,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { fullDate } from '@/components/tracks/trackDates';
 import type { TrackEntry } from '@/components/tracks/trackDocument';
 import { createTracksApi } from '@/composables/tracksApi';
+import { useAccountChanged } from '@/composables/useAuth';
+import { useDisposed } from '@/composables/useProjects';
 import type { Locale } from '@/i18n/locale';
 import { tracksCopy } from '@/i18n/tracks';
 
@@ -21,11 +23,17 @@ const api = createTracksApi();
 const copy = computed(() => tracksCopy[props.locale]);
 const state = ref<'loading' | 'ready' | 'failed'>('loading');
 const entries = shallowRef<readonly TrackEntry[]>([]);
+const accountChanged = useAccountChanged();
+const disposed = useDisposed();
+let reads = 0;
 
 async function load(): Promise<void> {
+  if (accountChanged.value) return;
+  const mine = ++reads;
   state.value = 'loading';
   const result = await api.list({ projectId: props.projectId, limit: SHOWN });
-  if (result.kind !== 'ok') {
+  if (disposed.value || mine !== reads) return;
+  if (accountChanged.value || result.kind !== 'ok') {
     state.value = 'failed';
     return;
   }
@@ -34,6 +42,7 @@ async function load(): Promise<void> {
 }
 
 onMounted(() => void load());
+watch(() => props.projectId, () => void load());
 </script>
 
 <template>
@@ -98,7 +107,9 @@ onMounted(() => void load());
     <NuxtLink
       v-if="state === 'ready' && entries.length > 0"
       :to="{ path: '/app/tracks', query: { projectId } }"
-      class="justify-self-start text-sm text-link underline"
+      class="justify-self-start text-sm text-link underline
+        pointer-coarse:inline-flex pointer-coarse:min-h-11
+        pointer-coarse:items-center"
       data-testid="project-tracks-all"
     >
       {{ copy.seeAll }}

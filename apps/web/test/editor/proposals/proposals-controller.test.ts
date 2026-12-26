@@ -65,6 +65,44 @@ describe('proposals controller', () => {
     expect(controller.count.value).toBeNull();
   });
 
+  it('sends no change that is still being checked, alone or with all',
+    async () => {
+      const fake = fakeDeps(
+        [apiProposal('p1', [apiChange('a'), apiChange('b')])]);
+      const checking = new Set(['b']);
+      const controller = createProposalsController({
+        ...fake.deps, changeBlocked: (change) => checking.has(change.id),
+      });
+      controller.start();
+      controller.open();
+      await flushPromises();
+
+      await controller.accept('p1', 'b');
+      controller.openAcceptAll('p1');
+      expect(controller.dialog.value).toBeNull();
+      expect(fake.api.write).not.toHaveBeenCalled();
+
+      checking.clear();
+      controller.openAcceptAll('p1');
+      checking.add('b');
+      await controller.confirmAll();
+      expect(fake.api.write).not.toHaveBeenCalled();
+      checking.clear();
+      await controller.confirmAll();
+      expect(fake.api.write).toHaveBeenCalledOnce();
+    });
+
+  it('still rejects a change that is being checked', async () => {
+    const fake = fakeDeps([apiProposal('p1', [apiChange('a')])]);
+    const controller = createProposalsController({
+      ...fake.deps, changeBlocked: () => true,
+    });
+    controller.start();
+    await flushPromises();
+    await controller.reject('p1', 'a');
+    expect(fake.api.write).toHaveBeenCalledOnce();
+  });
+
   it('accepts one change with its sequence and the list revision', async () => {
     const { controller, api, server, store } = await opened();
     api.write.mockImplementationOnce(async () => {

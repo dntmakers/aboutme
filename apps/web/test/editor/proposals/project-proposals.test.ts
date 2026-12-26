@@ -6,6 +6,8 @@ import ProjectProposals
   from '../../../app/components/projects/ProjectProposals.vue';
 import { editorProposalsCopy } from '../../../app/i18n/editor-proposals';
 import { projectProposalsCopy } from '../../../app/i18n/project-proposals';
+import { projectsCopy } from '../../../app/i18n/projects';
+import { proposalClaimsCopy } from '../../../app/i18n/proposal-claims';
 import { setSiteLocale } from '../../support/locale';
 
 const copy = projectProposalsCopy.en;
@@ -198,4 +200,77 @@ describe('project proposals', () => {
     expect(wrapper.get('[data-action="project-proposal-accept"]')
       .attributes('aria-disabled')).toBeUndefined();
   });
+
+  const listed = (proposals: readonly unknown[]) => ({ list: {
+    kind: 'ready', revision: '4', publishedResumeIds: [], current, proposals,
+  } });
+  const unsourced = [{
+    field: 'role', line: 'Lead', reasons: ['fact'], numbers: [], source: null,
+  }];
+
+  it.each(['update', 'delete'] as const)(
+    'promises nothing about accepting on a stale %s', async (kind) => {
+      const wrapper = await mount({
+        ...listed([{
+          ...proposal,
+          kind,
+          status: 'stale',
+          proposed: kind === 'delete' ? null : proposal.proposed,
+          claims: unsourced,
+        }]),
+        acceptBlocked: true,
+        publicTitles: ['My resume'],
+        linkedCount: 2,
+      });
+      const text = wrapper.text();
+      expect(text).toContain(copy.stale);
+      expect(text).toContain('Lead');
+      for (const promise of [
+        copy.publicEffect(1, ['My resume']),
+        copy.deleteEffect(1, ['My resume']),
+        copy.noUndo,
+        copy.acceptBlockedDirty,
+        projectsCopy.en.deleteLinked(2),
+        proposalClaimsCopy.en.check,
+        'until you accept',
+      ]) expect(text).not.toContain(promise);
+    });
+
+  it('counts only pending proposals as invalidated by an accept',
+    async () => {
+      const stale = { ...proposal, id: 'p2', status: 'stale' };
+      const one = await mount(listed([proposal, stale]));
+      expect(one.text()).not.toContain(copy.several);
+      one.unmount();
+      const two = await mount(listed([proposal, { ...proposal, id: 'p2' }]));
+      expect(two.text()).toContain(copy.several);
+    });
+
+  it('reads out an accept when focus goes to the next card', async () => {
+    const banner = { kind: 'accepted', publicCount: 0, id: 1 };
+    const wrapper = await mount(listed([proposal]));
+    const status = wrapper.get('[data-project-proposals-status]');
+    expect(status.text()).toBe('');
+    await wrapper.setProps({
+      banner, focusRequest: { kind: 'card', proposalId: 'p1' },
+    } as never);
+    await flushPromises();
+    expect(status.text()).toBe(copy.accepted);
+    expect(wrapper.get('[data-project-proposals-banner]').attributes('role'))
+      .toBe('group');
+  });
+
+  it('leaves the accept to the banner when the banner takes focus',
+    async () => {
+      const wrapper = await mount(listed([proposal]));
+      await wrapper.setProps({
+        list: { kind: 'none' },
+        banner: { kind: 'accepted', publicCount: 0, id: 1 },
+        focusRequest: { kind: 'banner' },
+      } as never);
+      await flushPromises();
+      expect(wrapper.get('[data-project-proposals-status]').text()).toBe('');
+      expect(document.activeElement
+        ?.hasAttribute('data-project-proposals-banner')).toBe(true);
+    });
 });

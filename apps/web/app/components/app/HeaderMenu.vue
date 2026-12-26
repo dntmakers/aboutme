@@ -4,8 +4,9 @@ import {
   Menu, MessageSquareText, Moon, NotebookPen, Settings2, Sun,
   UserRound, Users,
 } from '@lucide/vue';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import IconButton from '@/components/app/IconButton.vue';
+import { useCapabilities } from '@/composables/useCapabilities';
 import { shellCopy } from '@/i18n/shell';
 import {
   DropdownMenu,
@@ -22,6 +23,9 @@ const route = useRoute();
 const { theme, toggleTheme } = useTheme();
 const locale = useRouteLocale();
 const copy = computed(() => shellCopy[locale.value]);
+const servesTracks = props.signedOut
+  ? ref(false)
+  : useCapabilities().tracks;
 const themeLabel = computed(() =>
   theme.value === 'dark' ? copy.value.lightTheme : copy.value.darkTheme,
 );
@@ -51,7 +55,9 @@ const workspaces = computed(() => {
     : [
         place('resumes', text.resumes, FileText, '/app/resumes'),
         place('projects', text.projects, FolderKanban, '/app/projects'),
-        place('tracks', text.tracks, NotebookPen, '/app/tracks'),
+        ...(servesTracks.value
+          ? [place('tracks', text.tracks, NotebookPen, '/app/tracks')]
+          : []),
         place('skills', text.skills, ListChecks, '/app/skills'),
         place('views', text.views, ChartColumn, '/app/views'),
         place('reviews', text.feedback, MessageSquareText, '/app/reviews'),

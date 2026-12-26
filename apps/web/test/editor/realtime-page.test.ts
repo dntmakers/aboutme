@@ -15,7 +15,10 @@ const mocks = vi.hoisted(() => ({
 }));
 
 mockNuxtImport('useAuth', () => () => mocks.auth);
-mockNuxtImport('useRoute', () => () => ({ params: { id: 'resume-1' } }));
+mockNuxtImport('useRoute', () => () => ({
+  params: { id: 'resume-1' },
+  fullPath: '/app/resumes/resume-1',
+}));
 mockNuxtImport('navigateTo', () => vi.fn());
 
 vi.mock('../../app/editor/resumeApi', () => ({

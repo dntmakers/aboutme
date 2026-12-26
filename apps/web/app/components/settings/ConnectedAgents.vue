@@ -15,6 +15,9 @@ import {
 import { useAccountChanged, useAuth } from '../../composables/useAuth';
 import { useCapabilities } from '../../composables/useCapabilities';
 import { agentSettingsCopy } from '../../i18n/agent-settings';
+import { signedOutRedirect } from '../../utils/returnPath';
+
+const SIGN_IN = signedOutRedirect('/app/settings/sessions');
 
 const { grants, refresh, revoke } = useAgentGrants();
 const { csrfToken } = useAuth();
@@ -71,7 +74,7 @@ async function load(): Promise<void> {
       if (loaded) loading.value = false;
       return;
     }
-    if (kind === 'session-required') await navigateTo('/login');
+    if (kind === 'session-required') await navigateTo(SIGN_IN);
     else unavailable.value = true;
   }
   loading.value = false;
@@ -110,7 +113,7 @@ async function confirmRevoke(): Promise<void> {
     if (failure?.kind === 'account-changed') return;
     if (failure?.kind === 'session-required') {
       closeAfterAction();
-      await navigateTo('/login');
+      await navigateTo(SIGN_IN);
       return;
     }
     if (failure?.kind === 'not-found') {
@@ -143,7 +146,7 @@ async function refreshAfterAction(): Promise<void> {
     const kind = failureKind(error)?.kind;
     if (kind === 'account-changed') return;
     if (kind === 'session-required') {
-      await navigateTo('/login');
+      await navigateTo(SIGN_IN);
       return;
     }
     unavailable.value = true;

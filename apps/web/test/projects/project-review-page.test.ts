@@ -181,6 +181,28 @@ describe('proposed changes in the project editor', () => {
       .toContain(copy.accepted);
   });
 
+  it('reads out an accept while another proposal waits', async () => {
+    server.proposals = [item(), item({ id: 'p2' })];
+    const wrapper = await mountEditor();
+    const status = wrapper.get('[data-project-proposals-status]').element;
+    server.answers = [() => {
+      server.project = project({
+        revision: '4', text: { en: { name: 'Proposed shop' } },
+      });
+      server.proposals = [item({ id: 'p2', status: 'stale' })];
+      return json(200, {
+        data: { project: server.project, changedResumes: [] },
+      });
+    }];
+    await press(accept);
+
+    expect(wrapper.get('[data-project-proposals-status]').element)
+      .toBe(status);
+    expect(status.textContent?.trim()).toBe(copy.accepted);
+    expect(document.activeElement?.getAttribute('data-change-title'))
+      .toBe('p2');
+  });
+
   it('rejects an update, reads it out and focuses the title', async () => {
     const wrapper = await mountEditor();
     await press('[data-action="project-proposal-reject"]');
@@ -307,6 +329,18 @@ describe('proposed changes in the project editor', () => {
     await press(accept);
     expect(wrapper.find('[data-testid="project-not-found"]').exists())
       .toBe(true);
+  });
+
+  it.each([
+    ['shows', undefined, true],
+    ['leaves out', false, false],
+  ] as const)('%s related tracks as the server allows', async (
+    _name, served, shown,
+  ) => {
+    registerSignedIn({ tracks: served });
+    const wrapper = await mountEditor();
+    expect(wrapper.find('[data-testid="project-tracks"]').exists())
+      .toBe(shown);
   });
 
   it('renders and reads nothing while the flag is off', async () => {

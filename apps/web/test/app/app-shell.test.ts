@@ -7,6 +7,7 @@ import {
 import { flushPromises } from '@vue/test-utils';
 import { setResponseStatus } from 'h3';
 import AppShell from '../../app/components/app/AppShell.vue';
+import { registerCapabilities } from '../support/capabilities';
 import { setSiteLocale } from '../support/locale';
 import { holdSignedOutRedirects } from '../support/signedOutRedirects';
 
@@ -60,6 +61,7 @@ describe('AppShell', () => {
     clearNuxtData();
     vi.mocked(navigateTo).mockClear();
     holdSignedOutRedirects();
+    registerCapabilities();
   });
 
   it('shows sign-in and registration while signed out', async () => {
@@ -276,6 +278,41 @@ describe('AppShell', () => {
       ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     await flushPromises();
     expect(vi.mocked(navigateTo)).toHaveBeenCalledWith('/guide/en');
+    wrapper.unmount();
+  });
+  it('names Tracks only when the server serves it', async () => {
+    meStatus = 200;
+    const served = await mountShell();
+    await vi.waitFor(() =>
+      expect(links(served)['Tracks']).toBe('/app/tracks'));
+    served.unmount();
+
+    clearNuxtData();
+    registerCapabilities({
+      providerLogin: true, agentAccess: true, tracks: false,
+    });
+    const absent = await mountShell();
+    await flushPromises();
+    await absent.get('[data-testid="account-menu"]').trigger('click');
+    await flushPromises();
+    expect(links(absent)['Projects']).toBe('/app/projects');
+    expect(links(absent)['Tracks']).toBeUndefined();
+    expect(document.body.querySelector('[data-testid="account-menu-skills"]'))
+      .not.toBeNull();
+    expect(document.body.querySelector('[data-testid="account-menu-tracks"]'))
+      .toBeNull();
+    absent.unmount();
+  });
+  it('asks for no capabilities while signed out', async () => {
+    meStatus = 401;
+    let reads = 0;
+    registerEndpoint('/api/v1/capabilities', () => {
+      reads += 1;
+      return { data: {} };
+    });
+    const wrapper = await mountShell('/terms');
+    await flushPromises();
+    expect(reads).toBe(0);
     wrapper.unmount();
   });
   it('shows a menu icon on phones and the person icon from 48 rem',

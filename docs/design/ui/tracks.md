@@ -16,12 +16,15 @@ The feature is “Nhật ký” in Vietnamese and “Tracks” in English.
   in. The header must not overflow at 1280 px in either language.
 - No signed-out page links to it except Knowledge articles; opening it signed
   out goes to sign in and returns.
+- The links and the project editor's section show only when the server's
+  [capabilities](../tracks-contract.md#capability) name tracks. Without them the
+  page asks for no entries and reads as a failed load, whose Retry asks again.
 - `/app/tracks` is a localized workspace route with the title “Nhật ký ·
   aboutme.vn” or “Tracks · aboutme.vn”.
 
 ## Page
 
-`/app/tracks` uses the shell's 76 rem column, as the project list does.
+`/app/tracks` uses the shell's column and gutters, as the project list does.
 
 **Header.** `PageHeader` with the lead under it:
 
@@ -62,7 +65,8 @@ months are headings.
   kind, technology and project controls, its selects at full width; chosen
   filters show under the row as removable chips from `ActiveFilters`. The
   button, badge, sheet and chips follow
-  [showcase filters](showcase-filters.md#filters-below-1024-px).
+  [showcase filters](showcase-filters.md#filters-below-1024-px). Clear all in
+  the chips moves focus to the Filters button.
 
 | Control    | Form                                                               | Vietnamese                  | English                  |
 | ---------- | ------------------------------------------------------------------ | --------------------------- | ------------------------ |
@@ -75,10 +79,10 @@ Search commits on Enter and 300 ms after typing stops, and waits while an input
 method composes a word. Nothing replaces text the person is typing: the address
 follows the field, never the reverse, until another page or Clear filters
 changes it. Any other filter sends the typed text with it. Clear filters empties
-the field and cancels a search that has not been sent; Clear all in the chips
-and the sheet resets the other filters and keeps the search text. Each select
-has a visible label above it in the sheet and a visually hidden label in the
-row.
+the field, cancels a search that has not been sent and moves focus to the first
+entry once it loads; Clear all in the chips and the sheet resets the other
+filters and keeps the search text. Each select has a visible label above it in
+the sheet and a visually hidden label in the row.
 
 | Kind          | Vietnamese | English     |
 | ------------- | ---------- | ----------- |
@@ -148,7 +152,7 @@ match the filters you chose.”
 
 | State          | What the page shows                                                                                                                                                                      |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| First load     | Three skeleton rows in one card; the count is a 6 rem skeleton                                                                                                                           |
+| Loading        | Three skeleton rows in one card while no row is on the page, also for a new filter; the first time the count is a 6 rem skeleton                                                         |
 | No entries     | One bordered panel: “Chưa có mục nào.” / “No entries yet.”, the empty lead below, the New entry button, and the link “Đọc cách ghi nhật ký” / “Read how to keep a record” to the article |
 | No match       | “Không có mục nào khớp bộ lọc.” / “No entries match these filters.” with “Xóa bộ lọc” / “Clear filters”                                                                                  |
 | Load failed    | An alert “Không tải được nhật ký.” / “Could not load your tracks.” with “Thử lại” / “Retry”; a failed Show more keeps the loaded rows                                                    |
@@ -220,8 +224,9 @@ field is locked while it runs.
 - An entry an assistant last wrote shows one muted line above the fields: “Trợ
   lý AI sửa mục này lần cuối, {time}.” or “An AI assistant last edited this
   entry, {time}.”, with a relative time.
-- Closing with unsaved changes asks “Bỏ thay đổi chưa lưu?” / “Discard unsaved
-  changes?” with “Bỏ thay đổi” / “Discard” and “Tiếp tục sửa” / “Keep editing”.
+- **Unsaved work.** This dialog, Start a project and Add to a project follow the
+  [dialog rule](projects.md#unsaved-work-in-a-dialog). In Add to a project the
+  choices count as unsaved work.
 
 | Link error           | Vietnamese                                          | English                                                              |
 | -------------------- | --------------------------------------------------- | -------------------------------------------------------------------- |
@@ -239,12 +244,15 @@ field is locked while it runs.
 | `track_entry_not_found`     | Closes and removes the row; “Mục này không còn tồn tại.” / “This entry no longer exists.”                                                                |
 | `project_not_found`         | Clears the project; “Dự án đã bị xóa. Lưu lại để giữ mục không gắn dự án.” / “That project was deleted. Save again to keep the entry without a project.” |
 | `track_limit`               | “Nhật ký đã đầy. Xóa hoặc rút gọn mục cũ để thêm mục mới.” / “Your tracks are full. Delete or shorten old entries to add new ones.”                      |
+| Session ended               | Keeps the typed text; “Phiên đăng nhập đã kết thúc. Hãy đăng nhập lại.” / “Your session ended. Sign in again.” with Open sign-in in another tab          |
 | Rate limited or unavailable | Keeps the typed text; “Chưa lưu được. Thử lại sau ít phút.” / “Could not save. Try again in a moment.”                                                   |
 
 **Delete** opens a `ConfirmDialog`: “Xóa mục này?” / “Delete this entry?”, the
 line ““{title}” sẽ bị xóa ngay và không khôi phục được.” / ““{title}” will be
 deleted at once and cannot be restored.”, and “Xóa mục” / “Delete entry”
-(`destructive`) with “Hủy” / “Cancel”.
+(`destructive`) with “Hủy” / “Cancel”. When the session ended while the entry
+dialog holds an edit, the question stays and shows the session message with Open
+sign-in in another tab.
 
 ## Start a project
 
@@ -297,6 +305,14 @@ whose result would pass a project limit is disabled with its reason: “Dự án
 đủ 20 công nghệ.” / “The project already has 20 technologies.” or “Mô tả sẽ dài
 quá giới hạn.” / “The description would pass its limit.”
 
+With a checkbox on and the project on a resume, the action waits until the
+resumes are read: a status reads “Đang kiểm tra dự án này có trên CV công khai
+nào không…” or “Checking which public resumes show this project…”. When that
+read failed, an alert reads “Chưa kiểm tra được dự án này có trên CV công khai
+nào không. Hãy thử lại, hoặc bỏ chọn các ô ở trên để chỉ gắn mục.” or “Could not
+check which public resumes show this project. Try again, or clear the boxes
+above to only link the entry.” with Retry.
+
 With a checkbox on and the project shown on at least one published resume, a
 `StatusBanner` with an alert icon reads “Dự án này đang hiển thị trên {n} CV
 công khai. Thay đổi sẽ hiện ngay trên trang dự án.” or “This project is shown on
@@ -310,6 +326,15 @@ Actions: “Thêm vào dự án” / “Add to project” and “Hủy” / “C
 | Project `revision_mismatch`     | Reads the project again, recomputes the additions, keeps the dialog open: “Dự án vừa thay đổi. Kiểm tra lại rồi thử lại.” / “The project just changed. Check and try again.”  |
 | Project saved, link failed      | Closes; the page alert “Đã cập nhật dự án, nhưng chưa gắn được mục này.” / “The project was updated, but this entry could not be linked to it.” with “Gắn lại” / “Link again” |
 | `public_state_busy`, rate limit | Keeps the choices; says to try again                                                                                                                                          |
+
+### Link again
+
+The button keeps focus while it runs. A failure shows its reason inside the
+alert each time, and an ended session adds Open sign-in in another tab. Once
+linked, the alert goes and focus moves to the entry's title. When the entry is
+gone, the alert and the row go and the status says so. When the project is gone,
+the alert goes and the status reads “Dự án đó đã bị xóa nên chưa gắn được mục
+này.” or “That project was deleted, so the entry was not linked.”
 
 ## Project editor
 

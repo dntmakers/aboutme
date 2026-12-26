@@ -4,6 +4,7 @@ import { nextTick, ref, watch } from 'vue';
 
 import IconButton from '@/components/app/IconButton.vue';
 import PageHeader from '@/components/app/PageHeader.vue';
+import { shellGutters } from '@/components/app/shellGutters';
 import StateMark from '@/components/app/StateMark.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -95,7 +96,8 @@ watch(
   <section
     ref="root"
     aria-labelledby="resume-list-title"
-    class="mx-auto w-full max-w-7xl space-y-8 px-4 py-10 sm:px-8 sm:py-12"
+    :class="shellGutters"
+    class="w-full space-y-8 py-10 sm:py-12"
     data-testid="resume-list"
   >
     <PageHeader

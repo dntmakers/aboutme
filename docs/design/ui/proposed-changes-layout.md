@@ -5,12 +5,12 @@ Sizes, breakpoints, mockups and files of the
 
 ## Layout
 
-| Width                  | Layout                                                                                                                                                                                                           |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| From 72 rem (1440 px)  | Panel in the inspector column, 22 rem, draggable to 48 rem; the preview shows the current resume                                                                                                                 |
-| 42 to 72 rem           | Horizontal rail; panel in the editor region beside the outline; the Preview tab shows the current resume                                                                                                         |
-| Below 42 rem (390 px)  | As above, full width. Card padding 12 px; 40 px buttons; Accept and Reject share the card's row equally, and Accept all and Reject all share the row after the cards; no Sections button; photo thumbnails 80 px |
-| Panel content ≥ 36 rem | A container query sets Current and Proposed side by side in two equal columns, 12 px apart; narrower, Proposed sits under Current, 8 px apart                                                                    |
+| Width                  | Layout                                                                                                                                                                                                                                          |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| From 72 rem (1440 px)  | Panel in the inspector column, 22 rem, draggable to 48 rem; the preview shows the current resume                                                                                                                                                |
+| 42 to 72 rem           | Horizontal rail; panel in the editor region beside the outline; the Preview tab shows the current resume                                                                                                                                        |
+| Below 42 rem (390 px)  | As above, full width. Card padding 12 px; 40 px buttons, 44 px under `pointer: coarse`; Accept and Reject share the card's row equally, and Accept all and Reject all share the row after the cards; no Sections button; photo thumbnails 80 px |
+| Panel content ≥ 36 rem | A container query sets Current and Proposed side by side in two equal columns, 12 px apart; narrower, Proposed sits under Current, 8 px apart                                                                                                   |
 
 - Card: `--background`, a 1 px `--border` edge, 10 px radius, 16 px padding, 12
   px between its parts, 16 px above the actions, 8 px between buttons. Buttons
@@ -58,6 +58,7 @@ Sizes, breakpoints, mockups and files of the
 | `editor/proposalState.ts`                           | The list, card, group, dialog and focus state types                 |
 | `editor/proposalValues.ts`                          | Shape checks and reading of each kind's values                      |
 | `editor/proposals/waiting.ts`                       | What the notes inject                                               |
+| `editor/proposals/changeIdentity.ts`                | Which card holds an earlier card's parts after a reload             |
 | `editor/proposalDisplay.ts`                         | API proposals to the props the components take                      |
 | `editor/proposals/types.ts`                         | The props the components take                                       |
 | `editor/proposalGuards.ts`                          | Shape checks both proposal APIs share                               |

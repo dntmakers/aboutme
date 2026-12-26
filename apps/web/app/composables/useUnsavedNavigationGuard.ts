@@ -1,4 +1,12 @@
-import { onBeforeUnmount, onMounted, type Ref } from 'vue';
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  shallowReactive,
+  shallowRef,
+  type ComputedRef,
+  type Ref,
+} from 'vue';
 import { onBeforeRouteLeave } from 'vue-router';
 
 import type { ResumeRecord } from '../stores/resumes';
@@ -36,10 +44,13 @@ export function useUnsavedNavigationGuard(
   record: Readonly<Ref<ResumeRecord | undefined>>,
   drafts?: FieldDrafts,
 ): void {
-  useLeaveGuard(() => flushAndCheckUnsaved(record.value, drafts));
+  const unsafe = (): boolean => flushAndCheckUnsaved(record.value, drafts);
+  onBeforeRouteLeave(() => !unsafe()
+    && (record.value?.discarded === true || !holdsUnsavedWork()));
+  useHeldWork(unsafe);
 }
 
-const activeGuards = new Set<() => boolean>();
+const activeGuards = shallowReactive(new Set<() => boolean>());
 
 export function holdsUnsavedWork(): boolean {
   return [...activeGuards].some((unsafe) => unsafe());
@@ -65,7 +76,40 @@ export function useHeldWork(unsafe: () => boolean): void {
 export function useLeaveGuard(
   unsafe: () => boolean,
   confirmLeave?: () => Promise<boolean>,
-): void {
-  onBeforeRouteLeave(() => !unsafe() || (confirmLeave?.() ?? false));
-  useHeldWork(unsafe);
+): () => void {
+  let released = false;
+  onBeforeRouteLeave(() => released || !holdsUnsavedWork()
+    || (confirmLeave?.() ?? false));
+  useHeldWork(() => !released && unsafe());
+  return () => {
+    released = true;
+  };
+}
+
+export interface LeaveQuestion {
+  readonly asking: ComputedRef<boolean>;
+  readonly leaveFreely: () => void;
+  answer(leave: boolean): void;
+}
+
+export function useLeaveQuestion(
+  unsafe: () => boolean = () => false,
+): LeaveQuestion {
+  const waiting = shallowRef<((leave: boolean) => void) | null>(null);
+  function answer(leave: boolean): void {
+    const resolve = waiting.value;
+    waiting.value = null;
+    resolve?.(leave);
+  }
+  const leaveFreely = useLeaveGuard(unsafe, () => {
+    answer(false);
+    return new Promise((resolve) => {
+      waiting.value = resolve;
+    });
+  });
+  return {
+    asking: computed(() => waiting.value !== null),
+    leaveFreely,
+    answer,
+  };
 }

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
 
-import ConfirmDialog from '@/components/app/ConfirmDialog.vue';
 import FormDialog from '@/components/app/FormDialog.vue';
 import FormField from '@/components/app/FormField.vue';
+import OpenSignIn from '@/components/app/OpenSignIn.vue';
 import SelectField from '@/components/app/SelectField.vue';
 import StatusBanner from '@/components/app/StatusBanner.vue';
 import ProjectTechnologies
@@ -52,7 +52,6 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ closed: []; remove: [entry: TrackEntry] }>();
 
-const discardOpen = ref(false);
 const summary = ref<InstanceType<typeof StatusBanner> | null>(null);
 const open = computed(() => props.editor.open.value);
 const draft = computed(() => props.editor.draft.value);
@@ -143,14 +142,8 @@ watch(notice, async (next) => {
 });
 
 function close(): void {
-  discardOpen.value = false;
   props.editor.close();
   emit('closed');
-}
-
-function cancel(): void {
-  if (props.editor.dirty.value) discardOpen.value = true;
-  else close();
 }
 
 function firstBlocked(): string | null {
@@ -190,9 +183,10 @@ async function reload(): Promise<void> {
     :submit-note="accountChanged ? copy.otherAccount : undefined"
     :submit-label="copy.save"
     :title="base === null ? copy.newTitle : copy.editTitle"
+    :unsaved="editor.dirty.value"
     class="sm:max-w-[36rem]"
     pinned-actions
-    @cancel="cancel"
+    @cancel="close"
     @submit="save"
   >
     <p
@@ -220,6 +214,7 @@ async function reload(): Promise<void> {
       >
         {{ copy.reload }}
       </Button>
+      <OpenSignIn v-else-if="notice === 'session-lost'" />
     </StatusBanner>
     <FormField
       id="track-date"
@@ -336,7 +331,7 @@ async function reload(): Promise<void> {
       name="projectId"
       @update:model-value="draft.projectId = $event === '' ? null : $event"
     />
-    <template #footer="{ noteId }">
+    <template #footer="{ cancel, noteId }">
       <Button
         v-if="base !== null"
         :disabled="saving"
@@ -370,15 +365,4 @@ async function reload(): Promise<void> {
       </Button>
     </template>
   </FormDialog>
-  <ConfirmDialog
-    :cancel-label="copy.keepEditing"
-    :confirm-label="copy.discard"
-    :open="discardOpen"
-    :title="copy.discardTitle"
-    cancel-action="track-keep-editing"
-    confirm-action="track-discard"
-    destructive
-    @cancel="discardOpen = false"
-    @confirm="close"
-  />
 </template>

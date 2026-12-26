@@ -6,6 +6,7 @@ import ProposalsPanel
   from '../../../app/components/editor/proposals/ProposalsPanel.vue';
 import { editorProposalsCopy } from '../../../app/i18n/editor-proposals';
 import { editorShellCopy } from '../../../app/i18n/editor-shell';
+import { projectsCopy } from '../../../app/i18n/projects';
 import { proposalClaimsCopy } from '../../../app/i18n/proposal-claims';
 import { setSiteLocale } from '../../support/locale';
 import {
@@ -15,6 +16,7 @@ import {
   deletedEntry,
   description,
   headline,
+  projectLink,
   proposal,
 } from './support';
 
@@ -558,5 +560,128 @@ describe('proposal groups and dialogs', () => {
     const buttons = [...document.body.querySelectorAll<HTMLButtonElement>(
       '[data-action^="proposal-dialog"]')];
     expect(buttons.map((button) => button.disabled)).toEqual([true, true]);
+  });
+});
+
+describe('a project another public resume may show', () => {
+  const checking = {
+    ...context, checkingProjectIds: new Set(['p']),
+  };
+  const shared = { ...context, sharedProjectIds: new Set(['p']) };
+  const confirm = () => document.body.querySelector<HTMLButtonElement>(
+    '[data-action="proposal-dialog-confirm"]')!;
+
+  it('holds Accept with the reason beside it until the check ends',
+    async () => {
+      const wrapper = await mountPanel({
+        ...ready(proposal([projectLink('a'), change('b')])),
+        context: checking,
+      });
+      const [link, other] = wrapper.findAll('article');
+      const accept = link!.get('[data-action="proposal-accept"]');
+      expect(accept.attributes('aria-disabled')).toBe('true');
+      const reason = document.getElementById(
+        accept.attributes('aria-describedby')!.split(' ').at(-1)!)!;
+      expect(reason.textContent?.trim()).toBe(copy.projectChecking);
+      expect(reason.closest('article')).toBe(link!.element);
+      await accept.trigger('click');
+      expect(wrapper.emitted('accept')).toBeUndefined();
+      expect(link!.get('[data-action="proposal-reject"]')
+        .attributes('aria-disabled')).toBeUndefined();
+      expect(other!.get('[data-action="proposal-accept"]')
+        .attributes('aria-disabled')).toBeUndefined();
+
+      const all = wrapper.get('[data-action="proposal-accept-all"]');
+      expect(all.attributes('aria-disabled')).toBe('true');
+      await all.trigger('click');
+      expect(wrapper.emitted('accept-all')).toBeUndefined();
+
+      await wrapper.setProps({ context: shared } as never);
+      expect(link!.get('[data-project-shared]').text())
+        .toContain(projectsCopy.en.sharedPublic);
+      await accept.trigger('click');
+      expect(wrapper.emitted('accept')).toEqual([['p1', 'a']]);
+    });
+
+  it('names it in Accept all, though its card is not on the page yet',
+    async () => {
+      const many = Array.from(
+        { length: 20 }, (_, index) => change(`c${index}`));
+      const wrapper = await mountPanel({
+        ...ready(proposal([...many, projectLink('late')])),
+        context: shared,
+        dialog: { kind: 'accept', proposalId: 'p1', phase: 'confirm' },
+      });
+      expect(wrapper.find('[data-project-shared]').exists()).toBe(false);
+      const question = document.body.querySelector('[role="alertdialog"]')!;
+      expect(question.textContent)
+        .toContain(copy.acceptAllShared(['Shop']));
+      expect(question.textContent).toContain(projectsCopy.en.sharedReader);
+      expect(confirm().disabled).toBe(false);
+    });
+
+  it('leaves the warning out of Reject all and of a private resume',
+    async () => {
+      const base = ready(proposal([projectLink('a'), change('b')]));
+      const reject = await mountPanel({
+        ...base,
+        context: shared,
+        dialog: { kind: 'reject', proposalId: 'p1', phase: 'confirm' },
+      });
+      expect(document.body.querySelector('[role="alertdialog"]')!.textContent)
+        .not.toContain(projectsCopy.en.sharedReader);
+      reject.unmount();
+      await mountPanel({
+        ...base,
+        context: { ...shared, publicLink: null },
+        dialog: { kind: 'accept', proposalId: 'p1', phase: 'confirm' },
+      });
+      expect(document.body.querySelector('[role="alertdialog"]')!.textContent)
+        .not.toContain(projectsCopy.en.sharedReader);
+    });
+
+  it('holds an open confirmation and says why', async () => {
+    await mountPanel({
+      ...ready(proposal([projectLink('a'), change('b')])),
+      context: checking,
+      dialog: { kind: 'accept', proposalId: 'p1', phase: 'confirm' },
+    });
+    expect(confirm().disabled).toBe(true);
+    expect(document.getElementById(
+      confirm().getAttribute('aria-describedby')!)?.textContent?.trim())
+      .toBe(copy.projectChecking);
+  });
+
+  it('opens the parts that hold the warning', async () => {
+    const fields = Array.from({ length: 7 }, (_, index) => ({
+      ...headline(), key: `personal:headline:${index}`,
+    }));
+    const link = projectLink('a');
+    const wrapper = await mountPanel({
+      ...ready(proposal([
+        { ...link, items: [...fields, ...link.items] },
+      ])),
+      context: shared,
+    });
+    expect(wrapper.find('[data-project-shared]').exists()).toBe(true);
+  });
+});
+
+describe('a list that holds only changes that no longer apply', () => {
+  it('says nothing about accepting', async () => {
+    const wrapper = await mountPanel({
+      ...ready(proposal([change('a', [headline()], {
+        status: 'stale',
+        claims: [{
+          field: 'headline', line: 'Senior', reasons: ['fact'], numbers: [],
+          source: null,
+        }],
+      })])),
+      acceptBlocked: true,
+    });
+    expect(wrapper.find('[data-proposals-effect]').exists()).toBe(false);
+    expect(wrapper.find('[data-accept-blocked]').exists()).toBe(false);
+    expect(wrapper.find('[data-claim-line]').exists()).toBe(true);
+    expect(wrapper.find('[data-claims-check]').exists()).toBe(false);
   });
 });

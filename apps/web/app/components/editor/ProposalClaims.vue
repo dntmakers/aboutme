@@ -13,6 +13,7 @@ const props = withDefaults(defineProps<{
   readonly claims: readonly ProposalClaim[];
   readonly headingId: string;
   readonly headingTag?: 'h4' | 'h5';
+  readonly stale?: boolean;
 }>(), { headingTag: 'h5' });
 const { locale } = useLocale();
 const copy = computed(() => proposalClaimsCopy[locale.value]);
@@ -65,7 +66,7 @@ async function showAll(): Promise<void> {
       {{ copy.heading }}
     </component>
     <p
-      v-if="unsourced"
+      v-if="unsourced && !stale"
       class="-mt-2 text-sm leading-normal text-muted-foreground"
       data-claims-check
     >

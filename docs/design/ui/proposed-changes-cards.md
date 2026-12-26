@@ -99,8 +99,10 @@ addresses as text. `projectPinned(time)` reads above it. Notes follow:
   with a 10 px radius when the resume is public and another public resume of the
   account already shows the project. The card is where the owner makes that
   choice, so no second question follows Accept. The note waits for the answer
-  about the other resumes, so it never flashes on a card it does not concern; an
-  answer that fails counts as shown.
+  about the other resumes, so it never flashes on a card it does not concern;
+  Accept waits for it too, with `projectChecking` under the buttons. An answer
+  that fails counts as shown. A card with more than six parts opens them all
+  when a hidden one holds this note.
 
 A stale card leaves both notes and `projectRefreshNote` out, since it cannot be
 accepted.
