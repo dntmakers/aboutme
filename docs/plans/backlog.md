@@ -13,6 +13,7 @@ that the item is still open. Delete a line when its work ships.
 - No run has shown that a real Podman secret replacement reaches the recreated server container during a [key rotation](../runbooks/key-rotation-proofs.md#before-the-first-production-rotation); the static tests stub Podman. Blocked by a non-production host with the pinned Podman and systemd.
 - No run has rebooted a host in each key-rotation stage and checked the fence, the key-change marker and the served units afterwards; the static tests simulate the [reboot](../runbooks/key-rotation-proofs.md#before-the-first-production-rotation). Blocked by the same non-production host.
 - The provider sign-in steps of the view-pass [browser proof](../runbooks/key-rotation-proofs.md#before-the-first-production-rotation) have never run against the real Google or LinkedIn pages. Blocked by a named fictional account at one of those providers.
+- [Pull deployment](../design/production-pull-deploy/README.md#release-order-and-owner-decisions) is built up to durable state and stays off. The Ansible step (`feat/pull-ansible`) and the host verifier (`feat/pull-verifier`) wait on their branches for review; execution and the approval workflow are not started. Enrollment must refuse while `/var/lib/aboutme/database-change.json` exists, because an enrolled host refuses the laptop deploy that would clear it. The verifier refuses every rollback until a page names the reviewed compatibility record's place and shape. Blocked by the owner's decision to go on.
 
 ## Acceptance evidence gaps
 
