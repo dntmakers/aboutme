@@ -1,60 +1,59 @@
 <script setup lang="ts">
-import { useId } from 'vue';
-
 defineProps<{
   readonly caption: string;
   readonly head: readonly string[];
   readonly rows: readonly (readonly string[])[];
 }>();
-
-const captionId = useId();
 </script>
 
 <template>
-  <div
-    :aria-labelledby="captionId"
-    class="overflow-x-auto focus-visible:outline-2 focus-visible:outline-ring"
-    role="region"
-    tabindex="0"
+  <table
+    class="w-full border-collapse text-left max-[42rem]:block"
+    data-testid="knowledge-table"
   >
-    <table
-      class="w-full border-collapse text-left"
-      :class="head.length >= 3 && 'min-w-[32rem]'"
-    >
-      <caption
-        :id="captionId"
-        class="pb-2 text-left text-sm font-semibold"
-      >
-        {{ caption }}
-      </caption>
-      <thead>
-        <tr>
-          <th
-            v-for="(cell, column) in head"
-            :key="column"
-            class="border-b border-border px-3 py-2.5 text-left align-top
-              text-sm font-semibold"
-            scope="col"
-          >
-            {{ cell }}
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr
-          v-for="(row, index) in rows"
-          :key="index"
+    <caption class="pb-2 text-left text-sm font-semibold max-[42rem]:block">
+      {{ caption }}
+    </caption>
+    <thead class="max-[42rem]:hidden">
+      <tr>
+        <th
+          v-for="(cell, column) in head"
+          :key="column"
+          class="border-b border-border px-3 py-2.5 text-left align-top
+            text-sm font-semibold"
+          scope="col"
         >
-          <td
-            v-for="(cell, column) in row"
-            :key="column"
-            class="px-3 py-2.5 align-top text-base"
-            :class="index > 0 && 'border-t border-hairline'"
-          >
-            {{ cell }}
-          </td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
+          {{ cell }}
+        </th>
+      </tr>
+    </thead>
+    <tbody class="max-[42rem]:block">
+      <tr
+        v-for="(row, index) in rows"
+        :key="index"
+        class="max-[42rem]:grid max-[42rem]:gap-1.5 max-[42rem]:py-3"
+        :class="index === 0
+          ? 'max-[42rem]:border-t max-[42rem]:border-border'
+          : 'border-t border-hairline'"
+      >
+        <td
+          v-for="(cell, column) in row"
+          :key="column"
+          class="px-3 py-2.5 align-top text-base wrap-anywhere
+            max-[42rem]:grid max-[42rem]:grid-cols-[6.5rem_minmax(0,1fr)]
+            max-[42rem]:gap-x-3 max-[42rem]:p-0"
+        >
+          <span
+            class="text-sm leading-[1.6] text-muted-foreground
+              min-[42rem]:hidden"
+            data-column-name
+          >{{ head[column] }}</span>
+          <span
+            :class="column === 0 && 'max-[42rem]:font-semibold'"
+            data-cell
+          >{{ cell }}</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
 </template>

@@ -73,6 +73,7 @@ const EXPECTED_TOOLS = [
   'upload_photo',
   'upsert_entry',
 ] as const;
+const REVIEW_TOOLS = [...EXPECTED_TOOLS, 'list_proposals'].sort();
 
 function stage(name: string): void {
   console.log(`mcp-ts-sdk-stage:${name}`);
@@ -128,6 +129,7 @@ function mutationState(result: {
   const structured = object(result.structuredContent);
   const state = object(structured?.state);
   const revision = structured?.revision;
+  expect(structured?.outcome).toBe('saved');
   if (state === null || typeof revision !== 'string') {
     throw new Error('MCP mutation returned invalid structured content');
   }
@@ -279,6 +281,10 @@ test('proves the official TypeScript MCP SDK client over trusted HTTPS', async (
   let teardownComplete = false;
 
   try {
+    stage('review-capability');
+    const capabilities = await fetch(new URL('/api/v1/capabilities', ORIGIN));
+    expect(object(object(await capabilities.json())?.data)?.changeReview).toBe(true);
+
     stage('discover-and-register');
     let unauthorized = false;
     try {
@@ -333,7 +339,7 @@ test('proves the official TypeScript MCP SDK client over trusted HTTPS', async (
     await expect(permissions).toContainText('Write projects');
     stage('provider-login-return-to');
     await expect(page.getByTestId('consent-return-to')).toHaveText(
-      'After you approve, you return to an app on this computer (localhost).',
+      'After you allow, you return to an assistant on this computer (localhost).',
     );
 
     stage('approve-consent');
@@ -343,7 +349,7 @@ test('proves the official TypeScript MCP SDK client over trusted HTTPS', async (
           url.origin === new URL(REDIRECT_URI).origin &&
           url.pathname === new URL(REDIRECT_URI).pathname,
       ),
-      page.getByRole('button', { name: 'Approve' }).click(),
+      page.getByRole('button', { name: 'Allow' }).click(),
     ]);
     expect(callbackURL).not.toBeNull();
     const resolvedCallback = callbackURL as URL;
@@ -367,8 +373,7 @@ test('proves the official TypeScript MCP SDK client over trusted HTTPS', async (
     stage('list-tools');
     const { tools } = await client.listTools();
     const names = tools.map((tool) => tool.name).sort();
-    expect(names).toEqual([...EXPECTED_TOOLS].sort());
-    expect(tools).toHaveLength(30);
+    expect(names).toEqual(REVIEW_TOOLS);
 
     stage('create-resume');
     const created = mutationState(
@@ -573,8 +578,8 @@ async function proveCIMDPresentation(page: Page): Promise<void> {
         await waitForHydration(page);
         await expect(page.getByRole('heading', { level: 1 })).toHaveText(
           locale === 'vi'
-            ? `${host} muốn truy cập CV của bạn.`
-            : `${host} wants access to your resumes.`,
+            ? `${host} muốn đọc CV của bạn.`
+            : `${host} wants to read your resumes.`,
         );
         await expect(page.getByTestId('consent-client-host'))
           .toHaveAttribute('dir', 'ltr');
@@ -583,8 +588,8 @@ async function proveCIMDPresentation(page: Page): Promise<void> {
           .toHaveCount(0);
         await expect(page.getByTestId('consent-loopback-warning')).toHaveText(
           locale === 'vi'
-            ? 'Chỉ cho phép nếu bạn vừa bắt đầu đăng nhập từ một ứng dụng trên máy tính này.'
-            : 'Approve only if you just started this sign-in from an app on this computer.',
+            ? 'Chỉ cho phép nếu bạn vừa bắt đầu đăng nhập từ một trợ lý trên máy tính này.'
+            : 'Allow only if you just started this sign-in from an assistant on this computer.',
         );
         await expect(page.getByTestId('consent-return-to')).toContainText(
           '(localhost).',
@@ -654,16 +659,16 @@ async function proveCIMDSDK(page: Page, clientName: string): Promise<void> {
     await page.goto(authorization.href);
     await waitForHydration(page);
     await expect(page.getByRole('heading', { level: 1 }))
-      .toHaveText('client.example wants access to your resumes and projects.');
+      .toHaveText('client.example wants to edit your resumes and projects.');
     await expect(page.getByTestId('consent-client-host')).toHaveText('client.example');
     await expect(page.getByTestId('consent-client-name')).toHaveText(clientName);
     await expect(page.getByTestId('consent-loopback-warning')).toBeVisible();
     await expect(page.getByTestId('consent-return-to')).toHaveText(
-      'After you approve, you return to an app on this computer (localhost).',
+      'After you allow, you return to an assistant on this computer (localhost).',
     );
     await Promise.all([
       page.waitForURL(`${REDIRECT_URI}**`),
-      page.getByRole('button', { name: 'Approve', exact: true }).click(),
+      page.getByRole('button', { name: 'Allow', exact: true }).click(),
     ]);
     if (callback === undefined) throw new Error('CIMD callback missing');
     expect(callback.searchParams.get('state')).toBe(provider.state());
@@ -677,7 +682,7 @@ async function proveCIMDSDK(page: Page, clientName: string): Promise<void> {
       authProvider: provider, fetch: recordingFetch,
     }));
     expect((await client.listTools()).tools.map((tool) => tool.name).sort())
-      .toEqual([...EXPECTED_TOOLS].sort());
+      .toEqual(REVIEW_TOOLS);
     stage('cimd-refresh');
     const tokens = provider.tokens();
     if (tokens === undefined) throw new Error('CIMD tokens missing');

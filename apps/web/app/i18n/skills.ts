@@ -29,6 +29,7 @@ export type SkillsCopy = {
   readonly moreProjects: (n: number) => string;
   readonly fewerProjects: string;
   readonly noneHint: string;
+  readonly openResume: (title: string) => string;
   readonly openProjects: string;
   readonly matchNote: string;
   readonly githubNote: string;
@@ -98,12 +99,17 @@ export const skillsCopy: WorkspaceCopy<SkillsCopy> = {
     notShown: 'chưa hiện trên CV nào có kỹ năng này',
     moreProjects: (n) => `Xem thêm ${n} dự án`,
     fewerProjects: 'Thu gọn',
-    noneHint: 'Chưa dự án nào trong thư viện ghi công nghệ này. Nếu bạn đã '
-      + 'dùng nó trong một dự án, hãy thêm vào phần Công nghệ của dự án đó.',
+    noneHint: 'Chưa có dự án nào trong thư viện ghi công nghệ này. Nếu bạn '
+      + 'đã dùng trong một dự án, hãy thêm vào phần Công nghệ của dự án đó. '
+      + 'Nếu tên viết chưa đúng, hãy sửa trong CV.',
+    openResume: (title) => `Mở CV “${title}”`,
     openProjects: 'Mở Dự án',
     matchNote: 'Trang này so tên kỹ năng với phần Công nghệ của từng dự án, '
       + 'không phân biệt chữ hoa, chữ thường và số phiên bản. Một mục ghi '
-      + 'nhiều kỹ năng cách nhau bằng dấu phẩy được tách thành từng kỹ năng.',
+      + 'nhiều kỹ năng cách nhau bằng dấu phẩy được tách thành từng kỹ năng; '
+      + 'nhãn nhóm ở đầu như “Backend:” được bỏ qua. Tên có dấu gạch chéo '
+      + 'như CI/CD hay HTML/CSS được giữ nguyên là một kỹ năng. Muốn tính '
+      + 'riêng, hãy viết HTML, CSS.',
     githubNote: 'Bằng chứng GitHub là kho mã, pull request hoặc bản phát '
       + 'hành bạn đã gắn vào dự án. GitHub xác nhận bạn là tác giả hoặc chủ '
       + 'sở hữu của mục đó, không xác nhận kỹ năng.',
@@ -118,8 +124,8 @@ export const skillsCopy: WorkspaceCopy<SkillsCopy> = {
     emptySkillsTitle: 'Chưa có kỹ năng nào trong CV',
     emptySkillsBody: 'Hãy thêm phần Kỹ năng vào CV. Ghi mỗi kỹ năng một '
       + 'mục, hoặc nhiều kỹ năng cách nhau bằng dấu phẩy.',
-    emptyLibrary: 'Thư viện dự án đang trống nên chưa kỹ năng nào có bằng '
-      + 'chứng. Hãy viết một dự án và ghi các công nghệ bạn đã dùng.',
+    emptyLibrary: 'Thư viện dự án đang trống nên chưa có kỹ năng nào có '
+      + 'bằng chứng. Hãy viết một dự án và ghi các công nghệ bạn đã dùng.',
     emptyFilter: 'Không có kỹ năng nào trong nhóm này.',
     truncated: 'Trang chỉ hiện 100 kỹ năng đầu tiên.',
     loading: 'Đang tải kỹ năng',
@@ -160,12 +166,16 @@ export const skillsCopy: WorkspaceCopy<SkillsCopy> = {
       `Show ${count(n, 'more project', 'more projects')}`,
     fewerProjects: 'Show fewer',
     noneHint: 'No project in your library names this technology. If you '
-      + 'used it in a project, add it to that project\'s technologies.',
+      + 'used it in a project, add it to that project\'s technologies. If '
+      + 'the name is written wrong, fix it on your resume.',
+    openResume: (title) => `Open resume “${title}”`,
     openProjects: 'Open Projects',
     matchNote: 'This page compares each skill name with the technologies of '
       + 'each project, ignoring letter case and version numbers. An entry '
       + 'that lists several skills separated by commas is split into single '
-      + 'skills.',
+      + 'skills, and a group label in front, such as “Backend:”, is left out. '
+      + 'A name with a slash, such as CI/CD or HTML/CSS, stays one skill. To '
+      + 'count them apart, write HTML, CSS.',
     githubNote: 'GitHub evidence is a repository, pull request or release '
       + 'you attached to a project. GitHub confirms that you authored or own '
       + 'that item, not the skill.',

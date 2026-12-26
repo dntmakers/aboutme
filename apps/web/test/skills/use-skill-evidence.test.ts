@@ -165,6 +165,26 @@ describe('useSkillEvidence', () => {
     expect(navigate).toHaveBeenCalledWith('/login?next=%2Fapp%2Fskills');
   });
 
+  it('returns to the address it left', async () => {
+    const navigate = vi.fn();
+    const api = fakeApi();
+    api.read.mockResolvedValue({ kind: 'failed', failure: 'session-lost' });
+    const session = fakeAuth();
+    effectScope().run(() => useSkillEvidence({
+      api,
+      auth: {
+        ...session.auth,
+        authState: session.state as unknown as ComputedRef<AuthState>,
+      },
+      navigate,
+      returnPath: () => '/app/skills?evidence=none',
+    }));
+    await flushPromises();
+
+    expect(navigate).toHaveBeenCalledWith(
+      '/login?next=%2Fapp%2Fskills%3Fevidence%3Dnone');
+  });
+
   it('leaves when the session ends elsewhere', async () => {
     const { navigate, session } = await setup([ok()]);
 

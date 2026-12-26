@@ -35,13 +35,13 @@ const article: KnowledgeArticle = {
         {
           kind: 'paragraph',
           runs: [
-            t('Mỗi hệ thống đọc một kiểu. Ví dụ, trang hỗ trợ của '
-              + 'Greenhouse, một nhà cung cấp ATS, cho biết phần mềm của họ '
-              + 'quét CV được tải lên và tự điền những trường thông tin nó '
-              + 'nhận ra. Cũng theo trang đó, CV tải lên dưới dạng ảnh thay '
-              + 'vì file tài liệu, hoặc CV phức tạp có bảng, header và '
-              + 'footer, có thể chỉ đọc được một phần hoặc không đọc được; '
-              + 'khi đó người tuyển dụng phải nhập thông tin bằng tay.'),
+            t('Mỗi hệ thống đọc một kiểu. Ví dụ, trang hỗ trợ của Greenhouse, '
+              + 'một nhà cung cấp ATS, cho biết phần mềm của họ quét CV được '
+              + 'tải lên và tự điền những trường thông tin nó nhận ra. Cũng '
+              + 'theo trang đó, CV tải lên dưới dạng ảnh thay vì file tài '
+              + 'liệu, hoặc CV phức tạp có bảng, đầu trang và chân trang, có '
+              + 'thể chỉ đọc được một phần hoặc không đọc được; khi đó người '
+              + 'tuyển dụng phải nhập thông tin bằng tay.'),
           ],
         },
         {
@@ -147,7 +147,7 @@ const article: KnowledgeArticle = {
           kind: 'paragraph',
           runs: [
             t('Thanh cấp độ là hình vẽ. Parser bỏ qua nó và chỉ đọc phần chữ '
-              + 'của mục. Nếu template của bạn có hiện cấp độ, nên đặt từ 1 '
+              + 'của mục. Nếu mẫu CV của bạn có hiện cấp độ, nên đặt từ 1 '
               + '(mới dùng trong một dự án) đến 5 (dùng hằng ngày, kèm được '
               + 'người khác). Chưa chắc thì để trống còn hơn đoán.'),
           ],
@@ -169,7 +169,7 @@ const article: KnowledgeArticle = {
         {
           kind: 'paragraph',
           runs: [
-            t('Trên aboutme.vn, trang của mỗi template có CV mẫu đều có tab '),
+            t('Trên aboutme.vn, trang của mỗi mẫu có CV mẫu đều có tab '),
             b('ATS đọc được gì'),
             t('. Tab này hiện phần văn bản thuần mà parser lấy được từ CV '
               + 'mẫu: phần đầu trang, cột chính, rồi cột bên, tiêu đề mục '
@@ -180,8 +180,8 @@ const article: KnowledgeArticle = {
           kind: 'paragraph',
           runs: [
             t('Tab này đọc CV mẫu, không đọc CV của bạn. Hãy dùng nó để biết '
-              + 'một template được đọc theo thứ tự nào trước khi chọn. Với '
-              + 'template hai cột, trang template có ghi chú rằng cột bên có '
+              + 'một mẫu CV được đọc theo thứ tự nào trước khi chọn. Với '
+              + 'mẫu hai cột, trang của mẫu có ghi chú rằng cột bên có '
               + 'thể bị đọc sau cột chính và gợi ý mẫu một cột '),
             a('ATS Plain', '/templates/ats-plain'),
             t(' khi bạn nộp qua cổng trực tuyến.'),

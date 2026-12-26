@@ -5,6 +5,8 @@ import {
 } from '@nuxt/test-utils/runtime';
 import { flushPromises } from '@vue/test-utils';
 import { defineComponent, h } from 'vue';
+import { useAccountNoticeCovered }
+  from '../app/composables/useAccountNotice';
 import SessionLostDialog from
   '../app/components/editor/SessionLostDialog.vue';
 import { sendWithCsrf } from '../app/composables/projectsApi';
@@ -245,29 +247,62 @@ describe('entering the app from a public page', () => {
     });
 });
 
-describe('the editor sign-in dialog after an account switch', () => {
-  it.each([
-    ['en', 'discards your unsaved changes', 'sign in again'],
-    ['vi', 'sẽ bỏ các thay đổi chưa lưu', 'đăng nhập lại'],
-  ] as const)('says what keeps and loses the edits in %s', async (
-    locale, lose, keep,
-  ) => {
-    setSiteLocale(locale);
-    useState('aboutme-account-pin').value = 'ada';
-    useState('aboutme-account-seen').value = 'bob';
+describe('the editor sign-in dialog', () => {
+  async function open(actions: Record<string, unknown> = {}) {
     const wrapper = await mountSuspended(SessionLostDialog, {
-      props: { open: true, actions: {} as never },
+      props: { open: true, actions: actions as never },
       attachTo: document.body,
     });
     mounted.push(wrapper);
     await flushPromises();
+    return document.body.querySelector('[role="alertdialog"]')!;
+  }
 
-    const dialog = document.body.querySelector('[role="alertdialog"]')!;
-    expect(dialog.textContent).toContain(lose);
-    expect(dialog.textContent).toContain(keep);
-    dialog.querySelector<HTMLElement>(
-      '[data-testid="account-changed-reload"]',
-    )!.click();
-    expect(reload).toHaveBeenCalledOnce();
+  it.each(['en', 'vi'] as const)(
+    'offers what keeps the draft first and focuses it in %s',
+    async (locale) => {
+      setSiteLocale(locale);
+      const discard = vi.fn();
+      const dialog = await open({ discard });
+
+      const actions = [...dialog.querySelectorAll<HTMLElement>(
+        '[data-slot="alert-dialog-footer"] [data-action]')];
+      expect(actions.map((action) => action.dataset.action)).toEqual([
+        'open-sign-in', 'resume-after-auth', 'discard-and-sign-in',
+      ]);
+      expect(document.activeElement).toBe(actions[0]);
+      expect(actions[0]!.getAttribute('target')).toBe('_blank');
+      expect(actions[2]!.textContent).toMatch(
+        locale === 'en' ? /Discard/ : /Bỏ bản nháp/);
+      expect(discard).not.toHaveBeenCalled();
+      actions[2]!.click();
+      expect(discard).toHaveBeenCalledOnce();
+    });
+
+  it.each([
+    ['en', 'sign in again as ada@example.com', 'switched accounts'],
+    ['vi', 'đăng nhập lại bằng ada@example.com', 'đã chuyển sang tài khoản'],
+  ] as const)('says once what happened and keeps the edits in %s', async (
+    locale, keep, title,
+  ) => {
+    setSiteLocale(locale);
+    useState('aboutme-account-pin').value = 'ada';
+    useState('aboutme-account-seen').value = 'bob';
+    useState('aboutme-account-pin-email').value = 'ada@example.com';
+    const dialog = await open();
+
+    expect(dialog.querySelector('[data-slot="alert-dialog-title"]')
+      ?.textContent).toContain(title);
+    expect(dialog.textContent!.split(keep)).toHaveLength(2);
+    expect(dialog.querySelector('[data-testid="held-work-notice"]'))
+      .toBeNull();
+    expect(useAccountNoticeCovered().value).toBe(true);
+    const footer = dialog.querySelector('[data-slot="alert-dialog-footer"]')!;
+    expect([...footer.classList]).toEqual(
+      expect.arrayContaining(['flex-col', 'sm:flex-col']));
+    for (const action of footer.querySelectorAll('[data-action]')) {
+      expect([...action.classList]).toContain('whitespace-normal');
+      expect([...action.classList]).not.toContain('whitespace-nowrap');
+    }
   });
 });

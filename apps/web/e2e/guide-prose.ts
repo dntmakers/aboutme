@@ -9,12 +9,12 @@ const COPY = {
       + 'settings > Connectors, rồi mỗi thành viên chọn Connect. '
       + 'Trang trợ giúp của Claude',
     other: [
-      'Để dùng https://aboutme.vn/mcp, ứng dụng cần hỗ trợ MCP từ xa '
-      + '(Streamable HTTP) và đăng nhập OAuth. Ứng dụng phải tự đăng ký '
+      'Để dùng https://aboutme.vn/mcp, trợ lý AI cần hỗ trợ MCP từ xa '
+      + '(Streamable HTTP) và đăng nhập OAuth. Trợ lý phải tự đăng ký '
       + 'hoặc dùng tài liệu mô tả ứng dụng (client ID metadata document) '
       + 'qua HTTPS.',
-      'Ứng dụng chỉ chạy máy chủ MCP cục bộ, chỉ nhận khóa API, hoặc quay '
-      + 'về một địa chỉ riêng của ứng dụng thay vì https hay localhost '
+      'Trợ lý chỉ chạy máy chủ MCP cục bộ, chỉ nhận khóa API, hoặc quay '
+      + 'về một địa chỉ riêng của mình thay vì https hay localhost '
       + 'thì chưa kết nối được.',
     ],
     after: 'Mở CV trong trình chỉnh sửa để xem lại thay đổi. Thay đổi trên '
@@ -39,12 +39,12 @@ const COPY = {
       + 'settings > Connectors, then each member chooses Connect. '
       + 'Claude\'s help page',
     other: [
-      'To use https://aboutme.vn/mcp, an app needs remote MCP support '
+      'To use https://aboutme.vn/mcp, an AI assistant needs remote MCP support '
       + '(Streamable HTTP) and OAuth sign-in. It must support automatic '
       + 'client registration or use a client ID metadata document served '
       + 'over HTTPS.',
-      'Apps that only run local MCP servers, only accept API keys, or '
-      + 'return to an app-specific address instead of https or localhost '
+      'Assistants that only run local MCP servers, only accept API keys, or '
+      + 'return to an address of their own instead of https or localhost '
       + 'cannot connect yet.',
     ],
     after: 'Open the resume in the editor to review the changes. Changes '

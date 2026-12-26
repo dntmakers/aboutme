@@ -132,7 +132,7 @@ describe('EditorShell', () => {
     expect(wrapper.get('[data-region="inspector"]').exists()).toBe(true);
     expect(wrapper.get('[data-resume-title]').text()).toBe('Fixture');
 
-    expect(wrapper.get('[aria-label="Account menu"]').exists()).toBe(true);
+    expect(wrapper.get('[aria-label="Menu and account"]').exists()).toBe(true);
     expect(wrapper.getComponent(AccountMenu).getComponent(IconButton)
       .props('tooltipSide')).toBe('bottom');
     expect(wrapper.find('[aria-label^="Switch to"]').exists()).toBe(false);
@@ -295,8 +295,11 @@ describe('EditorShell', () => {
       await wrapper.setProps({ record: published });
 
       const titleMark = wrapper.get('[data-testid="public-mark"]');
-      expect(titleMark.get('[data-public-link]').attributes('href'))
-        .toBe('/canonical-slug');
+      expect(titleMark.get('[data-public-link]').attributes()).toMatchObject({
+        href: '/canonical-slug',
+        target: '_blank',
+        rel: 'noopener noreferrer',
+      });
       expect(titleMark.attributes('data-stamp')).toBe('landing');
       expect(wrapper.find('[data-testid="preview-stamp"]').exists()).toBe(
         false,
@@ -848,7 +851,7 @@ describe('EditorShell', () => {
       }
     });
 
-  it('focuses discard inside the session-lost dialog', async () => {
+  it('focuses sign-in inside the session-lost dialog', async () => {
     const wrapper = mountShell(
       { sessionLost: true },
       { attachTo: document.body },
@@ -857,7 +860,7 @@ describe('EditorShell', () => {
     await wrapper.vm.$nextTick();
     const dialog = document.body.querySelector('[role="alertdialog"]')!;
     expect(document.activeElement).toBe(
-      dialog.querySelector('button[data-variant="ghost"]'),
+      dialog.querySelector('[data-action="open-sign-in"]'),
     );
     expect(dialog.querySelectorAll('[role="group"] button')).toHaveLength(2);
     wrapper.unmount();

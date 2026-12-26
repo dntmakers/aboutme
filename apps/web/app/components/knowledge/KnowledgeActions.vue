@@ -29,6 +29,7 @@ defineProps<{
         :class="cn(
           buttonVariants({ variant: index === 0 ? 'default' : 'outline' }),
           'h-auto min-h-10 text-center whitespace-normal',
+          'pointer-coarse:min-h-11',
         )"
         :to="action.to"
       >{{ action.label }}</NuxtLink>

@@ -130,7 +130,7 @@ host_request() {
 }
 check_review() {
   if jq -e --arg review "$1" '.phase=="planned" and .action.reviewId==$review' "$work/state" >/dev/null; then
-    operation_review_text_valid "$review_text" "$1" || fail protocol_failed
+    [[ -z $review_text ]] || operation_review_text_valid "$review_text" "$1" || fail protocol_failed
   else
     [[ -z $review_text ]] && jq -e '.phase!="planned"' "$work/state" >/dev/null || fail protocol_failed
   fi

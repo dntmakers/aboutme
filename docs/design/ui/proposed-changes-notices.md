@@ -44,10 +44,10 @@ keeps its title, client lines, scope rows and buttons. Under the scope rows:
 Both sit above the buttons, 24 px from the scope rows and from each other, and
 wrap at every width from 320 px.
 
-| Key (`consent`)  | Vietnamese                                                                                                                                                                                         | English                                                                                                                                                                          |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `reviewNote`     | Với CV đang công khai, thay đổi của ứng dụng này chờ bạn chấp nhận trong trình chỉnh sửa rồi mới được lưu. Với CV chưa công khai, hoặc CV công khai mà bạn đã tắt xem lại, thay đổi được lưu ngay. | On a published resume, this app's changes wait until you accept them in the editor. On an unpublished resume, or one where you turned review off, changes are saved at once.     |
-| `projectsReview` | Thay đổi trên một dự án đang hiện trên CV có bật xem lại cũng chờ bạn chấp nhận. Nếu dự án chỉ hiện trên CV công khai đã tắt xem lại, thay đổi sẽ công khai ngay.                                  | A change to a project shown on a resume with review on also waits until you accept it. If only published resumes with review off show the project, the change is public at once. |
+| Key (`consent`)  | Vietnamese                                                                                                                                                                                       | English                                                                                                                                                                            |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `reviewNote`     | Với CV đang công khai, thay đổi của trợ lý này chờ bạn chấp nhận trong trình chỉnh sửa rồi mới được lưu. Với CV chưa công khai, hoặc CV công khai mà bạn đã tắt xem lại, thay đổi được lưu ngay. | On a published resume, this assistant's changes wait until you accept them in the editor. On an unpublished resume, or one where you turned review off, changes are saved at once. |
+| `projectsReview` | Thay đổi trên một dự án đang hiện trên CV có bật xem lại cũng chờ bạn chấp nhận. Nếu dự án chỉ hiện trên CV công khai đã tắt xem lại, thay đổi sẽ công khai ngay.                                | A change to a project shown on a resume with review on also waits until you accept it. If only published resumes with review off show the project, the change is public at once.   |
 
 ## MCP guide
 
@@ -83,28 +83,28 @@ closed errors `owner_review_required` and `proposal_limit`
 [history contract](../resume-history-contract.md#copy) last changed. While the
 flag is on:
 
-**Connected AI agents** (“Trợ lý AI được kết nối”) takes two paragraphs in place
-of its one:
+**Connected AI assistants** (“Trợ lý AI được kết nối”) takes two paragraphs in
+place of its one:
 
-- EN, first: "An AI agent you connect can do only what you allow: read your
+- EN, first: "An AI assistant you connect can do only what you allow: read your
   resumes and, with write access, create, edit, or delete resumes and photos. It
   cannot publish or unpublish. Review is on for every published resume unless
-  you turn it off: the agent's changes are stored as proposals and reach the
-  resume only when you accept them in the editor, and the agent cannot upload a
-  photo to that resume or delete it. An agent can still change these at once: an
-  unpublished resume, including deleting it; a published resume where you turned
-  review off, where deleting it takes its link down; and a library project that
-  no resume with review on shows."
+  you turn it off: the assistant's changes are stored as proposals and reach the
+  resume only when you accept them in the editor, and the assistant cannot
+  upload a photo to that resume or delete it. An assistant can still change
+  these at once: an unpublished resume, including deleting it; a published
+  resume where you turned review off, where deleting it takes its link down; and
+  a library project that no resume with review on shows."
 - EN, second: "We keep a proposal for up to 14 days from its first change, then
   delete its content. Its outcome (accepted, rejected, expired, or withdrawn),
-  without the content, is kept for 7 more days so the agent can read it. Each
-  pending proposal also keeps the source the assistant named for new content, as
-  a kind and a short name; it is deleted with the proposed text. Revoking an
-  agent discards its waiting proposals, and deleting a resume or your account
-  deletes its proposals. An agent cannot read a resume's history or another
-  agent's proposals. Content the agent reads goes to the AI service you chose,
-  which may be outside Vietnam. You decide this transfer. You can revoke access
-  at any time in Settings."
+  without the content, is kept for 7 more days so the assistant can read it.
+  Each pending proposal also keeps the source the assistant named for new
+  content, as a kind and a short name; it is deleted with the proposed text.
+  Revoking an assistant discards its waiting proposals, and deleting a resume or
+  your account deletes its proposals. An assistant cannot read a resume's
+  history or another assistant's proposals. Content the assistant reads goes to
+  the AI service you chose, which may be outside Vietnam. You decide this
+  transfer. You can revoke access at any time in Settings."
 - VI, first: "Trợ lý AI bạn kết nối chỉ làm được những gì bạn cho phép: đọc CV,
   và nếu bạn cấp quyền ghi, tạo, sửa hoặc xóa CV và ảnh. Trợ lý không thể xuất
   bản hay hủy xuất bản CV. Mọi CV đang công khai đều được bật xem lại, trừ khi
@@ -140,7 +140,7 @@ every table.
 `legalCopy.terms`, **Your content** (“Nội dung của bạn”). While the flag is on,
 this sentence follows the one that ends “for example by publishing a resume.”:
 
-- EN: "Text an AI agent proposes for your resume is stored under the same
+- EN: "Text an AI assistant proposes for your resume is stored under the same
   permission while it waits for your decision, for up to 14 days."
 - VI: "Nội dung một trợ lý AI đề xuất cho CV của bạn được lưu theo cùng quyền
   này trong lúc chờ bạn quyết định, tối đa 14 ngày."

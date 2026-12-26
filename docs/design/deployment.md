@@ -169,9 +169,40 @@ proof.
 After the application v1 baseline, a breaking schema change uses expand,
 backfill, and contract across releases, so the previous server keeps working
 against the migrated schema. The deploy script does not test that, so
-redeploying an earlier image is a supported rollback only when the failed
-release applied no migration. Otherwise recovery is a forward fix or a
-point-in-time restore.
+redeploying an earlier image is a supported rollback only when that release
+passes the [database check](#database-check). Otherwise recovery is a forward
+fix or a point-in-time restore.
+
+### Database check
+
+A release may start only if it knows every migration and every resume document
+version that the database holds now. The deployer compares the target's own
+tagged commit with the database, and names no other release or earlier deploy:
+
+| Set               | What the release knows                                                  | What the database holds                                                   |
+| ----------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Migrations        | Every numbered SQL file in `apps/server/migrations/`                    | Every `version_id` above 0 whose latest `goose_db_version` row is applied |
+| Document versions | All `acceptedVersions` of `released-versions.json`, not only the newest | Every distinct `schema_version` in every table with that column           |
+
+- Both database sets must be covered. Each is complete: a highest number or a
+  row count can hide an unknown version below it.
+- A rollback runs no migration, so every migration of its target must also be
+  applied.
+- The check applies to every deploy and rollback, so a newer tag cut from an
+  older commit is refused too. Activation starts nothing and skips it.
+- The host measures the database for each check, as `aboutme_migrator`, which
+  owns every table. The deployer reads it after taking the operation lock,
+  before any downtime, and again once the app is down and before it renders,
+  because the serving release can store a newer document version until it stops.
+  A refusal at the second read restarts the running release.
+- A first deploy has no database to read, so it checks once, after `db-setup`
+  and before migrations.
+- An unreadable, malformed, or uncovered answer refuses. No flag overrides it.
+
+The check relies on goose writing each version row in the migration's own
+transaction, so SQL migrations with `NO TRANSACTION` and Go migrations are not
+allowed; `deploy/vn/tests/deploy-safety-test.sh` refuses both. A migration
+number and a document version keep their meaning once a release used them.
 
 Application secrets are root-owned 0400 host files on the encrypted data volume,
 supplied as named Podman secrets only to the units that need them. An
@@ -193,6 +224,10 @@ release does not read, so `restore-previous` skips the value checks and the
 floor of any setting introduced after that release. It keeps the floors of
 settings the release reads, the release fence, the line grammar, the key slots
 and the secret references.
+
+That rule assumes each release floor is the first release that reads its
+setting, and a new floor must keep it so: `CHANGE_REVIEW_ENABLED` has the floor
+v0.10.7, the first release that reads it.
 
 The TOTP key ring uses two host secret slots, selected in
 `/etc/aboutme/flags.env`; the [key-management design](totp-key-management.md)

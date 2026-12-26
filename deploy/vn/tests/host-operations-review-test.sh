@@ -47,7 +47,10 @@ account_live() { live_release=$release_doc flags_hash=$(printf '%064d' 0) db_sec
 account_attempts_stopped() { :; }
 request_unit_stopped() { :; }
 request_fence() { :; }
-request_release() { state=$(jq '.fenceHeld=false | .closureQuiescent=true | .pendingVerb="none"' <<<"$state"); operation_save; }
+request_release() {
+  state=$(jq '.fenceHeld=false | .reserved=(.phase=="planned") | .closureQuiescent=true | .pendingVerb="none"' <<<"$state")
+  operation_save
+}
 request_lock() { exec {request_fd}>"$work/request.lock"; operation_load "$id"; }
 request_start() { (operation_load "$id" && operation_effect) >/dev/null 2>&1 || true; }
 timeout() { shift; "$@"; }
@@ -125,6 +128,22 @@ refused_plan "$id" || fail 'failed delivery left the plan open'
   operation_main request <<<"{\"verb\":\"show-review\",\"kind\":\"account-delete\",\"reviewId\":\"$review\"}" >/dev/null 2>&1
 ) && fail 'interrupted review request succeeded'
 [[ -z $(ls -A "$operation_review_dir") ]] || fail 'an interrupted request retained the text'
+
+(
+  request_unit_stopped() { return 1; }
+  sleep() { SECONDS=$((SECONDS + 61)); }
+  request_fence() { state=$(jq '.fenceHeld=true' <<<"$state"); operation_save; }
+  answer=$(request_new "$review" reviewId) || fail 'a slow unit hid the request'
+  [[ $(wc -l <<<"$answer") == 1 ]] || fail 'a slow unit delivered review text'
+  slow=$(jq -r .requestId <<<"$answer")
+  [[ $(jq -r '[.phase,.outcome]|join(":")' "$operations_dir/$slow/state.json") == planned:pending ]] ||
+    fail 'a slow unit was refused without the lock'
+  printf '%s\n' "$slow" >"$work/slow"
+) || exit 1
+id=$(<"$work/slow")
+if (request_existing apply "delete-account:$id:$user:review:$review") >/dev/null 2>&1; then fail 'undelivered slow plan applied'; fi
+refused_plan "$id" || fail 'undelivered slow plan left open'
+[[ $(jq -r .fenceHeld "$operations_dir/$id/state.json") == false ]] || fail 'refused slow plan kept the fence'
 
 answer=$(request_new "$review" reviewId) || fail 'finish fixture'
 id=$(head -n1 <<<"$answer" | jq -r .requestId)

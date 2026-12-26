@@ -4,6 +4,7 @@ import { isPinnedAccount, type WriterAuth } from './pinnedWrite';
 import {
   createSharedReviewApi,
   sendReviewWrite,
+  type PublicResume,
   type SharedReviewApi,
   type WrittenReview,
   type WrittenReviewSummary,
@@ -15,7 +16,11 @@ export type WrittenListView = 'loading' | 'ready' | 'failed';
 export type WrittenDetail
   = | { readonly kind: 'loading' }
     | { readonly kind: 'failed' }
-    | { readonly kind: 'ready'; readonly review: WrittenReview };
+    | {
+      readonly kind: 'ready';
+      readonly review: WrittenReview;
+      readonly document?: PublicResume['document'];
+    };
 
 export interface WrittenReviewsDeps {
   readonly auth: WriterAuth;
@@ -31,6 +36,7 @@ export function useWrittenReviews(deps: WrittenReviewsDeps) {
   const deleting = ref<string | null>(null);
   const deleteFailed = ref(false);
   const deleted = ref(false);
+  const gone = shallowRef<{ readonly before: string | null } | null>(null);
   let ownerId = '';
   let shown = false;
   const accountChanged = useAccountChanged();
@@ -45,6 +51,7 @@ export function useWrittenReviews(deps: WrittenReviewsDeps) {
       return;
     }
     view.value = 'loading';
+    gone.value = null;
     ownerId ||= deps.auth.user.value?.id ?? '';
     const result = await api.written();
     if (accountChanged.value) return;
@@ -69,8 +76,14 @@ export function useWrittenReviews(deps: WrittenReviewsDeps) {
   async function open(id: string): Promise<void> {
     if (details.value[id]?.kind === 'ready') return;
     if (!(await isPinnedAccount(deps.auth))) return;
+    gone.value = null;
+    deleted.value = false;
     details.value = { ...details.value, [id]: { kind: 'loading' } };
-    const result = await api.writtenOne(id);
+    const item = items.value.find((candidate) => candidate.id === id);
+    const [result, published] = await Promise.all([
+      api.writtenOne(id),
+      item?.open ? api.publicResume(item.slug) : null,
+    ]);
     if (accountChanged.value) {
       const { [id]: _unread, ...rest } = details.value;
       details.value = rest;
@@ -79,9 +92,17 @@ export function useWrittenReviews(deps: WrittenReviewsDeps) {
     if (result.kind === 'ok') {
       details.value = {
         ...details.value,
-        [id]: { kind: 'ready', review: result.value },
+        [id]: {
+          kind: 'ready',
+          review: result.value,
+          ...(published?.kind === 'ok'
+            ? { document: published.value.document }
+            : {}),
+        },
       };
     } else if (result.kind === 'failed' && result.status === 404) {
+      const index = items.value.findIndex((item) => item.id === id);
+      gone.value = { before: items.value[index + 1]?.id ?? null };
       forget(id);
     } else {
       details.value = { ...details.value, [id]: { kind: 'failed' } };
@@ -93,6 +114,7 @@ export function useWrittenReviews(deps: WrittenReviewsDeps) {
     deleting.value = id;
     deleteFailed.value = false;
     deleted.value = false;
+    gone.value = null;
     const result = await sendReviewWrite(deps.auth, ownerId, (token) =>
       api.deleteWritten(id, token));
     deleting.value = null;
@@ -117,6 +139,7 @@ export function useWrittenReviews(deps: WrittenReviewsDeps) {
     deleting,
     deleteFailed,
     deleted,
+    gone,
     load,
     keep,
     open,

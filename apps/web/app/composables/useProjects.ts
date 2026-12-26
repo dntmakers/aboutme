@@ -26,6 +26,7 @@ import {
 } from '../components/projects/projectDocument';
 import { choosesTwoPublished } from '../editor/projectLinks';
 import type { ResumeSummary } from '../editor/resumeApi';
+import { signedOutRedirect } from '../utils/returnPath';
 import { isPinnedAccount } from './pinnedWrite';
 import {
   createProjectsApi,
@@ -34,12 +35,14 @@ import {
   type ProjectsApi,
 } from './projectsApi';
 import { useAccountChanged, useAuth, type AuthState } from './useAuth';
+import { holdsUnsavedWork } from './useUnsavedNavigationGuard';
 
 export interface ProjectsDeps {
   readonly api?: ProjectsApi;
   readonly auth?: ProjectAuth;
   readonly uuid?: () => string;
   readonly navigate?: (path: string) => unknown;
+  readonly returnPath?: () => string;
   readonly linker?: ProjectLinker;
 }
 
@@ -48,14 +51,30 @@ interface ResolvedDeps {
   readonly auth: ProjectAuth;
   readonly uuid: () => string;
   readonly navigate: (path: string) => unknown;
+  readonly signIn: () => Promise<boolean>;
+}
+
+export function signInFrom(
+  navigate: (path: string) => unknown,
+  returnPath?: () => string,
+): () => Promise<boolean> {
+  const route = returnPath === undefined ? useRoute() : null;
+  return async () => {
+    if (holdsUnsavedWork()) return false;
+    await navigate(signedOutRedirect(
+      returnPath?.() ?? route?.fullPath ?? '/'));
+    return true;
+  };
 }
 
 function resolve(deps: ProjectsDeps): ResolvedDeps {
+  const navigate = deps.navigate ?? ((path: string) => navigateTo(path));
   return {
     api: deps.api ?? createProjectsApi(),
     auth: deps.auth ?? useAuth(),
     uuid: deps.uuid ?? (() => crypto.randomUUID()),
-    navigate: deps.navigate ?? ((path) => navigateTo(path)),
+    navigate,
+    signIn: signInFrom(navigate, deps.returnPath),
   };
 }
 
@@ -86,8 +105,10 @@ export function followSession(
   },
 ): void {
   const accountChanged = useAccountChanged();
+  const ended = ref(false);
   let wasAuthenticated = false;
   watch(authState, (state) => {
+    ended.value = state === 'anonymous' && wasAuthenticated;
     if (accountChanged.value && state !== 'anonymous') {
       handlers.kept?.();
       return;
@@ -98,11 +119,14 @@ export function followSession(
       wasAuthenticated = true;
       handlers.signedIn();
     } else if (state === 'anonymous') {
-      if (wasAuthenticated) handlers.lost();
+      if (wasAuthenticated) handlers.kept?.();
     } else {
       handlers.failed();
     }
   }, { immediate: true });
+  watch(() => ended.value && !holdsUnsavedWork(), (leave) => {
+    if (leave) handlers.lost();
+  });
 }
 
 export function useDisposed(): Ref<boolean> {
@@ -143,7 +167,7 @@ export function useProjectList(
   locale: Readonly<Ref<Locale>>,
   deps: ProjectsDeps = {},
 ): ProjectListController {
-  const { api, auth, uuid, navigate } = resolve(deps);
+  const { api, auth, uuid, navigate, signIn } = resolve(deps);
   const linker = deps.linker ?? createProjectLinker({ auth });
   const view = ref<ProjectListView>({ kind: 'waiting-auth' });
   const createState = ref<CreateState>('idle');
@@ -175,7 +199,7 @@ export function useProjectList(
     if (result.kind === 'ok') {
       view.value = { kind: 'ready', items: result.value };
     } else if (result.kind === 'failed' && result.failure === 'session-lost') {
-      await navigate('/login');
+      if (!(await signIn())) view.value = shown ?? { kind: 'unavailable' };
     } else {
       view.value = { kind: 'unavailable' };
     }
@@ -189,7 +213,7 @@ export function useProjectList(
     failed: () => {
       view.value = { kind: 'unavailable' };
     },
-    lost: () => void navigate('/login'),
+    lost: () => void signIn(),
     kept: () => {
       view.value = shown ?? view.value;
     },
@@ -354,7 +378,7 @@ export function useProjectEditor(
   id: string,
   deps: ProjectsDeps = {},
 ): ProjectEditorController {
-  const { api, auth, uuid, navigate } = resolve(deps);
+  const { api, auth, uuid, signIn } = resolve(deps);
   const view = ref<ProjectEditorView>('waiting-auth');
   const loaded = ref<Project | null>(null);
   const draft = ref<ProjectDraft | null>(null);
@@ -398,7 +422,7 @@ export function useProjectEditor(
     } else if (result.kind === 'failed' && result.failure === 'not-found') {
       view.value = 'not-found';
     } else if (result.kind === 'failed' && result.failure === 'session-lost') {
-      await navigate('/login');
+      if (!(await signIn())) view.value = 'unavailable';
     } else {
       view.value = 'unavailable';
     }
@@ -415,7 +439,7 @@ export function useProjectEditor(
       if (loaded.value === null) view.value = 'unavailable';
     },
     lost: () => {
-      if (!dirty.value) void navigate('/login');
+      if (!dirty.value) void signIn();
     },
   });
 

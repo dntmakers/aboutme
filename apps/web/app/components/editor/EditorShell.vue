@@ -25,6 +25,7 @@ import { useStamp } from '../../composables/useStamp';
 import { useEditorProposals } from '../../composables/useEditorProposals';
 import { useEditorOutline } from '../../composables/useEditorOutline';
 import { useFeedbackLink } from '../../composables/useFeedbackLink';
+import { useFeedbackSession } from '../../composables/useFeedbackSession';
 import { linkedEntry, type EntryLocation } from '../../editor/projectLinks';
 import { canonicalPublicPath } from '../../editor/publishApi';
 import type { SaveState } from '../../editor/types';
@@ -208,6 +209,7 @@ async function openWaiting(): Promise<void> {
 }
 
 useFeedbackLink(() => (inspector.value = { kind: 'feedback' }));
+const feedback = useFeedbackSession(props.record.accepted.metadata.id);
 const openedProject = route.query.project;
 const opened = typeof openedProject === 'string'
   ? linkedEntry(document.value, openedProject)
@@ -298,6 +300,7 @@ function openInspector(
           :data-stamp="stampState === 'idle' ? undefined : stampState"
           data-testid="public-mark"
           :link="displayLink"
+          new-tab
           state="public"
         />
         <span class="flex-1" />
@@ -632,6 +635,7 @@ function openInspector(
         <FeedbackPanel
           v-else-if="inspector.kind === 'feedback'"
           :record="record"
+          :session="feedback"
           @open-part="
             (key, entryId) => entryId === null
               ? selectOutline(key)

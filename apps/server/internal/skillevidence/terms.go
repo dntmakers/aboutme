@@ -9,8 +9,10 @@ import (
 )
 
 const (
-	maxTermRunes = 120
-	separators   = ",;|•·、"
+	maxTermRunes  = 120
+	maxLabelRunes = 30
+	separators    = ",;|•·、"
+	labelEnd      = ": "
 )
 
 var versionWord = regexp.MustCompile(`^v?[0-9]+(\.[0-9x]+)*\+?$`)
@@ -24,7 +26,7 @@ func (a *Aliases) Terms(text string) []Term {
 	plain := withoutBrackets(collapseSpace(norm.NFKC.String(text)))
 	var terms []Term
 	for _, piece := range strings.FieldsFunc(plain, isSeparator) {
-		shown := collapseSpace(piece)
+		shown := withoutLabel(collapseSpace(piece))
 		if shown == "" {
 			continue
 		}
@@ -48,6 +50,14 @@ func (a *Aliases) key(name string) string {
 	rest := name[:cut]
 	if key, ok := a.names[rest]; ok {
 		return key
+	}
+	return rest
+}
+
+func withoutLabel(piece string) string {
+	label, rest, found := strings.Cut(piece, labelEnd)
+	if !found || utf8.RuneCountInString(label) > maxLabelRunes {
+		return piece
 	}
 	return rest
 }

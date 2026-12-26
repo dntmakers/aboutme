@@ -30,7 +30,8 @@ const COPY = {
     deleteEntry: 'Xóa mục', deleted: 'Đã xóa mục.',
     search: 'Tìm trong nhật ký', noMatch: 'Không có mục nào khớp bộ lọc.',
     clear: 'Xóa bộ lọc', start: 'Tạo dự án từ mục này',
-    create: 'Tạo dự án', add: 'Thêm vào dự án',
+    create: 'Tạo dự án', addToProject: 'Thêm vào dự án',
+    add: 'Thêm vào dự án',
     linked: 'Đã gắn mục với dự án “Shop site”.',
     options: (title: string) => `Tùy chọn cho “${title}”`,
   },
@@ -40,7 +41,8 @@ const COPY = {
     deleteEntry: 'Delete entry', deleted: 'Entry deleted.',
     search: 'Search your tracks', noMatch: 'No entries match these filters.',
     clear: 'Clear filters', start: 'Start a project from this entry',
-    create: 'Create project', add: 'Add to project',
+    create: 'Create project', addToProject: 'Add to a project',
+    add: 'Add to project',
     linked: 'Entry linked to “Shop site”.',
     options: (title: string) => `Options for “${title}”`,
   },
@@ -185,8 +187,9 @@ for (const width of [390, 1440]) {
       await dialog.getByLabel(copy.title, { exact: true }).fill('Cache keys');
       await noOverflow(page);
       await dialog.getByRole('button', { name: copy.save }).click();
-      await expect(page.getByRole('button', { name: 'Cache keys' }))
-        .toBeVisible();
+      await expect(
+        page.getByRole('button', { name: 'Cache keys', exact: true }),
+      ).toBeVisible();
 
       const search = page.getByRole('searchbox', { name: copy.search });
       await search.fill('nothing');
@@ -205,7 +208,7 @@ for (const width of [390, 1440]) {
 
       await page.getByRole('button', { name: copy.options('Indexing') })
         .click();
-      await page.getByRole('menuitem', { name: copy.add }).click();
+      await page.getByRole('menuitem', { name: copy.addToProject }).click();
       await dialog.locator('select').first().selectOption(PROJECT);
       await dialog.getByRole('button', { name: copy.add }).click();
       await expect(page.getByTestId('track-status')).toHaveText(copy.linked);

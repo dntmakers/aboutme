@@ -398,8 +398,8 @@ if aboutme_edge_transition aboutme_stop_edge aboutme-caddy; then fail 'accepted 
 rm "$ABOUTME_TEST_STATE/transition-persists" "$work/run/crowdsec-retention-failed"
 
 for helper in step_maintenance_up step_app_down render_all step_app_up step_maintenance_down; do
-  sed -n "/^$helper() {/,/^}/p" "$root/deploy/vn/scripts/deploy-host.sh" |
-    grep -qE 'aboutme_edge_(transition|start)' || fail "$helper lacks edge serialization"
+  grep -qE 'aboutme_edge_(transition|start)' \
+    < <(sed -n "/^$helper() {/,/^}/p" "$root/deploy/vn/scripts/deploy-host.sh") || fail "$helper lacks edge serialization"
 done
 
 for unit in aboutme-caddy aboutme-server aboutme-web \
@@ -556,4 +556,8 @@ for NOTICE_UNIT_JOB in 0 1 invalid; do
 done
 unset NOTICE_UNIT_JOB
 aboutme_assert_cutover_quiescent
+if grep -rlF 'NO TRANSACTION' --include='*.sql' "$root/apps/server/migrations" >/dev/null ||
+   grep -rqE 'goose\.(AddMigration|AddNamedMigration|NewGoMigration|WithGoMigrations)' --include='*.go' "$root/apps/server"; then
+  fail 'a migration can change the schema without its version row'
+fi
 echo "deployment safety tests passed"

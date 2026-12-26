@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
 
+import { shellGutters } from '@/components/app/shellGutters';
 import StatusBanner from '@/components/app/StatusBanner.vue';
 import ProjectLeaveDialog
   from '@/components/projects/ProjectLeaveDialog.vue';
@@ -9,12 +10,11 @@ import ReviewResume from '@/components/shared-review/ReviewResume.vue';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useSharedReview } from '@/composables/useSharedReview';
-import { useLeaveGuard } from '@/composables/useUnsavedNavigationGuard';
+import { useLeaveQuestion } from '@/composables/useUnsavedNavigationGuard';
 import { editorShellCopy } from '@/i18n/editor-shell';
 import { pageTitle } from '@/i18n/meta';
 import { projectsCopy } from '@/i18n/projects';
 import { sharedReviewCopy } from '@/i18n/shared-review';
-import { shellCopy } from '@/i18n/shell';
 import { partOptions } from '@/shared-review/anchors';
 import { signedOutRedirect } from '@/utils/returnPath';
 
@@ -66,17 +66,7 @@ async function onTabKey(event: KeyboardEvent): Promise<void> {
   document.querySelector<HTMLElement>(`[data-review-tab="${next}"]`)?.focus();
 }
 
-const leaveChoice = ref<((leave: boolean) => void) | null>(null);
-function confirmLeave(): Promise<boolean> {
-  leaveChoice.value?.(false);
-  return new Promise((resolve) => {
-    leaveChoice.value = (leave) => {
-      leaveChoice.value = null;
-      resolve(leave);
-    };
-  });
-}
-useLeaveGuard(() => dirty.value, confirmLeave);
+const leaving = useLeaveQuestion(() => dirty.value);
 
 let started = false;
 onMounted(() => {
@@ -100,14 +90,14 @@ function retry(): void {
 
 <template>
   <main
-    class="mx-auto w-full max-w-[90rem] space-y-6 px-4 py-6 sm:py-8
-      max-[72rem]:pb-24"
+    :class="shellGutters"
+    class="w-full space-y-6 py-6 sm:py-8 max-[72rem]:pb-24"
     data-testid="review-page"
   >
     <div
       v-if="view === 'loading'"
-      class="grid gap-6 min-[72rem]:grid-cols-[minmax(0,1fr)_26rem]
-        min-[72rem]:gap-8"
+      class="grid gap-6 min-[72rem]:gap-8
+        min-[72rem]:grid-cols-[minmax(46rem,1fr)_minmax(0,26rem)]"
       data-testid="review-loading"
       role="status"
     >
@@ -150,9 +140,9 @@ function retry(): void {
         {{ copy.ownBody }}
       </p>
       <NuxtLink
-        :class="[buttonVariants(), 'mt-4']"
+        :class="[buttonVariants(), 'mt-4 pointer-coarse:min-h-11']"
         to="/app/resumes"
-      >{{ shellCopy[locale].resumes }}</NuxtLink>
+      >{{ copy.ownOpen }}</NuxtLink>
     </div>
     <StatusBanner
       v-else-if="view === 'failed' || resume === null"
@@ -180,31 +170,37 @@ function retry(): void {
           {{ copy.lead }}
         </p>
         <a
-          class="justify-self-start py-2 text-link underline
-            underline-offset-4"
+          class="inline-flex items-center justify-self-start py-2 text-link
+            underline underline-offset-4 pointer-coarse:min-h-11"
           data-testid="review-public-link"
           :href="`/${encodeURIComponent(slug)}`"
+          rel="noopener noreferrer"
+          target="_blank"
         >{{ copy.viewPublic }}</a>
       </header>
       <div
         class="grid items-start gap-8
-          min-[72rem]:grid-cols-[minmax(0,1fr)_26rem]"
+          min-[72rem]:grid-cols-[minmax(46rem,1fr)_minmax(0,26rem)]"
       >
         <div
           id="review-region-resume"
+          aria-labelledby="review-tab-resume"
           class="h-[calc(100dvh-14rem)] min-w-0"
           :class="region === 'resume' ? '' : 'max-[72rem]:hidden'"
           data-region="review-resume"
+          role="tabpanel"
         >
           <ReviewResume :resume="resume" />
         </div>
         <div
           id="review-region-feedback"
+          aria-labelledby="review-tab-feedback"
           class="min-w-0 min-[72rem]:sticky min-[72rem]:top-6
             min-[72rem]:max-h-[calc(100dvh-3rem)]
             min-[72rem]:overflow-auto"
           :class="region === 'feedback' ? '' : 'max-[72rem]:hidden'"
           data-region="review-feedback"
+          role="tabpanel"
         >
           <ReviewForm
             :controller="controller"
@@ -214,6 +210,7 @@ function retry(): void {
         </div>
       </div>
       <div
+        :aria-label="copy.tabsLabel"
         class="fixed inset-x-0 bottom-0 z-40 grid grid-cols-2 gap-1 border-t
           border-border bg-background p-2
           pb-[calc(0.5rem+env(safe-area-inset-bottom))] min-[72rem]:hidden"
@@ -222,12 +219,13 @@ function retry(): void {
       >
         <Button
           v-for="tab in tabs"
+          :id="`review-tab-${tab.region}`"
           :key="tab.region"
           :aria-controls="`review-region-${tab.region}`"
           :aria-selected="region === tab.region"
           class="rounded-full font-semibold text-muted-foreground
             aria-selected:bg-foreground aria-selected:font-bold
-            aria-selected:text-background"
+            aria-selected:text-background pointer-coarse:min-h-11"
           :data-review-tab="tab.region"
           role="tab"
           :tabindex="region === tab.region ? 0 : -1"
@@ -241,9 +239,9 @@ function retry(): void {
     </template>
     <ProjectLeaveDialog
       :copy="projectsCopy[locale]"
-      :open="leaveChoice !== null"
-      @leave="leaveChoice?.(true)"
-      @stay="leaveChoice?.(false)"
+      :open="leaving.asking.value"
+      @leave="leaving.answer(true)"
+      @stay="leaving.answer(false)"
     />
   </main>
 </template>

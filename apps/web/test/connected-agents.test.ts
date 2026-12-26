@@ -259,7 +259,8 @@ describe('ConnectedAgents', () => {
       });
       await mountSuspended(ConnectedAgents);
       await flushPromises();
-      expect(navigateTo).toHaveBeenCalledWith('/login');
+      expect(navigateTo).toHaveBeenCalledWith(
+        '/login?next=%2Fapp%2Fsettings%2Fsessions');
     },
   );
 
@@ -548,7 +549,8 @@ describe('ConnectedAgents', () => {
       .click();
     await flushPromises();
     await vi.waitFor(() => {
-      expect(navigateTo).toHaveBeenCalledWith('/login');
+      expect(navigateTo).toHaveBeenCalledWith(
+        '/login?next=%2Fapp%2Fsettings%2Fsessions');
     });
   });
 
@@ -578,7 +580,8 @@ describe('ConnectedAgents', () => {
       expect(deletes).toBe(1);
       expect(agentRequests).toBe(2);
       await vi.waitFor(() => {
-        expect(navigateTo).toHaveBeenCalledWith('/login');
+        expect(navigateTo).toHaveBeenCalledWith(
+          '/login?next=%2Fapp%2Fsettings%2Fsessions');
       });
     },
   );

@@ -46,6 +46,7 @@ const vueSources = [
   'components/app/AppSeal.vue',
   'components/app/AppShell.vue',
   'components/app/AppSheetContent.vue',
+  'components/app/HeaderMenu.vue',
   'components/app/LocaleToggle.vue',
   'components/app/StateMark.vue',
   'components/editor/ConflictPanel.vue',
@@ -202,6 +203,8 @@ const functionFixtures: Readonly<Record<string, readonly unknown[]>> = {
   'import.selectedCount': [1, 1],
   'import.sizeValue': [1, 256],
   'import.sizeOver': [256],
+  'shell.accountChanged': ['ada@example.com'],
+  'shell.accountChangedHeld': ['ada@example.com', 'bob@example.com'],
 };
 const workspaceCatalogNames = new Set(
   catalogs.map((path) => path.slice(5, -3)),

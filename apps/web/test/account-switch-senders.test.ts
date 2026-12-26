@@ -284,7 +284,11 @@ function reviewSend(auth: Auth): Sender {
     },
     act: () => controller.send(),
     tokens: lastArguments(save),
-    complaints: () => [controller.banner.value],
+    complaints: () => [
+      controller.banner.value === 'accountChanged'
+        ? null
+        : controller.banner.value,
+    ],
   };
 }
 

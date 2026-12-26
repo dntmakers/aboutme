@@ -1465,7 +1465,7 @@ test("CI rejects changed job timeouts", () => {
   for (const name of Object.keys(readWorkflow("vn-infra").jobs)) {
     const vn = readWorkflow("vn-infra");
     for (const minutes of [1, 10, 20, 21]) {
-      const expected = name === "crowdsec-integration" ? 20 : 10;
+      const expected = vnTimeout(name);
       if (minutes === expected) continue;
       vn.jobs[name]["timeout-minutes"] = minutes;
       assert.throws(() => checkJobTimeouts(readWorkflow("ci"), vn), /timeout-minutes/, `${name}/${minutes}`);
@@ -1775,7 +1775,7 @@ function checkPreflightBases(ci) {
 test("VN keeps database migration in the PostgreSQL job", () => {
   const vn = readWorkflow("vn-infra");
   assert.deepEqual(Object.keys(vn.jobs).sort(), [
-    "check", "crowdsec-integration", "crowdsec-postgresql", "crowdsec-privacy-notice",
+    "check", "crowdsec-integration", "crowdsec-postgresql", "crowdsec-privacy-notice", "key-rotation",
   ]);
   const job = vn.jobs["crowdsec-postgresql"];
   const step = job.steps.find((entry) => entry.run === "sudo bash deploy/vn/tests/crowdsec-migrate-test.sh");
@@ -1803,6 +1803,65 @@ test("VN runs the shared fence test as root and nowhere else", () => {
     const vn = readWorkflow("vn-infra");
     mutate(vn.jobs.check.steps);
     assert.throws(() => checkSharedFenceStep(vn), /shared fence/);
+  }
+});
+
+const keysSuite = "deploy/vn/tests/host-operations-keys-test.sh";
+
+function checkKeyRotationSections(script, vn) {
+  const listed = script.match(/^case \$section in\n\s*all \| ([a-z |]+)\) ;;$/m)?.[1].split(" | ").sort();
+  assert.ok(listed, "keys suite section list");
+  const used = [...new Set([...script.matchAll(/\bin_section ([a-z0-9_-]+)/g)].map((match) => match[1]))].sort();
+  assert.deepEqual(used, listed, "keys suite guards match its section list");
+  const job = vn.jobs["key-rotation"];
+  assert.deepEqual([...job.strategy.matrix.section].sort(), listed, "key rotation matrix matches the suite sections");
+  assert.deepEqual(Object.keys(job.strategy.matrix), ["section"], "key rotation matrix axis");
+  assert.equal(job.strategy["fail-fast"], false, "every section finishes");
+  assert.equal(job["runs-on"], "ubuntu-24.04");
+  assert.deepEqual(job.permissions, { contents: "read" });
+  assert.equal(job["continue-on-error"], undefined);
+  const run = job.steps.find((step) => step.run);
+  assert.equal(run.run, `bash ${keysSuite} "$SECTION"`);
+  assert.equal(run.env.SECTION, "${{ matrix.section }}");
+  for (const step of job.steps) {
+    assert.equal(step.if, undefined, "key rotation steps are unconditional");
+    assert.equal(step["continue-on-error"], undefined, "key rotation failures block the job");
+  }
+}
+
+test("VN runs every key rotation section in its own matrix job", () => {
+  checkKeyRotationSections(read(keysSuite), readWorkflow("vn-infra"));
+});
+
+test("VN rejects a key rotation matrix that differs from the suite", () => {
+  const script = read(keysSuite);
+  const fixtures = [
+    ["section only in the script", script.replace("| repair) ;;", "| repair | extra) ;;") + "\nif in_section extra; then :; fi\n", () => {}, /matrix matches/],
+    ["unlisted guard", script + "\nif in_section extra; then :; fi\n", () => {}, /guards match/],
+    ["section only in the matrix", script, (job) => job.strategy.matrix.section.push("extra"), /matrix matches/],
+    ["section missing from the matrix", script, (job) => job.strategy.matrix.section.pop(), /matrix matches/],
+    ["fail fast", script, (job) => { delete job.strategy["fail-fast"]; }, /every section finishes/],
+  ];
+  for (const [name, source, mutate, diagnostic] of fixtures) {
+    const vn = readWorkflow("vn-infra");
+    mutate(vn.jobs["key-rotation"]);
+    assert.throws(() => checkKeyRotationSections(source, vn), diagnostic, name);
+  }
+});
+
+test("VN check job leaves the keys suite to its matrix and runs the other suites", () => {
+  const step = readWorkflow("vn-infra").jobs.check.steps.find((item) => item.name === "Test deployment safety");
+  const directory = mkdtempSync(join(tmpdir(), "vn-safety-loop-"));
+  try {
+    mkdirSync(join(directory, "deploy/vn/tests"), { recursive: true });
+    for (const path of [keysSuite, "deploy/vn/tests/host-operations-test.sh", "deploy/vn/tests/watch-test.sh"]) {
+      writeFileSync(join(directory, path), '#!/bin/sh\necho "$0"\n', { mode: 0o755 });
+    }
+    const result = spawnSync("bash", ["-eo", "pipefail", "-c", step.run], { cwd: directory, encoding: "utf8", timeout: 5000 });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, "deploy/vn/tests/host-operations-test.sh\n");
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
   }
 });
 
@@ -1844,8 +1903,12 @@ function checkJobTimeouts(ci, vn) {
   }
   assert.equal(ci.jobs["vn-infra"]["timeout-minutes"], undefined, "reusable VN caller inherits timeouts");
   for (const [name, job] of Object.entries(vn.jobs)) {
-    assert.equal(job["timeout-minutes"], name === "crowdsec-integration" ? 20 : 10, `VN ${name}: timeout-minutes`);
+    assert.equal(job["timeout-minutes"], vnTimeout(name), `VN ${name}: timeout-minutes`);
   }
+}
+
+function vnTimeout(name) {
+  return ["check", "crowdsec-integration", "key-rotation"].includes(name) ? 20 : 10;
 }
 
 function aggregateStep(ci) {

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
 
-import ConfirmDialog from '@/components/app/ConfirmDialog.vue';
 import FormDialog from '@/components/app/FormDialog.vue';
 import FormField from '@/components/app/FormField.vue';
+import OpenSignIn from '@/components/app/OpenSignIn.vue';
 import SelectField from '@/components/app/SelectField.vue';
 import StatusBanner from '@/components/app/StatusBanner.vue';
 import ProjectTechnologies
@@ -13,6 +13,7 @@ import { characterCount, COUNTER_WINDOW }
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { useAccountChanged } from '@/composables/useAuth';
 import { useRevealedKeys } from '@/composables/useRevealedKeys';
 import type { TrackEditorController } from '@/composables/useTracks';
 import type { Locale } from '@/i18n/locale';
@@ -20,7 +21,6 @@ import { projectsCopy } from '@/i18n/projects';
 import type { TracksCopy } from '@/i18n/tracks';
 import { trimText } from '@/utils/plainText';
 import { formatRelativeTime } from '@/utils/relativeTime';
-import { useDialogAccountChange } from './accountChange';
 import {
   BODY_BYTES,
   BODY_WARNING_BYTES,
@@ -52,7 +52,6 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ closed: []; remove: [entry: TrackEntry] }>();
 
-const discardOpen = ref(false);
 const summary = ref<InstanceType<typeof StatusBanner> | null>(null);
 const open = computed(() => props.editor.open.value);
 const draft = computed(() => props.editor.draft.value);
@@ -62,8 +61,7 @@ const saving = computed(() => props.editor.saving.value);
 const issues = computed(() => props.editor.issues.value);
 const latest = computed(() => props.editor.latest.value);
 const { technologyText } = props.editor;
-const { changed: accountChanged, showNotice }
-  = useDialogAccountChange(() => open.value);
+const accountChanged = useAccountChanged();
 const technologies
   = ref<InstanceType<typeof ProjectTechnologies> | null>(null);
 const revealed = useRevealedKeys(() => issues.value.map(issueKey));
@@ -144,14 +142,8 @@ watch(notice, async (next) => {
 });
 
 function close(): void {
-  discardOpen.value = false;
   props.editor.close();
   emit('closed');
-}
-
-function cancel(): void {
-  if (props.editor.dirty.value) discardOpen.value = true;
-  else close();
 }
 
 function firstBlocked(): string | null {
@@ -172,7 +164,6 @@ async function save(): Promise<void> {
     return;
   }
   await props.editor.save();
-  showNotice();
   if (!props.editor.open.value) emit('closed');
 }
 
@@ -192,9 +183,10 @@ async function reload(): Promise<void> {
     :submit-note="accountChanged ? copy.otherAccount : undefined"
     :submit-label="copy.save"
     :title="base === null ? copy.newTitle : copy.editTitle"
+    :unsaved="editor.dirty.value"
     class="sm:max-w-[36rem]"
     pinned-actions
-    @cancel="cancel"
+    @cancel="close"
     @submit="save"
   >
     <p
@@ -222,6 +214,7 @@ async function reload(): Promise<void> {
       >
         {{ copy.reload }}
       </Button>
+      <OpenSignIn v-else-if="notice === 'session-lost'" />
     </StatusBanner>
     <FormField
       id="track-date"
@@ -338,7 +331,7 @@ async function reload(): Promise<void> {
       name="projectId"
       @update:model-value="draft.projectId = $event === '' ? null : $event"
     />
-    <template #footer="{ noteId }">
+    <template #footer="{ cancel, noteId }">
       <Button
         v-if="base !== null"
         :disabled="saving"
@@ -372,15 +365,4 @@ async function reload(): Promise<void> {
       </Button>
     </template>
   </FormDialog>
-  <ConfirmDialog
-    :cancel-label="copy.keepEditing"
-    :confirm-label="copy.discard"
-    :open="discardOpen"
-    :title="copy.discardTitle"
-    cancel-action="track-keep-editing"
-    confirm-action="track-discard"
-    destructive
-    @cancel="discardOpen = false"
-    @confirm="close"
-  />
 </template>

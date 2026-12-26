@@ -13,7 +13,6 @@ import type { Locale } from '../../i18n/locale';
 import { publishCopy } from '../../i18n/publish';
 import { resumeListCopy } from '../../i18n/resume-list';
 import { sharedReviewCopy } from '../../i18n/shared-review';
-import { shellCopy } from '../../i18n/shell';
 import type { PartOption } from '../../shared-review/anchors';
 import {
   bodyField,
@@ -27,8 +26,11 @@ import {
   OVERALL_LIMIT,
 } from '../../shared-review/textRules';
 import { formatAbsolute } from '../editor/history/historyFormat';
+import { cleanOnChange, cleanOnPaste } from './cleanField';
 import { counterText, errorText, fieldId } from './fieldText';
 import ReviewCommentField from './ReviewCommentField.vue';
+import ReviewCommentRemoved from './ReviewCommentRemoved.vue';
+import ReviewSendResult from './ReviewSendResult.vue';
 
 const props = defineProps<{
   readonly controller: SharedReviewController;
@@ -45,9 +47,11 @@ const {
   draft,
   errors,
   full,
+  removedComment,
   review,
   saving,
   status,
+  statusId,
   waiting,
 } = props.controller;
 
@@ -102,6 +106,12 @@ const savedLine = computed(() => {
     )),
   ];
 });
+const sendResult = computed(() => {
+  const shown = banner.value;
+  return shown === 'sent' || shown === 'updated' || shown === 'fixErrors'
+    ? null
+    : shown;
+});
 const submitLabel = computed(() => {
   if (saving.value) return copy.value.sending;
   return review.value === null ? copy.value.send : copy.value.save;
@@ -132,14 +142,22 @@ async function removeComment(key: string): Promise<void> {
   }
 }
 
-function setPart(key: string, value: string): void {
-  const comment = draft.value.comments.find((item) => item.key === key);
-  if (comment !== undefined) comment.part = value;
+async function undoRemove(): Promise<void> {
+  const key = props.controller.undoRemove();
+  if (key === null) return;
+  await nextTick();
+  focusId(fieldId(bodyField(key)));
 }
 
-function setBody(key: string, value: string): void {
-  const comment = draft.value.comments.find((item) => item.key === key);
-  if (comment !== undefined) comment.body = value;
+function setPart(key: string, value: string): void {
+  const option = props.options.find((item) => item.value === value);
+  props.controller.setPart(key, value, option?.sectionType);
+}
+
+function onNameEnter(event: KeyboardEvent): void {
+  if (event.isComposing) return;
+  event.preventDefault();
+  focusId(fieldId(OVERALL_FIELD));
 }
 
 async function remove(): Promise<void> {
@@ -160,7 +178,9 @@ function loadSaved(): void {
       bg-card p-6 max-[42rem]:p-4"
     data-testid="review-form"
     novalidate
-    @submit.prevent="controller.send()"
+    @change.capture="cleanOnChange"
+    @input.capture="cleanOnPaste"
+    @submit.prevent
   >
     <StatusBanner
       v-if="banner === 'sent' || banner === 'updated'"
@@ -172,67 +192,26 @@ function loadSaved(): void {
       {{ banner === 'sent' ? copy.sent : copy.updated }}
     </StatusBanner>
     <StatusBanner
-      v-else-if="banner !== null"
+      v-else-if="banner === 'fixErrors'"
       :key="`error-${bannerId}`"
-      :data-banner="banner"
-      :focus-on-mount="banner === 'fixErrors'"
+      data-banner="fixErrors"
+      focus-on-mount
       kind="error"
     >
-      <template v-if="banner === 'fixErrors'">
-        {{ copy.fixErrors }}
-        <ul class="mt-2 grid gap-1">
-          <li
-            v-for="link in links"
-            :key="link.id"
-          >
-            <a
-              class="underline underline-offset-4"
-              data-error-link
-              :href="`#${link.id}`"
-              @click.prevent="focusId(link.id)"
-            >{{ link.text }}</a>
-          </li>
-        </ul>
-      </template>
-      <template v-else-if="banner === 'changed'">
-        {{ copy.changed }}
-        <span class="mt-2 flex flex-wrap gap-2">
-          <Button
-            data-action="review-load-saved"
-            size="sm"
-            type="button"
-            variant="outline"
-            @click="confirmLoad = true"
-          >{{ copy.loadSaved }}</Button>
-          <Button
-            data-action="review-keep-mine"
-            size="sm"
-            type="button"
-            variant="outline"
-            @click="controller.keepMine()"
-          >{{ copy.keepMine }}</Button>
-        </span>
-      </template>
-      <template v-else-if="banner === 'accountFull'">
-        {{ copy.accountFull }}
-        <NuxtLink
-          class="underline underline-offset-4"
-          to="/app/reviews"
-        >{{ copy.written }}</NuxtLink>
-      </template>
-      <template v-else-if="banner === 'sessionEnded'">
-        {{ copy.sessionEnded }}
-        <a
-          class="underline underline-offset-4"
-          data-action="review-sign-in"
-          href="/login"
-          rel="noopener noreferrer"
-          target="_blank"
-        >{{ shellCopy[locale].signIn }}</a>
-      </template>
-      <template v-else>
-        {{ copy[banner] }}
-      </template>
+      {{ copy.fixErrors }}
+      <ul class="mt-2 grid gap-1">
+        <li
+          v-for="link in links"
+          :key="link.id"
+        >
+          <a
+            class="underline underline-offset-4"
+            data-error-link
+            :href="`#${link.id}`"
+            @click.prevent="focusId(link.id)"
+          >{{ link.text }}</a>
+        </li>
+      </ul>
     </StatusBanner>
 
     <fieldset
@@ -254,10 +233,12 @@ function loadSaved(): void {
           :aria-invalid="invalid"
           autocomplete="off"
           data-review-name
+          enterkeyhint="next"
           :maxlength="NAME_LIMIT"
           :model-value="draft.name"
           required
-          @update:model-value="(value) => { draft.name = String(value); }"
+          @keydown.enter="onNameEnter"
+          @update:model-value="(value) => controller.setName(String(value))"
         />
       </FormField>
       <FormField
@@ -276,7 +257,7 @@ function loadSaved(): void {
           :model-value="draft.overall.body"
           :rows="4"
           @update:model-value="
-            (value) => { draft.overall.body = String(value); }
+            (value) => controller.setOverall(String(value))
           "
         />
         <p
@@ -304,20 +285,38 @@ function loadSaved(): void {
             data-comment-count
           >{{ count }}</span>
         </div>
-        <ReviewCommentField
+        <template
           v-for="(comment, index) in draft.comments"
           :key="comment.key"
-          :comment="comment"
-          :errors="errors"
+        >
+          <ReviewCommentRemoved
+            v-if="removedComment?.index === index"
+            :locale="locale"
+            :undoable="removedComment.undoable && !full"
+            @undo="undoRemove"
+          />
+          <ReviewCommentField
+            :comment="comment"
+            :errors="errors"
+            :locale="locale"
+            :number="index + 1"
+            :options="options"
+            @remove="removeComment(comment.key)"
+            @update:body="(value) => controller.setBody(comment.key, value)"
+            @update:part="(value) => setPart(comment.key, value)"
+          />
+        </template>
+        <ReviewCommentRemoved
+          v-if="
+            removedComment !== null
+              && removedComment.index >= draft.comments.length
+          "
           :locale="locale"
-          :number="index + 1"
-          :options="options"
-          @remove="removeComment(comment.key)"
-          @update:body="(value) => setBody(comment.key, value)"
-          @update:part="(value) => setPart(comment.key, value)"
+          :undoable="removedComment.undoable && !full"
+          @undo="undoRemove"
         />
         <Button
-          class="justify-self-start rounded-full"
+          class="justify-self-start rounded-full pointer-coarse:min-h-11"
           data-action="review-add-comment"
           :disabled="full"
           type="button"
@@ -337,7 +336,10 @@ function loadSaved(): void {
       </section>
     </fieldset>
 
-    <div class="grid gap-3">
+    <div
+      class="grid gap-3"
+      data-review-actions
+    >
       <p
         v-if="savedLine !== null"
         class="flex flex-wrap gap-x-4 text-sm text-muted-foreground"
@@ -349,13 +351,22 @@ function loadSaved(): void {
       <p class="text-sm text-muted-foreground">
         {{ copy.privacyNote }}
       </p>
+      <ReviewSendResult
+        v-if="sendResult !== null"
+        :key="bannerId"
+        :locale="locale"
+        :result="sendResult"
+        @keep-mine="controller.keepMine()"
+        @load-saved="confirmLoad = true"
+      />
       <div class="flex flex-wrap gap-3">
         <Button
           v-if="!closed"
           class="h-12 rounded-full max-[42rem]:w-full"
           data-action="review-send"
           :disabled="saving || waiting"
-          type="submit"
+          type="button"
+          @click="controller.send()"
         >
           {{ submitLabel }}
         </Button>
@@ -378,7 +389,7 @@ function loadSaved(): void {
       data-review-status
       role="status"
     >
-      {{ statusText }}
+      <span :key="statusId">{{ statusText }}</span>
     </p>
 
     <ConfirmDialog

@@ -22,7 +22,7 @@ defineProps<{
     </h3>
     <div class="mt-2">
       <p
-        class="-mt-[0.3em] line-clamp-3 pt-[0.3em] text-base
+        class="-mt-[0.3em] pt-[0.3em] text-base min-[42rem]:line-clamp-3
           text-muted-foreground"
       >
         {{ summary }}

@@ -82,8 +82,8 @@ const article: KnowledgeArticle = {
             t('Ở dòng liên hệ đầu CV, chỉ cần quận hoặc thành phố, ví dụ '),
             c('Cầu Giấy, Hà Nội'),
             t('. Địa chỉ nhà đầy đủ không giúp gì cho người đọc mà còn lộ '
-              + 'nơi ở của bạn, nên bỏ. Nếu ứng tuyển vị trí remote cho công '
-              + 'ty nước ngoài, nên ghi thêm múi giờ: '),
+              + 'nơi ở của bạn, nên bỏ. Nếu ứng tuyển vị trí làm việc từ xa '
+              + 'cho công ty nước ngoài, nên ghi thêm múi giờ: '),
             c('Ho Chi Minh City, Vietnam (UTC+7)'),
             t('.'),
           ],
@@ -273,9 +273,9 @@ const article: KnowledgeArticle = {
           runs: [
             t('Sinh viên mới ra trường và thực tập sinh ghi GPA kèm thang '
               + 'điểm: '),
-            c('GPA 3.4/4'),
+            c('GPA 3,4/4'),
             t(' hoặc '),
-            c('GPA 8.2/10'),
+            c('GPA 8,2/10'),
             t('. Trong CV tiếng Anh, ghi con số, đừng dịch xếp loại thành '
               + 'chữ. Nên ghi GPA khi bạn xếp loại Khá trở lên. Sau khoảng '
               + 'hai năm đi làm, có thể bỏ GPA nếu ứng tuyển công ty product '
@@ -312,7 +312,7 @@ const article: KnowledgeArticle = {
             t('Một đồ án tốt nghiệp ngắn cũng có thể là một gạch đầu dòng '
               + 'trong mục học vấn, kèm điểm nếu có: '),
             c('Đồ án tốt nghiệp (9,2/10): ...'),
-            t('. Còn đồ án có link repository thì đưa sang mục Dự án, viết '
+            t('. Còn đồ án có liên kết repository thì đưa sang mục Dự án, viết '
               + 'rõ phạm vi và kết quả, và không lặp lại ở học vấn. Cách '
               + 'viết có trong bài '),
             a('Biến dự án thành bằng chứng', '/guide/projects-as-proof'),
@@ -356,10 +356,10 @@ const article: KnowledgeArticle = {
           kind: 'paragraph',
           runs: [
             t('Liên kết đặt ở phần thông tin liên hệ, mỗi cái chọn đúng '
-              + 'loại: GitHub, LinkedIn hoặc Trang web. Chỉ nên đưa link '
+              + 'loại: GitHub, LinkedIn hoặc Trang web. Chỉ nên đưa liên kết '
               + 'GitHub khi các repository được ghim cho thấy việc bạn thực '
               + 'sự làm. Blog cá nhân hay slide bài nói đặt ở Trang web hoặc '
-              + 'ở link của dự án. Không đưa Facebook.'),
+              + 'ở liên kết của dự án. Không đưa Facebook.'),
           ],
         },
         {
@@ -371,9 +371,9 @@ const article: KnowledgeArticle = {
             c('Zalo'),
             t('. Chỉ ghi '),
             c('cùng số'),
-            t(' khi nó trỏ đúng số điện thoại đang hiện trên CV; nếu không '
-              + 'thì ghi số bạn đồng ý chia sẻ. Bản tiếng Anh bỏ dòng này để '
-              + 'phần đầu chỉ còn điện thoại, email và các link nghề nghiệp.'),
+            t(' khi nó trỏ đúng số điện thoại đang hiện trên CV; nếu không thì '
+              + 'ghi số bạn đồng ý chia sẻ. Bản tiếng Anh bỏ dòng này để phần '
+              + 'đầu chỉ còn điện thoại, email và các liên kết nghề nghiệp.'),
           ],
         },
         {
@@ -387,7 +387,10 @@ const article: KnowledgeArticle = {
       ],
     },
   ],
-  actions: [{ label: 'Tạo CV', to: '/templates' }],
+  actions: [
+    { label: 'Tạo CV của bạn', to: '/app/resumes' },
+    { label: 'Xem mẫu CV', to: '/templates' },
+  ],
   sources: [
     {
       label: 'ETS: bài thi TOEIC Listening and Reading',

@@ -230,7 +230,7 @@ inside each write transaction. Every failure refuses.
    tracked floor to the first release, because an older release cannot read a
    grant with a tracks scope.
 3. The [Knowledge](knowledge.md) article `keep-a-record` ships with the first
-   release or later.
+   release. Its text on assistants changes with the second.
 
 A rollback of the first release leaves the table unread. The migration's down
 step refuses while a grant or code holds a tracks scope.

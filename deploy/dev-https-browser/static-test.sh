@@ -128,7 +128,13 @@ const browserLimit = Number(/--timeout (\d+) -- "\$root\/deploy\/dev-https-brows
 assert.ok(browserLimit * 1000 > guards.TEST_TIMEOUT_MS, 'the wrapper stops the browser before cleanup ends');
 
 const spec = read('host-operations-production.spec.ts');
-assert.ok(spec.indexOf('matchesProofIdentity(') < spec.indexOf("getByTestId('totp-setup-start')"), 'identity is checked after enrollment starts');
+const enroll = spec.slice(spec.indexOf('async function enrollTotp('), spec.indexOf('\n}\n', spec.indexOf('async function enrollTotp(')));
+const identified = enroll.indexOf('requireProofAccount(page, slug)');
+assert.ok(identified !== -1 && identified < enroll.indexOf("getByTestId('totp-setup-start')"), 'enrollment starts before the identity check');
+assert.equal(await guards.settlesBy(Promise.resolve(), Date.now() + 5_000), true);
+assert.equal(await guards.settlesBy(Promise.reject(new Error('late')), Date.now() + 5_000), true);
+assert.equal(await guards.settlesBy(new Promise(() => {}), Date.now() + 20), false);
+assert.ok(spec.indexOf('settlesBy(') !== -1 && spec.indexOf('settlesBy(') < spec.indexOf('removeTotp(browser, totpWitness)'), 'cleanup starts while a phase still runs');
 assert.ok(spec.includes('retryUntil(') && spec.includes('FACTOR_REMAINS'));
 NODE
 

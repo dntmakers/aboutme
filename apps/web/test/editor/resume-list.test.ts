@@ -124,13 +124,15 @@ describe('useResumeList', () => {
         list: vi.fn().mockResolvedValue({ kind: 'ready', items: [] }),
       } as never),
       authState,
+      returnPath: () => '/app/resumes',
     });
     await nextTick();
 
     authState.value = 'anonymous';
     await nextTick();
 
-    expect(vi.mocked(navigateTo)).toHaveBeenLastCalledWith('/login');
+    expect(vi.mocked(navigateTo)).toHaveBeenLastCalledWith(
+      '/login?next=%2Fapp%2Fresumes');
   });
 
   it.each([
@@ -833,10 +835,10 @@ describe('useResumeList', () => {
       });
       const list = wrapper.get('[data-testid="resume-list"]');
       expect(list.classes()).toEqual(expect.arrayContaining([
-        'mx-auto',
         'w-full',
-        'max-w-7xl',
-        'px-4',
+        'px-[max(1rem,calc((100vw-75rem)/2))]',
+        'md:px-[max(1.5rem,calc((100vw-75rem)/2))]',
+        'lg:px-[max(2rem,calc((100vw-75rem)/2))]',
         'py-10',
         'space-y-8',
       ]));
@@ -1586,10 +1588,14 @@ describe('useResumeList', () => {
     dialog.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
     );
+    await flushPromises();
+    expect(wrapper.emitted('close')).toBeUndefined();
+    document.body.querySelector<HTMLElement>(
+      '[data-action="dialog-discard"]')!.click();
     await nextTick();
     expect(wrapper.emitted('close')).toHaveLength(1);
     await wrapper.setProps({ item: null });
-    await nextTick();
+    await flushPromises();
     expect(document.activeElement).toBe(trigger);
     wrapper.unmount();
     trigger.remove();
@@ -2048,7 +2054,8 @@ describe('resume list page language action', () => {
       try {
         context.api.read.mockResolvedValue({ kind: 'session-lost' });
         await context.selectTwin();
-        expect(navigateTo).toHaveBeenLastCalledWith('/login');
+        expect(navigateTo).toHaveBeenLastCalledWith(
+          '/login?next=%2Fapp%2Fresumes');
         expect(context.coordinator.createResume).not.toHaveBeenCalled();
       } finally {
         context.dispose();

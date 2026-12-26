@@ -7,6 +7,7 @@ import {
 import { flushPromises } from '@vue/test-utils';
 import { setResponseStatus } from 'h3';
 import AppShell from '../../app/components/app/AppShell.vue';
+import { registerCapabilities } from '../support/capabilities';
 import { setSiteLocale } from '../support/locale';
 import { holdSignedOutRedirects } from '../support/signedOutRedirects';
 
@@ -24,8 +25,10 @@ const me = {
   },
 };
 let meStatus = 401;
+let meReads = 0;
 mockNuxtImport('navigateTo', () => vi.fn());
 registerEndpoint('/api/v1/me', (event) => {
+  meReads += 1;
   if (meStatus !== 200) {
     setResponseStatus(event, meStatus);
     return { error: { code: 'session_required', message: 'Sign in.' } };
@@ -58,10 +61,12 @@ describe('AppShell', () => {
     clearNuxtData();
     vi.mocked(navigateTo).mockClear();
     holdSignedOutRedirects();
+    registerCapabilities();
   });
 
   it('shows sign-in and registration while signed out', async () => {
     meStatus = 401;
+    meReads = 0;
     const wrapper = await mountShell('/forgot-password');
     await flushPromises();
     const found = links(wrapper);
@@ -71,6 +76,8 @@ describe('AppShell', () => {
     expect(found['Resumes']).toBeUndefined();
     expect(found['Settings']).toBeUndefined();
     expect(wrapper.find('[data-testid="account-menu"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="site-menu"]').exists()).toBe(true);
+    expect(meReads).toBe(1);
   });
   it('shows the signed-out shell when /me returns a server error', async () => {
     meStatus = 500;
@@ -180,7 +187,7 @@ describe('AppShell', () => {
     expect(found['Library']).toBe('/templates');
     expect(found['Sign in']).toBeUndefined();
     expect(found['Create account']).toBeUndefined();
-    expect(wrapper.get('[aria-label="Account menu"]').exists()).toBe(true);
+    expect(wrapper.get('[aria-label="Menu and account"]').exists()).toBe(true);
     expect(
       document.body.querySelector('[data-testid="account-menu"] [onerror]'),
     ).toBeNull();
@@ -245,24 +252,110 @@ describe('AppShell', () => {
     },
   );
 
-  it('orders Projects, Tracks, Skills, Views in the account menu', async () => {
+  it('lists the places first, then settings, theme and log out', async () => {
     meStatus = 200;
-    const wrapper = await mountShell();
+    const wrapper = await mountShell('/app/projects/project-1');
     await flushPromises();
     await wrapper.get('[data-testid="account-menu"]').trigger('click');
     await flushPromises();
-    const items = [...document.body.querySelectorAll<HTMLElement>(
-      '[data-testid^="account-menu-"]',
-    )].map((item) => item.dataset.testid);
-    expect(items.slice(0, 4)).toEqual([
-      'account-menu-projects', 'account-menu-tracks', 'account-menu-skills',
-      'account-menu-views',
+    const rows = [...document.body.querySelectorAll<HTMLElement>(
+      '[role="menu"] :is([role="menuitem"], [role="separator"])',
+    )];
+    expect(rows.map((row) => row.getAttribute('role') === 'separator'
+      ? '---'
+      : row.textContent?.trim())).toEqual([
+      'Resumes', 'Projects', 'Tracks', 'Skills', 'Views', 'Feedback', '---',
+      'Library', 'Community', 'Guides', '---', 'Settings',
+      expect.stringMatching(/^(?:Dark|Light) theme$/u), 'Log out',
     ]);
+    expect(rows.filter((row) => row.classList.contains('sm:hidden'))
+      .map((row) => row.textContent?.trim()))
+      .toEqual(['', 'Library', 'Community']);
+    expect(rows.filter((row) => row.getAttribute('aria-current') === 'page')
+      .map((row) => row.dataset.testid)).toEqual(['account-menu-projects']);
     document.body
-      .querySelector<HTMLElement>('[data-testid="account-menu-projects"]')
+      .querySelector<HTMLElement>('[data-testid="account-menu-guides"]')
       ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     await flushPromises();
-    expect(vi.mocked(navigateTo)).toHaveBeenCalledWith('/app/projects');
+    expect(vi.mocked(navigateTo)).toHaveBeenCalledWith('/guide/en');
+    wrapper.unmount();
+  });
+  it('names Tracks only when the server serves it', async () => {
+    meStatus = 200;
+    const served = await mountShell();
+    await vi.waitFor(() =>
+      expect(links(served)['Tracks']).toBe('/app/tracks'));
+    served.unmount();
+
+    clearNuxtData();
+    registerCapabilities({
+      providerLogin: true, agentAccess: true, tracks: false,
+    });
+    const absent = await mountShell();
+    await flushPromises();
+    await absent.get('[data-testid="account-menu"]').trigger('click');
+    await flushPromises();
+    expect(links(absent)['Projects']).toBe('/app/projects');
+    expect(links(absent)['Tracks']).toBeUndefined();
+    expect(document.body.querySelector('[data-testid="account-menu-skills"]'))
+      .not.toBeNull();
+    expect(document.body.querySelector('[data-testid="account-menu-tracks"]'))
+      .toBeNull();
+    absent.unmount();
+  });
+  it('asks for no capabilities while signed out', async () => {
+    meStatus = 401;
+    let reads = 0;
+    registerEndpoint('/api/v1/capabilities', () => {
+      reads += 1;
+      return { data: {} };
+    });
+    const wrapper = await mountShell('/terms');
+    await flushPromises();
+    expect(reads).toBe(0);
+    wrapper.unmount();
+  });
+  it('shows a menu icon on phones and the person icon from 48 rem',
+    async () => {
+      meStatus = 200;
+      const wrapper = await mountShell();
+      await flushPromises();
+      const trigger = wrapper.get('[data-testid="account-menu"]');
+      expect(trigger.get('.lucide-menu').classes()).toContain('md:hidden');
+      expect(trigger.get('.lucide-user-round').classes())
+        .toContain('max-md:hidden');
+      expect(trigger.classes()).toContain('pointer-coarse:after:-inset-1');
+      wrapper.unmount();
+    });
+  it.each([
+    ['vi', ['Thư viện', 'Cộng đồng', 'Cẩm nang'], '/guide'],
+    ['en', ['Library', 'Community', 'Guides'], '/guide/en'],
+  ] as const)('reaches the guides from a signed-out phone in %s', async (
+    locale, places, target,
+  ) => {
+    meStatus = 401;
+    setSiteLocale(locale);
+    const wrapper = await mountShell('/templates');
+    await flushPromises();
+    const trigger = wrapper.get('[data-testid="site-menu"]');
+    expect(trigger.attributes('aria-label')).toBe('Menu');
+    expect(trigger.classes()).toContain('min-[44rem]:hidden');
+    expect(wrapper.get('.theme-toggle').classes())
+      .toContain('max-[44rem]:hidden');
+    expect(wrapper.get('nav a[href="/showcase"]').classes())
+      .toContain('max-[22.5rem]:hidden');
+    await trigger.trigger('click');
+    await flushPromises();
+    const items = [...document.body.querySelectorAll<HTMLElement>(
+      '[role="menuitem"]',
+    )];
+    expect(items.slice(0, 3).map((item) => item.textContent?.trim()))
+      .toEqual(places);
+    expect(items).toHaveLength(4);
+    expect(items[0]?.getAttribute('aria-current')).toBe('page');
+    items[2]?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await flushPromises();
+    expect(vi.mocked(navigateTo)).toHaveBeenCalledWith(target);
     wrapper.unmount();
   });
   it('navigates from account menu and logs out', async () => {
@@ -295,7 +388,7 @@ describe('AppShell', () => {
     await flushPromises();
     expect(wrapper.find('[aria-label^="Switch to"]').exists()).toBe(false);
 
-    await wrapper.get('[aria-label="Account menu"]').trigger('click');
+    await wrapper.get('[aria-label="Menu and account"]').trigger('click');
     await flushPromises();
     const toggle = document.body.querySelector<HTMLElement>(
       '[data-testid="theme-toggle"]',
@@ -385,7 +478,7 @@ describe('AppShell', () => {
     const wrapper = await mountShell('/');
     await flushPromises();
     expect(wrapper.find('[data-testid="landing-locale"]').exists()).toBe(true);
-    expect(wrapper.find('[aria-label="Account menu"]').exists()).toBe(true);
+    expect(wrapper.find('[aria-label="Menu and account"]').exists()).toBe(true);
     wrapper.unmount();
   });
   it('localizes the shell on the account pages', async () => {
@@ -533,7 +626,7 @@ describe('AppShell', () => {
     await flushPromises();
     await wrapper.get('[data-testid="account-menu"]').trigger('click');
     await flushPromises();
-    expect(wrapper.get('[aria-label="Tài khoản"]').exists()).toBe(true);
+    expect(wrapper.get('[aria-label="Menu và tài khoản"]').exists()).toBe(true);
     expect(document.body.querySelector('[data-testid="account-menu-views"]')
       ?.textContent).toContain('Lượt xem');
     expect(document.body.querySelector('[data-testid="account-menu-settings"]')

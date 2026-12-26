@@ -46,7 +46,7 @@ describe('knowledge addresses', () => {
     '/guide/mcp',
     '/guide/en/mcp',
     '/guide/en/en',
-    '/guide/keep-a-record',
+    '/guide/not-an-article',
     '/guide/ATS-basics',
     '/guide/ats-basics/more',
     '/guides',
@@ -65,7 +65,7 @@ describe('knowledge addresses', () => {
       expect(isIndexablePath(path), path).toBe(true);
       expect(hasSiteFooter(path), path).toBe(true);
     }
-    expect(isIndexablePath('/guide/keep-a-record')).toBe(false);
+    expect(isIndexablePath('/guide/not-an-article')).toBe(false);
     expect(hasSiteFooter('/guide/unknown')).toBe(false);
   });
 });

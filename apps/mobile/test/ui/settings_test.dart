@@ -44,12 +44,13 @@ void main() {
       prepare: (app) => app.server.account.agents.first['connected'] = false,
     );
     final words = app.words;
+    final name = app.server.account.agents.first['clientName']! as String;
     await app.go('/settings/agents');
     await app.see(words.agentsDisconnected);
     expect(find.text(words.agentsRevoke), findsNothing);
     await app.tapText(words.agentsWithdraw);
     expect(find.text(words.agentsWithdrawTitle), findsOneWidget);
-    expect(find.text(words.agentsWithdrawDescription), findsOneWidget);
+    expect(find.text(words.agentsWithdrawDescription(name)), findsOneWidget);
     await app.tap(find.text(words.agentsWithdraw).last);
     expect(app.server.count('revokeAgentGrant'), 1);
     expect(find.text(words.agentsEmptyTitle), findsOneWidget);

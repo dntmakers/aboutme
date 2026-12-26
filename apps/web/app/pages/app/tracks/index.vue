@@ -3,7 +3,9 @@ import { Plus } from '@lucide/vue';
 import { computed, nextTick, ref, watch } from 'vue';
 
 import ConfirmDialog from '@/components/app/ConfirmDialog.vue';
+import OpenSignIn from '@/components/app/OpenSignIn.vue';
 import PageHeader from '@/components/app/PageHeader.vue';
+import { shellGutters } from '@/components/app/shellGutters';
 import StatusBanner from '@/components/app/StatusBanner.vue';
 import { projectName } from '@/components/projects/projectDocument';
 import TrackAddToProjectDialog
@@ -26,7 +28,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTrackProjects } from '@/composables/useTrackProjects';
-import { useLeaveGuard } from '@/composables/useUnsavedNavigationGuard';
+import { useLeaveQuestion } from '@/composables/useUnsavedNavigationGuard';
 import {
   useTrackDelete,
   useTrackEditor,
@@ -35,27 +37,39 @@ import {
 } from '@/composables/useTracks';
 import { workspaceTitles } from '@/i18n/meta';
 import { projectsCopy } from '@/i18n/projects';
+import { shellCopy } from '@/i18n/shell';
 import { tracksCopy } from '@/i18n/tracks';
-import { signedOutRedirect } from '@/utils/returnPath';
+import { knowledgePath } from '../../../knowledge/paths';
 
 const locale = useRouteLocale();
 const copy = computed(() => tracksCopy[locale.value]);
+const shell = computed(() => shellCopy[locale.value]);
 useHead({ title: computed(() => workspaceTitles[locale.value].tracks) });
 
 const route = useRoute();
 const router = useRouter();
 const auth = useAuth();
 const now = ref(useNow());
+const leaving = useLeaveQuestion();
 const filters = computed(() => parseTrackQuery(route.query));
-const list = useTrackList(filters);
-const projects = useTrackProjects(list);
+const capabilities = useCapabilities();
+const list = useTrackList(filters, {
+  served: computed(() => capabilities.tracks.value
+    || (capabilities.resolved.value ? false : null)),
+});
+const projects = useTrackProjects(list, {
+  navigate: (path) => {
+    leaving.leaveFreely();
+    return navigateTo(path);
+  },
+});
 const status = ref('');
 const filterBar = ref<InstanceType<typeof TrackFilters> | null>(null);
+const results = ref<HTMLElement | null>(null);
 const editor = useTrackEditor(list, onStatus);
 const remover = useTrackDelete(list, onStatus);
 const starting = ref<TrackEntry | null>(null);
 const adding = ref<TrackEntry | null>(null);
-const leaving = ref<((leave: boolean) => void) | null>(null);
 let returnId: string | null = null;
 let afterDelete: string | null = null;
 let deleting: string | null = null;
@@ -76,8 +90,16 @@ function replaceFilters(next: TrackFilterValues): void {
 
 function clearFilters(): void {
   filterBar.value?.clearSearch();
+  results.value?.focus({ preventScroll: true });
   replaceFilters({});
 }
+
+watch(() => list.refreshing.value, async (refreshing) => {
+  if (refreshing) return;
+  await nextTick();
+  if (document.activeElement !== results.value) return;
+  results.value?.querySelector<HTMLElement>('[data-track-title]')?.focus();
+});
 
 watch(() => route.query, (query) => {
   if (route.path === '/app/tracks' && !isCanonicalTrackQuery(query)) {
@@ -94,30 +116,9 @@ watch([() => projects.loaded.value, () => filters.value.projectId], () => {
     replaceFilters({ ...filters.value, projectId: undefined });
   }
 });
-watch(() => auth.authState.value, (state, previous) => {
-  if (state === 'authenticated') {
-    void projects.load();
-  } else if (
-    state === 'anonymous'
-    && previous === 'authenticated'
-    && !editor.dirty.value
-  ) {
-    void navigateTo(signedOutRedirect(route.fullPath));
-  }
+watch(() => auth.authState.value === 'authenticated', (signedIn) => {
+  if (signedIn) void projects.load();
 }, { immediate: true });
-
-useLeaveGuard(
-  () => editor.dirty.value,
-  () => new Promise<boolean>((resolve) => {
-    leaving.value = resolve;
-  }),
-);
-
-function answerLeave(leave: boolean): void {
-  const resolve = leaving.value;
-  leaving.value = null;
-  resolve?.(leave);
-}
 
 function onStatus(next: TrackStatus): void {
   status.value = {
@@ -212,9 +213,27 @@ function linked(name: string): void {
     name.trim() || projectsCopy[locale.value].untitled);
 }
 
+const linkNotice = computed(() => {
+  switch (projects.linkNotice.value) {
+    case 'try-again': return copy.value.tryAgain;
+    case 'session-lost': return copy.value.sessionLost;
+    default: return '';
+  }
+});
+
 async function linkAgain(): Promise<void> {
-  const name = await projects.linkAgain();
-  if (name !== null) linked(name);
+  status.value = '';
+  const outcome = await projects.linkAgain();
+  if (outcome.kind === 'open') return;
+  if (outcome.kind === 'linked') linked(outcome.name);
+  else if (outcome.kind === 'entry-gone') onStatus('gone');
+  else status.value = copy.value.linkProjectGone;
+  focusLater(titleSelector(outcome.entryId), ...NEW_ENTRY);
+}
+
+async function retry(): Promise<void> {
+  if (capabilities.tracks.value) await list.retry();
+  else await capabilities.refresh();
 }
 
 async function showMore(): Promise<void> {
@@ -228,8 +247,8 @@ async function showMore(): Promise<void> {
 
 <template>
   <main
-    class="mx-auto w-full max-w-[78rem] space-y-4 px-4 pt-6 pb-10 sm:space-y-6
-      sm:py-12"
+    :class="shellGutters"
+    class="w-full space-y-4 pt-6 pb-10 sm:space-y-6 sm:py-12"
     data-testid="tracks-page"
   >
     <div class="space-y-1 sm:space-y-2">
@@ -295,9 +314,18 @@ async function showMore(): Promise<void> {
           ? copy.startLinkFailed(projects.unlinked.value.name)
           : copy.addLinkFailed }}
       </p>
+      <p
+        class="empty:hidden"
+        data-testid="track-link-notice"
+      >
+        {{ linkNotice }}
+      </p>
+      <OpenSignIn
+        v-if="projects.linkNotice.value === 'session-lost'"
+      />
       <Button
-        :disabled="projects.busy.value"
-        class="mt-2 pointer-coarse:h-11"
+        :aria-disabled="projects.busy.value || undefined"
+        class="mt-2 aria-disabled:opacity-50 pointer-coarse:h-11"
         data-action="track-link-again"
         size="sm"
         type="button"
@@ -316,28 +344,37 @@ async function showMore(): Promise<void> {
       {{ status }}
     </p>
 
-    <TrackList
-      :copy="copy"
-      :entries="list.entries.value"
-      :filtered="hasEntries && hasTrackFilters(filters)"
-      :loading-more="list.loadingMore.value"
-      :locale="locale"
-      :more="list.nextCursor.value !== null"
-      :more-failed="list.moreFailed.value"
-      :no-projects="projects.loaded.value
-        && projects.library.value.length === 0"
-      :project-limit="projects.atLimit.value"
-      :project-names="projectNames"
-      :view="list.view.value"
-      @add="openAdd"
-      @clear="clearFilters"
-      @create="openEditor(null)"
-      @edit="openEditor"
-      @remove="requestDelete"
-      @retry="list.retry()"
-      @show-more="showMore"
-      @start="openStart"
-    />
+    <div
+      ref="results"
+      class="outline-none"
+      data-testid="tracks-results"
+      tabindex="-1"
+    >
+      <TrackList
+        :article-path="knowledgePath('keep-a-record', locale)"
+        :copy="copy"
+        :entries="list.entries.value"
+        :filtered="hasEntries && hasTrackFilters(filters)"
+        :loading-more="list.loadingMore.value"
+        :locale="locale"
+        :more="list.nextCursor.value !== null"
+        :more-failed="list.moreFailed.value"
+        :no-projects="projects.loaded.value
+          && projects.library.value.length === 0"
+        :project-limit="projects.atLimit.value"
+        :project-names="projectNames"
+        :refreshing="list.refreshing.value"
+        :view="list.view.value"
+        @add="openAdd"
+        @clear="clearFilters"
+        @create="openEditor(null)"
+        @edit="openEditor"
+        @remove="requestDelete"
+        @retry="retry"
+        @show-more="showMore"
+        @start="openStart"
+      />
+    </div>
 
     <TrackEntryDialog
       :copy="copy"
@@ -371,13 +408,15 @@ async function showMore(): Promise<void> {
       @linked="linked"
     />
     <ConfirmDialog
-      :cancel-label="copy.keepEditing"
-      :confirm-label="copy.discard"
-      :open="leaving !== null"
-      :title="copy.discardTitle"
+      :cancel-label="shell.keepEditing"
+      :confirm-label="shell.discard"
+      :open="leaving.asking.value"
+      :title="shell.discardTitle"
+      cancel-action="tracks-stay"
+      confirm-action="tracks-leave"
       destructive
-      @cancel="answerLeave(false)"
-      @confirm="answerLeave(true)"
+      @cancel="leaving.answer(false)"
+      @confirm="leaving.answer(true)"
     />
   </main>
 </template>

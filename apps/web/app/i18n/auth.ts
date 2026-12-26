@@ -46,12 +46,14 @@ export type AuthCopy = {
   readonly providers: Readonly<Record<Provider, string>>;
   readonly login: {
     readonly lead: string;
+    readonly reviewLead: string;
     readonly pending: string;
     readonly forgotPassword: string;
     readonly appProvidersNote: string;
   };
   readonly register: {
     readonly lead: string;
+    readonly reviewLead: string;
     readonly pending: string;
     readonly success: string;
     readonly afterVerify: string;
@@ -146,6 +148,7 @@ export const authCopy: Record<Locale, AuthCopy> = {
     },
     login: {
       lead: 'Dùng email và mật khẩu của tài khoản.',
+      reviewLead: 'Đăng nhập để góp ý cho CV này.',
       pending: 'Đang đăng nhập…',
       forgotPassword: 'Quên mật khẩu?',
       appProvidersNote:
@@ -154,6 +157,7 @@ export const authCopy: Record<Locale, AuthCopy> = {
     },
     register: {
       lead: 'Tạo tài khoản để viết và xuất bản CV của bạn.',
+      reviewLead: 'Tạo tài khoản để góp ý cho CV này.',
       pending: 'Đang tạo tài khoản…',
       success: 'Hãy kiểm tra email để xác minh địa chỉ của bạn.',
       afterVerify: 'sau khi bạn xác minh email.',
@@ -247,6 +251,7 @@ export const authCopy: Record<Locale, AuthCopy> = {
     },
     login: {
       lead: 'Use the email and password for your account.',
+      reviewLead: 'Sign in to send your feedback.',
       pending: 'Signing in…',
       forgotPassword: 'Forgot password?',
       appProvidersNote:
@@ -255,6 +260,7 @@ export const authCopy: Record<Locale, AuthCopy> = {
     },
     register: {
       lead: 'Create an account to build and publish your resumes.',
+      reviewLead: 'Sign up to send your feedback.',
       pending: 'Creating account…',
       success: 'Check your email to verify your address.',
       afterVerify: 'after you verify your email.',

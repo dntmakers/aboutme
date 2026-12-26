@@ -70,9 +70,6 @@ export interface TracksCopy {
   readonly cancel: string;
   readonly deleteEntry: string;
   readonly editedByAssistant: (time: string) => string;
-  readonly discardTitle: string;
-  readonly discard: string;
-  readonly keepEditing: string;
   readonly changedElsewhere: string;
   readonly reload: string;
   readonly checkFields: string;
@@ -97,9 +94,12 @@ export interface TracksCopy {
   readonly startInvalid: string;
   readonly linkAgain: string;
   readonly addTitle: string;
+  readonly addAction: string;
   readonly chooseProject: string;
   readonly alreadyLinked: string;
   readonly projectsFailed: string;
+  readonly resumesChecking: string;
+  readonly resumesFailed: string;
   readonly addMissing: (list: string) => string;
   readonly appendText: string;
   readonly descriptionLanguage: string;
@@ -109,6 +109,7 @@ export interface TracksCopy {
   readonly added: (name: string) => string;
   readonly addChanged: string;
   readonly addLinkFailed: string;
+  readonly linkProjectGone: string;
   readonly relatedTitle: string;
   readonly seeAll: string;
   readonly noRelated: string;
@@ -202,9 +203,6 @@ export const tracksCopy: Readonly<Record<Locale, TracksCopy>> = {
     cancel: 'Hủy',
     deleteEntry: 'Xóa mục',
     editedByAssistant: (time) => `Trợ lý AI sửa mục này lần cuối, ${time}.`,
-    discardTitle: 'Bỏ thay đổi chưa lưu?',
-    discard: 'Bỏ thay đổi',
-    keepEditing: 'Tiếp tục sửa',
     changedElsewhere: 'Mục này đã thay đổi ở nơi khác.',
     reload: 'Tải lại',
     checkFields: 'Không thể lưu mục này. Hãy kiểm tra các trường rồi thử lại.',
@@ -235,9 +233,13 @@ export const tracksCopy: Readonly<Record<Locale, TracksCopy>> = {
       + 'trường rồi thử lại.',
     linkAgain: 'Gắn lại',
     addTitle: 'Thêm vào dự án',
+    addAction: 'Thêm vào dự án',
     chooseProject: 'Chọn một dự án',
     alreadyLinked: 'Mục này đã gắn với dự án này.',
     projectsFailed: 'Không tải được danh sách dự án.',
+    resumesChecking: 'Đang kiểm tra dự án này có trên CV công khai nào không…',
+    resumesFailed: 'Chưa kiểm tra được dự án này có trên CV công khai nào '
+      + 'không. Hãy thử lại, hoặc bỏ chọn các ô ở trên để chỉ gắn mục.',
     addMissing: (list) => `Thêm công nghệ còn thiếu: ${list}`,
     appendText: 'Thêm nội dung mục vào cuối phần mô tả',
     descriptionLanguage: 'Ngôn ngữ mô tả',
@@ -249,6 +251,7 @@ export const tracksCopy: Readonly<Record<Locale, TracksCopy>> = {
     added: (name) => `Đã gắn mục với dự án “${name}”.`,
     addChanged: 'Dự án vừa thay đổi. Kiểm tra lại rồi thử lại.',
     addLinkFailed: 'Đã cập nhật dự án, nhưng chưa gắn được mục này.',
+    linkProjectGone: 'Dự án đó đã bị xóa nên chưa gắn được mục này.',
     relatedTitle: 'Nhật ký liên quan',
     seeAll: 'Xem tất cả trong Nhật ký',
     noRelated: 'Chưa có mục nhật ký nào gắn với dự án này.',
@@ -338,9 +341,6 @@ export const tracksCopy: Readonly<Record<Locale, TracksCopy>> = {
     deleteEntry: 'Delete entry',
     editedByAssistant: (time) =>
       `An AI assistant last edited this entry, ${time}.`,
-    discardTitle: 'Discard unsaved changes?',
-    discard: 'Discard',
-    keepEditing: 'Keep editing',
     changedElsewhere: 'This entry changed somewhere else.',
     reload: 'Reload',
     checkFields:
@@ -378,9 +378,13 @@ export const tracksCopy: Readonly<Record<Locale, TracksCopy>> = {
       'This project could not be created. Check the fields and try again.',
     linkAgain: 'Link again',
     addTitle: 'Add to a project',
+    addAction: 'Add to project',
     chooseProject: 'Choose a project',
     alreadyLinked: 'This entry is already linked to this project.',
     projectsFailed: 'Could not load your projects.',
+    resumesChecking: 'Checking which public resumes show this project…',
+    resumesFailed: 'Could not check which public resumes show this project. '
+      + 'Try again, or clear the boxes above to only link the entry.',
     addMissing: (list) => `Add missing technologies: ${list}`,
     appendText: 'Append the entry text to the description',
     descriptionLanguage: 'Description language',
@@ -396,6 +400,8 @@ export const tracksCopy: Readonly<Record<Locale, TracksCopy>> = {
     addChanged: 'The project just changed. Check and try again.',
     addLinkFailed:
       'The project was updated, but this entry could not be linked to it.',
+    linkProjectGone:
+      'That project was deleted, so the entry was not linked.',
     relatedTitle: 'Related tracks',
     seeAll: 'See all in Tracks',
     noRelated: 'No track entries are linked to this project.',

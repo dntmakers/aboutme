@@ -498,6 +498,32 @@ test('an empty list creates a project and opens its editor', async ({
   })]);
 });
 
+for (const width of [390, 1440]) {
+  test(`the list starts under the header logo at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, '/app/projects', library());
+    await expect(page.getByTestId('project-list')).toBeVisible();
+    const [logo, title] = await Promise.all([
+      page.getByTestId('app-shell').getByRole('link').first().boundingBox(),
+      page.getByRole('heading', { level: 1 }).boundingBox(),
+    ]);
+    expect(Math.abs(logo!.x - title!.x)).toBeLessThan(1);
+  });
+}
+
+test('Escape asks before it drops a typed project name', async ({ page }) => {
+  await open(page, '/app/projects', library());
+  await page.getByRole('button', { name: 'New project' }).click();
+  const name = page.getByRole('dialog', { name: 'New project' })
+    .getByRole('textbox').first();
+  await name.fill('Half written');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(name).toHaveValue('Half written');
+});
+
 test('a filled list shows rows newest first with chips and actions', async ({
   page,
 }) => {
@@ -1295,7 +1321,7 @@ function listContract(): ScreenContract {
 
 function editorContract(): ScreenContract {
   return chromeScreenContract('[data-testid="project-editor"]',
-    '[data-testid="project-form"] :is(h1, h2, label, dt, dd):visible',
+    '[data-testid="project-editor"] :is(h1, h2, label, dt, dd):visible',
     '[data-testid="project-form"] > section',
     '[data-testid="project-title"]', 'Shop site', 'light');
 }

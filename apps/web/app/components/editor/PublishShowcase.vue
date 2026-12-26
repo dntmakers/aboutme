@@ -86,6 +86,8 @@ const roleOptions = computed(() => [
         class="text-link underline underline-offset-4"
         data-action="publish-showcase-link"
         href="/showcase"
+        rel="noopener noreferrer"
+        target="_blank"
       >{{ showcase.listedLink }}</a>
     </p>
     <p

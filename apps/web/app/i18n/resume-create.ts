@@ -108,7 +108,7 @@ export const resumeCreateCopy: WorkspaceCopy<ResumeCreateCopy> = {
     language: {
       other: 'Ngôn ngữ khác…',
       unset: 'Chưa đặt',
-      hint: 'Thẻ BCP 47, như fr hoặc zh-Hant.',
+      hint: 'Mã ngôn ngữ, ví dụ fr hoặc zh-Hant.',
       error: 'Nhập mã ngôn ngữ, như fr hoặc zh-Hant.',
     },
   },
@@ -167,7 +167,7 @@ export const resumeCreateCopy: WorkspaceCopy<ResumeCreateCopy> = {
     language: {
       other: 'Other…',
       unset: 'Not set',
-      hint: 'A BCP 47 tag, such as fr or zh-Hant.',
+      hint: 'A language code, such as fr or zh-Hant.',
       error: 'Enter a language code, such as fr or zh-Hant.',
     },
   },

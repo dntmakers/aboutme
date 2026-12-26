@@ -27,7 +27,8 @@ export type CardBadge = 'new' | 'edited';
 
 export type PanelStatus
   = | { readonly kind: 'deleted' }
-    | { readonly kind: 'gone' }
+    | { readonly kind: 'gone'; readonly before: string | null }
+    | { readonly kind: 'unblocked'; readonly name: string }
     | { readonly kind: 'blocked'; readonly name: string };
 
 export type ActionResult
@@ -58,9 +59,12 @@ export function useReceivedReviews(deps: ReceivedReviewsDeps) {
   const resolving = ref<string | null>(null);
   const busy = ref(false);
   const status = ref<PanelStatus | null>(null);
+  const unblockFailed = ref<string | null>(null);
   let timer: ReturnType<typeof setTimeout> | undefined;
   let generation = 0;
   let disposed = false;
+  let hidden = false;
+  let started = false;
   let ownerId = '';
   const accountChanged = useAccountChanged();
 
@@ -94,6 +98,7 @@ export function useReceivedReviews(deps: ReceivedReviewsDeps) {
 
   async function load(): Promise<void> {
     if (accountChanged.value) return;
+    started = true;
     const current = ++generation;
     ownerId ||= deps.auth.user.value?.id ?? '';
     clearTimeout(timer);
@@ -117,7 +122,22 @@ export function useReceivedReviews(deps: ReceivedReviewsDeps) {
     reviews.value = listed;
     removed.value = received.value.removed;
     view.value = 'ready';
+    if (hidden) return;
     timer = setTimeout(() => void markSeen(listed), SEEN_DELAY_MS);
+  }
+
+  function open(): Promise<void> {
+    hidden = false;
+    if (view.value === 'failed') view.value = 'loading';
+    return load();
+  }
+
+  function close(): void {
+    hidden = true;
+    clearTimeout(timer);
+    status.value = null;
+    unblockFailed.value = null;
+    notes.value = {};
   }
 
   async function retry(): Promise<void> {
@@ -127,8 +147,13 @@ export function useReceivedReviews(deps: ReceivedReviewsDeps) {
   }
 
   watch(accountChanged, (changed) => {
-    if (!changed) void load();
+    if (!changed && started && !hidden) void load();
   });
+
+  function after(id: string): string | null {
+    const index = reviews.value.findIndex((item) => item.id === id);
+    return index < 0 ? null : reviews.value[index + 1]?.id ?? null;
+  }
 
   function neighbor(id: string): string | null {
     const index = reviews.value.findIndex((item) => item.id === id);
@@ -147,8 +172,8 @@ export function useReceivedReviews(deps: ReceivedReviewsDeps) {
   }
 
   async function gone(id: string): Promise<void> {
+    status.value = { kind: 'gone', before: after(id) };
     drop(id);
-    status.value = { kind: 'gone' };
     await load();
   }
 
@@ -230,18 +255,21 @@ export function useReceivedReviews(deps: ReceivedReviewsDeps) {
 
   async function unblock(blockId: string): Promise<boolean> {
     if (busy.value) return false;
+    const name = blocks.value.find((item) => item.id === blockId)?.name ?? '';
     busy.value = true;
     status.value = null;
+    unblockFailed.value = null;
     const result = await write((token) => api.unblock(blockId, token));
     busy.value = false;
     if (disposed) return false;
     if (result.kind === 'ok'
       || (result.kind === 'failed' && result.status === 404)) {
       blocks.value = blocks.value.filter((item) => item.id !== blockId);
+      status.value = { kind: 'unblocked', name };
       await load();
       return true;
     }
-    sessionLost(result);
+    if (!sessionLost(result)) unblockFailed.value = blockId;
     return false;
   }
 
@@ -255,7 +283,10 @@ export function useReceivedReviews(deps: ReceivedReviewsDeps) {
     resolving,
     busy,
     status,
+    unblockFailed,
     load,
+    open,
+    close,
     retry,
     resolve,
     remove,

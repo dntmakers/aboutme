@@ -4,14 +4,18 @@ import { computed } from 'vue';
 
 import StatusBanner from '@/components/app/StatusBanner.vue';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { WrittenReviewSummary } from '../../composables/sharedReviewApi';
 import type { WrittenDetail } from '../../composables/useWrittenReviews';
 import { editorShellCopy } from '../../i18n/editor-shell';
 import type { Locale } from '../../i18n/locale';
 import { sharedReviewCopy } from '../../i18n/shared-review';
-import { typeLabel } from '../../shared-review/anchors';
+import {
+  type AnchorDocument,
+  shownPart,
+  typeLabel,
+} from '../../shared-review/anchors';
 import { formatAbsolute } from '../editor/history/historyFormat';
 import ReviewText from './ReviewText.vue';
 
@@ -25,6 +29,23 @@ const emit = defineEmits<{ toggle: []; retry: []; delete: [] }>();
 
 const copy = computed(() => sharedReviewCopy[props.locale]);
 const panelId = computed(() => `written-${props.item.id}`);
+const address = computed(() => `aboutme.vn/${props.item.slug}`);
+const reviewPath = computed(
+  () => `/app/review/${encodeURIComponent(props.item.slug)}`,
+);
+const comments = computed(() => {
+  const { detail } = props;
+  if (detail?.kind !== 'ready') return [];
+  const document = detail.document as AnchorDocument | undefined;
+  return detail.review.comments.map((comment) => ({
+    comment,
+    label: comment.anchor === null
+      ? copy.value.overallLabel
+      : document === undefined
+        ? typeLabel(comment.anchor, props.locale)
+        : shownPart(document, comment.anchor, props.locale).label,
+  }));
+});
 const rowDetail = computed(() => copy.value.rowDetail(
   props.item.commentCount,
   props.item.resolvedCount,
@@ -34,64 +55,52 @@ const rowDetail = computed(() => copy.value.rowDetail(
 
 <template>
   <li
-    class="grid gap-3 px-4 py-4"
+    class="grid items-center gap-x-4 gap-y-3 px-4 py-4
+      min-[42rem]:grid-cols-[minmax(0,1fr)_auto]"
     :data-written-review="item.id"
   >
-    <div
-      class="flex items-center justify-between gap-4 max-[42rem]:flex-col
-        max-[42rem]:items-stretch"
-    >
-      <div class="grid min-w-0 gap-1">
-        <NuxtLink
-          v-if="item.open"
-          class="truncate font-bold underline-offset-4 hover:underline"
-          data-written-link
-          :to="`/app/review/${encodeURIComponent(item.slug)}`"
-        >
-          aboutme.vn/{{ item.slug }}
-        </NuxtLink>
-        <span
-          v-else
-          class="truncate font-bold"
-        >aboutme.vn/{{ item.slug }}</span>
-        <button
-          :aria-controls="panelId"
-          :aria-expanded="expanded"
-          class="flex min-h-10 items-center gap-1 text-left text-sm
-            text-muted-foreground pointer-coarse:min-h-11"
-          data-action="written-toggle"
-          type="button"
-          @click="emit('toggle')"
-        >
-          <ChevronDown
-            aria-hidden="true"
-            class="size-4 shrink-0"
-            :class="expanded ? '' : '-rotate-90'"
-          />
-          <span>{{ rowDetail }}</span>
-        </button>
-        <Badge
-          v-if="!item.open"
-          data-closed
-          variant="outline"
-        >
-          {{ copy.closed }}
-        </Badge>
-      </div>
-      <Button
-        class="min-h-10 rounded-full"
-        data-action="written-delete"
-        type="button"
-        variant="destructive"
-        @click="emit('delete')"
+    <div class="grid min-w-0 gap-1">
+      <NuxtLink
+        v-if="item.open"
+        class="truncate font-bold underline-offset-4 hover:underline"
+        data-written-link
+        :to="reviewPath"
       >
-        {{ copy.delete }}
-      </Button>
+        {{ address }}
+      </NuxtLink>
+      <span
+        v-else
+        class="truncate font-bold"
+      >{{ address }}</span>
+      <button
+        :aria-controls="panelId"
+        :aria-expanded="expanded"
+        :aria-label="copy.actionOn(rowDetail, address)"
+        class="flex min-h-10 items-center gap-1 p-0 text-left text-sm
+          text-muted-foreground pointer-coarse:min-h-11"
+        data-action="written-toggle"
+        type="button"
+        @click="emit('toggle')"
+      >
+        <ChevronDown
+          aria-hidden="true"
+          class="size-4 shrink-0"
+          :class="expanded ? '' : '-rotate-90'"
+        />
+        <span>{{ rowDetail }}</span>
+      </button>
+      <Badge
+        v-if="!item.open"
+        data-closed
+        variant="outline"
+      >
+        {{ copy.closed }}
+      </Badge>
     </div>
     <div
       v-if="expanded"
       :id="panelId"
-      class="grid gap-3"
+      class="grid gap-3 min-[42rem]:col-span-2 min-[42rem]:row-start-2"
     >
       <div
         v-if="detail === undefined || detail.kind === 'loading'"
@@ -118,16 +127,15 @@ const rowDetail = computed(() => copy.value.rowDetail(
       </StatusBanner>
       <template v-else>
         <div
-          v-for="comment in detail.review.comments"
+          v-for="{ comment, label } in comments"
           :key="comment.id"
           class="grid gap-1 border-t border-hairline pt-3"
         >
           <p class="flex flex-wrap items-center gap-2 text-sm font-semibold">
-            <span>{{
-              comment.anchor === null
-                ? copy.overallLabel
-                : typeLabel(comment.anchor, locale)
-            }}</span>
+            <span
+              class="min-w-0 break-words"
+              data-written-part
+            >{{ label }}</span>
             <Badge
               v-if="comment.resolved"
               variant="outline"
@@ -138,6 +146,34 @@ const rowDetail = computed(() => copy.value.rowDetail(
           <ReviewText :text="comment.body" />
         </div>
       </template>
+    </div>
+    <div
+      class="flex gap-2 max-[42rem]:flex-col min-[42rem]:col-start-2
+        min-[42rem]:row-start-1"
+      data-written-actions
+    >
+      <NuxtLink
+        v-if="item.open"
+        :aria-label="copy.actionOn(copy.edit, address)"
+        :class="[
+          buttonVariants({ variant: 'outline' }),
+          'pointer-coarse:min-h-11',
+        ]"
+        data-action="written-edit"
+        :to="reviewPath"
+      >
+        {{ copy.edit }}
+      </NuxtLink>
+      <Button
+        :aria-label="copy.actionOn(copy.delete, address)"
+        class="pointer-coarse:min-h-11"
+        data-action="written-delete"
+        type="button"
+        variant="destructive"
+        @click="emit('delete')"
+      >
+        {{ copy.delete }}
+      </Button>
     </div>
   </li>
 </template>

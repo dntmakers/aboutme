@@ -18,6 +18,7 @@ import {
   type ResumeEditorActions,
 } from '../../../composables/useResumeEditor';
 import {
+  holdsUnsavedWork,
   shouldRetainEditorOnSessionLoss,
   useUnsavedNavigationGuard,
 } from '../../../composables/useUnsavedNavigationGuard';
@@ -52,6 +53,7 @@ import { createSessionCheck } from '../../../composables/sessionCheck';
 import type { AuthState } from '../../../composables/useAuth';
 import { pageTitle, workspaceTitles } from '@/i18n/meta';
 import { editorShellCopy } from '@/i18n/editor-shell';
+import { signedOutRedirect } from '@/utils/returnPath';
 
 type LoadState = 'loading' | 'ready' | 'unavailable' | 'failed';
 
@@ -115,7 +117,7 @@ async function load(): Promise<void> {
       loadState.value = 'unavailable';
       break;
     case 'session-lost':
-      await navigateTo('/login');
+      await navigateTo(signedOutRedirect(route.fullPath));
       break;
     case 'rate-limited':
     case 'failed':
@@ -248,12 +250,14 @@ async function settleSession(state: AuthState): Promise<void> {
   }
   stopRealtime();
   recovering = true;
-  if (shouldRetainEditorOnSessionLoss(record.value)) {
+  if (shouldRetainEditorOnSessionLoss(record.value) || holdsUnsavedWork()) {
     store.markSessionLost(id);
     loadState.value = 'ready';
     return;
   }
-  if (owner !== undefined) await navigateTo('/login');
+  if (owner !== undefined) {
+    await navigateTo(signedOutRedirect(route.fullPath));
+  }
 }
 
 function retryFirstLoad(): void {

@@ -206,7 +206,7 @@ describe('guide mcp page structure', () => {
     {
       locale: 'vi',
       login: 'Đăng nhập. Trên trang aboutme.vn, kiểm tra bên yêu cầu truy '
-        + 'cập là claude.ai và nơi quay lại là ứng dụng trên máy tính này '
+        + 'cập là claude.ai và nơi quay lại là trợ lý trên máy tính này '
         + '(localhost), rồi chọn Cho phép. Bạn cần cho phép mỗi lần đăng '
         + 'nhập lại.',
       approve: 'Cho phép',
@@ -214,29 +214,29 @@ describe('guide mcp page structure', () => {
         + 'Trợ lý AI đã kết nối trên aboutme.vn để thu hồi quyền của Claude '
         + 'Code.',
       settings: ['Cài đặt', 'Trợ lý AI đã kết nối'],
-      requirements: 'Để dùng https://aboutme.vn/mcp, ứng dụng cần hỗ trợ '
-        + 'MCP từ xa (Streamable HTTP) và đăng nhập OAuth. Ứng dụng phải '
+      requirements: 'Để dùng https://aboutme.vn/mcp, trợ lý AI cần hỗ trợ '
+        + 'MCP từ xa (Streamable HTTP) và đăng nhập OAuth. Trợ lý phải '
         + 'tự đăng ký hoặc dùng tài liệu mô tả ứng dụng (client ID metadata '
         + 'document) qua HTTPS.',
     },
     {
       locale: 'en',
       login: 'Sign in. On the aboutme.vn page, check that claude.ai is '
-        + 'requesting access and approval returns to an app on this '
-        + 'computer (localhost), then choose Approve. You need to approve '
+        + 'requesting access and you return to an assistant on this '
+        + 'computer (localhost), then choose Allow. You need to allow it '
         + 'each time you sign in again.',
-      approve: 'Approve',
+      approve: 'Allow',
       remove: 'To remove it, run claude mcp remove aboutme, then revoke '
         + 'Claude Code\'s access in aboutme.vn Settings > Connected AI '
         + 'assistants.',
       settings: ['Settings', 'Connected AI assistants'],
-      requirements: 'To use https://aboutme.vn/mcp, an app needs remote '
-        + 'MCP support (Streamable HTTP) and OAuth sign-in. It must support '
-        + 'automatic client registration or use a client ID metadata '
+      requirements: 'To use https://aboutme.vn/mcp, an AI assistant needs '
+        + 'remote MCP support (Streamable HTTP) and OAuth sign-in. It must '
+        + 'support automatic client registration or use a client ID metadata '
         + 'document served over HTTPS.',
     },
-  ] as const)('renders Claude Code consent, removal, and app requirements '
-    + 'in $locale', async (copy) => {
+  ] as const)('renders Claude Code consent, removal, and assistant '
+    + 'requirements in $locale', async (copy) => {
     setSiteLocale(copy.locale);
     const wrapper = await mountGuide();
     const codeSteps = wrapper.get('[data-testid="guide-claude"]')

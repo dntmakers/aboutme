@@ -14,8 +14,11 @@ import { requiresSession, validateReturnPath } from '@/utils/returnPath';
 import { authPath, isIosAppFlow } from '@/utils/nativeApp';
 import AccountMenu from './AccountMenu.vue';
 import AppLogo from './AppLogo.vue';
+import HeaderMenu from './HeaderMenu.vue';
 import LocaleToggle from './LocaleToggle.vue';
+import { shellGutters } from './shellGutters';
 import ThemeToggle from './ThemeToggle.vue';
+import TracksNavLink from './TracksNavLink.vue';
 
 const { authState } = useAuth();
 const route = useRoute();
@@ -86,12 +89,15 @@ const templatesLinkClass = computed(() => cn(
   linkClass,
   signedIn.value && 'max-sm:hidden',
 ));
+const showcaseLinkClass = computed(() => cn(
+  linkClass,
+  signedIn.value ? 'max-sm:hidden' : 'max-[22.5rem]:hidden',
+));
 const compactLogo = computed(() => !signedIn.value);
 const headerClass = computed(() => cn(
   'flex min-h-14 items-center gap-3 border-b border-border bg-background',
-  'px-[max(1rem,calc((100vw-75rem)/2))] md:min-h-16',
-  'md:px-[max(1.5rem,calc((100vw-75rem)/2))]',
-  'lg:px-[max(2rem,calc((100vw-75rem)/2))]',
+  'md:min-h-16',
+  shellGutters,
   compactLogo.value && 'max-lg:gap-2',
 ));
 const accountButtonClass = 'h-10 px-3';
@@ -135,7 +141,7 @@ const tracksLinkClass = cn(linkClass, 'max-[80rem]:hidden');
       >{{ copy.templates }}</NuxtLink>
       <NuxtLink
         :aria-current="onShowcasePath ? 'page' : undefined"
-        :class="templatesLinkClass"
+        :class="showcaseLinkClass"
         to="/showcase"
       >{{ copy.community }}</NuxtLink>
       <NuxtLink
@@ -154,11 +160,12 @@ const tracksLinkClass = cn(linkClass, 'max-[80rem]:hidden');
           :class="projectsLinkClass"
           to="/app/projects"
         >{{ copy.projects }}</NuxtLink>
-        <NuxtLink
+        <TracksNavLink
           :aria-current="onTracksPath ? 'page' : undefined"
           :class="tracksLinkClass"
-          to="/app/tracks"
-        >{{ copy.tracks }}</NuxtLink>
+        >
+          {{ copy.tracks }}
+        </TracksNavLink>
         <NuxtLink
           :aria-current="onViewsPath ? 'page' : undefined"
           :class="viewsLinkClass"
@@ -189,10 +196,16 @@ const tracksLinkClass = cn(linkClass, 'max-[80rem]:hidden');
         @pointerdown.prevent
       />
       <AccountMenu v-if="signedIn" />
-      <ThemeToggle
-        v-else
-        :locale="shellLocale"
-      />
+      <template v-else>
+        <ThemeToggle
+          class="max-[44rem]:hidden"
+          :locale="shellLocale"
+        />
+        <HeaderMenu
+          class="min-[44rem]:hidden"
+          signed-out
+        />
+      </template>
       <template v-if="showSignedOutLinks">
         <NuxtLink
           :class="cn(

@@ -90,11 +90,15 @@ const APP_ROUTE_PATTERNS: readonly RegExp[] = [
   /^\/authorize\/app$/u,
   /^\/privacy$/u,
   /^\/terms$/u,
+  /^\/verify$/u,
+  /^\/showcase$/u,
+  /^\/guide(?:\/en)?(?:\/[^/]+)?$/u,
   /^\/templates(?:\/[^/]+)?$/u,
   /^\/app\/new$/u,
   /^\/app\/resumes(?:\/[^/]+)?$/u,
   /^\/app\/projects(?:\/[^/]+)?$/u,
   /^\/app\/tracks$/u,
+  /^\/app\/skills$/u,
   /^\/app\/views(?:\/[^/]+)?$/u,
   /^\/app\/review\/[^/]+$/u,
   /^\/app\/reviews$/u,
@@ -122,4 +126,8 @@ export function signedOutRedirect(fullPath: string): string {
     ? '/register'
     : '/login';
   return next === null ? base : `${base}?next=${encodeURIComponent(next)}`;
+}
+
+export function isReviewPath(path: string | null): boolean {
+  return path !== null && /^\/app\/review\/[^/]+$/u.test(pathOnly(path));
 }

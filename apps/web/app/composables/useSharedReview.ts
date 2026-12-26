@@ -4,14 +4,20 @@ import {
   onScopeDispose,
   ref,
   shallowRef,
+  watch,
 } from 'vue';
 
 import {
   bodyField,
+  cleanDraft,
+  type DraftComment,
   draftFingerprint,
   draftFrom,
   emptyDraft,
   type FieldErrors,
+  hasContent,
+  NAME_FIELD,
+  OVERALL_FIELD,
   partField,
   rebaseDraft,
   requestBody,
@@ -26,6 +32,7 @@ import {
   sendReviewWrite,
   type ApiResult,
   type PublicResume,
+  type ReviewSectionType,
   type SharedReviewApi,
   type WrittenReview,
 } from './sharedReviewApi';
@@ -45,7 +52,14 @@ export type ReviewBanner
     | 'busy'
     | 'network'
     | 'failed'
-    | 'sessionEnded';
+    | 'sessionEnded'
+    | 'accountChanged';
+
+export interface RemovedComment {
+  readonly comment: DraftComment;
+  readonly index: number;
+  readonly undoable: boolean;
+}
 
 export interface SharedReviewDeps {
   readonly slug: string;
@@ -74,6 +88,8 @@ export function useSharedReview(deps: SharedReviewDeps) {
   const closed = ref(false);
   const waiting = ref(false);
   const status = ref<'commentRemoved' | 'deleted' | null>(null);
+  const statusId = ref(0);
+  const removedComment = shallowRef<RemovedComment | null>(null);
   let ownerId = '';
   const accountChanged = useAccountChanged();
   let disposed = false;
@@ -104,7 +120,54 @@ export function useSharedReview(deps: SharedReviewDeps) {
       : draftFrom(stored, nextKey);
     baseline.value = draftFingerprint(draft.value);
     errors.value = {};
+    removedComment.value = null;
   }
+
+  function edited(path: string): void {
+    const whole = errors.value[OVERALL_FIELD]?.code;
+    const stale = whole === 'emptyReview' || whole === 'tooLarge';
+    errors.value = Object.fromEntries(Object.entries(errors.value).filter(
+      ([field]) => field !== path && !(stale && field === OVERALL_FIELD),
+    ));
+    const fixed = banner.value === 'fixErrors'
+      && Object.keys(errors.value).length === 0;
+    if (fixed || banner.value === 'sent' || banner.value === 'updated') {
+      show(null);
+    }
+  }
+
+  function setName(value: string): void {
+    draft.value.name = value;
+    edited(NAME_FIELD);
+  }
+
+  function setOverall(value: string): void {
+    draft.value.overall.body = value;
+    edited(OVERALL_FIELD);
+  }
+
+  function setPart(
+    key: string,
+    value: string,
+    sectionType?: ReviewSectionType,
+  ): void {
+    const comment = draft.value.comments.find((item) => item.key === key);
+    if (comment === undefined) return;
+    comment.part = value;
+    if (sectionType !== undefined) comment.sectionType = sectionType;
+    edited(partField(key));
+  }
+
+  function setBody(key: string, value: string): void {
+    const comment = draft.value.comments.find((item) => item.key === key);
+    if (comment === undefined) return;
+    comment.body = value;
+    edited(bodyField(key));
+  }
+
+  watch(accountChanged, (changed) => {
+    if (!changed && banner.value === 'accountChanged') show(null);
+  });
 
   async function load(): Promise<void> {
     if (!(await isPinnedAccount(auth))) return;
@@ -161,7 +224,10 @@ export function useSharedReview(deps: SharedReviewDeps) {
       void refreshResume();
       return;
     }
-    if (accountChanged.value) return;
+    if (accountChanged.value) {
+      show('accountChanged');
+      return;
+    }
     if (result.kind === 'network') {
       show('network');
       return;
@@ -181,6 +247,7 @@ export function useSharedReview(deps: SharedReviewDeps) {
     } else if (result.status === 422) {
       errors.value = serverErrors(draft.value, sent, result.issues);
       show('fixErrors');
+      void refreshResume();
     } else if (result.status === 429) show('busy');
     else show('failed');
   }
@@ -190,6 +257,7 @@ export function useSharedReview(deps: SharedReviewDeps) {
       saving.value || waiting.value || closed.value || view.value !== 'ready'
     ) return;
     status.value = null;
+    cleanDraft(draft.value);
     errors.value = validateDraft(draft.value);
     if (Object.keys(errors.value).length > 0) {
       show('fixErrors');
@@ -238,6 +306,7 @@ export function useSharedReview(deps: SharedReviewDeps) {
     if (stored === undefined) return;
     review.value = stored;
     rebaseDraft(draft.value, stored);
+    removedComment.value = null;
     await send();
   }
 
@@ -277,15 +346,27 @@ export function useSharedReview(deps: SharedReviewDeps) {
   function removeComment(key: string): string | null {
     const index = draft.value.comments.findIndex((item) => item.key === key);
     if (index < 0) return null;
-    draft.value.comments.splice(index, 1);
-    const {
-      [bodyField(key)]: _body,
-      [partField(key)]: _part,
-      ...rest
-    } = errors.value;
-    errors.value = rest;
+    const [comment] = draft.value.comments.splice(index, 1);
+    removedComment.value = {
+      comment: comment!,
+      index,
+      undoable: hasContent(comment!),
+    };
+    edited(bodyField(key));
+    edited(partField(key));
     status.value = 'commentRemoved';
+    statusId.value += 1;
     return draft.value.comments[index]?.key ?? null;
+  }
+
+  function undoRemove(): string | null {
+    const removed = removedComment.value;
+    if (removed === null || !removed.undoable || full.value) return null;
+    draft.value.comments.splice(removed.index, 0, removed.comment);
+    removedComment.value = null;
+    status.value = null;
+    edited(partField(removed.comment.key));
+    return removed.comment.key;
   }
 
   return {
@@ -302,6 +383,8 @@ export function useSharedReview(deps: SharedReviewDeps) {
     closed,
     waiting,
     status,
+    statusId,
+    removedComment,
     dirty,
     full,
     load,
@@ -309,8 +392,13 @@ export function useSharedReview(deps: SharedReviewDeps) {
     loadSaved,
     keepMine,
     remove,
+    setName,
+    setOverall,
+    setPart,
+    setBody,
     addComment,
     removeComment,
+    undoRemove,
   };
 }
 

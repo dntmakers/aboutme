@@ -3,6 +3,7 @@ import type { components } from '@/api/generated/openapi';
 import EmptyState from '@/components/app/EmptyState.vue';
 import LoadingState from '@/components/app/LoadingState.vue';
 import PageHeader from '@/components/app/PageHeader.vue';
+import { shellGutters } from '@/components/app/shellGutters';
 import StatusBanner from '@/components/app/StatusBanner.vue';
 import ViewsResumeCard from '@/components/views/ViewsResumeCard.vue';
 import { workspaceTitles } from '@/i18n/meta';
@@ -30,7 +31,8 @@ const resumes = computed(() => data.value?.data.resumes ?? []);
 
 <template>
   <main
-    class="mx-auto w-full max-w-7xl space-y-8 px-4 py-10 sm:px-8 sm:py-12"
+    :class="shellGutters"
+    class="w-full space-y-8 py-10 sm:py-12"
     data-testid="views-page"
   >
     <PageHeader :title="copy.title" />

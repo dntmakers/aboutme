@@ -411,7 +411,7 @@ async function createOAuthGrant(
   await warmPage(page, `/oauth/authorize?${query.toString()}`);
   await Promise.all([
     page.waitForURL(`${REDIRECT_URI}**`),
-    page.getByRole("button", { name: "Approve" }).click(),
+    page.getByRole("button", { name: "Allow" }).click(),
   ]);
   expect(callback?.searchParams.get("state")).toBe(oauthState);
   const code = callback?.searchParams.get("code");

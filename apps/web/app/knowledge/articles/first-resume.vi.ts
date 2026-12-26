@@ -28,12 +28,12 @@ const article: KnowledgeArticle = {
             [
               'Dự án cá nhân, dự án môn học, đóng góp open source',
               'Dự án',
-              'Phạm vi, công nghệ, kết quả, link',
+              'Phạm vi, công nghệ, kết quả, liên kết',
             ],
             [
               'Đồ án tốt nghiệp',
-              'Học vấn, thành một bullet; chuyển sang Dự án khi có link '
-              + 'repository',
+              'Học vấn, thành một gạch đầu dòng; chuyển sang Dự án khi có '
+              + 'liên kết repository',
               'Đề tài, phần bạn làm, điểm nếu có',
             ],
             [
@@ -43,7 +43,7 @@ const article: KnowledgeArticle = {
             ],
             [
               'Giải thưởng, học bổng',
-              'Học vấn, một hoặc hai bullet',
+              'Học vấn, một hoặc hai gạch đầu dòng',
               'Hạng giải và quy mô cuộc thi',
             ],
             [
@@ -100,8 +100,8 @@ const article: KnowledgeArticle = {
         {
           kind: 'paragraph',
           runs: [
-            t('Dòng tiêu đề ngay dưới tên cũng viết theo cách đó: title '
-              + 'kèm ba, bốn kỹ năng chính, ví dụ '),
+            t('Dòng tiêu đề ngay dưới tên cũng viết theo cách đó: chức '
+              + 'danh kèm ba, bốn kỹ năng chính, ví dụ '),
             c('Fresher Java Developer · Spring Boot'),
             t('. Ở CV tiếng Anh, '),
             c('Fresher'),
@@ -148,20 +148,20 @@ const article: KnowledgeArticle = {
             ],
             [
               t('GPA không cần giữ mãi. Sau khoảng hai năm đi làm, bạn nên '
-                + 'bỏ nó khi ứng tuyển công ty sản phẩm hoặc công ty nước '
+                + 'bỏ nó khi ứng tuyển công ty product hoặc công ty nước '
                 + 'ngoài. Với ngân hàng hay cơ quan nhà nước thì nên giữ, vì '
                 + 'những nơi này thường vẫn hỏi.'),
             ],
             [
-              t('Giữ một hoặc hai giải thưởng thành bullet ngay cạnh GPA, '
-                + 'ghi rõ hạng và quy mô: '),
+              t('Giữ một hoặc hai giải thưởng thành gạch đầu dòng ngay cạnh '
+                + 'GPA, ghi rõ hạng và quy mô: '),
               c('Giải Nhì cuộc thi lập trình sinh viên cấp trường'),
               t('. Học bổng nhận nhiều kỳ tính là một giải, kèm số học kỳ. '
                 + 'Dự án không phải giải thưởng.'),
             ],
             [
-              t('Đồ án tốt nghiệp chưa có link có thể là một bullet ở đây, '
-                + 'kèm điểm nếu có: '),
+              t('Đồ án tốt nghiệp chưa có liên kết có thể là một gạch đầu dòng '
+                + 'ở đây, kèm điểm nếu có: '),
               c('Đồ án tốt nghiệp (9,2/10): ...'),
               t('.'),
             ],
@@ -190,10 +190,10 @@ const article: KnowledgeArticle = {
         {
           kind: 'paragraph',
           runs: [
-            t('Với fresher, mục Dự án làm thay việc của mục Kinh nghiệm. '
-              + 'Mỗi dự án cần đủ ba thứ: phạm vi (hệ thống gì, bạn làm phần '
-              + 'nào), công nghệ, và kết quả. Mỗi bullet mở đầu bằng động '
-              + 'từ, không lấy “tôi” hay “em” làm chủ ngữ.'),
+            t('Với fresher, mục Dự án làm thay việc của mục Kinh nghiệm. Mỗi '
+              + 'dự án cần đủ ba thứ: phạm vi (hệ thống gì, bạn làm phần nào), '
+              + 'công nghệ, và kết quả. Mỗi gạch đầu dòng mở đầu bằng động từ, '
+              + 'không lấy “tôi” hay “em” làm chủ ngữ.'),
           ],
         },
         {
@@ -238,7 +238,7 @@ const article: KnowledgeArticle = {
         {
           kind: 'paragraph',
           runs: [
-            t('Dự án có link repository thì đặt ở mục Dự án, không ghi lặp '
+            t('Dự án có liên kết repository thì đặt ở mục Dự án, không ghi lặp '
               + 'trong Học vấn. Cách viết một dự án để người đọc kiểm tra '
               + 'được, và cách gắn bằng chứng từ GitHub, có trong bài '),
             a('Biến dự án thành bằng chứng', '/guide/projects-as-proof'),
@@ -290,10 +290,10 @@ const article: KnowledgeArticle = {
         {
           kind: 'paragraph',
           runs: [
-            t('Nếu mẫu CV có thanh mức độ kỹ năng, nên đặt từ 1 (mới dùng '
-              + 'trong một dự án) đến 5 (dùng hằng ngày, kèm được người '
-              + 'khác), hoặc để trống thay vì đoán. Những tên quan trọng nên '
-              + 'xuất hiện lại trong bullet của dự án, nơi chúng cho thấy '
+            t('Nếu mẫu CV có thanh cấp độ kỹ năng, nên đặt từ 1 (mới dùng '
+              + 'trong một dự án) đến 5 (dùng hằng ngày, kèm được người khác), '
+              + 'hoặc để trống thay vì đoán. Những tên quan trọng nên xuất '
+              + 'hiện lại trong gạch đầu dòng của dự án, nơi chúng cho thấy '
               + 'bạn đã dùng thật. Lý do nằm trong bài '),
             a('ATS đọc được gì trong CV của bạn?', '/guide/ats-basics'),
             t('.'),
@@ -393,7 +393,7 @@ const article: KnowledgeArticle = {
             [t('Kỹ năng là sáu đến mười tên, viết đúng chính tả.')],
             [
               t('Phần liên hệ có email, số điện thoại, quận hoặc thành '
-                + 'phố. Chỉ để link GitHub khi các repository ghim ở đó là '
+                + 'phố. Chỉ để liên kết GitHub khi các repository ghim ở đó là '
                 + 'việc bạn làm thật. Không ghi giới tính, tình trạng hôn '
                 + 'nhân, quê quán, số CCCD, và không để Facebook.'),
             ],
@@ -406,7 +406,7 @@ const article: KnowledgeArticle = {
             t('Mẫu Fresher/Intern ở trang '),
             a('Thư viện', '/templates?role=fresher'),
             t(' có sẵn ví dụ về học bổng, đồ án tốt nghiệp và giải thưởng '
-              + 'viết thành bullet trong mục Học vấn.'),
+              + 'viết thành gạch đầu dòng trong mục Học vấn.'),
           ],
         },
       ],

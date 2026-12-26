@@ -8,6 +8,42 @@ export type EvidenceFilter = 'all' | EvidenceState;
 
 export const SHOWN_PROJECTS = 3;
 
+export interface SkillChoice {
+  readonly resumeId: string | null;
+  readonly filter: EvidenceFilter;
+}
+
+type RouteQuery = Readonly<Record<string, unknown>>;
+
+export function parseSkillQuery(query: RouteQuery): SkillChoice {
+  const { resumeId, evidence } = query;
+  return {
+    resumeId: typeof resumeId === 'string' && resumeId !== ''
+      ? resumeId
+      : null,
+    filter: evidence === 'github' || evidence === 'project'
+      || evidence === 'none'
+      ? evidence
+      : 'all',
+  };
+}
+
+export function skillRouteQuery(choice: SkillChoice): Record<string, string> {
+  return {
+    ...(choice.resumeId === null ? {} : { resumeId: choice.resumeId }),
+    ...(choice.filter === 'all' ? {} : { evidence: choice.filter }),
+  };
+}
+
+export function sameSkillQuery(
+  query: RouteQuery,
+  wanted: Readonly<Record<string, string>>,
+): boolean {
+  const names = Object.keys(query);
+  return names.length === Object.keys(wanted).length
+    && names.every((name) => query[name] === wanted[name]);
+}
+
 export type MetaPart
   = | { readonly kind: 'githubItems'; readonly count: number }
     | { readonly kind: 'noGithubItems' }

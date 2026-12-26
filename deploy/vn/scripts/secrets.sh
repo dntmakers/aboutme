@@ -101,9 +101,9 @@ case "${1-}:$#" in
       [linkedin-client-secret]=/aboutme/prod/oauth/linkedin-client-secret
     )
     for name in "${!from[@]}"; do
-      if ! aws ssm describe-parameters --region ap-southeast-1 \
+      if [[ $(aws ssm describe-parameters --region ap-southeast-1 \
         --parameter-filters "Key=Name,Values=${from[$name]}" \
-        --query 'length(Parameters)' --output text | grep -qx 1; then
+        --query 'length(Parameters)' --output text) != 1 ]]; then
         say "skipped $name: ${from[$name]} does not exist"
         continue
       fi

@@ -9,6 +9,7 @@ var knowledgeArticles = []struct{ slug, vi, en string }{
 	{"ats-basics", "ATS đọc được gì trong CV của bạn?", "What an ATS reads in your resume"},
 	{"first-resume", "CV đầu tiên khi chưa có kinh nghiệm", "Your first resume with no work experience"},
 	{"projects-as-proof", "Biến dự án thành bằng chứng", "Turn projects into proof"},
+	{"keep-a-record", "Ghi lại việc bạn học và làm", "Keep a record of what you learn and do"},
 }
 
 const (

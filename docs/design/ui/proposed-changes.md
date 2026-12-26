@@ -48,7 +48,7 @@ top right corner, “9+” above nine. The badge is `aria-hidden`; the tool's na
 becomes `toolName(n)`. A pressed tool keeps its badge.
 
 The rail then holds eight tools; its sizes on narrow screens are in
-[shell and editor](shell-and-editor.md#tool-rail).
+[tool rail](tool-rail.md).
 
 An icon with a number does not say what waits, so the words appear where a
 person first meets them:
@@ -85,9 +85,9 @@ in muted 14 px at the end of the heading row, on one line. Under it one line at
 weight 600 carries both facts a person needs before deciding: nothing is saved
 until they accept, and where an accepted change shows (`publicNote` with the
 display link as text while the resume is public, else `privateNote`). It shows
-while the list loads and while changes wait; the empty state says its own. When
-changes wait and review is not effective, an info `StatusBanner` reads
-`reviewOffNote` (published, setting off) or `unpublishedNote`.
+while the list loads and while a change can be accepted; the empty state says
+its own. When changes wait and review is not effective, an info `StatusBanner`
+reads `reviewOffNote` (published, setting off) or `unpublishedNote`.
 
 Below 42 rem the Sections button of the inspector is hidden while this panel is
 open, because the panel has no sections; the Document tool brings it back.
@@ -164,18 +164,19 @@ changes. Card parts, in order:
 4. the new-content marks, when the change carries claims
    ([source](proposed-changes-cards.md#source));
 5. notes and alerts for this card;
-6. the actions: Accept (main pill) and Reject (outline pill), 36 px high.
+6. the actions: Accept (main pill) and Reject (outline pill), 36 px high, 44 px
+   under `pointer: coarse`.
 
 A stale card has a 1 px dashed `--control` border, a 16 px muted `Unlink` icon
 before `stale`, its proposed values under the closed `staleShow` disclosure with
 no current values and no marks, and one action, Dismiss (outline pill). It
-claims no effect of accepting. Its “show more” button sits inside the
-disclosure. When nothing of what was proposed can be read, the card reads
-`staleUnreadable` in place of the disclosure and keeps the title of its place;
-when only a part cannot, the disclosure ends with `stalePartUnreadable`. A
-pending change the panel cannot show in full is never shown in part: the list
-reads `loadFailed`. The browser checks the shape of every value of every kind
-before it shows a card.
+claims no effect of accepting and does not ask for a check before one. Its “show
+more” button sits inside the disclosure. When nothing of what was proposed can
+be read, the card reads `staleUnreadable` in place of the disclosure and keeps
+the title of its place; when only a part cannot, the disclosure ends with
+`stalePartUnreadable`. A pending change the panel cannot show in full is never
+shown in part: the list reads `loadFailed`. The browser checks the shape of
+every value of every kind before it shows a card.
 
 ### Open the place
 
@@ -203,6 +204,12 @@ Reject, Reject all and Dismiss send the same selection with no `If-Match`. A
 retry after a network failure reuses the key and the revision. One request runs
 at a time.
 
+An accept that adds or refreshes a project on a public resume also waits until
+the browser knows whether another public resume shows that project
+([project content](proposed-changes-cards.md#project-content)). Until then
+Accept on that card, Accept all and an open confirmation are off, and
+`projectChecking` shows beside each of them. Reject stays on.
+
 Accept and Accept all are `aria-disabled` while save state is not Saved, a
 conflict or held write shows, or the session check fails, so `If-Match` names a
 revision the owner has seen. One `acceptBlocked` line then shows under the
@@ -222,8 +229,11 @@ Cancel:
 - Accept all: `acceptAllTitle`; `acceptAllPublic` with the display link or
   `acceptAllPrivate`, weight 600; `acceptAllStale(n)` when the group holds stale
   changes, which it leaves in place; `acceptAllUnsourced(n)` when any selected
-  change is marked as having no source; `undoNote`; Cancel and Accept all (main
-  pill). It selects every pending change of the group, shown or not.
+  change is marked as having no source; `acceptAllShared(names)` with
+  `projects.sharedReader` when the resume is public and a selected change holds
+  a project another public resume shows, since its card may be past the first
+  page; `undoNote`; Cancel and Accept all (main pill). It selects every pending
+  change of the group, shown or not.
 - Reject all: `rejectAllTitle`, `rejectAllBody`, Cancel and Reject all
   (destructive outline). It selects every change of the group, stale ones too.
 

@@ -17,6 +17,7 @@ import {
   type ResumeSummary,
 } from '../editor/resumeApi';
 import type { EditorRuntime } from '../editor/types';
+import { signedOutRedirect } from '../utils/returnPath';
 import { useResumeStore, type ResumeRecord } from '../stores/resumes';
 import {
   browserEditorRuntime,
@@ -24,7 +25,9 @@ import {
   type ResumeEditorActions,
 } from './useResumeEditor';
 import { useAccountChanged, useAuth, type AuthState } from './useAuth';
-import { hasUnsafeWork } from './useUnsavedNavigationGuard';
+import {
+  hasUnsafeWork, holdsUnsavedWork,
+} from './useUnsavedNavigationGuard';
 
 type ResumeListView
   = | { readonly kind: 'waiting-auth' }
@@ -81,6 +84,8 @@ export interface ResumeListDeps {
   store?: ReturnType<typeof useResumeStore>;
   actionsFor?: (resumeId: string) => ResumeEditorActions;
   refreshAuth?: () => Promise<void>;
+  returnPath?: () => string;
+  onOpening?: () => void;
 }
 
 export const RESUME_CAP = 3;
@@ -134,6 +139,9 @@ export function useResumeList(deps: ResumeListDeps = {}): ResumeListController {
   } | null = null;
   let settling: Promise<void> = Promise.resolve();
   let wasAuthenticated = false;
+  const ended = ref(false);
+  const route = useRoute();
+  const returnPath = deps.returnPath ?? (() => route.fullPath);
   const disposed = ref(false);
   const touched = ref(new Set<string>());
   const starting = ref(0);
@@ -221,6 +229,7 @@ export function useResumeList(deps: ResumeListDeps = {}): ResumeListController {
   };
 
   watch(authState, (state) => {
+    ended.value = state === 'anonymous' && wasAuthenticated;
     if (accountChanged.value && state !== 'anonymous') {
       view.value = pinnedView ?? view.value;
       return;
@@ -236,11 +245,14 @@ export function useResumeList(deps: ResumeListDeps = {}): ResumeListController {
       return;
     }
     if (state === 'anonymous') {
-      if (wasAuthenticated) void navigateTo('/login');
+      if (wasAuthenticated) view.value = pinnedView ?? view.value;
       return;
     }
     view.value = { kind: 'unavailable' };
   }, { immediate: true });
+  watch(() => ended.value && (unsettled() || !holdsUnsavedWork()), (leave) => {
+    if (leave) void navigateTo(signedOutRedirect(returnPath()));
+  });
 
   const create = async (
     title: string,
@@ -304,6 +316,7 @@ export function useResumeList(deps: ResumeListDeps = {}): ResumeListController {
       }
       if (result.kind === 'created') {
         options?.beforeOpen?.(result.resume.metadata.id);
+        deps.onOpening?.();
         await navigateTo(
           `/app/resumes/${encodeURIComponent(result.resume.metadata.id)}`,
         );

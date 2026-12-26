@@ -63,7 +63,8 @@ export function sendReviewWrite<T>(
   return sendPinned(auth, ownerId, send, {
     rejected: (result) =>
       result.kind === 'failed' && result.code === 'csrf_rejected',
-    unsent: () => SIGNED_OUT,
+    unsent: (reason) =>
+      reason === 'unsettled' ? { kind: 'network' } : SIGNED_OUT,
   });
 }
 

@@ -3,11 +3,19 @@ set -euo pipefail
 # shellcheck source=deploy/vn/tests/host-operations-rotation-fixture.sh
 source "$(dirname "${BASH_SOURCE[0]}")/host-operations-rotation-fixture.sh"
 
+section=${1:-all}
+case $section in
+  all | plan | abort | quiesce | switch | reencrypt | suspend | retire | archive | repair) ;;
+  *) fail "unknown section: $section" ;;
+esac
+in_section() { [[ $section == all || $section == "$1" ]]; }
+
 fixture_new main
 old_key=$(derived_id totp-key-a)
 old_text=$(<"$FIXTURE/etc/secrets/totp-key-a")
 retired=$(derived_id totp-key-b)
 
+if in_section plan; then
 for reason in previous off-active enrollment floor release-6 release-8 recipient marker status old-caddy; do
   (
     fixture_copy "plan-$reason"
@@ -33,9 +41,11 @@ done
   if plan totp-rotate; then fail 'interrupted planning produced a plan'; fi
   [[ $(fence_owner) == none ]] || fail 'interrupted planning kept the fence'
 )
+fi
 other=BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBA
 hold_fence() { bash "$FIXTURE/lib/fence.sh" lock-for totp_reencrypt v0.10.9 "$other" >/dev/null || fail 'fixture lock'; }
 only_record() { basename "$(dirname "$(find "$FIXTURE/records" -name state.json)")"; }
+if in_section plan; then
 (
   fixture_copy plan-owned
   hold_fence
@@ -72,6 +82,7 @@ done
   id=$stale
   [[ $(saved .phase):$(saved .outcome):$(saved .reserved) == closed:refused:false ]] || fail 'prune kept expired planning'
 )
+fi
 plan totp-rotate || fail "plan refused: $(cat "$FIXTURE/error" "$FIXTURE/unit-errors" 2>/dev/null)"
 [[ $(fence_owner) == none && $(saved .phase) == planned ]] || fail 'plan state'
 [[ $(saved .action.nextSlot):$(saved .action.activeKeyId):$(saved .action.credentialsOffActive) == "b:$old_key:0" ]] || fail 'plan fields'
@@ -80,6 +91,7 @@ confirmation="rotate-totp:$id:v0.10.9:a:b"
 for text in "rotate-totp:$id:v0.10.9:b:a" "rotate-totp:$id:v0.10.10:a:b" "end-all-view-passes:$id:v0.10.9" "$confirmation:x"; do
   if confirm apply "$text"; then fail "wrong confirmation accepted: $text"; fi
 done
+if in_section plan; then
 for old in 6 8; do
   (
     fixture_copy "floor-$old"
@@ -132,7 +144,14 @@ done
   crash_each apply apply_crash accepted_owned
 )
 echo 'TOTP plan and confirmation passed'
+fi
 
+abort_closed() {
+  request abort && request abort || return 1
+  [[ $(saved .phase):$(saved .outcome) == closed:aborted && $(fence_owner) == none && ! -e $FIXTURE/etc/secrets/staging/$id ]] || return 1
+  [[ -e $FIXTURE/units/aboutme-server && -e $FIXTURE/units/timers && ! -e $FIXTURE/units/aboutme-maintenance && $(derived_id totp-key-a) == "$old_key" ]]
+}
+if in_section abort; then
 (
   fixture_copy stage-origin
   # shellcheck disable=SC2329
@@ -159,11 +178,6 @@ echo 'TOTP staging crash boundaries passed'
   [[ ! -e $FIXTURE/etc/secrets/staging/$id && -e $FIXTURE/units/timers && $(derived_id totp-key-a) == "$old_key" ]] || fail 'abort kept staging or lost the key'
   if request retire; then [[ $(saved .outcome) == aborted ]] || fail 'aborted request restarted'; fi
 )
-abort_closed() {
-  request abort && request abort || return 1
-  [[ $(saved .phase):$(saved .outcome) == closed:aborted && $(fence_owner) == none && ! -e $FIXTURE/etc/secrets/staging/$id ]] || return 1
-  [[ -e $FIXTURE/units/aboutme-server && -e $FIXTURE/units/timers && ! -e $FIXTURE/units/aboutme-maintenance && $(derived_id totp-key-a) == "$old_key" ]]
-}
 for drift in flags release secret; do
   (
     fixture_copy "abort-$drift"
@@ -204,6 +218,7 @@ done
   abort_closed || fail 'missing staged key blocked abort'
 )
 echo 'TOTP abort before active writes passed'
+fi
 
 confirm apply "$confirmation" || fail 'apply refused'
 [[ $(saved .rotation.step) == staged && $(saved .recoveryCopy.received) == false && $(fence_owner) == "$id" ]] || fail 'staging state'
@@ -224,6 +239,7 @@ echo 'TOTP staging and recovery receipt passed'
 ready_proof prepared
 prove pass || fail 'identical proof refused'
 if prove fail; then fail 'contradictory proof accepted'; fi
+if in_section quiesce; then
 (
   fixture_copy quiesce-origin
   # shellcheck disable=SC2329
@@ -264,7 +280,9 @@ if prove fail; then fail 'contradictory proof accepted'; fi
   request resume || fail 'resume with a live backend refused'
   [[ $(saved .rotation.step) == quiescing && $(fence_owner) == "$id" ]] || fail 'live backend proved quiescence'
 )
+fi
 advance quiesced
+if in_section quiesce; then
 (
   fixture_copy maintenance-reboot
   ready_proof maintenance
@@ -287,6 +305,7 @@ advance quiesced
   [[ $(saved .challenge.phase) == maintenance ]] || fail 'no new maintenance challenge'
 )
 echo 'TOTP quiescence passed'
+fi
 
 ready_proof maintenance
 # shellcheck disable=SC2329
@@ -304,6 +323,7 @@ switched() {
   grep -qx 'Secret=totp-key-b,type=env,target=TOTP_ACTIVE_KEY' "$FIXTURE/quadlets/aboutme-server.container" || return 1
   [[ -e $FIXTURE/units/aboutme-server && -e $FIXTURE/units/timers && ! -e $FIXTURE/units/aboutme-maintenance ]]
 }
+if in_section switch; then
 crash_each switch resume_unit switched
 echo 'TOTP switch crash boundaries passed'
 
@@ -349,9 +369,11 @@ echo 'TOTP switch crash boundaries passed'
   done
 )
 echo 'TOTP marker cases passed'
+fi
 
 request resume || fail 'switch refused'
 switched || fail 'switch incomplete'
+if in_section reencrypt; then
 (
   fixture_copy partial
   echo '4 1' >"$FIXTURE/off-active-after"
@@ -380,6 +402,7 @@ switched || fail 'switch incomplete'
   [[ $(saved .rotation.step) == waiting && $(saved .rotation.zeroFirst) == true ]] || fail 'next pass did not finish'
 )
 echo 'TOTP partial batches passed'
+fi
 
 advance waiting
 [[ $(saved .rotation.zeroFirst):$(saved .rotation.zeroSecond) == true:false ]] || fail 'first zero snapshot'
@@ -387,6 +410,7 @@ ready_proof serving
 if request retire; then fail 'retired before the second snapshot'; fi
 request resume || fail "resume refused at line $LINENO"
 [[ $(saved .rotation.zeroSecond) == false ]] || fail 'second snapshot ignored the wait'
+if in_section reencrypt; then
 (
   fixture_copy regress
   echo 1600 >"$FIXTURE/monotonic"
@@ -405,7 +429,9 @@ request resume || fail "resume refused at line $LINENO"
   [[ $(saved .rotation.zeroSecond) == true ]] || fail 'reboot wait never finished'
 )
 echo 'TOTP zero snapshots passed'
+fi
 
+if in_section suspend; then
 (
   fixture_copy suspended
   request abort || fail 'suspension refused'
@@ -417,6 +443,40 @@ echo 'TOTP zero snapshots passed'
     touch "$FIXTURE/drift-on-lock"
     if request resume; then fail 'suspended resume accepted a change made before the lock'; fi
     [[ $(saved .phase):$(saved .outcome):$(fence_owner) == closed:suspended:none ]] || fail 'refused suspended resume kept the fence'
+  )
+  for broken in record secret; do
+    (
+      fixture_copy "suspended-$broken"
+      case $broken in
+        record) rm "$FIXTURE/state/flags.served.sha256" ;;
+        secret) rm "$FIXTURE/podman/smtp-password.id" ;;
+      esac
+      if request resume; then fail "suspended resume accepted a bad preflight: $broken"; fi
+      [[ $(saved .phase):$(saved .outcome):$(fence_owner) == closed:suspended:none ]] || fail "refused suspended resume kept the fence: $broken"
+    )
+  done
+  # shellcheck disable=SC2329
+  rebind_completes() {
+    if request resume; then fail "resume accepted drift before rebind: $1"; fi
+    confirm rebind "$2" || fail "rebind refused after $1"
+    [[ $(saved .flagsHash) == "$(sha256sum "$FIXTURE/etc/flags.env" | cut -d' ' -f1)" &&
+      $(saved .dbSecretId) == "$(<"$FIXTURE/podman/db-app-password.id")" && $(saved .rotation.zeroFirst) == false ]] ||
+      fail "rebind kept old metadata after $1"
+    request resume || fail "resume refused after rebinding $1"
+    advance closed
+    [[ $(saved .outcome) == complete ]] || fail "rotation did not finish after $1"
+  }
+  # shellcheck disable=SC2329
+  change_while_suspended() {
+    case $1 in
+      flags) echo 'MCP_ENABLED=false' >>"$FIXTURE/etc/flags.env" && fixture_served ;;
+      database) echo secret99 >"$FIXTURE/podman/db-app-password.id" ;;
+    esac
+  }
+  (
+    fixture_copy rebind-same-release
+    change_while_suspended flags
+    rebind_completes 'deployed flags on the same release' "resume-totp:$id:v0.10.9:$staged:$old_key"
   )
   (
     fixture_copy suspended-resume
@@ -431,11 +491,29 @@ echo 'TOTP zero snapshots passed'
   for wrong in "resume-totp:$id:v0.10.10:$old_key:$staged" "resume-totp:$id:v0.10.9:$staged:$old_key"; do
     if confirm rebind "$wrong"; then fail 'wrong rebind confirmation accepted'; fi
   done
-  (
-    fixture_copy rebind-drift
-    echo 'MCP_ENABLED=true' >>"$FIXTURE/etc/flags.env"
-    if confirm rebind "$text"; then fail 'rebind accepted flag drift'; fi
-  )
+  for drift in undeployed mapping key-secret; do
+    (
+      fixture_copy "rebind-$drift"
+      case $drift in
+        undeployed) echo 'MCP_ENABLED=false' >>"$FIXTURE/etc/flags.env" ;;
+        mapping)
+          sed -i -e 's/^TOTP_ACTIVE_KEY_SLOT=.*/TOTP_ACTIVE_KEY_SLOT=a/' -e 's/^TOTP_PREVIOUS_KEY_SLOT=.*/TOTP_PREVIOUS_KEY_SLOT=b/' "$FIXTURE/etc/flags.env"
+          fixture_served
+          ;;
+        key-secret) echo secret99 >"$FIXTURE/podman/totp-key-a.id" ;;
+      esac
+      before=$(sha256sum <"$FIXTURE/records/$id/state.json")
+      if confirm rebind "$text"; then fail "rebind accepted drift: $drift"; fi
+      [[ $before == "$(sha256sum <"$FIXTURE/records/$id/state.json")" ]] || fail "refused rebind wrote state: $drift"
+    )
+  done
+  for drift in flags database; do
+    (
+      fixture_copy "rebind-$drift"
+      change_while_suspended "$drift"
+      rebind_completes "a changed $drift" "$text"
+    )
+  done
   before=$(cat "$FIXTURE/etc/flags.env" "$FIXTURE"/etc/secrets/totp-key-? "$FIXTURE/fence.json" | sha256sum)
   confirm rebind "$text" || fail 'confirmed rebind refused'
   confirm rebind "$text" || fail 'identical rebind refused'
@@ -446,11 +524,13 @@ echo 'TOTP zero snapshots passed'
   [[ $(saved .outcome) == complete ]] || fail 'rebound rotation did not finish'
 )
 echo 'TOTP suspension and rebind passed'
+fi
 
 advance archived
 [[ $(saved .recoveryCopy.received) == false && $(saved .rotation.purpose) == retire ]] || fail 'retirement reused the switch receipt'
 [[ $(<"$FIXTURE/etc/secrets/archive/$old_key") == "$old_text" ]] || fail 'previous key not archived'
 export_copy >"$work/retire-export"
+if in_section retire; then
 (
   fixture_copy retire-regress
   take_copy
@@ -462,6 +542,7 @@ export_copy >"$work/retire-export"
   advance closed
   [[ $(saved .outcome) == complete && $(<"$FIXTURE/etc/secrets/archive/$old_key") == "$old_text" ]] || fail 'late rows blocked completion'
 )
+fi
 advance quiesced
 ready_proof maintenance
 # shellcheck disable=SC2329
@@ -476,7 +557,9 @@ retired_once() {
   [[ $(<"$FIXTURE/state/flags.served.sha256") == "$(sha256sum "$FIXTURE/etc/flags.env" | cut -d' ' -f1)" ]] || return 1
   ! grep -q TOTP_PREVIOUS_KEY "$FIXTURE/quadlets/aboutme-server.container"
 }
+if in_section retire; then
 crash_each retire resume_unit retired_once
+fi
 advance closed
 [[ $(saved .outcome) == complete && $(fence_owner) == none && ! -e $FIXTURE/etc/secrets/staging/$id ]] || fail 'completion state'
 before=$(sha256sum "$FIXTURE/records/$id/state.json")
@@ -487,6 +570,7 @@ no_key_in_captures || fail 'key bytes reached a captured argument, log, unit or 
 plan totp-rotate || fail 'next rotation refused after completion'
 echo 'TOTP retirement and completion passed'
 
+if in_section archive; then
 archive() { bash "$FIXTURE/lib/operation-archive.sh" "$@" 2>/dev/null; }
 fresh() { rm -rf "$work/restore"; mkdir -m 0700 "$work/restore"; }
 base64 -d "$work/main/copy-1" >"$work/switch.tar"
@@ -551,7 +635,9 @@ fresh
 touch "$work/restore/existing"
 if archive unpack "$work/restore" <"$work/switch.tar"; then fail 'restore extracted over existing files'; fi
 echo 'recovery archive validation and restore passed'
+fi
 
+if in_section repair; then
 fixture_new repair
 plan totp-rotate && confirm apply "$(saved .confirmation)" || fail 'repair fixture plan'
 staged=$(saved .action.stagedKeyId) old_key=$(saved .action.activeKeyId)
@@ -625,3 +711,4 @@ advance closed
 [[ $(saved .outcome) == complete ]] || fail 'repaired rotation did not finish'
 no_key_in_captures || fail 'repair exposed key bytes'
 echo 'quiescent repair passed'
+fi

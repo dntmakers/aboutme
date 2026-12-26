@@ -3,20 +3,20 @@ import { computed, nextTick, ref, watch } from 'vue';
 
 import CheckboxField from '@/components/app/CheckboxField.vue';
 import FormDialog from '@/components/app/FormDialog.vue';
+import OpenSignIn from '@/components/app/OpenSignIn.vue';
 import SelectField from '@/components/app/SelectField.vue';
 import StatusBanner from '@/components/app/StatusBanner.vue';
 import TextField from '@/components/app/TextField.vue';
 import ProjectTechnologies
   from '@/components/projects/ProjectTechnologies.vue';
 import { PROJECT_LIMIT } from '@/components/projects/projectDocument';
+import { useAccountChanged } from '@/composables/useAuth';
 import type { TrackProjectsController }
   from '@/composables/useTrackProjects';
 import { useRevealedKeys } from '@/composables/useRevealedKeys';
-import { useHeldWork } from '@/composables/useUnsavedNavigationGuard';
 import type { Locale } from '@/i18n/locale';
 import { projectsCopy } from '@/i18n/projects';
 import type { TracksCopy } from '@/i18n/tracks';
-import { useDialogAccountChange } from './accountChange';
 import { linkText, type TrackEntry } from './trackDocument';
 import {
   descriptionFits,
@@ -55,14 +55,14 @@ watch(() => props.entry, (entry, previous) => {
   demo.value = '';
 }, { immediate: true });
 
-useHeldWork(() => props.entry !== null && (
+const unsaved = computed(() => props.entry !== null && (
   name.value !== props.entry.title
+  || technologyText.value.trim() !== ''
   || technologies.value.join('\n') !== props.entry.technologies.join('\n')
   || useText.value !== (props.entry.body !== '')
   || repository.value !== '' || demo.value !== ''));
 
-const { changed: accountChanged, showNotice }
-  = useDialogAccountChange(() => props.entry !== null);
+const accountChanged = useAccountChanged();
 const hasText = computed(() => (props.entry?.body ?? '') !== '');
 const textFits = computed(() =>
   descriptionFits(descriptionFromText(props.entry?.body ?? '')));
@@ -104,7 +104,6 @@ async function submit(): Promise<void> {
     demoUrl: demo.value,
   }, props.locale));
   if (done) emit('close');
-  else showNotice();
 }
 </script>
 
@@ -120,6 +119,7 @@ async function submit(): Promise<void> {
     :submit-label="copy.createProject"
     :submit-note="accountChanged ? copy.otherAccount : undefined"
     :title="copy.startTitle"
+    :unsaved="unsaved"
     class="sm:max-w-[36rem]"
     pinned-actions
     submit-action="track-project-create"
@@ -177,6 +177,9 @@ async function submit(): Promise<void> {
       testid="track-project-error"
     >
       {{ message }}
+      <OpenSignIn
+        v-if="controller.startNotice.value === 'session-lost'"
+      />
     </StatusBanner>
   </FormDialog>
 </template>

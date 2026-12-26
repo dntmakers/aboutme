@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { useRevealedKeys } from '@/composables/useRevealedKeys';
-import { useHeldWork } from '@/composables/useUnsavedNavigationGuard';
 import { computed, ref, watch } from 'vue';
 
 import FormDialog from '@/components/app/FormDialog.vue';
@@ -48,11 +47,12 @@ function submit(): void {
   else revealed.reveal('code');
 }
 
-useHeldWork(() => props.open && code.value.trim() !== '');
+const unsaved = computed(() => props.open && code.value.trim() !== '');
 </script>
 
 <template>
   <FormDialog
+    :unsaved="unsaved"
     :open="open"
     :title="copy.addLanguageTitle"
     :submit-label="copy.add"

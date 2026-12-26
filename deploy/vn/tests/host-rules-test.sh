@@ -76,6 +76,9 @@ case "$tool $*" in
   'id -u') echo 0 ;;
   'findmnt -no SOURCE /') echo /dev/vda1 ;;
   'lsblk -no PKNAME '*) echo vda ;;
+  'lsblk -nro MOUNTPOINT '*)
+    [[ -z ${HOST_RULES_MOUNTS_RC:-} ]] || exit "$HOST_RULES_MOUNTS_RC"
+    printf '\n%s\n' "${HOST_RULES_MOUNTS:-}" ;;
   'mountpoint '*) exit 1 ;;
   'blkid -p '*)
     [[ -z $HOST_RULES_PROBE_RC ]] || exit "$HOST_RULES_PROBE_RC"
@@ -125,7 +128,7 @@ run_volume() {
   local signature=$1 partition_table=$2 label=$3
   shift 3
   : >"$HOST_RULES_CALLS"
-  rm -rf "$work/srv" "$work/root" "$work/fstab"
+  rm -rf "${work:?}/srv" "${work:?}/root" "$work/fstab"
   "$HOST_RULES_REAL_MKDIR" -p "$work/root"
   : >"$work/fstab"
   HOST_RULES_SIGNATURE=$signature HOST_RULES_PARTITION_TABLE=$partition_table HOST_RULES_LABEL=$label \
@@ -155,6 +158,17 @@ if HOST_RULES_PROBE_RC=8 run_volume '' '' '' --format; then
   fail 'data-volume.sh accepted an ambivalent probe with --format'
 fi
 assert_no_format 'an ambivalent probe with --format'
+
+if HOST_RULES_MOUNTS=/mnt/other run_volume '' '' '' --format; then
+  fail 'data-volume.sh accepted a mounted partition with --format'
+fi
+grep -q 'is mounted' "$work/volume-out" || fail "mounted partition: $(cat "$work/volume-out")"
+assert_no_format 'a mounted partition with --format'
+
+if HOST_RULES_MOUNTS_RC=1 run_volume '' '' '' --format; then
+  fail 'data-volume.sh formatted a device whose mounts it could not read'
+fi
+assert_no_format 'unreadable mounts with --format'
 
 run_volume '' '' '' --format || fail "blank device with --format: $(cat "$work/volume-out")"
 [[ $(grep -E '^(mkfs\.ext4|wipefs) ' "$HOST_RULES_CALLS") == "mkfs.ext4 -q -L aboutme-data $device" ]] ||

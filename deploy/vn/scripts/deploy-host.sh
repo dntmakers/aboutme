@@ -637,6 +637,7 @@ shift 3
   die "'$tag' is not a strict vMAJOR.MINOR.PATCH tag"
 secrets_block=""
 flags="{}"
+restoring=""
 
 case "$step:$#" in
   status:0) step_status ;;
@@ -656,6 +657,7 @@ case "$step:$#" in
   db-setup:0) step_oneshot aboutme-db-setup ;;
   migrate:0) step_oneshot aboutme-migrate ;;
   migration-state:0) step_migration_state ;;
+  database-versions:0) step_database_versions ;;
   app-up:0) step_app_up ;;
   reload-live:0)
     # shellcheck source=../host/operation-reload.sh

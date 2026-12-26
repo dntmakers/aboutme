@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { useRevealedKeys } from '@/composables/useRevealedKeys';
-import { useHeldWork } from '@/composables/useUnsavedNavigationGuard';
 import { computed, ref, watch } from 'vue';
 
 import FormDialog from '@/components/app/FormDialog.vue';
+import OpenSignIn from '@/components/app/OpenSignIn.vue';
 import StatusBanner from '@/components/app/StatusBanner.vue';
 import TextField from '@/components/app/TextField.vue';
 import PublishReauthentication
@@ -122,12 +122,13 @@ function close(): void {
   emit('close');
 }
 
-useHeldWork(() => props.open && props.kind === 'address'
+const unsaved = computed(() => props.open && props.kind === 'address'
   && slug.value !== firstSlug());
 </script>
 
 <template>
   <FormDialog
+    :unsaved="unsaved"
     :open="open"
     :title="title"
     :description="kind === 'delete' ? copy.deleteDescription(name) : undefined"
@@ -188,6 +189,7 @@ useHeldWork(() => props.open && props.kind === 'address'
       testid="project-release-error"
     >
       {{ message }}
+      <OpenSignIn v-if="state.kind === 'session-lost'" />
     </StatusBanner>
     <p
       v-if="busy"
@@ -197,13 +199,13 @@ useHeldWork(() => props.open && props.kind === 'address'
       {{ copy.working }}
     </p>
 
-    <template #footer>
+    <template #footer="{ cancel }">
       <Button
         type="button"
         variant="outline"
         data-action="project-release-cancel"
         :disabled="busy"
-        @click="close"
+        @click="cancel"
       >
         {{ copy.cancel }}
       </Button>

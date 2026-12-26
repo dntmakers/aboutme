@@ -11,16 +11,22 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
-import type { Proposal } from '../../../editor/proposals/types';
+import type {
+  Proposal,
+  ProposalContext,
+} from '../../../editor/proposals/types';
 import type { AllDialog } from '../../../editor/proposalState';
 import { editorProposalsCopy } from '../../../i18n/editor-proposals';
 import { editorShellCopy } from '../../../i18n/editor-shell';
+import { projectsCopy } from '../../../i18n/projects';
 import StatusBanner from '../../app/StatusBanner.vue';
 
 const props = defineProps<{
   readonly dialog: AllDialog | null;
   readonly proposal: Proposal | undefined;
   readonly publicLink: string | null;
+  readonly projects?: Pick<
+    ProposalContext, 'checkingProjectIds' | 'sharedProjectIds'>;
   readonly blocked: boolean;
   readonly offline: boolean;
   readonly locked: boolean;
@@ -47,6 +53,20 @@ const staleCount = computed(
 const unsourced = computed(() => selected.value
   .filter((change) => change.claims.some((claim) => claim.source === null))
   .length);
+const linked = computed(() => accepting.value
+  ? selected.value.flatMap((change) => change.projects)
+  : []);
+const checking = computed(() => linked.value
+  .some(({ id }) => props.projects?.checkingProjectIds.has(id)));
+const sharedNames = computed(() => props.publicLink === null
+  ? []
+  : [...new Map(linked.value
+      .filter(({ id }) => props.projects?.sharedProjectIds.has(id))
+      .map((project) => [
+        project.id,
+        project.text[project.defaultLanguage]?.name?.trim()
+        || projectsCopy[locale.value].untitled,
+      ])).values()]);
 const name = computed(
   () => props.proposal?.assistant.name || copy.value.assistantUnnamed,
 );
@@ -62,11 +82,13 @@ const confirmLabel = computed(() => {
 });
 const reason = computed(() => {
   if (props.offline) return copy.value.offlineBlocked;
-  return accepting.value && props.blocked ? copy.value.acceptBlocked : '';
+  if (accepting.value && props.blocked) return copy.value.acceptBlocked;
+  return checking.value ? copy.value.projectChecking : '';
 });
 const confirmDisabled = computed(() => busy.value
   || props.locked
   || props.offline
+  || checking.value
   || (accepting.value && props.blocked));
 
 function capture(): void {
@@ -132,6 +154,15 @@ function onCloseAutoFocus(event: Event): void {
             </p>
             <p v-if="unsourced > 0">
               {{ copy.acceptAllUnsourced(unsourced) }}
+            </p>
+            <p
+              v-if="sharedNames.length > 0"
+              class="rounded-[10px] bg-surface-mist px-3 py-2.5
+                text-foreground"
+              data-dialog-shared
+            >
+              {{ copy.acceptAllShared(sharedNames) }}
+              {{ projectsCopy[locale].sharedReader }}
             </p>
             <p>{{ copy.undoNote }}</p>
           </template>

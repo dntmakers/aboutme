@@ -177,7 +177,8 @@ function languageLabel(project: Project, key: string): string {
       <DropdownMenu>
         <DropdownMenuTrigger as-child>
           <IconButton
-            class="absolute top-2 right-2 z-10 sm:top-1/2 sm:-translate-y-1/2"
+            class="absolute top-2 right-2 z-10 pointer-coarse:size-11
+              sm:top-1/2 sm:-translate-y-1/2"
             :label="copy.moreActions(nameOf(project))"
             :data-project-actions="project.id"
             size="icon-sm"

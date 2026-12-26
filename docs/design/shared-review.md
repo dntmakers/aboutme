@@ -8,14 +8,15 @@ between the two of them.
 | ------------------------------------------------------------------- | -------------------------------------------------------------- |
 | This page                                                           | Behavior, privacy, abuse, removal, attackers and decisions     |
 | [Contract](shared-review-contract.md)                               | Tables, locks, routes, errors, export, sweep, files and tests  |
-| [UI](ui/shared-review.md)                                           | Public page link, review page, owner's panel, setting and copy |
+| [UI](ui/shared-review.md), [copy](ui/shared-review-copy.md)         | Public page link, review page, owner's panel, setting and copy |
 | [Legal text](shared-review-legal.md)                                | Privacy Policy and Terms changes in both languages             |
 | [ADR 0033](../adr/0033-shared-review.md)                            | The decision and the rejected alternatives                     |
 | [ADR 0003](../adr/0003-public-namespace-and-no-operator-surface.md) | What one account may see of another                            |
 
 The product name is “Góp ý” in Vietnamese and “Feedback” in English, because
 “Review changes” already names the owner's check of an assistant's proposals.
-Code, tables and routes say review.
+One comment in it is “nhận xét” and “comment”, so deleting the whole is never
+taken for removing one. Code, tables and routes say review.
 
 ## Rules
 
@@ -78,6 +79,13 @@ applying NFKC, text that holds `://` or `www.` in any letter case is refused. A
 name also refuses LF. Text is stored as typed otherwise, shown only as a text
 node, and never turned into a link. A bare domain such as `node.js` stays
 allowed because technology names look like domains.
+
+The review page cleans what a paste brings along, so the writer is not blamed
+for characters they cannot see. A tab or a blank filler becomes a space, every
+other line or paragraph separator becomes LF, and in the name a space, and the
+refused invisible characters are dropped. Visible text never changes, and text
+is not trimmed or normalized while it is written. The server's refusals stay the
+rule, and they catch any client that skips this step.
 
 **The name is a claim.** The owner sees it with the note that aboutme has not
 verified it. The account name is not used directly: it can be a person's real

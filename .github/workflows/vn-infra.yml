@@ -11,7 +11,7 @@ jobs:
   check:
     name: Infrastructure contracts
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     permissions:
       contents: read
       packages: read
@@ -72,7 +72,8 @@ jobs:
                [ "$test" = deploy/vn/tests/crowdsec-retention-test.sh ] || \
                [ "$test" = deploy/vn/tests/crowdsec-lease-test.sh ] || \
                [ "$test" = deploy/vn/tests/crowdsec-vacuum-test.sh ] || \
-               [ "$test" = deploy/vn/tests/watch-test.sh ]; then
+               [ "$test" = deploy/vn/tests/watch-test.sh ] || \
+               [ "$test" = deploy/vn/tests/host-operations-keys-test.sh ]; then
               continue
             fi
             "$test"
@@ -90,6 +91,25 @@ jobs:
             bash "deploy/vn/tests/$test-test.sh" || failed=1
           done
           exit "$failed"
+
+  key-rotation:
+    name: Key rotation (${{ matrix.section }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        section: [plan, abort, quiesce, switch, reencrypt, suspend, retire, archive, repair]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test one key rotation section
+        env:
+          SECTION: ${{ matrix.section }}
+        run: bash deploy/vn/tests/host-operations-keys-test.sh "$SECTION"
 
   crowdsec-privacy-notice:
     name: CrowdSec privacy notice

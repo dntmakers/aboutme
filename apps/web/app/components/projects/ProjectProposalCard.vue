@@ -60,6 +60,13 @@ const stale = computed(() => props.proposal.status === 'stale');
 const name = computed(
   () => props.proposal.assistant.name || shared.value.assistantUnnamed,
 );
+const lead = computed(() => {
+  const { kind } = props.proposal;
+  if (stale.value) return copy.value.leadStale(name.value, kind);
+  return kind === 'delete'
+    ? copy.value.leadDelete(name.value)
+    : copy.value.leadUpdate(name.value);
+});
 const time = computed(() => formatAbsolute(
   props.proposal.updatedAt, locale.value, props.now,
 ));
@@ -104,7 +111,7 @@ const describedBy = computed(() => [
   ...(unsourced.value ? [claimsId] : []),
   ...(props.acceptBlocked ? [props.blockedId] : []),
 ].join(' '));
-const actionClass = 'h-9 max-sm:h-10 max-sm:flex-1';
+const actionClass = 'h-9 max-sm:h-10 max-sm:flex-1 pointer-coarse:h-11';
 
 function label(kind: 'accept' | 'reject' | 'dismiss'): string {
   if (props.state?.busy === kind) {
@@ -184,8 +191,7 @@ function accept(): void {
       :data-change-title="proposal.id"
       tabindex="-1"
     >
-      {{ proposal.kind === 'delete'
-        ? copy.leadDelete(name) : copy.leadUpdate(name) }}
+      {{ lead }}
     </h3>
 
     <p
@@ -202,7 +208,7 @@ function accept(): void {
 
     <template v-if="proposal.kind === 'delete'">
       <p
-        v-if="linkedCount > 0"
+        v-if="linkedCount > 0 && !stale"
         class="text-sm"
       >
         {{ project.deleteLinked(linkedCount) }}
@@ -347,9 +353,13 @@ function accept(): void {
       :claims="proposal.claims"
       :heading-id="claimsId"
       heading-tag="h4"
+      :stale="stale"
     />
 
-    <div class="grid gap-1">
+    <div
+      v-if="!stale"
+      class="grid gap-1"
+    >
       <p class="text-sm font-semibold [overflow-wrap:anywhere]">
         {{ effect }}
       </p>

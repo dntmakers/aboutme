@@ -6,7 +6,11 @@ import {
 import type {
   ProjectLibrary,
 } from '../components/editor/forms/projectLibrary';
-import type { PhotoSource, ProposalContext } from '../editor/proposals/types';
+import type {
+  PhotoSource,
+  ProposalChange,
+  ProposalContext,
+} from '../editor/proposals/types';
 import { itemPlace } from '../editor/proposalParts';
 import type { ProposalListState, ReviewState } from '../editor/proposalState';
 import {
@@ -59,6 +63,8 @@ export function useEditorProposals<T extends Kinded>(
       || inputs.record().conflicts.length > 0
       || inputs.sessionCheckFailing(),
   );
+  const changeBlocked = (change: ProposalChange): boolean =>
+    change.projects.some(({ id }) => projects.checking.value.has(id));
   const proposals: ProposalsController = inputs.controller
     ?? createProposalsController({
       resumeId: accepted().metadata.id,
@@ -67,6 +73,7 @@ export function useEditorProposals<T extends Kinded>(
       runtime: browserEditorRuntime,
       refresh: () => inputs.actions.refresh(),
       acceptBlocked: () => acceptBlocked.value,
+      changeBlocked,
       accountChanged: () => accountChanged.value,
     });
   const panelOpen = computed(
@@ -101,7 +108,7 @@ export function useEditorProposals<T extends Kinded>(
       ? { kind: 'ready', url: read.dataUrl, crop: stored.crop ?? null }
       : { kind: 'unavailable' };
   });
-  const sharedProjectIds = useSharedProjects({
+  const projects = useSharedProjects({
     resumeId: accepted().metadata.id,
     live: () => accepted().metadata.live,
     active: () => panelOpen.value,
@@ -147,7 +154,8 @@ export function useEditorProposals<T extends Kinded>(
       pageFormat: document.customization.pageFormat,
       publicLink: publicLink.value,
       photo: photo.value,
-      sharedProjectIds: sharedProjectIds.value,
+      sharedProjectIds: projects.shared.value,
+      checkingProjectIds: projects.checking.value,
       places: places.value,
     };
   });
@@ -277,6 +285,7 @@ export function useEditorProposals<T extends Kinded>(
   return {
     proposals,
     enabled,
+    changeBlocked,
     pending,
     railStatus,
     panel,

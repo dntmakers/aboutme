@@ -20,8 +20,8 @@ const text = {
       + 'thời điểm bạn bật và vị trí bạn chọn.',
     features:
       'Các tính năng tùy chọn (xuất bản CV công khai, cho phép lập chỉ mục, '
-      + 'hiện CV trong trang Cộng đồng, gửi góp ý cho CV của người khác hoặc '
-      + 'nhận góp ý cho CV của bạn, kết nối trợ lý AI, đăng nhập bằng '
+      + 'hiện CV trong trang Cộng đồng, gửi góp ý cho CV của người khác '
+      + 'hoặc nhận góp ý cho CV của bạn, kết nối trợ lý AI, đăng nhập bằng '
       + 'Google hoặc LinkedIn) chỉ chạy khi bạn tự bật',
     public:
       'Trang Cộng đồng (aboutme.vn/showcase) chỉ hiện những CV mà chủ CV '
@@ -45,8 +45,8 @@ const text = {
     features:
       'Optional features (publishing, search and AI indexing, the community '
       + 'showcase, sending feedback on a resume or accepting it on yours, '
-      + 'connected AI agents, Google or LinkedIn sign-in) run only when you '
-      + 'turn them on',
+      + 'connected AI assistants, Google or LinkedIn sign-in) run only when '
+      + 'you turn them on',
     public:
       'The community showcase (aboutme.vn/showcase) lists only resumes whose '
       + 'owners turn on Show in the community showcase. It shows the '

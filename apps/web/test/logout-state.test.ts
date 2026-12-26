@@ -92,7 +92,7 @@ describe('logout state transition', () => {
     expect(wrapper.get('[data-testid="account-menu"]').attributes(
       'aria-label',
     )).toBe(
-      'Account menu',
+      'Menu and account',
     );
     expect(wrapper.get('[data-testid="auth-state"]').text()).toBe(
       'authenticated',

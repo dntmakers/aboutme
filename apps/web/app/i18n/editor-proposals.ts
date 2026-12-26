@@ -69,6 +69,7 @@ export type EditorProposalsCopy = {
   readonly projectContent: string;
   readonly projectPinned: (time: string) => string;
   readonly projectLinkPublic: string;
+  readonly projectChecking: string;
   readonly showMore: string;
   readonly showLess: string;
   readonly marksBelow: string;
@@ -106,6 +107,7 @@ export type EditorProposalsCopy = {
   readonly acceptAllPrivate: string;
   readonly acceptAllStale: (n: number) => string;
   readonly acceptAllUnsourced: (n: number) => string;
+  readonly acceptAllShared: (names: readonly string[]) => string;
   readonly undoNote: string;
   readonly rejectAllTitle: (n: number, name: string) => string;
   readonly rejectAllBody: string;
@@ -128,6 +130,10 @@ export type EditorProposalsCopy = {
   readonly busy: string;
   readonly failed: string;
 };
+
+function quoted(names: readonly string[]): string {
+  return names.map((name) => `“${name}”`).join(', ');
+}
 
 function counted(n: number, one: string, many: string): string {
   return n === 1 ? `1 ${one}` : `${n} ${many}`;
@@ -237,6 +243,8 @@ export const editorProposalsCopy: WorkspaceCopy<EditorProposalsCopy> = {
     projectPinned: (time) => `Theo bản dự án lưu lúc ${time}.`,
     projectLinkPublic:
       'Khi bạn chấp nhận, trang dự án này công khai cùng CV.',
+    projectChecking: 'Đang kiểm tra dự án có hiện trên CV công khai khác của '
+      + 'bạn không. Kiểm tra xong bạn mới chấp nhận được.',
     showMore: 'Hiện thêm',
     showLess: 'Thu gọn',
     marksBelow: 'còn thay đổi bên dưới',
@@ -281,6 +289,8 @@ export const editorProposalsCopy: WorkspaceCopy<EditorProposalsCopy> = {
       `${n} thay đổi không còn áp dụng được sẽ ở lại để bạn bỏ qua.`,
     acceptAllUnsourced: (n) =>
       `${n} thay đổi trong số này thêm nội dung mà trợ lý chưa nêu nguồn.`,
+    acceptAllShared: (names) =>
+      `Dự án ${quoted(names)} đã hiển thị trên một CV công khai khác.`,
     undoNote: 'CV hiện tại được lưu vào Lịch sử trước, nên bạn có thể khôi '
       + 'phục.',
     rejectAllTitle: (n, name) => `Từ chối ${n} thay đổi của ${name}?`,
@@ -414,6 +424,8 @@ export const editorProposalsCopy: WorkspaceCopy<EditorProposalsCopy> = {
     projectPinned: (time) => `From the project as saved at ${time}.`,
     projectLinkPublic: 'When you accept, this project page becomes public '
       + 'with the resume.',
+    projectChecking: 'Checking whether your other public resumes show the '
+      + 'project. You can accept when the check ends.',
     showMore: 'Show more',
     showLess: 'Show less',
     marksBelow: 'more changes below',
@@ -463,6 +475,9 @@ export const editorProposalsCopy: WorkspaceCopy<EditorProposalsCopy> = {
     acceptAllUnsourced: (n) =>
       `${n} of these changes ${n === 1 ? 'adds' : 'add'} content with no `
       + 'source named.',
+    acceptAllShared: (names) => names.length === 1
+      ? `${quoted(names)} is already shown on another public resume.`
+      : `${quoted(names)} are already shown on other public resumes.`,
     undoNote: 'The current resume is saved to History first, so you can '
       + 'restore it.',
     rejectAllTitle: (n, name) =>

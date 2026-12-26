@@ -2,9 +2,12 @@
 import { Plus } from '@lucide/vue';
 import { nextTick } from 'vue';
 
+import { shellGutters } from '@/components/app/shellGutters';
 import StatusBanner from '@/components/app/StatusBanner.vue';
+import KnowledgeLink from '@/components/knowledge/KnowledgeLink.vue';
 import ProjectCreateDialog
   from '@/components/projects/ProjectCreateDialog.vue';
+import ProjectLeaveDialog from '@/components/projects/ProjectLeaveDialog.vue';
 import ProjectList from '@/components/projects/ProjectList.vue';
 import ProjectReleaseDialog
   from '@/components/projects/ProjectReleaseDialog.vue';
@@ -21,6 +24,7 @@ import {
   type ReleaseKind,
 } from '@/composables/projectsApi';
 import { useProjectList } from '@/composables/useProjects';
+import { useLeaveQuestion } from '@/composables/useUnsavedNavigationGuard';
 import { workspaceTitles } from '@/i18n/meta';
 import { projectProposalsCopy } from '@/i18n/project-proposals';
 import { projectsCopy } from '@/i18n/projects';
@@ -33,7 +37,15 @@ const auth = useAuth();
 const { providerLogin } = useCapabilities();
 const now = useNow();
 const api = createProjectsApi();
-const list = useProjectList(locale, { api, auth });
+const leaving = useLeaveQuestion();
+const list = useProjectList(locale, {
+  api,
+  auth,
+  navigate: (path) => {
+    leaving.leaveFreely();
+    return navigateTo(path);
+  },
+});
 const deletedByAccept = takeDeletedByAccept();
 const createOpen = ref(false);
 const release = ref<{ kind: ReleaseKind; project: Project } | null>(null);
@@ -99,7 +111,8 @@ function closeRelease(): void {
 
 <template>
   <main
-    class="mx-auto w-full max-w-[78rem] space-y-6 px-4 py-10 sm:py-12"
+    :class="shellGutters"
+    class="w-full space-y-6 py-10 sm:py-12"
     data-testid="projects-page"
   >
     <div class="flex flex-wrap items-end justify-between gap-4">
@@ -126,6 +139,10 @@ function closeRelease(): void {
         >
           {{ copy.skillsLink }}
         </NuxtLink>
+        <KnowledgeLink
+          class="mt-1"
+          slug="projects-as-proof"
+        />
       </div>
       <div
         v-if="view.kind === 'ready' && !empty"
@@ -248,6 +265,12 @@ function closeRelease(): void {
       :action="action"
       :copy="copy"
       @close="closeRelease"
+    />
+    <ProjectLeaveDialog
+      :open="leaving.asking.value"
+      :copy="copy"
+      @leave="leaving.answer(true)"
+      @stay="leaving.answer(false)"
     />
   </main>
 </template>

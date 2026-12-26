@@ -241,13 +241,34 @@
   "agentsNeverUsed": "Chưa từng dùng",
   "agentsRevoke": "Thu hồi",
   "agentsRevokeTitle": "Thu hồi quyền truy cập",
-  "agentsRevokeDescription": "Thu hồi quyền truy cập của trợ lý AI này?",
-  "agentsRevokeDescriptionReview": "Thu hồi quyền truy cập của trợ lý AI này? Các thay đổi trợ lý đã đề xuất và còn chờ bạn xem lại sẽ bị hủy.",
+  "agentsRevokeDescription": "Thu hồi quyền truy cập của {name}?",
+  "@agentsRevokeDescription": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "agentsRevokeDescriptionReview": "Thu hồi quyền truy cập của {name}? Các thay đổi trợ lý đã đề xuất và còn chờ bạn xem lại sẽ bị hủy.",
+  "@agentsRevokeDescriptionReview": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "agentsRevokeConfirm": "Thu hồi quyền truy cập",
   "agentsDisconnected": "Đã ngắt kết nối, còn thay đổi đang chờ",
   "agentsWithdraw": "Hủy các thay đổi",
   "agentsWithdrawTitle": "Hủy các thay đổi đang chờ?",
-  "agentsWithdrawDescription": "Trợ lý AI này đã tự ngắt kết nối. Nếu muốn giữ lại thay đổi nào, hãy mở CV hoặc dự án để chấp nhận trước; hủy ở đây sẽ xóa mọi thay đổi còn chờ và đưa trợ lý ra khỏi danh sách này.",
+  "agentsWithdrawDescription": "{name} đã tự ngắt kết nối. Nếu muốn giữ thay đổi nào, hãy mở CV hoặc dự án để chấp nhận trước. Hủy ở đây sẽ bỏ mọi thay đổi còn chờ và đưa trợ lý ra khỏi danh sách này.",
+  "@agentsWithdrawDescription": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "agentsHost": "({host})",
   "@agentsHost": {
     "placeholders": {
@@ -1005,7 +1026,7 @@
   "publishLive": "CV công khai",
   "publishLiveHelp": "CV công khai được gửi trực tiếp từ máy chủ của chúng tôi tại Việt Nam.",
   "publishDownload": "Tải PDF",
-  "publishDownloadHelp": "Cho phép người xem tải PDF. Bạn thì luôn tải được PDF của mình.",
+  "publishDownloadHelp": "Khách truy cập có thể tải PDF. Bạn thì luôn tải được PDF của mình.",
   "publishDiscovery": "SEO và GEO",
   "publishDiscoveryHelp": "SEO và GEO cho phép công cụ tìm kiếm và công cụ trả lời AI tìm thấy và dùng lại nội dung CV công khai.",
   "publishDiscoveryOffForSignIn": "Tắt vì CV yêu cầu đăng nhập để xem.",
@@ -1031,8 +1052,8 @@
   "publishShowcaseListed": "Đang hiện trong trang Cộng đồng.",
   "publishShowcaseIssueOpenView": "Tùy chọn này cần tắt Yêu cầu đăng nhập để xem.",
   "publishReviewLabel": "Xem lại thay đổi của trợ lý AI",
-  "publishReviewHelp": "Thay đổi của trợ lý AI sẽ chờ bạn chấp nhận rồi mới lên trang công khai. Trợ lý cũng không tải ảnh lên hay xóa được CV này; chỉnh sửa của bạn vẫn lưu ngay.",
-  "publishReviewNeedsPublic": "Chỉ áp dụng khi bật CV công khai. Với bản nháp, trợ lý lưu thay đổi trực tiếp.",
+  "publishReviewHelp": "Thay đổi của trợ lý AI chờ bạn chấp nhận rồi mới lên trang công khai. Trợ lý cũng không tải ảnh lên hay xóa được CV này. Chỉnh sửa của bạn vẫn lưu ngay.",
+  "publishReviewNeedsPublic": "Chỉ áp dụng khi bật CV công khai. Với bản nháp, trợ lý AI lưu thay đổi trực tiếp.",
   "publishReviewOffWarning": "Khi tắt, trợ lý AI lưu thay đổi thẳng lên CV đang công khai và người xem thấy ngay. Trợ lý cũng có thể đổi ảnh hoặc xóa CV này.",
   "publishReviewOffWaiting": "{n} thay đổi đang chờ vẫn ở lại để bạn xem. Chúng không tự được chấp nhận.",
   "@publishReviewOffWaiting": {

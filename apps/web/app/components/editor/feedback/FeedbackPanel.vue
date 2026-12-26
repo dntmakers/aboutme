@@ -1,5 +1,12 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from 'vue';
 
 import ConfirmDialog from '@/components/app/ConfirmDialog.vue';
 import StatusBanner from '@/components/app/StatusBanner.vue';
@@ -7,18 +14,15 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import type {
   ReceivedReview,
-  SharedReviewApi,
+  ReviewComment,
 } from '../../../composables/sharedReviewApi';
-import {
-  useReceivedReviews,
-  type ReviewWriter,
-} from '../../../composables/useReceivedReviews';
-import { useReviewCounts } from '../../../composables/useReviewCounts';
+import type { FeedbackSession } from '../../../composables/useFeedbackSession';
+import type { ReviewWriter } from '../../../composables/useReceivedReviews';
 import { canonicalPublicPath } from '../../../editor/publishApi';
 import { editorShellCopy } from '../../../i18n/editor-shell';
 import { publishCopy } from '../../../i18n/publish';
 import { sharedReviewCopy } from '../../../i18n/shared-review';
-import { useResumeStore, type ResumeRecord } from '../../../stores/resumes';
+import type { ResumeRecord } from '../../../stores/resumes';
 import InspectorPanel from '../InspectorPanel.vue';
 import FeedbackBlocked from './FeedbackBlocked.vue';
 import FeedbackCard from './FeedbackCard.vue';
@@ -29,7 +33,7 @@ const REVIEW_LIMIT = 50;
 
 const props = defineProps<{
   readonly record: ResumeRecord;
-  readonly api?: SharedReviewApi;
+  readonly session: FeedbackSession;
 }>();
 const emit = defineEmits<{
   openPublish: [];
@@ -40,22 +44,10 @@ const { locale } = useLocale();
 const copy = computed(() => sharedReviewCopy[locale.value]);
 const shell = computed(() => editorShellCopy[locale.value]);
 const metadata = computed(() => props.record.accepted.metadata);
-const resumeId = props.record.accepted.metadata.id;
-const store = useResumeStore();
-const counts = useReviewCounts(props.api === undefined
-  ? {}
-  : {
-      api: props.api,
-    });
-const panel = useReceivedReviews({
-  resumeId,
-  auth: useAuth(),
-  ...(props.api === undefined ? {} : { api: props.api }),
-  onSessionLost: () => store.markSessionLost(resumeId),
-  onSeen: () => void counts.refresh(),
-});
+const { panel, place } = props.session;
 const {
   view, reviews, removed, blocks, badges, notes, resolving, busy, status,
+  unblockFailed,
 } = panel;
 
 const open = computed(() => metadata.value.live
@@ -81,9 +73,28 @@ const linkCopied = ref(false);
 const statusText = computed(() => {
   const current = status.value;
   if (current === null) return '';
-  if (current.kind === 'blocked') return copy.value.blocked(current.name);
-  return current.kind === 'gone' ? copy.value.reviewGone : copy.value.deleted;
+  switch (current.kind) {
+    case 'blocked':
+      return copy.value.blocked(current.name);
+    case 'unblocked':
+      return copy.value.unblocked(current.name);
+    case 'gone':
+      return copy.value.reviewGone;
+    default:
+      return copy.value.deleted;
+  }
 });
+const gone = computed(() => status.value?.kind === 'gone');
+const goneBefore = computed(() => {
+  const current = status.value;
+  return current?.kind === 'gone'
+    && reviews.value.some((item) => item.id === current.before)
+    ? current.before
+    : null;
+});
+const unblocked = computed(
+  () => (status.value?.kind === 'unblocked' ? status.value.name : null),
+);
 
 function ask(kind: 'delete', review: ReceivedReview): void;
 function ask(kind: 'block', review: ReviewWriter): void;
@@ -95,9 +106,11 @@ function ask(kind: 'delete' | 'block', review: ReviewWriter): void {
 }
 
 function focusAfter(id: string | null): void {
-  const selector = id === null
-    ? '#feedback-title'
-    : `[data-feedback-card="${CSS.escape(id)}"] h3`;
+  const selector = gone.value
+    ? '[data-review-gone]'
+    : id === null
+      ? '#feedback-title'
+      : `[data-feedback-card="${CSS.escape(id)}"] h3`;
   const target = root.value?.querySelector<HTMLElement>(selector)
     ?? document.querySelector<HTMLElement>(selector);
   if (target === null) return;
@@ -135,10 +148,49 @@ async function copyLink(): Promise<void> {
   }
 }
 
+let left: { reviewId: string; commentId: string } | null = null;
+
+function openPart(reviewId: string, comment: ReviewComment): void {
+  if (comment.anchor === null) return;
+  left = { reviewId, commentId: comment.id };
+  emit('openPart', comment.anchor.sectionKey, comment.anchor.entryId);
+}
+
+function scroller(): HTMLElement | null {
+  return root.value?.closest<HTMLElement>('[data-region="inspector"]') ?? null;
+}
+
+function returnToPlace(): void {
+  const last = place.value;
+  if (last === null) return;
+  const container = scroller();
+  if (container !== null) container.scrollTop = last.scrollTop;
+  if (last.left === null) return;
+  const { reviewId, commentId } = last.left;
+  const card = root.value?.querySelector<HTMLElement>(
+    `[data-feedback-card="${CSS.escape(reviewId)}"]`);
+  const part = card?.querySelector<HTMLElement>(
+    `[data-feedback-comment="${CSS.escape(commentId)}"] `
+    + '[data-action="feedback-open-part"]');
+  (part ?? card?.querySelector<HTMLElement>('h3'))?.focus();
+}
+
+watch(gone, async (now) => {
+  if (!now) return;
+  await nextTick();
+  if (removing.value === null) focusAfter(null);
+});
 watch(() => props.record.sessionLost, (lost, was) => {
   if (was && !lost) void panel.load();
 });
-onMounted(() => void panel.load());
+onMounted(() => {
+  returnToPlace();
+  void panel.open();
+});
+onBeforeUnmount(() => {
+  place.value = { scrollTop: scroller()?.scrollTop ?? 0, left };
+  panel.close();
+});
 </script>
 
 <template>
@@ -254,21 +306,32 @@ onMounted(() => void panel.load());
       </section>
       <template v-else>
         <div class="grid gap-3">
-          <FeedbackCard
+          <template
             v-for="review in reviews"
             :key="review.id"
-            :badge="badges[review.id]"
-            :document="record.current.document"
-            :locale="locale"
-            :note="notes[review.id]"
-            :resolving="resolving"
-            :review="review"
-            @block="ask('block', review)"
-            @delete="ask('delete', review)"
-            @open="(key, entry) => emit('openPart', key, entry)"
-            @report="reporting = review.id"
-            @resolve="(comment) => panel.resolve(review, comment)"
-          />
+          >
+            <p
+              v-if="goneBefore === review.id"
+              class="rounded-[var(--radius)] bg-surface-mist p-4 text-sm"
+              data-review-gone
+              tabindex="-1"
+            >
+              {{ copy.reviewGone }}
+            </p>
+            <FeedbackCard
+              :badge="badges[review.id]"
+              :document="record.current.document"
+              :locale="locale"
+              :note="notes[review.id]"
+              :resolving="resolving"
+              :review="review"
+              @block="ask('block', review)"
+              @delete="ask('delete', review)"
+              @open="(comment) => openPart(review.id, comment)"
+              @report="reporting = review.id"
+              @resolve="(comment) => panel.resolve(review, comment)"
+            />
+          </template>
         </div>
         <p
           class="text-xs text-muted-foreground"
@@ -277,6 +340,14 @@ onMounted(() => void panel.load());
           {{ copy.retention }}
         </p>
       </template>
+      <p
+        v-if="ready && gone && goneBefore === null"
+        class="rounded-[var(--radius)] bg-surface-mist p-4 text-sm"
+        data-review-gone
+        tabindex="-1"
+      >
+        {{ copy.reviewGone }}
+      </p>
       <FeedbackRemoved
         v-if="ready && removed.length > 0"
         :busy="busy"
@@ -285,10 +356,12 @@ onMounted(() => void panel.load());
         @block="ask('block', $event)"
       />
       <FeedbackBlocked
-        v-if="ready && blocks.length > 0"
+        v-if="ready && (blocks.length > 0 || unblocked !== null)"
         :blocks="blocks"
         :busy="busy"
+        :failed="unblockFailed"
         :locale="locale"
+        :unblocked="unblocked"
         @unblock="panel.unblock($event)"
       />
     </InspectorPanel>

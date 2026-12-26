@@ -74,7 +74,7 @@ describe('site footer routes', () => {
     '/app/import/linkedin',
     '/authorize',
     '/danny',
-    '/guide/keep-a-record',
+    '/guide/not-an-article',
     '/templates/a/b',
     '/templates/Bad_Id',
     '/terms-of-service',

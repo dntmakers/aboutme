@@ -52,10 +52,13 @@ apps/web/app/components/app/FilterBar.vue
 apps/web/app/components/app/FilterSheet.vue
 apps/web/app/components/app/FormDialog.vue
 apps/web/app/components/app/FormField.vue
+apps/web/app/components/app/HeaderMenu.vue
+apps/web/app/components/app/HeldWorkChoice.vue
 apps/web/app/components/app/HeldWorkNotice.vue
 apps/web/app/components/app/IconButton.vue
 apps/web/app/components/app/LoadingState.vue
 apps/web/app/components/app/LocaleToggle.vue
+apps/web/app/components/app/OpenSignIn.vue
 apps/web/app/components/app/PageHeader.vue
 apps/web/app/components/app/SelectField.vue
 apps/web/app/components/app/SiteFooter.vue
@@ -64,9 +67,11 @@ apps/web/app/components/app/StatusBanner.vue
 apps/web/app/components/app/SwitchField.vue
 apps/web/app/components/app/TextField.vue
 apps/web/app/components/app/ThemeToggle.vue
+apps/web/app/components/app/TracksNavLink.vue
 apps/web/app/components/app/footerRoutes.ts
 apps/web/app/components/app/sealLayout.ts
 apps/web/app/components/app/sealMark.ts
+apps/web/app/components/app/shellGutters.ts
 apps/web/app/components/auth/AuthLayout.vue
 apps/web/app/components/auth/PasswordField.vue
 apps/web/app/components/auth/PasswordSettings.vue
@@ -193,6 +198,7 @@ apps/web/app/components/knowledge/KnowledgeBlock.vue
 apps/web/app/components/knowledge/KnowledgeCard.vue
 apps/web/app/components/knowledge/KnowledgeExample.vue
 apps/web/app/components/knowledge/KnowledgeIndex.vue
+apps/web/app/components/knowledge/KnowledgeLink.vue
 apps/web/app/components/knowledge/KnowledgeMore.vue
 apps/web/app/components/knowledge/KnowledgeSources.vue
 apps/web/app/components/knowledge/KnowledgeTable.vue
@@ -299,10 +305,13 @@ apps/web/app/components/settings/ReauthPrompt.vue
 apps/web/app/components/settings/SecondFactorSettings.vue
 apps/web/app/components/settings/TotpSettings.vue
 apps/web/app/components/shared-review/ReviewCommentField.vue
+apps/web/app/components/shared-review/ReviewCommentRemoved.vue
 apps/web/app/components/shared-review/ReviewForm.vue
 apps/web/app/components/shared-review/ReviewResume.vue
+apps/web/app/components/shared-review/ReviewSendResult.vue
 apps/web/app/components/shared-review/ReviewText.vue
 apps/web/app/components/shared-review/WrittenReviewRow.vue
+apps/web/app/components/shared-review/cleanField.ts
 apps/web/app/components/shared-review/fieldText.ts
 apps/web/app/components/showcase/ShowcaseActiveFilters.vue
 apps/web/app/components/showcase/ShowcaseFilterBar.vue
@@ -330,7 +339,6 @@ apps/web/app/components/tracks/TrackKindControl.vue
 apps/web/app/components/tracks/TrackLinksField.vue
 apps/web/app/components/tracks/TrackList.vue
 apps/web/app/components/tracks/TrackToProjectDialog.vue
-apps/web/app/components/tracks/accountChange.ts
 apps/web/app/components/tracks/trackDates.ts
 apps/web/app/components/tracks/trackDocument.ts
 apps/web/app/components/tracks/trackIssues.ts
@@ -467,6 +475,7 @@ apps/web/app/composables/sharedReviewApi.ts
 apps/web/app/composables/skillEvidenceApi.ts
 apps/web/app/composables/totpSettings.ts
 apps/web/app/composables/tracksApi.ts
+apps/web/app/composables/useAccountNotice.ts
 apps/web/app/composables/useActionFocus.ts
 apps/web/app/composables/useAuth.ts
 apps/web/app/composables/useCapabilities.ts
@@ -475,6 +484,7 @@ apps/web/app/composables/useEditorHistory.ts
 apps/web/app/composables/useEditorOutline.ts
 apps/web/app/composables/useEditorProposals.ts
 apps/web/app/composables/useFeedbackLink.ts
+apps/web/app/composables/useFeedbackSession.ts
 apps/web/app/composables/useFieldDrafts.ts
 apps/web/app/composables/useKnowledgeSeo.ts
 apps/web/app/composables/useLocale.ts
@@ -539,6 +549,7 @@ apps/web/app/editor/proposalMarks.ts
 apps/web/app/editor/proposalParts.ts
 apps/web/app/editor/proposalState.ts
 apps/web/app/editor/proposalValues.ts
+apps/web/app/editor/proposals/changeIdentity.ts
 apps/web/app/editor/proposals/types.ts
 apps/web/app/editor/proposals/waiting.ts
 apps/web/app/editor/proposalsApi.ts
@@ -658,6 +669,7 @@ apps/web/app/landing/styles/home.css
 apps/web/app/lib/showcaseContract.ts
 apps/web/app/lib/showcaseQuery.ts
 apps/web/app/lib/utils.ts
+apps/web/app/middleware/knowledge-locale.global.ts
 apps/web/app/middleware/signed-in.global.ts
 apps/web/app/pages/[...slug].vue
 apps/web/app/pages/_harness/entry-point-fixtures.ts
@@ -730,7 +742,9 @@ apps/web/app/utils/csp.ts
 apps/web/app/utils/deploymentDocument.ts
 apps/web/app/utils/fontCatalog.ts
 apps/web/app/utils/fontsReady.ts
+apps/web/app/utils/htmlText.ts
 apps/web/app/utils/httpsAddress.ts
+apps/web/app/utils/localDay.ts
 apps/web/app/utils/nativeApp.ts
 apps/web/app/utils/pendingReturnPath.ts
 apps/web/app/utils/plainText.ts

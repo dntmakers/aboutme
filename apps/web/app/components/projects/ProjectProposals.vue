@@ -60,6 +60,8 @@ const clock = computed(() => props.now ?? new Date());
 const proposals = computed(
   () => (props.list.kind === 'ready' ? props.list.proposals : []),
 );
+const pending = computed(() => proposals.value
+  .filter((proposal) => proposal.status === 'pending').length);
 const shown = computed(() => props.list.kind === 'loading'
   || props.list.kind === 'failed'
   || proposals.value.length > 0
@@ -73,8 +75,17 @@ const bannerText = computed(() => {
     : copy.value.accepted;
 });
 
+const bannerSpoken = ref(false);
+const statusText = computed(() => {
+  if (props.status !== null) return copy.value[props.status];
+  return props.banner?.kind === 'accepted' && !bannerSpoken.value
+    ? bannerText.value
+    : '';
+});
+
 watch(() => props.focusRequest, async (request) => {
   if (request === null) return;
+  bannerSpoken.value = request.kind === 'banner';
   await nextTick();
   if (request.kind === 'banner') bannerRef.value?.focus();
   else if (request.kind === 'heading') emit('focus-heading');
@@ -97,7 +108,7 @@ watch(() => props.focusRequest, async (request) => {
       data-project-proposals-status
       role="status"
     >
-      {{ status === null ? '' : copy[status] }}
+      {{ statusText }}
     </p>
     <section
       v-if="shown"
@@ -113,7 +124,7 @@ watch(() => props.focusRequest, async (request) => {
         {{ copy.title }}
       </h2>
       <p
-        v-if="acceptBlocked && proposals.length > 0"
+        v-if="acceptBlocked && pending > 0"
         :id="blockedId"
         class="text-sm text-muted-foreground"
         data-accept-blocked
@@ -126,6 +137,7 @@ watch(() => props.focusRequest, async (request) => {
         :key="banner.id"
         data-project-proposals-banner
         :kind="banner.kind === 'gone' ? 'error' : 'success'"
+        :role="banner.kind === 'gone' ? 'alert' : 'group'"
       >
         {{ bannerText }}
       </StatusBanner>
@@ -140,7 +152,7 @@ watch(() => props.focusRequest, async (request) => {
       >
         {{ copy.loadFailed }}
         <Button
-          class="ml-2"
+          class="mt-2 flex w-fit pointer-coarse:h-11"
           data-action="project-proposals-retry"
           size="sm"
           type="button"
@@ -162,7 +174,7 @@ watch(() => props.focusRequest, async (request) => {
           :now="clock"
           :proposal="proposal"
           :public-titles="publicTitles"
-          :several="list.proposals.length > 1"
+          :several="pending > 1"
           :state="cards[proposal.id]"
           @accept="emit('accept', $event)"
           @dismiss="emit('dismiss', $event)"

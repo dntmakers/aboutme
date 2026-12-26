@@ -50,6 +50,17 @@ case $1 in
   fetch) [[ ${RELEASE_CASE:-} != fetch-error ]] ;;
   merge-base) [[ ${RELEASE_CASE:-} != off-main ]] ;;
   ls-tree)
+    if [[ $* == *' -- apps/server/migrations/' ]]; then
+      [[ ${TARGET_TREE:-} != fail ]] || exit 128
+      for name in migrations.go schema-floor; do
+        printf '100644 blob %040d\tapps/server/migrations/%s\n' 0 "$name"
+      done
+      for n in ${TARGET_MIGRATIONS-1 2 3}; do
+        printf '100644 blob %040d\tapps/server/migrations/%05d_step.sql\n' 0 "$n"
+      done
+      [[ -z ${TARGET_ENTRY:-} ]] || printf '%s\n' "$TARGET_ENTRY"
+      exit 0
+    fi
     if [[ $* == *' -- scripts/lib/repository.sh' ]]; then
       printf '%s\n' "$*" >>"$DEPLOY_TEST_DIR/owner.log"
       [[ -z ${OWNER_FILE:-} ]] || printf '100644 blob %040d\tscripts/lib/repository.sh\n' 0
@@ -57,7 +68,7 @@ case $1 in
     fi
     printf '%s\n' "$*" >>"$DEPLOY_TEST_DIR/git.log"
     if [[ $* == *packages/schema/released-versions.json* ]]; then
-      [[ ${DOCUMENT_CASE:-} != tree-fails ]] || exit 1
+      [[ ${DOCUMENT_CASE:-} != tree-fails || $* != *' --full-tree b'* ]] || exit 1
       [[ ${DOCUMENT_CASE:-} == missing-file && $* == *' --full-tree b'* ]] || printf '100644 blob %040d\t%s\n' 0 packages/schema/released-versions.json
       exit 0
     fi
@@ -69,6 +80,14 @@ case $1 in
   show)
     if [[ $* == *:scripts/lib/repository.sh ]]; then
       printf '# shellcheck shell=bash disable=SC2034\nowner=%s\nname=aboutme\n' "$OWNER_FILE"
+      exit 0
+    fi
+    if [[ $* == *:packages/schema/released-versions.json ]]; then
+      if [[ -n ${TARGET_MANIFEST+set} ]]; then
+        printf '%s' "$TARGET_MANIFEST"
+      else
+        printf '{"acceptedVersions":[1,2]}\n'
+      fi
       exit 0
     fi
     printf '%s\n' "$*" >>"$DEPLOY_TEST_DIR/git.log"
@@ -139,7 +158,12 @@ case $args in
   *' -O exit '*) exit 0 ;;
   *' sha256sum '*)
     printf '%s\n' "${args##* sha256sum }" | tr -d " " >>"$DEPLOY_TEST_DIR/hashed-remote.log"
-    printf '%064d  remote\n' 0 | tr 0 c; exit 0 ;;
+    if [[ -n ${STALE_FILE:-} && $args == *"/$STALE_FILE "* ]]; then
+      printf '%064d  remote\n' 0 | tr 0 e
+    else
+      printf '%064d  remote\n' 0 | tr 0 c
+    fi
+    exit 0 ;;
   *'SSH_CLIENT'*) printf '198.51.100.10'; exit 0 ;;
   *' ss -Htn '*)
     source "$ABOUTME_TEST_LIB/wait.sh"
@@ -165,6 +189,16 @@ fi
 if [[ $args == *' /usr/local/lib/aboutme/fence.sh raise '* && ${FAIL_RAISE:-0} == 1 ]]; then exit 1; fi
 if [[ $args == *' /usr/local/lib/aboutme/deploy-host.sh '* ]]; then
   printf '%s\n' "$args" >>"$DEPLOY_TEST_DIR/host.log"
+  if [[ $args == *' database-versions '* ]]; then
+    reads=$(grep -c ' database-versions ' "$DEPLOY_TEST_DIR/host.log")
+    [[ ${DB_FAIL:-} != "$reads" ]] || exit 1
+    if ((reads > 1)) && [[ -n ${DB_LATER+set} ]]; then
+      printf '%s\n' "$DB_LATER"
+    else
+      printf '%s\n' "${DB_STATE-migrations=1,2,3;documents=1,2}"
+    fi
+    exit 0
+  fi
   if [[ $args == *' migration-state '* ]]; then
     reads=$(grep -c ' migration-state ' "$DEPLOY_TEST_DIR/host.log")
     case ${MIGRATION_CASE:-unknown}:$reads in
@@ -796,7 +830,7 @@ export SCHEMA_FLOOR=$'v0.1.2\n'
 for mode in rollback activate; do
   floor_reset
   deploy "--$mode" v0.1.1 >"$work/floor-$mode.out" 2>&1 || true
-  if [[ -e $work/git.log ]] || grep -qF -e '/fence.sh read ' -e "/fence.sh raise $op_id v0.1.2 " "$work/order.log" ||
+  if grep -qs 'schema-floor' "$work/git.log" || grep -qF -e '/fence.sh read ' -e "/fence.sh raise $op_id v0.1.2 " "$work/order.log" ||
      ! grep -qF "/fence.sh lock $mode v0.1.1 " "$work/order.log"; then
     floor_fail "a $mode read the schema floor"
   fi
@@ -915,10 +949,137 @@ done
 unset OWNER_FILE
 ((owner_failures == 0)) || exit 1
 
+database_failures=0
+database_fail() { echo "$*" >&2; database_failures=1; }
+database_run() {
+  floor_reset
+  status=0
+  deploy "$@" >"$work/database.out" 2>&1 || status=$?
+}
+changes=' (pull|backup|timers-stop|maintenance-up|app-down|render|migrate|app-up) '
+database_refused() {
+  local name=$1 message=$2
+  shift 2
+  for mode in deploy rollback; do
+    args=(v0.1.1)
+    [[ $mode == deploy ]] || args=(--rollback v0.1.1)
+    database_run "${args[@]}"
+    if [[ $status == 0 ]] || ! grep -qF -- "$message" "$work/database.out" ||
+       grep -qE "$changes" "$work/host.log" ||
+       { grep -q '/fence.sh lock ' "$work/order.log" && ! grep -q '/fence.sh release ' "$work/order.log"; }; then
+      database_fail "$mode: $name was not refused with nothing changed: $(tail -n 3 "$work/database.out")"
+    fi
+  done
+}
+
+DB_STATE='migrations=1,2,3,4,5;documents=1,2'
+export DB_STATE
+database_refused 'a rollback past an earlier migrated release' \
+  'the database holds migrations that v0.1.1 does not have: 4 5'
+DB_STATE='migrations=1,3,7;documents=1'
+database_refused 'an unknown migration below the head' 'does not have: 7'
+DB_STATE='migrations=1,2,3;documents=1,3,4'
+database_refused 'an unknown document version' \
+  'the database holds document versions that v0.1.1 does not read: 3 4'
+DB_STATE='migrations=1,2,3,4;documents=3'
+database_refused 'both unknown sets' 'does not have: 4'
+grep -qF 'does not read: 3' "$work/database.out" || database_fail 'a refusal did not name every uncovered version'
+for DB_STATE in '' 'migrations=;documents=' 'migrations=1,x;documents=1' 'migrations=1,2,3' \
+  'migrations=1,2,3;documents=null' 'migrations=01;documents=' $'migrations=1;documents=1\nextra' \
+  'migrations=1 2;documents=1'; do
+  database_refused "the answer '$DB_STATE'" 'refusing v0.1.1'
+done
+unset DB_STATE
+export DB_FAIL=1
+database_refused 'an unreadable database' 'could not read the database versions; refusing v0.1.1'
+unset DB_FAIL
+export TARGET_TREE=fail
+database_refused 'an unreadable migration tree' 'refusing v0.1.1'
+unset TARGET_TREE
+export TARGET_MIGRATIONS=''
+database_refused 'a tree without migrations' 'refusing v0.1.1'
+unset TARGET_MIGRATIONS
+# shellcheck disable=SC2089,SC2090 # the quotes are part of the value
+for TARGET_ENTRY in "100644 blob $(printf '%040d' 0)"$'\tapps/server/migrations/next.sql' \
+  "120000 blob $(printf '%040d' 0)"$'\tapps/server/migrations/00009_link.sql' \
+  "100644 blob $(printf '%040d' 0)"$'\tapps/server/migrations/00002_again.sql' \
+  "100644 blob $(printf '%040d' 0)"$'\t"apps/server/migrations/00009_\\303.sql"'; do
+  export TARGET_ENTRY
+  database_refused "the migration entry $TARGET_ENTRY" 'refusing v0.1.1'
+done
+unset TARGET_ENTRY
+# shellcheck disable=SC2089,SC2090 # the quotes are part of the value
+for TARGET_MANIFEST in '' '{}' '{"acceptedVersions":[]}' '{"acceptedVersions":["1"]}' \
+  '{"acceptedVersions":[1,1.5]}' '{"acceptedVersions":[0]}' '{"acceptedVersions":[1]}{"acceptedVersions":[2]}'; do
+  export TARGET_MANIFEST
+  database_refused "the manifest '$TARGET_MANIFEST'" 'refusing v0.1.1'
+done
+unset TARGET_MANIFEST
+
+export STALE_FILE
+for STALE_FILE in deploy-host.sh deploy-safety.sh; do
+  database_run --rollback v0.1.1
+  if [[ $status == 0 || -s $work/host.log || -s $work/order.log ]] ||
+     ! grep -qF "$STALE_FILE on the host differs from this checkout; run host/install.sh first" "$work/database.out"; then
+    database_fail "a rollback against an older $STALE_FILE was not refused"
+  fi
+done
+unset STALE_FILE
+
+export DB_STATE='migrations=1,2,3;documents=1,2'
+database_run --rollback v0.1.1
+first_read=$(at ' database-versions ') stop=$(at ' timers-stop ') down=$(at ' app-down ') render=$(at ' render ')
+last_read=$(grep -n ' database-versions ' "$work/order.log" | tail -n1 | cut -d: -f1) || true
+if [[ $(grep -c ' database-versions ' "$work/host.log") != 2 || -z $first_read || -z $stop || -z $render ]] ||
+   ((first_read > stop || last_read < down || last_read > render)); then
+  database_fail 'a rollback with the same schema did not check before downtime and again before render'
+fi
+export DB_STATE='migrations=1,2;documents='
+database_run --rollback v0.1.1
+if [[ $status == 0 ]] || grep -qE "$changes" "$work/host.log" ||
+   ! grep -qF 'the database lacks migrations that v0.1.1 needs and a rollback runs none: 3' "$work/database.out"; then
+  database_fail 'a rollback to a release with an unapplied migration was not refused'
+fi
+database_run v0.1.1
+grep -q ' migrate ' "$work/host.log" || database_fail 'a deploy with a pending migration was refused'
+unset DB_STATE
+
+export DB_LATER='migrations=1,2,3;documents=1,3'
+for mode in deploy rollback; do
+  args=(v0.1.1)
+  [[ $mode == deploy ]] || args=(--rollback v0.1.1)
+  database_run "${args[@]}"
+  if [[ $status == 0 ]] || grep -qE ' (render|migrate|restore-previous) ' "$work/host.log" ||
+     [[ $(tail -n 3 "$work/host.log" | awk '{ print $NF }' | paste -sd ' ' -) != 'app-up maintenance-down timers-start' ]] ||
+     ! grep -qF 'does not read: 3' "$work/database.out" ||
+     ! grep -q 'restored the previous release' "$work/database.out"; then
+    database_fail "$mode: a version written before app-down did not restore the running release"
+  fi
+done
+unset DB_LATER
+
+export DB_STATE='migrations=;documents='
+database_run v0.1.1 --first-deploy
+setup=$(at ' db-setup ') read_line=$(at ' database-versions ') migrate=$(at ' migrate ')
+if [[ $(grep -c ' database-versions ' "$work/host.log") != 1 || -z $setup || -z $read_line || -z $migrate ]] ||
+   ((setup > read_line || read_line > migrate)); then
+  database_fail 'a first deploy did not check the database between db-setup and migrate'
+fi
+export DB_STATE='migrations=1,9;documents='
+database_run v0.1.1 --first-deploy
+if [[ $status == 0 ]] || grep -q ' migrate ' "$work/host.log" || ! grep -qF 'does not have: 9' "$work/database.out"; then
+  database_fail 'a first deploy onto a newer database was not refused'
+fi
+export DB_STATE='migrations=1,2,3,9;documents=9'
+database_run --activate v0.1.1
+if grep -q ' database-versions ' "$work/host.log"; then database_fail 'an activation read the database versions'; fi
+unset DB_STATE
+((database_failures == 0)) || exit 1
+
 [[ -s $work/ssh-calls.log ]] || { echo "deploy.sh reached no SSH call" >&2; exit 1; }
 hash_failures=0
 mapfile -t required_files < <(sed -n '/^for required in /,/; do$/p' "$repo_root/deploy/vn/host/install.sh" | tr ' ;\\' '\n\n\n' | grep -E '^(host|scripts)/')
-((${#required_files[@]} >= 4)) && printf '%s\n' "${required_files[@]}" | grep -qxF scripts/image-prune.sh ||
+((${#required_files[@]} >= 4)) && grep -qxF scripts/image-prune.sh < <(printf '%s\n' "${required_files[@]}") ||
   { echo "install.sh required list parsed wrongly" >&2; exit 1; }
 for required in "${required_files[@]}"; do
   [[ $required == scripts/* && $required != scripts/crowdsec-privacy-notice.sh ]] || continue

@@ -9,6 +9,8 @@ source "$here/ssh-lib.sh"
 
 # shellcheck source=provenance.sh
 source "$here/provenance.sh"
+# shellcheck source-path=SCRIPTDIR source=database-check.sh
+source "$here/database-check.sh"
 exec 9>&2
 say() { printf 'deploy: %s\n' "$*" >&9; }
 usage() {
@@ -89,6 +91,8 @@ if [[ -n $schema_floor_entry ]]; then
     exit 1
   fi
 fi
+
+((activate)) || read_known_versions || exit 1
 
 work='' ssh_dir='' probe=''
 ssh_opts=()
@@ -317,6 +321,7 @@ fi
 op=$(on_host fence.sh lock "$kind" "$tag") || exit 1
 lock_held=1
 say "holding the operation lock"
+((first)) || check_database "$kind" || exit 1
 
 step pull "${image[server]}" "${image[web]}" "${image[caddy]}" "$observer_image"
 step secrets-check
@@ -369,6 +374,7 @@ if ((!rollback)); then
   fi
   say "document versions $document_versions"
 fi
+((first)) || check_database "$kind" || exit 1
 render_requested=1
 step render "${image[server]}" "${image[web]}" "${image[caddy]}" "$observer_image"
 if [[ -n $schema_floor_tag ]]; then
@@ -387,6 +393,7 @@ fi
 if ((first)); then
   migration_may_be_applied=1
   step db-setup
+  check_database first-deploy || exit 1
 fi
 if ((!rollback)); then
   before='' after='' before_known=0 after_known=0

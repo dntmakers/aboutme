@@ -11,6 +11,7 @@ const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 
 const FIXED_TARGETS: ReadonlySet<string> = new Set([
   '/app/projects',
+  '/app/resumes',
   '/app/tracks',
   '/templates',
   '/showcase',

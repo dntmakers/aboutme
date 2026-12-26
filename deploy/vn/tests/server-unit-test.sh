@@ -442,3 +442,12 @@ attempt "$work/check.out" step_app_up
 ((status == 0)) || fail "app-up failed: $(cat "$work/check.out")"
 [[ $(<"$state/flags.served.sha256") == "$(sha256sum "$work/flags.env" | cut -d' ' -f1)" && $(stat -c %a "$state/flags.served.sha256") == 644 ]] ||
   fail 'app-up did not record the flags it served'
+
+init=$(sed -n '/^\[\[ \$(id -u) == 0 \]\]/,/^case "\$step:\$#" in$/p' "$host" | sed '1d;$d')
+[[ $init == *'secrets_block=""'* ]] || fail 'the deployer argument setup moved'
+(
+  export restoring=1
+  set -- - v0.10.7 status
+  eval "$init"
+  [[ -z ${restoring:-} ]]
+) || fail 'the environment turned on restore mode'

@@ -8,6 +8,7 @@ import {
 import type { useResumeStore } from '../stores/resumes';
 import type { ServerValidationIssue } from './attempt';
 import { displayProposals } from './proposalDisplay';
+import { differs, successors } from './proposals/changeIdentity';
 import type { Proposal, ProposalChange } from './proposals/types';
 import type {
   AllDialog,
@@ -48,6 +49,7 @@ export interface ProposalsControllerDeps {
   readonly api?: ProposalsApi;
   readonly refresh: () => Promise<unknown>;
   readonly acceptBlocked?: () => boolean;
+  readonly changeBlocked?: (change: ProposalChange) => boolean;
   readonly accountChanged?: () => boolean;
 }
 
@@ -91,25 +93,6 @@ interface Action {
   readonly proposalId: string;
   readonly changes: readonly ProposalChange[];
   readonly all: boolean;
-}
-
-const slotOf = ({ key }: { readonly key: string }): string =>
-  key.startsWith('photo:') ? 'photo' : key;
-
-function successors(
-  before: readonly ProposalChange[],
-  now: readonly ProposalChange[],
-): readonly ProposalChange[] {
-  const ids = new Set(before.map((change) => change.id));
-  const slots = new Set(before.flatMap((change) => change.items.map(slotOf)));
-  return now.filter((change) => ids.has(change.id)
-    || change.items.some((item) => slots.has(slotOf(item))));
-}
-
-function differs(before: ProposalChange, now: ProposalChange): boolean {
-  const keys = (change: ProposalChange) =>
-    change.items.map((item) => item.key).join('|');
-  return before.sequence !== now.sequence || keys(before) !== keys(now);
 }
 
 export function createProposalsController(
@@ -533,10 +516,14 @@ export function createProposalsController(
     deps.store.markSessionLost(deps.resumeId);
   }
 
+  const acceptHeld = (changes: readonly ProposalChange[]): boolean =>
+    deps.acceptBlocked?.() === true
+    || changes.some((change) => deps.changeBlocked?.(change) === true);
+
   const refused = (action: Action): boolean =>
     busy.value || coolingDown.value || !online.value
     || action.changes.length === 0
-    || (action.operation === 'accept' && deps.acceptBlocked?.() === true);
+    || (action.operation === 'accept' && acceptHeld(action.changes));
 
   async function run(action: Action): Promise<void> {
     if (refused(action)) return;
@@ -606,8 +593,9 @@ export function createProposalsController(
   }
 
   function openAll(kind: 'accept' | 'reject', proposalId: string): void {
-    if (busy.value || selection(kind, proposalId).length === 0) return;
-    if (kind === 'accept' && deps.acceptBlocked?.() === true) return;
+    const changes = selection(kind, proposalId);
+    if (busy.value || changes.length === 0) return;
+    if (kind === 'accept' && acceptHeld(changes)) return;
     banner.value = null;
     dialog.value = { kind, proposalId, phase: 'confirm' };
   }

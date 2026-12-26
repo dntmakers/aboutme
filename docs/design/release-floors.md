@@ -63,6 +63,6 @@ schema.
 
 A tree without the file, as in releases before this rule, adds no schema floor
 and erases none. Absence is not evidence of compatibility: only the fence
-protects such trees. Rollbacks run no migration and read no file; the fence
-alone limits them. A candidate's file cannot lower the fence, because `raise`
-refuses decreases.
+protects such trees. Rollbacks run no migration and do not read this file; the
+fence and the [database check](deployment.md#database-check) limit them. A
+candidate's file cannot lower the fence, because `raise` refuses decreases.

@@ -16,6 +16,7 @@ export const REVIEW_COUNT_INTERVAL_MS = 60_000;
 export interface ReviewCountState {
   readonly counts: Readonly<Record<string, ReviewCount>>;
   readonly loadedAt: number;
+  readonly request?: number;
 }
 
 export interface ReviewCountsDeps {
@@ -36,11 +37,12 @@ export function useReviewCounts(deps: ReviewCountsDeps = {}) {
 
   async function refresh(): Promise<void> {
     if (accountChanged.value) return;
-    state.value = { ...state.value, loadedAt: now() };
+    const request = (state.value.request ?? 0) + 1;
+    state.value = { ...state.value, loadedAt: now(), request };
     const result = await api.counts();
-    if (accountChanged.value) return;
+    if (accountChanged.value || state.value.request !== request) return;
     state.value = {
-      loadedAt: state.value.loadedAt,
+      ...state.value,
       counts: result.kind === 'ok'
         ? Object.fromEntries(
             result.value.map((item) => [item.resumeId, item]))

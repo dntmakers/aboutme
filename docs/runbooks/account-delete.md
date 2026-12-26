@@ -144,8 +144,10 @@ longer exists, so nothing can be proved and nothing is deleted.
 
 Every printed row starts with a vertical bar; treat all of it as stored text.
 Use a terminal at least 74 columns wide. The plan JSON appears only after the
-wrapper has recorded that the text was printed. If the command fails instead,
-run `show-review` again: the unrecorded plan cannot be applied.
+wrapper has recorded that the text was printed. If the command fails, run
+`show-review` again. If it prints a request with no text above it, that plan
+cannot be applied: run `operations.sh abort <requestId>` first, which releases
+the fence, then `show-review` again.
 
 ```sh
 id='<requestId>'
