@@ -73,6 +73,7 @@ const EXPECTED_TOOLS = [
   'upload_photo',
   'upsert_entry',
 ] as const;
+const REVIEW_TOOLS = [...EXPECTED_TOOLS, 'list_proposals'].sort();
 
 function stage(name: string): void {
   console.log(`mcp-ts-sdk-stage:${name}`);
@@ -128,6 +129,7 @@ function mutationState(result: {
   const structured = object(result.structuredContent);
   const state = object(structured?.state);
   const revision = structured?.revision;
+  expect(structured?.outcome).toBe('saved');
   if (state === null || typeof revision !== 'string') {
     throw new Error('MCP mutation returned invalid structured content');
   }
@@ -279,6 +281,10 @@ test('proves the official TypeScript MCP SDK client over trusted HTTPS', async (
   let teardownComplete = false;
 
   try {
+    stage('review-capability');
+    const capabilities = await fetch(new URL('/api/v1/capabilities', ORIGIN));
+    expect(object(object(await capabilities.json())?.data)?.changeReview).toBe(true);
+
     stage('discover-and-register');
     let unauthorized = false;
     try {
@@ -367,8 +373,7 @@ test('proves the official TypeScript MCP SDK client over trusted HTTPS', async (
     stage('list-tools');
     const { tools } = await client.listTools();
     const names = tools.map((tool) => tool.name).sort();
-    expect(names).toEqual([...EXPECTED_TOOLS].sort());
-    expect(tools).toHaveLength(30);
+    expect(names).toEqual(REVIEW_TOOLS);
 
     stage('create-resume');
     const created = mutationState(
@@ -677,7 +682,7 @@ async function proveCIMDSDK(page: Page, clientName: string): Promise<void> {
       authProvider: provider, fetch: recordingFetch,
     }));
     expect((await client.listTools()).tools.map((tool) => tool.name).sort())
-      .toEqual([...EXPECTED_TOOLS].sort());
+      .toEqual(REVIEW_TOOLS);
     stage('cimd-refresh');
     const tokens = provider.tokens();
     if (tokens === undefined) throw new Error('CIMD tokens missing');

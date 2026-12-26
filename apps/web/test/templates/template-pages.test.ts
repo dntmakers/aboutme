@@ -444,11 +444,11 @@ describe('template page freshness', () => {
     const config = join(root, 'apps/web/nuxt.config.ts');
     put(config, readFileSync(config, 'utf8').replace(
       '  alias: {\n    \'#public-render-validator\'',
-      '  alias: {\n    \'@\': \'./app/aliased\',\n'
+      '  alias: {\n    \'#widgets\': \'./app/aliased\',\n'
       + '    \'#public-render-validator\'',
     ));
     put(join(root, 'apps/web/app/app.vue'),
-      '<script setup>import "@/Widget.vue"; useClosure();</script>');
+      '<script setup>import "#widgets/Widget.vue"; useClosure();</script>');
     put(join(root, 'apps/web/app/aliased/Widget.vue'),
       '<style>@import "~/closure.css";</style>');
     put(join(root, 'apps/web/app/closure.css'), 'body{}');
@@ -458,8 +458,6 @@ describe('template page freshness', () => {
       'export function useUnrelated() {}');
     put(join(root, 'apps/web/app/pages/_harness/render.vue'),
       '<script setup>import "~/closure.css";</script>');
-    put(join(root, 'apps/web/app/middleware/signed-in.global.ts'),
-      'export default defineNuxtRouteMiddleware(() => {});');
     const paths = sourcePaths(root);
     expect(paths).toContain('apps/web/app/aliased/Widget.vue');
     expect(paths).toContain('apps/web/app/closure.css');

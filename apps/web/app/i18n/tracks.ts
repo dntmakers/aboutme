@@ -94,6 +94,7 @@ export interface TracksCopy {
   readonly startInvalid: string;
   readonly linkAgain: string;
   readonly addTitle: string;
+  readonly addAction: string;
   readonly chooseProject: string;
   readonly alreadyLinked: string;
   readonly projectsFailed: string;
@@ -232,6 +233,7 @@ export const tracksCopy: Readonly<Record<Locale, TracksCopy>> = {
       + 'trường rồi thử lại.',
     linkAgain: 'Gắn lại',
     addTitle: 'Thêm vào dự án',
+    addAction: 'Thêm vào dự án',
     chooseProject: 'Chọn một dự án',
     alreadyLinked: 'Mục này đã gắn với dự án này.',
     projectsFailed: 'Không tải được danh sách dự án.',
@@ -376,6 +378,7 @@ export const tracksCopy: Readonly<Record<Locale, TracksCopy>> = {
       'This project could not be created. Check the fields and try again.',
     linkAgain: 'Link again',
     addTitle: 'Add to a project',
+    addAction: 'Add to project',
     chooseProject: 'Choose a project',
     alreadyLinked: 'This entry is already linked to this project.',
     projectsFailed: 'Could not load your projects.',

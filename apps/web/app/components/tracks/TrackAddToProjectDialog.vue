@@ -146,7 +146,7 @@ async function submit(): Promise<void> {
     :restore-focus="false"
     :submit-disabled="project === undefined || publicUnknown
       || alreadyLinked"
-    :submit-label="copy.addToProject"
+    :submit-label="copy.addAction"
     :submit-note="accountChanged ? copy.otherAccount : undefined"
     :title="copy.addTitle"
     :unsaved="unsaved"

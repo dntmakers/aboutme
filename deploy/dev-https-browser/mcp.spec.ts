@@ -61,6 +61,7 @@ const EXPECTED_TOOLS = [
   'upload_photo',
   'upsert_entry',
 ] as const;
+const REVIEW_TOOLS = [...EXPECTED_TOOLS, 'list_proposals'].sort();
 
 interface TrustedResponse {
   readonly body: string;
@@ -247,6 +248,7 @@ function mutation(result: MCPCallResult): {
   const structured = object(result.structuredContent);
   const state = object(structured?.state);
   const revision = structured?.revision;
+  expect(structured?.outcome).toBe('saved');
   if (state === null || typeof revision !== 'string') {
     throw new Error('MCP mutation returned invalid structured content');
   }
@@ -336,6 +338,10 @@ test('proves MCP agent access over trusted HTTPS', async ({
   const upsertIdempotencyKey = randomUUID();
 
   try {
+    stage('review-capability');
+    const capabilities = await trustedRequest(ca, '/api/v1/capabilities', 'GET', {});
+    expect(object(parseJSON(capabilities.body, 'capabilities').data)?.changeReview).toBe(true);
+
     stage('register-client');
     const registrationBody = JSON.stringify({
       client_name: clientName,
@@ -422,8 +428,15 @@ test('proves MCP agent access over trusted HTTPS', async ({
     await expect(permissions).toContainText('Write resumes');
     await expect(permissions).toContainText('Read projects');
     await expect(permissions).toContainText('Write projects');
+    await expect(page.getByTestId('consent-review')).toHaveText(
+      'On a published resume, this assistant\'s changes wait until you accept '
+        + 'them in the editor. On an unpublished resume, or one where you turned '
+        + 'review off, changes are saved at once.',
+    );
     await expect(page.getByTestId('consent-projects-public')).toHaveText(
-      'A change to a project shown on a published resume is public at once.',
+      'A change to a project shown on a resume with review on also waits until '
+        + 'you accept it. If only published resumes with review off show the '
+        + 'project, the change is public at once.',
     );
     let consentRequests = 0;
     const countConsentRequests = (request: { url(): string }): void => {
@@ -499,8 +512,7 @@ test('proves MCP agent access over trusted HTTPS', async ({
       .map((tool) => object(tool)?.name)
       .filter((name): name is string => typeof name === 'string')
       .sort();
-    expect(names).toEqual([...EXPECTED_TOOLS]);
-    expect(tools).toHaveLength(30);
+    expect(names).toEqual(REVIEW_TOOLS);
 
     stage('create-resume');
     const created = mutation(
@@ -627,6 +639,7 @@ test('proves MCP agent access over trusted HTTPS', async ({
       ).structuredContent,
     );
     expect(deletedProject).toEqual({
+      outcome: 'saved',
       id: projectID,
       deleted: true,
       changed_resumes: [{ id: resumeID, revision: '5' }],

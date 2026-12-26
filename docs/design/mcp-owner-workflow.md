@@ -9,9 +9,11 @@ request through the web application.
 The runner (`apps/server/cmd/mcp-workflow/`) uses the official Go MCP SDK. A
 local proof with synthetic data (`make dev-https-mcp-sdk-check`) runs in CI; the
 production run is `scripts/mcp-owner-workflow.sh production` and runs once. The
-raw JSON-RPC browser proof stays a separate server regression test. The workflow
-follows [ADR 0018](../adr/0018-mcp-agent-access.md) and changes no MCP tool,
-resume schema, or public contract.
+raw JSON-RPC browser proof stays a separate server regression test. It and the
+TypeScript SDK browser proof require change review on, as the development HTTPS
+stack sets it, and expect `list_proposals` in the registry. The workflow follows
+[ADR 0018](../adr/0018-mcp-agent-access.md) and changes no MCP tool, resume
+schema, or public contract.
 
 The exact tool registry has 30 tools: `list_resumes`, `get_resume`,
 `create_resume`, `delete_resume`, `update_resume_metadata`, `upsert_entry`,
