@@ -177,6 +177,13 @@ watch(
   { immediate: true },
 );
 
+watch(() => props.record.sessionLost, (lost) => {
+  const ended = state.value.kind === 'session-lost'
+    || (state.value.kind === 'blocked'
+      && state.value.reason === 'session-lost');
+  if (!lost && ended) props.actions.publish.cancel();
+});
+
 watch(state, (next) => {
   if (next.kind === 'reauth-second-factor') {
     password.value = '';
@@ -285,7 +292,9 @@ const unsaved = computed(() => props.open && (
   <FormDialog
     :unsaved="unsaved"
     :open="open"
-    class="publish-dialog sm:max-w-[38rem]"
+    :class="record.sessionLost
+      ? 'sm:max-w-[38rem] invisible'
+      : 'sm:max-w-[38rem]'"
     :title="copy.title"
     :description="copy.description"
     :submit-label="primaryAction"

@@ -166,10 +166,11 @@ function accept(): void {
         aria-hidden="true"
         class="shrink-0"
       />
-      <p class="min-w-0 truncate">
-        <bdi>{{ name }}</bdi>
-        ·
-        <time :datetime="proposal.updatedAt">{{ time }}</time>
+      <p class="flex min-w-0 flex-1 gap-x-1">
+        <bdi class="-mt-[0.3em] min-w-0 truncate pt-[0.3em]">{{ name }}</bdi>
+        <span class="shrink-0">·
+          <time :datetime="proposal.updatedAt">{{ time }}</time>
+        </span>
       </p>
       <span
         v-if="state?.updated"

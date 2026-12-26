@@ -121,7 +121,7 @@ async function submit(): Promise<void> {
     :title="copy.startTitle"
     :unsaved="unsaved"
     class="sm:max-w-[36rem]"
-    pinned-actions
+    actions-in-row
     submit-action="track-project-create"
     @cancel="emit('close')"
     @submit="submit"

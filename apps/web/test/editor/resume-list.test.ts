@@ -1482,7 +1482,8 @@ describe('useResumeList', () => {
       props: { open: true, busy: false, retained: null },
     });
     await nextTick();
-    const form = document.body.querySelector('[role="dialog"] form')!;
+    const form = document.body.querySelector(
+      '[role="dialog"] [data-testid="dialog-fields"]')!;
     expect(form.classList.contains('grid')).toBe(true);
     expect(form.classList.contains('gap-4')).toBe(true);
     wrapper.unmount();

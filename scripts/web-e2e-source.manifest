@@ -377,16 +377,19 @@ apps/web/app/components/ui/collapsible/CollapsibleContent.vue
 apps/web/app/components/ui/collapsible/CollapsibleTrigger.vue
 apps/web/app/components/ui/collapsible/index.ts
 apps/web/app/components/ui/dialog/Dialog.vue
+apps/web/app/components/ui/dialog/DialogBody.vue
 apps/web/app/components/ui/dialog/DialogClose.vue
 apps/web/app/components/ui/dialog/DialogContent.vue
 apps/web/app/components/ui/dialog/DialogDescription.vue
 apps/web/app/components/ui/dialog/DialogFooter.vue
 apps/web/app/components/ui/dialog/DialogHeader.vue
+apps/web/app/components/ui/dialog/DialogIntro.vue
 apps/web/app/components/ui/dialog/DialogOverlay.vue
 apps/web/app/components/ui/dialog/DialogScrollContent.vue
 apps/web/app/components/ui/dialog/DialogTitle.vue
 apps/web/app/components/ui/dialog/DialogTrigger.vue
 apps/web/app/components/ui/dialog/index.ts
+apps/web/app/components/ui/dialog/shell.ts
 apps/web/app/components/ui/dropdown-menu/DropdownMenu.vue
 apps/web/app/components/ui/dropdown-menu/DropdownMenuCheckboxItem.vue
 apps/web/app/components/ui/dropdown-menu/DropdownMenuContent.vue
@@ -790,6 +793,7 @@ apps/web/e2e/guide-prose.ts
 apps/web/e2e/guide-screenshot.spec.ts
 apps/web/e2e/knowledge.spec.ts
 apps/web/e2e/normal-csp.spec.ts
+apps/web/e2e/page-fit.ts
 apps/web/e2e/pdf-display.ts
 apps/web/e2e/pdf-fonts.ts
 apps/web/e2e/pdf-input-content.ts

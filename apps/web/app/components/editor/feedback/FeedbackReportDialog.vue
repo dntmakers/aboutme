@@ -5,10 +5,12 @@ import HeldWorkNotice from '@/components/app/HeldWorkNotice.vue';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogIntro,
   DialogTitle,
 } from '@/components/ui/dialog';
 import { editorShellCopy } from '../../../i18n/editor-shell';
@@ -63,59 +65,63 @@ async function copyText(kind: 'id' | 'address'): Promise<void> {
     >
       <DialogHeader>
         <DialogTitle>{{ copy.reportTitle }}</DialogTitle>
-        <DialogDescription>{{ copy.reportBody }}</DialogDescription>
-        <HeldWorkNotice />
       </DialogHeader>
-      <dl class="grid gap-3">
-        <div class="grid gap-1">
-          <dt class="text-sm font-medium">
-            {{ copy.reportTo }}
-          </dt>
-          <dd class="flex flex-wrap items-center gap-2">
-            <span
-              class="min-w-0 flex-1 basis-48 select-all break-all rounded-md
-                bg-surface-mist px-3 py-2 text-sm"
-              data-report-address
-            >{{ REPORT_ADDRESS }}</span>
-            <Button
-              class="pointer-coarse:min-h-11"
-              data-action="feedback-copy-address"
-              type="button"
-              variant="outline"
-              @click="copyText('address')"
-            >
-              {{ copyLabels.address }}
-            </Button>
-          </dd>
-        </div>
-        <div class="grid gap-1">
-          <dt class="text-sm font-medium">
-            {{ copy.reportId }}
-          </dt>
-          <dd class="flex flex-wrap items-center gap-2">
-            <code
-              class="min-w-0 flex-1 basis-48 select-all break-all rounded-md
-                bg-surface-mist px-3 py-2 text-sm"
-              data-report-id
-            >{{ reviewId }}</code>
-            <Button
-              class="pointer-coarse:min-h-11"
-              data-action="feedback-copy-id"
-              type="button"
-              variant="outline"
-              @click="copyText('id')"
-            >
-              {{ copyLabels.id }}
-            </Button>
-          </dd>
-        </div>
-      </dl>
-      <p
-        class="sr-only"
-        role="status"
-      >
-        {{ copied === null ? '' : publishCopy[locale].copied }}
-      </p>
+      <DialogBody>
+        <DialogIntro>
+          <DialogDescription>{{ copy.reportBody }}</DialogDescription>
+          <HeldWorkNotice />
+        </DialogIntro>
+        <dl class="grid gap-3">
+          <div class="grid gap-1">
+            <dt class="text-sm font-medium">
+              {{ copy.reportTo }}
+            </dt>
+            <dd class="flex flex-wrap items-center gap-2">
+              <span
+                class="min-w-0 flex-1 basis-48 select-all break-all rounded-md
+                  bg-surface-mist px-3 py-2 text-sm"
+                data-report-address
+              >{{ REPORT_ADDRESS }}</span>
+              <Button
+                class="pointer-coarse:min-h-11"
+                data-action="feedback-copy-address"
+                type="button"
+                variant="outline"
+                @click="copyText('address')"
+              >
+                {{ copyLabels.address }}
+              </Button>
+            </dd>
+          </div>
+          <div class="grid gap-1">
+            <dt class="text-sm font-medium">
+              {{ copy.reportId }}
+            </dt>
+            <dd class="flex flex-wrap items-center gap-2">
+              <code
+                class="min-w-0 flex-1 basis-48 select-all break-all rounded-md
+                  bg-surface-mist px-3 py-2 text-sm"
+                data-report-id
+              >{{ reviewId }}</code>
+              <Button
+                class="pointer-coarse:min-h-11"
+                data-action="feedback-copy-id"
+                type="button"
+                variant="outline"
+                @click="copyText('id')"
+              >
+                {{ copyLabels.id }}
+              </Button>
+            </dd>
+          </div>
+        </dl>
+        <p
+          class="sr-only"
+          role="status"
+        >
+          {{ copied === null ? '' : publishCopy[locale].copied }}
+        </p>
+      </DialogBody>
       <DialogFooter>
         <a
           :class="[buttonVariants(), 'pointer-coarse:min-h-11']"

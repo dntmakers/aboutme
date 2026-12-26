@@ -127,7 +127,7 @@ defineExpose({ commit });
       <ul
         v-if="modelValue.length > 0"
         :aria-label="copy.technologies"
-        class="flex flex-wrap gap-1.5"
+        class="flex flex-wrap gap-1.5 pointer-coarse:gap-y-3.5"
         data-testid="project-technology-chips"
       >
         <li
@@ -143,10 +143,11 @@ defineExpose({ commit });
             type="button"
             :aria-label="copy.removeTechnology(item)"
             :disabled="disabled"
-            class="inline-flex size-6 shrink-0 items-center justify-center
-              rounded-full hover:bg-accent focus-visible:ring-2
-              focus-visible:ring-ring focus-visible:outline-none
-              pointer-coarse:size-11"
+            class="relative inline-flex size-6 shrink-0 items-center
+              justify-center rounded-full p-0 hover:bg-accent
+              focus-visible:ring-2 focus-visible:ring-ring
+              focus-visible:outline-none pointer-coarse:after:absolute
+              pointer-coarse:after:-inset-2.5"
             @click="remove(index)"
           >
             <X

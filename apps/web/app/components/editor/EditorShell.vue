@@ -532,7 +532,7 @@ function openInspector(
           <nav
             ref="outlineNav"
             :aria-label="copy.resumeSections"
-            class="grid gap-1 px-2"
+            class="grid min-h-0 gap-1 overflow-y-auto px-2 py-1"
           >
             <SheetClose
               v-for="item in outline"

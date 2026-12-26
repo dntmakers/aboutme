@@ -15,6 +15,7 @@ const props = defineProps<{
     | 'public';
   link?: string;
   newTab?: boolean;
+  wrap?: boolean;
 }>();
 
 const publicLink = computed(() => {
@@ -31,7 +32,7 @@ const copy = computed(() => workspaceCopy[locale.value]);
   <span
     :aria-live="state === 'saving' ? 'polite' : undefined"
     :class="[
-      'inline-flex min-w-0 items-center gap-1.5 text-sm',
+      'inline-flex max-w-full min-w-0 items-center gap-1.5 text-sm',
       state === 'failed' ? 'text-destructive' : 'text-muted-foreground',
     ]"
     :data-state-mark="state"
@@ -78,7 +79,9 @@ const copy = computed(() => workspaceCopy[locale.value]);
         size="mark"
       />
       <a
-        class="-mt-[0.3em] min-w-0 truncate pt-[0.3em]"
+        :class="wrap
+          ? 'min-w-0 [overflow-wrap:anywhere]'
+          : '-mt-[0.3em] min-w-0 truncate pt-[0.3em]'"
         data-public-link
         :href="publicLink"
         :rel="newTab ? 'noopener noreferrer' : undefined"

@@ -68,12 +68,12 @@ months are headings.
   [showcase filters](showcase-filters.md#filters-below-1024-px). Clear all in
   the chips moves focus to the Filters button.
 
-| Control    | Form                                                               | Vietnamese                  | English                  |
-| ---------- | ------------------------------------------------------------------ | --------------------------- | ------------------------ |
-| Kind       | Single-choice `ToggleGroup`; the chosen option is an ink pill      | Tất cả, then the five kinds | All, then the five kinds |
-| Technology | `native-select` of the list response's `technologies`              | Tất cả công nghệ            | All technologies         |
-| Project    | `native-select` of the library's projects by default-language name | Tất cả dự án                | All projects             |
-| Search     | Input 16 rem wide from 1024 px, with a lucide `Search` at 16 px    | Tìm trong nhật ký           | Search your tracks       |
+| Control    | Form                                                                             | Vietnamese                  | English                  |
+| ---------- | -------------------------------------------------------------------------------- | --------------------------- | ------------------------ |
+| Kind       | Single-choice `ToggleGroup` of `--input` outlines; the chosen one is an ink pill | Tất cả, then the five kinds | All, then the five kinds |
+| Technology | `native-select` of the list response's `technologies`                            | Tất cả công nghệ            | All technologies         |
+| Project    | `native-select` of the library's projects by default-language name               | Tất cả dự án                | All projects             |
+| Search     | Input 16 rem wide from 1024 px, with a lucide `Search` at 16 px                  | Tìm trong nhật ký           | Search your tracks       |
 
 Search commits on Enter and 300 ms after typing stops, and waits while an input
 method composes a word. Nothing replaces text the person is typing: the address
@@ -183,10 +183,9 @@ mode “Xóa mục” / “Delete entry” (`destructive`), left-aligned from 64
 first in the row below that. Save is enabled when something changed, and every
 field is locked while it runs.
 
-- **Actions stay in view.** In this dialog, Start a project and Add to a project
-  the actions sit on a bar fixed to the bottom of the dialog, with a hairline
-  above it, and the fields scroll behind it. The actions share one row at every
-  width and wrap when they do not fit.
+- **Actions stay in view** under the
+  [dialog rule](typography-and-tokens.md#controls). Here, in Start a project and
+  in Add to a project they share one row and wrap when needed.
 - **Another account signed in.** When the browser changes account while one of
   these dialogs is open, the
   [held work notice](shell-and-editor.md#another-account) shows inside it and
@@ -311,7 +310,8 @@ nào không…” or “Checking which public resumes show this project…”. W
 read failed, an alert reads “Chưa kiểm tra được dự án này có trên CV công khai
 nào không. Hãy thử lại, hoặc bỏ chọn các ô ở trên để chỉ gắn mục.” or “Could not
 check which public resumes show this project. Try again, or clear the boxes
-above to only link the entry.” with Retry.
+above to only link the entry.” with Retry. When the session ended, only the
+session message shows, with Open sign-in in another tab and Retry.
 
 With a checkbox on and the project shown on at least one published resume, a
 `StatusBanner` with an alert icon reads “Dự án này đang hiển thị trên {n} CV

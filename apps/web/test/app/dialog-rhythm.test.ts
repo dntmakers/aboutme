@@ -36,9 +36,11 @@ describe('dialog rhythm (DESIGN.md)', () => {
     });
     await nextTick();
 
-    expect(classesOf('[role="dialog"]')).toContain('gap-6');
-    expect(classesOf('[data-slot="dialog-header"]')).toContain('gap-1.5');
-    expect(classesOf('[role="dialog"] form')).toEqual(
+    expect(classesOf('[data-slot="dialog-header"]')).toEqual(
+      expect.arrayContaining(['pt-6', 'pb-1.5']));
+    expect(classesOf('[data-slot="dialog-body"] > div')).toEqual(
+      expect.arrayContaining(['gap-6', 'pt-4.5', 'pb-1.5']));
+    expect(classesOf('[data-testid="dialog-fields"]')).toEqual(
       expect.arrayContaining([
         'grid',
         'gap-4',
@@ -46,7 +48,9 @@ describe('dialog rhythm (DESIGN.md)', () => {
       ]),
     );
     expect(classesOf('[data-slot="dialog-footer"]')).toEqual(
-      expect.arrayContaining(['mt-2', 'flex-col-reverse', 'sm:justify-end']),
+      expect.arrayContaining([
+        'pt-4.5', 'pb-6', 'flex-col-reverse', 'sm:justify-end',
+      ]),
     );
     wrapper.unmount();
   });
@@ -86,10 +90,9 @@ describe('dialog rhythm (DESIGN.md)', () => {
     });
     await nextTick();
 
-    expect(classesOf('[role="alertdialog"]')).toContain('gap-6');
-    expect(classesOf('[data-slot="alert-dialog-header"]')).toContain(
-      'gap-1.5',
-    );
+    expect(classesOf('[data-slot="alert-dialog-header"]')).toEqual(
+      expect.arrayContaining(['pt-6', 'pb-1.5']));
+    expect(classesOf('[data-slot="dialog-body"] > div')).toContain('gap-6');
     wrapper.unmount();
   });
 });

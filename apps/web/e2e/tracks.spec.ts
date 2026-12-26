@@ -1,5 +1,12 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
+import {
+  dialogFaults,
+  expectDialogWhole,
+  expectNoSidewaysScroll,
+  LONG_NAME,
+} from './page-fit';
+import { applyStyleMutation, mutationTest } from './style-mutation';
 import { denyExternalRequests, mockSignedInSession } from './support';
 
 interface Entry {
@@ -66,14 +73,16 @@ function seed(index: number, title: string): Entry {
   };
 }
 
-async function fakeTracks(page: Page): Promise<void> {
+async function fakeTracks(
+  page: Page, name = 'Shop site', title = 'Indexing',
+): Promise<void> {
   const entries = new Map(
-    [seed(1, 'Indexing'), seed(2, 'Release')].map((item) => [item.id, item]),
+    [seed(1, title), seed(2, 'Release')].map((item) => [item.id, item]),
   );
   const project = {
     id: PROJECT, slug: 'shop-site', revision: '1', createdAt: STAMP,
     updatedAt: STAMP, defaultLanguage: 'en',
-    text: { en: { name: 'Shop site' } }, linkedResumeIds: [],
+    text: { en: { name } }, linkedResumeIds: [],
   };
   const projects = [project];
   let next = 3;
@@ -222,3 +231,108 @@ for (const width of [390, 1440]) {
     });
   }
 }
+
+const LONG_TITLE = LONG_NAME.slice(0, 110);
+
+type Opened = 'entry' | 'add' | 'start';
+type Lost = 'account changed' | 'session ended';
+
+async function loseSession(page: Page, lost: Lost): Promise<void> {
+  await page.route(/\/api\/v1\/(?:tracks|projects)(?:\/[^/?]+)?$/u,
+    async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fallback();
+        return;
+      }
+      await route.fulfill({
+        status: lost === 'session ended' ? 401 : 403,
+        headers: HEADERS,
+        json: { error: {
+          code: lost === 'session ended' ? 'unauthenticated' : 'csrf_rejected',
+          message: 'fixed',
+        } },
+      });
+    });
+  if (lost === 'session ended') return;
+  await page.route('**/api/v1/me', (route) => route.fulfill({
+    json: { data: {
+      user: {
+        id: 'other-user', name: LONG_NAME, avatarKey: null, hasPassword: true,
+        email: `${'another.account.'.repeat(4)}name@example.invalid`,
+      },
+      csrfToken: 'other-token', identities: [],
+    } },
+  }));
+}
+
+async function openDialog(page: Page, kind: Opened): Promise<Locator> {
+  const copy = COPY.vi;
+  const dialog = page.getByRole('dialog');
+  if (kind === 'entry') {
+    await page.getByRole('button', { name: copy.newEntry }).click();
+    await dialog.getByLabel(copy.title, { exact: true }).fill(LONG_TITLE);
+    return dialog;
+  }
+  await page.getByRole('button', { name: copy.options(LONG_TITLE) })
+    .click();
+  await page.getByRole('menuitem', {
+    name: kind === 'add' ? copy.addToProject : copy.start,
+  }).click();
+  if (kind === 'add') {
+    await dialog.locator('select').first().selectOption(PROJECT);
+    await dialog.getByRole('checkbox').first().click();
+    const tick = await dialog.locator('[data-slot="checkbox-indicator"] svg')
+      .boundingBox();
+    expect(tick!.width).toBeGreaterThanOrEqual(13);
+  } else {
+    const name = dialog.getByRole('textbox').first();
+    expect(await name.evaluate((input) => input.scrollLeft)).toBe(0);
+    await name.fill(LONG_TITLE.slice(0, 100));
+  }
+  return dialog;
+}
+
+async function openTracksAt320(page: Page): Promise<void> {
+  await denyExternalRequests(page);
+  await mockSignedInSession(page);
+  await fakeTracks(page, LONG_NAME, LONG_TITLE);
+  await page.context().addCookies([{
+    name: 'aboutme-locale', value: 'vi',
+    url: test.info().project.use.baseURL!,
+  }]);
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/app/tracks');
+}
+
+for (const kind of ['entry', 'add', 'start'] as const) {
+  for (const lost of ['account changed', 'session ended'] as const) {
+    test(`the ${kind} dialog keeps its title and actions in view after `
+      + `${lost} at 320x568`, async ({ page }) => {
+      await openTracksAt320(page);
+      const dialog = await openDialog(page, kind);
+      await expectDialogWhole(dialog);
+      await loseSession(page, lost);
+      await dialog.locator('button[type="submit"]').click();
+      const message = dialog.getByTestId(lost === 'account changed'
+        ? 'held-work-notice'
+        : /^track-(?:notice|add-error|project-error)$/u);
+      await expect(message).toBeInViewport({ ratio: 0.5 });
+      await expectDialogWhole(dialog);
+      await expectNoSidewaysScroll(page, `${kind}, ${lost}`);
+    });
+  }
+}
+
+mutationTest('the entry dialog rejects a body over its title and actions',
+  async ({ page }) => {
+    await openTracksAt320(page);
+    const dialog = await openDialog(page, 'entry');
+    await expectDialogWhole(dialog);
+    const restore = await applyStyleMutation(
+      dialog.locator('[data-slot="dialog-body"]'), {
+        'flex-shrink': '0',
+        'overflow-y': 'visible',
+      });
+    expect(await dialogFaults(dialog)).not.toEqual([]);
+    await restore();
+  });

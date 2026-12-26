@@ -6,10 +6,12 @@ import { computed, ref, useId, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogIntro,
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useHeldWork } from '@/composables/useUnsavedNavigationGuard';
@@ -27,7 +29,7 @@ const props = withDefaults(
     readonly busy?: boolean;
     readonly submitDisabled?: boolean;
     readonly submitNote?: string;
-    readonly pinnedActions?: boolean;
+    readonly actionsInRow?: boolean;
     readonly unsaved?: boolean;
     readonly restoreFocus?: boolean;
     readonly showCloseButton?: boolean;
@@ -44,6 +46,7 @@ const props = withDefaults(
 );
 const emit = defineEmits<{ submit: []; cancel: [] }>();
 const form = ref<HTMLFormElement | null>(null);
+const fields = ref<HTMLElement | null>(null);
 const noteId = useId();
 const { locale } = useLocale();
 const copy = computed(() => shellCopy[locale.value]);
@@ -70,17 +73,20 @@ function onOpenChange(open: boolean): void {
 let lastFocused: HTMLElement | null = null;
 
 function firstEnabled(): HTMLElement | null {
-  return form.value?.querySelector<HTMLElement>(
-    ':is(input:not([type="hidden"]), select, textarea, button)'
-    + ':not(:disabled)',
-  ) ?? null;
+  const control = ':is(input:not([type="hidden"]), select, textarea, button)'
+    + ':not(:disabled)';
+  return fields.value?.querySelector<HTMLElement>(control)
+    ?? form.value?.querySelector<HTMLElement>(
+      `[data-testid="dialog-actions"] ${control}`)
+    ?? null;
 }
 function onOpenAutoFocus(event: Event): void {
   lastFocused = null;
   const first = firstEnabled();
   if (first === null) return;
   event.preventDefault();
-  first.focus();
+  first.focus({ preventScroll: true });
+  first.scrollIntoView({ block: 'nearest' });
 }
 function onFocusIn(event: FocusEvent): void {
   if (event.target instanceof HTMLElement) lastFocused = event.target;
@@ -115,11 +121,7 @@ function onCloseAutoFocus(event: Event): void {
     @update:open="onOpenChange"
   >
     <DialogContent
-      :class="cn(
-        'max-h-[calc(100dvh-2rem)] overflow-y-auto',
-        pinnedActions && 'scroll-pb-28',
-        props.class,
-      )"
+      :class="props.class"
       :close-label="closeLabel"
       :show-close-button="showCloseButton && !busy"
       @close-auto-focus="onCloseAutoFocus"
@@ -127,44 +129,56 @@ function onCloseAutoFocus(event: Event): void {
     >
       <DialogHeader>
         <DialogTitle>{{ title }}</DialogTitle>
-        <DialogDescription v-if="description">
-          {{
-            description
-          }}
-        </DialogDescription>
-        <div
-          v-if="$slots['header-actions']"
-          class="flex justify-center sm:justify-start"
-        >
-          <slot name="header-actions" />
-        </div>
-        <HeldWorkNotice />
       </DialogHeader>
       <form
         ref="form"
-        class="grid gap-4 [&_[data-slot=native-select-wrapper]]:w-full"
+        class="flex min-h-0 flex-auto flex-col
+          [@media(height<26rem)]:shrink-0"
         novalidate
         @focusin="onFocusIn"
         @submit.prevent="onSubmit"
       >
-        <slot />
+        <DialogBody>
+          <DialogIntro>
+            <DialogDescription v-if="description">
+              {{
+                description
+              }}
+            </DialogDescription>
+            <div
+              v-if="$slots['header-actions']"
+              class="flex justify-center sm:justify-start"
+            >
+              <slot name="header-actions" />
+            </div>
+            <HeldWorkNotice />
+          </DialogIntro>
+          <div
+            ref="fields"
+            class="grid gap-4 empty:hidden
+              [&_[data-slot=native-select-wrapper]]:w-full"
+            data-testid="dialog-fields"
+          >
+            <slot />
+          </div>
+        </DialogBody>
         <div
-          :class="pinnedActions && `sticky bottom-0 z-10 -mx-6 -mb-6 border-t
-            border-hairline bg-popover px-6 pt-2 pb-4`"
+          class="shrink-0"
           data-testid="dialog-actions"
         >
           <p
             v-if="submitNote !== undefined"
             :id="noteId"
-            class="pt-1 text-sm"
+            class="px-6 pt-3 text-sm"
             data-testid="dialog-submit-note"
           >
             {{ submitNote }}
           </p>
           <DialogFooter
             :class="cn(
-              'mt-2',
-              pinnedActions && 'flex-row flex-wrap *:flex-1 sm:*:flex-none',
+              submitNote !== undefined && 'pt-2',
+              actionsInRow
+                && 'flex-row flex-wrap *:grow *:basis-auto sm:*:grow-0',
             )"
           >
             <slot
@@ -173,7 +187,7 @@ function onCloseAutoFocus(event: Event): void {
               :note-id="submitNote === undefined ? undefined : noteId"
             >
               <Button
-                class="pointer-coarse:h-11"
+                class="pointer-coarse:min-h-11"
                 :data-action="cancelAction"
                 :disabled="busy"
                 type="button"
@@ -183,7 +197,7 @@ function onCloseAutoFocus(event: Event): void {
                 {{ cancelLabel }}
               </Button>
               <Button
-                class="aria-disabled:opacity-50 pointer-coarse:h-11"
+                class="aria-disabled:opacity-50 pointer-coarse:min-h-11"
                 :aria-describedby="submitNote === undefined
                   ? undefined
                   : noteId"

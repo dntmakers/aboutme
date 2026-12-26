@@ -10,10 +10,12 @@ import TotpSettings from './TotpSettings.vue';
 import { Button } from '../ui/button';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogIntro,
   DialogTitle,
 } from '../ui/dialog';
 import type { AuthProvider } from '../../composables/useAuth';
@@ -566,28 +568,32 @@ async function submitReauthProvider(provider: AuthProvider): Promise<void> {
       >
         <DialogHeader>
           <DialogTitle>{{ revealTitle }}</DialogTitle>
-          <DialogDescription>{{ copy.revealDescription }}</DialogDescription>
-          <HeldWorkNotice />
         </DialogHeader>
-        <ol
-          v-if="revealedCodes"
-          class="grid gap-1 rounded-md border p-3 font-mono text-sm"
-          data-testid="recovery-codes-list"
-        >
-          <li
-            v-for="code in revealedCodes"
-            :key="code"
+        <DialogBody>
+          <DialogIntro>
+            <DialogDescription>{{ copy.revealDescription }}</DialogDescription>
+            <HeldWorkNotice />
+          </DialogIntro>
+          <ol
+            v-if="revealedCodes"
+            class="grid gap-1 rounded-md border p-3 font-mono text-sm"
+            data-testid="recovery-codes-list"
           >
-            {{ code }}
-          </li>
-        </ol>
-        <StatusBanner
-          v-if="copiedNotice"
-          kind="success"
-          testid="recovery-copied"
-        >
-          {{ copy.copied }}
-        </StatusBanner>
+            <li
+              v-for="code in revealedCodes"
+              :key="code"
+            >
+              {{ code }}
+            </li>
+          </ol>
+          <StatusBanner
+            v-if="copiedNotice"
+            kind="success"
+            testid="recovery-copied"
+          >
+            {{ copy.copied }}
+          </StatusBanner>
+        </DialogBody>
         <DialogFooter>
           <Button
             data-testid="recovery-copy"

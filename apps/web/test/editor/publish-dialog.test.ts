@@ -114,6 +114,27 @@ describe('PublishDialog', () => {
     clearNuxtState(['aboutme-account-pin', 'aboutme-account-seen']);
   });
 
+  it('steps aside while the editor asks for sign-in and keeps the address',
+    async () => {
+      const record = editorRecord({ live: true, slug: 'ada-lovelace' });
+      const { actions } = actionsFor(record, { kind: 'session-lost' });
+      const harness = await mountDialog(record, actions);
+      await harness.get('[data-action="publish-slug"]').setValue('ada-next');
+      const hidden = () => harness.get('[role="dialog"]').classes()
+        .includes('invisible');
+      expect(hidden()).toBe(false);
+
+      await harness.setProps({ record: { ...record, sessionLost: true } });
+      expect(hidden()).toBe(true);
+      expect(actions.publish.cancel).not.toHaveBeenCalled();
+
+      await harness.setProps({ record: { ...record, sessionLost: false } });
+      expect(hidden()).toBe(false);
+      expect(actions.publish.cancel).toHaveBeenCalledOnce();
+      expect((harness.get('[data-action="publish-slug"]')
+        .element as HTMLInputElement).value).toBe('ada-next');
+    });
+
   it('reports typed publish fields as held work', async () => {
     const record = editorRecord({ live: true, slug: 'ada-lovelace' });
     const harness = await mountDialog(record, actionsFor(record).actions);

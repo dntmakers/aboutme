@@ -192,6 +192,7 @@ watch(
             v-else-if="item.live && item.slug"
             state="public"
             :link="`/${item.slug}`"
+            wrap
           />
           <StateMark
             v-else

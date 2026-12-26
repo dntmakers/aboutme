@@ -109,6 +109,8 @@ const publicCount = computed(() =>
     : publicResumeCount(
         project.value, props.controller.resumes.value ?? []));
 const busy = computed(() => props.controller.busy.value);
+const sessionLost = computed(
+  () => props.controller.addNotice.value === 'session-lost');
 const message = computed(() => {
   switch (props.controller.addNotice.value) {
     case 'changed': return props.copy.addChanged;
@@ -151,7 +153,7 @@ async function submit(): Promise<void> {
     :title="copy.addTitle"
     :unsaved="unsaved"
     class="sm:max-w-[36rem]"
-    pinned-actions
+    actions-in-row
     submit-action="track-add-submit"
     @cancel="emit('close')"
     @submit="submit"
@@ -243,7 +245,8 @@ async function submit(): Promise<void> {
       {{ copy.publicResumes(publicCount) }}
     </StatusBanner>
     <p
-      v-if="publicUnknown && controller.resumesLoading.value"
+      v-if="publicUnknown && !sessionLost
+        && controller.resumesLoading.value"
       class="text-sm text-muted-foreground"
       data-testid="track-add-checking"
       role="status"
@@ -251,7 +254,7 @@ async function submit(): Promise<void> {
       {{ copy.resumesChecking }}
     </p>
     <StatusBanner
-      v-else-if="publicUnknown"
+      v-else-if="publicUnknown && !sessionLost"
       kind="error"
       testid="track-add-resumes-failed"
     >
@@ -273,9 +276,19 @@ async function submit(): Promise<void> {
       testid="track-add-error"
     >
       {{ message }}
-      <OpenSignIn
-        v-if="controller.addNotice.value === 'session-lost'"
-      />
+      <OpenSignIn v-if="sessionLost" />
+      <Button
+        v-if="sessionLost && publicUnknown"
+        class="mt-2 pointer-coarse:h-11"
+        data-action="track-add-session-retry"
+        :disabled="controller.resumesLoading.value"
+        size="sm"
+        type="button"
+        variant="outline"
+        @click="controller.loadResumes()"
+      >
+        {{ copy.retry }}
+      </Button>
     </StatusBanner>
   </FormDialog>
 </template>

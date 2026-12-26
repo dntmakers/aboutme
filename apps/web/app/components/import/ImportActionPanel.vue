@@ -126,7 +126,10 @@ watch(() => props.sizeOver, (over, wasOver) => {
       </NuxtLink>
     </template>
 
-    <div class="grid gap-2 min-[900px]:grid-cols-1 max-[899px]:grid-flow-col">
+    <div
+      class="grid gap-2 max-[899px]:auto-cols-auto max-[899px]:grid-flow-col
+        min-[900px]:grid-cols-1"
+    >
       <Button
         v-if="creating"
         :class="CANCEL_CLASS"

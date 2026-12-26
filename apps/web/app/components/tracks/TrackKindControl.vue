@@ -15,17 +15,17 @@ const emit = defineEmits<{
 }>();
 const name = `track-kind-${useId()}`;
 const pill = 'inline-flex h-9 cursor-pointer items-center rounded-full '
-  + 'px-2.5 text-sm font-semibold whitespace-nowrap hover:bg-accent '
-  + 'pointer-coarse:h-11 peer-checked:bg-foreground '
-  + 'peer-checked:text-background peer-focus-visible:ring-2 '
-  + 'peer-focus-visible:ring-ring '
+  + 'border border-input px-2 text-sm font-semibold whitespace-nowrap '
+  + 'hover:bg-accent pointer-coarse:h-11 peer-checked:border-foreground '
+  + 'peer-checked:bg-foreground peer-checked:text-background '
+  + 'peer-focus-visible:ring-2 peer-focus-visible:ring-ring '
   + 'peer-disabled:cursor-not-allowed peer-disabled:opacity-50';
 </script>
 
 <template>
   <div
     :aria-label="label"
-    class="flex flex-wrap items-center gap-0.5"
+    class="flex flex-wrap items-center gap-1"
     role="radiogroup"
   >
     <label

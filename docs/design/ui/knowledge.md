@@ -112,8 +112,8 @@ and bottom. Parts, in DOM order:
    sections: `nav[data-testid="knowledge-toc"]` named by its visible label
    “Trong bài này” or “In this article” (14/1.5, weight 600), on
    `--surface-mist` with a 10 px radius and 16 px padding, 24 px under the lead.
-   Its `ol` lists one link per section, 15/1.5, weight 600, 8 px apart,
-   underlined on hover and focus. It does not stick.
+   Its `ol` lists one link per section in `--link`, 15/1.5, weight 600, 8 px
+   apart, underlined on hover and focus. It does not stick.
 6. **Sections.** Each `section` is named by its `h2`, 24/1.35, weight 800,
    -0.01em, with the section `id` and `scroll-margin-top: 16px`. A section sits
    40 px under the previous block with a 1 px `--border` rule above and 24 px of
@@ -182,8 +182,9 @@ links at 15/1.5 with `rel="noopener noreferrer"`, underlined.
 **More.** A `section` 40 px under the previous block: an `h2` at 20/1.4, weight
 700, “Bài khác trong nhóm” or “More in this group”; a `ul` of up to five other
 articles of the group in manifest order, as links at 16/1.6, weight 600; then
-the link “Tất cả bài viết” / “All guides” to the index, 14/1.5, weight 600. The
-list is left out when the group has no other article; the index link stays.
+the link “Tất cả bài viết” / “All guides” to the index, 14/1.5, weight 600. All
+are `--link`. The list is left out when the group has no other article; the
+index link stays.
 
 An unknown, reserved or unpublished article shows the existing error page.
 

@@ -89,6 +89,7 @@ function dismiss(): void {
     v-if="stored !== null"
     class="fixed inset-x-3 bottom-3 z-40 max-h-[50vh] max-w-lg
       overflow-auto rounded-md border bg-card p-4 text-sm
+      max-[72rem]:bottom-[calc(4.375rem+env(safe-area-inset-bottom))]
       sm:inset-x-auto sm:right-4 sm:w-96"
     data-testid="language-twin-review"
     :aria-labelledby="`language-twin-${resumeId}`"

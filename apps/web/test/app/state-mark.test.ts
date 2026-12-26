@@ -95,6 +95,17 @@ describe('StateMark', () => {
     );
   });
 
+  it('wraps the whole address on a card and never outgrows it', () => {
+    const wrapper = mount(StateMark, {
+      props: { state: 'public', link: '/ada-lovelace', wrap: true },
+    });
+    const anchor = wrapper.get('[data-public-link]');
+
+    expect(wrapper.classes()).toContain('max-w-full');
+    expect(anchor.classes()).toContain('[overflow-wrap:anywhere]');
+    expect(anchor.classes()).not.toContain('truncate');
+  });
+
   it('requires a link for the public state', () => {
     expect(() => mount(StateMark, { props: { state: 'public' } })).toThrow(
       'StateMark public state requires a link.',

@@ -4,10 +4,12 @@ import { Button } from '@/components/ui/button';
 import HeldWorkNotice from '@/components/app/HeldWorkNotice.vue';
 import {
   AlertDialog,
+  AlertDialogBody,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
+  AlertDialogIntro,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import StatusBanner from '@/components/app/StatusBanner.vue';
@@ -132,43 +134,47 @@ function assertNever(value: never): never {
     <AlertDialogContent @open-auto-focus="onOpenAutoFocus">
       <AlertDialogHeader>
         <AlertDialogTitle>{{ copy.templatePartialTitle }}</AlertDialogTitle>
-        <AlertDialogDescription>{{ stateMessage() }}</AlertDialogDescription>
-        <HeldWorkNotice />
-        <LocaleToggle
-          :label="editorShellCopy[locale].localeLabel"
-          @pointerdown.prevent
-        />
       </AlertDialogHeader>
-      <ul :aria-label="copy.templateChangeProgress">
-        <li
-          v-for="part in parts"
-          :key="part.kind"
-          :data-template-part="part.kind"
+      <AlertDialogBody>
+        <AlertDialogIntro>
+          <AlertDialogDescription>{{ stateMessage() }}</AlertDialogDescription>
+          <HeldWorkNotice />
+          <LocaleToggle
+            :label="editorShellCopy[locale].localeLabel"
+            @pointerdown.prevent
+          />
+        </AlertDialogIntro>
+        <ul :aria-label="copy.templateChangeProgress">
+          <li
+            v-for="part in parts"
+            :key="part.kind"
+            :data-template-part="part.kind"
+          >
+            {{ copy.templatePart(part.name, part.status) }}
+          </li>
+        </ul>
+        <ul class="text-sm">
+          <li>{{ copy.templateKeepHint }}</li>
+          <li v-if="canRestore">
+            {{ copy.templateUndoHint }}
+          </li>
+          <li v-if="canRetry">
+            {{ copy.templateRetryHint }}
+          </li>
+        </ul>
+        <p
+          v-if="missing && !canRetry"
+          class="text-sm"
         >
-          {{ copy.templatePart(part.name, part.status) }}
-        </li>
-      </ul>
-      <ul class="text-sm">
-        <li>{{ copy.templateKeepHint }}</li>
-        <li v-if="canRestore">
-          {{ copy.templateUndoHint }}
-        </li>
-        <li v-if="canRetry">
-          {{ copy.templateRetryHint }}
-        </li>
-      </ul>
-      <p
-        v-if="missing && !canRetry"
-        class="text-sm"
-      >
-        {{ copy.templateApplyAgain }}
-      </p>
-      <StatusBanner
-        v-if="reasonText !== ''"
-        kind="error"
-      >
-        {{ reasonText }}
-      </StatusBanner>
+          {{ copy.templateApplyAgain }}
+        </p>
+        <StatusBanner
+          v-if="reasonText !== ''"
+          kind="error"
+        >
+          {{ reasonText }}
+        </StatusBanner>
+      </AlertDialogBody>
       <AlertDialogFooter>
         <Button
           ref="keepButton"

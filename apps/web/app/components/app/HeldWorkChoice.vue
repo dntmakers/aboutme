@@ -7,15 +7,15 @@ import {
   useAccountRefusals,
 } from '../../composables/useAuth';
 import { shellCopy } from '../../i18n/shell';
-import { cn } from '../../lib/utils';
-import { Button, buttonVariants } from '../ui/button';
+import { Button } from '../ui/button';
+import OpenSignIn from './OpenSignIn.vue';
 
 const { locale } = useLocale();
 const copy = computed(() => shellCopy[locale.value]);
 const names = useAccountNames();
 const textId = `held-work-${useId()}`;
 const text = ref<HTMLElement | null>(null);
-const signIn = ref<HTMLElement | null>(null);
+const signIn = ref<{ $el?: HTMLElement } | null>(null);
 
 function writing(): boolean {
   return document.activeElement?.matches(
@@ -28,7 +28,7 @@ function show(): void {
 }
 
 function offer(): void {
-  signIn.value?.focus({ preventScroll: true });
+  signIn.value?.$el?.focus({ preventScroll: true });
   show();
 }
 
@@ -48,18 +48,12 @@ watch(useAccountRefusals(), () => {
     {{ copy.accountChangedHeld(names.own, names.other) }}
   </p>
   <div class="mt-3 flex flex-wrap gap-2">
-    <a
+    <OpenSignIn
       ref="signIn"
       :aria-describedby="textId"
-      :class="cn(
-        buttonVariants(),
-        'h-auto min-h-10 whitespace-normal pointer-coarse:min-h-11',
-      )"
       data-testid="account-changed-sign-in"
-      href="/login"
-      rel="noopener noreferrer"
-      target="_blank"
-    >{{ copy.openSignIn }}</a>
+      pill
+    />
     <Button
       class="h-auto min-h-10 whitespace-normal pointer-coarse:min-h-11"
       data-testid="account-changed-reload"

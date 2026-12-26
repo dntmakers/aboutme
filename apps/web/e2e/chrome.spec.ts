@@ -32,6 +32,7 @@ import {
   leakChromeIntoResume, placeAuthArtworkOverPoints,
 } from './chrome-details';
 
+import { expectNoSidewaysScroll } from './page-fit';
 import type { ScreenContract } from './screen-contract';
 import {
   chromeScreenContract,
@@ -763,7 +764,7 @@ mutationTest('chrome rejects auth artwork over the points', async ({
 });
 
 for (const locale of ['vi', 'en'] as const) {
-  test(`the signed-out header fits 320px on every page in ${locale}`, async ({
+  test(`every signed-out page and its header fit 320px in ${locale}`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: 320, height: 900 });
@@ -788,6 +789,7 @@ for (const locale of ['vi', 'en'] as const) {
           .filter(({ width }) => width > 0)
           .every(({ left, right }) => left >= 15.5 && right <= 304.5)),
       path).toBe(true);
+      await expectNoSidewaysScroll(page, path);
     }
   });
 }

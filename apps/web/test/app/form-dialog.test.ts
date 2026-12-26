@@ -47,14 +47,15 @@ describe('FormDialog', () => {
     expect(wrapper.emitted('submit')).toHaveLength(1);
     wrapper.unmount();
   });
-  it('keeps pinned actions in view while the form scrolls', async () => {
-    const wrapper = open({ pinnedActions: true });
+  it('sets short actions side by side on a phone', async () => {
+    const wrapper = open({ actionsInRow: true });
     await nextTick();
     const actions = document.body.querySelector(
-      '[data-testid="dialog-actions"]')!;
+      '[data-slot="dialog-footer"]')!;
 
     expect([...actions.classList]).toEqual(
-      expect.arrayContaining(['sticky', 'bottom-0', 'bg-popover']));
+      expect.arrayContaining(['flex-row', 'flex-wrap']));
+    expect([...actions.classList]).not.toContain('flex-col-reverse');
     expect(actions.querySelectorAll('button')).toHaveLength(2);
     wrapper.unmount();
   });
@@ -109,6 +110,17 @@ describe('FormDialog', () => {
       wrapper.unmount();
     },
   );
+  it('opens a filled field at the start of its text', async () => {
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    const wrapper = open();
+    await nextTick();
+    await nextTick();
+    const field = document.getElementById('title');
+    const call = focus.mock.instances.findIndex((item) => item === field);
+    expect(focus.mock.calls[call]).toEqual([{ preventScroll: true }]);
+    focus.mockRestore();
+    wrapper.unmount();
+  });
   it('skips a disabled control when it opens', async () => {
     const wrapper = mount(FormDialog, {
       attachTo: document.body,
