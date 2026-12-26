@@ -5,6 +5,8 @@ dir=${FENCE_DIR:-/var/lib/aboutme}
 file=$dir/fence.json
 lockfile=$dir/fence.lock
 mutation_file=$dir/cutover-mutation.json
+database_file=$dir/database-change.json
+key_change_file=/srv/data/host-operations/key-change.json
 floor_tag=v0.9.8
 floor_release=9008
 delivery_program=/opt/aboutme/deploy/current/aboutme-deploy
@@ -14,6 +16,11 @@ die() {
   say "$*"
   exit 1
 }
+refuse() {
+  say "$1"
+  die "next: $2"
+}
+present() { [[ -e $1 || -L $1 ]]; }
 
 release_number() {
   [[ $1 =~ ^v(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})$ ]] || return 1
@@ -24,7 +31,10 @@ now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
 load() {
   [[ -f $file && ! -L $file ]] || die "$file is missing; run fence.sh init on a rebuilt host"
-  sync "$dir" || die "could not sync $dir"
+  if ! sync "$dir"; then
+    [[ ${1:-} == start ]] || die "could not sync $dir"
+    say "could not sync $dir; judging the start by what was read"
+  fi
   doc=$(<"$file")
   local tag
   minimum=$(jq -er '.minimum_release | select(type == "number" and . >= 0 and . == floor)' <<<"$doc" 2>/dev/null) ||
@@ -134,6 +144,15 @@ cmd_read() {
   jq . <<<"$doc"
 }
 
+refuse_owned() {
+  local kind next="wait for it; if it stopped, follow \"Passkey release fence\" in docs/runbooks/deploy.md"
+  kind=$(jq -r .operation_kind <<<"$doc")
+  case $kind in
+    account_delete | totp_reencrypt | view_pass_rotate) next="run operations.sh status $owner on the laptop" ;;
+  esac
+  refuse "an operation already holds the lock ($kind since $(jq -r .operation_started_at <<<"$doc")); nothing changed" "$next"
+}
+
 cmd_lock() {
   local kind=$1 candidate oid ts
   case $kind in
@@ -146,7 +165,7 @@ cmd_lock() {
   if [[ $delivery != absent && $kind =~ ^(deploy|rollback|activate)$ ]]; then
     die "this host is enrolled for pull deployment; '$kind' belongs to the deployment program"
   fi
-  [[ -z $owner ]] || die "an operation already holds the lock ($(jq -r '.operation_kind + " since " + .operation_started_at' <<<"$doc"))"
+  [[ -z $owner ]] || refuse_owned
   ((candidate >= minimum)) || die "$2 ($candidate) is below the minimum release $minimum"
   oid=$(head -c32 /dev/urandom | basenc --base64url | tr -d '=')
   ts=$(now)
@@ -169,6 +188,7 @@ cmd_lock_for() {
     printf '%s\n' "$id"
     return
   fi
+  ! present "$database_file" || refuse_database_change
   ts=$(now)
   jq --arg id "$id" --arg kind "$kind" --arg tag "$tag" --arg ts "$ts" \
     '.operation_id=$id | .operation_kind=$kind | .operation_tag=$tag | .operation_started_at=$ts | .operation_checked_at=$ts' <<<"$doc" | store
@@ -180,7 +200,7 @@ cmd_rebind_for() {
   case $kind in totp_reencrypt | view_pass_rotate) ;; *) die "unsupported bound operation" ;; esac
   candidate=$(candidate_of "$new")
   owned_or_die "$id"
-  [[ -f /srv/data/host-operations/key-change.json && ! -L /srv/data/host-operations/key-change.json ]] || die "a rebind needs the key-change marker"
+  [[ -f $key_change_file && ! -L $key_change_file ]] || die "a rebind needs the key-change marker"
   current=$(jq -r .operation_tag <<<"$doc")
   [[ $(jq -r .operation_kind <<<"$doc") == "$kind" && ( $current == "$old" || $current == "$new" ) ]] || die "another binding owns the fence"
   ((candidate >= minimum)) || die "release is below the floor"
@@ -188,7 +208,7 @@ cmd_rebind_for() {
 }
 
 operation_release_guard() {
-  [[ ! -e /srv/data/host-operations/key-change.json && ! -L /srv/data/host-operations/key-change.json ]] || die "a key-change marker remains"
+  ! present "$key_change_file" || die "a key-change marker remains"
   if jq -e '.operation_kind=="account_delete" or ((.operation_kind=="totp_reencrypt" or .operation_kind=="view_pass_rotate") and has("operation_tag"))' <<<"$doc" >/dev/null; then
     local safety=${FENCE_SAFETY_LIB:-/usr/local/lib/aboutme/deploy-safety.sh}
     [[ -r $safety && ! -L $safety ]] || die "operation safety helper is missing"
@@ -236,6 +256,42 @@ refresh_delivery_status() {
   [[ $delivery != absent ]] || return 0
   { timeout -k 5 30 "$delivery_program" refresh-status; } </dev/null >/dev/null 2>&1 ||
     say "the floor is raised, but the public deployment status was not refreshed"
+}
+
+refuse_database_change() {
+  refuse "a failed or unfinished deploy may have changed the database; the app and its jobs stay stopped" \
+    "deploy a fixed release, or run deploy.sh --rollback to one that fits the database (docs/runbooks/deploy.md, \"Failed deploy\")"
+}
+
+cmd_database_change() {
+  load
+  if present "$database_file"; then echo set; else echo unset; fi
+}
+
+cmd_database_change_start() {
+  local tmp
+  candidate_of "$2" >/dev/null
+  owned_or_die "$1"
+  ! present "$database_file" || return 0
+  tmp=$(mktemp "$dir/.database-change.XXXXXX") &&
+    jq -n --arg o "$1" --arg t "$2" --arg s "$(now)" '{operation_id: $o, release_tag: $t, started_at: $s}' >"$tmp" &&
+    chmod 0600 "$tmp" && sync "$tmp" && mv -f "$tmp" "$database_file" && sync "$dir" || {
+    rm -f "${tmp:-$dir/.database-change}"
+    die "could not write $database_file"
+  }
+}
+
+cmd_database_change_clear() {
+  owned_or_die "$1"
+  rm -f "$database_file" && sync "$dir" || die "could not remove $database_file"
+}
+
+cmd_database_change_undo() {
+  owned_or_die "$1"
+  present "$database_file" || return 0
+  [[ -f $database_file && ! -L $database_file && $(jq -r .operation_id "$database_file" 2>/dev/null) == "$1" ]] ||
+    refuse_database_change
+  cmd_database_change_clear "$1"
 }
 
 mutation_kind_or_die() {
@@ -326,16 +382,20 @@ cmd_release() {
 cmd_check() {
   local release=$1 unit=$2
   [[ $release =~ ^[0-9]+$ ]] || die "release '$release' is not a number"
-  load
+  load start
   mountpoint -q /srv/data || die "the data mount is missing"
-  if [[ -e /srv/data/host-operations/key-change.json || -L /srv/data/host-operations/key-change.json ]]; then
-    case $unit in
-      aboutme-maintenance | postgresql@18-main | postgresql@18-main.service) ;;
-      aboutme-crowdsec-retention-startup.service | aboutme-crowdsec-retention.service) ;;
-      crowdsec.service | crowdsec-firewall-bouncer.service) ;;
-      *) die "a key-change marker blocks starts" ;;
-    esac
-  fi
+  case $unit in
+    aboutme-maintenance | postgresql@18-main | postgresql@18-main.service) ;;
+    aboutme-crowdsec-retention-startup.service | aboutme-crowdsec-retention.service) ;;
+    crowdsec.service | crowdsec-firewall-bouncer.service) ;;
+    *)
+      ! present "$key_change_file" || die "a key-change marker blocks starts"
+      case $unit in
+        aboutme-db-setup | aboutme-migrate | deploy-host-render | aboutme-crowdsec-vacuum.service) ;;
+        *) ! present "$database_file" || refuse_database_change ;;
+      esac
+      ;;
+  esac
   if ((release < minimum)); then
     echo "aboutme-fence-refused unit=$unit release=$release minimum=$minimum"
     exit 1
@@ -460,7 +520,7 @@ cmd_notice_restore_release() {
 }
 
 cmd_check_current() {
-  load
+  load start
   local number
   notice_safe_file /var/lib/aboutme/release.json 644 || die "release record missing"
   number=$(jq -er .release_number /var/lib/aboutme/release.json) || die "release number missing"
@@ -497,6 +557,10 @@ case "$#:${1-}" in
     exec {fd}>&-
     refresh_delivery_status
     ;;
+  1:database-change) with_lock -s cmd_database_change ;;
+  3:database-change-start) with_lock -x cmd_database_change_start "$2" "$3" ;;
+  2:database-change-clear) with_lock -x cmd_database_change_clear "$2" ;;
+  2:database-change-undo) with_lock -x cmd_database_change_undo "$2" ;;
   2:release) with_lock -x cmd_release "$2" ;;
   3:notice-authority) with_lock -x cmd_notice_authority "$2" "$3" ;;
   2:notice-restore-release) with_lock -x cmd_notice_restore_release "$2" ;;
@@ -506,7 +570,7 @@ case "$#:${1-}" in
   4:recover-cutover) with_lock -x cmd_recover_cutover "$2" "$3" "$4" ;;
   4:recover-cutover-media) with_lock -x cmd_recover_cutover_media "$2" "$3" "$4" ;;
   *)
-    say "usage: fence.sh init | read | floor | lock <kind> <tag> | rebind-for <kind> <old-tag> <new-tag> <id> | checkpoint <id> <tag> | mutation-start <id> <tag> <kind> | mutation-clear <id> <kind> | raise <id> <tag> | release <id> | check <release> <unit> | clear <reason> | recover-cutover <id> <kind> <reason> | recover-cutover-media <id> media-writer-stopped-and-result-inspected <reason>"
+    say "usage: fence.sh init | read | floor | lock <kind> <tag> | rebind-for <kind> <old-tag> <new-tag> <id> | checkpoint <id> <tag> | mutation-start <id> <tag> <kind> | mutation-clear <id> <kind> | raise <id> <tag> | database-change | database-change-start <id> <tag> | database-change-clear <id> | database-change-undo <id> | release <id> | check <release> <unit> | clear <reason> | recover-cutover <id> <kind> <reason> | recover-cutover-media <id> media-writer-stopped-and-result-inspected <reason>"
     exit 2
     ;;
 esac

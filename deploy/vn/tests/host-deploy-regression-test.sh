@@ -42,6 +42,7 @@ die() { echo "$*" >&2; exit 1; }
 say() { :; }
 workload_lock() { return "$LOCK_RESULT"; }
 systemctl() { echo read-result >>"$work/calls"; echo success; }
+database_change() { echo "marker $*" >>"$work/calls"; }
 for LOCK_RESULT in 1 124; do
   export LOCK_RESULT
   : >"$work/calls"
@@ -51,7 +52,10 @@ for LOCK_RESULT in 1 124; do
   [[ ! -s $work/calls ]]
 done
 LOCK_RESULT=0 step_oneshot aboutme-migrate
-[[ -s $work/calls ]]
+[[ $(cat "$work/calls") == $'read-result\nmarker clear' ]] || { echo 'a passed migration kept the marker' >&2; exit 1; }
+: >"$work/calls"
+LOCK_RESULT=0 step_oneshot aboutme-db-setup
+[[ $(cat "$work/calls") == read-result ]] || { echo 'db-setup removed the marker' >&2; exit 1; }
 grep -qF 'DATABASE_URL=postgres://aboutme@localhost/aboutme?host=/run/postgresql' \
   "$root/deploy/vn/host/quadlet/aboutme-db-setup.container.in"
 if grep -RE 'postgres://[^/ ]+@/' "$root/deploy/vn/host/quadlet"; then exit 1; fi
@@ -146,7 +150,8 @@ psql() {
   [[ -f ${PGPASSFILE:-} && $(stat -c %a "$PGPASSFILE") == 600 ]] || return 2
   [[ $(cat "$PGPASSFILE") == '/run/postgresql:5432:aboutme:aboutme_migrator:synthetic\:password\\value' ]] || return 2
   printf '%s\n' "$PGPASSFILE" >"$work/pgpass-path"
-  case $7 in
+  [[ $7 == 'SET row_security = off; SELECT '* ]] || { echo 'a migrator query can hide rows' >&2; return 2; }
+  case ${7#SET row_security = off; } in
     "SELECT coalesce(max(id), 0) || ':' || count(*) FROM public.goose_db_version")
       case $MIGRATION_OUTPUT in
         valid) printf '42:7\n' ;;
@@ -211,6 +216,7 @@ source "$work/database-function"
 psql() {
   [[ $# == 7 && $5 == 'host=/run/postgresql dbname=aboutme user=aboutme_migrator' && $6 == -c ]] || return 2
   printf '%s\n' "$7" >>"$work/database-sql"
+  [[ $7 == 'SET row_security = off; SELECT '* ]] || return 2
   case $7 in
     *to_regclass*) [[ $DB_CASE != unreadable ]] || return 1; printf '%s\n' "${DB_PRESENT-t}" ;;
     *goose_db_version*) [[ $DB_CASE != migrations-unreadable ]] || return 1; printf '%s\n' "${DB_MIGRATIONS-1,2,28}" ;;
@@ -233,9 +239,11 @@ grep -qxF '  database-versions:0) step_database_versions ;;' "$host" || database
 DB_CASE=good
 database_case
 [[ $status == 0 && $(cat "$work/database.out") == 'migrations=1,2,28;documents=5,6' ]] || database_failures=1
-grep -qF 'SELECT schema_version AS v FROM public.resume_checkpoints UNION SELECT schema_version AS v FROM public.resumes' \
+grep -qF 'SELECT DISTINCT schema_version AS v FROM public.resume_checkpoints UNION SELECT DISTINCT schema_version AS v FROM public.resumes' \
   "$work/database-sql" || database_failures=1
-grep -qF 'SET row_security = off;' "$work/database-sql" || database_failures=1
+DB_TABLES=public.resumes database_case
+grep -qF '(SELECT DISTINCT schema_version AS v FROM public.resumes) AS held' "$work/database-sql" ||
+  { echo 'one document table reports a version for each row' >&2; database_failures=1; }
 DB_DOCUMENTS='' database_case
 [[ $status == 0 && $(cat "$work/database.out") == 'migrations=1,2,28;documents=' ]] || database_failures=1
 DB_PRESENT=f DB_TABLES='' database_case
@@ -293,6 +301,7 @@ image_steps() {
     tag=v0.1.1 maintenance_json=$work/maintenance.json
     checkpoint() { :; }
     cimd_rollback_check() { :; }
+    database_change() { printf '%s\n' "$*" >>"$work/marker-calls"; [[ ! -e $work/rendered ]]; }
     say() { :; }
     render_all() { printf '%s\n' "$@" >"$work/rendered"; }
     render_observer() { printf '%s\n' "$1" >"$work/rendered-observer"; }
@@ -317,6 +326,8 @@ for owners in 'dannyota dannyota dannyota dannyota' 'dntmakers dntmakers dntmake
   image_steps step_pull "${refs[@]}" >"$work/out" 2>&1 || image_fail "refused to pull $owners images: $(cat "$work/out")"
   [[ $(cat "$work/pulled") == "$(printf '%s\n' "${refs[@]}")" ]] || image_fail "did not pull the $owners images"
   image_steps step_render "${refs[@]}" >"$work/out" 2>&1 || image_fail "refused to render $owners images: $(cat "$work/out")"
+  [[ $(cat "$work/marker-calls") == 'start v0.1.1' ]] || image_fail "a render did not set the marker first"
+  rm "$work/marker-calls"
   [[ $(cat "$work/rendered") == "$(printf '%s\n' v0.1.1 1001 "${refs[@]:0:3}" "$rollback_maintenance" v0.9.0 9000)" &&
     $(cat "$work/rendered-observer") == "${refs[3]}" ]] || image_fail "did not render the $owners images with the kept maintenance image"
 done

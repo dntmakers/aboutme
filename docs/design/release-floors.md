@@ -56,10 +56,11 @@ names a release above the fence, the deploy raises the fence after the backup,
 after maintenance is confirmed and the app is down, and before `db-setup` or
 `migrate`. It marks the deploy non-restorable before sending the raise, as it
 does before a migration, so a lost reply or a failed raise fails closed instead
-of starting the previous release, which the raised fence may refuse. `migrate`
-runs only after the raise succeeds. A later failed start leaves the floor
-raised, so neither recovery nor a rollback starts a release that reads the old
-schema.
+of starting the previous release, which the raised fence may refuse. The
+[database-change marker](deployment.md#database-change-marker) is already set by
+then, so a reboot starts nothing either. `migrate` runs only after the raise
+succeeds. A later failed start leaves the floor raised, so neither recovery nor
+a rollback starts a release that reads the old schema.
 
 A tree without the file, as in releases before this rule, adds no schema floor
 and erases none. Absence is not evidence of compatibility: only the fence
