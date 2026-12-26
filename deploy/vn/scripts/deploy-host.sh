@@ -30,6 +30,10 @@ die() {
   say "$*"
   exit 1
 }
+flags_refuse() {
+  say "$1"
+  die "next: correct /etc/aboutme/flags.env on the host, then run the deploy again"
+}
 
 release_number() {
   [[ $1 =~ ^v(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})$ ]] || return 1
@@ -41,12 +45,19 @@ image_ok() {
   [[ -z ${3:-} || $3 == "ghcr.io/${BASH_REMATCH[1]}/"* ]] || die "'$2' and '$3' have different owners"
 }
 
+database_change() {
+  local verb=$1
+  shift
+  "$fence" "database-change-$verb" "$op" "$@" >/dev/null || die "could not change the database-change marker"
+}
+
 checkpoint() {
   [[ $op != - ]] || die "this step needs the operation id"
   "$fence" checkpoint "$op" "$tag" >/dev/null || die "fence checkpoint failed; the lock or the floor no longer holds"
   case ${step:-} in
-    app-up | restore-previous | render)
-      "$fence" check "$(release_number "$tag")" aboutme-server >/dev/null || die "invalid_state" ;;
+    app-up) "$fence" check "$(release_number "$tag")" aboutme-server >/dev/null || die "invalid_state" ;;
+    restore-previous | render)
+      "$fence" check "$(release_number "$tag")" deploy-host-render >/dev/null || die "invalid_state" ;;
   esac
 }
 
@@ -161,24 +172,29 @@ server_secrets() {
 }
 
 native_app_check() {
-  jq -e '
+  local name
+  name=$(jq -r '
     def switch: . == null or . == "" or . == "true" or . == "false";
     def build: . == null or . == "" or (test("^[0-9]+$") and (tonumber | . >= 1 and . <= 2147483647));
     def certs: (. // "") | if . == "" then [] else split(",") | map(ascii_upcase) end;
-    (.NATIVE_APP_ENABLED | switch) and (.NATIVE_APP_DEV_REDIRECT | . == null or . == "" or . == "false")
-    and ((.NATIVE_APP_IOS_APP_ID // "") | . == "" or test("^[A-Z0-9]{10}\\.vn\\.aboutme\\.app$"))
-    and (.NATIVE_APP_ANDROID_CERT_SHA256 | certs | length <= 8 and length == (unique | length)
-      and all(.[]; test("^[0-9A-F]{2}(:[0-9A-F]{2}){31}$")))
-    and (.NATIVE_APP_MIN_BUILD_IOS | build) and (.NATIVE_APP_MIN_BUILD_ANDROID | build)
-    and (.NATIVE_APP_ENABLED != "true" or (.NATIVE_APP_IOS_APP_ID // "") != "" or (.NATIVE_APP_ANDROID_CERT_SHA256 | certs | length > 0))
-  ' <<<"$flags" >/dev/null || die "flags.env holds NATIVE_APP_* settings the server refuses"
+    if .NATIVE_APP_ENABLED | switch | not then "NATIVE_APP_ENABLED"
+    elif .NATIVE_APP_DEV_REDIRECT | . == null or . == "" or . == "false" | not then "NATIVE_APP_DEV_REDIRECT"
+    elif (.NATIVE_APP_IOS_APP_ID // "") | . == "" or test("^[A-Z0-9]{10}\\.vn\\.aboutme\\.app$") | not then "NATIVE_APP_IOS_APP_ID"
+    elif .NATIVE_APP_ANDROID_CERT_SHA256 | certs | length <= 8 and length == (unique | length)
+      and all(.[]; test("^[0-9A-F]{2}(:[0-9A-F]{2}){31}$")) | not then "NATIVE_APP_ANDROID_CERT_SHA256"
+    elif .NATIVE_APP_MIN_BUILD_IOS | build | not then "NATIVE_APP_MIN_BUILD_IOS"
+    elif .NATIVE_APP_MIN_BUILD_ANDROID | build | not then "NATIVE_APP_MIN_BUILD_ANDROID"
+    elif .NATIVE_APP_ENABLED == "true" and (.NATIVE_APP_IOS_APP_ID // "") == "" and (.NATIVE_APP_ANDROID_CERT_SHA256 | certs | length == 0)
+      then "NATIVE_APP_ENABLED without an app ID or certificate"
+    else empty end' <<<"$flags") || flags_refuse "could not check the NATIVE_APP_* settings in flags.env"
+  [[ -z $name ]] || flags_refuse "flags.env holds a value the server refuses: $name"
 }
 
 flags_values_check() {
   local name
   name=$(jq -r 'first(to_entries[] | select((.key | endswith("_ENABLED")) and .key != "PROVIDER_LOGIN_ENABLED"
     and .value != "" and .value != "true" and .value != "false") | .key) // empty' <<<"$flags")
-  [[ -z $name ]] || die "flags.env $name must be true, false, or empty"
+  [[ -z $name ]] || flags_refuse "flags.env $name must be true, false, or empty"
   native_app_check
 }
 
@@ -191,7 +207,7 @@ flags_check() {
       die "flags.env turns $1 on while the release fence is below $3; run deploy.sh --activate first"
     fi
     if [[ $(flag "$1") == true ]] && (($1_candidate < $2)); then
-      die "flags.env turns $1 on but the candidate is below $3"
+      flags_refuse "flags.env turns $1 on but the candidate is below $3"
     fi
   }
   # shellcheck disable=SC2034 # read through the indirect name in check_floor
@@ -217,6 +233,7 @@ write_web_env() {
   chmod 0644 "$file.tmp"
   sync "$file.tmp"
   mv -f "$file.tmp" "$file"
+  record_served_flags "$(flags_file_hash)" rendered
 }
 
 write_release_json() {
@@ -335,11 +352,6 @@ step_timers() {
   fi
 }
 
-step_fail_closed() {
-  aboutme_fail_closed 600 || die "could not enforce the fail-closed state"
-  say "maintenance up; app and job timers stopped"
-}
-
 step_maintenance_up() {
   local image=$1 mtag mnumber
   image_ok caddy "$image"
@@ -399,6 +411,7 @@ step_render() {
   mnumber=$(release_number "$mtag") || die "the recorded maintenance release has a malformed tag"
   checkpoint
   cimd_rollback_check "$number"
+  database_change start "$tag"
   render_all "$tag" "$number" "$1" "$2" "$3" "$mimage" "$mtag" "$mnumber"
   render_observer "${4:-}"
   say "rendered $tag"
@@ -419,22 +432,24 @@ step_restore_previous() {
   # shellcheck disable=SC2046 # the values are shape-checked tags, numbers, and digests
   render_all $(jq -r '.release_tag, .release_number, .server_image, .web_image, .caddy_image' <<<"$p") \
     $(jq -r '.maintenance_image, .maintenance_tag, .maintenance_number' <<<"$p")
+  database_change undo
   say "rendered the previous release $(jq -r .release_tag <<<"$p")"
 }
 
 step_secrets_check() {
-  local name missing=0
+  local name names missing=0
   flags_preflight "$(release_number "$tag")"
+  names=$(cat "$templates"/*.container.in) ||
+    die "could not read the unit templates in $templates; run host/install.sh, then the deploy again"
+  names=$(printf '%s\n' "$names" "$secrets_block" | sed -n 's/^Secret=\([^,]*\),.*/\1/p' | sort -u) ||
+    die "could not list the referenced secrets"
   while read -r name; do
     [[ $name =~ ^[a-z0-9-]+$ ]] || die "malformed secret name in a template"
     if ! podman secret exists "$name"; then
       say "missing Podman secret $name"
       missing=1
     fi
-  done < <({
-    cat "$templates"/*.container.in
-    printf '%s\n' "$secrets_block"
-  } | sed -n 's/^Secret=\([^,]*\),.*/\1/p' | sort -u)
+  done <<<"$names"
   ((!missing)) || die "create the missing secrets with secrets.sh, then rerun"
   say "every referenced secret exists"
 }
@@ -457,6 +472,7 @@ step_oneshot() {
     systemctl start "$1.service" || die "$1 lock or start failed"
   result=$(systemctl show -p Result --value "$1.service")
   [[ $result == success ]] || die "$1 finished with result '$result'"
+  [[ $1 != aboutme-migrate ]] || database_change clear
   say "$1 done"
 }
 
@@ -465,7 +481,7 @@ flags_file_hash() {
 }
 
 record_served_flags() {
-  local file=$state/flags.served.sha256
+  local file=$state/flags.${2:-served}.sha256
   printf '%s\n' "$1" >"$file.tmp"
   chmod 0644 "$file.tmp"
   sync "$file.tmp"
@@ -475,7 +491,7 @@ record_served_flags() {
 
 step_app_up() {
   checkpoint
-  local installed served
+  local installed served rendered
   served=$(flags_file_hash)
   installed=$(release_read "$release_json")
   cimd_rollback_check "$(jq -r .release_number <<<"$installed")" "$units/aboutme-server.container"
@@ -488,7 +504,13 @@ step_app_up() {
   sleep 3
   active aboutme-caddy || die "aboutme-caddy did not stay up"
   (($(caddy_listeners 443) >= 1)) || die "no Caddy listens on 443"
-  record_served_flags "$served"
+  rendered=$(cat "$state/flags.rendered.sha256" 2>/dev/null) || rendered=''
+  if [[ $served == "$rendered" ]]; then
+    record_served_flags "$served"
+  else
+    rm -f "$state/flags.served.sha256"
+    say "warning: flags.env is not the rendered one; run a deploy to apply it"
+  fi
   say "app up"
 }
 
@@ -549,7 +571,7 @@ migrator_query() {
     printf '/run/postgresql:5432:aboutme:aboutme_migrator:%s\n' "$password" >"$pgpass" || die "cannot write migrator password file"
     unset password
     PGPASSFILE="$pgpass" psql -X -qAt -v ON_ERROR_STOP=1 \
-      "host=/run/postgresql dbname=aboutme user=aboutme_migrator" -c "$1"
+      "host=/run/postgresql dbname=aboutme user=aboutme_migrator" -c "SET row_security = off; $1"
   )
 }
 
@@ -656,6 +678,7 @@ case "$step:$#" in
   secrets-check:0) step_secrets_check ;;
   db-setup:0) step_oneshot aboutme-db-setup ;;
   migrate:0) step_oneshot aboutme-migrate ;;
+  database-fits:0) database_change clear ;;
   migration-state:0) step_migration_state ;;
   database-versions:0) step_database_versions ;;
   app-up:0) step_app_up ;;

@@ -159,6 +159,15 @@ aboutme_fail_closed() {
   return "$rc"
 }
 
+step_fail_closed() {
+  local enforced=1
+  aboutme_fail_closed 600 || enforced=0
+  # shellcheck disable=SC2154
+  [[ $op == - ]] || database_change start "$tag"
+  ((enforced)) || die "could not enforce the fail-closed state"
+  say "maintenance up; app and job timers stopped"
+}
+
 aboutme_assert_fail_closed() {
   local unit bad=0
   aboutme_assert_jobs_stopped || bad=1
@@ -213,10 +222,9 @@ step_database_versions() {
   if [[ -n $tables ]]; then
     while IFS= read -r table; do
       [[ $table =~ ^[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*$ ]] || die "unexpected document table name"
-      union+="${union:+ UNION }SELECT schema_version AS v FROM $table"
+      union+="${union:+ UNION }SELECT DISTINCT schema_version AS v FROM $table"
     done <<<"$tables"
-    # row_security=off makes a policy that would hide rows an error (PostgreSQL row_security).
-    documents=$(migrator_query "SET row_security = off; SELECT coalesce(string_agg(coalesce(v::text, 'null'), ',' ORDER BY v), '') FROM ($union) AS held") ||
+    documents=$(migrator_query "SELECT coalesce(string_agg(coalesce(v::text, 'null'), ',' ORDER BY v), '') FROM ($union) AS held") ||
       die "cannot read document versions"
   elif [[ -n $migrations ]]; then
     die "no table holds document versions"

@@ -113,6 +113,10 @@ previous=
 migration_may_be_applied=0
 schema_floor_raised=0
 timers_stopped=0
+database_changed=0
+outcome=unchanged
+lock_state='the operation lock is released'
+next_step=''
 
 retry() {
   local n=$1 d=$2 i
@@ -127,8 +131,7 @@ retry() {
 restore() {
   if ((migration_may_be_applied)); then
     step fail-closed || return 1
-    say "a migration or schema-floor raise may have run: enforced maintenance with the app and job timers stopped"
-    say "recover with a forward fix or a point-in-time restore (docs/design/vietnam-production.md, \"PostgreSQL\")"
+    outcome=closed
     return 0
   fi
   if ((first)); then
@@ -143,7 +146,32 @@ restore() {
   step app-up || return 1
   step maintenance-down || return 1
   if ((timers_stopped)); then step timers-start || return 1; fi
-  say "restored the previous release"
+  outcome=restored
+}
+
+report_failure() {
+  local state
+  case $outcome in
+    restored) state="restored the previous release, which serves again" ;;
+    closed)
+      state="a migration or schema-floor raise may have run: maintenance is up and the app stays stopped, also after a reboot"
+      next_step=${next_step:-"deploy a fixed release, or --rollback to one that fits the database (docs/runbooks/deploy.md, \"Failed deploy\")"}
+      ;;
+    unfinished)
+      state="recovery did not finish; the operation lock remains for manual recovery"
+      next_step="run 'sudo $lib/deploy-host.sh - $tag status' on the host, then follow docs/runbooks/deploy.md, \"Failed deploy\""
+      ;;
+    deployed) state="$tag serves" next_step="free the lock as above; do not deploy again" ;;
+    *)
+      state="the running release was not touched"
+      if ((database_changed)); then state="the app was already stopped by an earlier deploy and stays stopped"; fi
+      if ((first)); then state="no release was started"; fi
+      if ((activate)); then state="the running release was not touched; read the floor with 'sudo $lib/fence.sh read' on the host"; fi
+      ;;
+  esac
+  [[ $outcome == unfinished ]] || state+="; $lock_state"
+  say "state: $state"
+  say "next: ${next_step:-fix the cause above, then run the same command again}"
 }
 
 on_exit() {
@@ -154,14 +182,17 @@ on_exit() {
     if ! restore; then
       recovery_ok=0
       status=1
-      say "recovery did not finish; the operation lock remains for manual recovery"
-      say "check the units with: deploy-host.sh - $tag status"
+      outcome=unfinished
     fi
   fi
   if ((lock_held && recovery_ok)); then
-    on_host fence.sh release "$op" >/dev/null ||
-      { say "could not release the operation lock; fence.sh clear owns it"; status=1; }
+    on_host fence.sh release "$op" >/dev/null || {
+      say "could not release the operation lock; prove that this deploy stopped, then run 'sudo $lib/fence.sh clear <reason>' on the host"
+      status=1
+      lock_state='the operation lock remains'
+    }
   fi
+  if ((status != 0 && lock_held)); then report_failure; fi
   if [[ -n $probe ]]; then
     kill "$probe" 2>/dev/null || true
     wait "$probe" 2>/dev/null || true
@@ -321,6 +352,18 @@ fi
 op=$(on_host fence.sh lock "$kind" "$tag") || exit 1
 lock_held=1
 say "holding the operation lock"
+case $(on_host fence.sh database-change) in
+  unset) ;;
+  set)
+    database_changed=1
+    migration_may_be_applied=1
+    say "an earlier deploy may have changed the database; a failure of this one keeps the app stopped"
+    ;;
+  *)
+    say "could not read the database-change marker"
+    exit 1
+    ;;
+esac
 ((first)) || check_database "$kind" || exit 1
 
 step pull "${image[server]}" "${image[web]}" "${image[caddy]}" "$observer_image"
@@ -407,10 +450,11 @@ if ((!rollback)); then
     say "migrate applied migrations"
   else
     say "migrate applied no migration"
-    if ((!schema_floor_raised && !first)) && [[ $document_versions == unchanged ]]; then migration_may_be_applied=0; fi
+    if ((!schema_floor_raised && !first && !database_changed)) && [[ $document_versions == unchanged ]]; then migration_may_be_applied=0; fi
   fi
 fi
 
+if ((rollback)); then step database-fits; fi
 step app-up
 step maintenance-down
 
@@ -468,5 +512,6 @@ retry "$edge_attempts" 5 status_ok / || {
   exit 1
 }
 phase=finished
+outcome=deployed
 step prune-images || say "warning: could not remove unused images"
 say "deployed $tag"

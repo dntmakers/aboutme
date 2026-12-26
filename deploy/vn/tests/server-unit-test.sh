@@ -5,7 +5,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 fail() { printf 'server unit: %s\n' "$*" >&2; exit 1; }
 host=$root/deploy/vn/scripts/deploy-host.sh
-helpers=(release_number release_read flags_json flag server_secrets native_app_check flags_values_check flags_check flags_preflight
+helpers=(flags_refuse flags_file_hash record_served_flags release_number release_read flags_json flag server_secrets native_app_check flags_values_check flags_check flags_preflight
   write_web_env render_unit render_all step_secrets_check step_restore_previous
   cimd_env_mcp_flag cimd_effective_mcp_flag)
 {
@@ -59,6 +59,10 @@ attempt() {
   set -e
 }
 
+# shellcheck disable=SC2034
+database_change() { printf 'marker %s\n' "$*" >>"$work/effects"; }
+state=$work/state
+mkdir "$state"
 # shellcheck disable=SC2034
 templates=$root/deploy/vn/host/quadlet fence=fence_stub flags='{}' secrets_block='' tag=v0.9.0
 cp "$root/deploy/vn/host/env/flags.env.example" "$work/flags.env"
@@ -168,6 +172,16 @@ for secrets in '' 'github-evidence-client-id github-evidence-client-secret'; do
   ((status == 0)) || fail "secrets-check refused a whole set: $(cat "$work/check.out")"
   grep -qxF 'deploy-host: every referenced secret exists' "$work/check.out" || fail 'secrets-check did not pass'
 done
+for kind in missing unreadable; do
+  # shellcheck disable=SC2034
+  templates=$work/templates-$kind
+  [[ $kind == missing ]] || { mkdir "$templates"; ln -s "$work/absent" "$templates/aboutme-server.container.in"; }
+  attempt "$work/check.out" step_secrets_check
+  ((status != 0)) && grep -qF 'could not read the unit templates' "$work/check.out" ||
+    fail "secrets-check passed with $kind templates: $(cat "$work/check.out")"
+done
+# shellcheck disable=SC2034
+templates=$root/deploy/vn/host/quadlet
 sed -i 's/^TOTP_ACTIVE_KEY_SLOT=.*/TOTP_ACTIVE_KEY_SLOT=c/' "$work/flags.env"
 attempt "$work/check.out" step_secrets_check
 ((status != 0)) || fail 'secrets-check accepted a malformed TOTP slot'
@@ -337,7 +351,8 @@ for setting in NATIVE_APP_ENABLED=true NATIVE_APP_ENABLED=yes NATIVE_APP_DEV_RED
   NATIVE_APP_ANDROID_CERT_SHA256=AB:CD "NATIVE_APP_ANDROID_CERT_SHA256=$cert,$cert" NATIVE_APP_MIN_BUILD_IOS=0 \
   NATIVE_APP_MIN_BUILD_ANDROID=2147483648; do
   flag_check 0 9000 "$setting"
-  ((status != 0)) && grep -qF 'NATIVE_APP_' "$work/flags.out" || fail "native app setting accepted: $setting"
+  ((status != 0)) && grep -qE "^deploy-host: .*${setting%%=*}( |\$)" "$work/flags.out" || fail "native app setting accepted or not named: $setting"
+  grep -q '^deploy-host: next: correct .*flags.env on the host' "$work/flags.out" || fail "no next step for $setting"
 done
 
 web_unit=$work/present/units/aboutme-web.container
@@ -383,7 +398,6 @@ for setting in NATIVE_APP_MIN_BUILD_IOS=0 NATIVE_APP_ENABLED=yes CHANGE_REVIEW_E
   : >"$work/effects"
   attempt "$work/check.out" step_secrets_check
   want=${setting%%=*}
-  [[ $want != NATIVE_APP_MIN_* ]] || want='NATIVE_APP_* settings'
   ((status != 0)) && grep -qF "$want" "$work/check.out" || fail "secrets-check accepted $setting"
   [[ ! -s $work/effects ]] || fail "a refused $setting changed a service"
 done
@@ -419,10 +433,8 @@ fence_stub() { [[ $1 == check ]] || printf '{"minimum_release":0}\n'; }
 attempt "$work/restored/out" step_restore_previous "$previous"
 ((status != 0)) || fail 'restore dropped the floor of a setting the previous release reads'
 
-for helper in flags_file_hash record_served_flags step_app_up; do
-  # shellcheck source=/dev/null
-  source <(sed -n "/^$helper() {/,/^}/p" "$host" | sed "s|/etc/aboutme/flags.env|$work/flags.env|g")
-done
+# shellcheck source=/dev/null
+source <(sed -n '/^step_app_up() {/,/^}/p' "$host")
 # shellcheck disable=SC2034
 state=$work/served-state units=$work/present/units release_json=$work/release.json
 mkdir -p "$state"
@@ -434,6 +446,10 @@ caddy_listeners() { echo 1; }
 aboutme_edge_start() { :; }
 http_ok() { [[ ! -e $work/not-ready ]]; }
 cp "$root/deploy/vn/host/env/flags.env.example" "$work/flags.env"
+# shellcheck disable=SC2034
+flags=$(flags_json)
+write_web_env
+[[ $(<"$state/flags.rendered.sha256") == "$(sha256sum "$work/flags.env" | cut -d' ' -f1)" ]] || fail 'a render did not record its flags'
 touch "$work/not-ready"
 attempt "$work/check.out" step_app_up
 ((status != 0)) && [[ ! -e $state/flags.served.sha256 ]] || fail 'flags recorded as served by an app that never became ready'
@@ -442,6 +458,14 @@ attempt "$work/check.out" step_app_up
 ((status == 0)) || fail "app-up failed: $(cat "$work/check.out")"
 [[ $(<"$state/flags.served.sha256") == "$(sha256sum "$work/flags.env" | cut -d' ' -f1)" && $(stat -c %a "$state/flags.served.sha256") == 644 ]] ||
   fail 'app-up did not record the flags it served'
+printf 'SYNTHETIC=1\n' >>"$work/flags.env"
+attempt "$work/check.out" step_app_up
+((status == 0)) && [[ ! -e $state/flags.served.sha256 ]] && grep -qF 'flags.env is not the rendered one' "$work/check.out" ||
+  fail 'app-up recorded an unrendered flags edit as served'
+write_web_env
+attempt "$work/check.out" step_app_up
+((status == 0)) && [[ $(<"$state/flags.served.sha256") == "$(sha256sum "$work/flags.env" | cut -d' ' -f1)" ]] ||
+  fail 'a rendered flags edit was not recorded as served'
 
 init=$(sed -n '/^\[\[ \$(id -u) == 0 \]\]/,/^case "\$step:\$#" in$/p' "$host" | sed '1d;$d')
 [[ $init == *'secrets_block=""'* ]] || fail 'the deployer argument setup moved'
