@@ -87,23 +87,14 @@ class ReorderList extends StatelessWidget {
     itemBuilder: (context, index) {
       final messages = Messages.of(context);
       final row = rows[index];
-      return Semantics(
+      return KeyedSubtree(
         key: ValueKey(row.id),
-        customSemanticsActions: {
-          if (index > 0)
-            CustomSemanticsAction(label: messages.controlsMoveUp): () =>
-                _move(context, index, index - 1),
-          if (index < rows.length - 1)
-            CustomSemanticsAction(label: messages.controlsMoveDown): () =>
-                _move(context, index, index + 1),
-        },
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: row.minHeight),
           child: Row(
             children: [
               if (rows.length > 1)
-                Semantics(
-                  label: messages.reorderHandle(row.name),
+                ExcludeSemantics(
                   child: ReorderableDragStartListener(
                     index: index,
                     child: SizedBox.square(
@@ -116,18 +107,32 @@ class ReorderList extends StatelessWidget {
                   ),
                 ),
               Expanded(
-                child: Semantics(
-                  button: row.onPressed != null,
-                  child: InkWell(
-                    onTap: row.onPressed,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(minHeight: row.minHeight),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          heightFactor: 1,
-                          child: row.child,
+                child: MergeSemantics(
+                  child: Semantics(
+                    button: row.onPressed != null,
+                    customSemanticsActions: {
+                      if (index > 0)
+                        CustomSemanticsAction(
+                          label: messages.controlsMoveUp,
+                        ): () =>
+                            _move(context, index, index - 1),
+                      if (index < rows.length - 1)
+                        CustomSemanticsAction(
+                          label: messages.controlsMoveDown,
+                        ): () =>
+                            _move(context, index, index + 1),
+                    },
+                    child: InkWell(
+                      onTap: row.onPressed,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(minHeight: row.minHeight),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            heightFactor: 1,
+                            child: row.child,
+                          ),
                         ),
                       ),
                     ),

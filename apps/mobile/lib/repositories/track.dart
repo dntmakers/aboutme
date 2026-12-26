@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../document/json.dart';
 import '../document/revision.dart';
 
@@ -79,6 +81,9 @@ class TrackContent {
     'projectId': ?projectId,
   };
 }
+
+bool sameTrack(TrackContent one, TrackContent other) =>
+    jsonEncode(one.toJson()) == jsonEncode(other.toJson());
 
 class TrackEntry {
   const TrackEntry({

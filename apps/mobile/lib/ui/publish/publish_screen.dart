@@ -23,6 +23,7 @@ import '../resume/widgets/resume_banners.dart';
 import 'publish_view_model.dart';
 import 'widgets/access_fields.dart';
 import 'widgets/page_fields.dart';
+import 'widgets/publish_issue.dart';
 import 'widgets/seal_stamp.dart';
 
 class PublishScreen extends StatelessWidget {
@@ -46,12 +47,23 @@ class _PublishForm extends StatefulWidget {
 }
 
 class _PublishFormState extends State<_PublishForm> {
-  final FocusNode _address = FocusNode();
+  final Map<String, FocusNode> _fields = {
+    for (final field in const ['slug', 'publicTitle', 'faviconEmoji'])
+      field: FocusNode(),
+  };
 
   @override
   void dispose() {
-    _address.dispose();
+    for (final node in _fields.values) {
+      node.dispose();
+    }
     super.dispose();
+  }
+
+  void _showProblem(PublishViewModel model) {
+    for (final MapEntry(key: field, value: node) in _fields.entries) {
+      if (model.issueOf(field) != null) return focusField(node);
+    }
   }
 
   @override
@@ -60,17 +72,29 @@ class _PublishFormState extends State<_PublishForm> {
     final model = context.watch<PublishViewModel>();
     return AppPage(
       title: messages.publishTitle,
-      result: model.failure == null ? null : _Failure(model: model),
+      isForm: true,
+      result: model.result == PublishResult.kept
+          ? StatusBanner(
+              title: messages.publishPrivate,
+              kind: BannerKind.success,
+              onClose: model.closeResult,
+            )
+          : model.failure == null || model.hasFieldIssue
+          ? null
+          : _Failure(model: model),
       resultId: model.results,
-      bottom: _Submit(address: _address),
+      bottom: _Submit(onProblem: () => _showProblem(model)),
       children: [
         const ConflictBanner(),
         MutedText(messages.publishStagedNote, style: context.text.bodyLarge),
         const SizedBox(height: 16),
         const _Outcome(),
-        _Address(model: model, focus: _address),
+        _Address(model: model, focus: _fields['slug']!),
         const AccessFields(),
-        const PageFields(),
+        PageFields(
+          title: _fields['publicTitle']!,
+          icon: _fields['faviconEmoji']!,
+        ),
         const SizedBox(height: 8),
         _Summary(model: model),
       ],
@@ -115,17 +139,6 @@ class _Address extends StatelessWidget {
   }
 }
 
-String publishIssueText(Messages messages, String code) => switch (code) {
-  'required_for_live' => messages.publishIssueRequiredForLive,
-  'requires_live' => messages.publishIssueRequiresLive,
-  'requires_open_view' => messages.publishShowcaseIssueOpenView,
-  'invalid_format' => messages.publishIssueInvalidFormat,
-  'reserved' => messages.publishIssueReserved,
-  'required' => messages.publishIssueRequired,
-  'visible_entry_required' => messages.publishIssueVisibleEntryRequired,
-  _ => messages.publishInvalid,
-};
-
 class _Summary extends StatelessWidget {
   const _Summary({required this.model});
 
@@ -145,8 +158,9 @@ class _Summary extends StatelessWidget {
                   ? messages.publishSummarySignIn(link)
                   : messages.publishSummaryLive(link),
             messages.publishShows(_shown(messages, document).join(', ')),
-            if (settings.downloadEnabled) messages.publishSummaryPdf,
-            if (settings.seoGeoEnabled) messages.publishSummarySearch,
+            if (settings.offersDownload) messages.publishSummaryPdf,
+            if (settings.isFindable) messages.publishSummarySearch,
+            if (settings.isInShowcase) messages.publishSummaryShowcase,
           ]
         : [
             if (model.stored.live)
@@ -201,16 +215,16 @@ class _Failure extends StatelessWidget {
 
   String _text(Messages messages, Failure failure) {
     if (failure.code == unsentChangesCode) return messages.publishBlockedSaving;
-    if (failure.code == 'slug_taken') return messages.publishSlugTaken;
-    if (failure.isUncertain) return messages.publishUnknown;
+    if (failure.isUncertain) {
+      return model.draft.live
+          ? messages.publishUnknown
+          : messages.publishUnknownPrivate;
+    }
     return switch (failure.kind) {
       FailureKind.changed => messages.publishStale,
       FailureKind.busy => messages.publishRateLimited,
       FailureKind.refused => switch (failure.issues.firstOrNull) {
-        final issue? when !model.hasFieldIssue => publishIssueText(
-          messages,
-          issue.code,
-        ),
+        final issue? => publishIssueText(messages, issue.code),
         _ => messages.publishInvalid,
       },
       _ => failureText(
@@ -235,16 +249,12 @@ class _Outcome extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SealStamp(isShown: model.result == PublishResult.published, slug: slug),
-        if (model.result != PublishResult.none) ...[
+        if (model.result == PublishResult.published) ...[
           StatusBanner(
-            title: model.result == PublishResult.published
-                ? messages.publishPublished
-                : messages.publishPrivate,
+            title: messages.publishPublished,
             kind: BannerKind.success,
           ),
           const SizedBox(height: 12),
-        ],
-        if (model.result == PublishResult.published) ...[
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -291,27 +301,32 @@ class _Outcome extends StatelessWidget {
 }
 
 class _Submit extends StatelessWidget {
-  const _Submit({required this.address});
+  const _Submit({required this.onProblem});
 
-  final FocusNode address;
+  final VoidCallback onProblem;
 
   @override
   Widget build(BuildContext context) {
     final messages = Messages.of(context);
     final model = context.watch<PublishViewModel>();
+    final isLive = model.draft.live;
     return AppButton(
       label: model.isBusy
-          ? messages.publishPublishing
+          ? (isLive ? messages.publishPublishing : messages.stateSaving)
           : model.isUncertain
-          ? messages.publishRetry
+          ? (isLive ? messages.publishRetry : messages.commonTryAgain)
           : model.isUnpublishing
           ? messages.publishUnpublish
           : model.stored.live
           ? messages.publishUpdate
-          : model.draft.live
+          : isLive
           ? messages.publishPublish
           : messages.commonSave,
-      kind: model.isUnpublishing ? ButtonKind.destructive : ButtonKind.seal,
+      kind: isLive
+          ? ButtonKind.seal
+          : model.isUnpublishing
+          ? ButtonKind.destructive
+          : ButtonKind.primary,
       isBusy: model.isBusy,
       needsConnection: true,
       isOffline: context.watch<AppState>().isOffline,
@@ -322,7 +337,10 @@ class _Submit extends StatelessWidget {
         PublishBlock.issue => messages.publishBlockedIssue,
         PublishBlock.address => messages.publishNeedsAddress,
         PublishBlock.fields => messages.commonFixFields,
-        PublishBlock.private => messages.publishSummaryPrivate,
+        PublishBlock.unchanged =>
+          isLive
+              ? messages.commonNothingChanged
+              : messages.publishSummaryPrivate,
       },
       onPressed: model.canSubmit
           ? () => unawaited(_submit(context, model))
@@ -359,10 +377,7 @@ class _Submit extends StatelessWidget {
       if (!isSure) return;
     }
     if (!context.mounted) return;
-    var sends = 0;
-    await sendConfirmed(context, () => model.submit(isRepeat: sends++ > 0));
-    if (context.mounted && model.issueOf('slug') != null) {
-      address.requestFocus();
-    }
+    await sendConfirmed(context, model.submit);
+    if (context.mounted) onProblem();
   }
 }

@@ -81,9 +81,10 @@ the sign-out dialog. Signing in to another account opens a dialog,
 **Recent sign-in.** A bottom sheet over the action that the server answered with
 `reauth_required`: `reauthTitle`, `reauthBody`, `reauthContinue` and Cancel.
 When the browser returns, the sheet closes and the app sends the same request
-again, once. A second refusal reads `reauthFailed`. While the browser is open
-the sheet cannot be dismissed. Another account reads `reauthWrongAccount`; any
-other failure `reauthFailed`.
+again, once; what changed meanwhile shows as a change from elsewhere. A second
+refusal reads `reauthFailed`. While the browser is open the sheet cannot be
+dismissed. Another account reads `reauthWrongAccount`; any other failure
+`reauthFailed`.
 
 ## Resumes
 
@@ -207,7 +208,8 @@ with a square frame, moved by drag and pinch, and the controls pinned under it,
 or beside it in landscape. Under `photoCropHintTouch` a row of 48 dp buttons
 does the same without a gesture: `photoNudgeUp`, `photoNudgeDown`,
 `photoNudgeLeft`, `photoNudgeRight`, Zoom out and Zoom in. The app bar holds
-Cancel and Save crop; Clear crop is an outline button under them.
+Cancel and Save crop; Clear crop is an outline button under them, and from 1.3
+times the text size Save crop is there too.
 
 **Section.** The app bar title is the section's name, and its menu holds Delete
 section. The body holds Section name with `sectionHeadingHint`, then the entries
@@ -272,37 +274,39 @@ choice the next conflict shows, or the page closes with `conflictResolved`.
 1. Address: a field with the fixed prefix `aboutme.vn/` in a `surfaceDim` cell
    and `publishSlugError` under it. Its format is judged when the person leaves
    it.
-2. Switches with their help lines: Public resume, on when a never-published
-   resume opens the form; PDF download and SEO and GEO, disabled until Public
-   resume is on; Require sign-in to view; Show on the Community page, with its
-   role picker; and last, when the server offers review, `publishReviewLabel`
-   with `publishReviewHelp`. Like PDF download it is disabled until Public
-   resume is on, and until then reads `publishReviewNeedsPublic` instead. Moved
-   from on to off, it shows a `surfaceDim` note, `publishReviewOffWarning`, with
-   `publishReviewOffWaiting` when changes wait. It is sent with the button, only
-   when it differs from the stored value, and never needs recent sign-in.
-   Waiting changes stay as they are.
+2. Switches with their help lines: Public resume, on whenever a private resume
+   opens the form; PDF download and SEO and GEO; Require sign-in to view; Show
+   on the Community page, with its role picker; and last, when the server offers
+   review, `publishReviewLabel` with `publishReviewHelp`. It is disabled until
+   Public resume is on, and until then reads `publishReviewNeedsPublic` instead.
+   Moved from on to off, it shows a `surfaceDim` note,
+   `publishReviewOffWarning`, with `publishReviewOffWaiting` when changes wait.
+   It is sent with the button, only when it differs from the stored value, and
+   never needs recent sign-in. Waiting changes stay as they are. A switch that
+   cannot apply, because Public resume is off or viewers must sign in, is
+   disabled and shows off; it returns as it was when it can apply again.
 3. Browser tab: Page title with its counter and Tab icon.
 4. The summary: `publishSummaryLive` or `publishSummarySignIn`, `publishShows`
-   naming what the page holds, `publishSummaryPdf` and `publishSummarySearch`
-   when on; `publishSummaryOff` for a public resume switched off; else
-   `publishSummaryPrivate`.
-5. The bottom action bar: Publish or Update publication as the seal button, Save
-   when the resume stays private, or Unpublish as the destructive outline.
+   naming what the page holds, and `publishSummaryPdf`, `publishSummarySearch`
+   and `publishSummaryShowcase` when on; `publishSummaryOff` for a public resume
+   switched off; else `publishSummaryPrivate`.
+5. The bottom action bar says what the press does: Publish or Update publication
+   as the seal button, Save as the primary one when the resume stays private, or
+   Unpublish as the destructive outline.
 
 Unpublish asks with `publishUnpublishTitle`, `publishSummaryOff` and
 `publishUnpublishNote`. A new address for a live resume asks with
 `publishAddressTitle`, `publishAddressBody` and `publishAddressConfirm`.
 
-| Outcome                  | What shows                                                                                                                                             |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Blocked                  | The button is disabled under the matching `publishBlocked` line (unsent edits, a conflict, an open issue), `publishNeedsAddress`, or `commonFixFields` |
-| Published or updated     | The `SealTicket` lands; `publishPublished`; the link with Copy link and Share                                                                          |
-| Unpublished              | The seal lifts; `publishPrivate`                                                                                                                       |
-| `reauth_required`        | Recent sign-in, then the app sends the same request once more                                                                                          |
-| Address taken or invalid | `publishSlugTaken` or the `publishIssue` line on the field                                                                                             |
-| Changed elsewhere        | `publishStale`; the form reloads the stored settings                                                                                                   |
-| Unknown result           | `publishUnknown` with Retry publish, which resends the same request                                                                                    |
+| Outcome                       | What shows                                                                                                                                                                                                                                            |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Blocked                       | The button is disabled under the matching `publishBlocked` line (unsent edits, a conflict, an open issue), `publishNeedsAddress` or `commonFixFields`; with nothing to change, `commonNothingChanged`, or `publishSummaryPrivate` on a private resume |
+| Published or updated          | The `SealTicket` lands; `publishPublished`; the link with Copy link and Share                                                                                                                                                                         |
+| Unpublished, or saved private | The seal lifts; `publishPrivate` above the button                                                                                                                                                                                                     |
+| `reauth_required`             | Recent sign-in, then the app sends the same request once more                                                                                                                                                                                         |
+| A field is refused            | `publishSlugTaken` or the issue on the field, which has the focus                                                                                                                                                                                     |
+| Changed elsewhere             | `publishStale`; the form reloads the stored settings                                                                                                                                                                                                  |
+| Unknown result                | `publishUnknown` with Retry publish, or `publishUnknownPrivate` with Try again; both resend the same request                                                                                                                                          |
 
 **History.** The [history spec](resume-history.md) holds the list rules, the
 dialogs and their outcomes. The app shows the count, the lead, Current version
@@ -345,6 +349,8 @@ system share sheet through `share_plus`.
 - With sign in to view on, the sheet adds `shareSignInNote` under the link.
 - With an unsent change, a PDF row first asks with `sharePdfNotLatestTitle` and
   offers Share the saved version or Cancel.
+- The pressed PDF row reads `sharePreparingPdf`, and both stay disabled until
+  the system has the file.
 - Sharing changes nothing on the server, so it never asks for confirmation.
 
 ## Settings

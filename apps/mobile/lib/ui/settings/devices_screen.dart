@@ -71,13 +71,13 @@ class DevicesViewModel extends ViewModel {
     Future<Outcome<void>> Function() send,
     String fallback,
   ) async {
-    final outcome = await send();
-    if (outcome case Failed(:final failure)
-        when failure.kind != FailureKind.sessionLost) {
-      return ActionFailed(failureText(messages, failure, fallback: fallback));
-    }
-    await _state.session.forgetAccount();
-    return const ActionDone();
+    final outcome = await _state.session.end(send);
+    return switch (outcome) {
+      Done() => const ActionDone(),
+      Failed(:final failure) => ActionFailed(
+        failureText(messages, failure, fallback: fallback),
+      ),
+    };
   }
 
   Future<Outcome<void>> endCurrent(SignedInDevice device) =>

@@ -95,27 +95,29 @@ The five `publishReview` rows come from
 
 ### App only
 
-| Key                            | Vietnamese                                                           | English                                                         |
-| ------------------------------ | -------------------------------------------------------------------- | --------------------------------------------------------------- |
-| `publishStagedNote`            | Chưa có gì thay đổi cho đến khi bạn bấm nút bên dưới.                | Nothing changes until you press the button below.               |
-| `publishSummaryLive(link)`     | Ai có liên kết {link} đều xem được CV này.                           | Anyone with the link {link} can see this resume.                |
-| `publishSummarySignIn(link)`   | Người có liên kết {link} phải đăng nhập mới xem được.                | People with the link {link} must sign in to see it.             |
-| `publishSummarySearch`         | Công cụ tìm kiếm và công cụ trả lời AI có thể tìm thấy CV này.       | Search engines and AI answer engines can find it.               |
-| `publishSummaryOff(link)`      | Liên kết {link}, PDF và các trang dự án kèm theo sẽ ngừng hoạt động. | The link {link} stops working, with its PDF and project pages.  |
-| `publishSummaryPrivate`        | CV này vẫn riêng tư. Bật CV công khai để xuất bản.                   | This resume stays private. Turn on Public resume to publish it. |
-| `publishSummaryPdf`            | Người xem tải được PDF.                                              | Visitors can download the PDF.                                  |
-| `publishShows(items)`          | Trang công khai hiển thị {items}. Mục bạn đã ẩn không xuất hiện.     | The public page shows {items}. Items you hid stay off it.       |
-| `publishShowsName`             | tên và tiêu đề của bạn                                               | your name and headline                                          |
-| `publishShowsPhoto`            | ảnh của bạn                                                          | your photo                                                      |
-| `publishShowsContacts(n)`      | {n} thông tin liên hệ                                                | {n, plural, =1{1 contact detail} other{{n} contact details}}    |
-| `publishShowsSections(n)`      | {n} phần nội dung                                                    | {n, plural, =1{1 section} other{{n} sections}}                  |
-| `publishShowsProjects(n)`      | {n} trang dự án                                                      | {n, plural, =1{1 project page} other{{n} project pages}}        |
-| `publishNeedsAddress`          | Nhập đường dẫn để xuất bản.                                          | Enter an address to publish.                                    |
-| `publishUnpublishTitle`        | Hủy xuất bản CV này?                                                 | Unpublish this resume?                                          |
-| `publishUnpublishNote`         | Bạn có thể xuất bản lại sau.                                         | You can publish it again later.                                 |
-| `publishAddressTitle`          | Đổi đường dẫn công khai?                                             | Change the public address?                                      |
-| `publishAddressBody(old, new)` | Liên kết {old} sẽ ngừng hoạt động. Liên kết mới là {new}.            | The link {old} stops working. The new link is {new}.            |
-| `publishAddressConfirm`        | Đổi đường dẫn                                                        | Change address                                                  |
+| Key                            | Vietnamese                                                             | English                                                                  |
+| ------------------------------ | ---------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `publishStagedNote`            | Chưa có gì thay đổi cho đến khi bạn bấm nút bên dưới.                  | Nothing changes until you press the button below.                        |
+| `publishSummaryLive(link)`     | Ai có liên kết {link} đều xem được CV này.                             | Anyone with the link {link} can see this resume.                         |
+| `publishSummarySignIn(link)`   | Người có liên kết {link} phải đăng nhập mới xem được.                  | People with the link {link} must sign in to see it.                      |
+| `publishSummarySearch`         | Công cụ tìm kiếm và công cụ trả lời AI có thể tìm thấy CV này.         | Search engines and AI answer engines can find it.                        |
+| `publishSummaryOff(link)`      | Liên kết {link}, PDF và các trang dự án kèm theo sẽ ngừng hoạt động.   | The link {link} stops working, with its PDF and project pages.           |
+| `publishSummaryPrivate`        | CV này vẫn riêng tư. Bật CV công khai để xuất bản.                     | This resume stays private. Turn on Public resume to publish it.          |
+| `publishSummaryPdf`            | Người xem tải được PDF.                                                | Visitors can download the PDF.                                           |
+| `publishSummaryShowcase`       | Ai cũng thấy được CV này trong trang Cộng đồng, không cần có liên kết. | Anyone can find this resume in the community showcase, without the link. |
+| `publishShows(items)`          | Trang công khai hiển thị {items}. Mục bạn đã ẩn không xuất hiện.       | The public page shows {items}. Items you hid stay off it.                |
+| `publishShowsName`             | tên và tiêu đề của bạn                                                 | your name and headline                                                   |
+| `publishShowsPhoto`            | ảnh của bạn                                                            | your photo                                                               |
+| `publishShowsContacts(n)`      | {n} thông tin liên hệ                                                  | {n, plural, =1{1 contact detail} other{{n} contact details}}             |
+| `publishShowsSections(n)`      | {n} phần nội dung                                                      | {n, plural, =1{1 section} other{{n} sections}}                           |
+| `publishShowsProjects(n)`      | {n} trang dự án                                                        | {n, plural, =1{1 project page} other{{n} project pages}}                 |
+| `publishNeedsAddress`          | Nhập đường dẫn để xuất bản.                                            | Enter an address to publish.                                             |
+| `publishUnknownPrivate`        | Chưa rõ thay đổi đã được lưu chưa. Bấm Thử lại để kiểm tra an toàn.    | It isn't clear whether this was saved. Press Try again to check safely.  |
+| `publishUnpublishTitle`        | Hủy xuất bản CV này?                                                   | Unpublish this resume?                                                   |
+| `publishUnpublishNote`         | Bạn có thể xuất bản lại sau.                                           | You can publish it again later.                                          |
+| `publishAddressTitle`          | Đổi đường dẫn công khai?                                               | Change the public address?                                               |
+| `publishAddressBody(old, new)` | Liên kết {old} sẽ ngừng hoạt động. Liên kết mới là {new}.              | The link {old} stops working. The new link is {new}.                     |
+| `publishAddressConfirm`        | Đổi đường dẫn                                                          | Change address                                                           |
 
 ## History and versions
 

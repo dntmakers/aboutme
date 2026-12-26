@@ -16,8 +16,6 @@ import '../core/notices.dart';
 import '../core/page.dart';
 import '../core/sheets.dart';
 
-const String _typedWord = 'DELETE';
-
 class DeleteAccountScreen extends StatefulWidget {
   const DeleteAccountScreen({super.key});
 
@@ -44,14 +42,17 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
 
   Future<void> _delete() async {
     final messages = Messages.of(context);
-    final state = context.read<AppState>();
+    final session = context.read<AppState>().session;
     final accounts = context.read<AccountRepository>();
-    final router = GoRouter.of(context);
     setState(() {
       _isBusy = true;
       _error = null;
     });
-    final outcome = await sendConfirmed(context, accounts.deleteAccount);
+    final outcome = await sendConfirmed(
+      context,
+      ({isResend = false}) =>
+          session.end(accounts.deleteAccount, isDeletion: true),
+    );
     if (outcome == null) {
       if (mounted) setState(() => _isBusy = false);
       return;
@@ -71,10 +72,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
           ),
         };
       });
-      return;
     }
-    await state.session.forgetAccount();
-    router.go('/account-deleted');
   }
 
   @override
@@ -112,10 +110,10 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
           isBusy: _isBusy,
           needsConnection: true,
           isOffline: context.watch<AppState>().isOffline,
-          disabledReason: _typed.trim() == _typedWord
+          disabledReason: isTyped(deleteWord, _typed)
               ? null
               : messages.privacyDeleteConfirmInput,
-          onPressed: _isBusy || _typed.trim() != _typedWord
+          onPressed: _isBusy || !isTyped(deleteWord, _typed)
               ? null
               : () => unawaited(_delete()),
         ),

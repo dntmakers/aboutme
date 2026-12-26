@@ -128,8 +128,23 @@ class NewResumeScreen extends StatelessWidget {
   );
 }
 
-class _NewResumeBody extends StatelessWidget {
+class _NewResumeBody extends StatefulWidget {
   const _NewResumeBody();
+
+  @override
+  State<_NewResumeBody> createState() => _NewResumeBodyState();
+}
+
+class _NewResumeBodyState extends State<_NewResumeBody> {
+  final FocusNode _title = FocusNode();
+  final FocusNode _code = FocusNode();
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _code.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -139,6 +154,7 @@ class _NewResumeBody extends StatelessWidget {
     final failure = model.failure;
     return AppPage(
       title: messages.newTitle,
+      isForm: true,
       canPop: !model.isBusy,
       result: model.isUncertain
           ? StatusBanner(
@@ -170,7 +186,7 @@ class _NewResumeBody extends StatelessWidget {
         showsReason: false,
         onPressed: model.isBusy || model.isUncertain
             ? null
-            : () => unawaited(_create(context, model)),
+            : () => unawaited(_create(model)),
       ),
       children: [
         MutedText(messages.newLead, style: context.text.bodyLarge),
@@ -178,6 +194,7 @@ class _NewResumeBody extends StatelessWidget {
         CommitField(
           label: messages.createTitle,
           value: model.title,
+          focusNode: _title,
           maxLength: maxTitleLength,
           isRequired: true,
           isLast: true,
@@ -205,6 +222,7 @@ class _NewResumeBody extends StatelessWidget {
           CommitField(
             label: messages.createLanguageCode,
             value: model.code,
+            focusNode: _code,
             hint: messages.createLanguageHint,
             isLast: true,
             onChanged: (value) => model.code = value,
@@ -215,12 +233,15 @@ class _NewResumeBody extends StatelessWidget {
     );
   }
 
-  static Future<void> _create(
-    BuildContext context,
-    NewResumeViewModel model,
-  ) async {
+  Future<void> _create(NewResumeViewModel model) async {
     final id = await model.create();
-    if (id != null && context.mounted) context.go('/resumes/$id');
+    if (!mounted) return;
+    if (id != null) return context.go('/resumes/$id');
+    if (model.titleMissing || model.titleTooLong) {
+      focusField(_title);
+    } else if (model.codeInvalid) {
+      focusField(_code);
+    }
   }
 
   static Future<void> _check(

@@ -14,6 +14,7 @@ import '../../core/chips.dart';
 import '../../core/colors.dart';
 import '../../core/dashed_box.dart';
 import '../../core/formats.dart';
+import '../../core/large_text.dart';
 import '../../core/notices.dart';
 import '../../core/page.dart';
 import '../../core/sheets.dart';
@@ -213,38 +214,28 @@ class _ProposalCard extends StatelessWidget {
       ..._alert(context),
       if (model.isBlocked)
         ExcludeSemantics(child: BlockedReason(messages.proposalsBlocked)),
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: AppButton(
-              label: decision == Decision.accept
-                  ? messages.proposalsAccepting
-                  : failed
-                  ? messages.commonTryAgain
-                  : messages.proposalsAccept,
-              semanticLabel: '${messages.proposalsAccept}: ${_name(messages)}',
-              needsConnection: true,
-              isOffline: isOffline,
-              disabledReason: model.isBlocked
-                  ? messages.proposalsBlocked
-                  : null,
-              showsReason: false,
-              onPressed: model.isBusy || model.isBlocked
-                  ? null
-                  : () => unawaited(_accept(context, model, project)),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: _RejectButton(
-              proposal: proposal,
-              label: decision == Decision.reject
-                  ? messages.proposalsRejecting
-                  : messages.proposalsReject,
-            ),
-          ),
-        ],
+      ButtonPair(
+        first: AppButton(
+          label: decision == Decision.accept
+              ? messages.proposalsAccepting
+              : failed
+              ? messages.commonTryAgain
+              : messages.proposalsAccept,
+          semanticLabel: '${messages.proposalsAccept}: ${_name(messages)}',
+          needsConnection: true,
+          isOffline: isOffline,
+          disabledReason: model.isBlocked ? messages.proposalsBlocked : null,
+          showsReason: false,
+          onPressed: model.isBusy || model.isBlocked
+              ? null
+              : () => unawaited(_accept(context, model, project)),
+        ),
+        second: _RejectButton(
+          proposal: proposal,
+          label: decision == Decision.reject
+              ? messages.proposalsRejecting
+              : messages.proposalsReject,
+        ),
       ),
     ];
   }
@@ -323,7 +314,7 @@ class _ProposalCard extends StatelessWidget {
     if (!proposal.isDeletion) {
       final outcome = await sendConfirmed(
         context,
-        () => model.accept(proposal),
+        ({isResend = false}) => model.accept(proposal, isResend: isResend),
       );
       if (outcome
           case Failed(failure: Failure(kind: FailureKind.reauthRequired))
@@ -338,7 +329,7 @@ class _ProposalCard extends StatelessWidget {
     final isDeleted = await confirmDeleteProject(
       context,
       project,
-      () => model.accept(proposal),
+      ({isResend = false}) => model.accept(proposal, isResend: isResend),
       fallback: messages.proposalsFailed,
     );
     if (!isDeleted) return;

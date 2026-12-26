@@ -7,11 +7,21 @@ import '../../l10n/generated/messages.dart';
 import 'app_state.dart';
 import 'colors.dart';
 import 'held_inputs.dart';
+import 'large_text.dart';
+
+void focusField(FocusNode field) {
+  WidgetsBinding.instance
+    ..addPostFrameCallback((_) {
+      if (field.context != null) field.requestFocus();
+    })
+    ..ensureVisualUpdate();
+}
 
 class FieldBlock extends StatelessWidget {
   const FieldBlock({
     required this.label,
     required this.child,
+    this.above,
     this.hint,
     this.error,
     super.key,
@@ -19,6 +29,7 @@ class FieldBlock extends StatelessWidget {
 
   final String label;
   final Widget child;
+  final String? above;
   final String? hint;
   final String? error;
 
@@ -29,8 +40,15 @@ class FieldBlock extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ExcludeSemantics(child: Text(label, style: context.text.labelMedium)),
+        if (above case final String above)
+          Text(
+            above,
+            style: context.text.bodyLarge?.copyWith(
+              color: context.colors.onSurfaceVariant,
+            ),
+          ),
         const SizedBox(height: 6),
-        child,
+        KeyedSubtree(key: const ValueKey('control'), child: child),
         if (hint case final String hint) ...[
           const SizedBox(height: 6),
           Text(
@@ -259,8 +277,11 @@ class _CommitFieldState extends State<CommitField> {
       borderSide: BorderSide(color: context.colors.error, width: 2),
     );
     final isLong = widget.maxLines != 1;
+    final prefix = widget.prefix;
+    final isPrefixAbove = prefix != null && hasLargeText(context);
     return FieldBlock(
       label: widget.label,
+      above: isPrefixAbove ? prefix : null,
       hint: widget.hint,
       error: error,
       child: Semantics(
@@ -290,9 +311,9 @@ class _CommitFieldState extends State<CommitField> {
           onSubmitted: isLong ? null : (_) => _commit(),
           decoration: InputDecoration(
             hintText: widget.placeholder,
-            prefixIcon: widget.prefix == null
+            prefixIcon: prefix == null || isPrefixAbove
                 ? null
-                : _Prefix(text: widget.prefix!),
+                : _Prefix(text: prefix),
             enabledBorder: hasEdge ? edge : null,
             focusedBorder: hasEdge ? edge : null,
           ),

@@ -55,6 +55,13 @@ class _StartProjectScreenState extends State<StartProjectScreen> {
   bool _wasSubmitted = false;
   Set<String> _refused = const {};
   String? _error;
+  final FocusNode _nameFocus = FocusNode();
+
+  @override
+  void dispose() {
+    _nameFocus.dispose();
+    super.dispose();
+  }
 
   bool get _hasText => widget.entry.content.body.trim().isNotEmpty;
 
@@ -76,9 +83,8 @@ class _StartProjectScreenState extends State<StartProjectScreen> {
         maxLength: maxTechnologyLength,
       ).values;
     });
-    if (!_isNameValid) return;
+    if (!_isNameValid) return focusField(_nameFocus);
     final messages = Messages.of(context);
-    final navigator = Navigator.of(context);
     final router = GoRouter.of(context);
     final state = context.read<AppState>();
     final tracks = context.read<TrackRepository>();
@@ -121,6 +127,7 @@ class _StartProjectScreenState extends State<StartProjectScreen> {
               : failureText(messages, failure);
         }
       });
+      if (_refused.contains('name')) focusField(_nameFocus);
       return;
     }
     final project = (created as Done<LibraryProject>).value;
@@ -129,8 +136,10 @@ class _StartProjectScreenState extends State<StartProjectScreen> {
       entry,
       entry.content.linkedTo(project.id),
     );
+    if (!mounted) return;
     if (linked is Failed) {
-      navigator.pop(
+      leaveRoute(
+        context,
         UnlinkedTrack(
           entryId: entry.id,
           projectId: project.id,
@@ -140,7 +149,7 @@ class _StartProjectScreenState extends State<StartProjectScreen> {
       );
       return;
     }
-    navigator.pop();
+    leaveRoute(context);
     router.go('/projects/${project.id}');
   }
 
@@ -151,6 +160,7 @@ class _StartProjectScreenState extends State<StartProjectScreen> {
         _refused.contains(field) ? messages.editorIssueGeneric : null;
     return AppPage(
       title: messages.tracksStartProject,
+      isForm: true,
       leading: const CloseLeading(),
       canPop: !_isBusy,
       result: _error == null
@@ -173,6 +183,7 @@ class _StartProjectScreenState extends State<StartProjectScreen> {
         CommitField(
           label: messages.trackToProjectName,
           value: _name,
+          focusNode: _nameFocus,
           isRequired: true,
           isEnabled: !_isBusy,
           error: _wasSubmitted && !_isNameValid

@@ -56,14 +56,24 @@ class AppStorage {
   Future<void> writeAccount(String accountId) =>
       writeAtomically(_account, utf8.encode(accountId));
 
-  Future<void> clearAccount() => removeIfPresent(_account);
+  Future<void> clearAccount() async {
+    await removeIfPresent(_account);
+    await removeIfPresent(unfinished(_account));
+  }
 
-  Future<bool> isSignedOut() async => _signedOut.existsSync();
+  Future<String?> readDeparture() async {
+    if (!_signedOut.existsSync()) return null;
+    try {
+      return await _signedOut.readAsString();
+    } on FileSystemException {
+      return '';
+    }
+  }
 
-  Future<void> markSignedOut() =>
-      writeAtomically(_signedOut, const <int>[0x31]);
+  Future<void> writeDeparture(String departure) =>
+      writeAtomically(_signedOut, utf8.encode(departure));
 
-  Future<void> clearSignedOut() => removeIfPresent(_signedOut);
+  Future<void> clearDeparture() => removeIfPresent(_signedOut);
 
   Future<Map<String, Object?>> readSettings() async {
     try {
@@ -83,10 +93,20 @@ class AppStorage {
   }
 
   Future<void> removeAccountData() async {
-    await journals.clear();
-    await projectJournals.clear();
-    await trackDrafts.clear();
-    await cache.clear();
-    await clearDocuments();
+    FileSystemException? problem;
+    for (final remove in [
+      journals.clear,
+      projectJournals.clear,
+      trackDrafts.clear,
+      cache.clear,
+      clearDocuments,
+    ]) {
+      try {
+        await remove();
+      } on FileSystemException catch (error) {
+        problem = error;
+      }
+    }
+    if (problem != null) throw problem;
   }
 }

@@ -12,7 +12,10 @@ import '../../resume/resume_view_model.dart';
 import '../publish_view_model.dart';
 
 class PageFields extends StatelessWidget {
-  const PageFields({super.key});
+  const PageFields({required this.title, required this.icon, super.key});
+
+  final FocusNode title;
+  final FocusNode icon;
 
   @override
   Widget build(BuildContext context) {
@@ -30,6 +33,7 @@ class PageFields extends StatelessWidget {
         CommitField(
           label: messages.publishPageTitle,
           value: draft.publicTitle,
+          focusNode: title,
           placeholder: defaultPublicTitle(name, resume.metadata.lng),
           capitalization: TextCapitalization.sentences,
           isEnabled: !model.isBusy,
@@ -55,6 +59,7 @@ class PageFields extends StatelessWidget {
         CommitField(
           label: messages.publishPageEmoji,
           value: draft.faviconEmoji,
+          focusNode: icon,
           hint: messages.publishPageEmojiHint,
           isLast: true,
           isEnabled: !model.isBusy,
@@ -73,6 +78,8 @@ class PageFields extends StatelessWidget {
           container: true,
           explicitChildNodes: true,
           child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
             children: [
               for (final icon in suggestedIcons)
                 Semantics(

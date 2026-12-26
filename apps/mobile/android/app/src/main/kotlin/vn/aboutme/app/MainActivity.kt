@@ -18,13 +18,25 @@ import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
     private val disk = Executors.newSingleThreadExecutor()
-    private var saving: Pair<File, MethodChannel.Result>? = null
+    private val main = Handler(Looper.getMainLooper())
+    private val outgoing get() = File(cacheDir, OUTGOING)
+    private var saving: MethodChannel.Result? = null
+    private var isSaving = false
+    private var isPicking = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        isPicking = savedInstanceState?.getBoolean(PICKING) ?: false
+        isSaving = isPicking
+        if (!isPicking) outgoing.delete()
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             setRecentsScreenshotEnabled(false)
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(PICKING, isPicking)
     }
 
     override fun onPause() {
@@ -57,21 +69,29 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun saveFile(file: File, result: MethodChannel.Result) {
-        if (saving != null) {
+        if (isSaving) {
             result.error("busy", null, null)
             return
         }
+        isSaving = true
+        saving = result
+        disk.execute {
+            val isReady = runCatching { file.copyTo(outgoing, overwrite = true) }.isSuccess
+            main.post { if (isReady && !isDestroyed) pickPlace(file.name) else finishSaving(null) }
+        }
+    }
+
+    private fun pickPlace(name: String) {
         val request =
             Intent(Intent.ACTION_CREATE_DOCUMENT)
                 .addCategory(Intent.CATEGORY_OPENABLE)
                 .setType("application/pdf")
-                .putExtra(Intent.EXTRA_TITLE, file.name)
-        saving = file to result
+                .putExtra(Intent.EXTRA_TITLE, name)
         try {
             startActivityForResult(request, SAVE_FILE)
+            isPicking = true
         } catch (missing: ActivityNotFoundException) {
-            saving = null
-            result.error("unavailable", missing.message, null)
+            finishSaving(null)
         }
     }
 
@@ -80,28 +100,32 @@ class MainActivity : FlutterActivity() {
             super.onActivityResult(requestCode, resultCode, data)
             return
         }
-        val (file, result) = saving ?: return
-        saving = null
+        isPicking = false
         val target = data?.data
         if (resultCode != Activity.RESULT_OK || target == null) {
-            result.success(false)
+            finishSaving(false)
             return
         }
-        copyTo(target, file, result)
+        disk.execute {
+            val isCopied = runCatching { copyTo(target) }.isSuccess
+            if (!isCopied) runCatching { DocumentsContract.deleteDocument(contentResolver, target) }
+            main.post { finishSaving(if (isCopied) true else null) }
+        }
     }
 
-    private fun copyTo(target: Uri, file: File, result: MethodChannel.Result) {
-        val main = Handler(Looper.getMainLooper())
-        disk.execute {
-            val isCopied =
-                runCatching {
-                    contentResolver.openOutputStream(target, "wt")!!.use { output ->
-                        file.inputStream().use { it.copyTo(output) }
-                    }
-                }.isSuccess
-            if (!isCopied) runCatching { DocumentsContract.deleteDocument(contentResolver, target) }
-            main.post { if (isCopied) result.success(true) else result.error("failed", null, null) }
-        }
+    private fun copyTo(target: Uri) {
+        val output =
+            runCatching { contentResolver.openOutputStream(target, "wt") }.getOrNull()
+                ?: contentResolver.openOutputStream(target, "w")!!
+        output.use { outgoing.inputStream().use { source -> source.copyTo(it) } }
+    }
+
+    private fun finishSaving(isSaved: Boolean?) {
+        val result = saving
+        saving = null
+        isSaving = false
+        outgoing.delete()
+        if (isSaved == null) result?.error("failed", null, null) else result?.success(isSaved)
     }
 
     override fun onDestroy() {
@@ -110,7 +134,6 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun commitSession(result: MethodChannel.Result) {
-        val main = Handler(Looper.getMainLooper())
         disk.execute {
             val isWritten = runCatching {
                 sessionFiles.map { getSharedPreferences(it, MODE_PRIVATE).edit().commit() }.all { it }
@@ -122,6 +145,8 @@ class MainActivity : FlutterActivity() {
     // flutter_secure_storage 11.2.0 names these files after storageNamespace and writes them with apply()
     private companion object {
         const val SAVE_FILE = 7301
+        const val PICKING = "picking"
+        const val OUTGOING = "outgoing.pdf"
         val sessionFiles = listOf(
             "session",
             "FlutterSecureKeyStorage:session",

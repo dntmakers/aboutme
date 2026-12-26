@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:aboutme/repositories/track.dart';
 import 'package:aboutme/repositories/track_draft.dart';
@@ -57,7 +58,7 @@ void main() {
     server().plan('createTrackEntry', Fault.lostResponse);
     final sent = await done(drafts.submit(newTrackId, _content('Một')));
     expect(sent.result, TrackSaveResult.queued);
-    expect(drafts.all.single.isUncertainCreate, isTrue);
+    expect(drafts.all.single.sentAt, isNotNull);
     await repositories.pass(const Duration(seconds: 2));
     expect(drafts.all, isEmpty);
     final keys = server()
@@ -115,16 +116,90 @@ void main() {
     final gate = server().hold('replaceTrackEntry');
     final sending = drafts.submit(entry.id, _content('Một'), entry: entry);
     await repositories.pass();
-    drafts
-      ..reopen(entry.id)
-      ..keep(entry.id, _content('Hai'), entry: entry);
+    unawaited(
+      drafts.keep(entry.id, _content('Hai'), entry: entry, owner: drafts.owner),
+    );
     gate.complete();
     await done(sending);
-    expect(drafts.find(entry.id)?.content.title, 'Hai');
+    final left = drafts.find(entry.id)!;
+    expect(left.content.title, 'Hai');
+    expect(left.isQueued, isFalse);
+    expect(left.entry!.revision, isNot(entry.revision));
+    final sent = await done(drafts.submit(entry.id, left.content));
+    expect(sent.result, TrackSaveResult.saved);
+    expect(server().library.tracks[entry.id]!['title'], 'Hai');
+  });
+
+  test('a change after a lost answer follows its own earlier one', () async {
+    final entry = await existing();
+    server().plan('replaceTrackEntry', Fault.lostResponse);
+    await done(drafts.submit(entry.id, _content('Một'), entry: entry));
+    final sent = await done(
+      drafts.submit(entry.id, _content('Hai'), entry: entry),
+    );
+    expect(sent.result, TrackSaveResult.saved);
+    expect(server().library.tracks[entry.id]!['title'], 'Hai');
+  });
+
+  test('a create being sent is changed, not doubled', () async {
+    final gate = server().hold('createTrackEntry');
+    final sending = drafts.submit(newTrackId, _content('Một'));
+    await repositories.pass();
+    final id = drafts.all.single.id;
+    unawaited(drafts.keep(id, _content('Hai'), owner: drafts.owner));
+    gate.complete();
+    await done(sending);
+    final sent = await done(drafts.submit(id, _content('Hai')));
+    expect(sent.result, TrackSaveResult.saved);
+    expect(server().library.tracks.values.single['title'], 'Hai');
+    expect(drafts.all, isEmpty);
+  });
+
+  test('a refused create is sent again with its new text', () async {
+    server().plan('createTrackEntry', Fault.offline);
+    await done(drafts.submit(newTrackId, _content('Một')));
+    final id = drafts.all.single.id;
+    server().plan('createTrackEntry', Reply.error(422, 'document_invalid'));
+    final sent = await done(drafts.submit(id, _content('Hai')));
+    expect(sent.result, TrackSaveResult.saved);
+    expect(server().library.tracks.values.single['title'], 'Hai');
+  });
+
+  test('an earlier send is remembered across a restart', () async {
+    server().plan('createTrackEntry', Fault.lostResponse);
+    await done(drafts.submit(newTrackId, _content('Một')));
+    server().isOffline = true;
+    final id = drafts.all.single.id;
+    await done(drafts.keep(id, _content('Hai'), owner: drafts.owner));
+    final again = open();
+    await done(again.restore());
+    server().isOffline = false;
+    final sent = await done(again.submit(id, again.find(id)!.content));
+    expect(sent.result, TrackSaveResult.saved);
+    expect(server().library.tracks.values.single['title'], 'Hai');
+  });
+
+  test('a draft the disk refuses is reported and tried again', () async {
+    final folder = repositories.storage.trackDrafts.directory;
+    folder.parent.createSync(recursive: true);
+    final wall = File(folder.path)..writeAsStringSync('');
+    final kept = await done(
+      drafts.keep(newTrackId, _content('Một'), owner: drafts.owner),
+    );
+    expect(kept, isFalse);
+    final sent = await done(
+      drafts.submit(newTrackId, _content('Một'), isOffline: true),
+    );
+    expect(sent.result, TrackSaveResult.unkept);
+    wall.deleteSync();
+    await done(drafts.flush());
+    expect(await repositories.storage.trackDrafts.keys(), hasLength(1));
   });
 
   test('drafts come back after a restart, of this account only', () async {
-    drafts.keep(newTrackId, _content('Dở dang'));
+    await done(
+      drafts.keep(newTrackId, _content('Dở dang'), owner: drafts.owner),
+    );
     await repositories.pass();
     final again = open();
     await done(again.restore());
@@ -139,7 +214,9 @@ void main() {
   });
 
   test('leaving the account removes the drafts', () async {
-    drafts.keep(newTrackId, _content('Dở dang'));
+    await done(
+      drafts.keep(newTrackId, _content('Dở dang'), owner: drafts.owner),
+    );
     await repositories.pass();
     await repositories.storage.removeAccountData();
     expect(await repositories.storage.trackDrafts.keys(), isEmpty);

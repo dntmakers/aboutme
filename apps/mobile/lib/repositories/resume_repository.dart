@@ -63,6 +63,10 @@ class ResumeRepository extends Observable {
   List<ResumeSummary>? _summaries;
   bool _isUnsupported = false;
 
+  Future<void> Function(String resumeId) forgetCopies = _nothing;
+
+  static Future<void> _nothing(String resumeId) async {}
+
   List<ResumeSummary>? get summaries => _summaries;
 
   bool get isUnsupported =>
@@ -214,10 +218,14 @@ class ResumeRepository extends Observable {
 
   void abandonCreate() => _requests.forget('create');
 
-  Future<Outcome<void>> delete(ResumeSummary summary) async {
+  Future<Outcome<void>> delete(
+    ResumeSummary summary, {
+    bool isResend = false,
+  }) async {
     final revision = _queues[summary.id]?.accepted.revision ?? summary.revision;
     final outcome = await _requests.send(
       'delete:${summary.id}',
+      isResend: isResend,
       build: (key) => ApiRequest(
         ApiOperation.deleteResume,
         path: {'id': summary.id},
@@ -240,6 +248,7 @@ class ResumeRepository extends Observable {
     }
     await _storage.journals.remove(resumeId);
     await _storage.cache.remove(_cacheKey(resumeId));
+    await forgetCopies(resumeId);
     if (!lease.holds) return;
     final list = _summaries;
     if (list != null) {
@@ -256,11 +265,13 @@ class ResumeRepository extends Observable {
     required String name,
     required ApiRequest Function(AcceptedResume accepted, String key) build,
     String intent = '',
+    bool isResend = false,
   }) => _exclusively(resumeId, (queue, accepted) async {
     final lease = _scope.current;
     final outcome = (await _requests.send(
       '$name:$resumeId',
       intent: intent,
+      isResend: isResend,
       build: (key) => build(accepted, key),
       dispatch: (request) => _caller.call(request, acceptedOf),
     )).within(lease);

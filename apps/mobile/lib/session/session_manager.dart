@@ -16,7 +16,9 @@ class SessionLoading extends SessionState {
 }
 
 class SignedOut extends SessionState {
-  const SignedOut();
+  const SignedOut({this.isAccountDeleted = false});
+
+  final bool isAccountDeleted;
 }
 
 class SignedIn extends SessionState {
@@ -31,6 +33,8 @@ class SessionLost extends SessionState {
   final String accountId;
 }
 
+enum Departure { none, possible, decided }
+
 abstract interface class AccountMarker {
   Future<String?> read();
 
@@ -38,11 +42,9 @@ abstract interface class AccountMarker {
 
   Future<void> clear();
 
-  Future<bool> isSignedOut();
+  Future<Departure> readDeparture();
 
-  Future<void> writeSignedOut();
-
-  Future<void> clearSignedOut();
+  Future<void> writeDeparture(Departure departure);
 }
 
 const Duration _signOutLimit = Duration(seconds: 8);
@@ -86,7 +88,13 @@ class SessionManager implements TokenSource {
   Future<SessionToken?>? _refreshing;
   DateTime? _refreshNotBefore;
   bool _keepsTokens = false;
+  bool _mayBeGone = false;
+  Future<bool>? _leaving;
   Future<void> _vaultWork = Future.value();
+
+  Future<void> Function() removeData = _nothing;
+
+  static Future<void> _nothing() async {}
 
   SessionState get state => _state;
 
@@ -99,12 +107,9 @@ class SessionManager implements TokenSource {
   bool get keepsTokens => _keepsTokens;
 
   Future<void> restore() async {
-    if (await _marker.isSignedOut()) {
-      await _forgetTokens();
-      await _marker.clear();
-      _move(const SignedOut());
-      return;
-    }
+    final departure = await _marker.readDeparture();
+    if (departure == Departure.decided) return forget();
+    _mayBeGone = departure == Departure.possible;
     _tokens = await _vault.read();
     final account = await _marker.read();
     final tokens = _tokens;
@@ -117,10 +122,13 @@ class SessionManager implements TokenSource {
       _tokens = null;
       await _clearVault();
     }
-    _move(account == null ? const SignedOut() : SessionLost(account));
+    if (account != null) return _move(SessionLost(account));
+    await _succeeds(removeData);
+    _move(const SignedOut());
   }
 
   Future<SignInResult> signIn({required String language}) async {
+    await _leaving;
     final grant = await _auth.authorize(AuthPurpose.signIn, language: language);
     final tokens = await _auth.exchange(grant);
     final earlier = await _marker.read();
@@ -140,7 +148,8 @@ class SessionManager implements TokenSource {
     final tokens = _offered;
     if (tokens == null) return;
     _offered = null;
-    await _adopt(tokens);
+    await _mark(Departure.decided);
+    if (!await _succeeds(() => _adopt(tokens))) await forget();
   }
 
   Future<void> declineOffered() async {
@@ -169,12 +178,21 @@ class SessionManager implements TokenSource {
     }
   }
 
-  Future<bool> signOut() async {
-    final reached =
+  Future<bool> signOut() => _leaveOnce(
+    () async =>
         _tokens != null &&
-        await _endRemotely().timeout(_signOutLimit, onTimeout: () => false);
-    await forget();
-    return reached;
+        await _endRemotely().timeout(_signOutLimit, onTimeout: () => false),
+  );
+
+  Future<void> forget({bool isAccountDeleted = false}) =>
+      _leaveOnce(() async => true, isAccountDeleted: isAccountDeleted);
+
+  Future<void> expectEnd() => _mark(Departure.decided);
+
+  Future<void> stay({required bool mayBeGone}) async {
+    if (_leaving != null || _state is SignedOut) return;
+    _mayBeGone = mayBeGone;
+    await _mark(mayBeGone ? Departure.possible : Departure.none);
   }
 
   Future<bool> _endRemotely() async {
@@ -190,39 +208,45 @@ class SessionManager implements TokenSource {
     }
   }
 
-  Future<void> forget() async {
+  Future<bool> _leaveOnce(
+    Future<bool> Function() end, {
+    bool isAccountDeleted = false,
+  }) => _leaving ??= _leave(
+    end,
+    isAccountDeleted: isAccountDeleted,
+  ).whenComplete(() => _leaving = null);
+
+  Future<bool> _leave(
+    Future<bool> Function() end, {
+    required bool isAccountDeleted,
+  }) async {
+    await _mark(Departure.decided);
+    final reached = await end();
     _tokens = null;
     _offered = null;
-    try {
-      await _markSignedOut();
-      await _forgetTokens();
-      await _marker.clear();
-    } finally {
-      _move(const SignedOut());
-    }
-  }
-
-  Future<void> _markSignedOut() async {
-    try {
-      await _marker.writeSignedOut();
-    } on Object {
-      return;
-    }
-  }
-
-  Future<void> _forgetTokens() async {
     _keepsTokens = !await _clearVault();
-    if (!_keepsTokens) await _marker.clearSignedOut();
+    final isRemoved = await _succeeds(removeData);
+    final isForgotten = await _succeeds(_marker.clear);
+    if (!_keepsTokens && isRemoved && isForgotten) await _mark(Departure.none);
+    _mayBeGone = false;
+    _move(SignedOut(isAccountDeleted: isAccountDeleted));
+    return reached;
   }
 
-  Future<bool> _clearVault() async {
+  Future<void> _mark(Departure departure) =>
+      _succeeds(() => _marker.writeDeparture(departure));
+
+  static Future<bool> _succeeds(Future<void> Function() work) async {
     try {
-      await _inVault(_vault.clear).timeout(_clearLimit);
+      await work();
       return true;
     } on Object {
       return false;
     }
   }
+
+  Future<bool> _clearVault() =>
+      _succeeds(() => _inVault(_vault.clear).timeout(_clearLimit));
 
   Future<void> _inVault(Future<void> Function() work) {
     final next = _vaultWork.then((_) => work());
@@ -233,6 +257,10 @@ class SessionManager implements TokenSource {
   Future<void> endSession() async {
     final account = _tokens?.userId ?? await _marker.read();
     _tokens = null;
+    if (_mayBeGone) {
+      unawaited(forget());
+      return;
+    }
     await _clearVault();
     if (account == null) {
       _move(const SignedOut());
@@ -284,6 +312,7 @@ class SessionManager implements TokenSource {
         });
         if (!identical(_tokens, held)) return null;
         _tokens = next;
+        if (_mayBeGone) await stay(mayBeGone: false);
         return _tokenOf(next);
       } on SessionEndedException {
         if (identical(_tokens, held)) await endSession();
@@ -310,10 +339,14 @@ class SessionManager implements TokenSource {
   }
 
   Future<void> _adopt(SessionTokens tokens) async {
+    if (await _marker.readDeparture() == Departure.decided) {
+      await _succeeds(removeData);
+    }
     await _inVault(() => _vault.write(tokens));
     await _marker.write(tokens.userId);
-    await _marker.clearSignedOut();
+    await _marker.writeDeparture(Departure.none);
     _keepsTokens = false;
+    _mayBeGone = false;
     _refreshNotBefore = null;
     _tokens = tokens;
     _move(SignedIn(tokens.userId));

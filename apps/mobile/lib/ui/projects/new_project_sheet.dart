@@ -41,10 +41,17 @@ class _NewProjectState extends State<_NewProject> {
   bool _isBusy = false;
   bool _wasSubmitted = false;
   String? _error;
+  final FocusNode _nameFocus = FocusNode();
 
   bool get _isValid {
     final name = _name.trim();
     return name.isNotEmpty && codePoints(name) <= maxProjectNameLength;
+  }
+
+  @override
+  void dispose() {
+    _nameFocus.dispose();
+    super.dispose();
   }
 
   @override
@@ -60,7 +67,7 @@ class _NewProjectState extends State<_NewProject> {
 
   Future<void> _create(List<ResumeSummary> resumes) async {
     setState(() => _wasSubmitted = true);
-    if (!_isValid) return;
+    if (!_isValid) return focusField(_nameFocus);
     final messages = Messages.of(context);
     final router = GoRouter.of(context);
     final projects = context.read<ProjectRepository>();
@@ -108,7 +115,7 @@ class _NewProjectState extends State<_NewProject> {
     if (refused.isNotEmpty) {
       showNotice(context, messages.projectsNotLinked(refused.join(', ')));
     }
-    Navigator.of(context).pop();
+    leaveRoute(context);
     router.go('/projects/${project.id}');
   }
 
@@ -126,6 +133,7 @@ class _NewProjectState extends State<_NewProject> {
         CommitField(
           label: messages.projectsNameLabel,
           value: _name,
+          focusNode: _nameFocus,
           isRequired: true,
           isLast: true,
           isEnabled: !_isBusy,

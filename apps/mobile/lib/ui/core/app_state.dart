@@ -66,9 +66,13 @@ class AppState extends ViewModel {
   final ProjectRepository projects;
   final TrackDrafts trackDrafts;
   final AccountRepository account;
-  final HeldInputs held = HeldInputs();
+  HeldInputs _held = HeldInputs();
   bool _wasUnsupported = false;
   bool? _wasSignedOutOffline;
+
+  HeldInputs get held => _held;
+
+  void renewHeld() => _held = HeldInputs();
 
   bool get isOffline => connection.isOffline;
 

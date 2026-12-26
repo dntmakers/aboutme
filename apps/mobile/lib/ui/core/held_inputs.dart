@@ -11,6 +11,4 @@ class HeldInputs {
   }
 
   void release(String? key) => _values.remove(key);
-
-  void clear() => _values.clear();
 }

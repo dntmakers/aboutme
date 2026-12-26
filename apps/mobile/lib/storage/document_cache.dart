@@ -42,7 +42,13 @@ class DocumentCache {
 
   Future<void> settled() => _last;
 
-  Future<void> clear() => _inOrder(_files.clear);
+  Future<void> clear() async {
+    await _inOrder(_files.clear);
+    final directory = _files.directory;
+    if (directory.existsSync()) {
+      throw FileSystemException('the cache is still there', directory.path);
+    }
+  }
 
   Future<void> _inOrder(Future<void> Function() action) {
     final next = _last.then((_) async {

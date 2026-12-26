@@ -136,6 +136,7 @@ class AppDependencies {
     );
     photos = PhotoRepository(resumes, _scope);
     pdfs = PdfRepository(transport, PdfFiles(storage.documents), _scope);
+    resumes.forgetCopies = _forgetCopies;
     state = AppState(
       info: AppInfo(
         version: info.version,
@@ -213,7 +214,11 @@ class AppDependencies {
     _isForeground = false;
     if (session.status == SessionStatus.signedIn) {
       await Future.any([
-        Future.wait([resumes.flushAll(), projects.flushAll()]),
+        Future.wait([
+          resumes.flushAll(),
+          projects.flushAll(),
+          trackDrafts.flush(),
+        ]),
         Future<void>.delayed(backgroundAllowance),
       ]);
     }
@@ -264,7 +269,7 @@ class AppDependencies {
         resumes.loseSession();
         projects.loseSession();
       case SessionStatus.signedOut:
-        unawaited(_leave());
+        break;
     }
   }
 
@@ -276,6 +281,7 @@ class AppDependencies {
     } else {
       if (_scope.current != null || _leaving != null) await _leave();
       final lease = _scope.open(account);
+      state.renewHeld();
       await Future.wait([
         resumes.restore(),
         projects.restore(),
@@ -291,6 +297,11 @@ class AppDependencies {
   Future<void> _leave() =>
       _leaving ??= _closeData().whenComplete(() => _leaving = null);
 
+  Future<void> _forgetCopies(String resumeId) async {
+    photos.forget(resumeId);
+    await pdfs.forget(resumeId);
+  }
+
   Future<void> _closeData() async {
     _scope.close();
     realtime.stop();
@@ -300,7 +311,7 @@ class AppDependencies {
     history.forgetRequests();
     photos.clear();
     pdfs.clear();
-    state.held.clear();
+    state.renewHeld();
     await Future.wait([resumes.close(), projects.close(), trackDrafts.close()]);
   }
 

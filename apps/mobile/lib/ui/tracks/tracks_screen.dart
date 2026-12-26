@@ -168,7 +168,7 @@ class _Tracks extends StatelessWidget {
           title: messages.tracksEmptyTitle,
           body: messages.tracksEmptyLead,
           action: messages.tracksNew,
-          onAction: isOffline ? null : () => context.go('/tracks/new'),
+          onAction: () => context.go('/tracks/new'),
         )
       else if (entries.isEmpty)
         EmptyState(

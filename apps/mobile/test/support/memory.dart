@@ -43,16 +43,13 @@ class MemoryVault implements TokenVault {
 
 class MemoryMarker implements AccountMarker {
   String? account;
-  bool signedOut = false;
+  Departure departure = Departure.none;
 
   @override
-  Future<bool> isSignedOut() async => signedOut;
+  Future<Departure> readDeparture() async => departure;
 
   @override
-  Future<void> writeSignedOut() async => signedOut = true;
-
-  @override
-  Future<void> clearSignedOut() async => signedOut = false;
+  Future<void> writeDeparture(Departure next) async => departure = next;
 
   @override
   Future<String?> read() async => account;
@@ -111,6 +108,7 @@ class FakeDevice implements DeviceServices {
   final List<File> sharedFiles = [];
   final List<File> savedFiles = [];
   bool savesFiles = true;
+  Completer<void>? saving;
   Uint8List? photo;
   int pages = 2;
 
@@ -122,6 +120,7 @@ class FakeDevice implements DeviceServices {
 
   @override
   Future<bool> saveFile(File file) async {
+    await saving?.future;
     if (savesFiles) savedFiles.add(file);
     return savesFiles;
   }

@@ -4,6 +4,7 @@ import '../session/native_auth.dart';
 import '../session/session_manager.dart';
 import '../storage/app_storage.dart';
 import 'observable.dart';
+import 'outcome.dart';
 
 enum SessionStatus { loading, signedOut, signedIn, lost }
 
@@ -18,6 +19,9 @@ enum SignInOutcome {
 }
 
 enum ReauthOutcome { done, cancelled, offline, refused, failed }
+
+const String _possible = 'possible';
+const String _decided = 'decided';
 
 class StoredAccountMarker implements AccountMarker {
   const StoredAccountMarker(this._storage);
@@ -34,18 +38,25 @@ class StoredAccountMarker implements AccountMarker {
   Future<void> clear() => _storage.clearAccount();
 
   @override
-  Future<bool> isSignedOut() => _storage.isSignedOut();
+  Future<Departure> readDeparture() async =>
+      switch (await _storage.readDeparture()) {
+        null => Departure.none,
+        _possible => Departure.possible,
+        _ => Departure.decided,
+      };
 
   @override
-  Future<void> writeSignedOut() => _storage.markSignedOut();
-
-  @override
-  Future<void> clearSignedOut() => _storage.clearSignedOut();
+  Future<void> writeDeparture(Departure departure) => switch (departure) {
+    Departure.none => _storage.clearDeparture(),
+    Departure.possible => _storage.writeDeparture(_possible),
+    Departure.decided => _storage.writeDeparture(_decided),
+  };
 }
 
 class SessionRepository extends Observable {
   SessionRepository({required SessionManager manager, required this._storage})
     : _manager = manager {
+    manager.removeData = _removeData;
     _subscription = manager.states.listen((_) => notify());
   }
 
@@ -54,7 +65,6 @@ class SessionRepository extends Observable {
   late final StreamSubscription<SessionState> _subscription;
 
   Future<void> Function() closeData = _nothing;
-  Future<bool>? _leaving;
 
   static Future<void> _nothing() async {}
 
@@ -65,23 +75,26 @@ class SessionRepository extends Observable {
     SessionLost() => SessionStatus.lost,
   };
 
+  bool get isAccountDeleted => switch (_manager.state) {
+    SignedOut(:final isAccountDeleted) => isAccountDeleted,
+    _ => false,
+  };
+
   String? get accountId => _manager.accountId;
 
   bool get keepsTokens => _manager.keepsTokens;
 
   Future<void> restore() async {
     if (await _storage.isFirstStart()) {
-      await _storage.markSignedOut();
+      await _storage.writeDeparture(_decided);
       await _storage.markInstalled();
     }
     await _storage.clearDocuments();
     await _manager.restore();
-    if (status == SessionStatus.signedOut) await _storage.removeAccountData();
   }
 
   Future<SignInOutcome> signIn({required String language}) async {
     try {
-      await _leaving;
       final result = await _manager.signIn(language: language);
       return result.isOtherAccount
           ? SignInOutcome.otherAccount
@@ -101,10 +114,7 @@ class SessionRepository extends Observable {
 
   Future<void> declineOtherAccount() => _manager.declineOffered();
 
-  Future<void> acceptOtherAccount() async {
-    await _leave(() async => true);
-    await _manager.acceptOffered();
-  }
+  Future<void> acceptOtherAccount() => _manager.acceptOffered();
 
   Future<ReauthOutcome> confirmIdentity({required String language}) async {
     try {
@@ -122,21 +132,31 @@ class SessionRepository extends Observable {
     }
   }
 
-  Future<bool> signOut() => _leave(_manager.signOut);
+  Future<bool> signOut() => _manager.signOut();
 
-  Future<void> forgetAccount() => _leave(() async {
-    await _manager.forget();
-    return true;
-  });
+  Future<Outcome<void>> end(
+    Future<Outcome<void>> Function() send, {
+    bool isDeletion = false,
+  }) async {
+    await _manager.expectEnd();
+    final outcome = await send();
+    switch (outcome) {
+      case Failed(:final failure)
+          when isDeletion || failure.kind != FailureKind.sessionLost:
+        await _manager.stay(mayBeGone: failure.isUncertain);
+        return outcome;
+      case Done() || Failed():
+        await _manager.forget(isAccountDeleted: isDeletion);
+        return const Done(null);
+    }
+  }
 
-  Future<bool> _leave(Future<bool> Function() end) =>
-      _leaving ??= _leaveOnce(end).whenComplete(() => _leaving = null);
-
-  Future<bool> _leaveOnce(Future<bool> Function() end) async {
-    final reached = await end();
-    await closeData();
-    await _storage.removeAccountData();
-    return reached;
+  Future<void> _removeData() async {
+    try {
+      await closeData();
+    } finally {
+      await _storage.removeAccountData();
+    }
   }
 
   Future<void> close() => _subscription.cancel();

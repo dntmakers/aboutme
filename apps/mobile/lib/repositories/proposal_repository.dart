@@ -101,11 +101,13 @@ class ProposalRepository {
     String projectId,
     ProjectProposal proposal, {
     required String revision,
+    bool isResend = false,
   }) async {
     final lease = _scope.current;
     final outcome = (await _requests.send(
       'accept:${proposal.id}',
       intent: '${proposal.sequence}',
+      isResend: isResend,
       build: (key) => ApiRequest.json(
         ApiOperation.acceptProjectProposal,
         path: {'id': projectId, 'proposalId': proposal.id},

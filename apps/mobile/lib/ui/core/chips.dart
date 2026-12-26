@@ -65,6 +65,7 @@ class ChipInput extends StatefulWidget {
 class _ChipInputState extends State<ChipInput> {
   final TextEditingController _text = TextEditingController();
   final FocusNode _focus = FocusNode();
+  late final AppLifecycleListener _lifecycle;
   String? _error;
   bool _isLeaving = false;
 
@@ -72,16 +73,25 @@ class _ChipInputState extends State<ChipInput> {
   void initState() {
     super.initState();
     _focus.addListener(_focusChanged);
+    _lifecycle = AppLifecycleListener(
+      onInactive: () {
+        if (widget.onTyped == null) _addTyped();
+      },
+    );
+  }
+
+  void _addTyped() {
+    if (_text.text.trim().isNotEmpty) _add(_text.text);
   }
 
   void _focusChanged() {
-    if (!_focus.hasFocus && _text.text.trim().isNotEmpty) _add(_text.text);
+    if (!_focus.hasFocus) _addTyped();
   }
 
   @override
   void deactivate() {
     _isLeaving = true;
-    if (_text.text.trim().isNotEmpty) _add(_text.text);
+    _addTyped();
     super.deactivate();
   }
 
@@ -93,6 +103,7 @@ class _ChipInputState extends State<ChipInput> {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _focus
       ..removeListener(_focusChanged)
       ..dispose();

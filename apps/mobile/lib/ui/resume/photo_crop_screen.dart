@@ -8,6 +8,7 @@ import '../../document/photo_crop.dart';
 import '../../l10n/generated/messages.dart';
 import '../core/buttons.dart';
 import '../core/colors.dart';
+import '../core/large_text.dart';
 import '../core/page.dart';
 
 const double _nudge = 0.02;
@@ -89,18 +90,18 @@ class _PhotoCropScreenState extends State<PhotoCropScreen> {
     final messages = Messages.of(context);
     final image = _image;
     final crop = _crop;
+    final isStacked = hasLargeText(context);
+    final save = AppButton(
+      label: messages.controlsSaveCrop,
+      kind: isStacked ? ButtonKind.primary : ButtonKind.text,
+      onPressed: crop == null
+          ? null
+          : () => Navigator.of(context).pop((crop: crop)),
+    );
     return AppPage(
       title: messages.controlsCropPhoto,
       leading: CloseLeading(name: messages.commonCancel),
-      actions: [
-        AppButton(
-          label: messages.controlsSaveCrop,
-          kind: ButtonKind.text,
-          onPressed: crop == null
-              ? null
-              : () => Navigator.of(context).pop((crop: crop)),
-        ),
-      ],
+      actions: [if (!isStacked) save],
       body: LayoutBuilder(
         builder: (context, constraints) {
           final picture = image == null || crop == null
@@ -113,7 +114,7 @@ class _PhotoCropScreenState extends State<PhotoCropScreen> {
                 );
           final controls = SingleChildScrollView(
             padding: const EdgeInsets.all(16),
-            child: _controls(messages),
+            child: _controls(messages, isStacked ? save : null),
           );
           final room = constraints.biggest;
           return room.width > room.height
@@ -161,7 +162,7 @@ class _PhotoCropScreenState extends State<PhotoCropScreen> {
     },
   );
 
-  Widget _controls(Messages messages) => Column(
+  Widget _controls(Messages messages, Widget? save) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       MutedText(messages.photoCropHintTouch),
@@ -208,6 +209,7 @@ class _PhotoCropScreenState extends State<PhotoCropScreen> {
         ],
       ),
       const SizedBox(height: 8),
+      if (save != null) ...[save, const SizedBox(height: 8)],
       AppButton(
         label: messages.controlsClearCrop,
         kind: ButtonKind.outline,

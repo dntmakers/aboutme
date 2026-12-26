@@ -356,7 +356,6 @@
   "sectionEmpty": "This section has no entries yet.",
   "sectionHeadingHint": "Leave empty to use the default name “{name}”.",
   "sectionDeletePublic": "This resume is public. The section leaves {link} at once.",
-  "reorderHandle": "Drag to move {name}",
   "reorderMoved": "Moved {name} to position {position} of {total}.",
   "arrangeLead": "Change the order, column and sections of the resume.",
   "arrangeColumnsNote": "The template sets the number of columns. Change the template on the web.",
@@ -672,6 +671,7 @@
   "publishSummaryOff": "The link {link} stops working, with its PDF and project pages.",
   "publishSummaryPrivate": "This resume stays private. Turn on Public resume to publish it.",
   "publishSummaryPdf": "Visitors can download the PDF.",
+  "publishSummaryShowcase": "Anyone can find this resume in the community showcase, without the link.",
   "publishShows": "The public page shows {items}. Items you hid stay off it.",
   "publishShowsName": "your name and headline",
   "publishShowsPhoto": "your photo",
@@ -679,6 +679,7 @@
   "publishShowsSections": "{n, plural, =1{1 section} other{{n} sections}}",
   "publishShowsProjects": "{n, plural, =1{1 project page} other{{n} project pages}}",
   "publishNeedsAddress": "Enter an address to publish.",
+  "publishUnknownPrivate": "It isn''t clear whether this was saved. Press Try again to check safely.",
   "publishUnpublishTitle": "Unpublish this resume?",
   "publishUnpublishNote": "You can publish it again later.",
   "publishAddressTitle": "Change the public address?",
@@ -1113,6 +1114,7 @@
   "trackDraftRestored": "Restored what you had not saved.",
   "trackDraftDiscard": "Discard draft",
   "trackDraftKept": "Draft kept on this device.",
+  "trackDraftNotKept": "This device couldn''t store the draft. Keep the app open and try again.",
   "trackMaybeSaved": "It isn''t clear whether this entry was saved. Check the list before you save it again.",
   "trackNeedsTitle": "Add a title to save."
 }

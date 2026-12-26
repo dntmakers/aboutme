@@ -51,6 +51,7 @@ class PdfRepository {
 
   Future<void> forget(String resumeId) async {
     _kept.remove(resumeId);
+    unawaited(_loading.remove(resumeId));
     await _files.remove(resumeId);
   }
 
@@ -80,9 +81,13 @@ class PdfRepository {
             pdfNameOf(value.headers['content-disposition']),
             value.bytes,
           );
-          if (!lease.holds) {
+          if (!lease.holds || !_loading.containsKey(resumeId)) {
             await _files.remove(resumeId);
-            return const Failed(Failure(FailureKind.sessionLost));
+            return Failed(
+              Failure(
+                lease.holds ? FailureKind.notFound : FailureKind.sessionLost,
+              ),
+            );
           }
           final pdf = ResumePdf(file: file, revision: revision);
           _kept[resumeId] = pdf;

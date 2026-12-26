@@ -10,7 +10,6 @@ import '../../core/buttons.dart';
 import '../../core/clamped_text.dart';
 import '../../core/colors.dart';
 import '../../core/formats.dart';
-import '../../core/notices.dart';
 import '../../core/page.dart';
 import '../../core/sheets.dart';
 import '../tracks_view_model.dart';
@@ -54,14 +53,6 @@ class _DraftRow extends StatelessWidget {
 
   final TrackDraft draft;
 
-  void _open(BuildContext context) {
-    if (draft.isUncertainCreate) {
-      showNotice(context, Messages.of(context).tracksQueuedSaved);
-      return;
-    }
-    context.go('/tracks/${draft.id}');
-  }
-
   Future<void> _discard(BuildContext context) {
     final messages = Messages.of(context);
     final model = context.read<TracksViewModel>();
@@ -91,7 +82,7 @@ class _DraftRow extends StatelessWidget {
         Expanded(
           child: MergeSemantics(
             child: InkWell(
-              onTap: () => _open(context),
+              onTap: () => context.go('/tracks/${draft.id}'),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 0, 12),
                 child: Row(

@@ -155,7 +155,7 @@ class ResumeScreen extends StatelessWidget {
     final deleted = await confirmDeleteResume(
       context,
       summary,
-      () => resumes.delete(summary),
+      ({isResend = false}) => resumes.delete(summary, isResend: isResend),
     );
     if (deleted) router.go('/resumes');
   }

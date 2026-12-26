@@ -107,12 +107,15 @@ class _TrackState extends State<_Track> {
       case TrackSaveResult.queued:
         showNotice(context, messages.tracksQueuedSaved);
         _leave();
+      case TrackSaveResult.unkept:
+        showNotice(context, messages.trackDraftNotKept);
+        _leave();
       case TrackSaveResult.gone:
         showNotice(context, messages.trackNotFound);
         _leave();
       case TrackSaveResult.failed:
         final first = TrackField.values.where(model.refuses).firstOrNull;
-        if (first != null) _focus[first]!.requestFocus();
+        if (first != null) focusField(_focus[first]!);
     }
   }
 
@@ -167,6 +170,7 @@ class _TrackState extends State<_Track> {
     }
     final page = AppPage(
       title: title,
+      isForm: true,
       canPop: !model.isBusy,
       backTo: originOf(context),
       result: _problem(context, model),
@@ -185,17 +189,23 @@ class _TrackState extends State<_Track> {
       children: _form(context, model, isOffline: isOffline),
     );
     return PopScope(
-      onPopInvokedWithResult: (didPop, _) => _left(model, didPop: didPop),
+      onPopInvokedWithResult: (didPop, _) =>
+          unawaited(_left(model, didPop: didPop)),
       child: page,
     );
   }
 
-  void _left(TrackFormViewModel model, {required bool didPop}) {
+  Future<void> _left(TrackFormViewModel model, {required bool didPop}) async {
     if (_isLeaving || model.isBusy) return;
     if (!didPop && originOf(context) == null) return;
-    if (!model.isChanged) return;
-    model.keepDraft();
-    showNotice(context, Messages.of(context).trackDraftKept);
+    if (!model.isChanged || model.isQueued) return;
+    final messages = Messages.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final isKept = await model.keepDraft();
+    tellWith(
+      messenger,
+      isKept ? messages.trackDraftKept : messages.trackDraftNotKept,
+    );
   }
 
   static Widget? _problem(BuildContext context, TrackFormViewModel model) {
@@ -247,7 +257,9 @@ class _TrackState extends State<_Track> {
     return [
       if (model.wasRestored) ...[
         StatusBanner(
-          title: messages.trackDraftRestored,
+          title: model.isQueued
+              ? messages.tracksQueued
+              : messages.trackDraftRestored,
           action: messages.trackDraftDiscard,
           onAction: () => unawaited(_discard(model)),
         ),

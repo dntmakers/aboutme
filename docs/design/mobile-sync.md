@@ -81,6 +81,13 @@ the time of the first send.
 - Save records the draft with its key before it sends, online or not. An unknown
   or busy answer keeps it queued; the app resends with the same key on its
   backoff, on reconnect, on return to the foreground and at start.
+- Opening a queued entry only reads it, and it is still sent. A change makes it
+  a draft again and remembers the last send. When that send lands, the draft and
+  the open form take the returned entry as their base. When its answer was lost,
+  the next Save first repeats that create with its own key, or accepts a `412`
+  whose stored content is that earlier send as the new base.
+- A draft the disk refuses stays in memory. The app says so, and writes it again
+  when it leaves the foreground.
 - An edit always carries the revision it started from, so an entry changed
   elsewhere is never overwritten. That answer, a deleted project, a full diary
   or a refused field stops the draft for the person to review. An entry deleted
@@ -133,14 +140,15 @@ on the server and a message route through a third party.
 
 ## Local storage
 
-| Data                                 | Place                                                                                         | Removed                                            |
-| ------------------------------------ | --------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| Access and refresh token, session ID | iOS Keychain, `unlocked_this_device`, not synchronized; Android, AES-GCM under a Keystore key | Sign out, session loss confirmed by the server     |
-| Journal                              | Application support directory                                                                 | When empty, and on every removal below             |
-| Track drafts                         | Application support directory                                                                 | When sent or discarded, and on every removal below |
-| Cached list, resumes, projects       | Application support directory, at most 16 MiB, least recently used first                      | Sign out, account change, account deletion         |
-| PDFs and the shared file             | Temporary directory                                                                           | Start, sign out, and when a newer PDF is adopted   |
-| Language and theme                   | A settings file                                                                               | Uninstall                                          |
+| Data                                 | Place                                                                                         | Removed                                                                      |
+| ------------------------------------ | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Access and refresh token, session ID | iOS Keychain, `unlocked_this_device`, not synchronized; Android, AES-GCM under a Keystore key | Sign out, session loss confirmed by the server                               |
+| Journal                              | Application support directory                                                                 | When empty, and on every removal below                                       |
+| Track drafts                         | Application support directory                                                                 | When sent or discarded, and on every removal below                           |
+| Cached list, resumes, projects       | Application support directory, at most 16 MiB, least recently used first                      | Sign out, account change, account deletion                                   |
+| PDFs and the shared file             | Temporary directory                                                                           | Start, sign out, when the resume is deleted, and when a newer PDF is adopted |
+| Android: the PDF being saved         | Cache directory                                                                               | When the save ends, and at a start with no save open                         |
+| Language and theme                   | A settings file                                                                               | Uninstall                                                                    |
 
 - iOS sets complete data protection as the default for the app's files, and the
   app delegate excludes its directory from backup. Android disables cloud backup
@@ -154,9 +162,30 @@ on the server and a message route through a third party.
   The device lock protects them meanwhile, as it protects a browser profile.
 - The app hides its content in the system's app switcher.
 
+### Leaving an account
+
 Sign out with unsent work says how many resumes have it and offers to stay.
 Signing out offline removes local data at once; the server session then ends by
 its own expiry or from the device list, and the app says so.
+
+A marker file makes every way out complete, whenever the app is killed:
+
+1. The app writes the marker before it sends the request that ends the session:
+   sign-out, ending this device, or deleting the account. It also writes it
+   before it adopts another account.
+2. It then deletes the tokens, closes the account's queues and drafts, deletes
+   every file in the table except the language and theme, and only then clears
+   the marker and shows Start, or the account-deleted page.
+3. A start that finds the marker does step 2 before it shows anything. What
+   could not be deleted keeps the marker, so the next start tries again.
+4. A refusal clears the marker, and nothing is deleted.
+5. When the answer to an ending request is lost, the marker says that the end is
+   possible. The app goes on; if the server then says that the session has
+   ended, it does step 2 instead of keeping the data. A successful token refresh
+   clears the marker.
+
+Text held by a field belongs to the account that was signed in when the field
+opened, so a screen closing late writes nothing for the next one.
 
 ## Versions
 
@@ -177,9 +206,11 @@ it.
 - A kill at each point between queueing and settling, then a restart, sends each
   edit once by effect: the fake server counts applied writes per key.
 - A stored attempt at 22 hours 59 minutes replays; at 23 hours it reads first.
-- Another account's journal is never sent. Sign out leaves no journal, cache,
-  PDF or token.
-- A track draft survives a kill, is sent once by effect, and is never sent past
-  23 hours, for another account, or over a newer revision.
+- Another account's journal is never sent. A kill at any moment of a sign-out, a
+  deletion or an account change leaves no journal, draft, cache, PDF or token
+  after the next start.
+- A track draft survives a kill, is sent once by effect, also when it is read or
+  changed while it is queued, and is never sent past 23 hours, for another
+  account, or over a newer revision.
 - A truncated journal, a full disk and an unknown format version each lead to
   the stated message and no request.

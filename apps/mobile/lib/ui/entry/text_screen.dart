@@ -13,10 +13,12 @@ import '../core/colors.dart';
 import '../core/fields.dart';
 import '../core/notices.dart';
 import '../core/page.dart';
+import '../core/pinned.dart';
 import '../core/rich_text_view.dart';
 import '../core/sheets.dart';
 
 const Duration textPause = Duration(milliseconds: 400);
+const double _toolbarHeight = 57;
 
 class TextTarget {
   const TextTarget({
@@ -189,43 +191,53 @@ class _TextScreenState extends State<TextScreen> {
   Widget build(BuildContext context) {
     final messages = Messages.of(context);
     final isEditable = _stored.isExact;
+    final barHeight = widget.target.mark == null
+        ? 56.0
+        : titleBarHeight(context);
+    final view = MediaQuery.of(context);
+    final hidesBar = isCramped(
+      context,
+      view.size.height - view.padding.top - barHeight - _toolbarHeight,
+    );
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) unawaited(_leave());
       },
       child: Scaffold(
-        appBar: AppBar(
-          leading: BackButton(
-            onPressed: () => Navigator.of(context).maybePop(),
-          ),
-          toolbarHeight: widget.target.mark == null
-              ? null
-              : titleBarHeight(context),
-          title: MediaQuery.withClampedTextScaling(
-            maxScaleFactor: 1.5,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Semantics(
-                  header: true,
-                  child: ClampedText(
-                    widget.target.label,
-                    style: context.text.titleMedium,
+        appBar: hidesBar
+            ? null
+            : AppBar(
+                leading: BackButton(
+                  onPressed: () => Navigator.of(context).maybePop(),
+                ),
+                toolbarHeight: barHeight,
+                title: MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: 1.5,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Semantics(
+                        header: true,
+                        child: ClampedText(
+                          widget.target.label,
+                          style: context.text.titleMedium,
+                        ),
+                      ),
+                      ?widget.target.mark,
+                    ],
                   ),
                 ),
-                ?widget.target.mark,
-              ],
-            ),
-          ),
-          actions: [
-            AppButton(
-              label: messages.commonDone,
-              kind: ButtonKind.text,
-              onPressed: () => Navigator.of(context).maybePop(),
-            ),
-          ],
-        ),
+                actions: [
+                  BarAction(
+                    child: AppButton(
+                      label: messages.commonDone,
+                      kind: ButtonKind.text,
+                      onPressed: () => Navigator.of(context).maybePop(),
+                    ),
+                  ),
+                ],
+              ),
         body: SafeArea(
           child: isEditable ? _editing(messages) : _readOnly(messages),
         ),
@@ -410,6 +422,7 @@ class _Toolbar extends StatelessWidget {
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
           child: Row(
+            spacing: 8,
             children: [
               toggle(
                 Icons.format_bold,

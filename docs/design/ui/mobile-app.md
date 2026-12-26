@@ -225,22 +225,22 @@ the app. The app downloads no font.
   also meets the 44 pt iOS size, with 8 dp between neighbors. A small visible
   control, such as a 20 dp seal tile or a 24 dp icon, grows its target, not its
   drawing.
-- **Text size.** Text follows the system setting up to 2.0 times
-  (`MediaQuery.withClampedTextScaling`, once, above every route); bottom bar
-  labels and app bar titles stop at 1.5. From 1.3 a row stacks its trailing mark
-  under its text, a button row stacks full width with the primary first, and
-  nothing truncates a field's value. Icons that carry meaning scale with their
-  text up to 1.5.
+- **Text size.** Text follows the system setting up to 2.0 times, clamped once
+  above every route; bottom bar labels, app bar titles and buttons, and icons
+  that carry meaning stop at 1.5. From 1.3 a row stacks its trailing mark under
+  its text, buttons stack full width with the primary first, a segmented control
+  stacks when a label would wrap, and a prefix sits above its field. Nothing
+  truncates a field's value.
 - **Names.** Every icon-only control takes its name from the
   [copy pages](mobile-app-copy.md). A name never includes the control's type. A
-  list row is one node: title, secondary lines, then state, with Move up, Move
-  down and More as custom actions. A decorative icon is excluded.
-- **Headings.** The screen title and each group title are headers.
+  list row is one node: title, secondary lines, then state, with Move up and
+  Move down as custom actions. A decorative icon is excluded. The screen title
+  and each group title are headers.
 - **Focus order.** Back, title, app bar actions, banners, content from top to
   bottom, bottom action bar, bottom bar. A new screen puts focus on its title; a
   sheet or dialog on its title, then on Cancel for a destructive question;
-  closing one returns focus to its opener. A refused address or track moves
-  focus to its field; `editorCheckFields` names a refused queued edit on every
+  closing one returns focus to its opener. A refused form moves focus to its
+  first field in error; `editorCheckFields` names a refused queued edit on every
   resume screen.
 - **Announcements.** Save state is announced politely only when it turns to Not
   saved, retrying or Save failed, and when it returns to Saved after one of
@@ -250,8 +250,7 @@ the app. The app downloads no font.
 - **Language.** Resume content carries the resume's language
   (`TextSpan.locale`), so the screen reader reads an English resume with an
   English voice inside a Vietnamese interface.
-- **Preview.** Each page image is named with `previewPage` and hints that Edit
-  holds the same content as text.
+- **Preview.** Each page is named `previewPage` and hints at the text in Edit.
 - **Color.** State never depends on hue: a mark, an icon or a word carries it. A
   link in a sentence is underlined.
 - Widget tests run `androidTapTargetGuideline`, `iOSTapTargetGuideline`,
@@ -259,11 +258,12 @@ the app. The app downloads no font.
 
 ## Results and blocked buttons
 
-The answer to a button in the bottom bar shows as a `StatusBanner` with Close
-directly above that bar; a finished publish scrolls to the seal at the top
-instead. An answer to a row or a card is a snackbar, or sits on the card. A
-button that cannot be pressed shows its reason above it. The bottom bar hides
-when the keyboard leaves less than 300 dp.
+The answer to a button in the bottom bar is a `StatusBanner` with Close above
+that bar, or focus on the refused field; a finished publish scrolls to the seal
+at the top. An answer to a row or a card is a snackbar, or sits on the card. A
+button that cannot be pressed shows its reason above it. While the keyboard
+would leave a form under 160 dp, times the text size, the bottom bar hides, then
+the banner; under 120 dp the app bar does too.
 
 ## System back and gestures
 
@@ -300,7 +300,7 @@ times, with `statePublicNote`. Beyond that standing mark:
 | Change the address of a live resume                        | Dialog `publishAddressTitle` naming the old and new link, then recent sign-in             |
 | Unpublish                                                  | Dialog `publishUnpublishTitle` naming the link, then recent sign-in when the server asks  |
 | Turn review off                                            | Staged on Publish; `publishReviewOffWarning` shows under the switch. No recent sign-in    |
-| Delete the resume                                          | The delete dialog adds `listDeletePublic` and keeps the typed `DELETE`                    |
+| Delete the resume                                          | The delete dialog adds `listDeletePublic` and keeps the typed `DELETE`; recent sign-in    |
 | Restore a version                                          | The restore dialog names the link, as the [history spec](resume-history.md#restore) says  |
 | Accept one proposed change                                 | None; `proposalsPublicNote` stands at the top of the screen                               |
 | Accept all changes of one assistant                        | Dialog `proposalsAcceptAllTitle` with `proposalsAcceptAllPublic`                          |

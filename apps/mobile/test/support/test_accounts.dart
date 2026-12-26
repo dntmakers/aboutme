@@ -17,18 +17,47 @@ import 'samples.dart';
 const String otherResumeId = '20000000-0000-4000-8000-000000000009';
 
 class TestAccounts {
-  TestAccounts() {
+  factory TestAccounts() => TestAccounts._(FakeServer())..seed();
+
+  TestAccounts._(this.server) {
     addTearDown(() async {
       await app.close();
       if (root.existsSync()) root.deleteSync(recursive: true);
     });
+  }
+
+  factory TestAccounts.killed(TestAccounts last) {
+    final next = TestAccounts._(last.server)..vault.tokens = last.vault.tokens;
+    _copy(last.root, next.root);
+    return next;
+  }
+
+  static void _copy(Directory from, Directory to) {
+    try {
+      to.createSync(recursive: true);
+      for (final entry in from.listSync()) {
+        final path =
+            '${to.path}/${entry.uri.pathSegments.lastWhere((part) => part.isNotEmpty)}';
+        switch (entry) {
+          case Directory():
+            _copy(entry, Directory(path));
+          case File():
+            File(path).writeAsBytesSync(entry.readAsBytesSync());
+        }
+      }
+    } on PathNotFoundException {
+      return;
+    }
+  }
+
+  void seed() {
     server.resumes.add(resumeJson());
     server.library.projects[firstProjectId] = projectJson();
     server.library.tracks[firstTrackId] = trackJson(projectId: firstProjectId);
   }
 
   final Directory root = Directory.systemTemp.createTempSync('aboutme-two');
-  final FakeServer server = FakeServer();
+  final FakeServer server;
   final MemoryVault vault = MemoryVault();
   late final FakeBrowser browser = FakeBrowser(server);
   FakeRuntime clock = FakeRuntime();
@@ -91,6 +120,9 @@ class TestAccounts {
       await pass();
     }
   }
+
+  bool get isMarkedToLeave =>
+      File('${root.path}/support/aboutme/signed-out').existsSync();
 
   Json get resume => server.resumes.items[publicResumeId]!;
 

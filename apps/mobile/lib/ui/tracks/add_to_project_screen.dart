@@ -165,7 +165,6 @@ class _AddToProjectScreenState extends State<AddToProjectScreen> {
     setState(() => _wasSubmitted = true);
     if (queue == null) return;
     final messages = Messages.of(context);
-    final navigator = Navigator.of(context);
     final tracks = context.read<TrackRepository>();
     final project = queue.accepted;
     setState(() {
@@ -195,8 +194,10 @@ class _AddToProjectScreenState extends State<AddToProjectScreen> {
       entry.content.linkedTo(project.id),
     );
     final name = projectName(messages, project);
+    if (!mounted) return;
     if (linked is Failed) {
-      navigator.pop(
+      leaveRoute(
+        context,
         UnlinkedTrack(
           entryId: entry.id,
           projectId: project.id,
@@ -206,8 +207,8 @@ class _AddToProjectScreenState extends State<AddToProjectScreen> {
       );
       return;
     }
-    if (mounted) showNotice(context, messages.trackAddDone(name));
-    navigator.pop();
+    showNotice(context, messages.trackAddDone(name));
+    leaveRoute(context);
   }
 
   @override

@@ -232,7 +232,7 @@ void main() {
     two.server.isOffline = true;
     two.app.resumes.queueOf(publicResumeId)!.edit(secret);
     final first = two.app.session.signOut();
-    final second = two.app.session.forgetAccount();
+    final second = two.app.session.end(() async => const Done(null));
     await Future.wait([first, second]);
     expect(two.files, isEmpty);
     await two.pass(const Duration(minutes: 1));

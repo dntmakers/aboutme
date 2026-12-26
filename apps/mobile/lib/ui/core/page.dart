@@ -11,10 +11,11 @@ import 'buttons.dart';
 import 'clamped_text.dart';
 import 'colors.dart';
 import 'notices.dart';
+import 'pinned.dart';
 
 const double wideLayout = 840;
 const double _mediumLayout = 600;
-const double _crampedHeight = 300;
+const double _formExtent = 20000;
 
 double contentWidth(double available) {
   if (available >= wideLayout - 80) return 640;
@@ -60,6 +61,7 @@ class AppPage extends StatefulWidget {
     this.onRefresh,
     this.leading,
     this.canPop = true,
+    this.isForm = false,
     this.onBlockedPop,
     super.key,
   });
@@ -76,6 +78,7 @@ class AppPage extends StatefulWidget {
   final Future<void> Function()? onRefresh;
   final Widget? leading;
   final bool canPop;
+  final bool isForm;
   final VoidCallback? onBlockedPop;
 
   @override
@@ -89,6 +92,7 @@ class _AppPageState extends State<AppPage> {
   @override
   void didUpdateWidget(AppPage old) {
     super.didUpdateWidget(old);
+    if (old.result == null && widget.result != null) _closeKeyboard();
     final id = widget.resultId;
     if (id == null || id == old.resultId) return;
     WidgetsBinding.instance.addPostFrameCallback((_) => _showTop());
@@ -98,6 +102,13 @@ class _AppPageState extends State<AppPage> {
   void dispose() {
     _scroll.dispose();
     super.dispose();
+  }
+
+  void _closeKeyboard() {
+    final focus = FocusManager.instance.primaryFocus;
+    if (focus?.context?.findAncestorStateOfType<_AppPageState>() == this) {
+      focus?.unfocus();
+    }
   }
 
   void _showTop() {
@@ -144,34 +155,33 @@ class _AppPageState extends State<AppPage> {
         builder: (context, constraints) => _page(
           context,
           title,
-          isShort: _isShort(context, constraints),
+          height: constraints.maxHeight,
           isOffline: isOffline,
         ),
       ),
     );
   }
 
-  static bool _isShort(BuildContext context, BoxConstraints constraints) =>
-      View.of(context).viewInsets.bottom > 0 &&
-      constraints.maxHeight - MediaQuery.viewInsetsOf(context).bottom <
-          _crampedHeight;
-
   Widget _page(
     BuildContext context,
     String? title, {
-    required bool isShort,
+    required double height,
     required bool isOffline,
   }) {
-    final bottom = isShort ? null : widget.bottom;
+    final bottom = widget.bottom;
     final result = widget.result;
+    final barHeight = widget.titleDetail == null
+        ? 56.0
+        : titleBarHeight(context);
+    final top = MediaQuery.paddingOf(context).top;
+    final hidesBar =
+        title == null || isCramped(context, height - top - barHeight);
     return Scaffold(
-      appBar: title == null
+      appBar: hidesBar
           ? null
           : AppBar(
               leading: widget.leading,
-              toolbarHeight: widget.titleDetail == null
-                  ? 56
-                  : titleBarHeight(context),
+              toolbarHeight: barHeight,
               centerTitle: context.read<AppState>().info.isApple,
               title: MediaQuery.withClampedTextScaling(
                 maxScaleFactor: 1.5,
@@ -191,7 +201,9 @@ class _AppPageState extends State<AppPage> {
                   ],
                 ),
               ),
-              actions: widget.actions,
+              actions: [
+                for (final action in widget.actions) BarAction(child: action),
+              ],
               shape: _isScrolled
                   ? Border(
                       bottom: BorderSide(color: context.colors.outlineVariant),
@@ -200,28 +212,26 @@ class _AppPageState extends State<AppPage> {
             ),
       bottomNavigationBar: bottom == null && result == null
           ? null
-          : Padding(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.viewInsetsOf(context).bottom,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (result != null)
-                    SafeArea(
+          : PinnedActions(
+              taken:
+                  top +
+                  (hidesBar ? 0 : barHeight) +
+                  (isOffline ? connectionLineHeight(context) : 0),
+              result: result == null
+                  ? null
+                  : SafeArea(
                       top: false,
                       bottom: bottom == null,
                       child: _Result(result),
                     ),
-                  if (bottom != null) BottomActions(child: bottom),
-                ],
-              ),
+              bottom: bottom == null ? null : BottomActions(child: bottom),
             ),
       body: SafeArea(
-        top: title == null,
+        top: hidesBar,
         child: Column(
           children: [
-            ConnectionLine(isOffline: isOffline),
+            if (title == null || !hidesBar)
+              ConnectionLine(isOffline: isOffline),
             Expanded(
               child: NotificationListener<ScrollNotification>(
                 onNotification: _onScroll,
@@ -241,6 +251,9 @@ class _AppPageState extends State<AppPage> {
         final margin = constraints.maxWidth >= _mediumLayout ? 24.0 : 16.0;
         return ListView(
           controller: _scroll,
+          scrollCacheExtent: widget.isForm
+              ? const ScrollCacheExtent.pixels(_formExtent)
+              : null,
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: EdgeInsets.symmetric(vertical: 16, horizontal: margin),
           children: [
@@ -263,6 +276,16 @@ class _AppPageState extends State<AppPage> {
         ? list
         : RefreshIndicator(onRefresh: refresh, child: list);
   }
+}
+
+class BarAction extends StatelessWidget {
+  const BarAction({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      MediaQuery.withClampedTextScaling(maxScaleFactor: 1.5, child: child);
 }
 
 class _Result extends StatelessWidget {

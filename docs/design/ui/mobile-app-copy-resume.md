@@ -250,7 +250,6 @@ The photo rows of this group are on the
 | `sectionEmpty`                        | Phần này chưa có mục nào.                                 | This section has no entries yet.                                         |
 | `sectionHeadingHint(name)`            | Để trống để dùng tên mặc định “{name}”.                   | Leave empty to use the default name “{name}”.                            |
 | `sectionDeletePublic(link)`           | CV đang công khai. Phần này sẽ biến mất khỏi {link} ngay. | This resume is public. The section leaves {link} at once.                |
-| `reorderHandle(name)`                 | Kéo để đổi vị trí {name}                                  | Drag to move {name}                                                      |
 | `reorderMoved(name, position, total)` | Đã chuyển {name} đến vị trí {position} trên {total}.      | Moved {name} to position {position} of {total}.                          |
 | `arrangeLead`                         | Đổi thứ tự, cột và các phần của CV.                       | Change the order, column and sections of the resume.                     |
 | `arrangeColumnsNote`                  | Số cột do mẫu quyết định. Đổi mẫu trên web.               | The template sets the number of columns. Change the template on the web. |

@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import '../../document/fields.dart';
 import '../../document/project.dart';
+import '../../document/revision.dart';
+import '../../repositories/account_lease.dart';
 import '../../repositories/outcome.dart';
 import '../../repositories/project_repository.dart';
 import '../../repositories/track.dart';
@@ -22,10 +24,12 @@ class TrackFormViewModel extends ViewModel {
     this._drafts,
     this._projects, {
     required String? entryId,
-  }) : _id = entryId ?? newTrackId {
+  }) : _id = entryId ?? newTrackId,
+       _owner = _drafts.owner {
     if (_projects.projects == null) unawaited(_projects.load());
     watch(_projects);
-    final draft = _drafts.reopen(_id);
+    _drafts.addListener(_draftsChanged);
+    final draft = _drafts.find(_id);
     if (draft != null) {
       _restore(draft);
     } else if (entryId == null) {
@@ -45,8 +49,10 @@ class TrackFormViewModel extends ViewModel {
   final TrackDrafts _drafts;
   final ProjectRepository _projects;
   final String _id;
+  final AccountLease? _owner;
 
   TrackEntry? _entry;
+  TrackContent? _queued;
   late TrackContent _base;
   bool _isReady = false;
   bool _isBusy = false;
@@ -77,6 +83,11 @@ class TrackFormViewModel extends ViewModel {
   bool get isNew => _entry == null;
 
   bool get wasRestored => _wasRestored;
+
+  bool get isQueued => switch (_queued) {
+    final TrackContent queued => sameTrack(queued, content),
+    null => false,
+  };
 
   int get generation => _generation;
 
@@ -137,8 +148,7 @@ class TrackFormViewModel extends ViewModel {
     projectId: projectId,
   );
 
-  bool get isChanged =>
-      _isReady && jsonEncode(content.toJson()) != jsonEncode(_base.toJson());
+  bool get isChanged => _isReady && !sameTrack(content, _base);
 
   bool get needsTitle => title.trim().isEmpty;
 
@@ -160,20 +170,43 @@ class TrackFormViewModel extends ViewModel {
     _typing = Timer(_draftDelay, keepDraft);
   }
 
-  void keepDraft() {
+  Future<bool> keepDraft() async {
     _typing?.cancel();
     _typing = null;
-    if (!_isReady || _isBusy || _isFinished) return;
+    if (!_isReady || _isBusy || _isFinished || !_owner.holds) return true;
     if (isChanged) {
-      _drafts.keep(_id, content, entry: _entry);
-    } else {
-      unawaited(_drafts.discard(_id));
+      return _drafts.keep(_id, content, entry: _entry, owner: _owner);
     }
+    await _drafts.discard(_id);
+    return true;
+  }
+
+  void _draftsChanged() {
+    if (isDisposed || !_isReady || _isFinished) return;
+    final draft = _drafts.find(_id);
+    final wasQueued = _queued != null;
+    _queued = draft != null && draft.isQueued ? draft.content : null;
+    final latest = draft?.entry ?? _drafts.sentAs(_id);
+    final known = _entry;
+    if (latest != null &&
+        (known == null ||
+            compareRevision(known.revision, latest.revision) < 0)) {
+      _entry = latest;
+      _base = latest.content;
+      if (isChanged) {
+        _keepSoon();
+      } else {
+        _wasRestored = false;
+      }
+    }
+    if (wasQueued && !_isBusy) _problem = draft?.problem ?? _problem;
+    changed();
   }
 
   void _restore(TrackDraft draft) {
     _entry = draft.entry;
     _use(draft.content);
+    _queued = draft.isQueued ? draft.content : null;
     _base = draft.entry?.content ?? _blank;
     _problem = draft.problem;
     _wasRestored = true;
@@ -208,7 +241,8 @@ class TrackFormViewModel extends ViewModel {
   }
 
   Future<void> reload() async {
-    final outcome = await _tracks.read(_id);
+    final entryId = _entry?.id ?? _id;
+    final outcome = await _tracks.read(entryId);
     if (isDisposed) return;
     switch (outcome) {
       case Done(:final value):
@@ -219,7 +253,7 @@ class TrackFormViewModel extends ViewModel {
       case Failed(:final failure):
         if (failure.kind == FailureKind.notFound) {
           _isGone = true;
-          _tracks.forget(_id);
+          _tracks.forget(entryId);
         } else if (_isReady) {
           _problem = TrackDraftProblem.refused;
         } else {
@@ -327,6 +361,7 @@ class TrackFormViewModel extends ViewModel {
   @override
   void dispose() {
     if (_typing?.isActive ?? false) scheduleMicrotask(keepDraft);
+    _drafts.removeListener(_draftsChanged);
     super.dispose();
   }
 }

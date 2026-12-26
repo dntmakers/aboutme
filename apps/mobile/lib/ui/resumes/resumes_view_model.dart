@@ -95,8 +95,11 @@ class ResumesViewModel extends ViewModel {
     }
   }
 
-  Future<Outcome<void>> delete(ResumeSummary summary) async {
-    final outcome = await _resumes.delete(summary);
+  Future<Outcome<void>> delete(
+    ResumeSummary summary, {
+    bool isResend = false,
+  }) async {
+    final outcome = await _resumes.delete(summary, isResend: isResend);
     if (outcome case Failed(:final failure)) {
       if (failure.kind == FailureKind.changed) await refresh();
       if (failure.kind == FailureKind.notFound) {

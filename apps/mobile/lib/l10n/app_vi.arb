@@ -697,14 +697,6 @@
       }
     }
   },
-  "reorderHandle": "Kéo để đổi vị trí {name}",
-  "@reorderHandle": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "reorderMoved": "Đã chuyển {name} đến vị trí {position} trên {total}.",
   "@reorderMoved": {
     "placeholders": {
@@ -1152,6 +1144,7 @@
   },
   "publishSummaryPrivate": "CV này vẫn riêng tư. Bật CV công khai để xuất bản.",
   "publishSummaryPdf": "Người xem tải được PDF.",
+  "publishSummaryShowcase": "Ai cũng thấy được CV này trong trang Cộng đồng, không cần có liên kết.",
   "publishShows": "Trang công khai hiển thị {items}. Mục bạn đã ẩn không xuất hiện.",
   "@publishShows": {
     "placeholders": {
@@ -1190,6 +1183,7 @@
     }
   },
   "publishNeedsAddress": "Nhập đường dẫn để xuất bản.",
+  "publishUnknownPrivate": "Chưa rõ thay đổi đã được lưu chưa. Bấm Thử lại để kiểm tra an toàn.",
   "publishUnpublishTitle": "Hủy xuất bản CV này?",
   "publishUnpublishNote": "Bạn có thể xuất bản lại sau.",
   "publishAddressTitle": "Đổi đường dẫn công khai?",
@@ -2493,6 +2487,7 @@
   "trackDraftRestored": "Đã khôi phục phần bạn viết dở.",
   "trackDraftDiscard": "Bỏ bản nháp",
   "trackDraftKept": "Đã giữ bản nháp trên thiết bị này.",
+  "trackDraftNotKept": "Thiết bị này không lưu được bản nháp. Hãy giữ ứng dụng mở và thử lại.",
   "trackMaybeSaved": "Chưa rõ mục này đã được lưu chưa. Hãy xem lại danh sách trước khi lưu lần nữa.",
   "trackNeedsTitle": "Thêm tiêu đề để lưu."
 }

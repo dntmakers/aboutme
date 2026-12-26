@@ -151,6 +151,9 @@ class StatusBanner extends StatelessWidget {
 
 const Duration _backShown = Duration(seconds: 4);
 
+double connectionLineHeight(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(18) + 14;
+
 class ConnectionLine extends StatefulWidget {
   const ConnectionLine({required this.isOffline, super.key});
 

@@ -184,7 +184,11 @@ class _ResumesBody extends StatelessWidget {
           icon: Icons.delete_outline,
           isDestructive: true,
           onSelected: () => unawaited(
-            confirmDeleteResume(context, summary, () => model.delete(summary)),
+            confirmDeleteResume(
+              context,
+              summary,
+              ({isResend = false}) => model.delete(summary, isResend: isResend),
+            ),
           ),
         ),
       ],

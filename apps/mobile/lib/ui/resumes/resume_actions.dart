@@ -12,15 +12,23 @@ import '../core/failure_text.dart';
 import '../core/notices.dart';
 import '../core/sheets.dart';
 
-const String deleteWord = 'DELETE';
-
 Future<bool> confirmDeleteResume(
   BuildContext context,
   ResumeSummary summary,
-  Future<Outcome<void>> Function() delete,
+  Send<void> send,
 ) {
   final messages = Messages.of(context);
   final metadata = summary.metadata;
+  Future<ActionResult> delete({bool isResend = false}) async =>
+      switch (await send(isResend: isResend)) {
+        Done() => const ActionDone(),
+        Failed(failure: Failure(kind: FailureKind.reauthRequired)) =>
+          ActionNeedsReauth(() => delete(isResend: true)),
+        Failed(failure: Failure(kind: FailureKind.changed)) => ActionFailed(
+          messages.listResumeChanged,
+        ),
+        Failed(:final failure) => ActionFailed(failureText(messages, failure)),
+      };
   return showConfirm(
     context,
     title: messages.listDeleteTitle,
@@ -33,13 +41,7 @@ Future<bool> confirmDeleteResume(
     kind: ButtonKind.destructive,
     typedWord: deleteWord,
     typedLabel: messages.listDeleteInput,
-    onConfirm: () async => switch (await delete()) {
-      Done() => const ActionDone(),
-      Failed(failure: Failure(kind: FailureKind.changed)) => ActionFailed(
-        messages.listResumeChanged,
-      ),
-      Failed(:final failure) => ActionFailed(failureText(messages, failure)),
-    },
+    onConfirm: delete,
   );
 }
 

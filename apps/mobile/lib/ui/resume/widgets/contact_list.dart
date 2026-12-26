@@ -255,6 +255,10 @@ class _ContactCard extends StatelessWidget {
     final messages = Messages.of(context);
     final type = contact['type']! as String;
     final display = contact['display'] as String? ?? 'short';
+    final name = [
+      contactTypeName(messages, type),
+      contact['value'] as String? ?? '',
+    ].where((part) => part.isNotEmpty).join(' ');
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(12),
@@ -283,7 +287,7 @@ class _ContactCard extends StatelessWidget {
               ),
               NamedIconButton(
                 icon: moreIcon(context),
-                name: messages.fieldsPersonalMoreOptions,
+                name: messages.tracksOptions(name),
                 onPressed: onMore,
               ),
             ],

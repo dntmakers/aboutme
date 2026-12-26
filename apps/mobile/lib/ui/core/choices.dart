@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'colors.dart';
+import 'large_text.dart';
 
 class Choice<T> {
   const Choice(this.value, this.label, {this.name});
@@ -24,8 +25,51 @@ class SegmentedPill<T> extends StatelessWidget {
   final ValueChanged<T> onSelected;
   final bool isExpanded;
 
+  bool _fits(BuildContext context, double width) {
+    if (!isExpanded || !hasLargeText(context)) return true;
+    final painter = TextPainter(
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    );
+    final room = width / choices.length - 32;
+    final fits = choices.every((choice) {
+      painter
+        ..text = TextSpan(text: choice.label, style: context.text.titleSmall)
+        ..layout();
+      return painter.width <= room;
+    });
+    painter.dispose();
+    return fits;
+  }
+
   @override
-  Widget build(BuildContext context) => DecoratedBox(
+  Widget build(BuildContext context) => isExpanded
+      ? LayoutBuilder(
+          builder: (context, constraints) =>
+              _fits(context, constraints.maxWidth)
+              ? _row(context)
+              : _column(context),
+        )
+      : _row(context);
+
+  Widget _column(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: context.colors.surfaceDim,
+      borderRadius: BorderRadius.circular(24),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [for (final choice in choices) _segment(choice)],
+    ),
+  );
+
+  Widget _segment(Choice<T> choice) => _Segment(
+    choice: choice,
+    isSelected: choice.value == selected,
+    onPressed: () => onSelected(choice.value),
+  );
+
+  Widget _row(BuildContext context) => DecoratedBox(
     decoration: ShapeDecoration(
       color: context.colors.surfaceDim,
       shape: const StadiumBorder(),
@@ -36,11 +80,7 @@ class SegmentedPill<T> extends StatelessWidget {
         for (final choice in choices)
           Flexible(
             fit: isExpanded ? FlexFit.tight : FlexFit.loose,
-            child: _Segment(
-              choice: choice,
-              isSelected: choice.value == selected,
-              onPressed: () => onSelected(choice.value),
-            ),
+            child: _segment(choice),
           ),
       ],
     ),

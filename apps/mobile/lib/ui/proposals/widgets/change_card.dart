@@ -11,6 +11,7 @@ import '../../core/chips.dart';
 import '../../core/colors.dart';
 import '../../core/dashed_box.dart';
 import '../../core/formats.dart';
+import '../../core/large_text.dart';
 import '../../core/notices.dart';
 import '../../core/page.dart';
 import '../../resume/resume_screen.dart';
@@ -246,14 +247,7 @@ class _ChangeCardState extends State<ChangeCard> {
       ] else ...[
         if (model.isBlocked)
           ExcludeSemantics(child: BlockedReason(messages.proposalsBlocked)),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: accept),
-            const SizedBox(width: 8),
-            Expanded(child: reject),
-          ],
-        ),
+        ButtonPair(first: accept, second: reject),
       ],
     ];
   }

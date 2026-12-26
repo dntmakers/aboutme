@@ -44,7 +44,7 @@ void main() {
       prepare: (app) => app.server.account.agents.first['connected'] = false,
     );
     final words = app.words;
-    final name = app.server.account.agents.first['name']! as String;
+    final name = app.server.account.agents.first['clientName']! as String;
     await app.go('/settings/agents');
     await app.see(words.agentsDisconnected);
     expect(find.text(words.agentsRevoke), findsNothing);

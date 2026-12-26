@@ -12,7 +12,9 @@ import 'buttons.dart';
 import 'choices.dart';
 import 'colors.dart';
 import 'fields.dart';
+import 'large_text.dart';
 import 'notices.dart';
+import 'pinned.dart';
 
 Future<T?> showAppSheet<T>(
   BuildContext context, {
@@ -97,6 +99,12 @@ class _SheetFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     final messages = Messages.of(context);
     final view = MediaQuery.of(context);
+    final isScrolledWhole = isTyping(context) || hasLargeText(context);
+    final header = Column(
+      key: const ValueKey('header'),
+      mainAxisSize: MainAxisSize.min,
+      children: _header(context, messages),
+    );
     return Padding(
       padding: EdgeInsets.only(bottom: view.viewInsets.bottom),
       child: ConstrainedBox(
@@ -106,47 +114,21 @@ class _SheetFrame extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Semantics(
-                label: messages.commonSheetHandle,
-                button: true,
-                onTap: () => Navigator.of(context).maybePop(),
-                child: SizedBox(
-                  height: 48,
-                  width: double.infinity,
-                  child: Center(
-                    child: DecoratedBox(
-                      decoration: ShapeDecoration(
-                        color: context.colors.outline,
-                        shape: const StadiumBorder(),
-                      ),
-                      child: const SizedBox(width: 32, height: 4),
-                    ),
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsetsDirectional.only(start: 16, end: 4),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Semantics(
-                        header: true,
-                        namesRoute: true,
-                        child: Text(title, style: context.text.titleLarge),
-                      ),
-                    ),
-                    NamedIconButton(
-                      icon: Icons.close,
-                      name: messages.commonClose,
-                      onPressed: () => Navigator.of(context).maybePop(),
-                    ),
-                  ],
-                ),
-              ),
+              if (!isScrolledWhole) header,
               Flexible(
+                key: const ValueKey('content'),
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                  child: child,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (isScrolledWhole) header,
+                      Padding(
+                        key: const ValueKey('content'),
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                        child: child,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -155,6 +137,46 @@ class _SheetFrame extends StatelessWidget {
       ),
     );
   }
+
+  List<Widget> _header(BuildContext context, Messages messages) => [
+    Semantics(
+      label: messages.commonSheetHandle,
+      button: true,
+      onTap: () => Navigator.of(context).maybePop(),
+      child: SizedBox(
+        height: 48,
+        width: double.infinity,
+        child: Center(
+          child: DecoratedBox(
+            decoration: ShapeDecoration(
+              color: context.colors.outline,
+              shape: const StadiumBorder(),
+            ),
+            child: const SizedBox(width: 32, height: 4),
+          ),
+        ),
+      ),
+    ),
+    Padding(
+      padding: const EdgeInsetsDirectional.only(start: 16, end: 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              header: true,
+              namesRoute: true,
+              child: Text(title, style: context.text.titleLarge),
+            ),
+          ),
+          NamedIconButton(
+            icon: Icons.close,
+            name: messages.commonClose,
+            onPressed: () => Navigator.of(context).maybePop(),
+          ),
+        ],
+      ),
+    ),
+  ];
 }
 
 class MenuItem {
@@ -246,7 +268,21 @@ class ActionFailed extends ActionResult {
 }
 
 class ActionNeedsReauth extends ActionResult {
-  const ActionNeedsReauth();
+  const ActionNeedsReauth(this.resend);
+
+  final Future<ActionResult> Function() resend;
+}
+
+void leaveRoute(BuildContext context, [Object? result]) {
+  if (!context.mounted) return;
+  final route = ModalRoute.of(context);
+  if (route == null || !route.isActive) return;
+  final navigator = Navigator.of(context);
+  if (route.isCurrent) {
+    navigator.pop(result);
+  } else {
+    navigator.removeRoute(route, result);
+  }
 }
 
 Future<bool> showConfirm(
@@ -292,6 +328,7 @@ class DialogFrame extends StatelessWidget {
     backgroundColor: const Color(0x00000000),
     elevation: 0,
     insetPadding: const EdgeInsets.all(16),
+    insetAnimationDuration: Duration.zero,
     child: ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 480),
       child: DecoratedBox(
@@ -379,19 +416,20 @@ class _ConfirmDialogState extends State<_ConfirmDialog> {
       _isBusy = true;
       _failure = null;
     });
-    ActionResult result = await widget.onConfirm();
-    if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
-    if (result is ActionNeedsReauth) {
+    var result = await widget.onConfirm();
+    if (!mounted) return;
+    if (result case ActionNeedsReauth(:final resend)
+        when ModalRoute.isCurrentOf(context) ?? false) {
       final isConfirmed = await showReauth(context);
       if (!mounted) return;
       if (!isConfirmed) return setState(() => _isBusy = false);
-      result = await widget.onConfirm();
+      result = await resend();
       if (!mounted) return;
     }
     setState(() => _isBusy = false);
     switch (result) {
       case ActionDone():
-        Navigator.of(context).pop(true);
+        leaveRoute(context, true);
       case final ActionFailed failed:
         setState(() => _failure = failed);
       case ActionNeedsReauth():
@@ -407,7 +445,7 @@ class _ConfirmDialogState extends State<_ConfirmDialog> {
     final word = widget.typedWord;
     final failure = _failure;
     final isFinal = failure?.isFinal ?? false;
-    final isReady = !_isBusy && (word == null || _typed.trim() == word);
+    final isReady = !_isBusy && (word == null || isTyped(word, _typed));
     return PopScope(
       canPop: !_isBusy,
       child: DialogFrame(
@@ -473,25 +511,30 @@ class _ConfirmDialogState extends State<_ConfirmDialog> {
   }
 }
 
-Future<Outcome<T>?> sendConfirmed<T>(
-  BuildContext context,
-  Future<Outcome<T>> Function() send,
-) async {
+const String deleteWord = 'DELETE';
+
+bool isTyped(String word, String typed) => typed.trim().toUpperCase() == word;
+
+typedef Send<T> = Future<Outcome<T>> Function({bool isResend});
+
+Future<Outcome<T>?> sendConfirmed<T>(BuildContext context, Send<T> send) async {
   final outcome = await send();
   if (outcome case Failed(failure: Failure(kind: FailureKind.reauthRequired))
       when context.mounted) {
-    return await showReauth(context) ? send() : null;
+    return await showReauth(context) ? send(isResend: true) : null;
   }
   return outcome;
 }
 
 Future<bool> showReauth(BuildContext context) async {
+  final session = context.read<AppState>().session;
+  final account = session.accountId;
   final done = await showAppSheet<bool>(
     context,
     title: Messages.of(context).reauthTitle,
     builder: (context) => const _Reauth(),
   );
-  return done ?? false;
+  return (done ?? false) && account != null && session.accountId == account;
 }
 
 class _Reauth extends StatefulWidget {
@@ -517,10 +560,7 @@ class _ReauthState extends State<_Reauth> {
       () => state.session.confirmIdentity(language: state.language.name),
     );
     if (!mounted) return;
-    if (outcome == ReauthOutcome.done) {
-      Navigator.of(context).pop(true);
-      return;
-    }
+    if (outcome == ReauthOutcome.done) return leaveRoute(context, true);
     setState(() {
       _isWaiting = false;
       _error = switch (outcome) {

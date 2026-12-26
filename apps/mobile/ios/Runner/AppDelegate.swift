@@ -35,16 +35,27 @@ import UIKit
           result(FlutterError(code: "busy", message: nil, details: nil))
           return
         }
+        guard FileManager.default.isReadableFile(atPath: path), let top = Self.front(of: screen)
+        else {
+          result(FlutterError(code: "failed", message: nil, details: nil))
+          return
+        }
         let saving = FileSave { isSaved in
           self.saving = nil
           result(isSaved)
         }
         self.saving = saving
-        saving.start(URL(fileURLWithPath: path), over: screen)
+        saving.start(URL(fileURLWithPath: path), over: top)
       default:
         result(FlutterMethodNotImplemented)
       }
     }
+  }
+
+  private static func front(of screen: UIViewController) -> UIViewController? {
+    var top = screen
+    while let next = top.presentedViewController, !next.isBeingDismissed { top = next }
+    return top.viewIfLoaded?.window == nil ? nil : top
   }
 
   private func protectLocalFiles() {
@@ -64,26 +75,37 @@ import UIKit
   }
 }
 
-private final class FileSave: NSObject, UIDocumentPickerDelegate {
-  private let finish: (Bool) -> Void
+private final class FileSave: NSObject, UIDocumentPickerDelegate,
+  UIAdaptivePresentationControllerDelegate
+{
+  private var onEnd: ((Bool) -> Void)?
 
-  init(finish: @escaping (Bool) -> Void) {
-    self.finish = finish
+  init(onEnd: @escaping (Bool) -> Void) {
+    self.onEnd = onEnd
   }
 
-  func start(_ file: URL, over screen: UIViewController) {
+  func start(_ file: URL, over top: UIViewController) {
     let picker = UIDocumentPickerViewController(forExporting: [file], asCopy: true)
     picker.delegate = self
-    var top = screen
-    while let next = top.presentedViewController { top = next }
     top.present(picker, animated: true)
+    picker.presentationController?.delegate = self
+  }
+
+  private func end(_ isSaved: Bool) {
+    let onEnd = self.onEnd
+    self.onEnd = nil
+    onEnd?(isSaved)
   }
 
   func documentPicker(_ picker: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-    finish(!urls.isEmpty)
+    end(!urls.isEmpty)
   }
 
   func documentPickerWasCancelled(_ picker: UIDocumentPickerViewController) {
-    finish(false)
+    end(false)
+  }
+
+  func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+    end(false)
   }
 }

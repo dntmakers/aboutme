@@ -20,6 +20,20 @@ Future<bool> confirmRestore(
   final history = context.read<HistoryRepository>();
   final time = formats.time(version.summary.startedAt);
   final metadata = resume.savedMetadata;
+  Future<ActionResult> restore({bool isResend = false}) async {
+    final outcome = await history.restore(
+      resume.resumeId,
+      version.summary.id,
+      isResend: isResend,
+    );
+    return switch (outcome) {
+      Done() => const ActionDone(),
+      Failed(failure: Failure(kind: FailureKind.reauthRequired)) =>
+        ActionNeedsReauth(() => restore(isResend: true)),
+      Failed(:final failure) => _failed(messages, failure),
+    };
+  }
+
   return showConfirm(
     context,
     title: messages.historyRestoreTitle(time),
@@ -38,18 +52,7 @@ Future<bool> confirmRestore(
     ],
     action: messages.historyRestore,
     busyLabel: messages.historyRestoring,
-    onConfirm: () async {
-      final outcome = await history.restore(
-        resume.resumeId,
-        version.summary.id,
-      );
-      switch (outcome) {
-        case Done():
-          return const ActionDone();
-        case Failed(:final failure):
-          return _failed(messages, failure);
-      }
-    },
+    onConfirm: restore,
   );
 }
 
@@ -64,7 +67,6 @@ ActionResult _failed(Messages messages, Failure failure) {
     );
   }
   return switch (failure.kind) {
-    FailureKind.reauthRequired => const ActionNeedsReauth(),
     FailureKind.changed => ActionFailed(messages.historyRestoreChanged),
     FailureKind.notFound => ActionFailed(
       messages.historyVersionGone,

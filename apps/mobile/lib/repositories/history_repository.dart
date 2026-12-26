@@ -92,11 +92,13 @@ class HistoryRepository {
 
   Future<Outcome<AcceptedResume>> restore(
     String resumeId,
-    String checkpointId,
-  ) => _resumes.changeDirectly(
+    String checkpointId, {
+    bool isResend = false,
+  }) => _resumes.changeDirectly(
     resumeId,
     name: 'restore',
     intent: checkpointId,
+    isResend: isResend,
     build: (accepted, key) => ApiRequest(
       ApiOperation.restoreResumeCheckpoint,
       path: {'id': resumeId, 'checkpointId': checkpointId},

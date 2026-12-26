@@ -12,6 +12,7 @@ import '../../core/fields.dart';
 import '../../core/page.dart';
 import '../../core/sheets.dart';
 import '../publish_view_model.dart';
+import 'publish_issue.dart';
 
 class AccessFields extends StatelessWidget {
   const AccessFields({super.key});
@@ -33,12 +34,14 @@ class AccessFields extends StatelessWidget {
           label: messages.publishLive,
           help: messages.publishLiveHelp,
           value: draft.live,
-          onChanged: isBusy ? null : (live) => model.setLive(live: live),
+          onChanged: isBusy
+              ? null
+              : (live) => model.change(draft.copyWith(live: live)),
         ),
         SwitchRow(
           label: messages.publishDownload,
           help: messages.publishDownloadHelp,
-          value: draft.downloadEnabled,
+          value: draft.offersDownload,
           onChanged: needsLive
               ? null
               : (value) => model.change(draft.copyWith(downloadEnabled: value)),
@@ -48,7 +51,7 @@ class AccessFields extends StatelessWidget {
           help: draft.signInToView
               ? messages.publishDiscoveryOffForSignIn
               : messages.publishDiscoveryHelp,
-          value: draft.seoGeoEnabled,
+          value: draft.isFindable,
           onChanged: needsLive || draft.signInToView
               ? null
               : (value) => model.change(draft.copyWith(seoGeoEnabled: value)),
@@ -60,14 +63,7 @@ class AccessFields extends StatelessWidget {
             value: draft.signInToView,
             onChanged: isBusy
                 ? null
-                : (value) => model.change(
-                    value
-                        ? draft.copyWith(
-                            signInToView: true,
-                            seoGeoEnabled: false,
-                          )
-                        : draft.copyWith(signInToView: false),
-                  ),
+                : (value) => model.change(draft.copyWith(signInToView: value)),
           ),
         SwitchRow(
           label: messages.publishShowcaseLabel,
@@ -76,24 +72,26 @@ class AccessFields extends StatelessWidget {
               : draft.signInToView
               ? messages.publishShowcaseNeedsOpenView
               : messages.publishShowcaseHelp,
-          value: draft.showcaseEnabled,
+          value: draft.isInShowcase,
           error: showcaseIssue == 'requires_open_view'
               ? messages.publishShowcaseIssueOpenView
               : showcaseIssue == null
               ? null
               : messages.publishIssueRequiresLive,
-          onChanged:
-              isBusy ||
-                  !draft.showcaseEnabled && (!draft.live || draft.signInToView)
+          onChanged: needsLive || draft.signInToView
               ? null
               : (value) => model.change(draft.copyWith(showcaseEnabled: value)),
         ),
-        if (draft.showcaseEnabled)
+        if (draft.isInShowcase)
           PickerField(
             label: messages.publishShowcaseRoleLabel,
             hint: messages.publishShowcaseRoleHint,
             value: _roleName(messages, draft.showcaseRole),
-            onPressed: needsLive || draft.signInToView
+            error: switch (model.issueOf('showcaseRole')) {
+              null => null,
+              final code => publishIssueText(messages, code),
+            },
+            onPressed: isBusy
                 ? null
                 : () => unawaited(_chooseRole(context, model)),
           ),

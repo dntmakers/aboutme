@@ -98,6 +98,7 @@ class _ProposalGroupState extends State<ProposalGroup> {
             ExcludeSemantics(child: BlockedReason(messages.proposalsBlocked)),
           Wrap(
             spacing: 8,
+            runSpacing: 8,
             children: [
               if (proposal.open.length > 1)
                 AppButton(

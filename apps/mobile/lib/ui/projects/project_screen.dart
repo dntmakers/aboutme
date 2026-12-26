@@ -183,11 +183,7 @@ class _Project extends StatelessWidget {
     ProjectViewModel model,
   ) async {
     final router = GoRouter.of(context);
-    final isDeleted = await confirmDeleteProject(
-      context,
-      model,
-      () => model.delete(),
-    );
+    final isDeleted = await confirmDeleteProject(context, model, model.delete);
     if (isDeleted) router.go('/projects');
   }
 }
@@ -195,7 +191,7 @@ class _Project extends StatelessWidget {
 Future<bool> confirmDeleteProject(
   BuildContext context,
   ProjectViewModel model,
-  Future<Outcome<void>> Function() send, {
+  Send<void> send, {
   String? fallback,
 }) {
   final messages = Messages.of(context);
@@ -204,6 +200,21 @@ Future<bool> confirmDeleteProject(
     for (final summary in model.resumes ?? const <ResumeSummary>[])
       if (linked.contains(summary.id)) summary.metadata.title,
   ];
+  Future<ActionResult> delete({bool isResend = false}) async =>
+      switch (await send(isResend: isResend)) {
+        Done() => const ActionDone(),
+        Failed(failure: Failure(kind: FailureKind.reauthRequired)) =>
+          ActionNeedsReauth(() => delete(isResend: true)),
+        Failed(:final failure) => ActionFailed(
+          failureText(
+            messages,
+            failure,
+            fallback: failure.kind == FailureKind.changed
+                ? messages.trackAddProjectChanged
+                : fallback ?? messages.projectsTryAgain,
+          ),
+        ),
+      };
   return showConfirm(
     context,
     title: messages.projectsDeleteTitle,
@@ -216,18 +227,7 @@ Future<bool> confirmDeleteProject(
     action: messages.projectsDeleteProject,
     busyLabel: messages.projectsWorking,
     kind: ButtonKind.destructive,
-    onConfirm: () async => switch (await send()) {
-      Done() => const ActionDone(),
-      Failed(failure: Failure(kind: FailureKind.reauthRequired)) =>
-        const ActionNeedsReauth(),
-      Failed(:final failure) => ActionFailed(
-        failureText(
-          messages,
-          failure,
-          fallback: fallback ?? messages.projectsTryAgain,
-        ),
-      ),
-    },
+    onConfirm: delete,
   );
 }
 

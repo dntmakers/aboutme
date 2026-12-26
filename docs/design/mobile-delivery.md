@@ -246,3 +246,8 @@ the production server with a separate account:
 - Delete the account in the app.
 - Read a resume and publish it with VoiceOver and with TalkBack, and at the
   largest text size.
+- On Android, turn on "Don't keep activities", save a PDF to the phone and to a
+  cloud folder, and open both. On iOS, close the save sheet by a swipe, then
+  save again.
+- Type the word that confirms a deletion with Gboard and with a Vietnamese Telex
+  keyboard.

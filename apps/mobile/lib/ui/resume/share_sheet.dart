@@ -34,10 +34,12 @@ class _ShareRows extends StatefulWidget {
   State<_ShareRows> createState() => _ShareRowsState();
 }
 
+enum _PdfTask { share, save }
+
 class _ShareRowsState extends State<_ShareRows> {
-  bool _isPreparing = false;
+  _PdfTask? _running;
   bool _asksAboutSaved = false;
-  bool _savesFile = false;
+  _PdfTask _asked = _PdfTask.share;
   String? _error;
 
   String get _id => widget.metadata.id;
@@ -50,19 +52,19 @@ class _ShareRowsState extends State<_ShareRows> {
     return box is RenderBox ? box.localToGlobal(Offset.zero) & box.size : null;
   }
 
-  Future<void> _sharePdf(
+  Future<void> _run(
+    _PdfTask task,
     Rect? origin, {
     bool acceptsSaved = false,
-    bool savesFile = false,
   }) async {
     final messages = Messages.of(context);
     final resumes = context.read<ResumeRepository>();
     final pdfs = context.read<PdfRepository>();
     final device = context.read<DeviceServices>();
     setState(() {
-      _isPreparing = true;
+      _running = task;
       _asksAboutSaved = false;
-      _savesFile = savesFile;
+      _asked = task;
       _error = null;
     });
     final opened = await resumes.open(_id);
@@ -71,7 +73,7 @@ class _ShareRowsState extends State<_ShareRows> {
       if (!mounted) return;
       if (!settled) {
         setState(() {
-          _isPreparing = false;
+          _running = null;
           _asksAboutSaved = true;
         });
         return;
@@ -86,38 +88,54 @@ class _ShareRowsState extends State<_ShareRows> {
       Failed(:final failure) => Failed(failure),
     };
     if (!mounted) return;
-    setState(() {
-      _isPreparing = false;
-      if (outcome case Failed(:final failure)) {
-        _error = failureText(
+    String? problem;
+    switch (outcome) {
+      case Failed(:final failure):
+        problem = failureText(
           messages,
           failure,
           fallback: messages.sharePdfFailed,
         );
-      }
+      case Done(:final value) when task == _PdfTask.save:
+        problem = await _saveFile(device, value.file, messages);
+      case Done(:final value):
+        problem = await _shareFile(device, value.file, origin, messages);
+    }
+    if (!mounted) return;
+    setState(() {
+      _running = null;
+      _error = problem;
     });
-    if (outcome case Done(:final value)) {
-      if (savesFile) {
-        await _saveFile(device, value.file, messages);
-      } else {
-        await device.shareFile(value.file, origin: origin);
-      }
+  }
+
+  static Future<String?> _shareFile(
+    DeviceServices device,
+    File file,
+    Rect? origin,
+    Messages messages,
+  ) async {
+    try {
+      await device.shareFile(file, origin: origin);
+      return null;
+    } on Object {
+      return messages.sharePdfFailed;
     }
   }
 
-  Future<void> _saveFile(
+  Future<String?> _saveFile(
     DeviceServices device,
     File file,
     Messages messages,
   ) async {
     try {
       final isSaved = await device.saveFile(file);
-      if (!mounted || !isSaved) return;
+      if (!mounted || !isSaved) return null;
       final messenger = ScaffoldMessenger.of(context);
-      Navigator.of(context).pop();
+      leaveRoute(context);
       tellWith(messenger, messages.sharePdfSaveDone);
+      return null;
     } on Object {
-      if (mounted) setState(() => _error = messages.sharePdfSaveFailed);
+      return messages.sharePdfSaveFailed;
     }
   }
 
@@ -176,21 +194,23 @@ class _ShareRowsState extends State<_ShareRows> {
         ],
         Builder(
           builder: (context) => AppRow(
-            title: _isPreparing
+            title: _running == _PdfTask.share
                 ? messages.sharePreparingPdf
                 : messages.sharePdf,
             icon: Icons.picture_as_pdf_outlined,
-            onPressed: _isPreparing
+            onPressed: _running != null
                 ? null
-                : () => unawaited(_sharePdf(_origin(context))),
+                : () => unawaited(_run(_PdfTask.share, _origin(context))),
           ),
         ),
         AppRow(
-          title: messages.sharePdfSave,
+          title: _running == _PdfTask.save
+              ? messages.sharePreparingPdf
+              : messages.sharePdfSave,
           icon: Icons.save_alt,
-          onPressed: _isPreparing
+          onPressed: _running != null
               ? null
-              : () => unawaited(_sharePdf(null, savesFile: true)),
+              : () => unawaited(_run(_PdfTask.save, null)),
         ),
         if (!metadata.isPublic) MutedText(messages.shareDraftPdfNote),
         if (_error case final String error) ...[
@@ -214,13 +234,8 @@ class _ShareRowsState extends State<_ShareRows> {
           Builder(
             builder: (context) => AppButton(
               label: messages.sharePdfSaved,
-              onPressed: () => unawaited(
-                _sharePdf(
-                  _origin(context),
-                  acceptsSaved: true,
-                  savesFile: _savesFile,
-                ),
-              ),
+              onPressed: () =>
+                  unawaited(_run(_asked, _origin(context), acceptsSaved: true)),
             ),
           ),
           AppButton(

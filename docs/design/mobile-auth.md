@@ -269,10 +269,10 @@ reached, mint another credential, or approve an assistant.
 
 ## Recent sign-in and second factor
 
-Deleting the account and releasing a public address, which includes accepting a
-proposed project rename or deletion, need a sign-in within 15 minutes and, for
-an enrolled account, a factor proof in the same window. The server applies the
-same check to the native session row and answers `403 reauth_required`.
+Deleting the account and releasing a public address, also by deleting a resume
+or project that has one or by accepting such a proposal, need a sign-in within
+15 minutes and, for an enrolled account, a factor proof in the same window. The
+native session row is checked too, and the answer is `403 reauth_required`.
 
 The app then opens `/authorize/app` with `purpose=reauth`. The browser signs in
 again if its own proof is older than the window, second factor included. The app
@@ -280,7 +280,8 @@ sends the code to `POST /auth/native/reauth` with its bearer token. The server
 copies the browser session's proof times to the native session when the code
 belongs to the same user, and answers `204`. A code for another account answers
 `400 native_code_invalid` and changes nothing. The app then sends the refused
-request again by itself, once.
+request again by itself, once, with the same body, revision and key, so data
+changed meanwhile answers `412`. It never sends it for another account.
 
 A new native session starts with the proof times of the browser session that
 approved it.
@@ -294,13 +295,12 @@ approved it.
   the one seen least recently, in the exchange transaction. A native session
   records when it was last seen to the minute, so one in use outlives an idle
   one.
-- Sign out calls `POST /auth/logout`, then deletes the tokens and local data
-  whatever the answer. The browser may still be signed in; the app says so and
-  links the device list.
+- Sign out calls `POST /auth/logout`, then deletes the tokens and
+  [local data](mobile-sync.md#leaving-an-account) whatever the answer. The
+  browser may still be signed in; the app says so and links the device list.
 - Ending the app's own session from its device list signs the app out.
-- Account deletion uses `DELETE /me`. It revokes every session and deletes codes
-  and tokens with the account; the app then removes its local data and shows the
-  existing deletion copy. Both stores require deletion
+- Account deletion uses `DELETE /me`, which ends every session; the app then
+  removes its local data and says so. Both stores require deletion
   [inside](https://developer.apple.com/support/offering-account-deletion-in-your-app/)
   the app, and Google Play also requires a
   [web address](https://support.google.com/googleplay/android-developer/answer/13327111)

@@ -68,7 +68,8 @@ String? redirectOf(AppState state, Uri address) {
     case SessionStatus.loading:
       return path == _launch ? null : _launch;
     case SessionStatus.signedOut:
-      return path == _start || path == _deleted ? null : _start;
+      if (path == _start || path == _deleted) return null;
+      return state.session.isAccountDeleted ? _deleted : _start;
     case SessionStatus.signedIn:
     case SessionStatus.lost:
       break;

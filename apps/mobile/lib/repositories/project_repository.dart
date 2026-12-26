@@ -194,13 +194,17 @@ class ProjectRepository extends Observable {
 
   Future<Outcome<LibraryProject>> createFrom(Json content) => _create(content);
 
-  Future<Outcome<Set<String>>> delete(String projectId) async {
+  Future<Outcome<Set<String>>> delete(
+    String projectId, {
+    bool isResend = false,
+  }) async {
     final queue = _queues[projectId];
     final revision = queue?.accepted.revision ?? find(projectId)?.revision;
     if (revision == null) return const Failed(Failure(FailureKind.notFound));
     final lease = _scope.current;
     final outcome = (await _requests.send(
       'delete:$projectId',
+      isResend: isResend,
       build: (key) => ApiRequest(
         ApiOperation.deleteProject,
         path: {'id': projectId},
@@ -222,13 +226,19 @@ class ProjectRepository extends Observable {
 
   Future<Outcome<LibraryProject>> changeAddress(
     String projectId,
-    String slug,
-  ) => replace(projectId, (project) => {...project.content, 'slug': slug});
+    String slug, {
+    bool isResend = false,
+  }) => replace(
+    projectId,
+    (project) => {...project.content, 'slug': slug},
+    isResend: isResend,
+  );
 
   Future<Outcome<LibraryProject>> replace(
     String projectId,
-    Json Function(LibraryProject accepted) change,
-  ) async {
+    Json Function(LibraryProject accepted) change, {
+    bool isResend = false,
+  }) async {
     final lease = _scope.current;
     final queue = _queues[projectId];
     if (queue == null) return const Failed(Failure(FailureKind.notFound));
@@ -242,6 +252,7 @@ class ProjectRepository extends Observable {
     final outcome = (await _requests.send(
       'replace:$projectId',
       intent: '${accepted.revision}:${jsonEncode(body)}',
+      isResend: isResend,
       build: (key) => ApiRequest.json(
         ApiOperation.replaceProject,
         path: {'id': projectId},

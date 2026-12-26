@@ -286,7 +286,8 @@ is disabled and `tracksLimitReached` shows under the header.
 - **On this device.** While drafts exist, `tracksOnDevice` heads a card above
   the filters: one row per draft with its title or `tracksUntitled`,
   `tracksDraft`, `tracksQueued` or `tracksNeedsReview`, its date, and
-  `trackDraftDiscard`, which asks. A row opens its form.
+  `trackDraftDiscard`, which asks. A row opens its form, and a queued one is
+  still sent unless it is changed.
 - **Filters.** A search field, `tracksSearch`, takes the row with a 48 dp filter
   button named `tracksFilters`, or `tracksActiveFilters` while any is on. Search
   runs on the keyboard's search action and 300 ms after typing stops. The button
@@ -322,8 +323,9 @@ is disabled and `tracksLimitReached` shows under the header.
 **Track.** The entry form, titled `tracksNew` or `trackEditTitle`. Saving is
 explicit: the bottom action bar holds Save, enabled when something changed and
 no field is invalid, else under `trackNeedsTitle`, `commonFixFields` or
-`commonNothingChanged`. Back keeps the draft and says `trackDraftKept`; opening
-it again shows `trackDraftRestored` with `trackDraftDiscard`.
+`commonNothingChanged`. Back keeps the draft and says `trackDraftKept`, or
+`trackDraftNotKept` when the disk refused it; opening it again shows
+`trackDraftRestored`, or `tracksQueued`, with `trackDraftDiscard`.
 
 | Field        | Control                                                                                                                                                                                |
 | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

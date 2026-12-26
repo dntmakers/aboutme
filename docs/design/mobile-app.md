@@ -260,10 +260,13 @@ Direct packages are pinned to exact versions in `pubspec.yaml`, and
 
 Saving the PDF uses no package: the app's own platform channel opens Android's
 `ACTION_CREATE_DOCUMENT` or iOS's `UIDocumentPickerViewController` and copies
-one file, which a file-picker package would wrap with much more native code. All
-packages are MIT, BSD or Apache licensed. A new direct package needs a reason in
-this table. The package tree must contain no analytics, advertising, crash or
-attribution SDK, and a test fails on a denied name in `pubspec.lock`.
+one file, which a file-picker package would wrap with much more native code.
+Android may end the activity while its picker is open, so the activity keeps its
+own copy of the PDF and finishes the save when it is created again; a copy that
+fails deletes the empty file. All packages are MIT, BSD or Apache licensed. A
+new direct package needs a reason in this table. The package tree must contain
+no analytics, advertising, crash or attribution SDK, and a test fails on a
+denied name in `pubspec.lock`.
 
 ## Platforms
 

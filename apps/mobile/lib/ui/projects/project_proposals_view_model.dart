@@ -105,15 +105,18 @@ class ProjectProposalsViewModel extends ViewModel {
     if (_needsLoad) await load();
   }
 
-  Future<Outcome<void>> accept(ProjectProposal proposal) =>
-      _decide(proposal, Decision.accept, () async {
-        final outcome = await _proposals.acceptForProject(
-          _project.projectId,
-          proposal,
-          revision: _project.saved.revision,
-        );
-        return outcome.map((_) {});
-      });
+  Future<Outcome<void>> accept(
+    ProjectProposal proposal, {
+    bool isResend = false,
+  }) => _decide(proposal, Decision.accept, () async {
+    final outcome = await _proposals.acceptForProject(
+      _project.projectId,
+      proposal,
+      revision: _project.saved.revision,
+      isResend: isResend,
+    );
+    return outcome.map((_) {});
+  });
 
   Future<Outcome<void>> reject(ProjectProposal proposal) => _decide(
     proposal,

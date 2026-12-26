@@ -89,17 +89,26 @@ class PublishSettings {
     faviconEmoji: faviconEmoji ?? this.faviconEmoji,
   );
 
+  bool get offersDownload => live && downloadEnabled;
+
+  bool get isFindable => live && !signInToView && seoGeoEnabled;
+
+  bool get isInShowcase => live && !signInToView && showcaseEnabled;
+
+  bool isSameAs(PublishSettings other) =>
+      fingerprint.join('\n') == other.fingerprint.join('\n');
+
   List<Object?> get fingerprint => [
-    slug,
+    slug.trim(),
     live,
-    downloadEnabled,
-    seoGeoEnabled,
+    offersDownload,
+    isFindable,
     signInToView,
-    showcaseEnabled,
-    showcaseRole,
+    isInShowcase,
+    if (isInShowcase) showcaseRole ?? '',
     reviewEnabled,
-    publicTitle,
-    faviconEmoji,
+    publicTitle.trim(),
+    faviconEmoji.trim(),
   ];
 
   Json body(ResumeMetadata stored) {
@@ -107,19 +116,17 @@ class PublishSettings {
     final address = slug.trim();
     final title = publicTitle.trim();
     final icon = faviconEmoji.trim();
-    final canShowcase = live && !signInToView;
     return {
       if (address.isNotEmpty && address != before.slug) 'slug': address,
       'live': live,
-      'downloadEnabled': live && downloadEnabled,
-      'seoGeoEnabled': live && seoGeoEnabled,
+      'downloadEnabled': offersDownload,
+      'seoGeoEnabled': isFindable,
       if (title != before.publicTitle) 'publicTitle': title,
       if (icon != before.faviconEmoji) 'faviconEmoji': icon,
       if (signInToView != before.signInToView) 'signInToView': signInToView,
-      if (showcaseEnabled != before.showcaseEnabled &&
-          (!showcaseEnabled || canShowcase))
-        'showcaseEnabled': showcaseEnabled,
-      if (showcaseEnabled && canShowcase && showcaseRole != before.showcaseRole)
+      if (isInShowcase != before.showcaseEnabled)
+        'showcaseEnabled': isInShowcase,
+      if (isInShowcase && showcaseRole != before.showcaseRole)
         'showcaseRole': showcaseRole ?? '',
       if (reviewEnabled != before.reviewEnabled) 'reviewEnabled': reviewEnabled,
     };
@@ -133,11 +140,13 @@ class PublishRepository {
 
   Future<Outcome<AcceptedResume>> publish(
     String resumeId,
-    PublishSettings settings,
-  ) => _resumes.changeDirectly(
+    PublishSettings settings, {
+    bool isResend = false,
+  }) => _resumes.changeDirectly(
     resumeId,
     name: 'publish',
     intent: jsonEncode(settings.fingerprint),
+    isResend: isResend,
     build: (accepted, key) => ApiRequest.json(
       ApiOperation.publishResume,
       path: {'id': resumeId},

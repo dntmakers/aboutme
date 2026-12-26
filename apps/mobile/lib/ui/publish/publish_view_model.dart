@@ -5,9 +5,9 @@ import '../../repositories/resume_repository.dart';
 import '../core/view_model.dart';
 import '../resume/resume_view_model.dart';
 
-enum PublishResult { none, published, unpublished }
+enum PublishResult { none, published, kept }
 
-enum PublishBlock { none, saving, conflict, issue, address, fields, private }
+enum PublishBlock { none, saving, conflict, issue, address, fields, unchanged }
 
 class PublishViewModel extends ViewModel {
   PublishViewModel(this._resume, this._publish)
@@ -26,11 +26,13 @@ class PublishViewModel extends ViewModel {
   Failure? _failure;
 
   int _results = 0;
+  bool _staysPrivate = false;
 
   static PublishSettings _opening(PublishSettings stored) =>
-      stored.slug.isEmpty && !stored.live
-      ? stored.copyWith(live: true)
-      : stored;
+      stored.live ? stored : stored.copyWith(live: true);
+
+  PublishSettings _start(PublishSettings stored) =>
+      _staysPrivate ? stored : _opening(stored);
 
   int get results => _results;
 
@@ -61,8 +63,10 @@ class PublishViewModel extends ViewModel {
       ? PublishBlock.issue
       : _resume.hasUnsent
       ? PublishBlock.saving
-      : _draft.slug.trim().isEmpty
-      ? (_draft.live ? PublishBlock.address : PublishBlock.private)
+      : _draft.live && _draft.slug.trim().isEmpty
+      ? PublishBlock.address
+      : !isUncertain && _draft.isSameAs(_stored)
+      ? PublishBlock.unchanged
       : !isSlugValid ||
             publicTitleProblem(_draft.publicTitle) != null ||
             !isPublicIcon(_draft.faviconEmoji)
@@ -106,54 +110,49 @@ class PublishViewModel extends ViewModel {
     changed();
   }
 
-  void setLive({required bool live}) => change(
-    live
-        ? _draft.copyWith(live: true)
-        : _draft.copyWith(
-            live: false,
-            downloadEnabled: false,
-            seoGeoEnabled: false,
-          ),
-  );
+  void closeResult() {
+    _result = PublishResult.none;
+    changed();
+  }
 
   void _resumeChanged() {
     if (!_resume.isReady || _isBusy) return;
     final latest = PublishSettings.of(_resume.savedMetadata);
-    if (!_isSame(latest, _stored)) {
-      final isUntouched = _isSame(_draft, _opening(_stored));
+    if (!latest.isSameAs(_stored)) {
+      final isUntouched = _draft.isSameAs(_start(_stored));
       _stored = latest;
-      if (isUntouched) _draft = _opening(latest);
+      if (isUntouched) _draft = _start(latest);
     }
     changed();
   }
 
-  static bool _isSame(PublishSettings one, PublishSettings other) =>
-      one.fingerprint.join('\n') == other.fingerprint.join('\n');
-
-  Future<Outcome<void>> submit({bool isRepeat = false}) async {
+  Future<Outcome<void>> submit({bool isResend = false}) async {
     _isBusy = true;
     _failure = null;
     _result = PublishResult.none;
     changed();
-    final outcome = await _publish.publish(_resume.resumeId, _draft);
+    final outcome = await _publish.publish(
+      _resume.resumeId,
+      _draft,
+      isResend: isResend,
+    );
     _isBusy = false;
     if (isDisposed) return outcome.map((_) {});
     switch (outcome) {
       case Done(:final value):
         _stored = PublishSettings.of(value.metadata);
         _draft = _stored;
-        _result = _stored.live
-            ? PublishResult.published
-            : PublishResult.unpublished;
-        _results += 1;
+        _staysPrivate = !_stored.live;
+        _result = _stored.live ? PublishResult.published : PublishResult.kept;
+        if (_stored.live) _results += 1;
       case Failed(:final failure):
-        if (failure.kind != FailureKind.reauthRequired || isRepeat) {
+        if (failure.kind != FailureKind.reauthRequired || isResend) {
           _failure = failure;
         }
-        if (issueOf('slug') != null) _results += 1;
         if (failure.kind == FailureKind.changed) {
+          _staysPrivate = !_draft.live;
           _stored = PublishSettings.of(_resume.savedMetadata);
-          _draft = _opening(_stored);
+          _draft = _start(_stored);
         }
     }
     changed();

@@ -37,6 +37,13 @@ class _AddressSheetState extends State<_AddressSheet> {
   bool _isBusy = false;
   String? _fieldError;
   String? _error;
+  final FocusNode _field = FocusNode();
+
+  @override
+  void dispose() {
+    _field.dispose();
+    super.dispose();
+  }
 
   Future<void> _change() async {
     final messages = Messages.of(context);
@@ -47,7 +54,7 @@ class _AddressSheetState extends State<_AddressSheet> {
     }
     if (!isProjectSlug(slug)) {
       setState(() => _fieldError = messages.projectsAddressInvalid);
-      return;
+      return focusField(_field);
     }
     setState(() {
       _isBusy = true;
@@ -56,7 +63,8 @@ class _AddressSheetState extends State<_AddressSheet> {
     });
     final outcome = await sendConfirmed(
       context,
-      () => widget.model.changeAddress(slug),
+      ({isResend = false}) =>
+          widget.model.changeAddress(slug, isResend: isResend),
     );
     if (!mounted) return;
     if (outcome == null) return setState(() => _isBusy = false);
@@ -68,15 +76,18 @@ class _AddressSheetState extends State<_AddressSheet> {
             ? null
             : failure.code == unsentChangesCode
             ? messages.trackProjectUnsent
+            : failure.kind == FailureKind.changed
+            ? messages.trackAddProjectChanged
             : failureText(
                 messages,
                 failure,
                 fallback: messages.projectsTryAgain,
               );
       });
+      if (_fieldError != null) focusField(_field);
       return;
     }
-    Navigator.of(context).pop();
+    leaveRoute(context);
   }
 
   @override
@@ -88,6 +99,7 @@ class _AddressSheetState extends State<_AddressSheet> {
         CommitField(
           label: messages.projectsNewAddress,
           value: _slug,
+          focusNode: _field,
           hint: messages.projectsAddressHint,
           error: _fieldError,
           isLast: true,

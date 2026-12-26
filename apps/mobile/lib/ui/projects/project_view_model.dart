@@ -135,11 +135,13 @@ class ProjectViewModel extends ViewModel {
 
   void makeDefault(String code) => edit(['defaultLanguage'], code);
 
-  Future<Outcome<LibraryProject>> changeAddress(String slug) =>
-      _projects.changeAddress(projectId, slug);
+  Future<Outcome<LibraryProject>> changeAddress(
+    String slug, {
+    bool isResend = false,
+  }) => _projects.changeAddress(projectId, slug, isResend: isResend);
 
-  Future<Outcome<void>> delete() async =>
-      (await _projects.delete(projectId)).map((_) {});
+  Future<Outcome<void>> delete({bool isResend = false}) async =>
+      (await _projects.delete(projectId, isResend: isResend)).map((_) {});
 
   Future<String?> addTo(ResumeSummary summary) async {
     final title = summary.metadata.title;

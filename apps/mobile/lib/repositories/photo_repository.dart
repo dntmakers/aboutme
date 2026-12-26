@@ -71,5 +71,7 @@ class PhotoRepository {
   Future<Outcome<void>> delete(String resumeId) =>
       _resumes.deletePhoto(resumeId);
 
+  void forget(String resumeId) => _kept.remove(resumeId);
+
   void clear() => _kept.clear();
 }
