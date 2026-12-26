@@ -216,7 +216,7 @@ def rotation(x):
         exact(repair,'oldRelease newRelease bundle reason at stage')
         release(repair['oldRelease']); release(repair['newRelease']); parse(repair['at'])
         if repair['stage'] not in ('installing','bound','verified') or not matches(r'[A-Za-z0-9 ._-]{1,200}',repair['reason']): raise ValueError('repair')
-        if not isinstance(repair['bundle'],list) or not 1 <= len(repair['bundle']) <= 32: raise ValueError('repair')
+        if not isinstance(repair['bundle'],list) or not 1 <= len(repair['bundle']) <= 64: raise ValueError('repair')
         for file in repair['bundle']:
             exact(file,'name sha256')
             if not matches(r'[A-Za-z0-9@._-]{1,80}',file['name']) or not matches(r'[0-9a-f]{64}',file['sha256']): raise ValueError('repair')
@@ -328,7 +328,7 @@ try:
         exact(x,public_keys); public(x)
         print(json.dumps(x,separators=(',',':'))); sys.exit(0)
     safe(root,True)
-    if mode not in ('new','save','prune','read','load','marker-write','marker-read','marker-clear'): raise ValueError('mode')
+    if mode not in ('new','save','check','prune','read','load','marker-write','marker-read','marker-clear'): raise ValueError('mode')
     if mode not in ('new','prune') and not identifier(request_id): raise ValueError('id')
     if mode.startswith('marker-'):
         safe(root+'/'+request_id,True)
@@ -360,10 +360,8 @@ try:
             if expired(x):
                 x=erase(x)
                 atomic(path+'/state.json',x)
-                for entry in os.scandir(path):
-                    if entry.name == 'output' or entry.name.startswith('.write-'):
-                        os.unlink(entry.path)
             for entry in os.scandir(path):
+                if entry.name == 'output' or entry.name.startswith('.write-'): os.unlink(entry.path)
                 if not entry.name.startswith('audit-'): continue
                 event=read(entry.path)
                 if utc()>=parse(event['at'])+datetime.timedelta(days=days(x)): os.unlink(entry.path)
@@ -392,8 +390,9 @@ try:
         event={'at':stamp(utc()),'requestId':request_id,'kind':x['kind'],'phase':x['phase'],'outcome':x['outcome'],'action':x['action']}
         growth=len(json.dumps(event).encode())+2*len(json.dumps(x).encode())+4096
         if actual+growth>2097152 or total-charge+max(actual+growth,2097152 if x['reserved'] else 0)>67108864: raise ValueError('capacity')
-        atomic(path+'/audit-'+secrets.token_hex(16)+'.json',event)
-        atomic(path+'/state.json',x)
+        if mode == 'save':
+            atomic(path+'/audit-'+secrets.token_hex(16)+'.json',event)
+            atomic(path+'/state.json',x)
     print(json.dumps(x,separators=(',',':')))
 except (ValueError,TypeError,KeyError,OSError,OverflowError,RecursionError):
     print('protocol_failed',file=sys.stderr); sys.exit(1)
@@ -418,6 +417,17 @@ operation_review_lines_valid() {
   operation_review_text_valid "${text%x}" "$2"
 }
 operation_envelope() { operation_state envelope '' 3<<<"$1"; }
-operation_load() { state=$(operation_state load "$1"); }
-operation_save() { state=$(operation_state save "$id" 3<<<"$state"); }
+operation_load() {
+  local next
+  next=$(operation_state load "$1") && state=$next
+}
+operation_save() {
+  local next
+  next=$(operation_state save "$id" 3<<<"$state") && state=$next
+}
+operation_set() {
+  local next
+  next=$(jq -e "$@" <<<"$state") && state=$next
+}
+operation_change() { operation_set "$@" && operation_save; }
 operation_output() { operation_state read "$1"; }

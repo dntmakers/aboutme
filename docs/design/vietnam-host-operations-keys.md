@@ -203,6 +203,11 @@ validates, is therefore refused while the app still serves. After such a
 refusal, deploy the current release again, which also writes the first record on
 a host that has none.
 
+The preflight also renders both slot lines for every ring a rotation can write
+and compares the result with the file. It refuses when any other line would
+change, so the switch cannot meet a file it would damage. The writer adds a
+missing final newline before it appends a slot line.
+
 After acceptance the saved flags hash binds the file, and only the rotation's
 own slot lines change. Recovery never needs a flags edit: if someone changes the
 file during maintenance, restore the saved content and `resume`. A suspended

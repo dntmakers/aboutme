@@ -6,10 +6,14 @@ lib=/usr/local/lib/aboutme
 umask 077
 # shellcheck source=../host/operation-state.sh
 source "$here/../host/operation-state.sh"
+# shellcheck source=deploy/vn/host/operation-repair.sh
+source "$here/../host/operation-repair.sh"
 # shellcheck source=ssh-lib.sh
 source "$here/ssh-lib.sh"
 # shellcheck source=provenance.sh
 source "$here/provenance.sh"
+# shellcheck source=deploy/vn/scripts/release-image.sh
+source "$here/release-image.sh"
 say() { printf '%s\n' refused >&2; }
 fail() { printf '%s\n' "$1" >&2; exit "${2:-1}"; }
 valid_id() { [[ $1 =~ ^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$ ]]; }
@@ -43,30 +47,14 @@ trap 'rm -rf "$work" ${copy:+"$copy"}' EXIT
 ssh_opts=(-p "$SSH_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes -o ForwardAgent=no -o ConnectTimeout=10
   -o ServerAliveInterval=15 -o ServerAliveCountMax=4)
 remote() { ssh "${ssh_opts[@]}" "aboutme-admin@$DEPLOY_HOST" "$@"; }
-files=(
-  host/operation-run.sh host/operation-state.sh host/operation-account.sh
-  host/operation-keys.sh host/operation-rotation.sh host/operation-archive.sh host/operation-reload.sh host/operation-repair.sh
-  scripts/secrets-host.sh host/quadlet/aboutme.network host/quadlet/aboutme-server.container.in host/quadlet/aboutme-web.container.in
-  host/quadlet/aboutme-caddy.container.in host/quadlet/aboutme-maintenance.container.in
-  host/quadlet/aboutme-migrate.container.in host/quadlet/aboutme-db-setup.container.in
-  host/workload-lock.sh host/job-run.sh scripts/fence.sh scripts/deploy-safety.sh scripts/deploy-host.sh scripts/image-prune.sh
-  host/etc/systemd/system/aboutme-operation@.service
-  host/etc/systemd/system/aboutme-operation-retention.service
-  host/etc/systemd/system/aboutme-operation-retention.timer
-  host/etc/systemd/system/aboutme-job@.service
-  host/etc/systemd/system/aboutme-alert@.service host/bin/alert.sh
-  host/bin/alert-telegram.sh host/telegram-state.sh
-)
-for source in "${files[@]}"; do
-  name=${source##*/} target="$lib/$name"
-  [[ $source != host/quadlet/* ]] || target="$lib/quadlet/$name"
-  [[ $source != *systemd/system* ]] || target="/etc/systemd/system/$name"
+read_failed() { if (($1 == 255)); then fail transport_failed; fi; fail refused; }
+for source in "${operation_files[@]}"; do
   want=$(sha256sum "$here/../$source" | cut -d' ' -f1)
-  printf -v command 'sha256sum %q' "$target"
-  have=$(remote "$command" 2>/dev/null | cut -d' ' -f1) || fail transport_failed
-  [[ $want == "$have" ]] || fail refused
+  printf -v command 'sha256sum %q' "$(operation_file_target "$source")"
+  have=$(remote "$command" 2>/dev/null) || read_failed $?
+  [[ $want == "${have%% *}" ]] || fail refused
 done
-release=$(remote "sudo $lib/deploy-host.sh - - release-json" 2>/dev/null) || fail transport_failed
+release=$(remote "sudo $lib/deploy-host.sh - - release-json" 2>/dev/null) || read_failed $?
 tag=$(jq -er .release_tag <<<"$release") || fail protocol_failed
 operation_release_supported "$tag" || fail refused
 case $(jq -r .verb <<<"$envelope") in plan | retire | rebind) operation_rotation_supported "$tag" || fail refused ;; esac
@@ -80,24 +68,18 @@ for component in server web caddy; do
   pinned[$component]=${BASH_REMATCH[1]}
 done
 for component in server web caddy; do
-  digest=${pinned[$component]}
-  token=$(curl -fsS --max-time 30 "https://ghcr.io/token?scope=repository:$repo-$component:pull&service=ghcr.io" | jq -er .token) || fail refused
-  platform=$(curl -fsS --max-time 30 --config <(printf 'header = "Authorization: Bearer %s"\n' "$token") \
-    -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json' \
-    "https://ghcr.io/v2/$repo-$component/manifests/$tag" |
-    jq -er '[.manifests[]? | select(.platform.os=="linux" and .platform.architecture=="amd64")] | select(length==1) | .[0].digest') || fail refused
-  [[ $platform == "$digest" ]] || fail refused
-  provenance_verify "$component" "$digest" "$tag" "$commit" >/dev/null 2>&1 || fail refused
+  digest=$(release_image_digest "$component" "$tag" "$commit" 2>/dev/null) || fail refused
+  [[ $digest == "${pinned[$component]}" ]] || fail refused
 done
 host_request() {
   local rc=0 limit=16384 review='' reply first LC_ALL=C
   review=$(jq -r 'select(.verb=="show-review") | .reviewId' <<<"$1")
   [[ -z $review ]] || limit=81920
   reply=$(
-    status=0
-    printf '%s\n' "$1" | remote "sudo $lib/operation-run.sh request" 2>"$work/error" | head -c "$((limit + 1))" || status=$?
+    sent=0
+    printf '%s\n' "$1" | remote "sudo $lib/operation-run.sh request" 2>"$work/error" | head -c "$((limit + 1))" || sent=$?
     printf x
-    exit "$status"
+    exit "$sent"
   ) || rc=$?
   reply=${reply%x}
   if ((rc != 0)); then
@@ -154,8 +136,9 @@ save_recovery_copy() {
   name=$directory/host-operations-$request-$digest.age
   [[ ! -L $name ]] || fail refused
   if [[ ! -e $name ]]; then
+    rm -f "$directory"/.host-operations-??????
     copy=$(mktemp "$directory/.host-operations-XXXXXX") || fail refused
-    remote "sudo $lib/secrets-host.sh operation-copy $request" </dev/null 2>/dev/null | head -c 9437184 >"$copy" || fail transport_failed
+    remote "sudo $lib/secrets-host.sh operation-copy $request" </dev/null 2>/dev/null | head -c 9437184 >"$copy" || read_failed $?
     [[ $(sha256sum "$copy" | cut -d' ' -f1) == "$digest" ]] || fail protocol_failed
     chmod 0600 "$copy"
     mv "$copy" "$name"

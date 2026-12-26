@@ -102,6 +102,13 @@ proof "$id" valid-slug || fail "view-pass proof refused: $(cat "$work/output")"
   fail 'view-pass request'
 
 reset totp-rotate v0.10.9
+jq -c '.phase="accepted"' "$work/state.json" >"$work/state.next" && mv "$work/state.next" "$work/state.json"
+# shellcheck disable=SC2016
+python3 "$repo/deploy/vn/tests/lib/signal-group.py" HUP "$work/mode" env PATH="$work/bin:$PATH" DEPLOY_HOST=host.invalid \
+  ABOUTME_HOSTOPS_PROOF_CAPPED=1 ABOUTME_HOSTOPS_POLL_SECONDS=1 bash "$client/scripts/host-operations-proof.sh" "$id" valid-slug || fail 'the proof ignored a hangup'
+[[ ! -e $input/request.json && -z $(find "$client/.dev/host-operations" -name 'run.*') ]] || fail 'a hangup kept the channel files'
+
+reset totp-rotate v0.10.9
 BROWSER_EXTRA=1 proof "$id" valid-slug && fail 'open reply accepted'
 [[ ! -e $work/receipts ]] || fail 'open reply forwarded'
 

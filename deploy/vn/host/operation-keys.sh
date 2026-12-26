@@ -81,6 +81,8 @@ try:
                 if not (entry.name in STAGED or entry.name in ('export-switch.age','export-retire.age') or entry.name.startswith(('.rotation-','.export-'))): raise ValueError('staging')
                 os.unlink(entry.path)
             os.rmdir(path); sync(root+'/staging')
+        clean(root)
+        if os.path.lexists(root+'/archive'): clean(directory(root+'/archive'))
     else: raise ValueError('mode')
 except (ValueError,TypeError,OSError):
     sys.exit(1)
@@ -138,19 +140,17 @@ PY
 }
 
 rotation_get() { jq -r "$1" <<<"$state"; }
-rotation_set() { state=$(jq "$@" <<<"$state"); }
-rotation_save_with() { rotation_set "$@" && operation_save; }
 rotation_kind() { rotation_get .kind; }
 rotation_tag() { rotation_get .release.release_tag; }
 
 rotation_step() {
-  rotation_save_with --arg step "$1" '.rotation.step=$step | .phase=(if $step=="switching" and .rotation.purpose=="retire" then "retiring" else
+  operation_change --arg step "$1" '.rotation.step=$step | .phase=(if $step=="switching" and .rotation.purpose=="retire" then "retiring" else
     {staged:"prepared",quiescing:"maintenance",quiesced:"maintenance",switching:"switching",starting:"starting",switched:"serving",
      reencrypting:"reencrypting",waiting:"waiting",archiving:"retiring",archived:"retiring",retired:"retired"}[$step] end)'
 }
 
 rotation_intent() {
-  rotation_save_with --arg intent "$1" '.intent=$intent' || return 1
+  operation_change --arg intent "$1" '.intent=$intent' || return 1
   "$lib/fence.sh" checkpoint "$id" "$(rotation_tag)" >/dev/null 2>&1
 }
 
@@ -236,9 +236,20 @@ rotation_serving() {
   return "$rc"
 }
 
+rotation_flags_rewritable() {
+  local ring want rendered
+  for ring in a: b: a:b b:a; do
+    rendered=$(rotation_flags_render "${ring%:*}" "${ring#*:}") || return 1
+    want=$(sed -E '/^TOTP_(ACTIVE|PREVIOUS)_KEY_SLOT=/d' "$rotation_flags_file") || return 1
+    [[ $(sed -E '/^TOTP_(ACTIVE|PREVIOUS)_KEY_SLOT=/d' <<<"$rendered") == "$want" &&
+      $(grep -E '^TOTP_(ACTIVE|PREVIOUS)_KEY_SLOT=' <<<"$rendered" | LC_ALL=C sort) == "TOTP_ACTIVE_KEY_SLOT=${ring%:*}"$'\n'"TOTP_PREVIOUS_KEY_SLOT=${ring#*:}" ]] || return 1
+  done
+}
+
 rotation_preflight() {
   [[ -f $rotation_served_file && ! -L $rotation_served_file &&
     $(<"$rotation_served_file") == "$(sha256sum "$rotation_flags_file" | cut -d' ' -f1)" ]] || return 1
+  rotation_flags_rewritable || return 1
   "$lib/deploy-host.sh" - "$1" secrets-check >/dev/null 2>&1
 }
 
@@ -267,11 +278,11 @@ rotation_container() {
 rotation_status() {
   local snapshot
   rotation_live || return 1
-  rotation_save_with '.action.credentialsOffActive=null | .action.enrollmentsOffActive=null' || return 1
+  operation_change '.action.credentialsOffActive=null | .action.enrollmentsOffActive=null' || return 1
   rotation_container status totp-key-status || return 1
   snapshot=$(rotation_parse status "$command_output" "$command_rc") || return 1
   [[ $(jq -r '[.activeKeyId,.previousKeyId]|tojson' <<<"$snapshot") == "$(rotation_get '[.action.activeKeyId,.action.previousKeyId]|tojson')" ]] || return 1
-  rotation_save_with --argjson s "$snapshot" \
+  operation_change --argjson s "$snapshot" \
     '.action.credentialsOffActive=$s.credentialsOffActive | .action.enrollmentsOffActive=$s.enrollmentsOffActive | .intent="none"'
 }
 rotation_zero() { [[ $(rotation_get '[.action.credentialsOffActive,.action.enrollmentsOffActive]|tojson') == '[0,0]' ]]; }
@@ -297,7 +308,7 @@ rotation_export() {
     chmod 0400 "$tmp" && sync "$tmp" && mv -fT "$tmp" "$file" && sync "$directory" || return 1
   fi
   digest=$(rotation_export_digest) || return 1
-  rotation_save_with --arg digest "$digest" '.recoveryCopy={stagedKeyId:.action.stagedKeyId,sha256:$digest,
+  operation_change --arg digest "$digest" '.recoveryCopy={stagedKeyId:.action.stagedKeyId,sha256:$digest,
     received:(.recoveryCopy.sha256==$digest and .recoveryCopy.received==true)} | .intent="none"'
 }
 
@@ -315,7 +326,7 @@ rotation_plan() {
     rotation_live || return 1
   fi
   [[ $(date -u +%s) -lt $(date -u -d "$(rotation_get .planningDeadline)" +%s) ]] || return 1
-  rotation_save_with '.phase="planned" | .confirmation=(if .kind=="totp-rotate"
+  operation_change '.phase="planned" | .confirmation=(if .kind=="totp-rotate"
       then "rotate-totp:"+.requestId+":"+.release.release_tag+":"+.action.activeSlot+":"+.action.nextSlot
       else "end-all-view-passes:"+.requestId+":"+.release.release_tag end) | .rotation.confirmed=.confirmation'
 }
@@ -332,7 +343,7 @@ rotation_prepare() {
   fi
   rotation_intent stage || return 1
   staged=$(rotation_custody stage "$id" "$name") || return 1
-  rotation_save_with --arg staged "$staged" '.action.stagedKeyId=$staged | if .kind=="totp-rotate" then
+  operation_change --arg staged "$staged" '.action.stagedKeyId=$staged | if .kind=="totp-rotate" then
     .rotation.ringAfter={active:{slot:.action.nextSlot,keyId:$staged},previous:.rotation.ringBefore.active} else . end' || return 1
   rotation_export && rotation_step staged
 }
@@ -348,12 +359,12 @@ rotation_reencrypt() {
   ((rc == 0)) && result=$(rotation_parse reencrypt "$command_output" "$command_rc") || rc=1
   rm -f "/run/aboutme/operation-$id"
   ((rc == 0)) || return 1
-  rotation_save_with --argjson r "$result" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '.rotation.failures=$r.failures |
+  operation_change --argjson r "$result" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '.rotation.failures=$r.failures |
     .rotation.failureCount=$r.failureCount | .rotation.failuresAt=(if $r.failureCount>0 then $at else null end) | .intent="none"' || return 1
   [[ $(jq -r .success <<<"$result") == true ]] || return 1
   rotation_status || return 1
   if rotation_zero; then
-    rotation_set '.rotation.zeroFirst=true | .rotation.zeroSecond=false' && rotation_step waiting
+    operation_set '.rotation.zeroFirst=true | .rotation.zeroSecond=false' && rotation_step waiting
   fi
 }
 
@@ -366,7 +377,7 @@ rotation_clock() {
 }
 
 rotation_regressed() {
-  rotation_set '.rotation.zeroFirst=false | .rotation.zeroSecond=false | .rotation.proofs.serving=false | .rotation.proofs.maintenance=false |
+  operation_set '.rotation.zeroFirst=false | .rotation.zeroSecond=false | .rotation.proofs.serving=false | .rotation.proofs.maintenance=false |
     .rotation.purpose="switch" | .recoveryCopy=null | .challenge=null | .proofReceipt=null' &&
     rotation_step reencrypting
 }
@@ -375,7 +386,7 @@ rotation_snapshot() {
   local clock waited=false
   clock=$(rotation_clock) || return 1
   if [[ ${clock% *} != "$(rotation_get .rotation.switchBootId)" ]]; then
-    rotation_save_with --arg boot "${clock% *}" --argjson at "${clock#* }" \
+    operation_change --arg boot "${clock% *}" --argjson at "${clock#* }" \
       '.rotation.switchBootId=$boot | .rotation.switchMonotonic=$at | .rotation.zeroSecond=false' || return 1
   elif ((${clock#* } - $(rotation_get .rotation.switchMonotonic) >= 600)); then
     waited=true
@@ -385,7 +396,7 @@ rotation_snapshot() {
     rotation_regressed
     return
   fi
-  rotation_save_with --argjson waited "$waited" '.rotation.zeroSecond=(.rotation.zeroFirst and $waited) | .rotation.zeroFirst=true'
+  operation_change --argjson waited "$waited" '.rotation.zeroSecond=(.rotation.zeroFirst and $waited) | .rotation.zeroFirst=true'
 }
 
 rotation_archive() {
@@ -398,7 +409,7 @@ rotation_archive() {
   rotation_custody archive "totp-key-$(rotation_get .action.previousSlot)" || return 1
   if [[ $(rotation_get .rotation.purpose) == switch ]]; then
     rm -f "$rotation_secrets/staging/$id/export-retire.age" || return 1
-    rotation_save_with --argjson ring "$(rotation_expected_ring)" '.recoveryCopy=null | .rotation.activeWrites=false |
+    operation_change --argjson ring "$(rotation_expected_ring)" '.recoveryCopy=null | .rotation.activeWrites=false |
       .rotation.purpose="retire" | .rotation.ringBefore=$ring | .rotation.ringAfter={active:$ring.active,previous:null} |
       .rotation.proofs.maintenance=false | .rotation.proofs.retired=false' || return 1
   fi

@@ -116,27 +116,44 @@ rebuilt host, `secrets.sh generate` makes a fresh key.
 Use this only when `resume` cannot start the saved release or the installed
 runner is broken. The fence and maintenance page stay up throughout.
 
-1. From clean, current reviewed `main` with green CI, copy the eight
-   `host/operation-*.sh` helpers, and any reviewed optional file, into one flat
-   directory on the host. Make it root-owned, mode 0700.
-2. For a new image, verify the tag's eligibility and provenance, then pull it on
-   the host with the deployer's `pull` step. Do not run a deploy.
-3. Write a JSON file that lists each file name and SHA-256, the reason, and the
-   new release record, or null to keep the image. Run:
+1. From clean, current reviewed `main` with green CI, write the bundle on the
+   laptop. Name a new tag only when the image must change; the script then
+   checks its eligibility, digests and provenance:
 
    ```sh
-   sudo bash <bundle>/operation-repair.sh apply <id> <bundle> <repair.json
+   bundle=$(mktemp -d)
+   bash deploy/vn/scripts/repair-bundle.sh "$bundle" '<reason>' [<new-tag>]
    ```
 
-4. Continue with `resume`, which asks for a new `maintenance` proof. After the
-   serving proof passes, or a view-pass request closes, record the result:
+2. Copy it to a new root-only directory on the host:
+
+   ```sh
+   tar -C "$bundle" -cf - . | ssh -p "${SSH_PORT:-22922}" "aboutme-admin@$DEPLOY_HOST" \
+     'sudo sh -c "umask 077 && mkdir /root/rotation-repair && tar -C /root/rotation-repair --no-same-owner -xf -"'
+   ```
+
+3. On the host, pull the new images, if any, then apply:
+
+   ```sh
+   sudo jq -r '.release | select(.) | .server_image, .web_image, .caddy_image' /root/rotation-repair/repair.json |
+     sudo xargs -rn1 podman pull --quiet --arch amd64
+   sudo bash /root/rotation-repair/operation-repair.sh apply <id> /root/rotation-repair
+   ```
+
+4. Restart the proof script if the image changed, then continue with `resume`
+   from `maintenance`, which needs a new `maintenance pass`.
+5. After `serving pass`, run `resume` once more, wait for it to stop, and record
+   the result before `retire`. In the second TOTP window, or for a view pass,
+   record it after the request closes:
 
    ```sh
    sudo /usr/local/lib/aboutme/operation-repair.sh verify <id>
    ```
 
-A failed repair keeps the fence. Run the same command with the same bundle.
-Repair never changes a key or the release floor.
+A refusal names its reason; before the first key change it also leaves `abort`
+available. A failed repair keeps the fence: run the same command with the same
+bundle. Repair never changes a key or the release floor. When the request
+closes, remove `/root/rotation-repair` and `$bundle`.
 
 ## Failed deploy
 

@@ -157,6 +157,70 @@ cat "$work/expired" >"$operations_dir/$id/state.json"
 if (request_existing apply "delete-account:$id:$user:review:$review") >/dev/null 2>&1; then fail 'expired review plan applied'; fi
 [[ $(jq -r .phase "$operations_dir/$id/state.json") != accepted ]] || fail 'expired review plan accepted'
 
+(
+  request_unit_stopped() { return 1; }
+  sleep() { SECONDS=$((SECONDS + 61)); }
+  request_start() { :; }
+  request_fence() { state=$(jq '.fenceHeld=true' <<<"$state"); operation_save; }
+  answer=$(operation_main request <<<"{\"verb\":\"show-review\",\"kind\":\"account-delete\",\"reviewId\":\"$review\"}") || fail 'a late unit hid the request'
+  id=$(jq -r .requestId <<<"$answer")
+  [[ $(jq -r .phase <<<"$answer") == planning && -z $(ls -A "$operation_review_dir") ]] || fail 'late unit fixture'
+  (operation_load "$id" && operation_effect) >/dev/null 2>&1 && fail 'a unit planned a review that nobody waits for'
+  [[ -z $(ls -A "$operation_review_dir") ]] || fail 'a unit wrote review text that nobody waits for'
+  [[ $(jq -r '[.phase,.outcome]|join(":")' "$operations_dir/$id/state.json") == closed:refused ]] || fail 'an unread review stayed applicable'
+) || exit 1
+
+signals=$work/signals
+mkdir -p "$signals/lib" "$signals/run"
+for name in "$here"/host/operation-*.sh; do
+  sed -e "s|^lib=/usr/local/lib/aboutme$|lib=$signals/lib|" -e "s|/usr/local/lib/aboutme/operation-run.sh|$signals/lib/operation-run.sh|" \
+    -e "s|/run/aboutme/|$signals/run/|g" -e "s|^operation_review_dir=.*|operation_review_dir=$signals/review|" \
+    -e "s|EUID == 0|EUID == $(id -u)|" -e "s|== 0:600|== $(id -u):600|" "$name" >"$signals/lib/${name##*/}"
+done
+cat >>"$signals/lib/operation-rotation.sh" <<STUB
+operation_initialize() { operations_dir=$operations_dir; }
+operation_state() { python3 "$work/state.py" "\$1" "\${2:-}" "\$operations_dir"; }
+account_live() { live_release='$release_doc' flags_hash=$(printf '%064d' 0) db_secret_id=synthetic; }
+STUB
+cat >"$signals/unit.sh" <<'STUB'
+request_fence() { :; }
+operation_main run "$1"
+STUB
+cat >"$signals/request.sh" <<'STUB'
+request_start() { :; }
+request_unit_stopped() { return 1; }
+operation_output() { :; }
+sleep() { : >"$operation_review_dir/$id.output"; touch "$SIGNALS/ready"; command sleep 30; }
+operation_main request <<<"$1"
+STUB
+cat >"$signals/lib/workload-lock.sh" <<'STUB'
+#!/usr/bin/env bash
+id=${!#}
+touch "$SIGNALS/review/$id.output" "$SIGNALS/run/operation-$id" "$SIGNALS/output/output" "$SIGNALS/ready"
+sleep 30
+STUB
+chmod +x "$signals/lib/workload-lock.sh"
+export SIGNALS=$signals
+mkdir -m 0700 "$signals/review"
+interrupted=$(request_id 1)
+operation_state new '' 3<<<"$(new_state "$interrupted" | jq '.phase="accepted" | .confirmation=null | .expiresAt=null | .pendingVerb="apply"')" >/dev/null
+ln -s "$operations_dir/$interrupted" "$signals/output"
+for signal in HUP INT TERM PIPE; do
+  for process in unit request; do
+    argument=$interrupted
+    [[ $process == unit ]] || argument="{\"verb\":\"show-review\",\"kind\":\"account-delete\",\"reviewId\":\"$review\"}"
+    rm -f "$signals/ready"
+    # shellcheck disable=SC2016
+    python3 "$here/tests/lib/signal-group.py" "$signal" "$signals/ready" \
+      bash -c 'source "$SIGNALS/lib/operation-run.sh"; source "$SIGNALS/$1.sh" "$2"' bash "$process" "$argument" || fail "the $process process did not stop on $signal"
+    [[ -z $(find "$signals/review" "$signals/run" -mindepth 1) && ! -e $operations_dir/$interrupted/output ]] ||
+      fail "$signal to the $process process left its private files"
+  done
+done
+touch "$operations_dir/$interrupted/output" "$operations_dir/$interrupted/.write-left"
+operation_state prune '' >/dev/null || fail 'prune refused'
+[[ -z $(find "$operations_dir/$interrupted" -name output -o -name '.write-*') ]] || fail 'prune kept the private files of a killed process'
+
 broken=$(request_id 0)
 mkdir -m 0700 "$operations_dir/$broken"
 (umask 077; echo nonsense >"$operations_dir/$broken/state.json")

@@ -21,7 +21,7 @@ fixture_scripts() {
   mkdir -p "$target"
   for name in "$source"/operation-*.sh; do
     # shellcheck disable=SC2016
-    sed -e 's|/usr/local/lib/aboutme|$FIXTURE/lib|g' -e 's|/etc/systemd/system|$FIXTURE/systemd|g' -e 's|/etc/aboutme|$FIXTURE/etc|g' \
+    sed -e 's|/usr/local/lib/aboutme|$FIXTURE/lib|g' -e 's|=/etc/systemd/system|=$FIXTURE/systemd|g' -e 's|/etc/aboutme|$FIXTURE/etc|g' \
       -e '/ConditionPathExists/!s|/srv/data/host-operations|$FIXTURE/records|g' -e 's|/etc/containers/systemd|$FIXTURE/quadlets|g' -e 's|/var/lib/aboutme/release.json|$FIXTURE/release.json|g' \
       -e 's|/var/lib/aboutme/flags.served.sha256|$FIXTURE/state/flags.served.sha256|g' -e 's|/run/aboutme/|$FIXTURE/run/|g' -e 's|/proc/sys/kernel/random/boot_id|$FIXTURE/boot|g' \
       -e "s|python3 -c 'import time; print(int(time.monotonic()))'|cat \"\$FIXTURE/monotonic\"|" \
@@ -77,7 +77,7 @@ if [[ ${!#} == "$FIXTURE/fence.json" && -e $FIXTURE/drift-on-lock ]]; then
   rm "$FIXTURE/drift-on-lock"
   echo MCP_ENABLED=true >>"$FIXTURE/etc/flags.env"
 fi
-case ${!#} in "$FIXTURE/fence.json") [[ $before == "$(owner)" ]] || boundary fence ;; */flags.env) boundary flags ;; */export-*.age) boundary export ;; "$FIXTURE"/lib/* | "$FIXTURE"/systemd/*) boundary installed ;; esac
+case ${!#} in "$FIXTURE/fence.json") [[ $before == "$(owner)" ]] || boundary fence ;; */flags.env) boundary flags ;; */export-*.age) boundary export ;; "$FIXTURE"/lib/operation-*.sh | "$FIXTURE"/lib/fence.sh | "$FIXTURE"/systemd/*) boundary installed ;; esac
 STUB
   cat >"$bin/age" <<'STUB'
 #!/usr/bin/env bash
@@ -164,6 +164,7 @@ case "$1 ${2:-}" in
     esac
     ;;
   'image inspect')
+    ! grep -qxF "$5" "$FIXTURE/absent-images" 2>/dev/null || exit 1
     case $4 in *RepoDigests*) jq -r '.server_image, .web_image, .caddy_image' "$FIXTURE/units/aboutme-server" ;; *) echo linux/amd64 ;; esac
     ;;
   create*)
@@ -260,7 +261,9 @@ STUB
     cat <<'STUB'
 #!/usr/bin/env bash
 set -euo pipefail
-lib=$FIXTURE/lib fence=$lib/fence.sh templates=$FIXTURE/quadlet units=$FIXTURE/quadlets state=$FIXTURE/state
+lib=$FIXTURE/lib
+templates=$lib/quadlet
+fence=$lib/fence.sh units=$FIXTURE/quadlets state=$FIXTURE/state
 release_json=$FIXTURE/release.json operations_dir=$FIXTURE/records secrets_block='' flags='{}'
 source "$lib/deploy-safety.sh"
 die() { printf '%s\n' "$*" >>"$FIXTURE/host-errors"; exit 1; }
@@ -278,7 +281,7 @@ step_app_up() {
 }
 STUB
     grep -E '^fence_epoch[a-z_]*=[0-9]+$' "$here/scripts/deploy-host.sh"
-    sed -n "/^release_number() {/,/^}/p; /^native_app_check() {/,/^}/p; /^flags_values_check() {/,/^}/p; /^flags_check() {/,/^}/p
+    sed -n "/^release_number() {/,/^}/p; /^flags_refuse() {/,/^}/p; /^native_app_check() {/,/^}/p; /^flags_values_check() {/,/^}/p; /^flags_check() {/,/^}/p
       /^flags_preflight() {/,/^}/p; /^step_secrets_check() {/,/^}/p; /^flags_file_hash() {/,/^}/p; /^record_served_flags() {/,/^}/p
       /^release_shape='/,/end'\$/p; /^flags_json() {/,/^}/p; /^flag() {/,/^}/p; /^server_secrets() {/,/^}/p; /^render_unit() {/,/^}/p; /^write_release_json() {/,/^}/p; /^write_web_env() {/,/^}/p" \
       "$here/scripts/deploy-host.sh" | sed "s|/etc/aboutme|\$FIXTURE/etc|g"
@@ -290,6 +293,7 @@ case $step in
   app-up) step_app_up ;;
   reload-live) step_reload_live ;;
   secrets-check) step_secrets_check ;;
+  database-versions) cat "$FIXTURE/database" ;;
   maintenance-down) rm -f "$FIXTURE/units/aboutme-maintenance"; boundary maintenance-down ;;
   timers-start) touch "$FIXTURE/units/timers"; boundary timers-start ;;
   *) exit 1 ;;
@@ -297,6 +301,22 @@ esac
 STUB
   } >"$lib/deploy-host.sh"
   chmod 0755 "$lib"/*.sh
+}
+
+fixture_bundle() {
+  local bundle=$1 release=$2 source
+  mkdir -m 0700 "$bundle"
+  # shellcheck source=deploy/vn/host/operation-repair.sh
+  source <(sed -n '/^operation_files=(/,/^)/p' "$here/host/operation-repair.sh")
+  for source in "${operation_files[@]}"; do cp "$here/$source" "$bundle/"; done
+  fixture_scripts "$here/host" "$bundle"
+  fixture_host_tools "$bundle"
+  fixture_plan "$bundle" "$release"
+}
+fixture_plan() {
+  (cd "$1" && find . -type f ! -name repair.json -printf '%P\0' | sort -z | xargs -0 sha256sum) | jq -R 'split("  ")|{name:.[1],sha256:.[0]}' |
+    jq -cs --argjson release "$2" '{files:.,reason:"image does not start",release:$release}' >"$FIXTURE/repair.json"
+  cp "$FIXTURE/repair.json" "$1/repair.json"
 }
 
 random_key() { head -c 32 /dev/urandom | basenc --base64url | tr -d '=\n'; }
@@ -309,8 +329,9 @@ fixture_new() {
   fixture_scripts "$here/host" "$FIXTURE/lib"
   fixture_host_tools "$FIXTURE/lib"
   fixture_bin "$FIXTURE/bin"
-  cp -R "$here/host/quadlet" "$FIXTURE/quadlet"
-  cp "$FIXTURE/quadlet/aboutme-caddy.container.in" "$FIXTURE/quadlets/aboutme-caddy.container"
+  cp -R "$here/host/quadlet" "$FIXTURE/lib/quadlet"
+  echo 'migrations=1,2,3;documents=1,2' >"$FIXTURE/database"
+  cp "$FIXTURE/lib/quadlet/aboutme-caddy.container.in" "$FIXTURE/quadlets/aboutme-caddy.container"
   release_doc v0.10.9 10009 a >"$FIXTURE/release.json"
   fixture_floor v0.9.8 9008
   printf 'TOTP_ENROLLMENT_ENABLED=true\nTOTP_ACTIVE_KEY_SLOT=a\nTOTP_PREVIOUS_KEY_SLOT=\nSIGN_IN_TO_VIEW_ENABLED=true\n' >"$FIXTURE/etc/flags.env"
@@ -330,7 +351,7 @@ fixture_new() {
   echo "$count" >"$FIXTURE/secret-count"
   while read -r name; do
     [[ -e $FIXTURE/podman/$name.id ]] || printf 'template\n' >"$FIXTURE/podman/$name.id"
-  done < <(sed -n 's/^Secret=\([^,]*\),.*/\1/p' "$FIXTURE"/quadlet/*.container.in | sort -u)
+  done < <(sed -n 's/^Secret=\([^,]*\),.*/\1/p' "$FIXTURE"/lib/quadlet/*.container.in | sort -u)
   fixture_served
   for name in aboutme-web aboutme-server aboutme-caddy; do cat "$FIXTURE/release.json" >"$FIXTURE/units/$name"; done
   touch "$FIXTURE/units/timers"

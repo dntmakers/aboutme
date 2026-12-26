@@ -324,6 +324,21 @@ switched() {
   [[ -e $FIXTURE/units/aboutme-server && -e $FIXTURE/units/timers && ! -e $FIXTURE/units/aboutme-maintenance ]]
 }
 if in_section switch; then
+(
+  fixture_new flags-ending
+  printf 'TOTP_ENROLLMENT_ENABLED=true\nTOTP_ACTIVE_KEY_SLOT=a\nSIGN_IN_TO_VIEW_ENABLED=true' >"$FIXTURE/etc/flags.env"
+  fixture_served
+  (
+    fixture_copy flags-writer
+    sed -i '/TOTP_PREVIOUS_KEY_SLOT=%s/s/%s/%s,/' "$FIXTURE/lib/operation-rotation.sh"
+    if plan totp-rotate; then fail 'plan accepted a flags file that the switch would corrupt'; fi
+    stops_nothing || fail 'refused flags stopped something'
+  )
+  plan totp-rotate && confirm apply "$(saved .confirmation)" || fail 'flags without a final newline refused'
+  advance closed
+  [[ $(saved .outcome) == complete ]] || fail 'flags without a final newline did not finish'
+  [[ $(<"$FIXTURE/etc/flags.env") == $'TOTP_ENROLLMENT_ENABLED=true\nTOTP_ACTIVE_KEY_SLOT=b\nSIGN_IN_TO_VIEW_ENABLED=true\nTOTP_PREVIOUS_KEY_SLOT=' ]] || fail 'flags without a final newline were damaged'
+)
 crash_each switch resume_unit switched
 echo 'TOTP switch crash boundaries passed'
 
@@ -642,28 +657,62 @@ fixture_new repair
 plan totp-rotate && confirm apply "$(saved .confirmation)" || fail 'repair fixture plan'
 staged=$(saved .action.stagedKeyId) old_key=$(saved .action.activeKeyId)
 advance quiesced
+new_release=$(release_doc v0.10.10 10010 b | jq -c '{release_tag,server_image,web_image,caddy_image,migrations:[1,2,3],documents:[1,2]}')
+repair() { FIXTURE_UNIT=$1 new-session bash "$FIXTURE/bundle/operation-repair.sh" apply "$id" "$FIXTURE/bundle" >"$FIXTURE/reply" 2>"$FIXTURE/error"; }
+replan() { jq -c "$1" "$FIXTURE/repair.json" >"$FIXTURE/bundle/repair.json"; }
+fixture_bundle "$FIXTURE/bundle" "$new_release"
+for refusal in image retained-image lost-migration unknown-migration unread-document unreadable-database digest mixed-owner padded-tag \
+  staged-key flags deployer secret; do
+  (
+    fixture_copy "repair-$refusal"
+    case $refusal in
+      image) jq -r .caddy_image <<<"$new_release" >"$FIXTURE/absent-images" ;;
+      retained-image)
+        replan '.release=null'
+        jq -r .server_image "$FIXTURE/release.json" >"$FIXTURE/absent-images"
+        ;;
+      lost-migration) echo 'migrations=1,2;documents=1,2' >"$FIXTURE/database" ;;
+      unknown-migration) echo 'migrations=1,2,3,4;documents=1,2' >"$FIXTURE/database" ;;
+      unread-document) echo 'migrations=1,2,3;documents=1,2,3' >"$FIXTURE/database" ;;
+      unreadable-database) rm "$FIXTURE/database" ;;
+      digest) replan '.release.server_image+="0"' ;;
+      mixed-owner) replan '.release.web_image|=sub("dannyota";"dntmakers")' ;;
+      padded-tag) replan '.release.release_tag="v0.010.10"' ;;
+      staged-key) rm -f "$FIXTURE/etc/secrets/staging/$id/totp-key" ;;
+      flags) echo 'MCP_ENABLED=true' >>"$FIXTURE/etc/flags.env" ;;
+      deployer)
+        sed -i 's/^step_secrets_check() {/&\n  die refused/' "$FIXTURE/bundle/deploy-host.sh"
+        fixture_plan "$FIXTURE/bundle" "$new_release"
+        ;;
+      secret) rm "$FIXTURE/podman/smtp-password.id" ;;
+    esac
+    if repair ''; then fail "repair accepted: $refusal"; fi
+    [[ ! -e $FIXTURE/records/key-change.json && $(saved .rotation.repair):$(saved .rotation.activeWrites) == null:false ]] || fail "refused repair changed state: $refusal"
+    grep -q '^operation-repair: ' "$FIXTURE/error" || fail "refused repair gave no reason: $refusal"
+    abort_closed || fail "refused repair blocked an abort: $refusal"
+  )
+done
+(
+  fixture_copy repair-early
+  repair '' || fail "repair before the switch refused: $(<"$FIXTURE/error")"
+  advance closed
+  [[ $(saved .outcome) == complete ]] || fail 'repair before the switch did not finish'
+  bash "$FIXTURE/lib/operation-repair.sh" verify "$id" >/dev/null || fail 'verification after the request closed refused'
+)
 ready_proof maintenance
 jq -r .server_image "$FIXTURE/release.json" >"$FIXTURE/broken-image"
 request resume || fail "resume refused at line $LINENO"
 [[ $(saved .rotation.step) == starting ]] || fail 'the image started'
-bundle=$FIXTURE/bundle
-fixture_scripts "$here/host" "$bundle"
-chmod 0700 "$bundle"
 printf 'exit 1\n' >"$FIXTURE/lib/operation-run.sh"
-release_doc v0.10.10 10010 b >"$FIXTURE/new-release.json"
-(cd "$bundle" && sha256sum operation-*.sh) | jq -R 'split("  ")|{name:.[1],sha256:.[0]}' | jq -cs --slurpfile release "$FIXTURE/new-release.json" \
-  '{files:.,reason:"image does not start",release:$release[0]}' >"$FIXTURE/repair.json"
-repair() { FIXTURE_UNIT=$1 new-session bash "$FIXTURE/bundle/operation-repair.sh" apply "$id" "$FIXTURE/bundle" <"$FIXTURE/repair.json" >"$FIXTURE/reply" 2>"$FIXTURE/error"; }
-cp "$FIXTURE/repair.json" "$FIXTURE/good-repair.json"
-for wrong in '.files[0].sha256=("0"*64)' '.files[0].name="install.sh"' '.files=.files[1:]' '.release.release_number=1' '.reason="$(id)"' '.extra=1' \
-  '.release.release_tag="v0.10.8" | .release.release_number=10008'; do
-  jq -c "$wrong" "$FIXTURE/good-repair.json" >"$FIXTURE/repair.json"
+for wrong in '.files[0].sha256=("0"*64)' '.files[0].name="install.sh"' '.files=.files[1:]' '.files+=[.files[0]]' '.release.release_number=1' '.reason="$(id)"' '.extra=1' \
+  '.release.migrations=[]' '.release.documents=[1,1]' '.release.release_tag="v0.10.8"'; do
+  replan "$wrong"
   if repair ''; then fail "unreviewed repair accepted: $wrong"; fi
   [[ $(fence_owner) == "$id" && ! -e $FIXTURE/units/aboutme-server ]] || fail 'refused repair released the host'
 done
-cp "$FIXTURE/good-repair.json" "$FIXTURE/repair.json"
+replan .
 before=$(sha256sum <"$FIXTURE/records/$id/state.json")
-if bash "$FIXTURE/bundle/operation-repair.sh" locked "$id" "$FIXTURE/bundle" <"$FIXTURE/repair.json" >/dev/null 2>&1; then fail 'locked repair entered directly'; fi
+if bash "$FIXTURE/bundle/operation-repair.sh" locked "$id" "$FIXTURE/bundle" >/dev/null 2>&1; then fail 'locked repair entered directly'; fi
 [[ $before == "$(sha256sum <"$FIXTURE/records/$id/state.json")" ]] || fail 'direct locked repair wrote state'
 (
   fixture_copy repair-older
@@ -681,6 +730,24 @@ if bash "$FIXTURE/bundle/operation-repair.sh" locked "$id" "$FIXTURE/bundle" <"$
   repair '' || fail "repair refused after a reboot: $(<"$FIXTURE/error")"
   [[ $(saved .rotation.repair.stage) == bound && -e $FIXTURE/units/aboutme-maintenance ]] || fail 'repair after a reboot'
 )
+installed_bundle() {
+  local source installed repair_lib=$FIXTURE/lib repair_units=$FIXTURE/systemd
+  # shellcheck source=/dev/null
+  source <(sed -n '/^operation_files=(/,/^)/p; /^operation_file_target() {/,/^}/p' "$FIXTURE/bundle/operation-repair.sh")
+  for source in "${operation_files[@]}"; do
+    installed=$(operation_file_target "$source")
+    cmp -s "$FIXTURE/bundle/${source##*/}" "$installed" || return 1
+    [[ $source == *.sh || $(stat -c %a "$installed") == 644 ]] || return 1
+  done
+}
+(
+  fixture_copy repair-broken
+  find "$FIXTURE/lib" "$FIXTURE/systemd" -type f -exec sh -c 'for file; do echo "exit 1" >"$file"; done' sh {} +
+  rm "$FIXTURE/units/aboutme-maintenance"
+  repair '' || fail "broken installed helpers blocked their replacement: $(<"$FIXTURE/error")"
+  installed_bundle || fail 'repair left a broken installed file'
+  [[ $(saved .rotation.repair.stage) == bound && -e $FIXTURE/units/aboutme-maintenance ]] || fail 'repair with broken installed helpers'
+)
 key_bytes() { (cd "$FIXTURE/etc/secrets" && find . -type f -exec sha256sum {} + | sort) | sha256sum; }
 keys_before=$(key_bytes) flags_before=$(sha256sum "$FIXTURE/etc/flags.env" | cut -d' ' -f1) floor_before=$(jq .minimum_release "$FIXTURE/fence.json")
 # shellcheck disable=SC2329
@@ -697,7 +764,7 @@ repair_retry() {
 }
 crash_each repair repair_crash repair_retry
 repair '' || fail "repair refused: $(<"$FIXTURE/error")"
-for file in "$bundle"/operation-*.sh; do cmp -s "$file" "$FIXTURE/lib/${file##*/}" || fail 'repair left an old helper'; done
+installed_bundle || fail 'repair left an old file'
 if request abort; then fail 'repaired rotation aborted before serving'; fi
 if bash "$FIXTURE/lib/operation-repair.sh" verify "$id" >/dev/null 2>&1; then fail 'repair verified before serving proof'; fi
 advance waiting
