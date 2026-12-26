@@ -2,22 +2,48 @@ package verify
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
-	"strings"
 
+	"danny.vn/aboutme/deploy/observer/internal/registry"
 	"danny.vn/aboutme/deploy/observer/internal/source"
 )
 
-const maxBody = 4 << 20
+type checkBundle func(raw []byte, predicate string) (Signed, error)
 
-const bundleMediaType = "application/vnd.dev.sigstore.bundle.v0.3+json"
+type reading struct {
+	signed   Signed
+	verified bool
+	found    bool
+	err      error
+}
+
+func (r *reading) add(raws [][]byte, predicate string, check checkBundle) {
+	for _, raw := range raws {
+		r.found = true
+		if signed, err := check(raw, predicate); err == nil && !r.verified {
+			r.signed, r.verified = signed, true
+		}
+	}
+}
+
+func (r *reading) answered() bool { return r.err == nil }
+
+func (r *reading) result() result {
+	switch {
+	case r.verified:
+		return result{status: Verified, signed: r.signed}
+	case r.err != nil:
+		return result{status: Unchecked}
+	case r.found:
+		return result{status: Invalid}
+	default:
+		return result{status: NotFound}
+	}
+}
 
 func registryRepositories() []string {
 	var out []string
@@ -29,27 +55,74 @@ func registryRepositories() []string {
 	return out
 }
 
-var errRateLimited = errors.New("github api rate limited")
-
-func (v *Verifier) fetch(ctx context.Context, digest, predicate, apiFilter string) ([][]byte, error) {
-	bundles, apiErr := v.fetchAPI(ctx, digest, apiFilter)
-	switch {
-	case apiErr == nil && len(bundles) > 0:
-		return bundles, nil
-	case apiErr != nil && !errors.Is(apiErr, errRateLimited):
-		return nil, apiErr
+func (v *Verifier) readRegistry(ctx context.Context, digest string, predicates []string, check checkBundle) map[string]*reading {
+	out := map[string]*reading{}
+	for _, predicate := range predicates {
+		out[predicate] = &reading{}
 	}
-	bundles, err := v.fetchRegistry(ctx, digest, predicate)
-	if err == nil && len(bundles) == 0 {
-		err = apiErr
+	for _, name := range registryRepositories() {
+		var open []string
+		for _, predicate := range predicates {
+			if !out[predicate].verified {
+				open = append(open, predicate)
+			}
+		}
+		if len(open) == 0 {
+			break
+		}
+		bundles, err := v.repositoryBundles(ctx, name, digest, open)
+		for _, predicate := range open {
+			r := out[predicate]
+			r.add(bundles[predicate], predicate, check)
+			if r.err == nil {
+				r.err = err
+			}
+		}
 	}
-	return bundles, err
+	return out
 }
 
-func (v *Verifier) fetchAPI(ctx context.Context, digest, apiFilter string) ([][]byte, error) {
+func (v *Verifier) repositoryBundles(ctx context.Context, name, digest string, predicates []string) (map[string][][]byte, error) {
+	repository, err := v.registry.Repository(ctx, name)
+	if errors.Is(err, registry.ErrDenied) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return repository.Bundles(ctx, digest, predicates...)
+}
+
+func (v *Verifier) readAPI(ctx context.Context, digest, predicate string, check checkBundle) *reading {
+	r := &reading{}
+	if !v.budget.take(v.opts.Now()) {
+		r.err = errors.New("github api: hourly budget spent")
+		return r
+	}
+	bundles, err := v.fetchAPI(ctx, digest, predicate)
+	r.add(bundles, predicate, check)
+	r.err = err
+	return r
+}
+
+func apiFilter(predicate string) string {
+	if predicate == SPDXPredicate {
+		return "spdx"
+	}
+	return "provenance"
+}
+
+func (v *Verifier) fetchAPI(ctx context.Context, digest, predicate string) ([][]byte, error) {
 	u := fmt.Sprintf("%s/repositories/%s/attestations/%s?predicate_type=%s&per_page=30",
-		v.opts.GitHubAPI, source.RepositoryID, url.PathEscape(digest), url.QueryEscape(apiFilter))
-	body, status, err := v.get(ctx, u, map[string]string{"Accept": "application/vnd.github+json"})
+		v.opts.GitHubAPI, source.RepositoryID, url.PathEscape(digest), url.QueryEscape(apiFilter(predicate)))
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Accept", "application/vnd.github+json")
+	// Version 2026-03-10 drops the inline bundle from attestation lists (GitHub REST breaking changes).
+	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
+	body, status, err := registry.Read(v.opts.HTTPClient, req)
 	if err != nil {
 		return nil, err
 	}
@@ -57,189 +130,26 @@ func (v *Verifier) fetchAPI(ctx context.Context, digest, apiFilter string) ([][]
 	case http.StatusOK:
 	case http.StatusNotFound:
 		return nil, nil
-	case http.StatusForbidden, http.StatusTooManyRequests:
-		return nil, errRateLimited
 	default:
 		return nil, fmt.Errorf("github api: status %d", status)
 	}
 	var resp struct {
-		Attestations []struct {
+		Attestations *[]struct {
 			Bundle json.RawMessage `json:"bundle"`
 		} `json:"attestations"`
 	}
 	if err := json.Unmarshal(body, &resp); err != nil {
 		return nil, fmt.Errorf("github api: %w", err)
 	}
+	if resp.Attestations == nil {
+		return nil, errors.New("github api: no attestation list")
+	}
 	var out [][]byte
-	for _, a := range resp.Attestations {
-		if len(a.Bundle) > 0 && string(a.Bundle) != "null" {
-			out = append(out, a.Bundle)
+	for _, a := range *resp.Attestations {
+		if len(a.Bundle) == 0 || string(a.Bundle) == "null" {
+			return nil, errors.New("github api: an attestation has no bundle")
 		}
+		out = append(out, a.Bundle)
 	}
 	return out, nil
-}
-
-func (v *Verifier) fetchRegistry(ctx context.Context, digest, predicate string) ([][]byte, error) {
-	var out [][]byte
-	var firstErr error
-	for _, repo := range registryRepositories() {
-		got, err := v.fetchRepository(ctx, repo, digest, predicate)
-		if err != nil && firstErr == nil {
-			firstErr = err
-		}
-		out = append(out, got...)
-	}
-	return out, firstErr
-}
-
-func (v *Verifier) fetchRepository(ctx context.Context, repo, digest, predicate string) ([][]byte, error) {
-	token, err := v.registryToken(ctx, repo)
-	if err != nil || token == "" {
-		return nil, err
-	}
-	auth := map[string]string{"Authorization": "Bearer " + token}
-	indexURL := fmt.Sprintf("%s/v2/%s/manifests/%s", v.opts.Registry, repo, strings.Replace(digest, ":", "-", 1))
-	body, status, err := v.get(ctx, indexURL, withAccept(auth, "application/vnd.oci.image.index.v1+json"))
-	if err != nil {
-		return nil, err
-	}
-	switch status {
-	case http.StatusOK:
-	case http.StatusNotFound:
-		return nil, nil
-	default:
-		return nil, fmt.Errorf("registry index: status %d", status)
-	}
-	var index struct {
-		Manifests []struct {
-			Digest       string            `json:"digest"`
-			ArtifactType string            `json:"artifactType"`
-			Annotations  map[string]string `json:"annotations"`
-		} `json:"manifests"`
-	}
-	if err := json.Unmarshal(body, &index); err != nil {
-		return nil, fmt.Errorf("registry index: %w", err)
-	}
-	var out [][]byte
-	for _, m := range index.Manifests {
-		if m.ArtifactType != bundleMediaType || m.Annotations["dev.sigstore.bundle.predicateType"] != predicate {
-			continue
-		}
-		if digestRE.FindStringSubmatch(m.Digest) == nil {
-			return nil, errors.New("registry index: malformed manifest digest")
-		}
-		b, err := v.fetchBundle(ctx, repo, m.Digest, auth)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, b)
-	}
-	return out, nil
-}
-
-func (v *Verifier) fetchBundle(ctx context.Context, repo, manifestDigest string, auth map[string]string) ([]byte, error) {
-	u := fmt.Sprintf("%s/v2/%s/manifests/%s", v.opts.Registry, repo, manifestDigest)
-	body, status, err := v.get(ctx, u, withAccept(auth, "application/vnd.oci.image.manifest.v1+json"))
-	if err != nil {
-		return nil, err
-	}
-	if status != http.StatusOK {
-		return nil, fmt.Errorf("registry manifest: status %d", status)
-	}
-	if err := matchDigest(body, manifestDigest); err != nil {
-		return nil, fmt.Errorf("registry manifest: %w", err)
-	}
-	var manifest struct {
-		Layers []struct {
-			MediaType string `json:"mediaType"`
-			Digest    string `json:"digest"`
-		} `json:"layers"`
-	}
-	if err := json.Unmarshal(body, &manifest); err != nil {
-		return nil, fmt.Errorf("registry manifest: %w", err)
-	}
-	for _, l := range manifest.Layers {
-		if l.MediaType != bundleMediaType || digestRE.FindStringSubmatch(l.Digest) == nil {
-			continue
-		}
-		blob, status, err := v.get(ctx, fmt.Sprintf("%s/v2/%s/blobs/%s", v.opts.Registry, repo, l.Digest), auth)
-		if err != nil {
-			return nil, err
-		}
-		if status != http.StatusOK {
-			return nil, fmt.Errorf("registry blob: status %d", status)
-		}
-		if err := matchDigest(blob, l.Digest); err != nil {
-			return nil, fmt.Errorf("registry blob: %w", err)
-		}
-		return blob, nil
-	}
-	return nil, errors.New("registry manifest: no bundle layer")
-}
-
-func (v *Verifier) registryToken(ctx context.Context, repo string) (string, error) {
-	host := v.opts.Registry
-	if u, err := url.Parse(v.opts.Registry); err == nil && u.Host != "" {
-		host = u.Host
-	}
-	u := fmt.Sprintf("%s/token?scope=%s&service=%s", v.opts.Registry,
-		url.QueryEscape("repository:"+repo+":pull"), url.QueryEscape(host))
-	body, status, err := v.get(ctx, u, nil)
-	if err != nil {
-		return "", err
-	}
-	switch status {
-	case http.StatusOK:
-	// ghcr.io refuses an anonymous token for a package that does not exist or is private (GHCR token endpoint).
-	case http.StatusUnauthorized, http.StatusForbidden:
-		return "", nil
-	default:
-		return "", fmt.Errorf("registry token: status %d", status)
-	}
-	var tok struct {
-		Token string `json:"token"`
-	}
-	if err := json.Unmarshal(body, &tok); err != nil || tok.Token == "" {
-		return "", errors.New("registry token: no token")
-	}
-	return tok.Token, nil
-}
-
-func (v *Verifier) get(ctx context.Context, u string, headers map[string]string) ([]byte, int, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
-	if err != nil {
-		return nil, 0, err
-	}
-	for k, val := range headers {
-		req.Header.Set(k, val)
-	}
-	resp, err := v.opts.HTTPClient.Do(req)
-	if err != nil {
-		return nil, 0, err
-	}
-	defer func() { _ = resp.Body.Close() }() //nolint:errcheck // a read-only body
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody+1))
-	if err != nil {
-		return nil, 0, err
-	}
-	if len(body) > maxBody {
-		return nil, 0, errors.New("response too large")
-	}
-	return body, resp.StatusCode, nil
-}
-
-func withAccept(h map[string]string, accept string) map[string]string {
-	out := map[string]string{"Accept": accept}
-	for k, val := range h {
-		out[k] = val
-	}
-	return out
-}
-
-func matchDigest(b []byte, digest string) error {
-	sum := sha256.Sum256(b)
-	if "sha256:"+hex.EncodeToString(sum[:]) != digest {
-		return errors.New("content does not match its digest")
-	}
-	return nil
 }

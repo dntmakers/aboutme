@@ -7,7 +7,9 @@
 |`cmd/observer/`|Binary modes and adapter wiring|
 |`cmd/document-check/`|Fetched-document validation for operator checks|
 |`internal/platform/`|Production Podman observation input|
-|`internal/verify/`|Signed build evidence verification|
+|`internal/verify/`|Signed build evidence verification, registry first, with the hourly API limit|
+|`internal/registry/`|Anonymous reads of manifests, blobs, and bundles from the container registry|
+|`evidence/`|Public wrapper of the two packages above for `deploy/vn/pull`|
 |`internal/document/`, `schema/`|Closed public report builder and JSON Schema|
 |`internal/publish/`, `internal/leakscan/`|Atomic publication and forbidden identifier checks|
 |`testdata/`|Podman document, verification, and example fixtures|

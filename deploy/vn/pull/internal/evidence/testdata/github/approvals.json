@@ -1,0 +1,23 @@
+[
+  {
+    "state": "approved",
+    "comment": "Ship it!",
+    "environments": [
+      {
+        "id": 405,
+        "node_id": "EN_example",
+        "name": "production",
+        "url": "https://api.github.com/repos/dntmakers/aboutme/environments/production",
+        "html_url": "https://github.com/dntmakers/aboutme/deployments/activity_log?environments_filter=production",
+        "created_at": "2026-11-01T14:00:00Z",
+        "updated_at": "2026-11-01T14:00:00Z"
+      }
+    ],
+    "user": {
+      "login": "maintainer",
+      "id": 1001,
+      "type": "User",
+      "site_admin": false
+    }
+  }
+]

@@ -2,8 +2,6 @@ package verify
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -17,6 +15,8 @@ import (
 
 	"github.com/sigstore/sigstore-go/pkg/fulcio/certificate"
 	"github.com/sigstore/sigstore-go/pkg/root"
+
+	"danny.vn/aboutme/deploy/observer/internal/registry"
 )
 
 const (
@@ -73,6 +73,7 @@ type fakeGitHub struct {
 	registry map[string]response
 	tokens   map[string]response
 	calls    atomic.Int64
+	apiCalls atomic.Int64
 }
 
 const deniedToken = `{"errors":[{"code":"DENIED","message":"requested access to the resource is denied"}]}`
@@ -100,6 +101,7 @@ func (f *fakeGitHub) server(t *testing.T) *httptest.Server {
 		var resp response
 		var ok bool
 		if strings.HasPrefix(r.URL.Path, "/repositories/1318874703/attestations/") {
+			f.apiCalls.Add(1)
 			resp, ok = f.api[r.URL.Query().Get("predicate_type")]
 		} else if r.URL.Path == "/token" {
 			resp, ok = f.token(r.URL.Query().Get("scope")), true
@@ -221,17 +223,17 @@ func TestTamperedBundleIsInvalid(t *testing.T) {
 	}
 }
 
-func TestRateLimitedAPIFallsBackToRegistry(t *testing.T) {
+func TestRegistryBundleVerifiesWhileTheAPIIsRateLimited(t *testing.T) {
 	bundle := []byte(recordedBundle(t))
 	blobDigest := digestOf(bundle)
 	manifest := fmt.Sprintf(`{"schemaVersion":2,"mediaType":"application/vnd.oci.image.manifest.v1+json",`+
 		`"artifactType":%q,"layers":[{"mediaType":%q,"digest":%q,"size":%d}]}`,
-		bundleMediaType, bundleMediaType, blobDigest, len(bundle))
+		registry.BundleMediaType, registry.BundleMediaType, blobDigest, len(bundle))
 	manifestDigest := digestOf([]byte(manifest))
 	index := fmt.Sprintf(`{"schemaVersion":2,"mediaType":"application/vnd.oci.image.index.v1+json","manifests":[`+
 		`{"mediaType":"application/vnd.oci.image.manifest.v1+json","digest":%q,"size":%d,"artifactType":%q,`+
 		`"annotations":{"dev.sigstore.bundle.predicateType":%q}}]}`,
-		manifestDigest, len(manifest), bundleMediaType, ProvenancePredicate)
+		manifestDigest, len(manifest), registry.BundleMediaType, ProvenancePredicate)
 	repo := "/v2/dannyota/aboutme-server"
 	f := &fakeGitHub{
 		api: map[string]response{
@@ -311,10 +313,10 @@ func TestSecondTransparencyLogEntryIsInvalid(t *testing.T) {
 func TestRegistryBlobMustMatchItsDigest(t *testing.T) {
 	bundle := []byte(recordedBundle(t))
 	blobDigest := digestOf(bundle)
-	manifest := fmt.Sprintf(`{"layers":[{"mediaType":%q,"digest":%q}]}`, bundleMediaType, blobDigest)
+	manifest := fmt.Sprintf(`{"layers":[{"mediaType":%q,"digest":%q}]}`, registry.BundleMediaType, blobDigest)
 	manifestDigest := digestOf([]byte(manifest))
 	index := fmt.Sprintf(`{"manifests":[{"digest":%q,"artifactType":%q,"annotations":{"dev.sigstore.bundle.predicateType":%q}}]}`,
-		manifestDigest, bundleMediaType, ProvenancePredicate)
+		manifestDigest, registry.BundleMediaType, ProvenancePredicate)
 	repo := "/v2/dannyota/aboutme-server"
 	f := &fakeGitHub{
 		api: map[string]response{"provenance": {http.StatusForbidden, `{}`}},
@@ -436,8 +438,8 @@ func testCertificatePolicy(t *testing.T, owner string) {
 	if err != nil {
 		t.Fatalf("good certificate: %v", err)
 	}
-	if got.owner != owner || got.version != "v0.5.21" || got.commit != recordedCommit ||
-		got.buildURL != good.RunInvocationURI || got.san != good.SubjectAlternativeName {
+	if got.Owner != owner || got.Version != "v0.5.21" || got.Commit != recordedCommit ||
+		got.BuildURL != good.RunInvocationURI || got.Signer != good.SubjectAlternativeName {
 		t.Errorf("facts = %+v", got)
 	}
 
@@ -490,10 +492,7 @@ func testCertificatePolicy(t *testing.T, owner string) {
 	}
 }
 
-func digestOf(b []byte) string {
-	sum := sha256.Sum256(b)
-	return "sha256:" + hex.EncodeToString(sum[:])
-}
+func digestOf(b []byte) string { return registry.Digest(b) }
 
 func TestCachedProvenanceIsReusedWhileTheSBOMIsChecked(t *testing.T) {
 	f := &fakeGitHub{api: map[string]response{"provenance": {500, `{}`}}}
@@ -521,10 +520,10 @@ func TestCachedProvenanceIsReusedWhileTheSBOMIsChecked(t *testing.T) {
 
 func registryBundle(repo string, bundle []byte) map[string]response {
 	blobDigest := digestOf(bundle)
-	manifest := fmt.Sprintf(`{"layers":[{"mediaType":%q,"digest":%q}]}`, bundleMediaType, blobDigest)
+	manifest := fmt.Sprintf(`{"layers":[{"mediaType":%q,"digest":%q}]}`, registry.BundleMediaType, blobDigest)
 	manifestDigest := digestOf([]byte(manifest))
 	index := fmt.Sprintf(`{"manifests":[{"digest":%q,"artifactType":%q,"annotations":{"dev.sigstore.bundle.predicateType":%q}}]}`,
-		manifestDigest, bundleMediaType, ProvenancePredicate)
+		manifestDigest, registry.BundleMediaType, ProvenancePredicate)
 	path := "/v2/" + repo
 	return map[string]response{
 		path + "/manifests/sha256-" + strings.TrimPrefix(recordedDigest, "sha256:"): {200, index},
@@ -544,7 +543,7 @@ func publishedDntmakers() map[string]response {
 	return map[string]response{"dntmakers": {200, `{"token":"anonymous"}`}}
 }
 
-func TestRegistryFallbackReadsTheDntmakersNamespace(t *testing.T) {
+func TestRegistryReadsTheDntmakersNamespace(t *testing.T) {
 	f := &fakeGitHub{api: rateLimited(), registry: registryBundle("dntmakers/aboutme-server", recordedBundle(t)), tokens: publishedDntmakers()}
 	ev := newVerifier(t, f.server(t), nil).Check(context.Background(), recordedDigest)
 	if ev.Provenance.Status != Verified || ev.Provenance.Version != "v0.5.21" {
@@ -552,7 +551,7 @@ func TestRegistryFallbackReadsTheDntmakersNamespace(t *testing.T) {
 	}
 }
 
-func TestRegistryFallbackSurvivesAnAbsentNamespace(t *testing.T) {
+func TestRegistrySurvivesAnAbsentNamespace(t *testing.T) {
 	f := &fakeGitHub{api: rateLimited(), registry: registryBundle("dannyota/aboutme-server", recordedBundle(t))}
 	ev := newVerifier(t, f.server(t), nil).Check(context.Background(), recordedDigest)
 	if ev.Provenance.Status != Verified {
@@ -584,7 +583,7 @@ func TestUnreadableNamespaceHoldsNoBundle(t *testing.T) {
 	}
 }
 
-func TestIncompleteRegistryFallbackIsUncheckedNotInvalid(t *testing.T) {
+func TestIncompleteRegistryReadIsUncheckedNotInvalid(t *testing.T) {
 	registry := registryBundle("dannyota/aboutme-server", tamperedBundle(t))
 	registry["/v2/dntmakers/aboutme-server/manifests/sha256-"+strings.TrimPrefix(recordedDigest, "sha256:")] = response{500, ``}
 	cache := NewMemoryCache()
@@ -605,6 +604,10 @@ func TestAPIReadsAttestationsByRepositoryID(t *testing.T) {
 		mu.Lock()
 		paths = append(paths, r.URL.Path)
 		mu.Unlock()
+		if r.URL.Path == "/token" {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
 		if r.URL.Path != "/repositories/1318874703/attestations/"+recordedDigest || r.URL.Query().Get("predicate_type") != "provenance" {
 			w.WriteHeader(http.StatusNotFound)
 			return

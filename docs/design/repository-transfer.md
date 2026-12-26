@@ -64,10 +64,11 @@ signers and require verifiable provenance.
      certificate. It rebuilds `source_repository` and the commit, release, SBOM
      and provenance links from its build-time owner, the
      `github.repository_owner` that built it. The build refuses any other owner,
-     and the observer refuses to start without one. It fetches attestations from
-     `https://api.github.com/repositories/1318874703/attestations/<digest>` and
-     falls back to GHCR if the API has no bundle or is rate limited. The
-     provenance link names its build-time owner.
+     and the observer refuses to start without one. It reads attestations from
+     GHCR and asks
+     `https://api.github.com/repositories/1318874703/attestations/<digest>` only
+     when both registry namespaces have no bundle. The provenance link names its
+     build-time owner.
    - A provenance link for a pre-transfer digest returns 404 whichever owner the
      observer that wrote it has, because the GitHub API returns 404 for
      pre-transfer attestations. A pre-transfer digest runs only after a rollback

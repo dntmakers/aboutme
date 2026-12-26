@@ -88,8 +88,15 @@ other observer image.
 - `internal/platform/podman`: reads and validates the root reporter's file,
   without Podman or socket access.
 - `internal/verify`: checks one running digest against the Sigstore-signed
-  provenance and SBOM attestations `release-images.yml` produced for it, and an
-  in-memory cache so the check runs about once a day per digest.
+  provenance and SBOM attestations `release-images.yml` produced for it, reads
+  the registry before the GitHub API, limits API requests and retries
+  ([verification.md](../../docs/design/deployment-transparency/verification.md#bundle-sources)),
+  and keeps an in-memory cache so the check runs about once a day per digest.
+- `internal/registry`: anonymous reads of manifests, blobs, and Sigstore bundles
+  from `ghcr.io`, each checked against its digest.
+- `evidence`: the public wrapper of these two packages. Pull deployment
+  (`deploy/vn/pull`) uses it, because Go does not let it import `internal`
+  packages of this directory. It reads bundles only from the registry.
 - `internal/document`: builds the closed `Document` type from platform images,
   verification evidence, and constants only, and encodes it against the JSON
   Schema in `schema/`.

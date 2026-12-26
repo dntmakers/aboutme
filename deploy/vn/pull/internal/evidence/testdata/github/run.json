@@ -1,0 +1,70 @@
+{
+  "id": 41314873657,
+  "name": "Approval probe",
+  "node_id": "WFR_kwLOTpxuT88AAAAJno7xOQ",
+  "head_branch": "main",
+  "head_sha": "9b52981309d5610ae0b2e6a738211b80decce86a",
+  "path": ".github/workflows/approval-probe.yml",
+  "display_title": "Example change",
+  "run_number": 2,
+  "event": "workflow_dispatch",
+  "status": "completed",
+  "conclusion": "cancelled",
+  "workflow_id": 403317959,
+  "check_suite_id": 111974184961,
+  "check_suite_node_id": "CS_kwDOTpxuT88AAAAaEi54AQ",
+  "url": "https://api.github.com/repos/dntmakers/aboutme/actions/runs/41314873657",
+  "html_url": "https://github.com/dntmakers/aboutme/actions/runs/41314873657",
+  "pull_requests": [],
+  "created_at": "2026-11-01T14:10:38Z",
+  "updated_at": "2026-11-01T14:14:05Z",
+  "actor": {
+    "login": "maintainer",
+    "id": 1001,
+    "type": "User",
+    "site_admin": false
+  },
+  "run_attempt": 2,
+  "referenced_workflows": [],
+  "run_started_at": "2026-11-01T14:13:51Z",
+  "triggering_actor": {
+    "login": "maintainer",
+    "id": 1001,
+    "type": "User",
+    "site_admin": false
+  },
+  "jobs_url": "https://api.github.com/repos/dntmakers/aboutme/actions/runs/41314873657/jobs",
+  "logs_url": "https://api.github.com/repos/dntmakers/aboutme/actions/runs/41314873657/logs",
+  "check_suite_url": "https://api.github.com/repos/dntmakers/aboutme/check-suites/111974184961",
+  "artifacts_url": "https://api.github.com/repos/dntmakers/aboutme/actions/runs/41314873657/artifacts",
+  "cancel_url": "https://api.github.com/repos/dntmakers/aboutme/actions/runs/41314873657/cancel",
+  "rerun_url": "https://api.github.com/repos/dntmakers/aboutme/actions/runs/41314873657/rerun",
+  "previous_attempt_url": "https://api.github.com/repos/dntmakers/aboutme/actions/runs/41314873657/attempts/1",
+  "workflow_url": "https://api.github.com/repos/dntmakers/aboutme/actions/workflows/403317959",
+  "head_commit": {
+    "id": "9b52981309d5610ae0b2e6a738211b80decce86a",
+    "tree_id": "10216a9c3bfc438f979b2882300dc5183076d207",
+    "message": "Example change",
+    "timestamp": "2026-11-01T14:10:03Z",
+    "author": {
+      "name": "Example Maintainer",
+      "email": "maintainer@example.invalid"
+    },
+    "committer": {
+      "name": "Example Maintainer",
+      "email": "maintainer@example.invalid"
+    }
+  },
+  "repository": {
+    "id": 1318874703,
+    "name": "aboutme",
+    "full_name": "dntmakers/aboutme",
+    "private": false
+  },
+  "head_repository": {
+    "id": 1318874703,
+    "name": "aboutme",
+    "full_name": "dntmakers/aboutme",
+    "private": false
+  }
+}

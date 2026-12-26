@@ -70,13 +70,8 @@ checks use the same GitHub and Sigstore commands.
 For one running digest, the observer uses `sigstore-go` with the public-good
 trust root (refreshed through TUF) and requires all of:
 
-1. A bundle for the digest, fetched from the GitHub attestations API by
-   repository ID
-   (`https://api.github.com/repositories/1318874703/attestations/sha256:<hex>`)
-   and filtered by predicate type. If the API returns no bundle or responds with
-   403, 404, or 429, the observer looks for the bundle in both owners' registry
-   namespaces. A namespace whose token the registry refuses holds no readable
-   bundle.
+1. A bundle for the digest and predicate type, from one of the
+   [bundle sources](#bundle-sources).
 2. A valid signature, a certificate chain to Fulcio, and a Rekor inclusion proof
    and signed timestamp inside the certificate's validity.
 3. Issuer `https://token.actions.githubusercontent.com`.
@@ -101,13 +96,50 @@ predicate the workflow wrote.
 | Status      | Meaning                                                                  |
 | ----------- | ------------------------------------------------------------------------ |
 | `verified`  | Every check above passed                                                 |
-| `not_found` | GitHub and the registry both answered, and neither holds a bundle        |
+| `not_found` | The registry and GitHub both answered, and neither holds a bundle        |
 | `invalid`   | A bundle exists and a check failed                                       |
 | `unchecked` | The observer could not finish (network, rate limit, trust root, timeout) |
 
 A digest's result is cached in process memory for 24 hours, then checked again.
-Digests are immutable, so the cache only saves API calls. An `unchecked` result
-is not reused.
+Digests are immutable, so the cache only saves requests. An `unchecked` result
+is not reused, and the observer waits ten minutes before it tries that digest
+again. Provenance and SBOM are cached apart, so one of them can stay `verified`
+while the other waits.
+
+### Bundle sources
+
+The observer reads the registry first, because the release workflow pushes every
+bundle there and registry traffic does not count against GitHub's anonymous
+limit of [60 API requests an hour][limits]. The
+[deployment verifier](../production-pull-deploy/implementation.md#github-request-budget)
+shares that limit.
+
+1. **Registry.** For each image repository of both owners on `ghcr.io`, read the
+   index tagged `sha256-<hex>` and the bundles that it lists for the predicate
+   type. This is the [referrers tag][oci] of the OCI distribution specification;
+   `ghcr.io` answers 404 to the referrers API. Every manifest and blob must
+   match its digest. The search stops at the first bundle that verifies. A
+   namespace whose token the registry refuses with 401 or 403 holds no readable
+   bundle and counts as an answer.
+2. **GitHub attestations API.** Only when every repository answered and none
+   holds a bundle, ask
+   `https://api.github.com/repositories/1318874703/attestations/sha256:<hex>`,
+   by repository ID and filtered by predicate type. A registry error leaves the
+   digest `unchecked` without an API request, and so does an API error,
+   including a rate limit. The request names API version `2022-11-28`, because
+   [version `2026-03-10`][breaking] lists attestations without the bundle
+   itself. GitHub [supports the older version][versions] until March 10, 2028.
+
+The observer sends at most 12 API requests in a rolling hour. Further digests
+stay `unchecked` until the oldest request is an hour old. The counter is in
+memory, so a restart starts a new hour.
+
+[limits]:
+  https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api
+[oci]:
+  https://github.com/opencontainers/distribution-spec/blob/main/spec.md#referrers-tag-schema
+[breaking]: https://docs.github.com/en/rest/about-the-rest-api/breaking-changes
+[versions]: https://docs.github.com/en/rest/about-the-rest-api/api-versions
 
 "Verified" therefore means: our observer, a program whose own source is public,
 checked the public signature and found that GitHub built this exact digest from
@@ -162,6 +194,7 @@ flags before the page shows it). Until then the page shows only `gh`.
 | -------- | -------------------------------------------------------------------- |
 | Operator | `observer.sh` and `deploy.sh` run `gh attestation verify` before use |
 | Observer | Every new running digest, then daily                                 |
+| Host     | Pull deployment, not enabled yet, through `deploy/observer/evidence` |
 | Anyone   | The commands above, against GitHub and Sigstore directly             |
 
 The page's own browser code does not verify signatures. A verifier served by

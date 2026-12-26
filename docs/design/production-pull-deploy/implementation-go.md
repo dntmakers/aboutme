@@ -207,7 +207,7 @@ func Handle(context.Context, Deps, []byte) (reply []byte, exit int)
   the coordinator's, never the release's.
 - `ErrUnavailable` from an evidence source maps to `evidence_unavailable`, and
   `ErrRefused` to `evidence_refused`. Any other error is `internal`.
-  `RefusingSource` implements the interface until the host verifier exists.
+  `internal/evidence` implements the interface; `RefusingSource` is for tests.
 - `Known` reads what a release knows from `source.git` at its commit, and uses
   no network, so `previous` needs none. `Evidence.Known` holds the same for a
   request; its migrations come from the entries that `MigrationManifest` hashes.

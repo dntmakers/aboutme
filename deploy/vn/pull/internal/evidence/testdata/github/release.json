@@ -1,0 +1,112 @@
+{
+  "url": "https://api.github.com/repos/dntmakers/aboutme/releases/474513093",
+  "assets_url": "https://api.github.com/repos/dntmakers/aboutme/releases/474513093/assets",
+  "upload_url": "https://uploads.github.com/repos/dntmakers/aboutme/releases/474513093/assets{?name,label}",
+  "html_url": "https://github.com/dntmakers/aboutme/releases/tag/v0.10.5",
+  "id": 474513093,
+  "author": {
+    "login": "github-actions[bot]",
+    "id": 41898282,
+    "type": "Bot",
+    "site_admin": false
+  },
+  "node_id": "RE_kwDOTpxuT84cSH7F",
+  "tag_name": "v0.10.5",
+  "target_commitish": "main",
+  "name": "v0.10.5",
+  "draft": false,
+  "immutable": false,
+  "prerelease": false,
+  "created_at": "2026-12-09T00:19:52Z",
+  "updated_at": "2026-12-09T00:29:07Z",
+  "published_at": "2026-12-09T00:29:07Z",
+  "assets": [
+    {
+      "url": "https://api.github.com/repos/dntmakers/aboutme/releases/assets/852963349",
+      "id": 852963349,
+      "node_id": "RA_kwDOTpxuT84y1zAV",
+      "name": "aboutme-observer-amd64.spdx.json",
+      "label": "",
+      "uploader": {
+        "login": "github-actions[bot]",
+        "id": 41898282,
+        "type": "Bot",
+        "site_admin": false
+      },
+      "content_type": "application/json",
+      "state": "uploaded",
+      "size": 112958,
+      "digest": "sha256:dc5149769b6af15e5196e91f7fffc2e45d5fb664513dd652c3c957043e574547",
+      "download_count": 1,
+      "created_at": "2026-12-09T00:29:05Z",
+      "updated_at": "2026-12-09T00:29:06Z",
+      "browser_download_url": "https://github.com/dntmakers/aboutme/releases/download/v0.10.5/aboutme-observer-amd64.spdx.json"
+    },
+    {
+      "url": "https://api.github.com/repos/dntmakers/aboutme/releases/assets/852963334",
+      "id": 852963334,
+      "node_id": "RA_kwDOTpxuT84y1zAG",
+      "name": "aboutme-server-amd64.spdx.json",
+      "label": "",
+      "uploader": {
+        "login": "github-actions[bot]",
+        "id": 41898282,
+        "type": "Bot",
+        "site_admin": false
+      },
+      "content_type": "application/json",
+      "state": "uploaded",
+      "size": 525602,
+      "digest": "sha256:3ad166e910e813a78922b35d2b634c387aae686a6fd0b13d7b28bce0d2d2b0e8",
+      "download_count": 1,
+      "created_at": "2026-12-09T00:29:05Z",
+      "updated_at": "2026-12-09T00:29:05Z",
+      "browser_download_url": "https://github.com/dntmakers/aboutme/releases/download/v0.10.5/aboutme-server-amd64.spdx.json"
+    },
+    {
+      "url": "https://api.github.com/repos/dntmakers/aboutme/releases/assets/852963367",
+      "id": 852963367,
+      "node_id": "RA_kwDOTpxuT84y1zAn",
+      "name": "aboutme-server-arm64.spdx.json",
+      "label": "",
+      "uploader": {
+        "login": "github-actions[bot]",
+        "id": 41898282,
+        "type": "Bot",
+        "site_admin": false
+      },
+      "content_type": "application/json",
+      "state": "uploaded",
+      "size": 521745,
+      "digest": "sha256:c33884506a1d6cd9482440229a5ccc7f5e94160d50f26bee48e1c2b87d10a477",
+      "download_count": 1,
+      "created_at": "2026-12-09T00:29:06Z",
+      "updated_at": "2026-12-09T00:29:06Z",
+      "browser_download_url": "https://github.com/dntmakers/aboutme/releases/download/v0.10.5/aboutme-server-arm64.spdx.json"
+    },
+    {
+      "url": "https://api.github.com/repos/dntmakers/aboutme/releases/assets/852963333",
+      "id": 852963333,
+      "node_id": "RA_kwDOTpxuT84y1zAF",
+      "name": "digests.txt",
+      "label": "",
+      "uploader": {
+        "login": "github-actions[bot]",
+        "id": 41898282,
+        "type": "Bot",
+        "site_admin": false
+      },
+      "content_type": "text/plain; charset=utf-8",
+      "state": "uploaded",
+      "size": 1196,
+      "digest": "sha256:032ec72d0b965d11b9f8e4f1490d5e1c18da656b04e10e0d20c9676096364a96",
+      "download_count": 5,
+      "created_at": "2026-12-09T00:29:05Z",
+      "updated_at": "2026-12-09T00:29:05Z",
+      "browser_download_url": "https://github.com/dntmakers/aboutme/releases/download/v0.10.5/digests.txt"
+    }
+  ],
+  "tarball_url": "https://api.github.com/repos/dntmakers/aboutme/tarball/v0.10.5",
+  "zipball_url": "https://api.github.com/repos/dntmakers/aboutme/zipball/v0.10.5",
+  "body": "Example notes"
+}

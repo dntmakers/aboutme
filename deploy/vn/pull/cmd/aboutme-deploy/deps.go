@@ -8,6 +8,7 @@ import (
 
 	"danny.vn/aboutme/deploy/vn/pull/control"
 	"danny.vn/aboutme/deploy/vn/pull/internal/admission"
+	"danny.vn/aboutme/deploy/vn/pull/internal/evidence"
 	"danny.vn/aboutme/deploy/vn/pull/internal/protocol"
 	"danny.vn/aboutme/deploy/vn/pull/internal/state"
 )
@@ -22,9 +23,15 @@ func onHost(run hostCommand) func(context.Context, environment, []string) ([]byt
 		if err != nil {
 			return refuse(protocol.CodeInternal)
 		}
+		source, err := evidence.New(evidence.Options{
+			Policy: policy, Signers: control.AllowedSigners(), Files: state.OS(), Now: time.Now,
+		})
+		if err != nil {
+			return refuse(protocol.CodeInternal)
+		}
 		return run(ctx, admission.Deps{
 			Store:    state.Open(state.OS(), state.DefaultPaths(), time.Now),
-			Evidence: admission.RefusingSource{},
+			Evidence: source,
 			Sessions: admission.NoSessions{},
 			Policy:   policy,
 			Now:      time.Now,

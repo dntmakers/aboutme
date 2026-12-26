@@ -2,15 +2,15 @@
 
 Status: Decided (2026-12-25) under the accepted [design](README.md). The durable
 state release is built under `deploy/vn/pull/`: types, transitions, store,
-admission, and the commands marked with that release below. Every admission
-refuses until a later release supplies the host, the verifier and attendance.
-Nothing is installed on production, and the other releases are not built. This
-page says how the host side is built; the other pages own the contract.
-[Host state](implementation-state.md) holds files, locks, units, crash results
-and recovery exits. [Host interfaces](implementation-interfaces.md) holds the
-shared JSON shapes and shell steps, and [Go interfaces](implementation-go.md)
-the signatures. Release names below are those of the
-[release order](README.md#release-order-and-owner-decisions).
+admission, and the commands marked with that release below. The host verifier
+release is built there and in the observer. Every admission refuses until a
+later release supplies the host and attendance. Nothing is installed on
+production. This page says how the host side is built; the other pages own the
+contract. [Host state](implementation-state.md) holds files, locks, units, crash
+results and recovery exits. [Host interfaces](implementation-interfaces.md)
+holds the shared JSON shapes and shell steps, and
+[Go interfaces](implementation-go.md) the signatures. Release names below are
+those of the [release order](README.md#release-order-and-owner-decisions).
 
 ## Decisions
 
@@ -85,10 +85,11 @@ commands, never `AdminCommand` verbs.
 [Commands and locks](implementation-state.md#commands-and-locks) lists their
 preconditions.
 [Administrative replies](implementation-interfaces.md#administrative-replies)
-defines output and exit codes. Until the host verifier exists, admission is
-wired to an evidence source that refuses every request. The durable state
-release tests enrollment and configuration verbs against a simulated host;
-measuring the real one arrives with the execution release.
+defines output and exit codes. Admission is wired to the host verifier, which
+refuses every request while the policy has null IDs and the host reports no
+synchronized clock. The durable state release tests enrollment and configuration
+verbs against a simulated host; measuring the real one arrives with the
+execution release.
 
 `aboutme-deploy-check` never changes the host except through an `AdminCommand`:
 
@@ -281,9 +282,9 @@ limit. Anonymous `304` responses count.
 The last row exceeds the poller cap of 40. Decided for the host verifier
 release: the observer reads GHCR first, asks the API only when both registry
 namespaces answer without a bundle, and stops at 12 API requests in a rolling
-hour. It waits ten minutes before it retries a digest that stayed unchecked;
-today it retries every 60 seconds. Its counter is in memory, so a restart starts
-a new hour and the worst case is 24. That release also updates the
+hour. It waits ten minutes before it retries a digest that stayed unchecked; its
+counter is in memory, so a restart starts a new hour and the worst case is 24.
+That release also updates the
 [observer's verification page](../deployment-transparency/verification.md).
 
 ## Tests
