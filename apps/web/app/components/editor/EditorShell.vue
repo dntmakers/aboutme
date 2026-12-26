@@ -17,7 +17,6 @@ import {
 import AppLogo from '../app/AppLogo.vue';
 import AppSheetContent from '../app/AppSheetContent.vue';
 import IconButton from '../app/IconButton.vue';
-import StateMark from '../app/StateMark.vue';
 
 import type { ResumeEditorActions } from '../../composables/useResumeEditor';
 import { useEditorHistory } from '../../composables/useEditorHistory';
@@ -53,11 +52,11 @@ import SessionCheckBanner from './SessionCheckBanner.vue';
 import SessionLostDialog from './SessionLostDialog.vue';
 import type { SessionCheck } from '../../composables/sessionCheck';
 import LanguageTwinReview from './LanguageTwinReview.vue';
+import EditorIdentity from './EditorIdentity.vue';
 import EditorPreview from './EditorPreview.vue';
 import EditorRegionTabs from './EditorRegionTabs.vue';
 import ErrorSummary from './ErrorSummary.vue';
 import PanelResizeHandle from './PanelResizeHandle.vue';
-import SaveStatus from './SaveStatus.vue';
 import PublishDialog from './PublishDialog.vue';
 import PDFDownloadButton from './PDFDownloadButton.vue';
 import { useFieldDrafts } from '../../composables/useFieldDrafts';
@@ -282,29 +281,14 @@ function openInspector(
           aria-hidden="true"
           class="h-5 border-l max-[42rem]:hidden"
         />
-        <h1
-          class="-mt-[0.3em] min-w-0 truncate pt-[0.3em] text-sm
-            font-semibold max-[42rem]:hidden"
-          data-resume-title
-        >
-          {{ record.current.metadata.title }}
-        </h1>
-        <SaveStatus
-          class="shrink-0 max-[42rem]:min-w-0"
-          data-testid="save-status"
-          :state="saveState"
-        />
-        <StateMark
-          v-if="displayLink !== null"
-          class="max-[42rem]:hidden"
-          :data-stamp="stampState === 'idle' ? undefined : stampState"
-          data-testid="public-mark"
+        <EditorIdentity
           :link="displayLink"
-          new-tab
-          state="public"
+          :save-state="saveState"
+          :stamp="stampState"
+          :title="record.current.metadata.title"
         />
-        <span class="flex-1" />
         <LocaleToggle
+          compact
           :label="copy.localeLabel"
           test-id="workspace-locale"
           @pointerdown.prevent

@@ -62,7 +62,7 @@ const rowDetail = computed(() => copy.value.rowDetail(
     <div class="grid min-w-0 gap-1">
       <NuxtLink
         v-if="item.open"
-        class="truncate font-bold underline-offset-4 hover:underline"
+        class="truncate font-bold text-link underline underline-offset-4"
         data-written-link
         :to="reviewPath"
       >
@@ -72,12 +72,19 @@ const rowDetail = computed(() => copy.value.rowDetail(
         v-else
         class="truncate font-bold"
       >{{ address }}</span>
+      <p
+        class="text-sm text-muted-foreground"
+        data-written-detail
+      >
+        {{ rowDetail }}
+      </p>
       <button
         :aria-controls="panelId"
         :aria-expanded="expanded"
-        :aria-label="copy.actionOn(rowDetail, address)"
-        class="flex min-h-10 items-center gap-1 p-0 text-left text-sm
-          text-muted-foreground pointer-coarse:min-h-11"
+        :aria-label="copy.actionOn(copy.rowComments, address)"
+        class="flex min-h-10 items-center gap-1 justify-self-start p-0
+          text-left text-sm font-semibold hover:underline
+          pointer-coarse:min-h-11"
         data-action="written-toggle"
         type="button"
         @click="emit('toggle')"
@@ -87,7 +94,7 @@ const rowDetail = computed(() => copy.value.rowDetail(
           class="size-4 shrink-0"
           :class="expanded ? '' : '-rotate-90'"
         />
-        <span>{{ rowDetail }}</span>
+        <span>{{ copy.rowComments }}</span>
       </button>
       <Badge
         v-if="!item.open"

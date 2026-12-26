@@ -114,7 +114,7 @@ describe('/authorize identity', () => {
       }
       expect(card.classes().join(' ')).not.toMatch(/shadow/u);
       expect(card.get('h1').classes()).toEqual(
-        ['text-2xl', 'font-extrabold', 'tracking-[-0.02em]'],
+        ['text-xl', 'font-extrabold', 'tracking-[-0.02em]', 'sm:text-2xl'],
       );
       const scopes = wrapper.get('[data-testid="consent-scopes"]');
       for (const name of ['divide-y', 'divide-hairline', 'border-y',
@@ -160,8 +160,8 @@ describe('/authorize', () => {
       expect(wrapper.get('[data-testid="consent-error"]').text()).toBe(
         language === 'vi'
           ? 'Hãy đăng nhập lại, sau đó bắt đầu lại yêu cầu cấp quyền '
-          + 'từ trợ lý AI của bạn.'
-          : 'Sign in again, then start authorization again from your AI '
+          + 'từ trợ lý của bạn.'
+          : 'Sign in again, then start authorization again from your '
             + 'assistant.',
       );
       expect(wrapper.find('[data-testid="consent-form"]').exists())
@@ -212,9 +212,9 @@ describe('/authorize', () => {
       ).toBe(
         language === 'vi'
           ? 'Chỉ cho phép nếu bạn vừa bắt đầu đăng nhập '
-          + 'từ một trợ lý trên máy tính này.'
+          + 'từ một trợ lý trên thiết bị này.'
           : 'Allow only if you just started this sign-in '
-            + 'from an assistant on this computer.',
+            + 'from an assistant on this device.',
       );
     });
   }
@@ -602,9 +602,9 @@ describe('/authorize', () => {
       expect(invalid.get('[data-testid="consent-error"]').text()).toBe(
         language === 'vi'
           ? 'Yêu cầu cấp quyền này đã hết hạn hoặc không hợp lệ. '
-          + 'Hãy bắt đầu lại từ trợ lý AI của bạn.'
+          + 'Hãy bắt đầu lại từ trợ lý của bạn.'
           : 'This authorization request has expired or is invalid. '
-            + 'Start again from your AI assistant.',
+            + 'Start again from your assistant.',
       );
       expect(invalid.find('[data-testid="consent-sign-in-again"]').exists())
         .toBe(false);
@@ -791,11 +791,14 @@ describe('consent return-to line', () => {
     const host = new URL(redirectURI).hostname;
     expect(wrapper.get('[data-testid="consent-return-to"]').text()).toBe(
       locale === 'en'
-        ? 'After you allow, you return to an assistant on this computer '
-        + `(${host}).`
-        : 'Sau khi cho phép, bạn quay lại một trợ lý trên máy tính này '
-          + `(${host}).`,
+        ? 'After you allow, you return to the assistant running on this '
+        + 'device.'
+        : 'Sau khi cho phép, bạn quay lại trợ lý đang chạy trên thiết bị này.',
     );
+    expect(wrapper.get('[data-testid="consent-return-address"]').text())
+      .toBe(locale === 'en'
+        ? `Address on this device: ${host}`
+        : `Địa chỉ trên thiết bị này: ${host}`);
   });
 
   it('shows no line for an unparseable redirect_uri', async () => {
@@ -928,7 +931,7 @@ describe('login next preservation', () => {
       expect(consentMocks.decide).toHaveBeenCalledTimes(1);
       if (expired) {
         expect(resumed.get('[data-testid="consent-error"]').text()).toContain(
-          'Start again from your AI assistant.',
+          'Start again from your assistant.',
         );
         expect(resumed.find('[data-testid="consent-form"]').exists())
           .toBe(false);
@@ -1134,6 +1137,15 @@ describe('/authorize review notices', () => {
       .toBe(consentCopy.en.projectsReview);
   });
 
+  it.each([
+    [consentCopy.vi, /không xóa được CV đó/u, /kể cả khi trợ lý xóa CV/u],
+    [consentCopy.en, /cannot delete that resume/u, /deletions included/u],
+  ])('says which resumes the assistant can delete', (copy, kept, open) => {
+    const [published, others] = copy.reviewNote.split('. ');
+    expect(published).toMatch(kept);
+    expect(others).toMatch(open);
+  });
+
   it('adds no review note without resume writes', async () => {
     review.on = true;
     const wrapper = await scopes(['resumes:read']);
@@ -1159,12 +1171,11 @@ describe('the words for an assistant', () => {
         ? Object.values(value).flatMap(texts)
         : [];
     };
-    const { returnToLoopback: vi } = consentCopy.vi;
-    const { returnToLoopback: en } = consentCopy.en;
-    for (const text of [...texts(consentCopy.vi), vi('localhost')]) {
-      expect(text).not.toMatch(/tác nhân|ứng dụng/iu);
+    for (const text of texts(consentCopy.vi)) {
+      expect(text).not.toMatch(/tác nhân|ứng dụng|máy tính/iu);
     }
-    for (const text of [...texts(consentCopy.en), en('localhost')]) {
+    for (const text of texts(consentCopy.en)) {
+      expect(text).not.toMatch(/\bcomputer\b/iu);
       expect(text).not.toMatch(/\bagents?\b|\bapps?\b|\bapprove/iu);
     }
   });

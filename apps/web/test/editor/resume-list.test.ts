@@ -1045,6 +1045,53 @@ describe('useResumeList', () => {
         '[data-testid="create-other-language"]',
       );
       expect(item?.getAttribute('aria-disabled')).toBe('true');
+      expect(item?.textContent).toContain('Create the Vietnamese version');
+      expect(item?.textContent).toContain('Resume limit reached (3)');
+      wrapper.unmount();
+    });
+
+  it.each([
+    ['vi', 2, '2 / 3', undefined],
+    ['vi', 3, '3 / 3', 'Bạn đã có 3 CV. Hãy xóa một CV để tạo CV khác.'],
+    ['en', 3, '3 / 3', 'You have 3 resumes. Delete one to create another.'],
+  ] as const)('counts resumes and gives the reason at the limit (%s, %i)', (
+    locale, count, shown, reason,
+  ) => {
+    setSiteLocale(locale);
+    const wrapper = mount(ResumeList, {
+      props: {
+        items: ['a', 'b', 'c'].slice(0, count).map((id) => summary({ id })),
+        busyIds: [],
+        removalFocusId: null,
+        removalFocusVersion: 0,
+      },
+    });
+    const create = wrapper.get('[data-testid="create-resume"]');
+    const limit = wrapper.find('[data-testid="resume-limit"]');
+
+    expect(wrapper.get('[data-testid="resume-count"]').text()).toBe(shown);
+    expect(create.attributes('disabled') !== undefined)
+      .toBe(reason !== undefined);
+    expect(limit.exists() ? limit.text() : undefined).toBe(reason);
+    expect(create.attributes('aria-describedby'))
+      .toBe(reason === undefined ? undefined : limit.attributes('id'));
+    wrapper.unmount();
+  });
+
+  it('leaves the interface language to the page behind the create dialog',
+    async () => {
+      const wrapper = mount(CreateResumeDialog, {
+        attachTo: document.body,
+        props: { open: true, busy: false, retained: null, resumeCount: 1 },
+      });
+      await nextTick();
+      const dialog = document.body.querySelector('[role="dialog"]')!;
+      expect(dialog.querySelector('[lang]')).toBeNull();
+      expect([...dialog.querySelectorAll('[role="group"]')]
+        .map((group) => group.getAttribute('aria-label')))
+        .toEqual(['Start from']);
+      expect(dialog.querySelector('.create-resume-browse')?.textContent?.trim())
+        .toMatch(/^Browse all \d+ templates in the library$/u);
       wrapper.unmount();
     });
 

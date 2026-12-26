@@ -82,6 +82,7 @@ function formatMonth(locale: Locale, month: string): string {
 
 export type ViewsIndexCopy = {
   readonly title: string;
+  readonly lead: string;
   readonly loading: string;
   readonly unavailable: string;
   readonly emptyTitle: string;
@@ -89,7 +90,8 @@ export type ViewsIndexCopy = {
   readonly last7: string;
   readonly last30: string;
   readonly last90: string;
-  readonly realFiltered: (real: number, filtered: number) => string;
+  readonly real: (count: number) => string;
+  readonly notCounted: (count: number) => string;
 };
 
 export type ViewsFilteredKey
@@ -126,6 +128,8 @@ export type ViewsDetailCopy = {
 export const viewsIndexCopy: WorkspaceCopy<ViewsIndexCopy> = {
   vi: {
     title: 'Lượt xem',
+    lead: 'Chỉ bạn thấy số liệu này. Lượt truy cập có vẻ do máy tự động, như '
+      + 'công cụ tìm kiếm, không được tính là lượt xem thật.',
     loading: 'Đang tải lượt xem…',
     unavailable: 'Không thể tải lượt xem. Hãy thử lại.',
     emptyTitle: 'Chưa có CV nào được xuất bản',
@@ -133,13 +137,13 @@ export const viewsIndexCopy: WorkspaceCopy<ViewsIndexCopy> = {
     last7: '7 ngày qua',
     last30: '30 ngày qua',
     last90: '90 ngày qua',
-    realFiltered: (real, filtered) => (
-      `${formatNumber('vi', real)} lượt xem thật · `
-      + `${formatNumber('vi', filtered)} bị lọc`
-    ),
+    real: (count) => `${formatNumber('vi', count)} lượt xem thật`,
+    notCounted: (count) => `${formatNumber('vi', count)} lượt không tính`,
   },
   en: {
     title: 'Views',
+    lead: 'Only you see these numbers. Visits that look automated, such as '
+      + 'search engines, are not counted as real views.',
     loading: 'Loading views…',
     unavailable: 'Could not load views. Try again.',
     emptyTitle: 'No resume has been published yet',
@@ -147,9 +151,8 @@ export const viewsIndexCopy: WorkspaceCopy<ViewsIndexCopy> = {
     last7: 'Last 7 days',
     last30: 'Last 30 days',
     last90: 'Last 90 days',
-    realFiltered: (real, filtered) => (
-      `${realViewsEn(real)} · ${formatNumber('en', filtered)} filtered`
-    ),
+    real: (count) => realViewsEn(count),
+    notCounted: (count) => `${formatNumber('en', count)} not counted`,
   },
 };
 
@@ -162,7 +165,7 @@ export const viewsDetailCopy: WorkspaceCopy<ViewsDetailCopy> = {
     backToViews: 'Quay lại Lượt xem',
     headlineCount: (real) => formatNumber('vi', real),
     headlineRest: (real, filtered) => (
-      `lượt xem thật · ${formatNumber('vi', filtered)} bị lọc`
+      `lượt xem thật · ${formatNumber('vi', filtered)} lượt không tính`
     ),
     definition:
       'Mỗi kết nối mạng được tính tối đa một lượt xem mỗi ngày. Hai người '
@@ -180,7 +183,7 @@ export const viewsDetailCopy: WorkspaceCopy<ViewsDetailCopy> = {
     monthlyHeading: 'Tổng theo tháng (12 tháng qua)',
     monthName: (month) => formatMonth('vi', month),
     realCount: (real) => `${formatNumber('vi', real)} lượt xem thật`,
-    filteredHeading: 'Lượt bị lọc trong 90 ngày qua',
+    filteredHeading: 'Lượt không tính trong 90 ngày qua',
     filteredLabels: {
       bot: 'Bot',
       datacenter: 'Truy cập từ máy chủ',
@@ -209,7 +212,7 @@ export const viewsDetailCopy: WorkspaceCopy<ViewsDetailCopy> = {
     headlineCount: (real) => formatNumber('en', real),
     headlineRest: (real, filtered) => (
       `real ${real === 1 ? 'view' : 'views'} · `
-      + `${formatNumber('en', filtered)} filtered`
+      + `${formatNumber('en', filtered)} not counted`
     ),
     definition:
       'One view per network per day. Two people on one network in one day '
@@ -225,7 +228,7 @@ export const viewsDetailCopy: WorkspaceCopy<ViewsDetailCopy> = {
     monthlyHeading: 'Monthly totals (last 12 months)',
     monthName: (month) => formatMonth('en', month),
     realCount: (real) => realViewsEn(real),
-    filteredHeading: 'Filtered over the last 90 days',
+    filteredHeading: 'Not counted over the last 90 days',
     filteredLabels: {
       bot: 'Bots',
       datacenter: 'Hosting networks',

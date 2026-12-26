@@ -157,9 +157,9 @@ export const publishCopy: WorkspaceCopy<PublishCopy> = {
     download: 'Tải PDF',
     downloadHelp:
       'Khách truy cập có thể tải PDF. Bạn thì luôn tải được PDF của mình.',
-    discovery: 'SEO và GEO',
+    discovery: 'Hiện trên công cụ tìm kiếm và AI',
     discoveryHelp:
-      'SEO và GEO cho phép công cụ tìm kiếm và công cụ trả lời AI '
+      'Cho phép công cụ tìm kiếm như Google và công cụ trả lời AI '
       + 'tìm thấy và dùng lại nội dung CV công khai.',
     discoveryOffForSignIn: 'Tắt vì CV yêu cầu đăng nhập để xem.',
     signInToView: 'Yêu cầu đăng nhập để xem',
@@ -283,12 +283,12 @@ export const publishCopy: WorkspaceCopy<PublishCopy> = {
     },
     review: {
       label: 'Xem lại thay đổi của trợ lý AI',
-      help: 'Thay đổi của trợ lý AI chờ bạn chấp nhận rồi mới lên trang công '
+      help: 'Thay đổi của trợ lý chờ bạn chấp nhận rồi mới lên trang công '
         + 'khai. Trợ lý cũng không tải ảnh lên hay xóa được CV này. Chỉnh sửa '
         + 'của bạn vẫn lưu ngay.',
-      needsPublic: 'Chỉ áp dụng khi bật CV công khai. Với bản nháp, trợ lý AI '
+      needsPublic: 'Chỉ áp dụng khi bật CV công khai. Với bản nháp, trợ lý '
         + 'lưu thay đổi trực tiếp.',
-      offWarning: 'Khi tắt, trợ lý AI lưu thay đổi thẳng lên CV đang công khai '
+      offWarning: 'Khi tắt, trợ lý lưu thay đổi thẳng lên CV đang công khai '
         + 'và người xem thấy ngay. Trợ lý cũng có thể đổi ảnh hoặc xóa CV này.',
       offWaiting: (count) => `${count} thay đổi đang chờ vẫn ở lại để bạn xem. `
         + 'Chúng không tự được chấp nhận.',
@@ -314,10 +314,10 @@ export const publishCopy: WorkspaceCopy<PublishCopy> = {
     download: 'PDF download',
     downloadHelp:
       'Whether visitors can download the PDF. You can always export your own.',
-    discovery: 'SEO and GEO',
+    discovery: 'Show in search engines and AI',
     discoveryHelp:
-      'SEO and GEO allow search crawlers and AI answer engines to '
-      + 'discover and reuse public resume content.',
+      'Lets search engines such as Google and AI answer tools find and '
+      + 'reuse the content of your public resume.',
     discoveryOffForSignIn: 'Off because this resume requires sign-in to view.',
     signInToView: 'Require sign-in to view',
     signInToViewHelp:

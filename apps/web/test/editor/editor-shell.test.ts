@@ -248,10 +248,11 @@ describe('EditorShell', () => {
   });
 
   it(
-    'shows the canonical public mark only for a live resume with a slug',
+    'says whether the resume is public, with its canonical address',
     () => {
       const draft = mountShell();
       expect(draft.find('[data-testid="public-mark"]').exists()).toBe(false);
+      expect(draft.get('[data-testid="draft-mark"]').text()).toBe('Draft');
 
       const record = editorRecord();
       record.current.metadata.live = true;
@@ -265,6 +266,7 @@ describe('EditorShell', () => {
       expect(live.get('[data-testid="public-mark"]').text()).toContain(
         'aboutme.vn/ada-lovelace',
       );
+      expect(live.find('[data-testid="draft-mark"]').exists()).toBe(false);
     },
   );
 
@@ -451,15 +453,26 @@ describe('EditorShell', () => {
     );
   });
 
-  it('keeps the narrow topbar compact', () => {
+  it('names the resume and its state at every width', () => {
     const wrapper = mountShell();
     const topbar = wrapper.get('[data-region="topbar"]');
+    const identity = wrapper.get('[data-editor-identity]');
 
     expect(topbar.classes()).toEqual(
       expect.arrayContaining(['flex', 'h-16']),
     );
-    expect(wrapper.get('[data-resume-title]').classes())
-      .toContain('max-[42rem]:hidden');
+    expect(identity.classes()).toEqual(
+      expect.arrayContaining(['min-w-0', 'flex-1']));
+    for (const part of [
+      '[data-resume-title]',
+      '[data-testid="save-status"]',
+      '[data-testid="draft-mark"]',
+    ]) {
+      expect(identity.get(part).classes().join(' '), part)
+        .not.toMatch(/hidden/u);
+    }
+    expect(wrapper.get('[data-resume-title]').attributes('title'))
+      .toBe('Fixture');
     expect(wrapper.get('[data-region="account-actions"]').classes())
       .not.toContain('max-[72rem]:col-span-full');
   });

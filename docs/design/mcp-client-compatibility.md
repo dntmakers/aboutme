@@ -116,16 +116,19 @@ redirect URI of the request:
 
 - `https` redirect: “Sau khi cho phép, bạn sẽ quay lại {host}.” / “After you
   allow, you return to {host}.”
-- Loopback redirect: “Sau khi cho phép, bạn quay lại một trợ lý trên máy tính
-  này ({redirect_host}).” / “After you allow, you return to an assistant on this
-  computer ({redirect_host}).”
+- Loopback redirect: “Sau khi cho phép, bạn quay lại trợ lý đang chạy trên thiết
+  bị này.” / “After you allow, you return to the assistant running on this
+  device.” Under it, in 14 px: “Địa chỉ trên thiết bị này: {redirect_host}” /
+  “Address on this device: {redirect_host}”.
 
-The host is rendered as text. Loopback omits the port and displays `localhost`,
-`127.0.0.1`, or `[::1]` from the validated redirect. The owner approved the
-loopback-hostname addition on 2026-10-14 for the CIMD release, including this
-shared DCR line. The [MCP authorization specification][mcp-auth] requires the
-redirect host on the consent screen. The consent API needs no change: the page
-already holds the validated `redirect_uri`.
+The host is rendered as text. A loopback address always means the device the
+browser runs on, so the line says “device”, true on a phone and a computer, and
+the address stands apart as a detail. Loopback omits the port and displays
+`localhost`, `127.0.0.1`, or `[::1]` from the validated redirect. The owner
+approved the loopback-hostname addition on 2026-10-14 for the CIMD release,
+including this shared DCR line. The [MCP authorization specification][mcp-auth]
+requires the redirect host on the consent screen. The consent API needs no
+change: the page already holds the validated `redirect_uri`.
 
 ### 7. Grant limit message
 

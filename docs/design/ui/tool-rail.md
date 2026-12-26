@@ -27,17 +27,22 @@ the horizontal rail alike. Outline rows are 38 px pills with
 weight 700.
 
 The editor top bar is 64 px high. It holds the 24 px logo linking to the resume
-list, a divider, the resume title as the page h1, save state, public mark, the
-language toggle, Download PDF with the page size beside it (below 42 rem the
-size stays in the button's accessible name only, so the bar fits at 320 px),
-Publish, and the account menu. Download PDF is an outline pill. Publish is the
-seal button, the only red fill, with the ring "a" before its label. The title is
-weight 600 and, like the public link, follows the truncation rule of the
-[type scale](typography-and-tokens.md#type). Below 56 rem the logo shows the
-mark alone and the bar's gaps shrink from 16 to 8 px. When space runs short, the
-title and the public link truncate with an ellipsis before any control moves;
-the link's `title` attribute holds the whole address. Links from the editor and
-its publish dialog to public pages open in a new tab, so the draft stays.
+list, a divider, the identity block, the language toggle, Download PDF with the
+page size beside it (below 42 rem the size stays in the button's accessible name
+only, so the bar fits at 320 px), Publish, and the account menu. Download PDF is
+an outline pill. Publish is the seal button, the only red fill, with the ring
+"a" before its label. Below 56 rem the logo shows the mark alone and the bar's
+gaps shrink from 16 to 8 px; below 64 rem the language toggle reads VI and EN.
+
+The identity block says which resume is open and whether it is public, at every
+width. Its first line is the title, the page h1, at 14 px and weight 600. Its
+second line, at 12 px, is the save state, then the public mark with its address,
+or “Bản nháp” or “Draft”. The block takes the width the controls leave. The
+title and the address follow the truncation rule of the
+[type scale](typography-and-tokens.md#type) and truncate before any control
+moves; their `title` attributes hold the whole text. The save state and the seal
+never shrink. Links from the editor and its publish dialog to public pages open
+in a new tab, so the draft stays.
 
 The save state reads “Đã lưu”, “Chưa lưu”, “Đang lưu…”, “Chưa lưu, đang thử lại”
 or “Lưu không thành công” (Saved, Unsaved, Saving…, Not saved, retrying, or Save
@@ -105,21 +110,23 @@ The publish dialog is a scrollable modal with the `aboutme.vn/` slug prefix. It
 presents optional fields for the browser-tab title and emoji icon (the title
 placeholder is the
 [default title](../../adr/0014-public-page-head-and-link-preview.md#title-and-favicon)
-in the resume language), followed by the Public resume, PDF download, SEO and
-GEO, and, when offered, Require sign-in to view switches with explanations, then
-the [showcase block](landing-and-library.md#publish-dialog-block). PDF download
-and SEO and GEO are disabled until Public resume is enabled. The primary action
-is Publish, Unpublish, or Update publication according to the current state. The
-dialog follows the [dialog rule](typography-and-tokens.md#controls); its
-language toggle is as wide as its two choices, centered under the title on a
-phone. The slug prefix sits in a `--surface-mist` cell inside the input,
-switches turn on in the main color, and the actions are the primary action as
-the seal button, then Cancel as an outline pill, stacked full width below 640
-px. Unpublish is the destructive outline instead of the seal button. Success
-shows the seal ticket alone with `--seal-text`, then the public link in a mist
-pill with Copy link. When reauthentication finds a second factor, the dialog
-stays open, links that step in a new tab, and sends the same request once more
-when the owner chooses Continue.
+in the resume language), followed by the Public resume, PDF download, Show in
+search engines and AI, and, when offered, Require sign-in to view switches with
+explanations, then the
+[showcase block](landing-and-library.md#publish-dialog-block). PDF download and
+Show in search engines and AI are disabled until Public resume is enabled. The
+primary action is Publish, Unpublish, or Update publication according to the
+current state. The dialog follows the
+[dialog rule](typography-and-tokens.md#controls); its language toggle is as wide
+as its two choices, centered under the title on a phone. The slug prefix sits in
+a `--surface-mist` cell inside the input, switches turn on in the main color,
+and the actions are the primary action as the seal button, then Cancel as an
+outline pill, stacked full width below 640 px. Unpublish is the destructive
+outline instead of the seal button. Success shows the seal ticket alone with
+`--seal-text`, then the public link in a mist pill with Copy link. When
+reauthentication finds a second factor, the dialog stays open, links that step
+in a new tab, and sends the same request once more when the owner chooses
+Continue.
 
 Settings is a narrow, left-aligned page divided by `--border` top rules, with
 section titles at 20/1.4 weight 700. Revoke, Disconnect, Remove (passkey or

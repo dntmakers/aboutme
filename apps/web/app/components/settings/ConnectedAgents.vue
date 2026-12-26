@@ -216,7 +216,7 @@ async function refreshAfterAction(): Promise<void> {
           class="grid justify-items-start gap-3 border-b py-4
             last:border-b-0"
         >
-          <h3 class="font-medium [overflow-wrap:anywhere]">
+          <h3 class="font-semibold [overflow-wrap:anywhere]">
             <bdi>{{ grant.clientName }}</bdi>
             <template
               v-if="grant.clientKind === 'cimd' && grant.clientHost !== null"
@@ -227,13 +227,30 @@ async function refreshAfterAction(): Promise<void> {
               >{{ copy.clientHost(grant.clientHost) }}</bdi>
             </template>
           </h3>
-          <p
+          <div
             v-if="!grant.connected"
-            class="text-sm font-semibold"
-            data-testid="agent-disconnected"
+            class="text-sm"
           >
-            {{ copy.disconnected }}
-          </p>
+            <p data-testid="agent-disconnected">
+              {{ copy.disconnected }}
+            </p>
+            <p
+              class="text-muted-foreground"
+              data-testid="agent-look-first"
+            >
+              {{ copy.lookFirst.before }}<NuxtLink
+                class="text-link underline underline-offset-4"
+                to="/app/resumes"
+              >{{ copy.lookFirst.resumes }}</NuxtLink>{{
+                copy.lookFirst.between
+              }}<NuxtLink
+                class="text-link underline underline-offset-4"
+                to="/app/projects"
+              >{{ copy.lookFirst.projects }}</NuxtLink>{{
+                copy.lookFirst.after
+              }}
+            </p>
+          </div>
           <div class="flex flex-wrap gap-2">
             <Badge
               v-for="scope in grant.scopes"

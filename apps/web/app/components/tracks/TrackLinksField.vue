@@ -133,5 +133,12 @@ async function remove(index: number): Promise<void> {
         {{ copy.addLink }}
       </Button>
     </div>
+    <p
+      v-else
+      class="text-sm text-muted-foreground"
+      data-testid="track-links-full"
+    >
+      {{ copy.linksFull(LINK_LIMIT) }}
+    </p>
   </fieldset>
 </template>

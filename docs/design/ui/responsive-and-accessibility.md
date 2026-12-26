@@ -14,12 +14,12 @@ widths also show
 [their count in words](proposed-changes.md#entry-point-and-count).
 
 At widths up to 42 rem, the editor top bar grows to 96 px and splits into two
-rows. The first holds the logo mark alone, save state, and the language toggle;
-the divider, title, and public mark are hidden. The second holds Download PDF,
-Publish, and the account menu. The bottom Edit and Preview tabs mark the active
-tab with the secondary fill and semibold `--link` text. The preview uses a fit
-zoom calculated from the available width minus 32 px on phone screens; larger
-narrow layouts use 0.72 and wide layouts use 0.84 unless full zoom is requested.
+rows. The first holds the logo mark, the [identity block](tool-rail.md) and the
+language toggle, without the divider. The second holds Download PDF, Publish,
+and the account menu. The bottom Edit and Preview tabs mark the active tab with
+the secondary fill and semibold `--link` text. The preview uses a fit zoom
+calculated from the available width minus 32 px on phone screens; larger narrow
+layouts use 0.72 and wide layouts use 0.84 unless full zoom is requested.
 
 ## Interaction and motion
 

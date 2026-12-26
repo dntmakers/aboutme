@@ -339,7 +339,10 @@ test('proves the official TypeScript MCP SDK client over trusted HTTPS', async (
     await expect(permissions).toContainText('Write projects');
     stage('provider-login-return-to');
     await expect(page.getByTestId('consent-return-to')).toHaveText(
-      'After you allow, you return to an assistant on this computer (localhost).',
+      'After you allow, you return to the assistant running on this device.',
+    );
+    await expect(page.getByTestId('consent-return-address')).toHaveText(
+      'Address on this device: localhost',
     );
 
     stage('approve-consent');
@@ -588,12 +591,11 @@ async function proveCIMDPresentation(page: Page): Promise<void> {
           .toHaveCount(0);
         await expect(page.getByTestId('consent-loopback-warning')).toHaveText(
           locale === 'vi'
-            ? 'Chỉ cho phép nếu bạn vừa bắt đầu đăng nhập từ một trợ lý trên máy tính này.'
-            : 'Allow only if you just started this sign-in from an assistant on this computer.',
+            ? 'Chỉ cho phép nếu bạn vừa bắt đầu đăng nhập từ một trợ lý trên thiết bị này.'
+            : 'Allow only if you just started this sign-in from an assistant on this device.',
         );
-        await expect(page.getByTestId('consent-return-to')).toContainText(
-          '(localhost).',
-        );
+        await expect(page.getByTestId('consent-return-address'))
+          .toContainText('localhost');
         expect(await page.evaluate(() =>
           document.documentElement.scrollWidth <= window.innerWidth,
         )).toBe(true);
@@ -664,7 +666,10 @@ async function proveCIMDSDK(page: Page, clientName: string): Promise<void> {
     await expect(page.getByTestId('consent-client-name')).toHaveText(clientName);
     await expect(page.getByTestId('consent-loopback-warning')).toBeVisible();
     await expect(page.getByTestId('consent-return-to')).toHaveText(
-      'After you allow, you return to an assistant on this computer (localhost).',
+      'After you allow, you return to the assistant running on this device.',
+    );
+    await expect(page.getByTestId('consent-return-address')).toHaveText(
+      'Address on this device: localhost',
     );
     await Promise.all([
       page.waitForURL(`${REDIRECT_URI}**`),

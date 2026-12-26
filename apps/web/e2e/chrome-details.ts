@@ -429,3 +429,32 @@ export async function expectLibraryFan(page: Page): Promise<void> {
     }
   }
 }
+
+export async function expectEditorIdentity(
+  page: Page, live: boolean,
+): Promise<void> {
+  await page.evaluate(() => document.fonts.ready);
+  const bar = await page.locator('[data-region="topbar"]').evaluate((node) => {
+    const width = (selector: string) =>
+      node.querySelector(selector)?.getBoundingClientRect().width ?? 0;
+    const title = node.querySelector('[data-resume-title]')!;
+    return {
+      titleShown: width('[data-resume-title]')
+        >= Math.min(title.scrollWidth || 120, 120),
+      saved: width('[data-testid="save-status"]') > 0,
+      seal: width('[data-testid="public-mark"] [data-app-seal]') >= 20,
+      draft: width('[data-testid="draft-mark"]') > 0,
+      fits: node.scrollWidth <= node.clientWidth
+        && node.scrollHeight <= node.clientHeight,
+      inside: [...node.querySelectorAll('a, button, h1, [data-state-mark]')]
+        .map((item) => item.getBoundingClientRect())
+        .filter((box) => box.width > 0)
+        .every((box) => box.left >= 0 && box.right <= innerWidth
+          && box.bottom <= node.getBoundingClientRect().bottom),
+    };
+  });
+  expect(bar, 'Editor bar identity.').toEqual({
+    titleShown: true, saved: true, seal: live, draft: !live,
+    fits: true, inside: true,
+  });
+}

@@ -264,7 +264,7 @@ describe('PublishDialog', () => {
       expect(choices).toHaveLength(5);
       expect(dialog().text()).toContain('Public resume');
       expect(dialog().text()).toContain('PDF download');
-      expect(dialog().text()).toContain('SEO and GEO');
+      expect(dialog().text()).toContain('Show in search engines and AI');
       expect(dialog().text()).toContain('Accept feedback');
       expect(dialog().text()).toContain('Show in the community showcase');
       expect(dialog().text()).toContain(
@@ -275,8 +275,8 @@ describe('PublishDialog', () => {
         + 'You can always export your own.',
       );
       expect(dialog().text()).toContain(
-        'SEO and GEO allow search crawlers and AI answer engines to discover '
-        + 'and reuse public resume content.',
+        'Lets search engines such as Google and AI answer tools find and '
+        + 'reuse the content of your public resume.',
       );
     });
 

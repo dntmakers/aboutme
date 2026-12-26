@@ -162,7 +162,7 @@ const article: KnowledgeArticle = {
             ],
             [
               t('Công cụ tìm kiếm chỉ được lập chỉ mục trang dự án khi CV '
-                + 'bật “SEO và GEO”.'),
+                + 'bật “Hiện trên công cụ tìm kiếm và AI”.'),
             ],
           ],
         },

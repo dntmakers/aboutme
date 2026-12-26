@@ -26,19 +26,20 @@ adds an Open source link to the GitHub repository from 72 rem, the theme toggle,
 a ghost Sign in button, and a primary create button. The create button reads
 Create your resume on the home page, the Library, template pages, the showcase,
 Terms, Privacy, the Knowledge pages and the MCP guide, and Create account
-elsewhere. On localized routes, both account buttons hide below 44 rem, where
-the page's own links take over. Signed-in navigation also shows Resumes,
-Settings, and an account menu. A Projects link (“Dự án”) follows Resumes, hides
-below 768 px ([projects workspace](projects.md#navigation)). A Tracks link
-(“Nhật ký”) follows Projects from 80 rem
-([tracks workspace](tracks.md#navigation)). On signed-in screens below 640 px,
-the direct Library and Community links are hidden. The Settings link hides below
-768 px. The guide link hides below 44 rem signed out and below 64 rem signed in,
-where the signed-in bar also carries Resumes, Views, and Settings. Signed out
-below 22.5 rem the Community link hides too, so the bar fits 320 px. A link the
-bar hides is in the [menu](#menu-button). On localized routes, the shell adds
-the Vietnamese and English toggle. Below 640 px its visible labels shorten to VI
-and EN while their accessible names remain complete.
+elsewhere. Below 44 rem both account buttons move into the [menu](#menu-button),
+so sign in and create are one tap away on every page with this header. Signed-in
+navigation also shows Resumes, Settings, and an account menu. A Projects link
+(“Dự án”) follows Resumes, hides below 768 px
+([projects workspace](projects.md#navigation)). A Tracks link (“Nhật ký”)
+follows Projects from 80 rem ([tracks workspace](tracks.md#navigation)). On
+signed-in screens below 640 px, the direct Library and Community links are
+hidden. The Settings link hides below 768 px. The guide link hides below 44 rem
+signed out and below 64 rem signed in, where the signed-in bar also carries
+Resumes, Views, and Settings. Signed out below 22.5 rem the Community link hides
+too, so the bar fits 320 px. A link the bar hides is in the
+[menu](#menu-button). On localized routes, the shell adds the Vietnamese and
+English toggle. Below 640 px its visible labels shorten to VI and EN while their
+accessible names remain complete.
 
 Public pages end with the home page's footer band: the Library, template pages,
 the showcase, the MCP guide, the legal pages, the verify page, the account
@@ -69,8 +70,10 @@ links in the form use `--link`. Copy, field order, and test ids are unchanged,
 except the lead [on the way to a review](shared-review.md#public-page-link).
 
 The consent page at `/authorize` is one card on the plain ground, up to 32 rem
-wide, with `--radius-card`, a `--border` edge, and no shadow. The heading and
-the line under it say exactly what the scopes allow
+wide, with `--radius-card`, a `--border` edge, and no shadow. It starts 24 px
+under the header, 64 px from 640 px, and its heading is 24 px high there, 32 px
+from 640 px, so a long assistant name leaves the permissions on a phone's first
+screen. The heading and the line under it say exactly what the scopes allow
 ([consent](../mcp-cimd-authorization.md#consent)). Each scope row holds a name
 and its description, and `--hairline` separates the rows. Under them and the
 notes, in 14 px muted text: “Bạn có thể thu hồi quyền này bất cứ lúc nào trong
@@ -133,10 +136,15 @@ public seal and link or the Draft mark at the bottom. An overflow menu at the
 top right offers the [twin action](#language-twin) for a `vi` or `en` resume,
 then Rename and Delete. Create resume, a large main pill with a plus icon in the
 page header, is the one control that creates a new resume from blank, a sample,
-or an import; the twin action copies an existing resume. Both are disabled at
-three resumes. Remaining slots are 2 px dashed `--control` outlines with the
-sheet radius on a transparent fill, reading Empty slot. The card menu follows
-the [menu rule](typography-and-tokens.md#controls). For an empty list, the first
+or an import; the twin action copies an existing resume. The count, “2 / 3”,
+sits beside it. Both are disabled at three resumes, where a line under the
+header reads “Bạn đã có 3 CV. Hãy xóa một CV để tạo CV khác.” or “You have 3
+resumes. Delete one to create another.”, and the twin action adds “Đã đủ 3 CV”
+or “Resume limit reached (3)” under its name. A limit that disables or hides a
+control always gives its reason in the control's place or beside it. Remaining
+slots are 2 px dashed `--control` outlines with the sheet radius on a
+transparent fill, reading Empty slot. The card menu follows the
+[menu rule](typography-and-tokens.md#controls). For an empty list, the first
 slot says “No resumes yet.” and how to start, and that three are allowed.
 
 A rename or delete from the list goes through the same save queue as the editor.
@@ -182,17 +190,22 @@ are in it only below 640 px, where the bar hides them; there a separator sets
 the three public places apart. From 640 px Guides ends the first group. A
 separator always comes before the account group:
 
-| Group      | Vietnamese                                   | English                                            |
-| ---------- | -------------------------------------------- | -------------------------------------------------- |
-| Own places | CV, Dự án, Nhật ký, Kỹ năng, Lượt xem, Góp ý | Resumes, Projects, Tracks, Skills, Views, Feedback |
-| Public     | Thư viện, Cộng đồng, Cẩm nang                | Library, Community, Guides                         |
-| Account    | Cài đặt, the theme switch, Đăng xuất         | Settings, the theme switch, Log out                |
+| Group      | Vietnamese                                          | English                                                     |
+| ---------- | --------------------------------------------------- | ----------------------------------------------------------- |
+| Own places | CV, Dự án, Nhật ký, Kỹ năng, Lượt xem, Góp ý đã gửi | Resumes, Projects, Tracks, Skills, Views, Feedback you sent |
+| Public     | Thư viện, Cộng đồng, Cẩm nang                       | Library, Community, Guides                                  |
+| Account    | Cài đặt, the theme switch, Đăng xuất                | Settings, the theme switch, Log out                         |
+
+“Góp ý đã gửi” names the page it opens, because feedback a person receives is in
+the editor of each resume.
 
 A menu taller than the screen scrolls inside itself.
 
 Signed out below 44 rem, the same button in the same place replaces the theme
-button. It is named “Menu” and holds Library, Community and Guides, a separator,
-and the theme switch. It does not move when the session check ends and it reads
+button. It is named “Menu” and holds the create button's label and Sign in, with
+the same targets as the bar's buttons, a separator, Library, Community and
+Guides, a separator, and the theme switch. A page that needs a session leaves
+the first group out. It does not move when the session check ends and it reads
 no session. The item of the current page, or of the workspace the page belongs
 to, has `aria-current="page"`, the `--accent` fill and weight 700.
 
@@ -222,6 +235,7 @@ opens sign-in. The twin gets new metadata and a transformed document copy:
 | `personalDetails.photo`    | Remove from every twin because its storage key belongs to the source and is forbidden in a create request.                                                                                                                    |
 | Birth details              | For English, remove `custom` details labelled Ngày sinh, Năm sinh, Nam sinh, Date of birth, Birth date, Birth year, DOB, or Birthday, ignoring case and surrounding whitespace.                                               |
 | Zalo details               | For English, remove `custom` details labelled Zalo, ignoring case and surrounding whitespace.                                                                                                                                 |
+| Contact labels             | Keep every label the person wrote, since no rule can translate it. The checklist reminds of them, except a Zalo label.                                                                                                        |
 
 Common source-heading aliases are allowed, but generated headings use only the
 guide's table. The transform never adds a contact detail, entry, or section;
@@ -250,6 +264,8 @@ interface language; checklist rows run from Sentences to Created.
 | Zalo suggestion, every Vietnamese target              | Thêm Zalo nếu bạn dùng và muốn nhà tuyển dụng liên hệ qua đó.                                                                             | Add Zalo if you use it and want recruiters to contact you there.                                                                                            |
 | Zalo detail removed                                   | Gợi ý Zalo đã được bỏ khỏi bản tiếng Anh.                                                                                                 | The Zalo hint was left off the English copy.                                                                                                                |
 | Unrecognized heading retained                         | Một số tiêu đề mục không nằm trong danh sách chuẩn. Hãy đọc lại.                                                                          | Some section headings are outside the standard list. Read them again.                                                                                       |
+| Contact label retained, Vietnamese target             | Nhãn của thông tin liên hệ được giữ nguyên. Đổi sang tiếng Việt nếu cần.                                                                  | Contact labels were kept as they are. Change them to Vietnamese if needed.                                                                                  |
+| Contact label retained, English target                | Nhãn của thông tin liên hệ được giữ nguyên. Đổi sang tiếng Anh nếu cần.                                                                   | Contact labels were kept as they are. Change them to English if needed.                                                                                     |
 | Created, always last                                  | CV này được tạo dưới dạng bản sao chưa công khai.                                                                                         | This resume was created as an unpublished copy.                                                                                                             |
 | Agent with `resumes:write`                            | Trợ lý AI đã kết nối có thể viết lại câu. Trợ lý không thể đăng CV này.                                                                   | A connected AI assistant can rewrite the sentences. It cannot publish this copy.                                                                            |
 | Otherwise, including failed grant read                | Sửa câu tại đây, hoặc kết nối một trợ lý AI rồi dán hướng dẫn.                                                                            | Edit the sentences here, or connect an AI assistant and paste the instructions.                                                                             |

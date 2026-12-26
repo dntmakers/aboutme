@@ -59,6 +59,7 @@ export type ProjectsCopy = {
   readonly textSection: string;
   readonly languageTabs: string;
   readonly addLanguage: string;
+  readonly languagesFull: (limit: number) => string;
   readonly languageActions: (language: string) => string;
   readonly makeDefault: string;
   readonly removeLanguage: string;
@@ -200,6 +201,7 @@ export const projectsCopy: WorkspaceCopy<ProjectsCopy> = {
     textSection: 'Nội dung',
     languageTabs: 'Ngôn ngữ của dự án',
     addLanguage: 'Thêm ngôn ngữ',
+    languagesFull: (limit) => `Dự án đã đủ ${limit} ngôn ngữ.`,
     languageActions: (language) => `Thao tác cho ${language}`,
     makeDefault: 'Đặt làm mặc định',
     removeLanguage: 'Xóa ngôn ngữ',
@@ -363,6 +365,7 @@ export const projectsCopy: WorkspaceCopy<ProjectsCopy> = {
     textSection: 'Text',
     languageTabs: 'Project languages',
     addLanguage: 'Add language',
+    languagesFull: (limit) => `The project already has ${limit} languages.`,
     languageActions: (language) => `Actions for ${language}`,
     makeDefault: 'Make default',
     removeLanguage: 'Remove language',

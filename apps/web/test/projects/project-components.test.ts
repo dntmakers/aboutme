@@ -171,6 +171,7 @@ const fixtures: Readonly<Record<string, readonly unknown[]>> = {
   'projects.languageActions': ['English'],
   'projects.counter': [100, 120],
   'projects.technologiesFull': [20],
+  'projects.languagesFull': [4],
   'projects.technologyTooLong': [40],
   'projects.removeTechnology': ['Go'],
   'projects.errors.tooLong': [120],

@@ -21,7 +21,8 @@ type ConsentCopy = {
   readonly restartRequired: string;
   readonly signInAgain: string;
   readonly returnToHost: (host: string) => string;
-  readonly returnToLoopback: (host: string) => string;
+  readonly returnToLoopback: string;
+  readonly loopbackAddress: string;
   readonly agentLimit: {
     readonly before: string;
     readonly settingsLabel: string;
@@ -100,9 +101,9 @@ export const consentCopy: WorkspaceCopy<ConsentCopy> = {
     hostRequestAfter: (access) => ` muốn ${access}.`,
     access: vietnameseAccess,
     reviewNote: 'Với CV đang công khai, thay đổi của trợ lý này chờ bạn '
-      + 'chấp nhận trong trình chỉnh sửa rồi mới được lưu. Với CV chưa công '
-      + 'khai, hoặc CV công khai mà bạn đã tắt xem lại, thay đổi được lưu '
-      + 'ngay.',
+      + 'chấp nhận trong trình chỉnh sửa rồi mới được lưu, và trợ lý không '
+      + 'xóa được CV đó. Với CV chưa công khai, hoặc CV công khai mà bạn đã '
+      + 'tắt xem lại, thay đổi được lưu ngay, kể cả khi trợ lý xóa CV.',
     projectsReview: 'Thay đổi trên một dự án đang hiện trên CV có bật xem lại '
       + 'cũng chờ bạn chấp nhận. Nếu dự án chỉ hiện trên CV công khai đã tắt '
       + 'xem lại, thay đổi sẽ công khai ngay.',
@@ -115,21 +116,21 @@ export const consentCopy: WorkspaceCopy<ConsentCopy> = {
     selfNamedAfter: '”.',
     loopbackWarning:
       'Chỉ cho phép nếu bạn vừa bắt đầu đăng nhập '
-      + 'từ một trợ lý trên máy tính này.',
+      + 'từ một trợ lý trên thiết bị này.',
     loading: 'Đang tải yêu cầu cấp quyền…',
     invalid: 'Yêu cầu cấp quyền này đã hết hạn hoặc không hợp lệ. '
-      + 'Hãy bắt đầu lại từ trợ lý AI của bạn.',
+      + 'Hãy bắt đầu lại từ trợ lý của bạn.',
     unavailable: 'Không thể tải yêu cầu cấp quyền. Hãy thử lại.',
     reauthRequired: 'Để cấp quyền truy cập, bạn cần đăng nhập lại. '
       + 'Sau đó, bạn sẽ quay lại yêu cầu này.',
     restartRequired:
       'Hãy đăng nhập lại, sau đó bắt đầu lại yêu cầu cấp quyền '
-      + 'từ trợ lý AI của bạn.',
+      + 'từ trợ lý của bạn.',
     signInAgain: 'Đăng nhập lại',
     returnToHost: (host) => `Sau khi cho phép, bạn sẽ quay lại ${host}.`,
-    returnToLoopback: (host) =>
-      'Sau khi cho phép, bạn quay lại một trợ lý trên máy tính này '
-      + `(${host}).`,
+    returnToLoopback:
+      'Sau khi cho phép, bạn quay lại trợ lý đang chạy trên thiết bị này.',
+    loopbackAddress: 'Địa chỉ trên thiết bị này:',
     agentLimit: {
       before: 'Bạn đã có 10 trợ lý AI được kết nối. Thu hồi một trợ lý trong ',
       settingsLabel: 'Cài đặt',
@@ -179,8 +180,9 @@ export const consentCopy: WorkspaceCopy<ConsentCopy> = {
     hostRequestAfter: (access) => ` wants to ${access}.`,
     access: englishAccess,
     reviewNote: 'On a published resume, this assistant\'s changes wait until '
-      + 'you accept them in the editor. On an unpublished resume, or one '
-      + 'where you turned review off, changes are saved at once.',
+      + 'you accept them in the editor, and it cannot delete that resume. '
+      + 'On an unpublished resume, or one where you turned review off, '
+      + 'changes are saved at once, deletions included.',
     projectsReview: 'A change to a project shown on a resume with review on '
       + 'also waits until you accept it. If only published resumes with review '
       + 'off show the project, the change is public at once.',
@@ -191,20 +193,20 @@ export const consentCopy: WorkspaceCopy<ConsentCopy> = {
     selfNamedAfter: '”.',
     loopbackWarning:
       'Allow only if you just started this sign-in '
-      + 'from an assistant on this computer.',
+      + 'from an assistant on this device.',
     loading: 'Loading authorization…',
     invalid: 'This authorization request has expired or is invalid. '
-      + 'Start again from your AI assistant.',
+      + 'Start again from your assistant.',
     unavailable: 'Unable to load authorization. Please try again.',
     reauthRequired: 'Sign in again to allow access. '
       + 'You will return to this request afterward.',
     restartRequired:
-      'Sign in again, then start authorization again from your AI assistant.',
+      'Sign in again, then start authorization again from your assistant.',
     signInAgain: 'Sign in again',
     returnToHost: (host) => `After you allow, you return to ${host}.`,
-    returnToLoopback: (host) =>
-      'After you allow, you return to an assistant on this computer '
-      + `(${host}).`,
+    returnToLoopback:
+      'After you allow, you return to the assistant running on this device.',
+    loopbackAddress: 'Address on this device:',
     agentLimit: {
       before: 'You already have 10 connected AI assistants. Revoke one in ',
       settingsLabel: 'Settings',

@@ -32,7 +32,7 @@ const reviewText: Record<Locale, ReviewText> = {
         change: (section) => ({
           ...section,
           paragraphs: [
-            'Trợ lý AI bạn kết nối chỉ làm được những gì bạn cho phép: đọc '
+            'Trợ lý bạn kết nối chỉ làm được những gì bạn cho phép: đọc '
             + 'CV, và nếu bạn cấp quyền ghi, tạo, sửa hoặc xóa CV và ảnh. Trợ '
             + 'lý không thể xuất bản hay hủy xuất bản CV. Mọi CV đang công '
             + 'khai đều được bật xem lại, trừ khi bạn tắt: thay đổi của trợ '
@@ -74,7 +74,7 @@ const reviewText: Record<Locale, ReviewText> = {
         heading: 'Nội dung của bạn',
         change: paragraphs((text) => text.replace(
           'ví dụ khi bạn xuất bản CV.',
-          'ví dụ khi bạn xuất bản CV. Nội dung một trợ lý AI đề xuất cho CV '
+          'ví dụ khi bạn xuất bản CV. Nội dung một trợ lý đề xuất cho CV '
           + 'của bạn được lưu theo cùng quyền này trong lúc chờ bạn quyết '
           + 'định, tối đa 14 ngày.',
         )),

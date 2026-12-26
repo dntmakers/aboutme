@@ -12,7 +12,8 @@ export type TwinNote
     | 'birth-removed'
     | 'zalo-suggested'
     | 'zalo-removed'
-    | 'headings-left';
+    | 'headings-left'
+    | 'labels-left';
 
 export interface LanguageTwinInput {
   readonly title: string;
@@ -132,6 +133,7 @@ export function languageTwin(input: LanguageTwinInput): LanguageTwin | null {
     if (!next.known) headingsLeft = true;
   }
   if (headingsLeft) notes.push('headings-left');
+  if (personalDetails.details?.some(hasOwnLabel)) notes.push('labels-left');
   return {
     lng: target,
     title: retitle(input.title, target),
@@ -244,6 +246,10 @@ function translateHeading(
 
 function fold(value: string): string {
   return value.normalize('NFC').trim().toLowerCase();
+}
+
+function hasOwnLabel(detail: PersonalDetail): boolean {
+  return fold(detail.label ?? '') !== '' && !isZalo(detail);
 }
 
 function isBirth(detail: PersonalDetail): boolean {

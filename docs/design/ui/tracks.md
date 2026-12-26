@@ -37,18 +37,18 @@ The feature is “Nhật ký” in Vietnamese and “Tracks” in English.
 
 The count is the list `total` over the entry limit, formatted with
 `Intl.NumberFormat` in the interface language, at 14/1.5 in
-`--muted-foreground`. The button is a 40 px `default` pill with a lucide `Plus`,
-44 px under `pointer: coarse`. At 1,000 entries it is disabled and a line under
-the header reads “Đã đạt giới hạn 1.000 mục. Xóa bớt mục cũ để thêm mục mới.” or
+`--muted-foreground`. The button is a 40 px `default` pill with a `Plus`, 44 px
+under `pointer: coarse`. At 1,000 entries it is disabled and a line under the
+header reads “Đã đạt giới hạn 1.000 mục. Xóa bớt mục cũ để thêm mục mới.” or
 “You have reached the limit of 1,000 entries. Delete old entries to add new
 ones.”
 
 **First screen on a phone.** Below 640 px the title, the count and the button
-share one row from 360 px, with the count at 12/1.5, the lead sits under it at
-14/1.5, the page starts 24 px under the shell header, and its blocks are 16 px
-apart. At 390 by 844 px at least two entries show in full before any scrolling.
-From 640 px the page starts 48 px down, the lead is 15/1.5 and the blocks are 24
-px apart.
+share one row from 360 px, with the count at 12/1.5; narrower, the count and the
+button take the next row, one at each end; the lead sits under it at 14/1.5, the
+page starts 24 px under the shell header, and its blocks are 16 px apart. At 390
+by 844 px at least two entries show in full before any scrolling. From 640 px
+the page starts 48 px down, the lead is 15/1.5 and the blocks are 24 px apart.
 
 **Filters.** They show once the account has an entry and stay while a later load
 fails; an account with no entry sees only the empty panel. State lives in the
@@ -114,7 +114,7 @@ columns from 640 px: the date (56 px), the body, and the menu.
   entries apart. Below 640 px it has the full row width, 6 px under the date
   line.
 - **Text.** 6 px under the title, the body at 15/1.5 in `--muted-foreground`,
-  clamped to two lines with the
+  line breaks run together, clamped to two lines with the
   [clamp padding rule](typography-and-tokens.md#type); left out when empty.
 - **Meta line**, 8 px under the text, wrapping with an 8 px gap: up to three
   technology chips and a “+n” chip; the project as a link chip with a lucide
@@ -168,15 +168,15 @@ projects.”
 `TrackEntryDialog.vue` is a `FormDialog`, 36 rem wide, titled “Thêm mục” / “New
 entry” or “Sửa mục” / “Edit entry”. Saving is explicit. Fields, in order:
 
-| Field        | Control                                                                                         | Vietnamese label and hint                            | English label and hint                                      |
-| ------------ | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------- | ----------------------------------------------------------- |
-| Date         | Native date input; today by default; no later than the device's tomorrow when the dialog opened | Ngày                                                 | Date                                                        |
-| Kind         | `ToggleGroup` of five pills with radio semantics; `learning` by default                         | Loại                                                 | Kind                                                        |
-| Title        | Input, 120 characters; a counter within 20 of the limit                                         | Tiêu đề. Ví dụ: Học xong phần index trong PostgreSQL | Title. Example: Finished the indexing chapter of PostgreSQL |
-| Details      | Textarea, 4 rows growing to 16                                                                  | Nội dung. Văn bản thuần. Xuống dòng được giữ nguyên. | Details. Plain text. Line breaks are kept.                  |
-| Technologies | The project chip input, up to 10, with a `datalist` of the account's names                      | Công nghệ                                            | Technologies                                                |
-| Links        | Up to five rows of an address input, a label input and a remove button; a ghost Add link button | Liên kết; Tên hiển thị; Thêm liên kết                | Links; Label; Add link                                      |
-| Project      | `native-select`: none, then the library's projects                                              | Dự án; Không gắn dự án                               | Project; No project                                         |
+| Field        | Control                                                                                                                   | Vietnamese label and hint                                            | English label and hint                                      |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Date         | Native date input; today by default; no later than the device's tomorrow when the dialog opened                           | Ngày                                                                 | Date                                                        |
+| Kind         | `ToggleGroup` of five pills with radio semantics; `learning` by default                                                   | Loại                                                                 | Kind                                                        |
+| Title        | Input, 120 characters; a counter within 20 of the limit                                                                   | Tiêu đề. Ví dụ: Học xong phần index trong PostgreSQL                 | Title. Example: Finished the indexing chapter of PostgreSQL |
+| Details      | Textarea, 4 rows growing to 16                                                                                            | Nội dung. Văn bản thuần. Xuống dòng được giữ nguyên.                 | Details. Plain text. Line breaks are kept.                  |
+| Technologies | The project chip input, up to 10, with a `datalist` of the account's names                                                | Công nghệ                                                            | Technologies                                                |
+| Links        | Up to five rows of an address input, a label input and a remove button; a ghost Add link button, then `linksFull` at five | Liên kết; Tên hiển thị; Thêm liên kết; Mỗi mục có tối đa 5 liên kết. | Links; Label; Add link; An entry holds at most 5 links.     |
+| Project      | `native-select`: none, then the library's projects                                                                        | Dự án; Không gắn dự án                                               | Project; No project                                         |
 
 Actions: “Lưu” / “Save” (`default`), “Hủy” / “Cancel” (`outline`), and in edit
 mode “Xóa mục” / “Delete entry” (`destructive`), left-aligned from 640 px and

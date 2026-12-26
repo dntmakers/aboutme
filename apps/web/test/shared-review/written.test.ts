@@ -31,7 +31,27 @@ describe.each(['en', 'vi'] as const)('a written review (%s)', (locale) => {
       },
     });
     expect(closed.find('[data-written-link]').exists()).toBe(false);
+    expect(open.get('[data-written-link]').classes())
+      .toEqual(expect.arrayContaining(['text-link', 'underline']));
     expect(closed.get('[data-closed]').text()).toBe(copy.closed);
+  });
+
+  it('counts the comments apart from the button that opens them', async () => {
+    const wrapper = await mountSuspended(WrittenReviewRow, {
+      props: {
+        item: summary('review-1'),
+        detail: undefined,
+        expanded: false,
+        locale,
+      },
+    });
+    const toggle = wrapper.get('[data-action="written-toggle"]');
+    expect(toggle.text())
+      .toBe(locale === 'vi' ? 'Nhận xét của bạn' : 'Your comments');
+    expect(toggle.attributes('aria-expanded')).toBe('false');
+    expect(toggle.classes()).toContain('font-semibold');
+    expect(wrapper.get('[data-written-detail]').text())
+      .toMatch(locale === 'vi' ? /^1 nhận xét, 0 / : /^1 comment, 0 /);
   });
 
   it('shows review text as text', async () => {

@@ -21,8 +21,6 @@ import {
   resumeLanguageOptionsForLocale,
 } from '../resumeLanguage';
 import { resumeCreateCopy } from '@/i18n/resume-create';
-import LocaleToggle from '@/components/app/LocaleToggle.vue';
-import { shellCopy } from '@/i18n/shell';
 
 const props = defineProps<{
   open: boolean;
@@ -176,12 +174,6 @@ const unsaved = computed(() => props.open && (
     @cancel="emit('close')"
     @submit="submit"
   >
-    <template #header-actions>
-      <LocaleToggle
-        :label="shellCopy[locale].localeLabel"
-        @pointerdown.prevent
-      />
-    </template>
     <template v-if="retained !== null">
       <p role="alert">
         {{ copy.uncertain }}

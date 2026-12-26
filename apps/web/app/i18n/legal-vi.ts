@@ -238,7 +238,7 @@ export const legalVi: LegalCopy = {
       {
         heading: 'Trợ lý AI được kết nối',
         paragraphs: [
-          'Trợ lý AI bạn kết nối chỉ làm được những gì bạn cho phép: đọc '
+          'Trợ lý bạn kết nối chỉ làm được những gì bạn cho phép: đọc '
           + 'CV, và nếu bạn cấp quyền ghi, tạo, sửa hoặc xóa CV và ảnh. '
           + 'Trợ lý không thể xuất bản hay hủy xuất bản CV, nhưng nếu '
           + 'xóa một CV đang công khai thì đường dẫn của CV đó ngừng hoạt '
@@ -358,7 +358,7 @@ export const legalVi: LegalCopy = {
         heading: 'Nội dung của bạn',
         paragraphs: [
           'Bạn sở hữu nội dung bạn tạo. Bạn cho phép aboutme.vn lưu trữ, sao '
-          + 'lưu, kết xuất thành PDF, gửi đến các trợ lý AI bạn kết nối, '
+          + 'lưu, chuyển thành PDF, gửi đến các trợ lý AI bạn kết nối, '
           + 'và hiển thị nội dung đó theo cách bạn chọn, ví dụ khi bạn '
           + 'xuất bản CV. Quyền này chấm dứt khi bạn xóa nội dung, trừ các '
           + 'phiên bản trước trong lịch sử CV cho đến khi chúng đủ 30 ngày '

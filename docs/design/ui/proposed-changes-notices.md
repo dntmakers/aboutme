@@ -44,10 +44,10 @@ keeps its title, client lines, scope rows and buttons. Under the scope rows:
 Both sit above the buttons, 24 px from the scope rows and from each other, and
 wrap at every width from 320 px.
 
-| Key (`consent`)  | Vietnamese                                                                                                                                                                                       | English                                                                                                                                                                            |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `reviewNote`     | Với CV đang công khai, thay đổi của trợ lý này chờ bạn chấp nhận trong trình chỉnh sửa rồi mới được lưu. Với CV chưa công khai, hoặc CV công khai mà bạn đã tắt xem lại, thay đổi được lưu ngay. | On a published resume, this assistant's changes wait until you accept them in the editor. On an unpublished resume, or one where you turned review off, changes are saved at once. |
-| `projectsReview` | Thay đổi trên một dự án đang hiện trên CV có bật xem lại cũng chờ bạn chấp nhận. Nếu dự án chỉ hiện trên CV công khai đã tắt xem lại, thay đổi sẽ công khai ngay.                                | A change to a project shown on a resume with review on also waits until you accept it. If only published resumes with review off show the project, the change is public at once.   |
+| Key (`consent`)  | Vietnamese                                                                                                                                                                                                                                                | English                                                                                                                                                                                                                                  |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `reviewNote`     | Với CV đang công khai, thay đổi của trợ lý này chờ bạn chấp nhận trong trình chỉnh sửa rồi mới được lưu, và trợ lý không xóa được CV đó. Với CV chưa công khai, hoặc CV công khai mà bạn đã tắt xem lại, thay đổi được lưu ngay, kể cả khi trợ lý xóa CV. | On a published resume, this assistant's changes wait until you accept them in the editor, and it cannot delete that resume. On an unpublished resume, or one where you turned review off, changes are saved at once, deletions included. |
+| `projectsReview` | Thay đổi trên một dự án đang hiện trên CV có bật xem lại cũng chờ bạn chấp nhận. Nếu dự án chỉ hiện trên CV công khai đã tắt xem lại, thay đổi sẽ công khai ngay.                                                                                         | A change to a project shown on a resume with review on also waits until you accept it. If only published resumes with review off show the project, the change is public at once.                                                         |
 
 ## MCP guide
 
@@ -105,10 +105,10 @@ place of its one:
   history or another assistant's proposals. Content the assistant reads goes to
   the AI service you chose, which may be outside Vietnam. You decide this
   transfer. You can revoke access at any time in Settings."
-- VI, first: "Trợ lý AI bạn kết nối chỉ làm được những gì bạn cho phép: đọc CV,
-  và nếu bạn cấp quyền ghi, tạo, sửa hoặc xóa CV và ảnh. Trợ lý không thể xuất
-  bản hay hủy xuất bản CV. Mọi CV đang công khai đều được bật xem lại, trừ khi
-  bạn tắt: thay đổi của trợ lý được lưu thành đề xuất và chỉ vào CV khi bạn chấp
+- VI, first: "Trợ lý bạn kết nối chỉ làm được những gì bạn cho phép: đọc CV, và
+  nếu bạn cấp quyền ghi, tạo, sửa hoặc xóa CV và ảnh. Trợ lý không thể xuất bản
+  hay hủy xuất bản CV. Mọi CV đang công khai đều được bật xem lại, trừ khi bạn
+  tắt: thay đổi của trợ lý được lưu thành đề xuất và chỉ vào CV khi bạn chấp
   nhận trong trình chỉnh sửa, và trợ lý không tải ảnh lên hay xóa được CV đó.
   Trợ lý vẫn thay đổi được ngay những thứ sau: CV chưa công khai, kể cả xóa CV
   đó; CV công khai mà bạn đã tắt xem lại, và nếu trợ lý xóa CV này thì đường dẫn
@@ -142,8 +142,8 @@ this sentence follows the one that ends “for example by publishing a resume.�
 
 - EN: "Text an AI assistant proposes for your resume is stored under the same
   permission while it waits for your decision, for up to 14 days."
-- VI: "Nội dung một trợ lý AI đề xuất cho CV của bạn được lưu theo cùng quyền
-  này trong lúc chờ bạn quyết định, tối đa 14 ngày."
+- VI: "Nội dung một trợ lý đề xuất cho CV của bạn được lưu theo cùng quyền này
+  trong lúc chờ bạn quyết định, tối đa 14 ngày."
 
 ## Dates and catalogs
 

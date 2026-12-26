@@ -31,7 +31,8 @@ const viewsSources = [
 ];
 
 const indexFixtures: Readonly<Record<string, readonly unknown[]>> = {
-  'viewsIndexCopy.realFiltered': [4, 9],
+  'viewsIndexCopy.real': [4],
+  'viewsIndexCopy.notCounted': [9],
 };
 const detailFixtures: Readonly<Record<string, readonly unknown[]>> = {
   'viewsDetailCopy.headlineCount': [6],

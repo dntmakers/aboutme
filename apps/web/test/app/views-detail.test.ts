@@ -56,7 +56,7 @@ describe('views detail page', () => {
       await flushPromises();
 
       expect(wrapper.get('[data-testid="views-headline"]').text()).toBe(
-        '6 real views · 9 filtered',
+        '6 real views · 9 not counted',
       );
       expect(wrapper.get('[data-testid="views-definition"]').text()).toBe(
         'One view per network per day. Two people on one network in one '
@@ -156,7 +156,7 @@ describe('views detail page', () => {
     await flushPromises();
 
     expect(wrapper.get('[data-testid="views-headline"]').text()).toBe(
-      '1 real view · 0 filtered',
+      '1 real view · 0 not counted',
     );
   });
 
@@ -167,7 +167,7 @@ describe('views detail page', () => {
     await flushPromises();
 
     expect(wrapper.get('[data-testid="views-headline"]').text()).toBe(
-      '6 lượt xem thật · 9 bị lọc',
+      '6 lượt xem thật · 9 lượt không tính',
     );
     expect(wrapper.get('[data-testid="views-definition"]').text()).toBe(
       'Mỗi kết nối mạng được tính tối đa một lượt xem mỗi ngày. Hai người '

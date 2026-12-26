@@ -168,7 +168,7 @@ const article: KnowledgeArticle = {
             ],
             [
               t('Search engines may index the project page only when the '
-                + 'resume has “SEO and GEO” turned on.'),
+                + 'resume has “Show in search engines and AI” turned on.'),
             ],
           ],
         },

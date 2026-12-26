@@ -40,9 +40,10 @@ onMounted(() => counts.watchPage());
     <span
       v-if="unseen > 0"
       aria-hidden="true"
-      class="absolute top-1 right-1 size-2 rounded-full bg-foreground
-        ring-2 ring-background"
-      :class="pressed ? '!bg-background' : ''"
+      class="absolute size-2 rounded-full ring-2"
+      :class="pressed
+        ? 'top-2 right-2 bg-background ring-foreground'
+        : 'top-1 right-1 bg-foreground ring-background'"
       data-unseen-dot
     />
   </IconButton>

@@ -62,6 +62,18 @@ const requestsTrackReads = computed(
   () => view.value?.scopes.includes('tracks:read') ?? false,
 );
 
+const loopbackHost = computed(() => {
+  if (view.value === null || authorizeQuery === null) return null;
+  try {
+    const url = new URL(authorizeQuery.redirect_uri);
+    return url.protocol === 'http:' && LOOPBACK_HOSTS.has(url.hostname)
+      ? url.hostname
+      : null;
+  } catch {
+    return null;
+  }
+});
+
 const returnToLine = computed(() => {
   if (view.value === null || authorizeQuery === null) return null;
   const redirectURI = authorizeQuery.redirect_uri;
@@ -72,20 +84,7 @@ const returnToLine = computed(() => {
     return null;
   }
   if (url.protocol === 'https:') return copy.value.returnToHost(url.host);
-  if (url.protocol === 'http:' && LOOPBACK_HOSTS.has(url.hostname)) {
-    return copy.value.returnToLoopback(url.hostname);
-  }
-  return null;
-});
-
-const loopbackRedirect = computed(() => {
-  if (view.value === null || authorizeQuery === null) return false;
-  try {
-    const url = new URL(authorizeQuery.redirect_uri);
-    return url.protocol === 'http:' && LOOPBACK_HOSTS.has(url.hostname);
-  } catch {
-    return false;
-  }
+  return loopbackHost.value === null ? null : copy.value.returnToLoopback;
 });
 
 function parseQuery(): OAuthConsentRequest | null {
@@ -264,13 +263,13 @@ onMounted(() => {
 
 <template>
   <main
-    class="mx-auto my-16 w-[calc(100%-2rem)] max-w-[32rem]
+    class="mx-auto my-6 w-[calc(100%-2rem)] max-w-[32rem]
       rounded-[var(--radius-card)] border border-border bg-card p-6
-      sm:p-8"
+      sm:my-16 sm:p-8"
     data-testid="authorize-page"
   >
     <h1
-      class="text-2xl font-extrabold tracking-[-0.02em]"
+      class="text-xl font-extrabold tracking-[-0.02em] sm:text-2xl"
       data-page-title
     >
       <template v-if="view?.clientKind === 'cimd'">
@@ -314,7 +313,14 @@ onMounted(() => {
       {{ returnToLine }}
     </p>
     <p
-      v-if="view?.clientKind === 'cimd' && loopbackRedirect"
+      v-if="loopbackHost !== null"
+      class="mt-1 text-sm text-muted-foreground"
+      data-testid="consent-return-address"
+    >
+      {{ copy.loopbackAddress }} <bdi dir="ltr">{{ loopbackHost }}</bdi>
+    </p>
+    <p
+      v-if="view?.clientKind === 'cimd' && loopbackHost !== null"
       class="mt-2 text-base text-muted-foreground"
       data-testid="consent-loopback-warning"
     >
