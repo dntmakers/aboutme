@@ -254,6 +254,7 @@ async function showMore(): Promise<void> {
     <div class="space-y-1 sm:space-y-2">
       <PageHeader
         :title="copy.title"
+        actions-class="max-[22.5rem]:w-full max-[22.5rem]:justify-between"
         class="flex-wrap items-center gap-x-2 gap-y-1 sm:gap-x-4"
         title-id="tracks-title"
       >

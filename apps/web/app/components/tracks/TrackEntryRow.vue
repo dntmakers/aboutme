@@ -107,8 +107,8 @@ const hasMeta = computed(() => props.entry.technologies.length > 0
     <p
       v-if="entry.body !== ''"
       class="col-span-2 mt-[calc(0.375rem-0.3em)] line-clamp-2 pt-[0.3em]
-        text-[15px] leading-normal break-words whitespace-pre-line
-        text-muted-foreground sm:col-start-2"
+        text-[15px] leading-normal break-words text-muted-foreground
+        sm:col-start-2"
       data-track-body
     >
       {{ entry.body }}

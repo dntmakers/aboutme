@@ -228,7 +228,7 @@
   "agentsLoading": "Đang tải trợ lý AI đã kết nối…",
   "agentsUnavailable": "Không tải được danh sách trợ lý AI đã kết nối. Hãy thử lại.",
   "agentsEmptyTitle": "Chưa có trợ lý AI nào được kết nối.",
-  "agentsEmptyDescription": "Trợ lý AI kết nối qua MCP sau khi bạn cấp quyền.",
+  "agentsEmptyDescription": "Trợ lý kết nối qua MCP sau khi bạn cấp quyền.",
   "agentsGuideLink": "Xem cách kết nối trợ lý AI",
   "agentsScopesResumesRead": "Đọc CV",
   "agentsScopesResumesWrite": "Chỉnh sửa CV",
@@ -1027,8 +1027,8 @@
   "publishLiveHelp": "CV công khai được gửi trực tiếp từ máy chủ của chúng tôi tại Việt Nam.",
   "publishDownload": "Tải PDF",
   "publishDownloadHelp": "Khách truy cập có thể tải PDF. Bạn thì luôn tải được PDF của mình.",
-  "publishDiscovery": "SEO và GEO",
-  "publishDiscoveryHelp": "SEO và GEO cho phép công cụ tìm kiếm và công cụ trả lời AI tìm thấy và dùng lại nội dung CV công khai.",
+  "publishDiscovery": "Hiện trên công cụ tìm kiếm và AI",
+  "publishDiscoveryHelp": "Cho phép công cụ tìm kiếm như Google và công cụ trả lời AI tìm thấy và dùng lại nội dung CV công khai.",
   "publishDiscoveryOffForSignIn": "Tắt vì CV yêu cầu đăng nhập để xem.",
   "publishSignInToView": "Yêu cầu đăng nhập để xem",
   "publishSignInToViewHelp": "Người xem đăng nhập bằng Google hoặc LinkedIn. Bạn không thấy họ là ai.",
@@ -1052,9 +1052,9 @@
   "publishShowcaseListed": "Đang hiện trong trang Cộng đồng.",
   "publishShowcaseIssueOpenView": "Tùy chọn này cần tắt Yêu cầu đăng nhập để xem.",
   "publishReviewLabel": "Xem lại thay đổi của trợ lý AI",
-  "publishReviewHelp": "Thay đổi của trợ lý AI chờ bạn chấp nhận rồi mới lên trang công khai. Trợ lý cũng không tải ảnh lên hay xóa được CV này. Chỉnh sửa của bạn vẫn lưu ngay.",
-  "publishReviewNeedsPublic": "Chỉ áp dụng khi bật CV công khai. Với bản nháp, trợ lý AI lưu thay đổi trực tiếp.",
-  "publishReviewOffWarning": "Khi tắt, trợ lý AI lưu thay đổi thẳng lên CV đang công khai và người xem thấy ngay. Trợ lý cũng có thể đổi ảnh hoặc xóa CV này.",
+  "publishReviewHelp": "Thay đổi của trợ lý chờ bạn chấp nhận rồi mới lên trang công khai. Trợ lý cũng không tải ảnh lên hay xóa được CV này. Chỉnh sửa của bạn vẫn lưu ngay.",
+  "publishReviewNeedsPublic": "Chỉ áp dụng khi bật CV công khai. Với bản nháp, trợ lý lưu thay đổi trực tiếp.",
+  "publishReviewOffWarning": "Khi tắt, trợ lý lưu thay đổi thẳng lên CV đang công khai và người xem thấy ngay. Trợ lý cũng có thể đổi ảnh hoặc xóa CV này.",
   "publishReviewOffWaiting": "{n} thay đổi đang chờ vẫn ở lại để bạn xem. Chúng không tự được chấp nhận.",
   "@publishReviewOffWaiting": {
     "placeholders": {
@@ -1370,7 +1370,7 @@
   "viewsUnavailable": "Không thể tải lượt xem.",
   "viewsNotFoundTitle": "Không tìm thấy CV",
   "viewsNotFoundDescription": "CV này không tồn tại hoặc bạn không có quyền xem.",
-  "viewsHeadlineRest": "lượt xem thật · {filtered} bị lọc",
+  "viewsHeadlineRest": "lượt xem thật · {filtered} lượt không tính",
   "@viewsHeadlineRest": {
     "placeholders": {
       "real": {
@@ -1408,7 +1408,7 @@
       }
     }
   },
-  "viewsFilteredHeading": "Lượt bị lọc trong 90 ngày qua",
+  "viewsFilteredHeading": "Lượt không tính trong 90 ngày qua",
   "viewsFilteredLabelsBot": "Bot",
   "viewsFilteredLabelsDatacenter": "Truy cập từ máy chủ",
   "viewsFilteredLabelsAnomaly": "Tăng đột biến",

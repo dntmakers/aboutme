@@ -63,8 +63,8 @@ The showcase never changes whether a resume is indexed (**Owner approval** S8).
   `X-Robots-Tag: noindex, nofollow`, and is absent from `sitemap.xml` and
   `llms.txt`. `robots.txt` stays unchanged, so crawlers can read the noindex.
 - Tile links carry `rel="nofollow"`.
-- A resume's SEO and GEO switch keeps its meaning. A listed resume with the
-  switch off keeps `noindex` on its page and its card.
+- A resume's Show in search engines and AI switch keeps its meaning. A listed
+  resume with the switch off keeps `noindex` on its page and its card.
 - The listing API sits under `/api/`, which `robots.txt` disallows.
 
 ## Delivery, caching, and revocation
@@ -177,7 +177,7 @@ manager approved S14 on 2026-10-03 under owner delegation.
 | S5  | Newest first by first approval; filters role, language, template in the URL; no popularity order                                                  | Approved; since 2026-10-01 oldest opt-in first (N4)                            |
 | S6  | Review before listing through an out-of-band command; re-review when the review key changes; Report by email                                      | Approved; superseded 2026-10-01: no review, Report by email stays              |
 | S7  | No operator notice at launch and no promised review time in the copy                                                                              | Approved; superseded 2026-10-01: nothing to review                             |
-| S8  | `/showcase` noindex and nofollow, outside sitemap and `llms.txt`; SEO and GEO switch unchanged                                                    | Approved                                                                       |
+| S8  | `/showcase` noindex and nofollow, outside sitemap and `llms.txt`; Show in search engines and AI switch unchanged                                  | Approved                                                                       |
 | S9  | Route `/showcase`; nav link Community / Cộng đồng after Library                                                                                   | Approved                                                                       |
 | S10 | Launch with `/danny` opted in and approved; empty state as written; nav link from day one                                                         | Approved; the owner wants `/danny` listed; no approval step since 2026-10-01   |
 | S11 | Privacy and Terms text in [Copy](showcase-copy.md#copy); update the dates; no advance email, since nothing changes for anyone who does not opt in | Approved: the text as written, and no advance email; review text changed by N2 |

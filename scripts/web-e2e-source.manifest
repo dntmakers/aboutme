@@ -77,6 +77,7 @@ apps/web/app/components/auth/PasswordField.vue
 apps/web/app/components/auth/PasswordSettings.vue
 apps/web/app/components/auth/ProviderButtons.vue
 apps/web/app/components/editor/ConflictPanel.vue
+apps/web/app/components/editor/EditorIdentity.vue
 apps/web/app/components/editor/EditorPreview.vue
 apps/web/app/components/editor/EditorRail.vue
 apps/web/app/components/editor/EditorRegionTabs.vue

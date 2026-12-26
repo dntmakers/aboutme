@@ -31,7 +31,6 @@ const knowledge = computed(() => knowledgeAddress(route.path));
 const localized = computed(
   () => isLocalizedPath(route.path) || knowledge.value !== null,
 );
-const hidePhoneAccountLinks = localized;
 const explicitNext = computed(() => (
   route.path === '/login' || route.path === '/register'
     ? validateReturnPath(route.query.next)
@@ -202,6 +201,13 @@ const tracksLinkClass = cn(linkClass, 'max-[80rem]:hidden');
           :locale="shellLocale"
         />
         <HeaderMenu
+          :account-links="showSignedOutLinks
+            ? {
+              create: createAccountLink,
+              createLabel: ctaLabel,
+              signIn: signInLink,
+            }
+            : undefined"
           class="min-[44rem]:hidden"
           signed-out
         />
@@ -211,7 +217,7 @@ const tracksLinkClass = cn(linkClass, 'max-[80rem]:hidden');
           :class="cn(
             buttonVariants({ variant: 'ghost' }),
             accountButtonClass,
-            hidePhoneAccountLinks && 'max-[44rem]:hidden',
+            'max-[44rem]:hidden',
           )"
           :to="signInLink"
         >{{ copy.signIn }}</NuxtLink>
@@ -219,7 +225,7 @@ const tracksLinkClass = cn(linkClass, 'max-[80rem]:hidden');
           :class="cn(
             buttonVariants({ variant: 'default' }),
             accountButtonClass,
-            hidePhoneAccountLinks && 'max-[44rem]:hidden',
+            'max-[44rem]:hidden',
           )"
           :to="createAccountLink"
         >{{ ctaLabel }}</NuxtLink>

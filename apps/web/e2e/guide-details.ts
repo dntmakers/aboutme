@@ -19,7 +19,7 @@ export const GUIDE_DETAILS = {
     code: [
       'Thêm máy chủ cho mọi dự án của bạn:',
       'Đăng nhập. Trên trang aboutme.vn, kiểm tra bên yêu cầu truy cập là '
-      + 'claude.ai và nơi quay lại là trợ lý trên máy tính này '
+      + 'claude.ai và nơi quay lại là trợ lý trên thiết bị này '
       + '(localhost), rồi chọn Cho phép. Bạn cần cho phép mỗi lần '
       + 'đăng nhập lại.',
       'Để gỡ, chạy claude mcp remove aboutme, rồi vào Cài đặt > Trợ lý '
@@ -87,7 +87,7 @@ export const GUIDE_DETAILS = {
     code: [
       'Add the server for all your projects:',
       'Sign in. On the aboutme.vn page, check that claude.ai is requesting '
-      + 'access and you return to an assistant on this computer '
+      + 'access and you return to an assistant on this device '
       + '(localhost), then choose Allow. You need to allow it each time '
       + 'you sign in again.',
       'To remove it, run claude mcp remove aboutme, then revoke Claude '

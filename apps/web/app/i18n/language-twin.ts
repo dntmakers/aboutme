@@ -13,6 +13,7 @@ export type LanguageTwinCopy = {
   readonly zaloSuggested: string;
   readonly zaloRemoved: string;
   readonly headingsLeft: string;
+  readonly labelsLeft: Readonly<Record<TwinLanguage, string>>;
   readonly agentReady: string;
   readonly agentAbsent: string;
   readonly copyInstructions: string;
@@ -53,6 +54,12 @@ export const languageTwinCopy: WorkspaceCopy<LanguageTwinCopy> = {
     zaloRemoved: 'Gợi ý Zalo đã được bỏ khỏi bản tiếng Anh.',
     headingsLeft: 'Một số tiêu đề mục không nằm trong danh sách chuẩn. '
       + 'Hãy đọc lại.',
+    labelsLeft: {
+      vi: 'Nhãn của thông tin liên hệ được giữ nguyên. '
+        + 'Đổi sang tiếng Việt nếu cần.',
+      en: 'Nhãn của thông tin liên hệ được giữ nguyên. '
+        + 'Đổi sang tiếng Anh nếu cần.',
+    },
     agentReady: 'Trợ lý AI đã kết nối có thể viết lại câu. '
       + 'Trợ lý không thể đăng CV này.',
     agentAbsent: 'Sửa câu tại đây, hoặc kết nối một trợ lý AI '
@@ -97,6 +104,12 @@ export const languageTwinCopy: WorkspaceCopy<LanguageTwinCopy> = {
     zaloRemoved: 'The Zalo hint was left off the English copy.',
     headingsLeft: 'Some section headings are outside the standard list. '
       + 'Read them again.',
+    labelsLeft: {
+      vi: 'Contact labels were kept as they are. '
+        + 'Change them to Vietnamese if needed.',
+      en: 'Contact labels were kept as they are. '
+        + 'Change them to English if needed.',
+    },
     agentReady: 'A connected AI assistant can rewrite the sentences. '
       + 'It cannot publish this copy.',
     agentAbsent: 'Edit the sentences here, or connect an AI assistant '

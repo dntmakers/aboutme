@@ -15,9 +15,13 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { twinTarget } from '../../../editor/languageTwin';
 import type { ResumeSummary } from '../../../editor/resumeApi';
-import type { ResumeCardSaveState } from '../../../composables/useResumeList';
+import {
+  RESUME_CAP,
+  type ResumeCardSaveState,
+} from '../../../composables/useResumeList';
 import ResumePendingMark from './ResumePendingMark.vue';
 import { languageTwinCopy } from '@/i18n/language-twin';
+import { resumeCreateCopy } from '@/i18n/resume-create';
 import { resumeListCopy } from '@/i18n/resume-list';
 import { sharedReviewCopy } from '@/i18n/shared-review';
 import { formatRelativeTime } from '../../../utils/relativeTime';
@@ -48,7 +52,7 @@ const locale = useRouteLocale();
 const copy = computed(() => resumeListCopy[locale.value]);
 const feedbackCopy = computed(() => sharedReviewCopy[locale.value]);
 const twinCopy = computed(() => languageTwinCopy[locale.value]);
-const atCap = computed(() => props.items.length >= 3);
+const atCap = computed(() => props.items.length >= RESUME_CAP);
 
 function pendingCount(item: ResumeSummary): number {
   return item.pendingChangeCount ?? 0;
@@ -102,12 +106,19 @@ watch(
   >
     <PageHeader
       :title="copy.title"
+      actions-class="max-[22.5rem]:w-full max-[22.5rem]:justify-between"
+      class="flex-wrap items-center gap-y-1"
       title-id="resume-list-title"
     >
       <template #actions>
+        <span
+          class="text-sm whitespace-nowrap text-muted-foreground tabular-nums"
+          data-testid="resume-count"
+        >{{ copy.count(items.length, RESUME_CAP) }}</span>
         <Button
+          :aria-describedby="atCap ? 'resume-limit' : undefined"
           data-testid="create-resume"
-          :disabled="items.length >= 3"
+          :disabled="atCap"
           size="lg"
           type="button"
           @click="emit('create')"
@@ -117,6 +128,14 @@ watch(
         </Button>
       </template>
     </PageHeader>
+    <p
+      v-if="atCap"
+      id="resume-limit"
+      class="-mt-6 text-sm text-muted-foreground"
+      data-testid="resume-limit"
+    >
+      {{ resumeCreateCopy[locale].cap(RESUME_CAP) }}
+    </p>
     <ul
       :aria-label="copy.listLabel"
       class="grid gap-6 md:grid-cols-3 md:gap-8"
@@ -217,7 +236,13 @@ watch(
               :disabled="atCap"
               @select="emit('otherLanguage', item)"
             >
-              {{ twinMenu(item.lng) }}
+              <span class="grid">
+                <span>{{ twinMenu(item.lng) }}</span>
+                <span
+                  v-if="atCap"
+                  class="text-xs"
+                >{{ copy.atCap(RESUME_CAP) }}</span>
+              </span>
             </DropdownMenuItem>
             <DropdownMenuItem
               :aria-label="copy.rename(item.title)"
@@ -237,7 +262,7 @@ watch(
         </DropdownMenu>
       </li>
       <li
-        v-for="n in Math.max(0, 3 - items.length)"
+        v-for="n in Math.max(0, RESUME_CAP - items.length)"
         :key="`slot-${n}`"
         :data-testid="`resume-slot-${n}`"
         class="sheet sheet--empty flex min-h-40 flex-col justify-center

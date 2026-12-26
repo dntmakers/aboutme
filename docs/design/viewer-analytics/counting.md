@@ -153,15 +153,20 @@ resume. Days use the Asia/Ho_Chi_Minh zone, a fixed UTC+7.
 
 ## What the owner sees
 
-The Views page (`/app/views`) lists every resume that is live or has counts,
-with its counts for the last 7, 30, and 90 days, and links to a resume page
-(`/app/views/{id}`) with:
+The Views page (`/app/views`) opens with who sees the numbers and what they
+leave out: "Chỉ bạn thấy số liệu này. Lượt truy cập có vẻ do máy tự động, như
+công cụ tìm kiếm, không được tính là lượt xem thật." / "Only you see these
+numbers. Visits that look automated, such as search engines, are not counted as
+real views." It lists every resume that is live or has counts, with its counts
+for the last 7, 30, and 90 days, real views on one line and those not counted on
+the next, and links to a resume page (`/app/views/{id}`) with:
 
-- the headline for 90 days (**Owner approval** V2): "N lượt xem thật · M bị lọc"
-  / "N real views · M filtered";
+- the headline for 90 days (**Owner approval** V2): "N lượt xem thật · M lượt
+  không tính" / "N real views · M not counted";
 - a daily bar chart of real views for 90 days, and a 12-month monthly total;
-- M, with the breakdown: bots, hosting networks, anomalies, failed checks, and
-  crawlers;
+- M, headed "Lượt không tính trong 90 ngày qua" / "Not counted over the last 90
+  days", with the breakdown: bots, hosting networks, anomalies, failed checks,
+  and crawlers;
 - link previews by platform: "Xem trước liên kết trên Zalo × 3" / "Link previews
   on Zalo × 3", with the note that one share can fetch more than once;
 - the definition line (**Owner approval** V2): "Mỗi kết nối mạng được tính tối

@@ -57,11 +57,12 @@ stay in place when the form takes a new version of the project.
 Sections, in order, each under a top rule as in Settings:
 
 1. **Text.** A tab per language with text, the default one marked, and Add
-   language while the project has fewer than four. Each tab has Name, Role,
-   Summary, Outcome and Description. Description uses the resume rich text
-   editor; the others are plain fields with a character counter that appears
-   within 20 characters of the limit. A tab's menu offers Make default and
-   Remove language; the default language cannot be removed.
+   language while the project has fewer than four, then “Dự án đã đủ 4 ngôn
+   ngữ.” or “The project already has 4 languages.” in its place. Each tab has
+   Name, Role, Summary, Outcome and Description. Description uses the resume
+   rich text editor; the others are plain fields with a character counter that
+   appears within 20 characters of the limit. A tab's menu offers Make default
+   and Remove language; the default language cannot be removed.
 2. **Details.** Dates use the resume entry date range control. Repository link
    and Demo link take `https` addresses. Technologies is a chip input: Enter or
    a comma adds one, Backspace on an empty field removes the last, and each chip

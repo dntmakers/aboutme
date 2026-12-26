@@ -1141,7 +1141,7 @@ test("proves native HTTPS publish, discovery, and revocation", async ({
     await dialog.getByLabel("Đường dẫn", { exact: true }).fill(slug);
     const live = dialog.getByLabel("CV công khai", { exact: true });
     const download = dialog.getByLabel("Tải PDF", { exact: true });
-    const seo = dialog.getByLabel("SEO và GEO", { exact: true });
+    const seo = dialog.getByLabel("Hiện trên công cụ tìm kiếm và AI", { exact: true });
     await expect(live).not.toBeChecked();
     await expect(download).not.toBeChecked();
     await expect(seo).not.toBeChecked();
@@ -1463,7 +1463,7 @@ test("proves native HTTPS publish, discovery, and revocation", async ({
     await page.locator('[data-action="publish"]').press("Enter");
     updateDialog = page.getByRole("dialog");
     await expect(updateDialog).toBeVisible();
-    await updateDialog.getByLabel("SEO and GEO").press("Space");
+    await updateDialog.getByLabel("Show in search engines and AI").press("Space");
     const discoveryResponse = page.waitForResponse((response) => {
       const url = new URL(response.url());
       return (

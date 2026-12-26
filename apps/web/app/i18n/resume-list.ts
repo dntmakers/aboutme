@@ -19,6 +19,8 @@ export type ResumeListCopy = {
   readonly emptyHelp: string;
   readonly emptySlot: string;
   readonly resumeCap: string;
+  readonly count: (count: number, cap: number) => string;
+  readonly atCap: (cap: number) => string;
   readonly createFailed: string;
   readonly retryLater: string;
   readonly sessionLost: string;
@@ -67,6 +69,8 @@ export const resumeListCopy: WorkspaceCopy<ResumeListCopy> = {
     emptyHelp: 'Dùng Tạo CV để bắt đầu. Bạn có thể giữ tối đa ba CV.',
     emptySlot: 'Chỗ trống',
     resumeCap: 'Bạn đã đạt giới hạn số CV.',
+    count: (count, cap) => `${count} / ${cap}`,
+    atCap: (cap) => `Đã đủ ${cap} CV`,
     createFailed: 'Không thể tạo CV. Hãy thử lại.',
     retryLater: 'Hãy chờ rồi thử lại.',
     sessionLost: 'Phiên đăng nhập đã kết thúc. Hãy đăng nhập lại.',
@@ -117,6 +121,8 @@ export const resumeListCopy: WorkspaceCopy<ResumeListCopy> = {
     emptyHelp: 'Use Create resume to start one. You can keep up to three.',
     emptySlot: 'Empty slot',
     resumeCap: 'You have reached the resume limit.',
+    count: (count, cap) => `${count} / ${cap}`,
+    atCap: (cap) => `Resume limit reached (${cap})`,
     createFailed: 'Could not create the resume. Try again.',
     retryLater: 'Please wait, then try again.',
     sessionLost: 'Your session ended. Sign in again.',

@@ -206,7 +206,7 @@ describe('guide mcp page structure', () => {
     {
       locale: 'vi',
       login: 'Đăng nhập. Trên trang aboutme.vn, kiểm tra bên yêu cầu truy '
-        + 'cập là claude.ai và nơi quay lại là trợ lý trên máy tính này '
+        + 'cập là claude.ai và nơi quay lại là trợ lý trên thiết bị này '
         + '(localhost), rồi chọn Cho phép. Bạn cần cho phép mỗi lần đăng '
         + 'nhập lại.',
       approve: 'Cho phép',
@@ -223,7 +223,7 @@ describe('guide mcp page structure', () => {
       locale: 'en',
       login: 'Sign in. On the aboutme.vn page, check that claude.ai is '
         + 'requesting access and you return to an assistant on this '
-        + 'computer (localhost), then choose Allow. You need to allow it '
+        + 'device (localhost), then choose Allow. You need to allow it '
         + 'each time you sign in again.',
       approve: 'Allow',
       remove: 'To remove it, run claude mcp remove aboutme, then revoke '

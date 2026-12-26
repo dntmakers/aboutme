@@ -61,7 +61,9 @@ sample shows the sheet with no tabs.
 "Use this sample" opens `/app/new`, a confirm step that never creates on its
 own: thumbnail, summary, editable title, and the resume count, or the limit
 message at three resumes. The Create resume dialog offers Blank or From a
-sample; a first resume opens on the samples.
+sample; a first resume opens on the samples. It holds one language choice,
+Resume language: a second one for the interface reads as the same choice, and
+the page behind the dialog has it.
 
 ## Community showcase
 
@@ -79,10 +81,11 @@ when signed in. It takes `aria-current="page"` on `/showcase`. On `/showcase`
 the shell's create button reads Create your resume, as on the Library.
 
 The signed-out header keeps Library, Community, Connect AI, Sign in, and the
-create button at every width where the design shows them. The English header is
-the widest: at 704 px its right group (locale names, theme button, Sign in, and
-Create your resume) measures 438 px, 522 px from 48 rem where the theme label
-appears. So below 64 rem the signed-out header is compact:
+create button at every width where the design shows them; the
+[menu](shell-and-editor.md#menu-button) holds what a narrow bar hides. The
+English header is the widest: at 704 px its right group (locale names, theme
+button, Sign in, and Create your resume) measures 438 px, 522 px from 48 rem
+where the theme label appears. So below 64 rem the signed-out header is compact:
 
 | Part           | Below 64 rem              | From 64 rem            |
 | -------------- | ------------------------- | ---------------------- |
@@ -105,9 +108,10 @@ by 68 px at 704 px. Every other compact row is signed-out only.
 
 The showcase controls sit in the publish dialog's options `fieldset`, directly
 after the Require sign-in to view switch, so the control they depend on sits
-above them. When the sign-in switch is hidden, they follow the SEO and GEO
-switch. They keep the fieldset's 12 px gap. PublishDialog.vue is near the code
-length limit, so the block is its own component beside PublishAccess.vue.
+above them. When the sign-in switch is hidden, they follow the Show in search
+engines and AI switch. They keep the fieldset's 12 px gap. PublishDialog.vue is
+near the code length limit, so the block is its own component beside
+PublishAccess.vue.
 
 In order:
 
@@ -144,11 +148,11 @@ first matching row:
 - Needs open view: “Không dùng được khi bật Yêu cầu đăng nhập để xem.” or “Not
   available while Require sign-in to view is on.”
 
-Disabled shows off, unlike the SEO and GEO switch, because unpublishing or
-turning on sign in to view ends the opt-in; nothing comes back. If the owner
-undoes the change before submitting, the switch shows the stored value again.
-The description keeps full `--muted-foreground`, never dimmed with the disabled
-switch, so the reason stays legible. The dialog never sends
+Disabled shows off, unlike the Show in search engines and AI switch, because
+unpublishing or turning on sign in to view ends the opt-in; nothing comes back.
+If the owner undoes the change before submitting, the switch shows the stored
+value again. The description keeps full `--muted-foreground`, never dimmed with
+the disabled switch, so the reason stays legible. The dialog never sends
 `showcaseEnabled: true` while the switch is disabled.
 
 **Listed line.** A 14 px paragraph in `--foreground`, shown only while the

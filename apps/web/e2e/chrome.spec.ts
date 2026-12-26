@@ -27,7 +27,8 @@ import {
 } from './style-mutation';
 import {
   expectChromeDecoration, expectChromeFan, expectChromeList,
-  expectAuthArtworkClear, expectChromeNavigation, expectLibraryFan,
+  expectAuthArtworkClear, expectChromeNavigation, expectEditorIdentity,
+  expectLibraryFan,
   expectRendererBoundary, expectSampleIsolation, expectSlugPrefixCell,
   leakChromeIntoResume, placeAuthArtworkOverPoints,
 } from './chrome-details';
@@ -80,7 +81,10 @@ const EDITOR_DOCUMENT = JSON.parse(readFileSync(resolvePath(
 ), 'utf8')) as { personalDetails?: { photo?: unknown } };
 delete EDITOR_DOCUMENT.personalDetails?.photo;
 
-async function openEditorPreview(page: Page): Promise<void> {
+async function openEditorPreview(
+  page: Page,
+  metadata: Readonly<Record<string, unknown>> = {},
+): Promise<void> {
   await mockSignedInSession(page);
   await page.route('**/api/v1/events', async (route) => {
     await route.fulfill({
@@ -110,6 +114,7 @@ async function openEditorPreview(page: Page): Promise<void> {
           updatedAt: '2026-01-01T00:00:00Z',
           revision: '1',
           document: EDITOR_DOCUMENT,
+          ...metadata,
         },
       },
     });
@@ -762,6 +767,16 @@ mutationTest('chrome rejects auth artwork over the points', async ({
     () => placeAuthArtworkOverPoints(page), 'Chrome auth artwork clearance.');
 });
 
+function signedOutPages(locale: 'vi' | 'en'): readonly string[] {
+  return [
+    '/', '/login', '/register', '/forgot-password', '/templates',
+    '/templates/creative-accent', '/showcase', '/terms', '/privacy', '/verify',
+    '/guide/mcp',
+    locale === 'vi' ? '/guide' : '/guide/en',
+    locale === 'vi' ? '/guide/ats-basics' : '/guide/en/ats-basics',
+  ];
+}
+
 for (const locale of ['vi', 'en'] as const) {
   test(`the signed-out header fits 320px on every page in ${locale}`, async ({
     page,
@@ -772,12 +787,7 @@ for (const locale of ['vi', 'en'] as const) {
     }]);
     await mockSignedOutSession(page);
     const header = page.getByTestId('app-shell');
-    for (const path of [
-      '/', '/login', '/register', '/templates', '/templates/creative-accent',
-      '/showcase', '/terms', '/privacy', '/verify', '/guide/mcp',
-      locale === 'vi' ? '/guide' : '/guide/en',
-      locale === 'vi' ? '/guide/ats-basics' : '/guide/en/ats-basics',
-    ]) {
+    for (const path of signedOutPages(locale)) {
       expect((await page.goto(path))?.status(), path).toBe(200);
       await expect(header.getByRole('button', { name: 'Menu', exact: true }),
         path).toBeVisible();
@@ -789,6 +799,68 @@ for (const locale of ['vi', 'en'] as const) {
           .every(({ left, right }) => left >= 15.5 && right <= 304.5)),
       path).toBe(true);
     }
+  });
+}
+
+for (const width of [320, 390, 703]) {
+  test(`a signed-out phone reaches sign in and create at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 700 });
+    await page.context().addCookies([{
+      name: 'aboutme-locale', value: 'vi', url: 'http://127.0.0.1:20092',
+    }]);
+    await mockSignedOutSession(page);
+    for (const path of signedOutPages('vi')) {
+      await page.goto(path);
+      await page.waitForLoadState('networkidle');
+      await page.getByTestId('site-menu').click();
+      for (const id of ['create', 'sign-in']) {
+        await expect(page.getByTestId(`account-menu-${id}`), `${path} ${id}`)
+          .toBeInViewport({ ratio: 1 });
+      }
+    }
+    for (const [id, target] of [
+      ['create', '/register'], ['sign-in', '/login'],
+    ] as const) {
+      await page.goto('/terms');
+      await page.waitForLoadState('networkidle');
+      await page.getByTestId('site-menu').click();
+      await page.getByTestId(`account-menu-${id}`).click();
+      await expect(page).toHaveURL(target);
+    }
+  });
+}
+
+for (const width of [320, 390, 680, 800, 1152, 1440]) {
+  for (const live of [true, false]) {
+    test(`the editor bar names the ${live ? 'public' : 'draft'} resume at `
+      + `${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.context().addCookies([{
+        name: 'aboutme-locale', value: 'vi', url: 'http://127.0.0.1:20092',
+      }]);
+      await openEditorPreview(page, {
+        title: 'Hồ sơ ứng tuyển vị trí Kỹ sư Nền tảng cấp cao khu vực Đông Nam '
+          + 'Á và Bắc Mỹ',
+        live,
+        slug: live ? 'nguyen-thi-minh-chau-backend' : null,
+      });
+      await expectEditorIdentity(page, live);
+    });
+  }
+}
+
+for (const [name, target] of [
+  ['title', '[data-resume-title]'],
+  ['public mark', '[data-testid="public-mark"]'],
+] as const) {
+  mutationTest(`the editor bar rejects a hidden ${name}`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 900 });
+    await openEditorPreview(page, { live: true, slug: 'sample-person' });
+    await proveMutation(() => expectEditorIdentity(page, true),
+      () => applyStyleMutation(page.locator(target), { display: 'none' }),
+      'Editor bar identity.');
   });
 }
 

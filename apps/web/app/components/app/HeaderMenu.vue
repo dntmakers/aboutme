@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import {
-  BookOpen, ChartColumn, FileText, FolderKanban, LayoutTemplate, ListChecks,
-  Menu, MessageSquareText, Moon, NotebookPen, Settings2, Sun,
-  UserRound, Users,
+  BookOpen, ChartColumn, FilePlus, FileText, FolderKanban, LayoutTemplate,
+  ListChecks, LogIn, Menu, MessageSquareText, Moon, NotebookPen, Settings2,
+  Sun, UserRound, Users,
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import IconButton from '@/components/app/IconButton.vue';
@@ -18,7 +18,14 @@ import {
 import { knowledgeIndexPath } from '../../knowledge/paths';
 
 defineOptions({ inheritAttrs: false });
-const props = defineProps<{ readonly signedOut?: boolean }>();
+const props = defineProps<{
+  readonly signedOut?: boolean;
+  readonly accountLinks?: {
+    readonly create: string;
+    readonly createLabel: string;
+    readonly signIn: string;
+  };
+}>();
 const route = useRoute();
 const { theme, toggleTheme } = useTheme();
 const locale = useRouteLocale();
@@ -48,10 +55,22 @@ function place(
   return { id, label, icon, to, root: to, phoneOnly: false, ...options };
 }
 
-const workspaces = computed(() => {
+function accountPlaces(): readonly Place[] {
+  const links = props.accountLinks;
+  return links === undefined
+    ? []
+    : [
+        place('create', links.createLabel, FilePlus, links.create,
+          { root: '/register' }),
+        place('sign-in', copy.value.signIn, LogIn, links.signIn,
+          { root: '/login' }),
+      ];
+}
+
+const firstPlaces = computed(() => {
   const text = copy.value;
   return props.signedOut
-    ? []
+    ? accountPlaces()
     : [
         place('resumes', text.resumes, FileText, '/app/resumes'),
         place('projects', text.projects, FolderKanban, '/app/projects'),
@@ -75,7 +94,7 @@ const publicPlaces = computed(() => {
   ];
 });
 const groups = computed(() =>
-  [workspaces.value, publicPlaces.value].filter((group) => group.length > 0));
+  [firstPlaces.value, publicPlaces.value].filter((group) => group.length > 0));
 const currentClass = 'aria-[current=page]:bg-accent '
   + 'aria-[current=page]:font-bold '
   + 'aria-[current=page]:text-accent-foreground';
@@ -114,7 +133,7 @@ function current(root: string): 'page' | undefined {
       >
         <DropdownMenuSeparator
           v-if="index > 0"
-          class="sm:hidden"
+          :class="!signedOut && 'sm:hidden'"
         />
         <DropdownMenuItem
           v-for="item in group"

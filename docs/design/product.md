@@ -113,7 +113,8 @@ the [mobile app](mobile-app.md). It offers these choices:
 
 1. **Public resume** controls whether any public representation exists.
 2. **PDF download** controls the public PDF. The owner can always export a PDF.
-3. **SEO and GEO** controls indexing and discovery surfaces. It defaults off.
+3. **Show in search engines and AI** controls indexing and discovery surfaces.
+   It defaults off.
 4. **Require sign-in to view** puts a sign-in gate before the resume
    ([sign in to view](viewer-analytics/sign-in-to-view.md)). It defaults off.
 5. **Show in the community showcase** lists the resume on `/showcase` at once,

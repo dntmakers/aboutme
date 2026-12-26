@@ -120,7 +120,7 @@ test('the menu names the places and marks this one at 390 px', async ({
   await open(page, 390);
   await page.getByRole('button', { name: 'Menu and account' }).click();
   await expect(page.getByRole('menuitem')).toHaveText([
-    'Resumes', 'Projects', 'Tracks', 'Skills', 'Views', 'Feedback',
+    'Resumes', 'Projects', 'Tracks', 'Skills', 'Views', 'Feedback you sent',
     'Library', 'Community', 'Guides', 'Settings', /theme$/u, 'Log out',
   ]);
   await expect(page.getByRole('menuitem', { name: 'Skills' }))

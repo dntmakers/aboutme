@@ -273,6 +273,16 @@ describe('project editor text and details', () => {
     fake.api = api;
   });
 
+  it('says why no language can be added to a project with four', async () => {
+    const text = { name: 'Shop' };
+    const wrapper = await mountEditor(project({
+      text: { en: text, vi: text, ja: text, ko: text },
+    }));
+    expect(wrapper.find('#project-add-language').exists()).toBe(false);
+    expect(wrapper.get('[data-testid="project-languages-full"]').text())
+      .toBe('The project already has 4 languages.');
+  });
+
   it('adds a language, makes it the default and removes the old one',
     async () => {
       const wrapper = await mountEditor();

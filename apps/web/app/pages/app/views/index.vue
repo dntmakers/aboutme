@@ -35,7 +35,15 @@ const resumes = computed(() => data.value?.data.resumes ?? []);
     class="w-full space-y-8 py-10 sm:py-12"
     data-testid="views-page"
   >
-    <PageHeader :title="copy.title" />
+    <div class="space-y-2">
+      <PageHeader :title="copy.title" />
+      <p
+        class="max-w-prose text-muted-foreground"
+        data-testid="views-lead"
+      >
+        {{ copy.lead }}
+      </p>
+    </div>
     <LoadingState
       v-if="loading"
       :label="copy.loading"

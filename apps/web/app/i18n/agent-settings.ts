@@ -16,6 +16,13 @@ type AgentSettingsCopy = {
   readonly lastUsed: string;
   readonly neverUsed: string;
   readonly disconnected: string;
+  readonly lookFirst: {
+    readonly before: string;
+    readonly resumes: string;
+    readonly between: string;
+    readonly projects: string;
+    readonly after: string;
+  };
   readonly revoke: string;
   readonly revokeTitle: string;
   readonly revokeName: (name: string) => string;
@@ -39,7 +46,7 @@ export const agentSettingsCopy: WorkspaceCopy<AgentSettingsCopy> = {
       'Không tải được danh sách trợ lý AI đã kết nối. Hãy thử lại.',
     retry: 'Thử lại',
     emptyTitle: 'Chưa có trợ lý AI nào được kết nối.',
-    emptyDescription: 'Trợ lý AI kết nối qua MCP sau khi bạn cấp quyền.',
+    emptyDescription: 'Trợ lý kết nối qua MCP sau khi bạn cấp quyền.',
     guideLink: 'Xem cách kết nối trợ lý AI',
     clientHost: (host) => ` (${host})`,
     scopes: {
@@ -54,6 +61,13 @@ export const agentSettingsCopy: WorkspaceCopy<AgentSettingsCopy> = {
     lastUsed: 'Dùng lần cuối vào',
     neverUsed: 'Chưa từng dùng',
     disconnected: 'Đã ngắt kết nối, còn thay đổi đang chờ',
+    lookFirst: {
+      before: 'Xem các thay đổi này trong ',
+      resumes: 'CV',
+      between: ' hoặc ',
+      projects: 'Dự án',
+      after: ' trước khi hủy.',
+    },
     revoke: 'Thu hồi',
     revokeTitle: 'Thu hồi quyền truy cập',
     revokeName: (name) => `Thu hồi quyền truy cập của ${name}`,
@@ -80,7 +94,7 @@ export const agentSettingsCopy: WorkspaceCopy<AgentSettingsCopy> = {
     retry: 'Retry',
     emptyTitle: 'No connected AI assistants.',
     emptyDescription:
-      'An AI assistant connects through MCP after you approve access.',
+      'An assistant connects through MCP after you approve access.',
     guideLink: 'See how to connect an AI assistant',
     clientHost: (host) => ` (${host})`,
     scopes: {
@@ -95,6 +109,13 @@ export const agentSettingsCopy: WorkspaceCopy<AgentSettingsCopy> = {
     lastUsed: 'Last used',
     neverUsed: 'Never used',
     disconnected: 'Disconnected, changes waiting',
+    lookFirst: {
+      before: 'Look at them in ',
+      resumes: 'Resumes',
+      between: ' or ',
+      projects: 'Projects',
+      after: ' before you withdraw them.',
+    },
     revoke: 'Revoke',
     revokeTitle: 'Revoke access',
     revokeName: (name) => `Revoke ${name}'s access`,

@@ -9,6 +9,7 @@ const props = withDefaults(
     readonly class?: string;
     readonly descriptionClass?: string;
     readonly focusableTitle?: boolean;
+    readonly actionsClass?: string;
   }>(),
   { titleId: 'page-title' },
 );
@@ -31,7 +32,7 @@ const props = withDefaults(
         {{ description }}
       </p>
     </div>
-    <div class="ml-auto flex items-center gap-2">
+    <div :class="cn('ml-auto flex items-center gap-2', props.actionsClass)">
       <slot name="actions" />
     </div>
   </div>

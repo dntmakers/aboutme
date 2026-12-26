@@ -208,8 +208,8 @@ export const guideCopy: WorkspaceCopy<GuideCopy> = {
       },
       loginStep: {
         line: [t('Đăng nhập. Trên trang aboutme.vn, kiểm tra bên yêu cầu '
-          + 'truy cập là claude.ai và nơi quay lại là trợ lý trên máy '
-          + 'tính này (localhost), rồi chọn '), b('Cho phép'),
+          + 'truy cập là claude.ai và nơi quay lại là trợ lý trên thiết '
+          + 'bị này (localhost), rồi chọn '), b('Cho phép'),
         t('. Bạn cần cho phép mỗi lần đăng nhập lại.')],
         command: loginCommand,
         scrollLabel: 'Lệnh đăng nhập máy chủ aboutme',
@@ -415,7 +415,7 @@ export const guideCopy: WorkspaceCopy<GuideCopy> = {
       loginStep: {
         line: [t('Sign in. On the aboutme.vn page, check that claude.ai '
           + 'is requesting access and you return to an assistant on this '
-          + 'computer (localhost), then choose '), b('Allow'),
+          + 'device (localhost), then choose '), b('Allow'),
         t('. You need to allow it each time you sign in again.')],
         command: loginCommand,
         scrollLabel: 'Command to sign in to aboutme',

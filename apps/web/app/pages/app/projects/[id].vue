@@ -31,6 +31,7 @@ import ProjectTechnologies
 import ProjectTextFields from '@/components/projects/ProjectTextFields.vue';
 import ProjectTracks from '@/components/projects/ProjectTracks.vue';
 import {
+  LANGUAGE_LIMIT,
   projectName,
   type ProjectDates,
   type ProjectTextDraft,
@@ -487,6 +488,13 @@ function closeRelease(): void {
               <Plus aria-hidden="true" />
               {{ copy.addLanguage }}
             </Button>
+            <p
+              v-else
+              class="text-sm text-muted-foreground"
+              data-testid="project-languages-full"
+            >
+              {{ copy.languagesFull(LANGUAGE_LIMIT) }}
+            </p>
           </div>
           <TabsContent
             v-for="key in languages"

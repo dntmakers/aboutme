@@ -14,10 +14,12 @@ decision. “Duyệt” and “cho phép” stay with approving a connection on 
 screen, as [change review](../change-review.md) keeps the two apart in English.
 
 One word per concept, on every signed-in screen, the publish dialog, the consent
-screen and the guide. Vietnamese says “trợ lý AI” in headings, settings and
-first mentions and “trợ lý” after that, “đề xuất”, “nguồn”, “chấp nhận” and “từ
-chối”. English says “AI assistant”, then “assistant”. Neither language uses “tác
-nhân” or “agent” for it.
+screen and the guide. Vietnamese says “trợ lý AI” in headings, labels and first
+mentions, and “trợ lý” after that, also in the text under a heading or label
+that already says it. The privacy notice and the Terms follow this in each
+section. It says “đề xuất”, “nguồn”, “chấp nhận” and “từ chối”. English says “AI
+assistant”, then “assistant”. Neither language uses “tác nhân” or “agent” for
+it.
 
 ## Panel and groups
 

@@ -94,6 +94,23 @@ describe('knowledge articles', () => {
     }
   });
 
+  it('denies assistants the tracks exactly while consent offers no tracks',
+    async () => {
+      const api = readFileSync(
+        resolve(process.cwd(), '../../docs/api/openapi.yaml'), 'utf8');
+      const offered = /^ {4}OAuthConsentScope:$[^[]*\[([^\]]*)\]/mu
+        .exec(api)?.[1];
+      expect(offered).toContain('resumes:read');
+      const denials = await Promise.all(locales.map(async (locale) =>
+        JSON.stringify(await articleLoader('keep-a-record', locale)?.())));
+      const denied = [
+        /không đọc và không ghi được nhật ký/u.test(denials[0]!),
+        /cannot read or write your tracks/u.test(denials[1]!),
+      ];
+      const served = offered!.includes('tracks:');
+      expect(denied).toEqual([!served, !served]);
+    });
+
   it.each(slugs)('%s says the same number of sections', async (slug) => {
     const [vi, en] = await Promise.all(
       locales.map((locale) => articleLoader(slug, locale)?.()),

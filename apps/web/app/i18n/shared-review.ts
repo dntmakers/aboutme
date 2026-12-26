@@ -69,6 +69,7 @@ export type SharedReviewCopy = {
   readonly writtenLead: string;
   readonly edit: string;
   readonly rowDetail: (n: number, d: number, time: string) => string;
+  readonly rowComments: string;
   readonly closed: string;
   readonly writtenEmptyTitle: string;
   readonly writtenEmptyBody: string;
@@ -198,10 +199,12 @@ export const sharedReviewCopy: WorkspaceCopy<SharedReviewCopy> = {
       'Góp ý sẽ biến mất với cả bạn và chủ CV, và không thể khôi phục.',
     deleted: 'Đã xóa góp ý.',
     written: 'Góp ý đã gửi',
-    writtenLead: 'Góp ý bạn đã viết cho CV của người khác.',
+    writtenLead: 'Góp ý bạn đã viết cho CV của người khác. Góp ý người khác '
+      + 'gửi cho bạn nằm trong trình chỉnh sửa của từng CV.',
     edit: 'Sửa góp ý',
     rowDetail: (n, d, time) =>
       `${n} nhận xét, ${d} đã xử lý · lưu ${time}`,
+    rowComments: 'Nhận xét của bạn',
     closed: 'Ngừng nhận góp ý',
     writtenEmptyTitle: 'Bạn chưa gửi góp ý nào',
     writtenEmptyBody: 'Khi xem một CV công khai có nút Góp ý, bạn có thể viết '
@@ -341,10 +344,12 @@ export const sharedReviewCopy: WorkspaceCopy<SharedReviewCopy> = {
       + 'restored.',
     deleted: 'Feedback deleted.',
     written: 'Feedback you sent',
-    writtenLead: 'Feedback you wrote on other people\'s resumes.',
+    writtenLead: 'Feedback you wrote on other people\'s resumes. Feedback you '
+      + 'receive is in the editor of each resume.',
     edit: 'Edit feedback',
     rowDetail: (n, d, time) =>
       `${n} ${n === 1 ? 'comment' : 'comments'}, ${d} done · saved ${time}`,
+    rowComments: 'Your comments',
     closed: 'Closed',
     writtenEmptyTitle: 'You haven\'t sent any feedback',
     writtenEmptyBody: 'When a public resume has a Feedback button, you can '

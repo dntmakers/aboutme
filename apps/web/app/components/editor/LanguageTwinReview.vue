@@ -40,6 +40,7 @@ const lines = computed(() => {
   if (notes.has('zalo-suggested')) items.push(text.zaloSuggested);
   if (notes.has('zalo-removed')) items.push(text.zaloRemoved);
   if (notes.has('headings-left')) items.push(text.headingsLeft);
+  if (notes.has('labels-left')) items.push(text.labelsLeft[target]);
   items.push(text.createdUnpublished);
   return items;
 });

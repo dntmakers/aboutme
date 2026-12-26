@@ -415,6 +415,15 @@ describe('ConnectedAgents', () => {
       .toBe(false);
     expect(gone!.get('[data-testid="agent-disconnected"]').text())
       .toBe(label);
+    const look = gone!.get('[data-testid="agent-look-first"]');
+    expect(look.text().replace(/\s+/gu, ' ')).toBe(locale === 'vi'
+      ? 'Xem các thay đổi này trong CV hoặc Dự án trước khi hủy.'
+      : 'Look at them in Resumes or Projects before you withdraw them.');
+    expect(look.findAll('a').map((link) => link.attributes('href')))
+      .toEqual(['/app/resumes', '/app/projects']);
+    expect(live!.find('[data-testid="agent-look-first"]').exists())
+      .toBe(false);
+    expect(live!.get('h3').classes()).toContain('font-semibold');
     const button = gone!.get('[data-testid="agent-revoke"]');
     expect(button.text()).toBe(action);
     await button.trigger('click');

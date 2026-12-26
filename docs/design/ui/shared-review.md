@@ -129,22 +129,24 @@ Cancel. On success the form returns to New and a polite status reads `deleted`.
 
 ## Feedback you sent
 
-`/app/reviews`, reached from “Góp ý” or “Feedback” (lucide `MessageSquareText`)
-in the [menu](shell-and-editor.md#menu-button), and from the panels above. It
-uses the shell's column, a page header with `writtenLead`, and rows in one
-`--card` card separated by `--hairline`, newest save first, as in
-[Projects](projects.md#project-list).
+`/app/reviews`, reached from “Góp ý đã gửi” or “Feedback you sent” (lucide
+`MessageSquareText`) in the [menu](shell-and-editor.md#menu-button), and from
+the panels above. It uses the shell's column, a page header with `writtenLead`,
+and rows in one `--card` card separated by `--hairline`, newest save first, as
+in [Projects](projects.md#project-list).
 
 A row shows the resume address `aboutme.vn/{slug}` at weight 700, truncated, as
-text when closed and as a link to the review page when open; then `rowDetail` in
-muted 14 px; then the badge `closed` when it is not open. A row is a disclosure:
-opening it reads the review and shows its comments as text with their part
-labels and resolved badges. An open row also has Edit, an outline pill to the
-review page. Its Delete button uses the dialog above. Below 42 rem the row
-stacks and the buttons go last. When opening finds the review gone, the row
-leaves and `reviewGone` takes its place and focus. The empty state is
-`writtenEmptyTitle` and `writtenEmptyBody`. Loading shows three 64 px skeleton
-rows; a failed load shows `loadFailed` with Try again.
+text when closed and as an underlined `--link` link to the review page when
+open; then `rowDetail` in muted 14 px, whose count includes the overall comment;
+then the disclosure `rowComments`, a chevron and 14 px text at weight 600; then
+the badge `closed` when it is not open. Opening the disclosure reads the review
+and shows its comments as text with their part labels and resolved badges. An
+open row also has Edit, an outline pill to the review page. Its Delete button
+uses the dialog above. Below 42 rem the row stacks and the buttons go last. When
+opening finds the review gone, the row leaves and `reviewGone` takes its place
+and focus. The empty state is `writtenEmptyTitle` and `writtenEmptyBody`.
+Loading shows three 64 px skeleton rows; a failed load shows `loadFailed` with
+Try again.
 
 Opening a row whose resume still takes feedback also reads the public resume, so
 its parts carry the same labels as in the form. Once reviews are closed or that
@@ -159,8 +161,9 @@ The editor rail gains Feedback, lucide `MessageSquare`, with
 `data-action="open-feedback"`, after Photo and before the rail's spacer. It
 opens its panel in the inspector and is pressed while open. An 8 px dot in
 `--foreground` with a 2 px `--background` ring sits at the button's top right
-while anything is unseen, `--background` on the pressed ink pill. The button's
-name then reads `toolUnseen(n)`.
+while anything is unseen. On the pressed ink disk it is `--background` with a
+`--foreground` ring and sits 8 px in from the edge, so it never reads as a bite
+out of the disk. The button's name then reads `toolUnseen(n)`.
 
 The horizontal rail holds up to eight tools and its spacer, and fits them in 320
 px without scrolling ([tool rail](tool-rail.md)).

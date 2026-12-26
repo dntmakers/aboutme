@@ -273,15 +273,16 @@ choice the next conflict shows, or the page closes with `conflictResolved`.
    and `publishSlugError` under it. Its format is judged when the person leaves
    it.
 2. Switches with their help lines: Public resume, on when a never-published
-   resume opens the form; PDF download and SEO and GEO, disabled until Public
-   resume is on; Require sign-in to view; Show on the Community page, with its
-   role picker; and last, when the server offers review, `publishReviewLabel`
-   with `publishReviewHelp`. Like PDF download it is disabled until Public
-   resume is on, and until then reads `publishReviewNeedsPublic` instead. Moved
-   from on to off, it shows a `surfaceDim` note, `publishReviewOffWarning`, with
-   `publishReviewOffWaiting` when changes wait. It is sent with the button, only
-   when it differs from the stored value, and never needs recent sign-in.
-   Waiting changes stay as they are.
+   resume opens the form; PDF download and Show in search engines and AI,
+   disabled until Public resume is on; Require sign-in to view; Show on the
+   Community page, with its role picker; and last, when the server offers
+   review, `publishReviewLabel` with `publishReviewHelp`. Like PDF download it
+   is disabled until Public resume is on, and until then reads
+   `publishReviewNeedsPublic` instead. Moved from on to off, it shows a
+   `surfaceDim` note, `publishReviewOffWarning`, with `publishReviewOffWaiting`
+   when changes wait. It is sent with the button, only when it differs from the
+   stored value, and never needs recent sign-in. Waiting changes stay as they
+   are.
 3. Browser tab: Page title with its counter and Tab icon.
 4. The summary: `publishSummaryLive` or `publishSummarySignIn`, `publishShows`
    naming what the page holds, `publishSummaryPdf` and `publishSummarySearch`

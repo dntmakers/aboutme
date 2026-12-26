@@ -75,8 +75,10 @@ Skills, settings, and consent routes; the editor shows it in its own top bar.
 The control stays reachable and named at phone and desktop widths. Settings
 confirmation dialogs (unlink, agent revoke, and account deletion) carry a second
 `LocaleToggle` in the dialog header so it stays inside the focus trap; it does
-not close or recreate the dialog. Pointer activation keeps the prior input focus
-and selection; keyboard activation keeps focus on the language button.
+not close or recreate the dialog. The create resume dialog carries none, because
+beside Resume language it reads as that choice. Pointer activation keeps the
+prior input focus and selection; keyboard activation keeps focus on the language
+button.
 
 Page titles use `<page> · aboutme`. A loaded editor keeps the authored resume
 title untranslated. Localized routes set HTML `lang` to the interface language;

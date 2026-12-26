@@ -281,7 +281,8 @@ landing links.
 2. `keep-a-record` and the Tracks empty-state link ship with
    [Tracks](tracks.md). While no consent page offers a tracks scope, the article
    says an assistant cannot read or write tracks; that text changes with the
-   release that offers the scopes.
+   release that offers the scopes, and `articles.test.ts` compares it with the
+   scopes in the API contract.
 3. A later article is one manifest row, two modules and one row in the Go list.
 
 ## Tests

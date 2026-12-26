@@ -64,6 +64,7 @@ export interface TracksCopy {
   readonly linkRequired: string;
   readonly linkIncomplete: string;
   readonly linkTooLong: (limit: number) => string;
+  readonly linksFull: (limit: number) => string;
   readonly project: string;
   readonly noProject: string;
   readonly save: string;
@@ -197,6 +198,7 @@ export const tracksCopy: Readonly<Record<Locale, TracksCopy>> = {
       'Địa chỉ này chưa đủ, hoặc có dấu cách hay ký tự lạ.',
     linkTooLong: (limit) =>
       `Địa chỉ dài quá ${viNumber.format(limit)} byte.`,
+    linksFull: (limit) => `Mỗi mục có tối đa ${limit} liên kết.`,
     project: 'Dự án',
     noProject: 'Không gắn dự án',
     save: 'Lưu',
@@ -334,6 +336,7 @@ export const tracksCopy: Readonly<Record<Locale, TracksCopy>> = {
       'This address is not complete or has a space or an unusual character.',
     linkTooLong: (limit) =>
       `The address is longer than ${enNumber.format(limit)} bytes.`,
+    linksFull: (limit) => `An entry holds at most ${limit} links.`,
     project: 'Project',
     noProject: 'No project',
     save: 'Save',

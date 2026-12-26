@@ -264,7 +264,8 @@ describe('AppShell', () => {
     expect(rows.map((row) => row.getAttribute('role') === 'separator'
       ? '---'
       : row.textContent?.trim())).toEqual([
-      'Resumes', 'Projects', 'Tracks', 'Skills', 'Views', 'Feedback', '---',
+      'Resumes', 'Projects', 'Tracks', 'Skills', 'Views', 'Feedback you sent',
+      '---',
       'Library', 'Community', 'Guides', '---', 'Settings',
       expect.stringMatching(/^(?:Dark|Light) theme$/u), 'Log out',
     ]);
@@ -328,9 +329,13 @@ describe('AppShell', () => {
       wrapper.unmount();
     });
   it.each([
-    ['vi', ['Thư viện', 'Cộng đồng', 'Cẩm nang'], '/guide'],
-    ['en', ['Library', 'Community', 'Guides'], '/guide/en'],
-  ] as const)('reaches the guides from a signed-out phone in %s', async (
+    ['vi', [
+      'Tạo CV của bạn', 'Đăng nhập', 'Thư viện', 'Cộng đồng', 'Cẩm nang',
+    ], '/guide'],
+    ['en', [
+      'Create your resume', 'Sign in', 'Library', 'Community', 'Guides',
+    ], '/guide/en'],
+  ] as const)('reaches every place from a signed-out phone in %s', async (
     locale, places, target,
   ) => {
     meStatus = 401;
@@ -349,15 +354,55 @@ describe('AppShell', () => {
     const items = [...document.body.querySelectorAll<HTMLElement>(
       '[role="menuitem"]',
     )];
-    expect(items.slice(0, 3).map((item) => item.textContent?.trim()))
+    expect(items.slice(0, 5).map((item) => item.textContent?.trim()))
       .toEqual(places);
-    expect(items).toHaveLength(4);
-    expect(items[0]?.getAttribute('aria-current')).toBe('page');
-    items[2]?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(items).toHaveLength(6);
+    expect(items[2]?.getAttribute('aria-current')).toBe('page');
+    expect([...document.body.querySelectorAll(
+      '[role="menu"] [role="separator"]',
+    )].map((line) => line.classList.contains('sm:hidden')))
+      .toEqual([false, false]);
+    items[4]?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     await flushPromises();
     expect(vi.mocked(navigateTo)).toHaveBeenCalledWith(target);
     wrapper.unmount();
   });
+  it.each([
+    ['/terms', '/register', '/login'],
+    ['/login?next=%2Fapp%2Fskills', '/register?next=%2Fapp%2Fskills',
+      '/login?next=%2Fapp%2Fskills'],
+  ])('sends the menu of %s to the same places as the bar', async (
+    route, create, signIn,
+  ) => {
+    meStatus = 401;
+    const wrapper = await mountShell(route);
+    await flushPromises();
+    for (const [id, target] of [['create', create], ['sign-in', signIn]]) {
+      await wrapper.get('[data-testid="site-menu"]').trigger('click');
+      await flushPromises();
+      document.body
+        .querySelector<HTMLElement>(`[data-testid="account-menu-${id}"]`)
+        ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await flushPromises();
+      expect(vi.mocked(navigateTo)).toHaveBeenLastCalledWith(target);
+      expect(wrapper.findAll('a').map((a) => a.attributes('href')))
+        .toContain(target);
+    }
+    wrapper.unmount();
+  });
+  it('offers no account links in the menu of a page that needs a session',
+    async () => {
+      meStatus = 401;
+      const wrapper = await mountShell('/app/resumes');
+      await flushPromises();
+      await wrapper.get('[data-testid="site-menu"]').trigger('click');
+      await flushPromises();
+      expect(document.body.querySelectorAll('[role="menuitem"]'))
+        .toHaveLength(4);
+      expect(document.body.querySelector(
+        '[data-testid="account-menu-sign-in"]')).toBeNull();
+      wrapper.unmount();
+    });
   it('navigates from account menu and logs out', async () => {
     meStatus = 200;
     const wrapper = await mountShell();

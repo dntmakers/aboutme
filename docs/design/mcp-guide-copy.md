@@ -191,10 +191,10 @@ strings.
      - Command block:
        `claude mcp add --transport http --scope user aboutme {url}`
   2. - vi: Đăng nhập. Trên trang aboutme.vn, kiểm tra bên yêu cầu truy cập là
-       claude.ai và nơi quay lại là trợ lý trên máy tính này (localhost), rồi
+       claude.ai và nơi quay lại là trợ lý trên thiết bị này (localhost), rồi
        chọn **Cho phép**. Bạn cần cho phép mỗi lần đăng nhập lại.
      - en: Sign in. On the aboutme.vn page, check that claude.ai is requesting
-       access and you return to an assistant on this computer (localhost), then
+       access and you return to an assistant on this device (localhost), then
        choose **Allow**. You need to allow it each time you sign in again.
      - Command block: `claude mcp login aboutme`
   3. - vi: Để gỡ, chạy `claude mcp remove aboutme`, rồi vào **Cài đặt** > **Trợ

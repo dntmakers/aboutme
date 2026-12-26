@@ -243,6 +243,18 @@ describe('tracks page', () => {
     expect(date.textContent?.trim()).toBe('Saturday, Dec 26, 2026');
   });
 
+  it('runs the lines of an entry together in its row', async () => {
+    tracks.list.mockResolvedValue(page([
+      entry({ body: 'Measured it again.\n\nWrote it up.' }),
+    ]));
+    const wrapper = await mountPage();
+
+    const body = wrapper.get('[data-track-body]');
+    expect(body.classes()).toContain('line-clamp-2');
+    expect(body.classes().join(' ')).not.toMatch(/whitespace-pre/u);
+    expect(body.text()).toContain('Wrote it up.');
+  });
+
   it('shows a long title in full', async () => {
     tracks.list.mockResolvedValue(page([entry({ title: 'word '.repeat(20) })]));
     const wrapper = await mountPage();
@@ -323,6 +335,19 @@ describe('entry dialog', () => {
     await blur('#track-link-url-0');
     expect(shownErrors()).toEqual(['This address is not complete or has a '
       + 'space or an unusual character.']);
+  });
+
+  it('says why no sixth link can be added', async () => {
+    await openNew();
+    const add = '[data-action="track-link-add"]';
+    for (let index = 0; index < 5; index += 1) {
+      expect(document.querySelector('[data-testid="track-links-full"]'))
+        .toBeNull();
+      await click(add);
+    }
+    expect(document.querySelector(add)).toBeNull();
+    expect(inDocument('[data-testid="track-links-full"]').textContent?.trim())
+      .toBe('An entry holds at most 5 links.');
   });
 
   it('puts a long label under the label, not the address', async () => {
@@ -473,6 +498,8 @@ describe('linking again', () => {
     await click('#track-add-text');
     await submitDialog();
     await vi.waitFor(() => expect(wrapper.find(again).exists()).toBe(true));
+    await vi.waitFor(() => expect(
+      document.activeElement?.hasAttribute('data-track-actions')).toBe(true));
     return { wrapper, item };
   }
 

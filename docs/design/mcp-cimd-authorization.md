@@ -100,8 +100,8 @@ name:
 - Then the existing line naming where approval returns
   ([rule 6](mcp-client-compatibility.md#6-where-approval-returns)).
 - For a loopback redirect, a warning: “Chỉ cho phép nếu bạn vừa bắt đầu đăng
-  nhập từ một trợ lý trên máy tính này.” / “Allow only if you just started this
-  sign-in from an assistant on this computer.”
+  nhập từ một trợ lý trên thiết bị này.” / “Allow only if you just started this
+  sign-in from an assistant on this device.”
 
 The host and name render as text, never markup or links. C6 approves both
 languages.
