@@ -20,8 +20,7 @@ type Evidence struct {
 	BundleHash        protocol.Hash
 	SchemaFloor       *protocol.Tag
 	MigrationManifest protocol.Hash
-	MigrationHead     int64
-	DocumentVersions  []uint64
+	Known             protocol.Versions
 	Publication       *protocol.Publication
 	RollbackEvidence  *protocol.Hash
 	OldestRead        time.Time
@@ -29,8 +28,8 @@ type Evidence struct {
 
 type EvidenceSource interface {
 	ForRequest(context.Context, protocol.Request) (Evidence, error)
-	ForRelease(ctx context.Context, tag protocol.Tag, mode protocol.Mode, failed protocol.Release) (Evidence, error)
-	SameDocumentVersions(ctx context.Context, a, b protocol.SHA) (bool, error)
+	ForRelease(ctx context.Context, tag protocol.Tag, mode protocol.Mode) (Evidence, error)
+	Known(ctx context.Context, source protocol.SHA) (protocol.Versions, error)
 }
 
 type RefusingSource struct{}
@@ -39,10 +38,10 @@ func (RefusingSource) ForRequest(context.Context, protocol.Request) (Evidence, e
 	return Evidence{}, ErrRefused
 }
 
-func (RefusingSource) ForRelease(context.Context, protocol.Tag, protocol.Mode, protocol.Release) (Evidence, error) {
+func (RefusingSource) ForRelease(context.Context, protocol.Tag, protocol.Mode) (Evidence, error) {
 	return Evidence{}, ErrRefused
 }
 
-func (RefusingSource) SameDocumentVersions(ctx context.Context, a, b protocol.SHA) (bool, error) {
-	return false, ErrRefused
+func (RefusingSource) Known(context.Context, protocol.SHA) (protocol.Versions, error) {
+	return protocol.Versions{}, ErrRefused
 }

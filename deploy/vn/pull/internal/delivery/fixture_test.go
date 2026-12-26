@@ -196,7 +196,6 @@ func recovering(r protocol.Recovery, edits ...func(*protocol.Journal)) func(*pro
 		j.Executor = ptr(executor(1))
 		j.Phase = protocol.PhaseRecovering
 		j.Recovery = &r
-		j.ProposedInstalled = r.ProposedInstalled
 		for _, edit := range edits {
 			edit(j)
 		}

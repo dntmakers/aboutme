@@ -25,6 +25,7 @@ type Host interface {
 	Marker(context.Context) (bool, error)
 	SetEnabled(ctx context.Context, unit string, enabled bool) error
 	Unit(ctx context.Context, name string) (protocol.QuiescenceUnit, error)
+	Versions(context.Context) (protocol.Versions, error)
 }
 
 type Deps struct {

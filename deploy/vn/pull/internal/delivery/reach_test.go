@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -13,12 +14,12 @@ import (
 
 type shape [16]byte
 
-func classOf(j journal, release *protocol.Release) byte {
-	if release == nil {
+func classOf(j journal, tag protocol.Tag) byte {
+	if tag == "" {
 		return 0
 	}
 	previous, target := j.Previous.Release.Tag, j.Request.Release.Tag
-	return byte(1 + 3*(1+release.Tag.Compare(previous)) + 1 + release.Tag.Compare(target))
+	return byte(1 + 3*(1+tag.Compare(previous)) + 1 + tag.Compare(target))
 }
 
 func among(tag, wanted, previous protocol.Tag) int {
@@ -34,7 +35,7 @@ func among(tag, wanted, previous protocol.Tag) int {
 	}
 }
 
-func shapeOf(w world) shape {
+func (h host) shapeOf(w world) shape {
 	j := *w.j
 	installed := w.s.Expectation.Installed
 	failed := j.Phase == protocol.PhaseFailed || j.Phase == protocol.PhaseComplete
@@ -43,24 +44,20 @@ func shapeOf(w world) shape {
 		byte(slices.Index(protocol.Cleanups(), j.Cleanup)),
 		byte(flags(j.Executor != nil, j.MaintenanceFailed, w.s.Owner != nil, w.s.Completion != nil,
 			w.s.ConfigChange != nil, installed.ConfigRevision != j.Previous.ConfigRevision)),
-		byte(flags(installed.MinimumTag != j.Previous.MinimumTag, w.truth.moved != "", w.truth.ran != "", w.truth.edge)),
-		classOf(j, j.HighWater),
+		byte(flags(w.truth.edge)),
+		classOf(j, installed.MinimumTag),
 	}
 	for i, intent := range intents() {
 		out[5] |= byte(flags(intent.of(j)) << i)
 	}
-	if last := j.ProposedInstalled; last != nil {
-		out[6] = classOf(j, &last.Release)
-		if j.HighWater != nil {
-			out[6] += 10 * byte(2+last.Release.Tag.Compare(j.HighWater.Tag))
-		}
-	}
+	out[6] = byte(16*w.truth.holds.migrations + w.truth.holds.documents)
+	out[13] = byte(h.unwritten(w.truth))
 	previous := j.Previous.Release.Tag
 	if failed {
 		out[7] = byte(among(w.truth.units, "", previous) + 4*among(w.truth.serving, "", previous))
 		return out
 	}
-	target := host{}.wantedTag(j)
+	target := h.wantedTag(j)
 	out[7] = byte(among(w.truth.units, target, previous) + 4*among(w.truth.serving, target, previous))
 	out[8] = byte(len(j.Proofs))
 	if j.PendingStep != nil {
@@ -69,6 +66,7 @@ func shapeOf(w world) shape {
 	if r := j.Recovery; r != nil {
 		planned := r.ProposedInstalled != nil && r.ProposedInstalled.ConfigRevision != installed.ConfigRevision
 		out[10] = byte(1 + slices.Index(protocol.RecoveryActions(), r.Action) + flags(false, false, r.Migrate, target == previous, planned))
+		out[14] = classOf(j, target)
 	}
 	out[11] = byte(flags(w.truth.dispatched[attemptOf(j)]))
 	for i, step := range []protocol.Step{
@@ -89,30 +87,55 @@ func flags(set ...bool) int {
 	return out
 }
 
+type known struct {
+	from protocol.Tag
+	contract
+}
+
+func catalog(entries ...known) func(protocol.Tag) contract {
+	return func(tag protocol.Tag) contract {
+		out := entries[0].contract
+		for _, e := range entries[1:] {
+			if tag.Compare(e.from) >= 0 {
+				out = e.contract
+			}
+		}
+		return out
+	}
+}
+
 func TestEveryReachableState_LeadsToAReleasedOwner(t *testing.T) {
 	f := load(t)
+	older, previous, between, target := protocol.Tag("v0.9.8"), protocol.Tag("v0.9.9"), protocol.Tag("v0.9.10"), protocol.Tag("v0.10.0")
 	for _, tc := range []struct {
-		name          string
-		mode          protocol.Mode
-		sameDocuments bool
+		name  string
+		mode  protocol.Mode
+		knows func(protocol.Tag) contract
 	}{
-		{"deploy", protocol.ModeDeploy, false},
-		{"deploy with the same documents", protocol.ModeDeploy, true},
-		{"rollback", protocol.ModeRollback, false},
-		{"activate", protocol.ModeActivate, false},
+		{"deploy a release that changes the database", protocol.ModeDeploy, catalog(
+			known{older, contract{1, 1}}, known{previous, contract{2, 2}}, known{between, contract{2, 3}},
+			known{target, contract{3, 3}}, known{"v0.10.1", contract{4, 3}},
+		)},
+		{"deploy after a release that changed the database", protocol.ModeDeploy, catalog(
+			known{older, contract{1, 1}}, known{previous, contract{2, 2}},
+		)},
+		{"roll back over new documents", protocol.ModeRollback, catalog(
+			known{older, contract{1, 1}}, known{previous, contract{1, 2}}, known{"v0.9.10", contract{2, 2}},
+		)},
+		{"activate", protocol.ModeActivate, catalog(known{older, contract{1, 1}}, known{"v0.9.10", contract{2, 2}})},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			h := host{tb: t, f: f, sameDocuments: tc.sameDocuments}
+			h := host{tb: t, f: f, knows: tc.knows}
 			s, j := f.owned(t, tc.mode)
-			explore(t, h, world{s: s, j: &j, truth: untouched(j)})
+			explore(t, h, world{s: s, j: &j, truth: h.settled(previous, contract{tc.knows(previous).migrations, 1})})
 		})
 	}
 }
 
 func explore(t *testing.T, h host, first world) {
 	t.Helper()
-	ids := map[shape]int{shapeOf(first): 0}
+	ids := map[shape]int{h.shapeOf(first): 0}
 	before := [][]int{nil}
 	outcomes := map[protocol.Outcome]bool{}
 	var ends []int
@@ -132,13 +155,15 @@ func explore(t *testing.T, h host, first world) {
 				t.Fatalf("exit: no accepted way forward from %s", describe(w))
 			}
 			ends = append(ends, from)
-			outcomes[w.j.Outcome] = true
 		}
 		for _, e := range edges {
 			if fault := broken(w, e.next); fault != "" {
 				t.Fatalf("%s during %q from %s", fault, e.name, describe(w))
 			}
-			key := shapeOf(e.next)
+			if e.next.j.Phase == protocol.PhaseComplete {
+				outcomes[e.next.j.Outcome] = true
+			}
+			key := h.shapeOf(e.next)
 			to, seen := ids[key]
 			if !seen {
 				to = len(before)
@@ -193,8 +218,9 @@ func TestRandomWalks_KeepTheInvariants(t *testing.T) {
 	var admissions, releases int
 	for seed := range uint64(walks) {
 		random := rand.New(rand.NewPCG(seed, 20261225))
-		h := host{tb: t, f: f, sameDocuments: seed%2 == 0}
-		w := world{s: f.idle()}
+		h := host{tb: t, f: f, knows: history(seed)}
+		first := f.installed.Release.Tag
+		w := world{s: f.idle(), truth: h.settled(first, h.knows(first))}
 		was := hash(t, w.s.Expectation)
 		used := map[protocol.Hash]bool{was: true}
 		for n := range steps {
@@ -232,11 +258,26 @@ func TestRandomWalks_KeepTheInvariants(t *testing.T) {
 	t.Logf("%d admissions, %d releases", admissions, releases)
 }
 
+func history(seed uint64) func(protocol.Tag) contract {
+	return func(tag protocol.Tag) contract {
+		number := 0
+		for part := range strings.SplitSeq(strings.TrimPrefix(string(tag), "v"), ".") {
+			n, err := strconv.Atoi(part)
+			if err != nil {
+				return contract{}
+			}
+			number = number*1000 + n
+		}
+		number -= 9000
+		return contract{1 + (number+int(seed%4))/4, 1 + (number+int(seed%3))/6}
+	}
+}
+
 func choose(random *rand.Rand, edges []edge) edge {
 	var ahead, level []edge
 	for _, e := range edges {
 		if hasPrefix(e.name, "admit", "claim", "finish", "commit", "settle", "release", "complete", "cleanup done",
-			"begin switch_edge", "begin start_timers", "begin ban", "begin activate") {
+			"begin host_apply", "begin render", "begin migrate", "begin start", "begin switch_edge", "begin ban", "begin activate") {
 			ahead = append(ahead, e)
 		}
 		if !hasPrefix(e.name, "cleanup running", "record", "maintenance failed", "begin config") {
@@ -285,28 +326,47 @@ func (h host) administrativeEdges(w world) []edge {
 	if w.j != nil && w.j.Phase != protocol.PhaseComplete {
 		return out
 	}
+	h.writeEdge(w, func(name string, next world) { out = append(out, edge{name, next}) })
 	return append(out, h.admissionEdges(w)...)
 }
 
 func (h host) admissionEdges(w world) []edge {
 	var out []edge
+	installed := w.s.Expectation.Installed
 	for _, mode := range protocol.Modes() {
 		for _, github := range []bool{false, true} {
-			r := h.f.requestFor(h.tb, w.s, mode)
-			if mode == protocol.ModeDeploy {
-				r.Release.Tag = nextTag(h.tb, w.s.Expectation.Installed.Release.Tag)
+			for _, tag := range h.targets(installed, mode) {
+				r := h.f.requestFor(h.tb, w.s, mode)
+				r.Release.Tag = tag
+				if github {
+					r.Authorization = h.f.request.Authorization
+				}
+				b := bind(h.tb, r)
+				admitted, err := delivery.Admit(w.s, r, b)
+				if err != nil || mode == protocol.ModeRollback && !h.runs(w, tag) {
+					continue
+				}
+				j := delivery.NewJournal(r, b, installed, now)
+				next := world{s: admitted, j: &j, truth: w.truth}
+				next.truth.dispatched = nil
+				out = append(out, edge{"admit " + string(mode), next})
 			}
-			if github {
-				r.Authorization = h.f.request.Authorization
-			}
-			b := bind(h.tb, r)
-			admitted, err := delivery.Admit(w.s, r, b)
-			if err != nil {
-				continue
-			}
-			j := delivery.NewJournal(r, b, w.s.Expectation.Installed, now)
-			out = append(out, edge{"admit " + string(mode), world{s: admitted, j: &j, truth: untouched(j)}})
 		}
 	}
 	return out
+}
+
+func (h host) targets(installed protocol.Installed, mode protocol.Mode) []protocol.Tag {
+	switch mode {
+	case protocol.ModeDeploy:
+		return []protocol.Tag{nextTag(h.tb, installed.Release.Tag)}
+	case protocol.ModeRollback:
+		out := []protocol.Tag{}
+		for tag := installed.MinimumTag; tag.Compare(installed.Release.Tag) < 0 && len(out) < 8; tag = nextTag(h.tb, tag) {
+			out = append(out, tag)
+		}
+		return out
+	default:
+		return []protocol.Tag{installed.Release.Tag}
+	}
 }

@@ -52,9 +52,7 @@ func (x *fixture) recoveringOwner() protocol.Journal {
 	j.Executor = &protocol.Executor{BootID: "0000000e-0000-4000-8000-00000000000e", InvocationID: "2", RecoveryAttempt: 1}
 	j.Cleanup = protocol.CleanupPending
 	j.FinishedSteps = []protocol.Step{protocol.StepQuiesce}
-	j.HighWater = &j.Request.Release
 	j.Recovery = &protocol.Recovery{Action: protocol.ActionSettleRepaired, EvidenceHash: digest("6"), ProposedInstalled: &proposed}
-	j.ProposedInstalled = &proposed
 	x.host.active[deploy] = true
 	return j
 }

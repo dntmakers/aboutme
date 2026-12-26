@@ -218,3 +218,15 @@ type QuiescenceUnit struct {
 }
 
 func (u QuiescenceUnit) Validate() error { return texts(u.Unit, u.ActiveState, u.Job) }
+
+type Versions struct {
+	Migrations []ID `json:"migrations"`
+	Documents  []ID `json:"documents"`
+}
+
+func (v Versions) Validate() error {
+	return cmp.Or(
+		require(len(v.Migrations) > 0, "migrations"), each(v.Migrations), ascending(v.Migrations, same),
+		each(v.Documents), ascending(v.Documents, same),
+	)
+}

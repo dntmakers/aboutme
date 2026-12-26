@@ -76,6 +76,9 @@ func (d Deps) status(ctx context.Context) (any, error) {
 	out := protocol.AdminStatus{Status: view}
 	if j != nil {
 		out.Operation = operationView(s, *j)
+		if live, liveErr := d.live(ctx); liveErr == nil {
+			out.Operation.Database = &live
+		}
 	}
 	return out, nil
 }
@@ -85,14 +88,13 @@ func operationView(s protocol.DeliveryState, j protocol.Journal) *protocol.Opera
 		NextRecoveryAttempt: 1, PendingStep: j.PendingStep,
 		QuiesceIntent: j.QuiesceIntent, HostWriteIntent: j.HostWriteIntent, RenderIntent: j.RenderIntent,
 		MigrationIntent: j.MigrationIntent, StartupIntent: j.StartupIntent, ActivationIntent: j.ActivationIntent,
-		SchemaBefore: j.SchemaBefore, Migration: j.Migration,
-		AllowedActions: delivery.AllowedActions(s, j),
+		Migration: j.Migration, AllowedActions: delivery.AllowedActions(s, j),
 	}
 	if j.Executor != nil {
 		view.NextRecoveryAttempt = protocol.ID(j.Executor.RecoveryAttempt + 1)
 	}
-	if j.ProposedInstalled != nil {
-		view.LastProposal = &j.ProposedInstalled.Release.Tag
+	if j.Recovery != nil && j.Recovery.ProposedInstalled != nil {
+		view.LastProposal = &j.Recovery.ProposedInstalled.Release.Tag
 	}
 	return &view
 }

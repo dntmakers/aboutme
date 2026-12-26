@@ -91,7 +91,9 @@ func TestDeliveryAndJournal_Rules(t *testing.T) {
 		proofs[i] = protocol.HashBytes([]byte{byte(i)})
 	}
 	type J = protocol.Journal
+	versions := example[protocol.Versions](t, "Versions")
 	requireAccepted(t, []rule{
+		{"no stored document", change(versions, func(v *protocol.Versions) { v.Documents = nil })},
 		{"six proofs", change(journal, func(j *J) { j.Proofs = proofs[:6] })},
 		{"no proofs", change(journal, func(j *J) { j.Proofs = nil })},
 		{"abort", protocol.Recovery{Action: protocol.ActionAbortUnchanged, EvidenceHash: recovery.EvidenceHash}},
@@ -111,6 +113,10 @@ func TestDeliveryAndJournal_Rules(t *testing.T) {
 		{"abort with a snapshot", change(recovery, func(r *protocol.Recovery) { r.Action = protocol.ActionAbortUnchanged })},
 		{"record without a snapshot", change(record, func(r *protocol.RecoveryRecord) { r.ProposedInstalled = nil })},
 		{"other expected state", change(status, func(s *protocol.Status) { s.ExpectedState = proofs[0] })},
+		{"no applied migration", change(versions, func(v *protocol.Versions) { v.Migrations = nil })},
+		{"goose's own first row", change(versions, func(v *protocol.Versions) { v.Migrations = []protocol.ID{0, 1} })},
+		{"migrations out of order", change(versions, func(v *protocol.Versions) { v.Migrations = []protocol.ID{2, 1} })},
+		{"repeated stored version", change(versions, func(v *protocol.Versions) { v.Documents = []protocol.ID{3, 3} })},
 		{"repeated action", change(example[protocol.OperationView](t, "OperationView"), func(o *protocol.OperationView) {
 			o.AllowedActions = []protocol.RecoveryAction{protocol.ActionSettleRepaired, protocol.ActionSettleRepaired}
 		})},

@@ -287,7 +287,7 @@ func evidenceRefusals() []refusal {
 		refused("another observer", func(e *admission.Evidence) { e.Observer.Image = nil }),
 		refused("another bundle", func(e *admission.Evidence) { e.BundleHash = digest("f") }),
 		refused("another migration manifest", func(e *admission.Evidence) { e.MigrationManifest = digest("f") }),
-		refused("other document versions", func(e *admission.Evidence) { e.DocumentVersions = []uint64{1, 2} }),
+		refused("other document versions", func(e *admission.Evidence) { e.Known.Documents = []protocol.ID{1, 2} }),
 	}
 }
 

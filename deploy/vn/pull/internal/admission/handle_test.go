@@ -50,7 +50,7 @@ func TestStatus_ReportsTheOwnedOperation(t *testing.T) {
 	if got.Status.Operation == nil || *got.Status.Operation != j.Binding || o == nil {
 		t.Fatalf("status = %+v", got)
 	}
-	if o.NextRecoveryAttempt != 2 || !o.QuiesceIntent || !o.RenderIntent || o.MigrationIntent || o.MigrationState != nil ||
+	if o.NextRecoveryAttempt != 2 || !o.QuiesceIntent || !o.RenderIntent || o.MigrationIntent || o.Database == nil || len(o.Database.Migrations) != 3 ||
 		o.LastProposal == nil || *o.LastProposal != "v0.9.9" || len(o.AllowedActions) == 0 {
 		t.Errorf("operation = %+v", o)
 	}

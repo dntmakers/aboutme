@@ -21,7 +21,7 @@ func CheckOwner(f state.Fence, j protocol.Journal) error {
 		return refuse(protocol.CodeUnsafeState)
 	}
 	o := f.Operation
-	bound := o != nil && o.ID == token && o.Kind == string(j.Request.Mode) && o.Tag == string(delivery.OperationTag(j))
+	bound := o != nil && o.ID == token && o.Kind == string(j.Request.Mode) && o.Tag == string(delivery.WantedRelease(j).Tag)
 	return cmp.Or(
 		refuseUnless(bound && delivery.Coherent(s, &j), protocol.CodeUnsafeState),
 		refuseUnless(s.ConfigChange == nil, protocol.CodeConfigOpen),

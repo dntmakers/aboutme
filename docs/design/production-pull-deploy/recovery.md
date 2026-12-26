@@ -103,8 +103,7 @@ sets `activation_intent` only with the write directly before that raise. The
 floor never decreases.
 
 Attended rollback uses current controls and maintenance image, skips backup and
-migration, and requires verified evidence that the failed release applied no
-migration and the target reads every stored document version. It never rewrites
+migration, and requires the [database check](#database-check). It never rewrites
 document versions or restores the database automatically. A database restore
 explicitly names its recovery target and loss of later writes. Restoring
 delivery state or a host snapshot, or losing a journal, requires fresh paused
@@ -120,7 +119,7 @@ matching `settle_repaired` continuation.
 | Recovery action    | Preconditions and terminal outcome                                                                                                                                                               |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `abort_unchanged`  | No quiesce, host-write, render, migration, startup, or activation intent; live state equals previous; settle `aborted`                                                                           |
-| `restore_previous` | No host-write, render, migration, or target-startup intent; floors and compatibility permit previous snapshot; attended restoration and fresh proofs settle `restored`                           |
+| `restore_previous` | No host-write, render, migration, or target-startup intent; floors and the database check permit the previous snapshot; attended restoration and fresh proofs settle `restored`                  |
 | `settle_repaired`  | Reviewed repair reconciles configuration, migrations, documents, and runtime; non-null `proposed_installed` independently measured and verified before fresh proofs and settlement as `repaired` |
 
 For `settle_repaired`, the supplied snapshot states the requested result,
@@ -134,10 +133,10 @@ configuration transaction remains. Other recovery actions require null
 whose cleanup is `unknown`; it proves the stopped state itself. Its proposal is
 one of these:
 
-| Proposal                                        | Accepted when                                                                                             | Evidence                                                           |
-| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| Equals `previous`, with the enrolled host files | Its images are on the host, the floor permits it, and the two checks below pass                           | Host measurement only; no network                                  |
-| Any other release                               | It is at or above the security floor, never older than the last proposal, and passes the two checks below | As an SSH `deploy`, or `rollback` when it is older than `previous` |
+| Proposal                                        | Accepted when                                                                   | Evidence                                                           |
+| ----------------------------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Equals `previous`, with the enrolled host files | Its images are on the host, the floor permits it, and the database check passes | Host measurement only; no network                                  |
+| Any other release                               | It is at or above the security floor and passes the database check              | As an SSH `deploy`, or `rollback` when it is older than `previous` |
 
 **Host files.** A repair can replace host scripts through its own configuration
 change. `config_finish` then enrolls the measured `bundle_hash` with the commit
@@ -147,32 +146,8 @@ The journal keeps the original snapshot; it needs no second one, because the
 fence already holds the enrolled host files and terminal completion measures
 them again. Host files that no change enrolled make it another release.
 
-**Older releases.** The journal's `high_water` names the highest release that
-dispatched a migration or may have started: the target, or an earlier proposal.
-Returning to `previous` does not lower it. A proposal at or above it needs
-neither check. Every older proposal needs both, because a release between
-`previous` and the target can lack what the target wrote.
-
-**Schema check.** No migration was dispatched, or the migration state equals
-`schema_before`. The state is the highest ID and the row count of
-`goose_db_version`. It proves that nothing changed only because goose applies
-each migration and its version row in one transaction. No migration uses
-`NO TRANSACTION` today. A test refuses that annotation and Go migrations; a
-change that needs one must first replace this check.
-
-**Document check.** A newer server can store a document version that an older
-one cannot read, without any SQL. So either no release other than `previous`
-ever started (no startup intent), or `packages/schema/released-versions.json` is
-the same blob in `source.git` at the commit of the proposal and of `high_water`.
-A missing file counts as a difference, as in `deploy.sh`.
-
-The `recover` transition itself refuses an older release unless the host proved
-both; a check without a result counts as failed. If a check fails, propose
-`high_water` or a newer release.
-
-A new attempt may propose a newer release than the last one, with a new record
-and evidence hash, because the first fix can be defective too. Returning to
-`previous` under its own row stays possible.
+A new attempt may propose any release again, newer or older than the last one,
+with a new record and evidence hash, because the first fix can be defective too.
 
 A cleanup that ended as `unknown` accepts only `settle_repaired`; the other two
 actions need `done`. A proposal names equal configuration revisions: the
@@ -195,10 +170,57 @@ if asked, and start, in this order, before it opens the edge.
 
 `recover` carries the `RecoveryRecord`. The laptop fills it from the
 [operation view](implementation-interfaces.md#administrative-replies), and a
-wrong attempt number or migration state refuses. The host checks its hash and
-stores it privately beside the journal before the recovery intent. A hash alone
-is insufficient. Preserve original intents. `failed` means known failure,
-`unknown` means uncertain effects or termination, and `manual_required` means an
-unsupported transition. None releases ownership or triggers retry. Terminal
-recovery uses the same completion/cleanup protocol. Generic `fence.sh clear`
-refuses delivery and configuration transactions.
+wrong attempt number refuses. The host checks its hash and stores it privately
+beside the journal before the recovery intent. A hash alone is insufficient.
+Preserve original intents. `failed` means known failure, `unknown` means
+uncertain effects or termination, and `manual_required` means an unsupported
+transition. None releases ownership or triggers retry. Terminal recovery uses
+the same completion/cleanup protocol. Generic `fence.sh clear` refuses delivery
+and configuration transactions.
+
+## Database check
+
+A release may run only if it knows everything that the database holds now. The
+host compares two sets of versions for the release that it is about to start:
+
+| Set                      | What the release knows                                                            | What the database holds                                               |
+| ------------------------ | --------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Migrations               | The number of every SQL file in `apps/server/migrations/` at its source commit    | Every applied `version_id` above 0 in `goose_db_version`              |
+| Resume document versions | `acceptedVersions` in `packages/schema/released-versions.json` at the same commit | Every distinct `schema_version` in every table that has such a column |
+
+- Every migration and every document version that the database holds must be
+  known to the release.
+- Every migration that the release knows must be applied, unless this attempt
+  will still run its migration.
+
+The rule names no other release and no earlier operation. So it also covers a
+migration or a document that came from an operation that ended long ago. Each
+set is complete: a highest number and a count can hide an unknown version below
+the head.
+
+**When.** It applies to every start, in every mode, and to every recovery except
+`abort_unchanged`, which starts nothing and changes nothing. Activation starts
+nothing either. The host measures the database itself, each time:
+
+1. at admission of a deployment or rollback, and when `recover` accepts
+   `restore_previous` or `settle_repaired`, to refuse before downtime; and
+2. again directly before each `host_apply`, `render`, `migrate` and `start`,
+   which only follow a finished `quiesce` of the same attempt. This one decides,
+   because a server can write a newer document version until it stops, and a
+   migrator can still run until its end is proved.
+
+A measurement is used in the call that read it and never stored or repeated from
+a request. An unreadable, empty or malformed answer refuses with
+`evidence_unavailable`, and an uncovered database with `precondition`. If the
+database does not answer, repair it first. If the check refuses a release,
+propose one that knows more, or let the attempt migrate.
+
+**What it relies on.** goose applies each migration and its version row in one
+transaction, so a row exists exactly when its migration applied. A test refuses
+`NO TRANSACTION` and Go migrations; a change that needs one must first replace
+this check. goose stores no content, so a number must keep its meaning once a
+released migration used it, and a document version likewise. A release that
+reuses a number needs an attended procedure outside this program. Stored data
+without a `schema_version` column, such as `projects.document`, is outside the
+second set. A change to it that an older server cannot read needs a migration,
+which the first set then shows.

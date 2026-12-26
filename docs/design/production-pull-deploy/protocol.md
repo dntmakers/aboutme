@@ -65,7 +65,7 @@ Recovery = {
 RecoveryRecord = {
   schema:1, binding:Binding, recovery_attempt:ID,
   recovery_action:RecoveryAction,
-  proposed_installed:Installed?, migrate:boolean, migration_state:string,
+  proposed_installed:Installed?, migrate:boolean,
   reason:string, written_at:T
 }
 MigrationRun = { recovery_attempt:U, source_commit:SHA, dispatched_at:T }
@@ -74,9 +74,8 @@ Journal = {
   phase:Phase, pending_step:Step?, outcome:Outcome, executor:Executor?,
   quiesce_intent:boolean, host_write_intent:boolean, render_intent:boolean,
   migration_intent:boolean, startup_intent:boolean, activation_intent:boolean,
-  schema_before:string?, migration:MigrationRun?,
-  backup_label:string?, proofs:H[], recovery:Recovery?, proposed_installed:Installed?,
-  high_water:Release?, finished_steps:Step[],
+  migration:MigrationRun?, backup_label:string?, proofs:H[],
+  recovery:Recovery?, finished_steps:Step[],
   cleanup:"pending"|"running"|"done"|"unknown", maintenance_failed:boolean,
   created_at:T, updated_at:T
 }
@@ -112,12 +111,9 @@ unless all four equal what the host measures.
 `deployment_id` names one deployment. The fence's existing `operation_id` is a
 different value, the [fence token](implementation-interfaces.md#names).
 
-`schema_before` is the migration state read before the first dispatch, and later
-attempts never change it. `migration` names the latest dispatch; it is written
-before the unit starts, with `recovery_attempt` 0 for the deployment itself. One
-attempt dispatches at most once. `Recovery.migrate` records that the operator
-asked for a migration. `high_water` is the highest release that dispatched a
-migration or may have started in this operation; it never decreases.
+`migration` names the latest dispatch; it is written before the unit starts,
+with `recovery_attempt` 0 for the deployment itself. One attempt dispatches at
+most once. `Recovery.migrate` records that the operator asked for a migration.
 `finished_steps` lists the steps that the current executor finished, and a new
 executor starts with none. `RecoveryRecord` is the private record behind
 `evidence_hash`, which hashes its canonical bytes; `recovery_action` equals
@@ -125,9 +121,10 @@ executor starts with none. `RecoveryRecord` is the private record behind
 
 `migration_manifest` hashes canonical sorted `{path,sha256}` entries for
 migration SQL bytes. Supported document versions come from the target release
-contract. The host independently measures live compatibility.
-`rollback_evidence_hash` is non-null for rollback and null otherwise; it binds a
-reviewed compatibility record, never an unchecked assertion.
+contract. The host compares both with the live database in the
+[database check](recovery.md#database-check). `rollback_evidence_hash` is
+non-null for rollback and null otherwise; it binds a reviewed compatibility
+record, never an unchecked assertion.
 
 Store `DeliveryState` in the existing fence’s `delivery` extension, preserving
 other fields and authorities. `minimum_tag` agrees with the existing monotonic

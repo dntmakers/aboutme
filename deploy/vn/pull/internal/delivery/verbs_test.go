@@ -60,12 +60,12 @@ func (h host) verbs(w world) []verb {
 	j := *w.j
 	for _, action := range []protocol.RecoveryAction{protocol.ActionAbortUnchanged, protocol.ActionRestorePrevious} {
 		out = append(out, onJournal("recover "+string(action), true, func(x world) (journal, error) {
-			return delivery.Recover(x.s, *x.j, revision, plain(action), delivery.PreviousChecks{})
+			return h.recoverAt(x, revision, plain(action))
 		}))
 	}
 	for _, r := range h.repairs(w) {
 		out = append(out, onJournal("recover "+r.name, true, func(x world) (journal, error) {
-			return delivery.Recover(x.s, *x.j, revision, r.record, h.checks(x))
+			return h.recoverAt(x, revision, r.record)
 		}))
 	}
 	for _, invocation := range []string{"first", "second"} {

@@ -1,0 +1,129 @@
+package admission_test
+
+import (
+	"io"
+	"testing"
+
+	"danny.vn/aboutme/deploy/vn/pull/internal/admission"
+	"danny.vn/aboutme/deploy/vn/pull/internal/protocol"
+)
+
+func TestAdmit_ComparesTheReleaseWithTheLiveDatabase(t *testing.T) {
+	type ids = []protocol.ID
+	for _, tc := range []struct {
+		name    string
+		code    protocol.ErrorCode
+		prepare func(*fixture)
+	}{
+		{"rollback on its own schema", "", rollback},
+		{"rollback below an earlier migration", protocol.CodePrecondition, func(x *fixture) {
+			rollback(x)
+			x.host.live.Migrations = ids{1, 2, 4, 5}
+		}},
+		{"rollback below an earlier document version", protocol.CodePrecondition, func(x *fixture) {
+			rollback(x)
+			x.host.live.Documents = ids{1, 4}
+		}},
+		{"rollback to a release with an unapplied migration", protocol.CodePrecondition, func(x *fixture) {
+			rollback(x)
+			x.host.live.Migrations = ids{1, 2}
+		}},
+		{"rollback without an answer", protocol.CodeEvidenceUnavailable, func(x *fixture) {
+			rollback(x)
+			x.host.liveErr = io.ErrUnexpectedEOF
+		}},
+		{"rollback with an empty answer", protocol.CodeEvidenceUnavailable, func(x *fixture) {
+			rollback(x)
+			x.host.live = protocol.Versions{}
+		}},
+		{"deployment with a migration to apply", "", func(x *fixture) { x.host.live.Migrations = ids{1, 2} }},
+		{"deployment that lacks an applied migration", protocol.CodePrecondition, func(x *fixture) { x.host.live.Migrations = ids{1, 2, 3} }},
+		{"deployment that cannot read a stored document", protocol.CodePrecondition, func(x *fixture) { x.host.live.Documents = ids{9} }},
+		{"activation starts nothing", "", func(x *fixture) {
+			x.installedRequest(protocol.ModeActivate)
+			x.host.liveErr = io.ErrUnexpectedEOF
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			x := newFixture(t)
+			tc.prepare(x)
+			x.seed()
+			_, err := admission.Admit(t.Context(), x.deps(), x.request)
+			if tc.code == "" {
+				must(t, err)
+				if x.request.Mode != protocol.ModeActivate {
+					x.wantOrder("lock bundle", "lock delivery", "read database", "write journal.json", "write fence.json", "unlock delivery")
+				}
+				return
+			}
+			wantCode(t, err, tc.code)
+			x.wantUntouched()
+		})
+	}
+}
+
+func TestRecover_MeasuresTheDatabase(t *testing.T) {
+	versions := protocol.Versions{Migrations: []protocol.ID{1, 2, 4}, Documents: []protocol.ID{1, 2, 3}}
+	newer := protocol.Versions{Migrations: []protocol.ID{1, 2, 4, 5}, Documents: []protocol.ID{1, 2, 3}}
+	for _, tc := range []struct {
+		name   string
+		action protocol.RecoveryAction
+		code   protocol.ErrorCode
+		edit   func(*fixture)
+		reads  int
+	}{
+		{"restore", protocol.ActionRestorePrevious, "", func(*fixture) {}, 1},
+		{"repair", protocol.ActionSettleRepaired, "", func(*fixture) {}, 1},
+		{"abort", protocol.ActionAbortUnchanged, "", func(x *fixture) { x.host.liveErr = io.ErrUnexpectedEOF }, 0},
+		{"restore on a newer schema", protocol.ActionRestorePrevious, protocol.CodePrecondition, func(x *fixture) { x.host.live = newer }, 1},
+		{"repair on a newer schema", protocol.ActionSettleRepaired, protocol.CodePrecondition, func(x *fixture) { x.host.live = newer }, 1},
+		{"no answer", protocol.ActionSettleRepaired, protocol.CodeEvidenceUnavailable, func(x *fixture) { x.host.liveErr = io.ErrUnexpectedEOF }, 1},
+		{"unknown source", protocol.ActionSettleRepaired, protocol.CodeEvidenceRefused, func(x *fixture) { x.evidence.known = nil }, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			x := newFixture(t)
+			j := x.own()
+			j.Phase, j.Outcome, j.Cleanup = protocol.PhaseFailed, protocol.OutcomeFailed, protocol.CleanupDone
+			x.evidence.known = map[protocol.SHA]protocol.Versions{j.Previous.Release.SourceCommit: versions}
+			r := protocol.Recovery{Action: tc.action, EvidenceHash: digest("6")}
+			if tc.action == protocol.ActionSettleRepaired {
+				r.ProposedInstalled = put(j.Previous)
+			}
+			tc.edit(x)
+			_, err := x.deps().Recover(t.Context(), x.state, j, x.state.Expectation.Revision, r)
+			if tc.code == "" {
+				must(t, err)
+			} else {
+				wantCode(t, err, tc.code)
+			}
+			if got := len(x.traced("read ")); got != tc.reads {
+				t.Errorf("reads of the database = %d, want %d", got, tc.reads)
+			}
+		})
+	}
+}
+
+func TestBegin_MeasuresTheDatabaseForEachStepThatNeedsIt(t *testing.T) {
+	x := newFixture(t)
+	j := x.own()
+	j.Executor = &protocol.Executor{BootID: "0000000e-0000-4000-8000-00000000000e", InvocationID: "1"}
+	x.evidence.known = map[protocol.SHA]protocol.Versions{x.request.Release.SourceCommit: x.host.live}
+	x.host.liveErr = io.ErrUnexpectedEOF
+	_, err := x.deps().Begin(t.Context(), j, protocol.StepPrepare, nil)
+	must(t, err)
+	if got := x.traced("read "); len(got) != 0 {
+		t.Errorf("prepare read %v", got)
+	}
+	j.Phase, j.Proofs = protocol.PhaseMaintenanceProved, []protocol.Hash{digest("1")}
+	_, err = x.deps().Begin(t.Context(), j, protocol.StepHostApply, nil)
+	wantCode(t, err, protocol.CodeEvidenceUnavailable)
+	x.host.liveErr = nil
+	_, err = x.deps().Begin(t.Context(), j, protocol.StepHostApply, nil)
+	must(t, err)
+	x.host.live = protocol.Versions{Migrations: []protocol.ID{1, 2, 3, 4}}
+	_, err = x.deps().Begin(t.Context(), j, protocol.StepHostApply, nil)
+	wantCode(t, err, protocol.CodePrecondition)
+	if got := x.traced("read "); len(got) != 3 {
+		t.Errorf("reads = %v, want one for each call", got)
+	}
+}

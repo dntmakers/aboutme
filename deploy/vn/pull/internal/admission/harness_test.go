@@ -78,6 +78,8 @@ type fakeHost struct {
 	enabled    map[string]bool
 	failEnable map[string]bool
 	onMeasure  func()
+	live       protocol.Versions
+	liveErr    error
 	err        error
 	trace      *[]string
 }
@@ -103,6 +105,11 @@ func (h *fakeHost) Unit(_ context.Context, name string) (protocol.QuiescenceUnit
 	return protocol.QuiescenceUnit{Unit: name, ActiveState: "inactive"}, h.err
 }
 
+func (h *fakeHost) Versions(context.Context) (protocol.Versions, error) {
+	*h.trace = append(*h.trace, "read database")
+	return h.live, h.liveErr
+}
+
 func (h *fakeHost) SetEnabled(_ context.Context, unit string, enabled bool) error {
 	if h.failEnable[unit] {
 		return io.ErrUnexpectedEOF
@@ -117,6 +124,14 @@ type fakeEvidence struct {
 	evidence admission.Evidence
 	err      error
 	calls    int
+	known    map[protocol.SHA]protocol.Versions
+}
+
+func (e *fakeEvidence) Known(ctx context.Context, source protocol.SHA) (protocol.Versions, error) {
+	if known, ok := e.known[source]; ok {
+		return known, nil
+	}
+	return e.RefusingSource.Known(ctx, source)
 }
 
 func (e *fakeEvidence) ForRequest(context.Context, protocol.Request) (admission.Evidence, error) {
@@ -214,6 +229,7 @@ func newFixture(t *testing.T) *fixture {
 				TrackedFloor: "v0.10.0", ClockSynced: true, Quiet: true, Consistent: true,
 			},
 			inputs: example[protocol.Baseline](t, "Baseline"),
+			live:   protocol.Versions{Migrations: []protocol.ID{1, 2, 4}, Documents: []protocol.ID{1, 3}},
 			active: map[string]bool{}, units: map[string]protocol.QuiescenceUnit{}, enabled: map[string]bool{}, failEnable: map[string]bool{}, trace: trace,
 		},
 	}
@@ -279,8 +295,8 @@ func (x *fixture) evidenceFor(r protocol.Request) admission.Evidence {
 	floor := protocol.Tag("v0.9.8")
 	return admission.Evidence{
 		Release: r.Release, Images: r.Images, Observer: r.Observer, BundleHash: r.Coordinator.BundleHash,
-		SchemaFloor: &floor, MigrationManifest: r.Compatibility.MigrationManifest, MigrationHead: 28,
-		DocumentVersions: slices.Clone(r.Compatibility.SupportedDocumentVersions), OldestRead: x.now.Add(-30 * time.Second),
+		SchemaFloor: &floor, MigrationManifest: r.Compatibility.MigrationManifest,
+		Known: protocol.Versions{Migrations: []protocol.ID{1, 2, 4}, Documents: []protocol.ID{1, 2, 3}}, OldestRead: x.now.Add(-30 * time.Second),
 		Publication: r.Publication, RollbackEvidence: r.Compatibility.RollbackEvidenceHash,
 	}
 }

@@ -31,6 +31,10 @@ func (h stillHost) Measure(context.Context) (admission.Measured, error) {
 func (h stillHost) Inputs(context.Context) (protocol.Baseline, error) { return h.inputs, nil }
 func (h stillHost) Marker(context.Context) (bool, error)              { return false, nil }
 func (h stillHost) SetEnabled(context.Context, string, bool) error    { return nil }
+func (stillHost) Versions(context.Context) (protocol.Versions, error) {
+	return protocol.Versions{}, errors.ErrUnsupported
+}
+
 func (h stillHost) Unit(_ context.Context, name string) (protocol.QuiescenceUnit, error) {
 	return protocol.QuiescenceUnit{Unit: name, ActiveState: "inactive"}, nil
 }

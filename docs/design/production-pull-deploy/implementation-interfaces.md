@@ -177,20 +177,20 @@ command returned, not that the effect is proved: Go measures the result before
 it writes the next phase. It keeps the last 16 KiB of stderr in a root-only file
 beside the journal and logs only step name and outcome.
 
-| Pending step   | `deploy-host.sh` step                       | Proof before the next phase                                        |
-| -------------- | ------------------------------------------- | ------------------------------------------------------------------ |
-| `prepare`      | `pull`, `secrets-check`, `render-check`     | Exact image digests present; hashes and baseline unchanged         |
-| `backup`       | `backup-label`, `backup`, `backup-label`    | A new completed label annotated with the target tag                |
-| `quiesce`      | `timers-stop`, `maintenance-up`, `app-down` | `quiescence`: maintenance active; edge, Go, web and jobs stopped   |
-| `host_apply`   | none; starts `aboutme-converge.service`     | [Convergence result](implementation.md#ansible)                    |
-| `render`       | `render`, or `restore-previous <json>`      | Rendered digests and `release.json` equal the wanted release       |
-| `migrate`      | `migration-state`, `migrate`                | Unit result success, no migrator session, expected final migration |
-| `start`        | `app-up`                                    | Running digests and local readiness                                |
-| `switch_edge`  | `maintenance-down`                          | Maintenance container absent                                       |
-| `start_timers` | `timers-start`                              | Expected timers active                                             |
-| `ban_add`      | `ban-test add <ip>`                         | One decision ID; external 403 receipt                              |
-| `ban_remove`   | `ban-test del <id>`                         | That ID absent; external 200 receipt                               |
-| `activate`     | none; `fence.sh raise`                      | Floor equals the target                                            |
+| Pending step   | `deploy-host.sh` step                       | Proof before the next phase                                                           |
+| -------------- | ------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `prepare`      | `pull`, `secrets-check`, `render-check`     | Exact image digests present; hashes and baseline unchanged                            |
+| `backup`       | `backup-label`, `backup`, `backup-label`    | A new completed label annotated with the target tag                                   |
+| `quiesce`      | `timers-stop`, `maintenance-up`, `app-down` | `quiescence`: maintenance active; edge, Go, web and jobs stopped; no migrator session |
+| `host_apply`   | none; starts `aboutme-converge.service`     | [Convergence result](implementation.md#ansible)                                       |
+| `render`       | `render`, or `restore-previous <json>`      | Rendered digests and `release.json` equal the wanted release                          |
+| `migrate`      | `migrate`                                   | Unit result success, no migrator session, database check                              |
+| `start`        | `app-up`                                    | Running digests and local readiness                                                   |
+| `switch_edge`  | `maintenance-down`                          | Maintenance container absent                                                          |
+| `start_timers` | `timers-start`                              | Expected timers active                                                                |
+| `ban_add`      | `ban-test add <ip>`                         | One decision ID; external 403 receipt                                                 |
+| `ban_remove`   | `ban-test del <id>`                         | That ID absent; external 200 receipt                                                  |
+| `activate`     | none; `fence.sh raise`                      | Floor equals the target                                                               |
 
 New or changed steps:
 
@@ -203,6 +203,14 @@ New or changed steps:
   line.
 - `quiescence` prints
   `{schema:1,units:[{unit,active_state,job}],containers:[string],migrator_sessions:U}`.
+- `database-versions` prints the two sets of the
+  [database check](recovery.md#database-check) as
+  `Versions = { migrations:ID[], documents:ID[] }`, each in ascending order,
+  from one read-only transaction as `aboutme_migrator`. It finds the tables with
+  a `schema_version` column in the catalog of the public schema, so a new table
+  is never missed and an older schema still answers. It gives up after ten
+  seconds. `migration-state` stays for `deploy.sh` only: it prints the highest
+  row ID, not the highest version.
 - `ban-test add` prints the decision ID that `cscli decisions list -o json`
   returns for the address and the reason `aboutme-deploy-smoke`. `del` takes the
   ID. It never deletes by address. If a crash loses the ID, cleanup waits until
@@ -289,25 +297,25 @@ AdminStatus = { status:Status, operation:OperationView? }
 OperationView = {
   next_recovery_attempt:ID, pending_step:Step?, quiesce_intent:boolean,
   host_write_intent:boolean, render_intent:boolean, migration_intent:boolean,
-  startup_intent:boolean, activation_intent:boolean, schema_before:string?,
-  migration_state:string?, migration:MigrationRun?, last_proposal:Tag?,
+  startup_intent:boolean, activation_intent:boolean, migration:MigrationRun?,
+  database:Versions?, last_proposal:Tag?,
   allowed_actions:RecoveryAction[]
 }
 ```
 
 The codes for cases that no other rule names:
 
-| Case                                                                                                         | Code                   |
-| ------------------------------------------------------------------------------------------------------------ | ---------------------- |
-| Confirmed hash is not the candidate's                                                                        | `invalid_request`      |
-| Request created in the future, unsynchronized clock, no armed session, release order, floor, marker, no host | `precondition`         |
-| Expired request                                                                                              | `stale`                |
-| Evidence older than 120 seconds                                                                              | `evidence_unavailable` |
-| `publication` does not fit the release, unknown workflow or environment, denied commit, run or digest        | `evidence_refused`     |
-| Active deploy, converge or reconcile unit, migrator session                                                  | `busy`                 |
-| A host operation holds the fence                                                                             | `owned`                |
-| Serving differs from `release.json`                                                                          | `drift`                |
-| `delivery` unreadable or contradictory, enrolled baseline missing, data not mounted                          | `unsafe_state`         |
+| Case                                                                                                                         | Code                   |
+| ---------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| Confirmed hash is not the candidate's                                                                                        | `invalid_request`      |
+| Request created in the future, unsynchronized clock, no armed session, release order, floor, database check, marker, no host | `precondition`         |
+| Expired request                                                                                                              | `stale`                |
+| Evidence older than 120 seconds, or the database does not answer                                                             | `evidence_unavailable` |
+| `publication` does not fit the release, unknown workflow or environment, denied commit, run or digest                        | `evidence_refused`     |
+| Active deploy, converge or reconcile unit, migrator session                                                                  | `busy`                 |
+| A host operation holds the fence                                                                                             | `owned`                |
+| Serving differs from `release.json`                                                                                          | `drift`                |
+| `delivery` unreadable or contradictory, enrolled baseline missing, data not mounted                                          | `unsafe_state`         |
 
 Sending an admitted request again returns its binding while it owns the fence. A
 repeated `pause` answers `stale`, because the first one advanced the revision.
@@ -318,9 +326,9 @@ be null and GitHub requests refuse. Activation also needs the
 measurement proves that the units run.
 
 `operation` is non-null while there is a delivery owner with a readable journal.
-The laptop builds the `RecoveryRecord` from it. `migration_state` is null when
-the database does not answer. `recover` reads the state again and refuses with
-`stale` unless the record's `recovery_attempt` is the next one and its
-`migration_state` equals the current value.
+The laptop builds the `RecoveryRecord` from it. `last_proposal` is the release
+of the current recovery. `database` shows what a proposal must know; it is null
+when the database does not answer. `recover` refuses with `stale` unless the
+record's `recovery_attempt` is the next one, and it measures the database again.
 
 After a lost reply, read `status` before sending anything else.

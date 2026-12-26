@@ -39,7 +39,6 @@ type RecoveryRecord struct {
 	RecoveryAction    RecoveryAction `json:"recovery_action"`
 	ProposedInstalled *Installed     `json:"proposed_installed"`
 	Migrate           bool           `json:"migrate"`
-	MigrationState    string         `json:"migration_state"`
 	Reason            string         `json:"reason"`
 	WrittenAt         Time           `json:"written_at"`
 }
@@ -49,7 +48,7 @@ func (r RecoveryRecord) Validate() error {
 		schemaOne(r.Schema), r.Binding.Validate(), r.RecoveryAttempt.Validate(),
 		r.RecoveryAction.Validate(), optional(r.ProposedInstalled),
 		validateProposal(r.RecoveryAction, r.ProposedInstalled),
-		texts(r.MigrationState, r.Reason), r.WrittenAt.Validate(),
+		texts(r.Reason), r.WrittenAt.Validate(),
 	)
 }
 
@@ -78,13 +77,10 @@ type Journal struct {
 	MigrationIntent   bool          `json:"migration_intent"`
 	StartupIntent     bool          `json:"startup_intent"`
 	ActivationIntent  bool          `json:"activation_intent"`
-	SchemaBefore      *string       `json:"schema_before"`
 	Migration         *MigrationRun `json:"migration"`
 	BackupLabel       *string       `json:"backup_label"`
 	Proofs            []Hash        `json:"proofs"`
 	Recovery          *Recovery     `json:"recovery"`
-	ProposedInstalled *Installed    `json:"proposed_installed"`
-	HighWater         *Release      `json:"high_water"`
 	FinishedSteps     []Step        `json:"finished_steps"`
 	Cleanup           Cleanup       `json:"cleanup"`
 	MaintenanceFailed bool          `json:"maintenance_failed"`
@@ -96,10 +92,10 @@ func (j Journal) Validate() error {
 	return cmp.Or(
 		schemaOne(j.Schema), j.Binding.Validate(), j.Request.Validate(), j.validateBinding(),
 		j.Previous.Validate(), j.Phase.Validate(), optional(j.PendingStep), j.Outcome.Validate(),
-		optional(j.Executor), optionalText(j.SchemaBefore), optional(j.Migration),
+		optional(j.Executor), optional(j.Migration),
 		optionalText(j.BackupLabel), require(len(j.Proofs) <= maxProofs, "proof count"),
-		each(j.Proofs), unique(j.Proofs, same), optional(j.Recovery), optional(j.ProposedInstalled),
-		optional(j.HighWater), each(j.FinishedSteps), unique(j.FinishedSteps, same),
+		each(j.Proofs), unique(j.Proofs, same), optional(j.Recovery),
+		each(j.FinishedSteps), unique(j.FinishedSteps, same),
 		j.Cleanup.Validate(), j.CreatedAt.Validate(), j.UpdatedAt.Validate(),
 	)
 }

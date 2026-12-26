@@ -36,7 +36,7 @@ func View(s protocol.DeliveryState, j *protocol.Journal, now protocol.Time) (pro
 	if s.Owner == nil || j == nil || j.Binding != *s.Owner {
 		return out, nil
 	}
-	tag := OperationTag(*j)
+	tag := WantedRelease(*j).Tag
 	out.DesiredTag = &tag
 	out.Phase, out.Outcome, out.Cleanup = copied(&j.Phase), copied(&j.Outcome), copied(&j.Cleanup)
 	out.MaintenanceFailed = j.MaintenanceFailed
@@ -45,5 +45,3 @@ func View(s protocol.DeliveryState, j *protocol.Journal, now protocol.Time) (pro
 	}
 	return out, nil
 }
-
-func OperationTag(j protocol.Journal) protocol.Tag { return wanted(j).Tag }

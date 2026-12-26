@@ -40,11 +40,6 @@ func broken(before, after world) string {
 	case before.j == nil || after.j == nil || before.j.Binding != after.j.Binding:
 		return ""
 	}
-	for _, tag := range []protocol.Tag{after.truth.moved, after.truth.ran} {
-		if tag != "" && (after.j.HighWater == nil || after.j.HighWater.Tag.Compare(tag) < 0) {
-			return "high_water: " + string(tag) + " changed the database without its record"
-		}
-	}
 	return brokenJournal(*before.j, *after.j)
 }
 
@@ -57,16 +52,12 @@ func brokenJournal(was, is journal) string {
 	switch {
 	case was.Previous.Release != is.Previous.Release || was.Request.Nonce != is.Request.Nonce || was.CreatedAt != is.CreatedAt:
 		return "identity: the operation changed"
-	case was.SchemaBefore != nil && *was.SchemaBefore != *is.SchemaBefore:
-		return "identity: the prior schema changed"
 	case attemptOf(is) < attemptOf(was) || attemptOf(is) > attemptOf(was)+1:
 		return "single_start: an attempt went back or skipped"
 	case was.Phase == protocol.PhaseCommitted && is.Phase != protocol.PhaseCommitted && is.Phase != protocol.PhaseComplete:
 		return "committed: a committed operation changed its result"
 	case is.Phase == protocol.PhaseFailed && is.Outcome == protocol.OutcomeInProgress:
 		return "outcome: a failure has no outcome"
-	case was.HighWater != nil && (is.HighWater == nil || is.HighWater.Tag.Compare(was.HighWater.Tag) < 0):
-		return "high_water: the newest release that ran was forgotten"
 	case is.PendingStep != nil && len(is.Proofs) > 6:
 		return "proved_commit: too many proofs"
 	}

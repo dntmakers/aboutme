@@ -364,7 +364,7 @@
   },
   "Recovery": {
     "action": "settle_repaired",
-    "evidence_hash": "sha256:ab7479df8bdcbe810d69c2e270a72f9638b0b4b3e273f18225ddf4a3dc723d88",
+    "evidence_hash": "sha256:0fd5864551af89894a5d18fb46e7e01f46431c6d59a48cf2ae0f0185ae93a3da",
     "proposed_installed": {
       "release": {
         "tag": "v0.10.0",
@@ -433,7 +433,6 @@
       "applied_config_revision": 3
     },
     "migrate": true,
-    "migration_state": "28:29",
     "reason": "Khôi phục after a failed start",
     "written_at": "2026-12-25T04:00:00Z"
   },
@@ -567,7 +566,6 @@
     "migration_intent": true,
     "startup_intent": true,
     "activation_intent": false,
-    "schema_before": "27:28",
     "migration": {
       "recovery_attempt": 0,
       "source_commit": "0202020202020202020202020202020202020202",
@@ -580,7 +578,7 @@
     ],
     "recovery": {
       "action": "settle_repaired",
-      "evidence_hash": "sha256:ab7479df8bdcbe810d69c2e270a72f9638b0b4b3e273f18225ddf4a3dc723d88",
+      "evidence_hash": "sha256:0fd5864551af89894a5d18fb46e7e01f46431c6d59a48cf2ae0f0185ae93a3da",
       "proposed_installed": {
         "release": {
           "tag": "v0.10.0",
@@ -611,42 +609,8 @@
       },
       "migrate": true
     },
-    "proposed_installed": {
-      "release": {
-        "tag": "v0.10.0",
-        "tag_object": "0101010101010101010101010101010101010101",
-        "source_commit": "0202020202020202020202020202020202020202",
-        "release_id": 301
-      },
-      "server": "sha256:3030303030303030303030303030303030303030303030303030303030303030",
-      "web": "sha256:3131313131313131313131313131313131313131313131313131313131313131",
-      "caddy": "sha256:3232323232323232323232323232323232323232323232323232323232323232",
-      "observer": {
-        "tag": "v0.9.9",
-        "source_commit": "0303030303030303030303030303030303030303",
-        "digest": "sha256:1919191919191919191919191919191919191919191919191919191919191919"
-      },
-      "maintenance": {
-        "tag": "v0.9.9",
-        "source_commit": "0606060606060606060606060606060606060606",
-        "digest": "sha256:3232323232323232323232323232323232323232323232323232323232323232"
-      },
-      "bundle_commit": "0707070707070707070707070707070707070707",
-      "bundle_hash": "sha256:2020202020202020202020202020202020202020202020202020202020202020",
-      "policy_hash": "sha256:2121212121212121212121212121212121212121212121212121212121212121",
-      "toolchain_hash": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
-      "minimum_tag": "v0.9.8",
-      "config_revision": 3,
-      "applied_config_revision": 3
-    },
     "cleanup": "done",
     "maintenance_failed": false,
-    "high_water": {
-      "tag": "v0.10.0",
-      "tag_object": "0101010101010101010101010101010101010101",
-      "source_commit": "0202020202020202020202020202020202020202",
-      "release_id": 301
-    },
     "finished_steps": [
       "quiesce",
       "render",
@@ -942,7 +906,7 @@
     "revision": 10,
     "recovery": {
       "action": "settle_repaired",
-      "evidence_hash": "sha256:ab7479df8bdcbe810d69c2e270a72f9638b0b4b3e273f18225ddf4a3dc723d88",
+      "evidence_hash": "sha256:0fd5864551af89894a5d18fb46e7e01f46431c6d59a48cf2ae0f0185ae93a3da",
       "proposed_installed": {
         "release": {
           "tag": "v0.10.0",
@@ -1011,7 +975,6 @@
         "applied_config_revision": 3
       },
       "migrate": true,
-      "migration_state": "28:29",
       "reason": "Khôi phục after a failed start",
       "written_at": "2026-12-25T04:00:00Z"
     }
@@ -1076,12 +1039,21 @@
     "migration_intent": true,
     "startup_intent": true,
     "activation_intent": false,
-    "schema_before": "27:28",
-    "migration_state": "28:29",
     "migration": {
       "recovery_attempt": 0,
       "source_commit": "0202020202020202020202020202020202020202",
       "dispatched_at": "2026-12-25T01:40:00Z"
+    },
+    "database": {
+      "migrations": [
+        1,
+        2,
+        4
+      ],
+      "documents": [
+        1,
+        3
+      ]
     },
     "last_proposal": "v0.10.0",
     "allowed_actions": [
@@ -1149,12 +1121,21 @@
       "migration_intent": true,
       "startup_intent": true,
       "activation_intent": false,
-      "schema_before": "27:28",
-      "migration_state": "28:29",
       "migration": {
         "recovery_attempt": 0,
         "source_commit": "0202020202020202020202020202020202020202",
         "dispatched_at": "2026-12-25T01:40:00Z"
+      },
+      "database": {
+        "migrations": [
+          1,
+          2,
+          4
+        ],
+        "documents": [
+          1,
+          3
+        ]
       },
       "last_proposal": "v0.10.0",
       "allowed_actions": [
@@ -1462,5 +1443,16 @@
     "unit": "aboutme-server.service",
     "active_state": "inactive",
     "job": ""
+  },
+  "Versions": {
+    "migrations": [
+      1,
+      2,
+      4
+    ],
+    "documents": [
+      1,
+      3
+    ]
   }
 }

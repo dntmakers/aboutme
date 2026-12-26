@@ -103,9 +103,13 @@ func proved(r protocol.Request, e Evidence) error {
 		e.MigrationManifest == r.Compatibility.MigrationManifest &&
 		samePointee(e.Publication, r.Publication) &&
 		samePointee(e.RollbackEvidence, r.Compatibility.RollbackEvidenceHash) &&
-		slices.Equal(slices.Sorted(slices.Values(e.DocumentVersions)),
-			slices.Sorted(slices.Values(r.Compatibility.SupportedDocumentVersions)))
+		sameVersions(e.Known.Documents, r.Compatibility.SupportedDocumentVersions)
 	return refuseUnless(same, protocol.CodeEvidenceRefused)
+}
+
+func sameVersions(known []protocol.ID, requested []uint64) bool {
+	sorted := slices.Sorted(slices.Values(requested))
+	return slices.EqualFunc(known, sorted, func(a protocol.ID, b uint64) bool { return uint64(a) == b })
 }
 
 func floors(mode protocol.Mode, tag protocol.Tag, e Evidence, tracked protocol.Tag) error {

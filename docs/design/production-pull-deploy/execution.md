@@ -29,6 +29,9 @@ pinned `ansible-pull` against the verified local repository, exact checkout SHA,
 one fork, and `deploy/vn/ansible/site.yml`. Never follow a moving branch or use
 `--only-if-changed`.
 
+Each step from host files to start first passes the
+[database check](recovery.md#database-check).
+
 | Transition               | Required behavior                                                                                                                                                                                                                              |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `admitted → prepared`    | Stage exact images; verify again the hashes and configuration baseline that admission compared; verify secret names, disk space, compatibility, and every read-only check of rendering, so that flags, floors and records fail before downtime |
@@ -36,8 +39,8 @@ one fork, and `deploy/vn/ansible/site.yml`. Never follow a moving branch or use
 | `→ quiescent`            | Persist intent; stop job timers/jobs; start maintenance; stop serving Caddy, Go, and web; prove stops                                                                                                                                          |
 | `→ maintenance_proved`   | Accept fresh external maintenance proof                                                                                                                                                                                                        |
 | `→ host_applied`         | Check convergence without writing; only if it predicts an allowed change, persist host-write intent and converge; verify the resulting managed files                                                                                           |
-| `→ rendered`             | Persist render intent before unit writes; render exact digests and recheck compatibility                                                                                                                                                       |
-| `→ migrated`             | Deploy: persist migration intent, prior migration state and dispatch; raise the security floor to the target's schema floor if it is higher; dispatch; prove success; rollback skips migration                                                 |
+| `→ rendered`             | Persist render intent before unit writes; render exact digests                                                                                                                                                                                 |
+| `→ migrated`             | Deploy: persist migration intent and dispatch; raise the security floor to the target's schema floor if it is higher; dispatch; prove success; rollback skips migration                                                                        |
 | `→ started`              | Persist startup intent; start web and Go; prove local readiness; start Caddy; stop and prove maintenance stopped                                                                                                                               |
 | `→ smoke`                | Start expected timers; obtain external smoke proofs; remove the test ban                                                                                                                                                                       |
 | `→ ready_to_commit`      | Verify running digests, floors, configuration, timers, proof set, and no pending step                                                                                                                                                          |

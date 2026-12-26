@@ -18,7 +18,17 @@ type encodable struct {
 	change    int
 }
 
-var proven = delivery.PreviousChecks{SchemaUnchanged: true, SameDocuments: true}
+func current(release protocol.Release) delivery.Database {
+	same := contract{2, 2}.versions()
+	return delivery.Database{Release: release, Known: same, Live: same}
+}
+
+func currentFor(j journal, r protocol.Recovery) delivery.Database {
+	if r.ProposedInstalled != nil {
+		return current(r.ProposedInstalled.Release)
+	}
+	return current(j.Previous.Release)
+}
 
 type builder struct {
 	s          state
@@ -36,16 +46,13 @@ func (b builder) build(c encodable) (state, journal) {
 	j.QuiesceIntent, j.HostWriteIntent = c.intents&1 != 0, c.intents&2 != 0
 	j.RenderIntent, j.MigrationIntent = c.intents&4 != 0, c.intents&8 != 0
 	j.StartupIntent, j.ActivationIntent = c.intents&16 != 0, c.intents&32 != 0
-	if j.MigrationIntent || j.StartupIntent {
-		j.HighWater = &j.Request.Release
-	}
 	if j.MigrationIntent {
-		j.SchemaBefore, j.Migration = ptr("27:28"), dispatch(1, newCommit)
+		j.Migration = dispatch(1, newCommit)
 	}
 	if c.recovery > 0 {
 		r := b.recoveries[c.recovery-1]
 		r.ProposedInstalled = copyOf(r.ProposedInstalled)
-		j.Recovery, j.ProposedInstalled = &r, copyOf(r.ProposedInstalled)
+		j.Recovery = &r
 	}
 	if c.completed {
 		s.Completion = ptr(b.completion)
@@ -186,7 +193,7 @@ func requireRecovery(t *testing.T, b builder, c encodable, s state, j journal) {
 				i.ConfigRevision, i.AppliedConfigRevision = 4, 4
 			}))
 		}
-		next, err := delivery.Recover(s, j, s.Expectation.Revision, r, proven)
+		next, err := delivery.Recover(s, j, s.Expectation.Revision, r, currentFor(j, r))
 		allowed := slices.Contains(want, r.Action)
 		if (err == nil) != allowed {
 			t.Fatalf("%+v: Recover(%s) = %v", c, r.Action, err)
@@ -235,7 +242,7 @@ func requireNoUnsafeStep(t *testing.T, b builder, c encodable, j journal) {
 		if step == protocol.StepMigrate {
 			run = dispatch(1, newCommit)
 		}
-		next, err := delivery.Begin(j, step, run)
+		next, err := delivery.Begin(j, step, run, current(delivery.WantedRelease(j)))
 		if err != nil {
 			continue
 		}

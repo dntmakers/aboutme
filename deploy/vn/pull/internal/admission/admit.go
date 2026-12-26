@@ -105,6 +105,9 @@ func (d Deps) admit(ctx context.Context, r protocol.Request, b protocol.Binding,
 	if err := d.inputsUnchanged(ctx, expected); err != nil {
 		return b, err
 	}
+	if err := d.runnable(ctx, r, e.Known); err != nil {
+		return b, err
+	}
 	if err := d.stage(ctx, r, b, expected.Installed, m.ReleaseJSON); err != nil {
 		return b, err
 	}

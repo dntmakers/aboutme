@@ -44,17 +44,16 @@ type OperationView struct {
 	MigrationIntent     bool             `json:"migration_intent"`
 	StartupIntent       bool             `json:"startup_intent"`
 	ActivationIntent    bool             `json:"activation_intent"`
-	SchemaBefore        *string          `json:"schema_before"`
-	MigrationState      *string          `json:"migration_state"`
 	Migration           *MigrationRun    `json:"migration"`
+	Database            *Versions        `json:"database"`
 	LastProposal        *Tag             `json:"last_proposal"`
 	AllowedActions      []RecoveryAction `json:"allowed_actions"`
 }
 
 func (o OperationView) Validate() error {
 	return cmp.Or(
-		o.NextRecoveryAttempt.Validate(), optional(o.PendingStep), optionalText(o.SchemaBefore),
-		optionalText(o.MigrationState), optional(o.Migration), optional(o.LastProposal),
+		o.NextRecoveryAttempt.Validate(), optional(o.PendingStep), optional(o.Migration),
+		optional(o.Database), optional(o.LastProposal),
 		each(o.AllowedActions), unique(o.AllowedActions, same),
 	)
 }

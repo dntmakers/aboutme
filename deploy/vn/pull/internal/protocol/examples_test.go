@@ -47,7 +47,7 @@ func decoders() map[string]decodeFunc {
 		"Baseline": as[protocol.Baseline], "BaselineFile": as[protocol.BaselineFile],
 		"BaselineSecret": as[protocol.BaselineSecret], "Permit": as[protocol.Permit],
 		"PermitUnit": as[protocol.PermitUnit], "Quiescence": as[protocol.Quiescence],
-		"QuiescenceUnit": as[protocol.QuiescenceUnit],
+		"QuiescenceUnit": as[protocol.QuiescenceUnit], "Versions": as[protocol.Versions],
 	}
 }
 
