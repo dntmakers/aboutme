@@ -55,10 +55,7 @@ func (s *Service) refreshNative(ctx context.Context, rawToken string) (nativeTok
 			return readErr
 		}
 		now := s.sessionMgr.now()
-		if liveErr := RequireLiveSession(sess, now); liveErr != nil {
-			return liveErr
-		}
-		if !now.Before(sess.AbsoluteExpiresAt) {
+		if nativeSessionDead(sess, now) {
 			return ErrSessionInvalid
 		}
 		if reused || latest.Generation >= nativeSessionPairLimit {

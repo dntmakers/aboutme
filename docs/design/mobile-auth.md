@@ -170,8 +170,7 @@ third-party one, and exempts an app that uses only its own accounts. Android
 shows every enabled provider. Create account in the app opens the web
 registration page.
 
-The app keeps the verifier and state in memory. If the system ends the app
-during sign-in, the person starts again.
+The app keeps the verifier and state in memory; if it ends, sign-in restarts.
 
 ## Codes
 
@@ -185,7 +184,8 @@ when the code is unconsumed and unexpired, the client, redirect, purpose and
 verifier match, the epoch is current, and the approving session has not been
 revoked. The last rule makes every existing revocation cover pending codes too.
 Any attempt that names a known code consumes it, whatever else is wrong.
-Presenting a consumed code again revokes the session it issued.
+Presenting a consumed code again, even without its verifier, revokes the session
+it issued if that is live; otherwise it changes nothing.
 
 ## Tokens
 
@@ -369,9 +369,9 @@ Migration 00026 only adds, so it raises no schema floor
   `issued_session_id` (cascade).
 
 Every foreign key has an index, and the application role gets row access only.
-An approval deletes at most 200 codes that expired over a day ago; the daily
-sweep deletes the pairs of ended sessions, then old sessions with their codes.
-The account export lists no sessions.
+An approval deletes at most 200 codes that expired over a day ago, and the
+[daily sweep](operations.md#scheduled-cleanup-and-audit) the rest. The account
+export lists no sessions.
 
 A server release from before this migration runs against it: it lists and
 revokes native rows, never authenticates one, and rolling back signs no browser

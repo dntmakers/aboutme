@@ -8,6 +8,8 @@ package store
 import (
 	"context"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 const deleteAuthenticationSecurityEventsPage = `-- name: DeleteAuthenticationSecurityEventsPage :execrows
@@ -64,32 +66,116 @@ func (q *Queries) DeleteCompletedMediaJobsPage(ctx context.Context, arg DeleteCo
 	return result.RowsAffected(), nil
 }
 
-const deleteEndedNativeSessionTokensPage = `-- name: DeleteEndedNativeSessionTokensPage :execrows
-WITH doomed AS MATERIALIZED (
-    SELECT held.id
-    FROM sessions AS session
+const deleteEndedNativeSessionTokensPage = `-- name: DeleteEndedNativeSessionTokensPage :many
+WITH batch AS MATERIALIZED (
+    SELECT ended.id, ended.absolute_expires_at
+    FROM (
+        (
+            SELECT expired.id, expired.absolute_expires_at
+            FROM sessions AS expired
+            WHERE expired.client = 'native'
+              AND expired.revoked_at IS NULL
+              AND expired.absolute_expires_at <= $1::timestamptz
+              AND (expired.absolute_expires_at, expired.id) >= ($2::timestamptz, $3::uuid)
+            ORDER BY expired.absolute_expires_at, expired.id
+            LIMIT LEAST($4::int, 1000)
+        )
+        UNION ALL
+        (
+            SELECT revoked.id, revoked.absolute_expires_at
+            FROM sessions AS revoked
+            WHERE revoked.client = 'native'
+              AND revoked.revoked_at IS NOT NULL
+              AND (revoked.absolute_expires_at, revoked.id) >= ($2::timestamptz, $3::uuid)
+            ORDER BY revoked.absolute_expires_at, revoked.id
+            LIMIT LEAST($4::int, 1000)
+        )
+    ) AS ended
+    ORDER BY ended.absolute_expires_at, ended.id
+    LIMIT LEAST($4::int, 1000)
+), doomed AS MATERIALIZED (
+    SELECT held.id, batch.id AS session_id
+    FROM batch
     CROSS JOIN LATERAL (
         SELECT pair.id
         FROM native_session_tokens AS pair
-        WHERE pair.session_id = session.id
-        LIMIT LEAST($1::int, 5000)
+        WHERE pair.session_id = batch.id
+        LIMIT LEAST($5::int, 5000)
         FOR UPDATE SKIP LOCKED
     ) AS held
-    WHERE session.client = 'native'
-      AND (session.revoked_at <= $2::timestamptz OR session.absolute_expires_at <= $2::timestamptz)
-    LIMIT LEAST($1::int, 5000)
+    LIMIT LEAST($5::int, 5000)
+), deleted AS (
+    DELETE FROM native_session_tokens
+    WHERE id = ANY (ARRAY(SELECT doomed.id FROM doomed))
 )
-DELETE FROM native_session_tokens
-WHERE id = ANY (ARRAY(SELECT doomed.id FROM doomed))
+SELECT batch.id AS session_id, batch.absolute_expires_at, count(doomed.id)::bigint AS pairs
+FROM batch
+LEFT JOIN doomed ON doomed.session_id = batch.id
+GROUP BY batch.id, batch.absolute_expires_at
+ORDER BY batch.absolute_expires_at, batch.id
 `
 
 type DeleteEndedNativeSessionTokensPageParams struct {
-	LimitRows int32
-	Now       time.Time
+	Now           time.Time
+	FromExpiresAt time.Time
+	FromID        uuid.UUID
+	LimitSessions int32
+	LimitRows     int32
 }
 
-func (q *Queries) DeleteEndedNativeSessionTokensPage(ctx context.Context, arg DeleteEndedNativeSessionTokensPageParams) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteEndedNativeSessionTokensPage, arg.LimitRows, arg.Now)
+type DeleteEndedNativeSessionTokensPageRow struct {
+	SessionID         uuid.UUID
+	AbsoluteExpiresAt time.Time
+	Pairs             int64
+}
+
+func (q *Queries) DeleteEndedNativeSessionTokensPage(ctx context.Context, arg DeleteEndedNativeSessionTokensPageParams) ([]DeleteEndedNativeSessionTokensPageRow, error) {
+	rows, err := q.db.Query(ctx, deleteEndedNativeSessionTokensPage,
+		arg.Now,
+		arg.FromExpiresAt,
+		arg.FromID,
+		arg.LimitSessions,
+		arg.LimitRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DeleteEndedNativeSessionTokensPageRow
+	for rows.Next() {
+		var i DeleteEndedNativeSessionTokensPageRow
+		if err := rows.Scan(&i.SessionID, &i.AbsoluteExpiresAt, &i.Pairs); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const deleteExpiredPendingAuthenticationsPage = `-- name: DeleteExpiredPendingAuthenticationsPage :execrows
+WITH candidates AS MATERIALIZED (
+    SELECT id FROM pending_authentications AS pending
+    WHERE pending.expires_at <= $1::timestamptz
+      AND NOT EXISTS (SELECT 1 FROM webauthn_ceremonies AS bound WHERE bound.pending_authentication_id = pending.id)
+    ORDER BY pending.expires_at, pending.id
+    LIMIT LEAST($2::int, 1000)
+    FOR UPDATE SKIP LOCKED
+)
+DELETE FROM pending_authentications AS pending
+USING candidates
+WHERE pending.id = candidates.id
+`
+
+type DeleteExpiredPendingAuthenticationsPageParams struct {
+	Cutoff    time.Time
+	LimitRows int32
+}
+
+func (q *Queries) DeleteExpiredPendingAuthenticationsPage(ctx context.Context, arg DeleteExpiredPendingAuthenticationsPageParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteExpiredPendingAuthenticationsPage, arg.Cutoff, arg.LimitRows)
 	if err != nil {
 		return 0, err
 	}
@@ -149,6 +235,13 @@ WITH candidates AS MATERIALIZED (
     WHERE session_id = ANY (ARRAY(SELECT candidates.id FROM candidates))
       AND expires_at <= $3::timestamptz
     FOR UPDATE SKIP LOCKED
+), codes AS MATERIALIZED (
+    SELECT code_digest
+    FROM native_authorization_codes
+    WHERE (approved_by = ANY (ARRAY(SELECT candidates.id FROM candidates))
+           OR issued_session_id = ANY (ARRAY(SELECT candidates.id FROM candidates)))
+      AND expires_at <= $3::timestamptz
+    FOR UPDATE SKIP LOCKED
 ), doomed AS MATERIALIZED (
     SELECT candidate.id
     FROM candidates AS candidate
@@ -171,6 +264,10 @@ WITH candidates AS MATERIALIZED (
             SELECT 1 FROM totp_enrollments AS enrollment
             WHERE enrollment.session_id = candidate.id
               AND enrollment.id NOT IN (SELECT enrollments.id FROM enrollments))
+      AND NOT EXISTS (
+            SELECT 1 FROM native_authorization_codes AS code
+            WHERE (code.approved_by = candidate.id OR code.issued_session_id = candidate.id)
+              AND code.code_digest NOT IN (SELECT codes.code_digest FROM codes))
 )
 DELETE FROM sessions AS session
 USING doomed
@@ -212,6 +309,58 @@ type DeleteExpiredSlugTombstonesPageParams struct {
 
 func (q *Queries) DeleteExpiredSlugTombstonesPage(ctx context.Context, arg DeleteExpiredSlugTombstonesPageParams) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteExpiredSlugTombstonesPage, arg.Cutoff, arg.LimitRows)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteExpiredTOTPEnrollmentsPage = `-- name: DeleteExpiredTOTPEnrollmentsPage :execrows
+WITH candidates AS MATERIALIZED (
+    SELECT id FROM totp_enrollments
+    WHERE expires_at <= $1::timestamptz
+    ORDER BY expires_at, id
+    LIMIT LEAST($2::int, 1000)
+    FOR UPDATE SKIP LOCKED
+)
+DELETE FROM totp_enrollments AS enrollment
+USING candidates
+WHERE enrollment.id = candidates.id
+`
+
+type DeleteExpiredTOTPEnrollmentsPageParams struct {
+	Cutoff    time.Time
+	LimitRows int32
+}
+
+func (q *Queries) DeleteExpiredTOTPEnrollmentsPage(ctx context.Context, arg DeleteExpiredTOTPEnrollmentsPageParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteExpiredTOTPEnrollmentsPage, arg.Cutoff, arg.LimitRows)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteExpiredWebAuthnCeremoniesPage = `-- name: DeleteExpiredWebAuthnCeremoniesPage :execrows
+WITH candidates AS MATERIALIZED (
+    SELECT id FROM webauthn_ceremonies
+    WHERE expires_at <= $1::timestamptz
+    ORDER BY expires_at, id
+    LIMIT LEAST($2::int, 1000)
+    FOR UPDATE SKIP LOCKED
+)
+DELETE FROM webauthn_ceremonies AS ceremony
+USING candidates
+WHERE ceremony.id = candidates.id
+`
+
+type DeleteExpiredWebAuthnCeremoniesPageParams struct {
+	Cutoff    time.Time
+	LimitRows int32
+}
+
+func (q *Queries) DeleteExpiredWebAuthnCeremoniesPage(ctx context.Context, arg DeleteExpiredWebAuthnCeremoniesPageParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteExpiredWebAuthnCeremoniesPage, arg.Cutoff, arg.LimitRows)
 	if err != nil {
 		return 0, err
 	}

@@ -94,11 +94,11 @@ func (s *Service) useNativeCode(ctx context.Context, attempt nativeCodeAttempt, 
 		if lockErr != nil {
 			return lockErr
 		}
-		now := s.sessionMgr.now()
 		if code.ConsumedAt != nil {
 			refusal = errNativeCodeInvalid
-			return s.endReplayedNativeSession(ctx, qtx, code, now)
+			return s.endReplayedNativeSession(ctx, qtx, user, code)
 		}
+		now := s.sessionMgr.now()
 		if consumeErr := qtx.ConsumeNativeAuthorizationCode(ctx, store.ConsumeNativeAuthorizationCodeParams{
 			CodeDigest: digest, ConsumedAt: now,
 		}); consumeErr != nil {
@@ -143,11 +143,26 @@ func nativeCodeUsable(attempt nativeCodeAttempt, purpose string, user store.User
 		code.AuthEpoch == user.AuthEpoch && approver.UserID == user.ID && approver.RevokedAt == nil
 }
 
-func (s *Service) endReplayedNativeSession(ctx context.Context, qtx *store.Queries, code store.NativeAuthorizationCode, now time.Time) error {
+func (s *Service) endReplayedNativeSession(ctx context.Context, qtx *store.Queries, user store.User, code store.NativeAuthorizationCode) error {
 	if code.IssuedSessionID == nil {
 		return nil
 	}
-	return s.endNativeSession(ctx, qtx, code.UserID, *code.IssuedSessionID, now)
+	issued, err := lockCallerSessionRow(ctx, qtx, user, *code.IssuedSessionID)
+	if errors.Is(err, ErrSessionInvalid) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	now := s.sessionMgr.now()
+	if nativeSessionDead(issued, now) {
+		return nil
+	}
+	return s.endNativeSession(ctx, qtx, user.ID, issued.ID, now)
+}
+
+func nativeSessionDead(sess store.Session, now time.Time) bool {
+	return sessionDead(sess, now) || !now.Before(sess.AbsoluteExpiresAt)
 }
 
 func (s *Service) endNativeSession(ctx context.Context, qtx *store.Queries, userID, sessionID uuid.UUID, now time.Time) error {

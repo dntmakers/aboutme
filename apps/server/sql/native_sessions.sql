@@ -57,12 +57,13 @@ WHERE id IN (
       AND live.absolute_expires_at >= sqlc.arg(now)::timestamptz
     ORDER BY live.last_seen_at DESC, live.id DESC
     OFFSET sqlc.arg(keep)::integer
-);
+)
+  AND revoked_at IS NULL;
 
 -- name: RevokeNativeSessionsPage :execrows
 UPDATE sessions
 SET revoked_at = sqlc.arg(now)::timestamptz
-WHERE id IN (
+WHERE id = ANY (ARRAY(
     SELECT live.id FROM sessions AS live
     WHERE live.client = 'native'
       AND live.revoked_at IS NULL
@@ -70,13 +71,15 @@ WHERE id IN (
     ORDER BY live.absolute_expires_at, live.id
     LIMIT sqlc.arg(limit_rows)
     FOR UPDATE SKIP LOCKED
-);
+));
 
 -- name: HasUnrevokedNativeSession :one
-SELECT EXISTS (
-    SELECT 1 FROM sessions
+SELECT count(*) > 0 FROM (
+    SELECT id FROM sessions
     WHERE client = 'native' AND revoked_at IS NULL AND absolute_expires_at > sqlc.arg(now)::timestamptz
-);
+    ORDER BY absolute_expires_at, id
+    LIMIT 1
+) AS unrevoked;
 
 -- name: SetNativeSessionProofs :one
 UPDATE sessions

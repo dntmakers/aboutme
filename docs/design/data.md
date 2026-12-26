@@ -135,8 +135,18 @@ order and skips the locks it does not need: sign-up and verification, provider
 account creation, resume writes including publish and rename, proposal
 decisions, reviews and blocks, and account deletion. Deleting a resume or an
 account locks its reviews, markers and blocks itself; its proposals follow by
-cascade, which keeps them last. The retention sweeps lock one table at a time
-and skip locked rows.
+cascade, which keeps them last.
+
+A path that changes sessions locks, after the `users` row, the session that
+makes the request or approved the code, then the `native_authorization_codes`
+row, then the app session that code issued, then its `native_session_tokens`
+rows. The app sign-in tests trace every transaction they run and fail when one
+locks a session, a code or a token pair before its `users` row.
+[Second factors](second-factor-authentication.md) order the rows between a
+session and its factor. The daily session cleanup takes no `users` row and never
+waits: it skips every locked row, including the rows a session delete would
+cascade to ([operations](operations.md#scheduled-cleanup-and-audit)). Every
+other retention step locks one table at a time and skips locked rows.
 
 Publish, rename, deletion of a published resume and account deletion take both
 `public_state` and `resumes` rows, always in that order. A review save, which
