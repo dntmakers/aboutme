@@ -182,7 +182,7 @@ jobs:
       - if: ${{ !cancelled() }}
         run: bash scripts/check-tool-versions.sh gitleaks
       - if: ${{ !cancelled() }}
-        run: gitleaks detect --redact --no-banner
+        run: gitleaks detect --redact --no-banner --log-opts="--full-history --diff-filter=tuxdb HEAD"
       - if: ${{ !cancelled() }}
         name: pnpm audit (repository root)
         run: bash scripts/npm-audit.sh .

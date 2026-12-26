@@ -110,7 +110,7 @@ fi
 grep -Fq "sqlc: want v$FIXTURE_SQLC, got v9.9.9" "$WORK/out" ||
   fail "CI tool check did not report the exact sqlc mismatch"
 
-grep -Fq 'gitleaks detect --redact --no-banner' "$ROOT/.github/workflows/ci.yml" \
+grep -Fq 'gitleaks detect --redact --no-banner --log-opts="--full-history --diff-filter=tuxdb HEAD"' "$ROOT/.github/workflows/ci.yml" \
   "$ROOT"/.github/actions/*/action.yml ||
   fail "GitHub CI does not run the full-history gitleaks gate"
 [ -x "$ROOT/scripts/generate-public-roots.mjs" ] ||
