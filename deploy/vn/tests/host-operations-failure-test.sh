@@ -448,6 +448,49 @@ done
 echo 'host operation crash boundaries passed'
 
 (
+  # shellcheck disable=SC1090
+  source <(sed -n '/^operation_load() {/,/^operation_change() /p' "$here/host/operation-state.sh"; sed -n '/^account_delete() {/,/^}/p' "$here/host/operation-account.sh"
+    sed -n '/^operation_effect() {/,/^}/p' "$here/host/operation-run.sh")
+  operation_initialize() { :; }
+  account_live() { :; }
+  operation_state() {
+    local record
+    record=$(cat <&3)
+    if [[ $1 == save ]] && jq -e "$fail_when" <<<"$record" >/dev/null && ((failures > 0)); then echo failed >>"$work/failed-saves"; return 1; fi
+    printf '%s\n' "$record" | tee "$work/effect-state"
+  }
+  account_container() {
+    command_rc=${1:+$container_rc} command_output=$work/output
+    operation_change '.intent="delete"' && ((container_rc != 9)) || return 1
+    printf 'deleted user=%s slugs=valid-slug\naccount-delete: end\n' "$user" >"$command_output"
+  }
+  state=$(new_state "$id") before=$state failures=1 fail_when=true
+  if operation_save || operation_change '.phase="closed"'; then fail 'failed save reported success'; fi
+  [[ $(jq -r .phase <<<"$state") == closed && $(jq -r .requestId <<<"$state") == "$id" ]] || fail 'a failed save destroyed the state in memory'
+  state=$before
+  if operation_set 'error("synthetic")' 2>/dev/null; then fail 'failed edit reported success'; fi
+  [[ $state == "$before" ]] || fail 'a failed edit destroyed the state in memory'
+  if (operation_state() { return 1; }; operation_load "$id" && exit 0; [[ -z $state ]]); then fail 'a failed load destroyed the state in memory'; fi
+  for case in 0:committed:transient 9:unknown:transient 0:committed:never; do
+    IFS=: read -r container_rc expected loss <<<"$case"
+    rm -f "$work/failed-saves" "$work/effect-state"
+    state=$(new_state "$id" | jq '.phase="accepted" | .confirmation=null | .expiresAt=null | .pendingVerb="apply"')
+    fail_when='.action.writeOutcome=="committed"' failures=1
+    (
+      # shellcheck disable=SC2030
+      if [[ $loss == transient ]]; then
+        rm() { failures=0; command rm "$@"; }
+      fi
+      operation_effect
+    ) >/dev/null 2>&1 && fail "a lost result reported success: $case"
+    saved_outcome=$(jq -r .action.writeOutcome "$work/effect-state")
+    if [[ $loss == never ]]; then [[ $saved_outcome == not_started && $(jq -r .intent "$work/effect-state") == delete ]] || fail 'an unsaved result lost its intent'
+    else [[ $saved_outcome == "$expected" ]] || fail "the known result was not kept: $case ($saved_outcome)"; fi
+  done
+)
+echo 'host operation failed saves passed'
+
+(
   operation_state() { :; }
   operation_load() { state=$(<"$work/prune-state"); }
   operation_save() { printf '%s\n' "$state" >"$work/prune-state"; }

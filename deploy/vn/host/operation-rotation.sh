@@ -22,19 +22,19 @@ rotation_proven() {
   [[ $(rotation_get ".rotation.proofs.$due") != true ]] || return 0
   jq -e --arg due "$due" '.challenge!=null and .challenge.phase==$due and .proofReceipt!=null and
     .proofReceipt.nonce==.challenge.nonce and .proofReceipt.result=="pass"' <<<"$state" >/dev/null || return 1
-  rotation_save_with --arg due "$due" '.rotation.proofs[$due]=true | .challenge=null | .proofReceipt=null'
+  operation_change --arg due "$due" '.rotation.proofs[$due]=true | .challenge=null | .proofReceipt=null'
 }
 
 rotation_challenge() {
   local nonce expires
   nonce=$(head -c32 /dev/urandom | basenc --base64url | tr -d '=\n') || return 1
   expires=$(date -u -d '+5 minutes' +%Y-%m-%dT%H:%M:%SZ) || return 1
-  rotation_save_with --arg phase "$1" --arg nonce "$nonce" --arg expiry "$expires" '.proofReceipt=null |
+  operation_change --arg phase "$1" --arg nonce "$nonce" --arg expiry "$expires" '.proofReceipt=null |
     .challenge={requestId,digest:(.release.server_image|split("@")[1]),phase:$phase,nonce:$nonce,expiresAt:$expiry}'
 }
 
 rotation_closed() {
-  rotation_save_with --arg outcome "$1" '.phase="closed" | .outcome=$outcome | .confirmation=null | .expiresAt=null |
+  operation_change --arg outcome "$1" '.phase="closed" | .outcome=$outcome | .confirmation=null | .expiresAt=null |
     .challenge=null | .proofReceipt=null | .intent="none" |
     if $outcome=="aborted" then .action.stagedKeyId=null | .recoveryCopy=null else . end'
 }
@@ -44,10 +44,10 @@ rotation_finish() {
   case $(rotation_get .phase) in
     planned)
       if [[ $(rotation_get .pendingVerb) == abort || $(date -u +%s) -ge $(date -u -d "$(rotation_get .expiresAt)" +%s) ]]; then
-        rotation_save_with '.phase="closed" | .outcome="aborted" | .confirmation=null | .expiresAt=null' || return 1
+        operation_change '.phase="closed" | .outcome="aborted" | .confirmation=null | .expiresAt=null' || return 1
       fi
       ;;
-    planning) rotation_save_with '.phase="closed" | .outcome="refused" | .confirmation=null | .expiresAt=null' || return 1 ;;
+    planning) operation_change '.phase="closed" | .outcome="refused" | .confirmation=null | .expiresAt=null' || return 1 ;;
     closed) [[ $(rotation_get .outcome) == suspended ]] || rotation_custody discard "$id" || return 1 ;;
     *) return 0 ;;
   esac
@@ -104,7 +104,7 @@ rotation_new() {
 }
 
 rotation_dispatch() {
-  rotation_save_with --arg verb "$1" '.pendingVerb=$verb | .reserved=true' || refuse
+  operation_change --arg verb "$1" '.pendingVerb=$verb | .reserved=true' || refuse
   request_start
   operation_output "$id"
 }
@@ -126,7 +126,7 @@ rotation_apply() {
     rotation_finish || true
     refuse
   fi
-  rotation_save_with '.phase="accepted" | .expiresAt=null | .confirmation=null' || refuse
+  operation_change '.phase="accepted" | .expiresAt=null | .confirmation=null' || refuse
   rotation_dispatch apply
 }
 
@@ -138,7 +138,7 @@ rotation_reacquire() {
     rotation_finish || true
     refuse
   fi
-  rotation_set '.outcome="pending" | .recoveryCopy=null | .rotation.purpose="switch" | .rotation.activeWrites=false |
+  operation_set '.outcome="pending" | .recoveryCopy=null | .rotation.purpose="switch" | .rotation.activeWrites=false |
     .rotation.zeroFirst=false | .rotation.zeroSecond=false | .rotation.proofs={prepared:true,maintenance:false,serving:false,retired:false}' || refuse
   rotation_step reencrypting || refuse
   rotation_dispatch resume
@@ -162,7 +162,7 @@ rotation_rebind() {
     return
   fi
   clock=$(rotation_clock) || refuse
-  rotation_set --argjson live "$live_release" --arg flags "$flags_hash" --arg secret "$db_secret_id" --arg boot "${clock% *}" \
+  operation_set --argjson live "$live_release" --arg flags "$flags_hash" --arg secret "$db_secret_id" --arg boot "${clock% *}" \
     --argjson at "${clock#* }" '.release=$live | .flagsHash=$flags | .dbSecretId=$secret | .challenge=null |
     .proofReceipt=null | .action.credentialsOffActive=null | .action.enrollmentsOffActive=null | .rotation.zeroFirst=false |
     .rotation.zeroSecond=false | .rotation.proofs.serving=false | .rotation.switchBootId=$boot | .rotation.switchMonotonic=$at' || refuse
@@ -203,7 +203,7 @@ rotation_resume() {
     quiesced) rotation_step switching || refuse ;;
     switched)
       if [[ $(rotation_get .kind) == view-pass-rotate ]]; then
-        rotation_set '.action.witnessVerified=true' || refuse
+        operation_set '.action.witnessVerified=true' || refuse
         rotation_complete complete
         return
       fi
@@ -262,7 +262,7 @@ rotation_request() {
   rotation_installed_supported && request_unit_stopped && account_attempts_stopped || refuse
   if [[ $(rotation_get .phase) == planning || $(rotation_get .phase) == planned ]]; then
     [[ $verb == resume || $verb == abort ]] || refuse
-    [[ $verb == resume ]] || rotation_save_with '.pendingVerb="abort"' || refuse
+    [[ $verb == resume ]] || operation_change '.pendingVerb="abort"' || refuse
     rotation_finish || refuse
     operation_output "$id"
     return
@@ -300,7 +300,7 @@ rotation_proof() {
   [[ -z $existing || $existing == "$result" ]] || refuse
   [[ $due == maintenance ]] || rotation_live || refuse
   if [[ -z $existing ]]; then
-    rotation_save_with --arg nonce "$nonce" --arg result "$result" '.proofReceipt={nonce:$nonce,result:$result}' || refuse
+    operation_change --arg nonce "$nonce" --arg result "$result" '.proofReceipt={nonce:$nonce,result:$result}' || refuse
   fi
   operation_output "$id"
 }
@@ -311,7 +311,7 @@ rotation_receipt() {
   [[ $(rotation_get .phase) != closed && $(rotation_get .recoveryCopy) != null && $(rotation_get .recoveryCopy.sha256) == "$digest" &&
     $(rotation_export_digest) == "$digest" ]] || refuse
   if [[ $(rotation_get .recoveryCopy.received) != true ]]; then
-    rotation_save_with '.recoveryCopy.received=true' || refuse
+    operation_change '.recoveryCopy.received=true' || refuse
   fi
   operation_output "$id"
 }
@@ -346,7 +346,7 @@ SQL
   return 1
 }
 
-rotation_stopped() {
+rotation_serving_stopped() {
   local unit unit_state exists
   for unit in aboutme-caddy aboutme-server; do
     unit_state=$(systemctl show --all --property=ActiveState --property=Job "$unit.service" 2>/dev/null) || return 1
@@ -356,9 +356,10 @@ rotation_stopped() {
     podman container exists "$unit" >/dev/null 2>&1 || exists=$?
     ((exists == 1)) || return 1
   done
-  systemctl is-active --quiet aboutme-maintenance || return 1
   rotation_backends_stopped
 }
+
+rotation_stopped() { systemctl is-active --quiet aboutme-maintenance && rotation_serving_stopped; }
 
 rotation_quiet() {
   # shellcheck source=deploy/vn/scripts/deploy-safety.sh
@@ -397,7 +398,7 @@ rotation_secret_replace() {
 }
 
 rotation_flags_render() {
-  sed -e "s/^TOTP_ACTIVE_KEY_SLOT=.*/TOTP_ACTIVE_KEY_SLOT=$1/" -e "s/^TOTP_PREVIOUS_KEY_SLOT=.*/TOTP_PREVIOUS_KEY_SLOT=$2/" "$rotation_flags_file" || return 1
+  sed -e "s/^TOTP_ACTIVE_KEY_SLOT=.*/TOTP_ACTIVE_KEY_SLOT=$1/" -e "s/^TOTP_PREVIOUS_KEY_SLOT=.*/TOTP_PREVIOUS_KEY_SLOT=$2/" -e '$a\' "$rotation_flags_file" || return 1
   grep -q '^TOTP_PREVIOUS_KEY_SLOT=' "$rotation_flags_file" || printf 'TOTP_PREVIOUS_KEY_SLOT=%s\n' "$2"
 }
 
@@ -405,7 +406,7 @@ rotation_flags_write() {
   local target tmp
   target=$(rotation_flags_render "$1" "$2" | sha256sum | cut -d' ' -f1) || return 1
   [[ $(rotation_get .rotation.flagsTarget) == null || $(rotation_get .rotation.flagsTarget) == "$target" ]] || return 1
-  rotation_set --arg target "$target" '.rotation.flagsTarget=$target' && rotation_intent flags || return 1
+  operation_set --arg target "$target" '.rotation.flagsTarget=$target' && rotation_intent flags || return 1
   [[ $(sha256sum "$rotation_flags_file" | cut -d' ' -f1) != "$target" ]] || return 0
   rm -f "${rotation_flags_file%/*}"/.flags.* || return 1
   tmp=$(mktemp "${rotation_flags_file%/*}/.flags.XXXXXX") || return 1
@@ -423,13 +424,13 @@ rotation_switch() {
   local next slot secret
   if [[ $(rotation_get .rotation.activeWrites) == false ]] && rotation_marker_absent; then
     if ! rotation_stopped; then
-      rotation_save_with '.rotation.proofs.maintenance=false' && rotation_quiesce
+      operation_change '.rotation.proofs.maintenance=false' && rotation_quiesce
       return
     fi
     [[ $(rotation_get .rotation.purpose) == retire ]] || rotation_staged || return 1
   fi
   rotation_saved && rotation_quiet || return 1
-  rotation_marker && rotation_save_with '.rotation.activeWrites=true' || return 1
+  rotation_marker && operation_change '.rotation.activeWrites=true' || return 1
   if rotation_written; then
     rotation_step starting
     return
@@ -437,13 +438,13 @@ rotation_switch() {
   if [[ $(rotation_get .kind) == view-pass-rotate ]]; then
     rotation_intent install && rotation_custody install "$id" view-key view-pass-key || return 1
     rotation_secret_replace view-pass-key && secret=$(rotation_secret_id view-pass-key) || return 1
-    rotation_set --arg secret "$secret" '.action.newSecretId=$secret' || return 1
+    operation_set --arg secret "$secret" '.action.newSecretId=$secret' || return 1
   elif [[ $(rotation_get .rotation.purpose) == switch ]]; then
     next=$(rotation_get .action.nextSlot) slot=$(rotation_get .action.activeSlot)
     rotation_intent install && rotation_custody install "$id" totp-key "totp-key-$next" || return 1
     rotation_secret_replace "totp-key-$next" && secret=$(rotation_secret_id "totp-key-$next") || return 1
     rotation_flags_write "$next" "$slot" || return 1
-    rotation_set --arg next "$next" --arg secret "$secret" '.rotation.secretIds[$next]=$secret | .action.previousSlot=.action.activeSlot |
+    operation_set --arg next "$next" --arg secret "$secret" '.rotation.secretIds[$next]=$secret | .action.previousSlot=.action.activeSlot |
       .action.previousKeyId=.action.activeKeyId | .action.activeSlot=$next | .action.activeKeyId=.action.stagedKeyId |
       .action.credentialsOffActive=null | .action.enrollmentsOffActive=null | .flagsHash=.rotation.flagsTarget | .rotation.flagsTarget=null' || return 1
   else
@@ -452,7 +453,7 @@ rotation_switch() {
     rotation_intent remove-secret || return 1
     podman secret rm "totp-key-$slot" >/dev/null 2>&1 || true
     ! podman secret exists "totp-key-$slot" >/dev/null 2>&1 || return 1
-    rotation_set --arg slot "$slot" '.rotation.secretIds[$slot]=null | .action.previousSlot=null | .action.previousKeyId=null |
+    operation_set --arg slot "$slot" '.rotation.secretIds[$slot]=null | .action.previousSlot=null | .action.previousKeyId=null |
       .flagsHash=.rotation.flagsTarget | .rotation.flagsTarget=null' || return 1
   fi
   rotation_step starting
@@ -469,7 +470,7 @@ rotation_start() {
     return
   fi
   clock=$(rotation_clock) || return 1
-  rotation_set --arg boot "${clock% *}" --argjson at "${clock#* }" '.rotation.switchBootId=$boot | .rotation.switchMonotonic=$at' &&
+  operation_set --arg boot "${clock% *}" --argjson at "${clock#* }" '.rotation.switchBootId=$boot | .rotation.switchMonotonic=$at' &&
     rotation_step switched || return 1
   if [[ $(rotation_get .kind) == view-pass-rotate && $(rotation_get .pendingVerb) == abort ]]; then rotation_closed unverified; fi
 }
@@ -495,7 +496,7 @@ rotation_effect() {
     case $verb:$step in
       plan:plan)
         rotation_plan || {
-          rotation_set '.phase="closed" | .outcome="refused" | .expiresAt=null | .confirmation=null'
+          operation_set '.phase="closed" | .outcome="refused" | .expiresAt=null | .confirmation=null'
           rc=1
         }
         ;;
@@ -513,6 +514,6 @@ rotation_effect() {
     esac
   fi
   rm -f "$operations_dir/$id/output"
-  rotation_save_with '.pendingVerb="none" | .intent="none"' || return 1
+  operation_change '.pendingVerb="none" | .intent="none"' || return 1
   return "$rc"
 }

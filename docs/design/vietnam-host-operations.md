@@ -258,9 +258,11 @@ The operator reads the stored text before confirming. It never enters the plan,
 an audit file, the journal or CI:
 
 - The read container's output goes to `/run/aboutme-operations/` (tmpfs, root
-  0700, files 0600), never to the data volume. The request process reads the
-  review lines into memory and removes the files before it replies. Exit traps,
-  request completion and daily retention remove files an interrupted run left.
+  0700, files 0600), never to the data volume. The request process creates the
+  review file before the unit starts, reads the lines into memory and removes
+  the file before it replies. The unit writes only into that existing file, so
+  it cannot leave text after the request process ended; it then closes the plan
+  as `refused`.
 - The review lines follow the plan's JSON line in the same SSH reply. `status`
   returns no text; a new `show-review` reads it again.
 - The wrapper holds the reply in memory, so no laptop file holds the text. It
@@ -289,6 +291,26 @@ The first `show-review`, even a refused one, saves a record with a review ID.
 Older host bundles reject that field and `install.sh` validates saved state, so
 they cannot be installed while the record is kept: host bundles are forward-only
 from that point.
+
+## Private temporary files
+
+Bash runs an `EXIT` trap when `HUP`, `INT`, `TERM` or `PIPE` ends the script, so
+the scripts need no trap per signal. `host-operations-review-test.sh` and
+`host-operations-test.sh` prove it for the unit, the request process and the
+wrapper. After a lost SSH session the request process either finishes or ends on
+a signal, and its trap runs in both cases. A stop or timeout by systemd ends the
+unit through its own trap. No trap runs after `SIGKILL` or a power cut:
+
+| File                                                      | Holds                              | Removed after a kill                                                       |
+| --------------------------------------------------------- | ---------------------------------- | -------------------------------------------------------------------------- |
+| `/run/aboutme-operations/<id>.review`, `.output`          | Review text, account IDs           | Daily retention or the request's next verb; a power cut clears tmpfs       |
+| `/run/aboutme/operation-<id>`                             | Re-encryption result with row IDs  | Daily retention; a power cut clears tmpfs                                  |
+| `/srv/data/host-operations/<id>/output`, `.write-*`       | Account IDs and slugs              | Daily retention, or the next attempt                                       |
+| `/etc/aboutme/secrets/**/.rotation-*`, `staging/<id>/`    | Keys the same directory holds      | The next key step of the request, or its closure                           |
+| `.host-operations-*` in `ABOUTME_INFRA_DIR` on the laptop | Part of an encrypted recovery copy | The next recovery copy download                                            |
+| The wrapper's temporary directory on the laptop           | The last closed JSON reply         | The operating system's cleanup of temporary files; contains no review text |
+
+Retention skips a request whose unit still runs.
 
 ## Audit and threat boundaries
 

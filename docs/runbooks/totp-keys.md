@@ -45,28 +45,40 @@ export DEPLOY_HOST=<host> ABOUTME_INFRA_DIR=<private-directory>
 bash deploy/vn/scripts/operations.sh plan totp-rotate
 bash deploy/vn/scripts/operations.sh apply <id> --confirm 'rotate-totp:<id>:<tag>:<active-slot>:<next-slot>'
 bash deploy/vn/scripts/operations.sh status <id>
-bash deploy/vn/scripts/operations.sh resume <id>
 ```
 
 Copy the confirmation from the plan. It expires after 15 minutes. Each command
 prints one JSON object; an exit code of 0 means the command was accepted, not
-that the rotation finished. Read `status` until the phase changes, then run
-`resume`. Repeat until the table's last row:
+that the rotation finished. When `status` shows `prepared`, start the proof
+script in a second terminal and leave it running:
 
-| `status` shows                   | Do next                                                                                                             |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `prepared`                       | `resume` saves the encrypted recovery copy and asks for the `prepared` proof. After it passes, `resume`.            |
-| `maintenance`                    | Users see 503. `resume` asks for the `maintenance` proof. Run it within five minutes, then `resume`.                |
-| `serving`                        | The new key is active and the old key is readable. `resume` starts re-encryption.                                   |
-| `reencrypting`                   | `resume` runs the next pass. Repeat until both off-active counts are 0.                                             |
-| `waiting`                        | Run the `serving` proof. At least ten minutes after the switch, `resume` takes the second count. Then run `retire`. |
-| `retiring`                       | `retire` saves the second recovery copy and opens the second window. Continue with `resume` and the proofs.         |
-| `retired`                        | Run the `retired` proof, then `resume`.                                                                             |
-| `closed` with outcome `complete` | Finished. Keep the encrypted copies and `/etc/aboutme/secrets/archive` for at least the 30-day backup window.       |
+```sh
+bash scripts/host-operations-proof.sh <id> <slug>
+```
 
-If a command loses its connection, read `status` and run `resume`. Never edit
-the flags, the secrets, or `/srv/data/host-operations`, and never clear the
-fence by hand. If a challenge expired, `verify` issues a new one.
+It asks the host for each challenge by itself and prints `<phase> pass`. Then
+work through the rows in order. `resume` and `retire` print `refused` while the
+last step still runs, without changing anything: wait a few seconds and repeat.
+
+| `status` shows                                  | Wait for the script to print | Then run                                                                                                                                                                 |
+| ----------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `prepared`                                      | `prepared pass`              | `resume`. It saves the encrypted recovery copy, then opens the first maintenance window. Users see 503.                                                                  |
+| `maintenance`                                   | `maintenance pass`           | `resume`. It switches the key and ends maintenance.                                                                                                                      |
+| `serving`                                       | nothing                      | `resume`. It re-encrypts the rows.                                                                                                                                       |
+| `reencrypting`                                  | nothing                      | `resume` again when the pass ended with an off-active count above 0 or null.                                                                                             |
+| `waiting`                                       | `serving pass`               | `resume` at least ten minutes after the switch, for the second count. The JSON does not change. Then `retire`; if it still prints `refused`, wait and repeat both.       |
+| `retiring` with `recoveryCopy.received` `false` | nothing                      | `resume`. It saves the second recovery copy, then opens the second maintenance window. Before this state appears, `recoveryCopy` still shows the first copy as received. |
+| `maintenance` again                             | `maintenance pass`           | `resume`. It removes the old key from the app and ends maintenance.                                                                                                      |
+| `retired`                                       | `retired pass`               | `resume`. The request closes and the script exits 0.                                                                                                                     |
+| `closed` with outcome `complete`                | `cleanup pass`               | Finished. Keep the encrypted copies and `/etc/aboutme/secrets/archive` for at least the 30-day backup window.                                                            |
+
+If the host finds a row on the old key when the second window opens, it keeps
+serving and returns to `reencrypting`; continue from that row.
+
+If a command loses its connection, read `status` and continue from its row.
+Never edit the flags, the secrets, or `/srv/data/host-operations`, and never
+clear the fence by hand. If a challenge expired, the script asks for a new one
+with `verify`; if it does not, run `verify` yourself.
 
 `abort` before the first key change returns to the old key. After the new ring
 serves, `abort` closes the request `suspended` and keeps both keys. It refuses

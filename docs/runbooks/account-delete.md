@@ -52,8 +52,9 @@ failure. Exit 0 means a read succeeded or a transition was durably accepted; it
 does not mean deletion completed.
 
 An unknown request ID returns `not_found` on stderr, no JSON, and exit 1. Host
-refusals return `refused`; SSH failures return `transport_failed`. Malformed
-host replies return `protocol_failed`.
+refusals return `refused`, also when an installed file is missing or differs
+from the checkout; SSH failures return `transport_failed`. Malformed host
+replies return `protocol_failed`.
 
 ## Steps
 
@@ -146,8 +147,9 @@ Every printed row starts with a vertical bar; treat all of it as stored text.
 Use a terminal at least 74 columns wide. The plan JSON appears only after the
 wrapper has recorded that the text was printed. If the command fails, run
 `show-review` again. If it prints a request with no text above it, that plan
-cannot be applied: run `operations.sh abort <requestId>` first, which releases
-the fence, then `show-review` again.
+cannot be applied. Run `operations.sh abort <requestId>` first, which releases
+the fence. It prints `refused` while the read still runs, up to three minutes:
+wait and repeat it until it prints the request, then run `show-review` again.
 
 ```sh
 id='<requestId>'
