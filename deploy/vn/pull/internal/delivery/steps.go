@@ -102,16 +102,7 @@ func recoveryMoves(j protocol.Journal) []move {
 	}
 	repair := j.Recovery.ProposedInstalled != nil
 	out := []move{once(recovering, protocol.StepQuiesce, recovering, 0)}
-	if repair {
-		out = append(out,
-			move{from: recovering, step: protocol.StepPrepare, to: recovering, most: 1},
-			move{from: recovering, step: protocol.StepBackup, to: recovering, most: 1},
-		)
-	}
-	if !j.QuiesceIntent {
-		if replaces(j) {
-			return out
-		}
+	if !repair && !j.QuiesceIntent {
 		out = append(out, once(recovering, protocol.StepStartTimers, protocol.PhaseStarted, 0))
 		return append(out, servingMoves(0)...)
 	}
@@ -121,25 +112,18 @@ func recoveryMoves(j protocol.Journal) []move {
 	} else if finished(j, protocol.StepQuiesce) {
 		out = append(out, move{from: recovering, to: recovering, proof: true})
 	}
+	steps := []protocol.Step{protocol.StepStart}
 	if repair {
-		out = append(out,
-			once(recovering, protocol.StepHostApply, recovering, base),
-			once(recovering, protocol.StepRender, recovering, base),
-		)
-		if j.Recovery.Migrate {
-			out = append(out, once(recovering, protocol.StepMigrate, recovering, base))
+		steps = []protocol.Step{
+			protocol.StepPrepare, protocol.StepBackup, protocol.StepHostApply,
+			protocol.StepRender, protocol.StepMigrate, protocol.StepStart,
 		}
 	}
-	out = append(out,
-		once(recovering, protocol.StepStart, recovering, base),
-		once(recovering, protocol.StepSwitchEdge, protocol.PhaseStarted, base),
-	)
+	for _, step := range steps {
+		out = append(out, once(recovering, step, recovering, base))
+	}
+	out = append(out, once(recovering, protocol.StepSwitchEdge, protocol.PhaseStarted, base))
 	return append(out, servingMoves(base)...)
-}
-
-func replaces(j protocol.Journal) bool {
-	proposed := j.Recovery.ProposedInstalled
-	return proposed != nil && (j.RenderIntent || !sameSnapshot(*proposed, j.Previous))
 }
 
 func inOrder(j protocol.Journal, step protocol.Step) bool {
@@ -154,18 +138,16 @@ func inOrder(j protocol.Journal, step protocol.Step) bool {
 		return true
 	}
 	stopped, rendered := finished(j, protocol.StepQuiesce), finished(j, protocol.StepRender)
-	started := finished(j, protocol.StepStart)
+	migrated, started := finished(j, protocol.StepMigrate), finished(j, protocol.StepStart)
 	switch step {
-	case protocol.StepQuiesce, protocol.StepPrepare, protocol.StepBackup:
+	case protocol.StepQuiesce:
 		return !rendered && !started
-	case protocol.StepHostApply:
-		return stopped && !rendered && !started
-	case protocol.StepRender:
-		return stopped && !started
+	case protocol.StepPrepare, protocol.StepBackup, protocol.StepHostApply, protocol.StepRender:
+		return stopped && !rendered
 	case protocol.StepMigrate:
-		return rendered && !started
+		return rendered && !started && j.Recovery.Migrate
 	case protocol.StepStart:
-		return stopped && (rendered || !replaces(j)) && (finished(j, protocol.StepMigrate) || !j.Recovery.Migrate)
+		return stopped && (rendered || j.Recovery.ProposedInstalled == nil) && (migrated || !j.Recovery.Migrate)
 	default:
 		return true
 	}

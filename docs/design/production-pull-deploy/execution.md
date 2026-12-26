@@ -29,8 +29,9 @@ pinned `ansible-pull` against the verified local repository, exact checkout SHA,
 one fork, and `deploy/vn/ansible/site.yml`. Never follow a moving branch or use
 `--only-if-changed`.
 
-Each step from host files to start first passes the
-[database check](recovery.md#database-check).
+Admission applies the [acceptance check](recovery.md#acceptance-check). Each
+step from host files to start first passes its
+[database check](recovery.md#database-check) again.
 
 | Transition               | Required behavior                                                                                                                                                                                                                              |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

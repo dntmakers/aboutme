@@ -33,7 +33,7 @@ func Admit(ctx context.Context, d Deps, r protocol.Request) (protocol.Binding, e
 		return protocol.Binding{}, fmt.Errorf("admission: read fence: %w", err)
 	}
 	if owner := alreadyAdmitted(f, b); owner != nil {
-		return *owner, d.confirmOwner(ctx, *owner)
+		return *owner, nil
 	}
 	if _, nextErr := d.next(f, r, b, d.Now()); nextErr != nil {
 		return protocol.Binding{}, nextErr
@@ -67,18 +67,15 @@ func alreadyAdmitted(f state.Fence, b protocol.Binding) *protocol.Binding {
 	return &owner
 }
 
-func (d Deps) admit(ctx context.Context, r protocol.Request, b protocol.Binding, e Evidence) (protocol.Binding, error) {
+func (d Deps) admit(ctx context.Context, r protocol.Request, b protocol.Binding, e delivery.Evidence) (protocol.Binding, error) {
 	f, err := d.Store.Fence(ctx)
 	if err != nil {
 		return b, fmt.Errorf("admission: read fence: %w", err)
 	}
 	if owner := alreadyAdmitted(f, b); owner != nil {
-		return *owner, d.confirmOwner(ctx, *owner)
+		return *owner, nil
 	}
 	if _, err = d.next(f, r, b, d.Now()); err != nil {
-		return b, err
-	}
-	if err = fresh(e, d.Now()); err != nil {
 		return b, err
 	}
 	session, err := d.Sessions.ForRequest(ctx, b.RequestHash)
@@ -96,16 +93,13 @@ func (d Deps) admit(ctx context.Context, r protocol.Request, b protocol.Binding,
 		return b, err
 	}
 	expected := f.Delivery.Expectation
-	if err := cmp.Or(
-		hostMatches(r, expected.Installed, m, f.MinimumTag),
-		floors(r.Mode, r.Release.Tag, e, m.TrackedFloor),
-	); err != nil {
+	if err := hostMatches(r, expected.Installed, m, f.MinimumTag); err != nil {
 		return b, err
 	}
 	if err := d.inputsUnchanged(ctx, expected); err != nil {
 		return b, err
 	}
-	if err := d.runnable(ctx, r, e.Known); err != nil {
+	if err := d.accept(ctx, r, expected.Installed, m.TrackedFloor, e); err != nil {
 		return b, err
 	}
 	if err := d.stage(ctx, r, b, expected.Installed, m.ReleaseJSON); err != nil {
@@ -146,7 +140,7 @@ func (d Deps) stage(ctx context.Context, r protocol.Request, b protocol.Binding,
 	return nil
 }
 
-func (d Deps) consume(ctx context.Context, r protocol.Request, b protocol.Binding, e Evidence, session protocol.Attendance) error {
+func (d Deps) consume(ctx context.Context, r protocol.Request, b protocol.Binding, e delivery.Evidence, session protocol.Attendance) error {
 	token, err := protocol.Token(b)
 	if err != nil {
 		return fmt.Errorf("admission: token: %w", err)
@@ -157,7 +151,7 @@ func (d Deps) consume(ctx context.Context, r protocol.Request, b protocol.Bindin
 		if nextErr != nil {
 			return nextErr
 		}
-		if nowErr := cmp.Or(fresh(e, now), armed(session, r, b, now)); nowErr != nil {
+		if nowErr := cmp.Or(e.Fresh(now), armed(session, r, b, now)); nowErr != nil {
 			return nowErr
 		}
 		at := string(protocol.NewTime(now))
@@ -175,18 +169,6 @@ func durable(err error) error {
 		return nil
 	}
 	return err
-}
-
-func (d Deps) confirm(ctx context.Context, still func(state.Fence) bool) error {
-	return durable(d.Store.UpdateFence(ctx, func(f *state.Fence) error {
-		return refuseUnless(still(*f), protocol.CodeStale)
-	}))
-}
-
-func (d Deps) confirmOwner(ctx context.Context, owner protocol.Binding) error {
-	return d.confirm(ctx, func(f state.Fence) bool {
-		return f.Delivery != nil && samePointee(f.Delivery.Owner, &owner)
-	})
 }
 
 func (d Deps) discardStaged(ctx context.Context) error {

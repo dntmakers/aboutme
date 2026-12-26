@@ -37,7 +37,15 @@ func Claim(j protocol.Journal, e protocol.Executor) (protocol.Journal, error) {
 	return j, nil
 }
 
-func Begin(j protocol.Journal, step protocol.Step, run *protocol.MigrationRun, db Database) (protocol.Journal, error) {
+func Begin(s protocol.DeliveryState, j protocol.Journal, step protocol.Step, run *protocol.MigrationRun, db Database) (protocol.Journal, error) {
+	switch {
+	case !same(s.Owner, &j.Binding):
+		return refuseJournal(protocol.CodeNotOwned)
+	case !Coherent(s, &j):
+		return refuseJournal(protocol.CodeUnsafeState)
+	case s.ConfigChange != nil && step != protocol.StepQuiesce:
+		return refuseJournal(protocol.CodeConfigOpen)
+	}
 	if !live(j) || (step == protocol.StepMigrate) != (run != nil) {
 		return refuseJournal(protocol.CodePrecondition)
 	}
@@ -66,7 +74,7 @@ func Begin(j protocol.Journal, step protocol.Step, run *protocol.MigrationRun, d
 		j.MigrationIntent = true
 		j.Migration = copied(run)
 	case protocol.StepStart:
-		if j.Recovery == nil || WantedRelease(j) != j.Previous.Release {
+		if j.Recovery == nil || j.Recovery.ProposedInstalled != nil {
 			j.StartupIntent = true
 		}
 	case protocol.StepActivate:
@@ -129,8 +137,6 @@ func Cleanup(j protocol.Journal, next protocol.Cleanup, completion *protocol.Com
 		return refuseJournal(protocol.CodeUnsafeState)
 	}
 	switch next {
-	case protocol.CleanupPending:
-		return recordMaintenance(j, maintenanceFailed)
 	case protocol.CleanupRunning:
 		if j.Cleanup == protocol.CleanupDone || j.Phase == protocol.PhaseComplete {
 			return refuseJournal(protocol.CodePrecondition)
@@ -151,16 +157,12 @@ func Cleanup(j protocol.Journal, next protocol.Cleanup, completion *protocol.Com
 	return j, nil
 }
 
-func recordMaintenance(j protocol.Journal, maintenanceFailed bool) (protocol.Journal, error) {
-	stopping := j.PendingStep != nil && *j.PendingStep == protocol.StepQuiesce
-	if !live(j) || j.Phase != protocol.PhaseRecovering || !j.QuiesceIntent || len(j.Proofs) > 0 ||
-		j.PendingStep != nil && (!stopping || !maintenanceFailed) {
+func StoppedWithoutMaintenance(j protocol.Journal) (protocol.Journal, error) {
+	if !live(j) || j.Phase != protocol.PhaseRecovering || j.PendingStep == nil || *j.PendingStep != protocol.StepQuiesce {
 		return refuseJournal(protocol.CodePrecondition)
 	}
-	if stopping {
-		j = finishStep(j, protocol.StepQuiesce)
-	}
-	j.MaintenanceFailed = maintenanceFailed
+	j = finishStep(j, protocol.StepQuiesce)
+	j.MaintenanceFailed = true
 	j.PendingStep = nil
 	return j, nil
 }
@@ -199,14 +201,7 @@ func failed(j protocol.Journal) protocol.Journal {
 	return j
 }
 
-func ReturnsToPrevious(s protocol.DeliveryState, j protocol.Journal, proposed protocol.Installed) bool {
-	enrolled := j.Previous
-	enrolled.BundleCommit = s.Expectation.Installed.BundleCommit
-	enrolled.BundleHash = s.Expectation.Installed.BundleHash
-	return sameSnapshot(proposed, enrolled)
-}
-
-func Recover(s protocol.DeliveryState, j protocol.Journal, revision uint64, r protocol.Recovery, db Database) (protocol.Journal, error) {
+func Recover(s protocol.DeliveryState, j protocol.Journal, revision uint64, r protocol.Recovery, o Offer) (protocol.Journal, error) {
 	switch {
 	case r.Validate() != nil:
 		return refuseJournal(protocol.CodeInvalidRequest)
@@ -218,8 +213,11 @@ func Recover(s protocol.DeliveryState, j protocol.Journal, revision uint64, r pr
 		return refuseJournal(protocol.CodeStale)
 	case !s.Expectation.Paused:
 		return refuseJournal(protocol.CodeNotPaused)
-	case !slices.Contains(AllowedActions(s, j), r.Action), !acceptable(s, j, r, db), nextAttempt(j) > protocol.MaxInteger:
+	case !slices.Contains(AllowedActions(s, j), r.Action), nextAttempt(j) > protocol.MaxInteger:
 		return refuseJournal(protocol.CodePrecondition)
+	}
+	if err := acceptable(s, r, o); err != nil {
+		return protocol.Journal{}, err
 	}
 	if r.ProposedInstalled != nil {
 		r.ProposedInstalled = copied(r.ProposedInstalled)
@@ -247,21 +245,21 @@ func recoverable(j protocol.Journal, action protocol.RecoveryAction) bool {
 	}
 }
 
-func acceptable(s protocol.DeliveryState, j protocol.Journal, r protocol.Recovery, db Database) bool {
-	if r.Action == protocol.ActionAbortUnchanged {
-		return !r.Migrate
-	}
-	release := j.Previous.Release
-	if proposed := r.ProposedInstalled; proposed != nil {
-		installed := s.Expectation.Installed
-		if proposed.MinimumTag != installed.MinimumTag || proposed.Release.Tag.Compare(installed.MinimumTag) < 0 ||
-			!reachable(s, *proposed) {
-			return false
+func acceptable(s protocol.DeliveryState, r protocol.Recovery, o Offer) error {
+	enrolled := s.Expectation.Installed
+	target := enrolled
+	if p := r.ProposedInstalled; p != nil {
+		target = *p
+		if p.MinimumTag != enrolled.MinimumTag || p.Release.Tag.Compare(enrolled.MinimumTag) < 0 || !reachable(s, *p) {
+			return Refusal{Code: protocol.CodePrecondition}
 		}
-		release = proposed.Release
+	} else if r.Migrate {
+		return Refusal{Code: protocol.CodePrecondition}
 	}
-	returns := r.ProposedInstalled == nil || sameServing(*r.ProposedInstalled, j.Previous)
-	return (!returns || !r.Migrate) && db.runs(release, r.Migrate)
+	if r.Action == protocol.ActionAbortUnchanged {
+		return nil
+	}
+	return Accept(EvidenceMode(enrolled, target.Release.Tag), enrolled, target, r.Migrate, o)
 }
 
 func reachable(s protocol.DeliveryState, proposed protocol.Installed) bool {
@@ -269,13 +267,6 @@ func reachable(s protocol.DeliveryState, proposed protocol.Installed) bool {
 	revision := proposed.ConfigRevision
 	return revision == proposed.AppliedConfigRevision &&
 		(revision == next || s.ConfigChange == nil && revision == next-1)
-}
-
-func EvidenceMode(j protocol.Journal, proposed protocol.Release) protocol.Mode {
-	if proposed.Tag.Compare(j.Previous.Release.Tag) < 0 {
-		return protocol.ModeRollback
-	}
-	return protocol.ModeDeploy
 }
 
 func Settle(j protocol.Journal, outcome protocol.Outcome) (protocol.Journal, error) {

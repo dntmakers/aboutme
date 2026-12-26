@@ -72,9 +72,9 @@ func TestTransitions_RefuseAContradictoryState(t *testing.T) {
 		for transition, call := range map[string]func() (state, error){
 			"admit":  func() (state, error) { return delivery.Admit(bad, j.Request, j.Binding) },
 			"resume": func() (state, error) { return delivery.Resume(bad, epoch, revision, proofHash(1)) },
-			"begin":  func() (state, error) { return delivery.BeginConfig(bad, epoch, revision, *change(3, nil)) },
+			"begin":  func() (state, error) { return delivery.BeginConfig(bad, epoch, revision, *change(3, nil), nil) },
 			"finish": func() (state, error) {
-				return delivery.FinishConfig(bad, epoch, revision, delivery.FinishedConfig{ChangeID: changeID})
+				return delivery.FinishConfig(bad, epoch, revision, delivery.FinishedConfig{ChangeID: changeID}, nil)
 			},
 			"commit":  func() (state, error) { return delivery.Commit(bad, j, *f.completion(s, protocol.TerminalSucceeded)) },
 			"release": func() (state, error) { return delivery.Release(bad, j.Binding) },

@@ -24,6 +24,7 @@ now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
 load() {
   [[ -f $file && ! -L $file ]] || die "$file is missing; run fence.sh init on a rebuilt host"
+  sync "$dir" || die "could not sync $dir"
   doc=$(<"$file")
   local tag
   minimum=$(jq -er '.minimum_release | select(type == "number" and . >= 0 and . == floor)' <<<"$doc" 2>/dev/null) ||
@@ -72,26 +73,38 @@ candidate_of() {
   release_number "$1" || die "'$1' is not a strict vMAJOR.MINOR.PATCH tag"
 }
 
-with_lock() {
-  local mode=$1 deadline=$((SECONDS + 30)) left=30 held
-  shift
+take_lock() {
+  local path=$1 mode=$2 safe=$3 deadline=$((SECONDS + 30)) left=30 held
   while true; do
-    exec {fd}>>"$lockfile"
-    flock "$mode" -w "$left" "$fd" || die "could not take $lockfile within 30 s"
-    held=$(stat -c '%d:%i' - <&"$fd") || die "could not inspect the held $lockfile"
-    [[ $held != "$(stat -Lc '%d:%i' "$lockfile" 2>/dev/null)" ]] || break
+    "$safe" "$path"
+    exec {fd}>>"$path" || die "could not open $path"
+    flock "$mode" -w "$left" "$fd" || die "could not take $path within 30 s"
+    held=$(stat -c '%d:%i' - <&"$fd") || die "could not inspect the held $path"
+    [[ $held != "$(stat -c '%d:%i' "$path" 2>/dev/null)" ]] || return 0
     exec {fd}>&-
     left=$((deadline - SECONDS))
-    ((left > 0)) || die "$lockfile was replaced while waiting; could not take the current file within 30 s"
+    ((left > 0)) || die "$path was replaced while waiting; could not take the current file within 30 s"
   done
+}
+
+unlinked_or_die() { [[ ! -L $1 ]] || die "$1 is a symlink"; }
+
+safe_bundle_lock() {
+  [[ -d ${1%/*} && ! -L ${1%/*} && $(stat -c '%u:%a' "${1%/*}") == 0:700 &&
+    -f $1 && ! -L $1 && $(stat -c '%u:%a' "$1") == 0:600 ]] || die "unsafe bundle lock"
+}
+
+with_lock() {
+  local mode=$1
+  shift
+  take_lock "$lockfile" "$mode" unlinked_or_die
   if [[ $dir == /var/lib/aboutme ]]; then notice_recheck_mount || die "invalid data mounts"; fi
   "$@"
 }
 
 with_bundle_lock() (
-  local path=/srv/data/host-operations/.bundle.lock entry bundle_fd
-  [[ -d ${path%/*} && ! -L ${path%/*} && $(stat -c '%u:%a' "${path%/*}") == 0:700 &&
-    -f $path && ! -L $path && $(stat -c '%u:%a' "$path") == 0:600 ]] || die "unsafe bundle lock"
+  local path=/srv/data/host-operations/.bundle.lock entry
+  safe_bundle_lock "$path"
   # Installation and notice adoption already hold an inherited exclusive lock.
   # Reuse its open description instead of waiting on our own caller.
   for entry in /proc/"$BASHPID"/fd/*; do
@@ -101,8 +114,7 @@ with_bundle_lock() (
       return
     fi
   done
-  exec {bundle_fd}>>"$path" || die "could not open bundle lock"
-  flock -x -w 30 "$bundle_fd" || die "could not take $path within 30 s"
+  take_lock "$path" -x safe_bundle_lock
   with_lock -x "$@"
 )
 

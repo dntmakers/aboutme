@@ -96,19 +96,20 @@ satisfies modern evidence rules. Record its actual tag, commit, and digests
 after attended installation and proof. Do not assume v0.8.13 qualifies. `F` is
 distinct from the monotonic security floor.
 
-| Authorization and mode          | Target restriction                                                                                     | Evidence and `publication`                                  |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- |
-| GitHub `deploy`                 | Target ≥ installed tag and ≥ `F`                                                                       | Modern; non-null                                            |
-| GitHub `rollback` or `activate` | Refused; automatic rollback allowlist is empty                                                         | No admission                                                |
-| SSH `deploy`                    | Target ≥ installed tag                                                                                 | Modern and non-null at/above `F`; legacy and null below `F` |
-| SSH `rollback`                  | Target < installed tag; [database check](recovery.md#database-check) and reviewed compatibility record | Modern and non-null at/above `F`; legacy and null below `F` |
-| SSH `activate`                  | Exact installed release and application digests                                                        | Modern and non-null at/above `F`; legacy and null below `F` |
+| Authorization and mode          | Target restriction                                    | Evidence and `publication`                                  |
+| ------------------------------- | ----------------------------------------------------- | ----------------------------------------------------------- |
+| GitHub `deploy`                 | Target ≥ installed tag and ≥ `F`                      | Modern; non-null                                            |
+| GitHub `rollback` or `activate` | Refused; automatic rollback allowlist is empty        | No admission                                                |
+| SSH `deploy`                    | Target ≥ installed tag                                | Modern and non-null at/above `F`; legacy and null below `F` |
+| SSH `rollback`                  | Target < installed tag; reviewed compatibility record | Modern and non-null at/above `F`; legacy and null below `F` |
+| SSH `activate`                  | Exact installed release and application digests       | Modern and non-null at/above `F`; legacy and null below `F` |
 
-Every target must meet the current security floor and existing privacy,
-document, migration, and CIMD guards. Recheck release ordering under admission
-locks. Equal-tag deployment permits configuration reapplication but requires the
-same tag object, source, and application digests. A lower target can never enter
-through `deploy`, even when migration manifests match.
+Every target must pass the [acceptance check](recovery.md#acceptance-check), the
+current security floor, and existing privacy and CIMD guards. Recheck release
+ordering under admission locks. Equal-tag deployment permits configuration
+reapplication but requires the same tag object, source, and application digests.
+A lower target can never enter through `deploy`, even when migration manifests
+match.
 
 Common image checks require the published, non-draft, non-prerelease GitHub
 Release identified by the request, exact tag/source binding, requested manifest

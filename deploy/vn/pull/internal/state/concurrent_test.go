@@ -22,7 +22,6 @@ func TestTwoUpdatersUnderTheRealLock(t *testing.T) {
 	p := state.Paths{
 		Fence:  filepath.Join(root, "fence.json"),
 		Data:   root,
-		Run:    root,
 		Status: filepath.Join(root, "status.json"),
 	}
 	d := deliveryState(t)

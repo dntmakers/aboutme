@@ -70,9 +70,9 @@ func TestRecover_ComparesTheReleaseWithTheLiveDatabase(t *testing.T) {
 		{"restore on a newer schema", restore, contract{2, 2}, contract{3, 2}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			db := currentFor(ended, tc.r)
-			db.Known, db.Live = tc.known.versions(), tc.live.versions()
-			_, err := delivery.Recover(s, ended, 9, tc.r, db)
+			o := offerFor(s, tc.r)
+			o.Database.Known, o.Database.Live = tc.known.versions(), tc.live.versions()
+			_, err := delivery.Recover(s, ended, 9, tc.r, o)
 			if want := map[bool]protocol.ErrorCode{false: protocol.CodePrecondition}[tc.accepts]; refusal(t, err) != want {
 				t.Errorf("Recover = %v, want %q", err, want)
 			}
@@ -80,16 +80,20 @@ func TestRecover_ComparesTheReleaseWithTheLiveDatabase(t *testing.T) {
 	}
 	t.Run("unmeasured", func(t *testing.T) {
 		for _, r := range []protocol.Recovery{repair, back, restore} {
-			if _, err := delivery.Recover(s, ended, 9, r, delivery.Database{}); refusal(t, err) != protocol.CodePrecondition {
+			o := offerFor(s, r)
+			o.Database = delivery.Database{}
+			if _, err := delivery.Recover(s, ended, 9, r, o); refusal(t, err) != protocol.CodePrecondition {
 				t.Errorf("Recover(%s) = %v", r.Action, err)
 			}
 		}
-		if _, err := delivery.Recover(s, ended, 9, plain(protocol.ActionAbortUnchanged), delivery.Database{}); err != nil {
+		if _, err := delivery.Recover(s, ended, 9, plain(protocol.ActionAbortUnchanged), delivery.Offer{}); err != nil {
 			t.Errorf("abort_unchanged starts nothing, but Recover = %v", err)
 		}
 	})
 	t.Run("versions of another release", func(t *testing.T) {
-		if _, err := delivery.Recover(s, ended, 9, repair, current(back.ProposedInstalled.Release)); refusal(t, err) != protocol.CodePrecondition {
+		o := offerFor(s, repair)
+		o.Database = current(back.ProposedInstalled.Release)
+		if _, err := delivery.Recover(s, ended, 9, repair, o); refusal(t, err) != protocol.CodePrecondition {
 			t.Errorf("Recover = %v", err)
 		}
 	})
@@ -97,7 +101,7 @@ func TestRecover_ComparesTheReleaseWithTheLiveDatabase(t *testing.T) {
 
 func TestBegin_ComparesTheReleaseWithTheLiveDatabase(t *testing.T) {
 	f := load(t)
-	_, deploy := f.owned(t, protocol.ModeDeploy)
+	s, deploy := f.owned(t, protocol.ModeDeploy)
 	_, rollback := f.owned(t, protocol.ModeRollback)
 	known := contract{2, 2}
 	pendingMigration, applied, newerSchema, newerDocument := contract{1, 2}, contract{2, 2}, contract{3, 2}, contract{2, 3}
@@ -135,17 +139,18 @@ func TestBegin_ComparesTheReleaseWithTheLiveDatabase(t *testing.T) {
 			for _, live := range tc.accepts {
 				accepted[live] = true
 			}
+			owned := with(s, func(s *state) { s.Owner = &tc.j.Binding })
 			db := delivery.Database{Release: delivery.WantedRelease(tc.j), Known: known.versions()}
 			for _, live := range []contract{pendingMigration, applied, newerSchema, newerDocument} {
 				db.Live = live.versions()
-				if _, err := delivery.Begin(tc.j, tc.step, tc.run, db); (err == nil) != accepted[live] {
+				if _, err := delivery.Begin(owned, tc.j, tc.step, tc.run, db); (err == nil) != accepted[live] {
 					t.Errorf("Begin on %+v = %v, want accepted %t", live, err, accepted[live])
 				}
 			}
 			for name, db := range map[string]delivery.Database{
 				"unmeasured": {}, "of another release": current(tc.j.Previous.Release),
 			} {
-				if _, err := delivery.Begin(tc.j, tc.step, tc.run, db); refusal(t, err) != protocol.CodePrecondition {
+				if _, err := delivery.Begin(owned, tc.j, tc.step, tc.run, db); refusal(t, err) != protocol.CodePrecondition {
 					t.Errorf("Begin %s = %v", name, err)
 				}
 			}

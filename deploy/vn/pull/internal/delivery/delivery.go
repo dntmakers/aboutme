@@ -74,7 +74,7 @@ func Resume(s protocol.DeliveryState, epoch protocol.UUID, revision uint64, poli
 	return s, nil
 }
 
-func BeginConfig(s protocol.DeliveryState, epoch protocol.UUID, revision uint64, c protocol.ConfigChange) (protocol.DeliveryState, error) {
+func BeginConfig(s protocol.DeliveryState, epoch protocol.UUID, revision uint64, c protocol.ConfigChange, j *protocol.Journal) (protocol.DeliveryState, error) {
 	enrolled := s.Expectation.Installed.ConfigRevision
 	switch {
 	case Contradictory(s):
@@ -96,13 +96,18 @@ func BeginConfig(s protocol.DeliveryState, epoch protocol.UUID, revision uint64,
 	case c.PreviousRevision != enrolled, c.NextRevision != enrolled+1:
 		return refuseState(protocol.CodeStale)
 	}
+	if c.RecoveryBinding != nil {
+		if code := unready(s, j); code != "" {
+			return refuseState(code)
+		}
+	}
 	c.RecoveryBinding = copied(c.RecoveryBinding)
 	s.ConfigChange = &c
 	s.Expectation.Revision++
 	return s, nil
 }
 
-func FinishConfig(s protocol.DeliveryState, epoch protocol.UUID, revision uint64, f FinishedConfig) (protocol.DeliveryState, error) {
+func FinishConfig(s protocol.DeliveryState, epoch protocol.UUID, revision uint64, f FinishedConfig, j *protocol.Journal) (protocol.DeliveryState, error) {
 	installed := &s.Expectation.Installed
 	change := s.ConfigChange
 	switch {
@@ -119,6 +124,11 @@ func FinishConfig(s protocol.DeliveryState, epoch protocol.UUID, revision uint64
 	case f.BundleCommit == nil && f.BundleHash != installed.BundleHash:
 		return refuseState(protocol.CodeDrift)
 	}
+	if f.Recovery != nil {
+		if code := unready(s, j); code != "" {
+			return refuseState(code)
+		}
+	}
 	if f.BundleCommit != nil {
 		installed.BundleCommit, installed.BundleHash = *f.BundleCommit, f.BundleHash
 	}
@@ -129,6 +139,18 @@ func FinishConfig(s protocol.DeliveryState, epoch protocol.UUID, revision uint64
 	s.ConfigChange = nil
 	s.Expectation.Revision++
 	return s, nil
+}
+
+func unready(s protocol.DeliveryState, j *protocol.Journal) protocol.ErrorCode {
+	if j == nil || !Coherent(s, j) {
+		return protocol.CodeUnsafeState
+	}
+	repairs := j.Recovery != nil && j.Recovery.ProposedInstalled != nil
+	if !live(*j) || j.Phase != protocol.PhaseRecovering || !repairs || j.PendingStep != nil ||
+		!finished(*j, protocol.StepQuiesce) || finished(*j, protocol.StepRender) {
+		return protocol.CodePrecondition
+	}
+	return ""
 }
 
 func Commit(s protocol.DeliveryState, j protocol.Journal, c protocol.Completion) (protocol.DeliveryState, error) {
@@ -162,7 +184,7 @@ func delivers(before protocol.Installed, j protocol.Journal, measured protocol.I
 	latest := measured.AppliedConfigRevision == measured.ConfigRevision
 	kept := measured.AppliedConfigRevision == before.AppliedConfigRevision
 	if j.Recovery == nil {
-		return latest && requested(before, j.Request, measured)
+		return latest && sameSnapshot(Claims(j.Request).Installs(j.Request.Mode, before), measured)
 	}
 	switch j.Recovery.Action {
 	case protocol.ActionAbortUnchanged:
@@ -174,16 +196,6 @@ func delivers(before protocol.Installed, j protocol.Journal, measured protocol.I
 		return latest && proposed != nil && proposed.ConfigRevision == measured.ConfigRevision &&
 			sameSnapshot(*proposed, measured)
 	}
-}
-
-func requested(before protocol.Installed, r protocol.Request, measured protocol.Installed) bool {
-	observer := r.Observer.Image
-	if r.Observer.Action == protocol.ObserverKeep {
-		observer = before.Observer
-	}
-	return measured.Release == r.Release && same(measured.Observer, observer) &&
-		measured.Server == r.Images.Server.AMD64Digest && measured.Web == r.Images.Web.AMD64Digest &&
-		measured.Caddy == r.Images.Caddy.AMD64Digest && measured.BundleHash == r.Coordinator.BundleHash
 }
 
 func Release(s protocol.DeliveryState, b protocol.Binding) (protocol.DeliveryState, error) {
@@ -239,9 +251,4 @@ func sameSnapshot(a, b protocol.Installed) bool {
 	a.ConfigRevision, a.AppliedConfigRevision = b.ConfigRevision, b.AppliedConfigRevision
 	a.PolicyHash, a.ToolchainHash = b.PolicyHash, b.ToolchainHash
 	return a == b
-}
-
-func sameServing(a, b protocol.Installed) bool {
-	a.BundleCommit, a.BundleHash = b.BundleCommit, b.BundleHash
-	return sameSnapshot(a, b)
 }

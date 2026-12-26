@@ -121,7 +121,7 @@ func (h *fakeHost) SetEnabled(_ context.Context, unit string, enabled bool) erro
 
 type fakeEvidence struct {
 	admission.RefusingSource
-	evidence admission.Evidence
+	evidence delivery.Evidence
 	err      error
 	calls    int
 	known    map[protocol.SHA]protocol.Versions
@@ -134,7 +134,7 @@ func (e *fakeEvidence) Known(ctx context.Context, source protocol.SHA) (protocol
 	return e.RefusingSource.Known(ctx, source)
 }
 
-func (e *fakeEvidence) ForRequest(context.Context, protocol.Request) (admission.Evidence, error) {
+func (e *fakeEvidence) ForRequest(context.Context, protocol.Request) (delivery.Evidence, error) {
 	e.calls++
 	return e.evidence, e.err
 }
@@ -291,11 +291,12 @@ func (x *fixture) bind(r *protocol.Request) {
 	r.ExpectedState = hash
 }
 
-func (x *fixture) evidenceFor(r protocol.Request) admission.Evidence {
+func (x *fixture) evidenceFor(r protocol.Request) delivery.Evidence {
 	floor := protocol.Tag("v0.9.8")
-	return admission.Evidence{
+	return delivery.Evidence{
 		Release: r.Release, Images: r.Images, Observer: r.Observer, BundleHash: r.Coordinator.BundleHash,
-		SchemaFloor: &floor, MigrationManifest: r.Compatibility.MigrationManifest,
+		BundleCommit: r.Coordinator.Commit,
+		SchemaFloor:  &floor, MigrationManifest: r.Compatibility.MigrationManifest,
 		Known: protocol.Versions{Migrations: []protocol.ID{1, 2, 4}, Documents: []protocol.ID{1, 2, 3}}, OldestRead: x.now.Add(-30 * time.Second),
 		Publication: r.Publication, RollbackEvidence: r.Compatibility.RollbackEvidenceHash,
 	}

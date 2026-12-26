@@ -189,8 +189,11 @@ func TestConfigurationTransitions(t *testing.T) {
 	owned, j := f.owned(t, protocol.ModeDeploy)
 	other := with(j.Binding, func(b *protocol.Binding) { b.Generation++ })
 	settled := with(owned, func(s *state) { s.Completion = f.completion(owned, protocol.TerminalSucceeded) })
+	stoppedRepair := with(j, recovering(f.repair("v0.10.1"), quiesced, did(protocol.StepQuiesce)))
 	begin := func(e protocol.UUID, revision, previous uint64, recovery *protocol.Binding) func(state) (state, error) {
-		return func(s state) (state, error) { return delivery.BeginConfig(s, e, revision, *change(previous, recovery)) }
+		return func(s state) (state, error) {
+			return delivery.BeginConfig(s, e, revision, *change(previous, recovery), &stoppedRepair)
+		}
 	}
 	requireStates(t, []stateCase{
 		{"begin", idle, begin(epoch, 9, 3, nil), ""},
@@ -199,7 +202,7 @@ func TestConfigurationTransitions(t *testing.T) {
 		{"begin at another revision", idle, begin(epoch, 8, 3, nil), protocol.CodeStale},
 		{"begin from another configuration", idle, begin(epoch, 9, 2, nil), protocol.CodeStale},
 		{"begin with a skipped revision", idle, func(s state) (state, error) {
-			return delivery.BeginConfig(s, epoch, 9, with(*change(3, nil), func(c *protocol.ConfigChange) { c.NextRevision = 5 }))
+			return delivery.BeginConfig(s, epoch, 9, with(*change(3, nil), func(c *protocol.ConfigChange) { c.NextRevision = 5 }), nil)
 		}, protocol.CodeStale},
 		{"begin while polling", with(idle, func(s *state) { s.Expectation.Paused = false }), begin(epoch, 9, 3, nil), protocol.CodeNotPaused},
 		{"begin twice", with(idle, func(s *state) { s.ConfigChange = change(3, nil) }), begin(epoch, 9, 3, nil), protocol.CodeConfigOpen},
@@ -214,7 +217,7 @@ func TestConfigurationTransitions(t *testing.T) {
 	finished := delivery.FinishedConfig{ChangeID: changeID, BundleHash: f.installed.BundleHash}
 	finish := func(edits ...func(*delivery.FinishedConfig)) func(state) (state, error) {
 		return func(s state) (state, error) {
-			return delivery.FinishConfig(s, epoch, 9, with(finished, edits...))
+			return delivery.FinishConfig(s, epoch, 9, with(finished, edits...), &stoppedRepair)
 		}
 	}
 	inRecovery := func(c *delivery.FinishedConfig) { c.Recovery = ptr(j.Binding) }
@@ -227,10 +230,10 @@ func TestConfigurationTransitions(t *testing.T) {
 		{"finish in recovery", repairing, finish(inRecovery), ""},
 		{"finish without a change", idle, finish(), protocol.CodePrecondition},
 		{"finish in another epoch", open, func(s state) (state, error) {
-			return delivery.FinishConfig(s, otherEpoch, 9, finished)
+			return delivery.FinishConfig(s, otherEpoch, 9, finished, nil)
 		}, protocol.CodeStale},
 		{"finish at another revision", open, func(s state) (state, error) {
-			return delivery.FinishConfig(s, epoch, 10, finished)
+			return delivery.FinishConfig(s, epoch, 10, finished, nil)
 		}, protocol.CodeStale},
 		{"finish another change", open, finish(func(c *delivery.FinishedConfig) { c.ChangeID = otherEpoch }), protocol.CodeStale},
 		{"finish an ordinary change as recovery", open, finish(inRecovery), protocol.CodeStale},
@@ -255,7 +258,7 @@ func TestConfigurationTransitions(t *testing.T) {
 		{"applied", applied, func(i *protocol.Installed) { i.AppliedConfigRevision = 4 }},
 		{"bundle", newBundle, func(i *protocol.Installed) { i.BundleCommit, i.BundleHash = newCommit, proofHash(60) }},
 	} {
-		got, err := delivery.FinishConfig(open, epoch, 9, with(finished, tc.edit))
+		got, err := delivery.FinishConfig(open, epoch, 9, with(finished, tc.edit), nil)
 		want := with(idle, func(s *state) {
 			s.Expectation.Revision, s.Expectation.Installed.ConfigRevision = 10, 4
 			tc.want(&s.Expectation.Installed)
@@ -264,9 +267,47 @@ func TestConfigurationTransitions(t *testing.T) {
 			t.Errorf("%s: FinishConfig = %+v, %v", tc.name, got, err)
 		}
 	}
-	got, err := delivery.BeginConfig(idle, epoch, 9, *change(3, nil))
+	got, err := delivery.BeginConfig(idle, epoch, 9, *change(3, nil), nil)
 	if err != nil || !reflect.DeepEqual(got, with(open, func(s *state) { s.Expectation.Revision = 10 })) {
 		t.Errorf("BeginConfig = %+v, %v", got, err)
+	}
+}
+
+func TestRepairChange_NeedsConsumersStoppedByALiveAttempt(t *testing.T) {
+	f := load(t)
+	owned, admitted := f.owned(t, protocol.ModeDeploy)
+	open := with(owned, func(s *state) { s.ConfigChange = change(3, &admitted.Binding) })
+	stopped := with(admitted, recovering(f.repair("v0.10.1"), quiesced, did(protocol.StepQuiesce)))
+	for _, tc := range []struct {
+		name string
+		j    *journal
+		code protocol.ErrorCode
+	}{
+		{"stopped", &stopped, ""},
+		{"maintenance failed", ptr(with(stopped, func(j *journal) { j.MaintenanceFailed = true })), ""},
+		{"return to the previous release", ptr(with(stopped, func(j *journal) { j.Recovery = ptr(f.returning()) })), ""},
+		{"no journal", nil, protocol.CodeUnsafeState},
+		{"another journal", ptr(with(stopped, func(j *journal) { j.Binding.Generation++ })), protocol.CodeUnsafeState},
+		{"next attempt before its stop", ptr(with(stopped, did())), protocol.CodePrecondition},
+		{"crashed attempt", ptr(with(stopped, cleaned(protocol.CleanupUnknown))), protocol.CodePrecondition},
+		{"never claimed", ptr(with(stopped, func(j *journal) { j.Executor = nil })), protocol.CodePrecondition},
+		{"step under way", ptr(with(stopped, pending(protocol.StepPrepare))), protocol.CodePrecondition},
+		{"rendered", ptr(with(stopped, did(protocol.StepQuiesce, protocol.StepRender))), protocol.CodePrecondition},
+		{"restore", ptr(with(stopped, func(j *journal) { j.Recovery = ptr(plain(protocol.ActionRestorePrevious)) })), protocol.CodePrecondition},
+		{"first execution", ptr(with(admitted, running(protocol.PhaseQuiescent, quiesced, did(protocol.StepQuiesce)))), protocol.CodePrecondition},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := delivery.BeginConfig(owned, epoch, 9, *change(3, &admitted.Binding), tc.j)
+			if got := refusal(t, err); got != tc.code {
+				t.Errorf("BeginConfig = %q, want %q", got, tc.code)
+			}
+			_, err = delivery.FinishConfig(open, epoch, 9, delivery.FinishedConfig{
+				ChangeID: changeID, Recovery: &admitted.Binding, BundleHash: f.installed.BundleHash,
+			}, tc.j)
+			if got := refusal(t, err); got != tc.code {
+				t.Errorf("FinishConfig = %q, want %q", got, tc.code)
+			}
+		})
 	}
 }
 
@@ -345,6 +386,8 @@ func TestCommitAndRelease(t *testing.T) {
 		{"unknown outcome", owned, commit("failed"), protocol.CodePrecondition},
 		{"succeeded with another image", owned, commit(protocol.TerminalSucceeded, func(i *protocol.Installed) { i.Web = proofHash(63) }), protocol.CodeDrift},
 		{"succeeded with other host files", owned, commit(protocol.TerminalSucceeded, func(i *protocol.Installed) { i.BundleHash = proofHash(63) }), protocol.CodeDrift},
+		{"succeeded with another bundle commit", owned, commit(protocol.TerminalSucceeded, func(i *protocol.Installed) { i.BundleCommit = newCommit }), protocol.CodeDrift},
+		{"succeeded with the old maintenance image", owned, commit(protocol.TerminalSucceeded, func(i *protocol.Installed) { i.Maintenance = f.installed.Maintenance }), protocol.CodeDrift},
 		{"succeeded without the observer", owned, commit(protocol.TerminalSucceeded, func(i *protocol.Installed) { i.Observer = nil }), protocol.CodeDrift},
 		{"repaired with another image than proposed", owned, commit(protocol.TerminalRepaired, func(i *protocol.Installed) { i.Web = proofHash(63) }), protocol.CodeDrift},
 		{"journal that is not ready", owned, commitFrom(func(j *journal) { j.Phase = protocol.PhaseSmoke }), protocol.CodePrecondition},
@@ -391,7 +434,7 @@ func TestStateTransitions_RefuseIntegerExhaustion(t *testing.T) {
 		return delivery.Admit(s, r, bind(t, r))
 	}
 	begin := func(s state) (state, error) {
-		return delivery.BeginConfig(s, epoch, s.Expectation.Revision, *change(s.Expectation.Installed.ConfigRevision, nil))
+		return delivery.BeginConfig(s, epoch, s.Expectation.Revision, *change(s.Expectation.Installed.ConfigRevision, nil), nil)
 	}
 	requireStates(t, []stateCase{
 		{"last pause", at(idle, last-1), func(s state) (state, error) { return delivery.Pause(s, epoch, last-1) }, ""},
@@ -404,10 +447,10 @@ func TestStateTransitions_RefuseIntegerExhaustion(t *testing.T) {
 		{"begin the last configuration", with(idle, func(s *state) {
 			s.Expectation.Installed.ConfigRevision = last
 		}), func(s state) (state, error) {
-			return delivery.BeginConfig(s, epoch, 9, *change(last, nil))
+			return delivery.BeginConfig(s, epoch, 9, *change(last, nil), nil)
 		}, protocol.CodePrecondition},
 		{"finish", with(at(idle, last), func(s *state) { s.ConfigChange = change(3, nil) }), func(s state) (state, error) {
-			return delivery.FinishConfig(s, epoch, last, delivery.FinishedConfig{ChangeID: changeID, BundleHash: f.installed.BundleHash})
+			return delivery.FinishConfig(s, epoch, last, delivery.FinishedConfig{ChangeID: changeID, BundleHash: f.installed.BundleHash}, nil)
 		}, protocol.CodePrecondition},
 		{"commit", at(owned, last), func(s state) (state, error) {
 			return delivery.Commit(s, f.ready(ownedJournal, protocol.TerminalAborted), *f.completion(s, protocol.TerminalAborted))

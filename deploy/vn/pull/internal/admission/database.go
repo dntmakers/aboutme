@@ -10,30 +10,39 @@ import (
 	"danny.vn/aboutme/deploy/vn/pull/internal/protocol"
 )
 
-func (d Deps) Recover(ctx context.Context, s protocol.DeliveryState, j protocol.Journal, revision uint64, r protocol.Recovery) (protocol.Journal, error) {
-	if r.Action == protocol.ActionAbortUnchanged {
-		return delivery.Recover(s, j, revision, r, delivery.Database{})
+func (d Deps) Recover(
+	ctx context.Context, s protocol.DeliveryState, j protocol.Journal, revision uint64, r protocol.Recovery,
+	tracked protocol.Tag, e *delivery.Evidence,
+) (protocol.Journal, error) {
+	o := delivery.Offer{Policy: d.Policy, Evidence: e, Tracked: tracked, Now: d.Now()}
+	if r.Action != protocol.ActionAbortUnchanged {
+		release := s.Expectation.Installed.Release
+		if r.ProposedInstalled != nil {
+			release = r.ProposedInstalled.Release
+		}
+		var err error
+		if o.Database, err = d.database(ctx, release); err != nil {
+			return protocol.Journal{}, err
+		}
 	}
-	release := j.Previous.Release
-	if r.ProposedInstalled != nil {
-		release = r.ProposedInstalled.Release
-	}
-	db, err := d.database(ctx, release)
-	if err != nil {
-		return protocol.Journal{}, err
-	}
-	return delivery.Recover(s, j, revision, r, db)
+	return delivery.Recover(s, j, revision, r, o)
 }
 
 func (d Deps) Begin(ctx context.Context, j protocol.Journal, step protocol.Step, run *protocol.MigrationRun) (protocol.Journal, error) {
-	if !delivery.NeedsDatabase(step) {
-		return delivery.Begin(j, step, run, delivery.Database{})
-	}
-	db, err := d.database(ctx, delivery.WantedRelease(j))
+	f, err := d.Store.Fence(ctx)
 	if err != nil {
+		return protocol.Journal{}, fmt.Errorf("admission: read fence: %w", err)
+	}
+	if err = CheckOwner(f, j); err != nil {
 		return protocol.Journal{}, err
 	}
-	return delivery.Begin(j, step, run, db)
+	var db delivery.Database
+	if delivery.NeedsDatabase(step) {
+		if db, err = d.database(ctx, delivery.WantedRelease(j)); err != nil {
+			return protocol.Journal{}, err
+		}
+	}
+	return delivery.Begin(*f.Delivery, j, step, run, db)
 }
 
 func (d Deps) database(ctx context.Context, release protocol.Release) (delivery.Database, error) {
@@ -56,13 +65,15 @@ func (d Deps) live(ctx context.Context) (protocol.Versions, error) {
 	return live, nil
 }
 
-func (d Deps) runnable(ctx context.Context, r protocol.Request, known protocol.Versions) error {
-	if r.Mode == protocol.ModeActivate {
-		return nil
+func (d Deps) accept(ctx context.Context, r protocol.Request, enrolled protocol.Installed, tracked protocol.Tag, e delivery.Evidence) error {
+	o := delivery.Offer{Policy: d.Policy, Evidence: &e, Tracked: tracked, Now: d.Now()}
+	if r.Mode != protocol.ModeActivate {
+		live, err := d.live(ctx)
+		if err != nil {
+			return err
+		}
+		o.Database = delivery.Database{Release: r.Release, Known: e.Known, Live: live}
 	}
-	live, err := d.live(ctx)
-	if err != nil {
-		return err
-	}
-	return refuseUnless(delivery.Covers(known, live, r.Mode == protocol.ModeDeploy), protocol.CodePrecondition)
+	target := delivery.Claims(r).Installs(r.Mode, enrolled)
+	return delivery.Accept(r.Mode, enrolled, target, r.Mode == protocol.ModeDeploy, o)
 }

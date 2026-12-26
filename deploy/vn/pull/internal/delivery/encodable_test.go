@@ -18,18 +18,6 @@ type encodable struct {
 	change    int
 }
 
-func current(release protocol.Release) delivery.Database {
-	same := contract{2, 2}.versions()
-	return delivery.Database{Release: release, Known: same, Live: same}
-}
-
-func currentFor(j journal, r protocol.Recovery) delivery.Database {
-	if r.ProposedInstalled != nil {
-		return current(r.ProposedInstalled.Release)
-	}
-	return current(j.Previous.Release)
-}
-
 type builder struct {
 	s          state
 	j          journal
@@ -153,7 +141,7 @@ func TestEveryEncodableState_HasItsDesignedExit(t *testing.T) {
 			}
 		}
 		if c.change == 0 && !c.completed {
-			requireNoUnsafeStep(t, b, c, j)
+			requireNoUnsafeStep(t, c, s, j)
 			sameState, sameJournal := b.build(c)
 			if !reflect.DeepEqual(s, sameState) || !reflect.DeepEqual(j, sameJournal) {
 				t.Fatalf("%+v: an input changed", c)
@@ -193,7 +181,7 @@ func requireRecovery(t *testing.T, b builder, c encodable, s state, j journal) {
 				i.ConfigRevision, i.AppliedConfigRevision = 4, 4
 			}))
 		}
-		next, err := delivery.Recover(s, j, s.Expectation.Revision, r, currentFor(j, r))
+		next, err := delivery.Recover(s, j, s.Expectation.Revision, r, offerFor(s, r))
 		allowed := slices.Contains(want, r.Action)
 		if (err == nil) != allowed {
 			t.Fatalf("%+v: Recover(%s) = %v", c, r.Action, err)
@@ -235,14 +223,14 @@ func requireRelease(t *testing.T, c encodable, s state, j journal) {
 	}
 }
 
-func requireNoUnsafeStep(t *testing.T, b builder, c encodable, j journal) {
+func requireNoUnsafeStep(t *testing.T, c encodable, s state, j journal) {
 	t.Helper()
 	for _, step := range protocol.Steps() {
 		var run *protocol.MigrationRun
 		if step == protocol.StepMigrate {
 			run = dispatch(1, newCommit)
 		}
-		next, err := delivery.Begin(j, step, run, current(delivery.WantedRelease(j)))
+		next, err := delivery.Begin(s, j, step, run, current(delivery.WantedRelease(j)))
 		if err != nil {
 			continue
 		}

@@ -2,9 +2,11 @@ package admission_test
 
 import (
 	"io"
+	"strings"
 	"testing"
 
 	"danny.vn/aboutme/deploy/vn/pull/internal/admission"
+	"danny.vn/aboutme/deploy/vn/pull/internal/delivery"
 	"danny.vn/aboutme/deploy/vn/pull/internal/protocol"
 )
 
@@ -90,7 +92,7 @@ func TestRecover_MeasuresTheDatabase(t *testing.T) {
 				r.ProposedInstalled = put(j.Previous)
 			}
 			tc.edit(x)
-			_, err := x.deps().Recover(t.Context(), x.state, j, x.state.Expectation.Revision, r)
+			_, err := x.deps().Recover(t.Context(), x.state, j, x.state.Expectation.Revision, r, "v0.10.0", nil)
 			if tc.code == "" {
 				must(t, err)
 			} else {
@@ -109,6 +111,7 @@ func TestBegin_MeasuresTheDatabaseForEachStepThatNeedsIt(t *testing.T) {
 	j.Executor = &protocol.Executor{BootID: "0000000e-0000-4000-8000-00000000000e", InvocationID: "1"}
 	x.evidence.known = map[protocol.SHA]protocol.Versions{x.request.Release.SourceCommit: x.host.live}
 	x.host.liveErr = io.ErrUnexpectedEOF
+	x.seed(x.ownerOperation("deploy"))
 	_, err := x.deps().Begin(t.Context(), j, protocol.StepPrepare, nil)
 	must(t, err)
 	if got := x.traced("read "); len(got) != 0 {
@@ -126,4 +129,28 @@ func TestBegin_MeasuresTheDatabaseForEachStepThatNeedsIt(t *testing.T) {
 	if got := x.traced("read "); len(got) != 3 {
 		t.Errorf("reads = %v, want one for each call", got)
 	}
+}
+
+func TestBegin_StopsTheConsumersBesideTheOpenChangeOfItsRepair(t *testing.T) {
+	x := newFixture(t)
+	j := x.recoveringOwner()
+	j.FinishedSteps, j.QuiesceIntent, j.RenderIntent = []protocol.Step{}, false, false
+	x.evidence.known = map[protocol.SHA]protocol.Versions{j.Previous.Release.SourceCommit: x.host.live}
+	x.state.ConfigChange = openChange()
+	x.state.ConfigChange.RecoveryBinding = x.state.Owner
+	x.seed(strings.Replace(x.ownerOperation("deploy"), "v0.10.0", "v0.9.9", 1))
+	begun, err := x.deps().Begin(t.Context(), j, protocol.StepQuiesce, nil)
+	must(t, err)
+	stopped, err := delivery.Finish(begun, protocol.PhaseRecovering, nil)
+	must(t, err)
+	stopped.Proofs = []protocol.Hash{digest("1")}
+	_, err = x.deps().Begin(t.Context(), stopped, protocol.StepRender, nil)
+	wantCode(t, err, protocol.CodeConfigOpen)
+	x.state.ConfigChange = nil
+	x.seed(strings.Replace(x.ownerOperation("deploy"), "v0.10.0", "v0.9.9", 1))
+	_, err = x.deps().Begin(t.Context(), stopped, protocol.StepRender, nil)
+	must(t, err)
+	x.seed(x.ownerOperation("rollback"))
+	_, err = x.deps().Begin(t.Context(), stopped, protocol.StepRender, nil)
+	wantCode(t, err, protocol.CodeUnsafeState)
 }

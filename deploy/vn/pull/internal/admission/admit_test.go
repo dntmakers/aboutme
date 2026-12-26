@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"danny.vn/aboutme/deploy/vn/pull/internal/admission"
+	"danny.vn/aboutme/deploy/vn/pull/internal/delivery"
 	"danny.vn/aboutme/deploy/vn/pull/internal/protocol"
 	"danny.vn/aboutme/deploy/vn/pull/internal/state"
 )
@@ -186,6 +187,10 @@ func requestRefusals() []refusal {
 		{"denied commit", protocol.CodeEvidenceRefused, func(x *fixture) {
 			x.policy.DeniedCommits = []protocol.SHA{x.request.Coordinator.Commit}
 		}},
+		{"denied approval run", protocol.CodeEvidenceRefused, func(x *fixture) {
+			approved(x)
+			x.policy.DeniedRuns = []protocol.ID{x.request.Authorization.RunID}
+		}},
 		{"denied run", protocol.CodeEvidenceRefused, func(x *fixture) {
 			x.policy.DeniedRuns = []protocol.ID{x.request.Publication.RunID}
 		}},
@@ -262,7 +267,7 @@ func hostRefusals() []refusal {
 }
 
 func evidenceRefusals() []refusal {
-	refused := func(name string, change func(*admission.Evidence)) refusal {
+	refused := func(name string, change func(*delivery.Evidence)) refusal {
 		return refusal{name, protocol.CodeEvidenceRefused, func(x *fixture) { change(&x.evidence.evidence) }}
 	}
 	return []refusal{
@@ -272,22 +277,27 @@ func evidenceRefusals() []refusal {
 		{"too old", protocol.CodeEvidenceUnavailable, func(x *fixture) { x.evidence.evidence.OldestRead = x.now.Add(-121 * time.Second) }},
 		{"read in the future", protocol.CodeEvidenceUnavailable, func(x *fixture) { x.evidence.evidence.OldestRead = x.now.Add(time.Second) }},
 		{"without a time", protocol.CodeEvidenceUnavailable, func(x *fixture) { x.evidence.evidence.OldestRead = time.Time{} }},
-		refused("another publication", func(e *admission.Evidence) {
+		refused("another publication", func(e *delivery.Evidence) {
 			e.Publication = put(*e.Publication)
 			e.Publication.DigestsAssetHash = digest("f")
 		}),
-		refused("no publication", func(e *admission.Evidence) { e.Publication = nil }),
-		refused("rollback evidence that nobody asked for", func(e *admission.Evidence) { e.RollbackEvidence = put(digest("f")) }),
+		refused("no publication", func(e *delivery.Evidence) { e.Publication = nil }),
+		refused("rollback evidence that nobody asked for", func(e *delivery.Evidence) { e.RollbackEvidence = put(digest("f")) }),
 		{"another rollback evidence", protocol.CodeEvidenceRefused, func(x *fixture) {
 			rollback(x)
 			x.evidence.evidence.RollbackEvidence = put(digest("f"))
 		}},
-		refused("another release", func(e *admission.Evidence) { e.Release.ReleaseID++ }),
-		refused("another image", func(e *admission.Evidence) { e.Images.Web.IndexDigest = digest("f") }),
-		refused("another observer", func(e *admission.Evidence) { e.Observer.Image = nil }),
-		refused("another bundle", func(e *admission.Evidence) { e.BundleHash = digest("f") }),
-		refused("another migration manifest", func(e *admission.Evidence) { e.MigrationManifest = digest("f") }),
-		refused("other document versions", func(e *admission.Evidence) { e.Known.Documents = []protocol.ID{1, 2} }),
+		refused("another release", func(e *delivery.Evidence) { e.Release.ReleaseID++ }),
+		refused("another image", func(e *delivery.Evidence) { e.Images.Web.IndexDigest = digest("f") }),
+		refused("another observer", func(e *delivery.Evidence) { e.Observer.Image = nil }),
+		refused("another bundle", func(e *delivery.Evidence) { e.BundleHash = digest("f") }),
+		refused("another bundle commit", func(e *delivery.Evidence) { e.BundleCommit = e.Release.SourceCommit }),
+		{"activation with host files of another commit", protocol.CodeEvidenceRefused, func(x *fixture) {
+			x.installedRequest(protocol.ModeActivate)
+			x.evidence.evidence.BundleCommit = x.request.Release.SourceCommit
+		}},
+		refused("another migration manifest", func(e *delivery.Evidence) { e.MigrationManifest = digest("f") }),
+		refused("other document versions", func(e *delivery.Evidence) { e.Known.Documents = []protocol.ID{1, 2} }),
 	}
 }
 

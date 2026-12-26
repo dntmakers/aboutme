@@ -62,7 +62,7 @@ func (s *Store) Fence(context.Context) (Fence, error) {
 }
 
 func (s *Store) readFence() (Fence, error) {
-	raw, err := s.files.Read(s.paths.Fence, fenceLimit)
+	raw, err := s.read(s.paths.Fence, fenceLimit)
 	if err != nil {
 		return Fence{}, fmt.Errorf("state: read fence: %w", err)
 	}
@@ -101,9 +101,6 @@ func (s *Store) UpdateFence(ctx context.Context, update func(*Fence) error) (err
 		return err
 	}
 	if next.sameAs(current, before, after) {
-		if err = s.files.SyncDir(filepath.Dir(s.paths.Fence)); err != nil {
-			return err
-		}
 		return s.statusAfter(ctx, current)
 	}
 	raw, err := renderFence(current.members, next, after)

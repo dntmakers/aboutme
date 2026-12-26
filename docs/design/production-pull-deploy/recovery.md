@@ -79,13 +79,18 @@ measures the final snapshot and commits
 `applied_config_revision=config_revision` only through terminal recovery
 completion.
 
+While a repair change is open, the only step that may begin is `quiesce`. Both
+`config_begin` and `config_finish` need the live attempt that finished it and
+has not rendered yet.
+
 A crash or validation failure retains the configuration barrier and operation
 ownership. A fresh `settle_repaired` invocation may resume only the exact
 binding and existing change ID after proving the prior invocation and cleanup
-terminated; it reuses the reserved revision. No starts or settlement may bypass
-an unfinished transaction. If configuration finished before failure, recovery
-uses its enrolled baseline and outstanding applied/current mismatch without
-silently reserving another revision.
+terminated; it reuses the reserved revision and runs `quiesce` again before the
+change can finish. No starts or settlement may bypass an unfinished transaction.
+If configuration finished before failure, recovery uses its enrolled baseline
+and outstanding applied/current mismatch without silently reserving another
+revision.
 
 When the applied revision stays behind, prepare a fresh SSH deployment, normally
 of the installed tag; its expected-state hash binds the new revision. Successful
@@ -103,9 +108,9 @@ sets `activation_intent` only with the write directly before that raise. The
 floor never decreases.
 
 Attended rollback uses current controls and maintenance image, skips backup and
-migration, and requires the [database check](#database-check). It never rewrites
-document versions or restores the database automatically. A database restore
-explicitly names its recovery target and loss of later writes. Restoring
+migration, and passes the [acceptance check](#acceptance-check). It never
+rewrites document versions or restores the database automatically. A database
+restore explicitly names its recovery target and loss of later writes. Restoring
 delivery state or a host snapshot, or losing a journal, requires fresh paused
 enrollment with a new epoch.
 
@@ -119,7 +124,7 @@ matching `settle_repaired` continuation.
 | Recovery action    | Preconditions and terminal outcome                                                                                                                                                               |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `abort_unchanged`  | No quiesce, host-write, render, migration, startup, or activation intent; live state equals previous; settle `aborted`                                                                           |
-| `restore_previous` | No host-write, render, migration, or target-startup intent; floors and the database check permit the previous snapshot; attended restoration and fresh proofs settle `restored`                  |
+| `restore_previous` | No host-write, render, migration, or target-startup intent; the [acceptance check](#acceptance-check) permits the previous snapshot; attended restoration and fresh proofs settle `restored`     |
 | `settle_repaired`  | Reviewed repair reconciles configuration, migrations, documents, and runtime; non-null `proposed_installed` independently measured and verified before fresh proofs and settlement as `repaired` |
 
 For `settle_repaired`, the supplied snapshot states the requested result,
@@ -130,21 +135,18 @@ configuration transaction remains. Other recovery actions require null
 `proposed_installed`.
 
 `settle_repaired` accepts any operation with a readable journal, including one
-whose cleanup is `unknown`; it proves the stopped state itself. Its proposal is
-one of these:
-
-| Proposal                                        | Accepted when                                                                   | Evidence                                                           |
-| ----------------------------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| Equals `previous`, with the enrolled host files | Its images are on the host, the floor permits it, and the database check passes | Host measurement only; no network                                  |
-| Any other release                               | It is at or above the security floor and passes the database check              | As an SSH `deploy`, or `rollback` when it is older than `previous` |
+whose cleanup is `unknown`; it proves the stopped state itself. It may propose
+any release that passes the [acceptance check](#acceptance-check). A release
+older than `previous` needs the evidence of an SSH `rollback`, any other that of
+an SSH `deploy`.
 
 **Host files.** A repair can replace host scripts through its own configuration
 change. `config_finish` then enrolls the measured `bundle_hash` with the commit
 that the operator names. The previous release with these enrolled host files
-still equals `previous`, so it needs no network evidence, even during an outage.
-The journal keeps the original snapshot; it needs no second one, because the
-fence already holds the enrolled host files and terminal completion measures
-them again. Host files that no change enrolled make it another release.
+needs no network evidence, even during an outage. The journal keeps the original
+snapshot; it needs no second one, because the fence already holds the enrolled
+host files and terminal completion measures them again. Host files that no
+change enrolled make it another release.
 
 A new attempt may propose any release again, newer or older than the last one,
 with a new record and evidence hash, because the first fix can be defective too.
@@ -158,15 +160,15 @@ applied revision, and `restored` keeps it or advances it to the current one, as
 measured.
 
 `migrate` is true only when the operator asks for the proposed release's
-migration. The host then proves that no earlier migrator remains and writes the
-dispatch before it starts the unit. If that attempt ends without a recorded
-result, only a new `recover` can dispatch again. Starting the previous release,
-by either action, does not set the target-startup intent.
+migration, for whichever release. The host then proves that no earlier migrator
+remains and writes the dispatch before it starts the unit. If that attempt ends
+without a recorded result, only a new `recover` can dispatch again.
+`restore_previous` does not set the target-startup intent.
 
-Each attempt proves again that the consumers stopped, by running `quiesce`,
-before it changes host files, renders, migrates or starts. A repair that
-replaces the release, or follows any render, must then render, run the migration
-if asked, and start, in this order, before it opens the edge.
+Every `settle_repaired` attempt, for whichever release, runs the same steps:
+`quiesce`; then, as needed, `prepare`, `backup` and `host_apply`; `render`; the
+migration if asked; `start`; `switch_edge`. `restore_previous` starts the units
+that are still rendered, after a `quiesce` of its own if serving was stopped.
 
 `recover` carries the `RecoveryRecord`. The laptop fills it from the
 [operation view](implementation-interfaces.md#administrative-replies), and a
@@ -177,6 +179,40 @@ uncertain effects or termination, and `manual_required` means an unsupported
 transition. None releases ownership or triggers retry. Terminal recovery uses
 the same completion/cleanup protocol. Generic `fence.sh clear` refuses delivery
 and configuration transactions.
+
+## Acceptance check
+
+One rule decides whether a release may become the installed one. Admission,
+`restore_previous` and `settle_repaired` all apply it; `abort_unchanged` changes
+nothing. It refuses unless all of these hold:
+
+1. **Denials.** The policy denies none of the source commits, nor any digest of
+   the release: index, amd64 and arm64 of each image, the observer and the
+   maintenance image. The publication run is not denied either.
+2. **Evidence.** It is at most 120 seconds old, its publication fits the
+   release, and it holds a rollback record exactly for a release older than the
+   installed one.
+3. **Snapshot.** The result equals what the evidence installs, as below.
+4. **Floors.** The release's schema floor, if it has one, is at most the release
+   and at most the tracked floor. For activation the release itself is at most
+   the tracked floor.
+5. **Database.** The [database check](#database-check) passes, except for
+   activation.
+
+| Field of the result | Deploy                                           | Rollback  | Activate  |
+| ------------------- | ------------------------------------------------ | --------- | --------- |
+| Release, images     | From the evidence                                | The same  | The same  |
+| Observer            | From the evidence, or unchanged when it is kept  | The same  | Unchanged |
+| Host files          | Commit and hash together, from the evidence      | The same  | Unchanged |
+| Maintenance         | The release's tag, source commit and Caddy image | Unchanged | Unchanged |
+
+A repair may also keep the enrolled host files. Commit compares the measured
+host with the same result.
+
+Evidence is absent in one case: the enrolled release with the enrolled host
+files, without a migration. The host then knows only the installed amd64
+digests, so an index digest alone cannot deny it. A denial therefore always
+lists the source commit too.
 
 ## Database check
 

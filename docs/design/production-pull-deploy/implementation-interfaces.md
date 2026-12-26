@@ -159,12 +159,12 @@ program after 30 seconds. A failure there only leaves the old status, whose hash
 a later request cannot match. Raising to the floor already set still increments
 the revision, and `raise` refuses when the revision cannot grow.
 
-| Limit            | Read from                                                                                                        | Enforced                                                                |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Tracked floor    | New read-only `fence.sh floor`, which prints `floor_tag` of the installed script                                 | At admission, and again by `raise`                                      |
-| Schema floor     | `apps/server/migrations/schema-floor` at `release.source_commit` in `source.git`, with the checks of `deploy.sh` | Admission of `deploy`: at most the target and at most the tracked floor |
-| Activation limit | Tracked floor                                                                                                    | Admission of `activate`: the target is at most the tracked floor        |
-| Security floor   | `minimum_release` in the fence                                                                                   | Admission of every mode, `checkpoint`, and each unit start              |
+| Limit            | Read from                                                                                                        | Enforced                                                                     |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Tracked floor    | New read-only `fence.sh floor`, which prints `floor_tag` of the installed script                                 | At admission, and again by `raise`                                           |
+| Schema floor     | `apps/server/migrations/schema-floor` at `release.source_commit` in `source.git`, with the checks of `deploy.sh` | [Acceptance check](recovery.md#acceptance-check), for every release and mode |
+| Activation limit | Tracked floor                                                                                                    | [Acceptance check](recovery.md#acceptance-check) of `activate`               |
+| Security floor   | `minimum_release` in the fence                                                                                   | Admission of every mode, `checkpoint`, and each unit start                   |
 
 A deployment raises only the schema floor, before its migration. Activation
 raises the target release itself. Commit raises nothing.
@@ -215,6 +215,9 @@ New or changed steps:
   returns for the address and the reason `aboutme-deploy-smoke`. `del` takes the
   ID. It never deletes by address. If a crash loses the ID, cleanup waits until
   the three-minute ban is gone.
+- `maintenance-up` takes the maintenance image and its tag, from the snapshot
+  that the operation installs. Today it records the operation's tag even when a
+  rollback keeps an older image.
 - `app-down` also stops web.
 - `checkpoint` names its precondition `deploy-host-step`.
 

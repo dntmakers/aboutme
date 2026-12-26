@@ -3,6 +3,7 @@
 package state_test
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -86,15 +87,33 @@ func TestSingleFile(t *testing.T) {
 func TestOSSameDirectory(t *testing.T) {
 	files := state.OSOwnedBy(uid())
 	root := tempRoot(t)
-	child := filepath.Join(root, "child")
+	child, link := filepath.Join(root, "child"), filepath.Join(root, "link")
 	must(t, os.Mkdir(child, 0o700))
-	for other, want := range map[string]bool{root: true, child: false, "/dev": false} {
+	must(t, os.Symlink(child, link))
+	for other, want := range map[string]bool{root: true, child: false, filepath.Join(root, "missing"): false} {
 		got, err := files.SameDirectory(root, other)
 		if err != nil || got != want {
 			t.Errorf("SameDirectory(%s, %s) = %v, %v; want %v", root, other, got, err, want)
 		}
 	}
+	for _, other := range []string{link, filepath.Join(link, "below")} {
+		_, err := files.SameDirectory(root, other)
+		wantIs(t, err, state.ErrUnsafe)
+	}
 }
+
+func TestOSRefusesADataVolumeWithoutTheStateDirectory(t *testing.T) {
+	root := tempRoot(t)
+	fence := filepath.Join(root, "var")
+	must(t, os.Mkdir(fence, 0o700))
+	p := state.Paths{Fence: filepath.Join(fence, "fence.json"), Data: root, Status: filepath.Join(root, "status.json")}
+	s := open(onlyMounted{state.OSOwnedBy(uid())}, p)
+	wantIs(t, s.WithDelivery(t.Context(), func(context.Context) error { return nil }), state.ErrUnsafe)
+}
+
+type onlyMounted struct{ state.Files }
+
+func (onlyMounted) Mounted(string) (bool, error) { return true, nil }
 
 func TestLockFileReplacedWhileWaiting(t *testing.T) {
 	files := state.OSOwnedBy(uid())
@@ -140,6 +159,14 @@ func TestLockFileReplacedWhileWaiting(t *testing.T) {
 		}
 		must(t, releaseNew())
 		must(t, <-got)
+	})
+	t.Run("polls the current file while the old one stays held", func(t *testing.T) {
+		path, releaseOld := setup(t)
+		got := waiter(t, path, 2*time.Second)
+		must(t, os.WriteFile(path+".new", nil, 0o600))
+		must(t, os.Rename(path+".new", path))
+		must(t, <-got)
+		must(t, releaseOld())
 	})
 	t.Run("takes the file of a replaced directory", func(t *testing.T) {
 		path, releaseOld := setup(t)

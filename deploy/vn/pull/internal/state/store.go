@@ -20,13 +20,12 @@ var (
 	errNoDelivery = errors.New("state: the delivery lock is not held")
 )
 
-type Paths struct{ Fence, Data, Run, Status string }
+type Paths struct{ Fence, Data, Status string }
 
 func DefaultPaths() Paths {
 	return Paths{
 		Fence:  "/var/lib/aboutme/fence.json",
 		Data:   "/srv/data",
-		Run:    "/run/aboutme-deploy",
 		Status: "/var/lib/aboutme/deploy-status/deploy-status.json",
 	}
 }
@@ -133,6 +132,21 @@ func (s *Store) ensureDir(parent, name string) (string, error) {
 		return "", err
 	}
 	return dir, s.files.SyncDir(parent)
+}
+
+func (s *Store) read(path string, limit int64) ([]byte, error) {
+	data, err := s.files.Read(path, limit)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	switch syncErr := s.files.SyncDir(filepath.Dir(path)); {
+	case syncErr == nil:
+		return data, err
+	case err != nil && errors.Is(syncErr, fs.ErrNotExist):
+		return nil, err
+	default:
+		return nil, syncErr
+	}
 }
 
 func (s *Store) replace(path string, data []byte, mode fs.FileMode) error {

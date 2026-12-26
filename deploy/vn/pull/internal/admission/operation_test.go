@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"danny.vn/aboutme/deploy/vn/pull/internal/admission"
+	"danny.vn/aboutme/deploy/vn/pull/internal/delivery"
 	"danny.vn/aboutme/deploy/vn/pull/internal/protocol"
 	"danny.vn/aboutme/deploy/vn/pull/internal/state"
 )
@@ -40,7 +41,7 @@ func TestCheckOwner(t *testing.T) {
 		{"another token", protocol.CodeUnsafeState, func(f *state.Fence, _ *protocol.Journal) { f.Operation.ID = "x" }},
 		{"another kind", protocol.CodeUnsafeState, func(f *state.Fence, _ *protocol.Journal) { f.Operation.Kind = "activate" }},
 		{"incoherent journal", protocol.CodeUnsafeState, func(_ *state.Fence, j *protocol.Journal) { j.Phase = protocol.PhaseCommitted }},
-		{"open repair change", protocol.CodeConfigOpen, func(f *state.Fence, _ *protocol.Journal) {
+		{"open repair change", "", func(f *state.Fence, _ *protocol.Journal) {
 			f.Delivery.ConfigChange = openChange()
 			f.Delivery.ConfigChange.RecoveryBinding = f.Delivery.Owner
 		}},
@@ -104,21 +105,25 @@ func TestReleaseOwner(t *testing.T) {
 	}
 }
 
-func TestCheckProposal(t *testing.T) {
+func TestRecover_AcceptsWhatAdmissionAccepts(t *testing.T) {
 	type input struct {
 		x       *fixture
 		j       *protocol.Journal
 		r       *protocol.Recovery
-		e       *admission.Evidence
+		e       *delivery.Evidence
 		tracked protocol.Tag
 	}
 	returning := func(in *input) {
 		in.r.ProposedInstalled = put(in.j.Previous)
 		in.e = nil
 	}
-	rollback := func(in *input) {
-		in.r.ProposedInstalled.Release.Tag, in.e.Release.Tag = "v0.9.8", "v0.9.8"
-		in.e.Publication, in.e.RollbackEvidence = nil, put(digest("c"))
+	restoring := func(in *input) {
+		*in.r = protocol.Recovery{Action: protocol.ActionRestorePrevious, EvidenceHash: digest("6")}
+		in.e = nil
+	}
+	older := func(in *input) {
+		in.e.Release.Tag, in.e.Publication, in.e.RollbackEvidence = "v0.9.8", nil, put(digest("c"))
+		in.r.ProposedInstalled.Release, in.r.ProposedInstalled.Maintenance = in.e.Release, in.j.Previous.Maintenance
 	}
 	for _, tc := range []struct {
 		name string
@@ -126,15 +131,12 @@ func TestCheckProposal(t *testing.T) {
 		edit func(*input)
 	}{
 		{"proved release", "", func(*input) {}},
-		{"proved older release", "", rollback},
-		{"host files of the evidence", "", func(in *input) {
-			in.r.ProposedInstalled.BundleHash, in.e.BundleHash = digest("8"), digest("8")
+		{"proved older release", "", older},
+		{"enrolled host files", "", func(in *input) {
+			in.r.ProposedInstalled.BundleHash, in.r.ProposedInstalled.BundleCommit = in.j.Previous.BundleHash, in.j.Previous.BundleCommit
 		}},
 		{"previous release without evidence", "", returning},
-		{"restoring without evidence", "", func(in *input) {
-			*in.r = protocol.Recovery{Action: protocol.ActionRestorePrevious, EvidenceHash: digest("6")}
-			in.e = nil
-		}},
+		{"restoring without evidence", "", restoring},
 		{"unchanged host with a denied release", "", func(in *input) {
 			*in.r = protocol.Recovery{Action: protocol.ActionAbortUnchanged, EvidenceHash: digest("6")}
 			in.x.policy.DeniedCommits = []protocol.SHA{in.j.Previous.Release.SourceCommit}
@@ -144,41 +146,42 @@ func TestCheckProposal(t *testing.T) {
 			in.x.policy.DeniedCommits = []protocol.SHA{in.j.Previous.Release.SourceCommit}
 		}},
 		{"restoring a denied image", protocol.CodeEvidenceRefused, func(in *input) {
-			*in.r = protocol.Recovery{Action: protocol.ActionRestorePrevious, EvidenceHash: digest("6")}
+			restoring(in)
 			in.x.policy.DeniedDigests = []protocol.Hash{in.j.Previous.Web}
 		}},
-		{"denied image", protocol.CodeEvidenceRefused, func(in *input) {
-			in.x.policy.DeniedDigests = []protocol.Hash{in.r.ProposedInstalled.Server}
+		{"denied index", protocol.CodeEvidenceRefused, func(in *input) {
+			in.x.policy.DeniedDigests = []protocol.Hash{in.e.Images.Server.IndexDigest}
 		}},
-		{"denied publication run", protocol.CodeEvidenceRefused, func(in *input) {
-			in.x.policy.DeniedRuns = []protocol.ID{in.e.Publication.RunID}
+		{"denied arm64 image", protocol.CodeEvidenceRefused, func(in *input) {
+			in.x.policy.DeniedDigests = []protocol.Hash{in.e.Images.Web.ARM64Digest}
+		}},
+		{"older release that migrates above the tracked floor", protocol.CodePrecondition, func(in *input) {
+			older(in)
+			in.r.Migrate, in.tracked = true, "v0.9.7"
 		}},
 		{"no evidence", protocol.CodeEvidenceRefused, func(in *input) { in.e = nil }},
 		{"no proposal", protocol.CodeInvalidRequest, func(in *input) { in.r.ProposedInstalled = nil }},
-		{"another release", protocol.CodeEvidenceRefused, func(in *input) { in.e.Release.ReleaseID++ }},
-		{"another image", protocol.CodeEvidenceRefused, func(in *input) { in.e.Images.Web.AMD64Digest = digest("f") }},
-		{"another observer", protocol.CodeEvidenceRefused, func(in *input) { in.r.ProposedInstalled.Observer = nil }},
-		{"unenrolled host files", protocol.CodeEvidenceRefused, func(in *input) { in.r.ProposedInstalled.BundleHash = digest("8") }},
-		{"modern release without publication", protocol.CodeEvidenceRefused, func(in *input) { in.e.Publication = nil }},
-		{"older release without rollback evidence", protocol.CodeEvidenceRefused, func(in *input) {
-			rollback(in)
-			in.e.RollbackEvidence = nil
+		{"host files of another commit", protocol.CodeEvidenceRefused, func(in *input) {
+			in.r.ProposedInstalled.BundleHash, in.e.BundleHash = digest("8"), digest("8")
+			in.r.ProposedInstalled.BundleCommit = in.j.Previous.BundleCommit
 		}},
-		{"newer release with rollback evidence", protocol.CodeEvidenceRefused, func(in *input) { in.e.RollbackEvidence = put(digest("c")) }},
-		{"schema floor above the tracked floor", protocol.CodePrecondition, func(in *input) { in.tracked = "v0.9.7" }},
+		{"maintenance image of the previous release", protocol.CodeEvidenceRefused, func(in *input) {
+			in.r.ProposedInstalled.Maintenance = in.j.Previous.Maintenance
+		}},
 		{"old evidence", protocol.CodeEvidenceUnavailable, func(in *input) { in.e.OldestRead = in.x.now.Add(-121 * time.Second) }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			x := newFixture(t)
 			j := x.own()
-			i := x.state.Expectation.Installed
-			i.Release = x.request.Release
-			i.Server, i.Web, i.Caddy = x.request.Images.Server.AMD64Digest, x.request.Images.Web.AMD64Digest, x.request.Images.Caddy.AMD64Digest
-			i.Observer = x.request.Observer.Image
+			j.Phase, j.Outcome, j.Cleanup = protocol.PhaseFailed, protocol.OutcomeFailed, protocol.CleanupDone
 			e := x.evidenceFor(x.request)
+			x.evidence.known = map[protocol.SHA]protocol.Versions{
+				j.Previous.Release.SourceCommit: e.Known, e.Release.SourceCommit: e.Known,
+			}
+			i := e.Installs(protocol.ModeDeploy, x.state.Expectation.Installed)
 			in := input{x, &j, &protocol.Recovery{Action: protocol.ActionSettleRepaired, EvidenceHash: digest("6"), ProposedInstalled: &i}, &e, "v0.10.0"}
 			tc.edit(&in)
-			err := x.deps().CheckProposal(x.state, j, *in.r, in.tracked, in.e)
+			_, err := x.deps().Recover(t.Context(), x.state, j, x.state.Expectation.Revision, *in.r, in.tracked, in.e)
 			if tc.code == "" {
 				must(t, err)
 				return

@@ -2,6 +2,7 @@ package admission_test
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"math/rand/v2"
 	"sync/atomic"
@@ -40,7 +41,7 @@ func eachInterruption(t *testing.T, prepare func(*fixture), run func(*fixture) e
 				prepare(x)
 				x.disk.CutAt(n)
 				succeeded := run(x) == nil
-				for _, disk := range sample(x.disk.Crashes(), uint64(n)) {
+				for _, disk := range sample(x.disk.Crashes(), uint64(n), 12) {
 					after := x.reboot(disk)
 					if succeeded && !done(after) {
 						t.Fatal("a power cut lost a reported result")
@@ -62,8 +63,7 @@ func eachInterruption(t *testing.T, prepare func(*fixture), run func(*fixture) e
 	})
 }
 
-func sample(disks []*statetest.Disk, seed uint64) []*statetest.Disk {
-	const most = 12
+func sample(disks []*statetest.Disk, seed uint64, most int) []*statetest.Disk {
 	if len(disks) <= most {
 		return disks
 	}
@@ -143,13 +143,75 @@ func TestAnswers_SurviveAPowerCut(t *testing.T) {
 					x.disk.FailAt(0)
 					must(t, tc.run(x))
 				}
-				for _, disk := range sample(x.disk.Crashes(), uint64(n)) {
+				for _, disk := range sample(x.disk.Crashes(), uint64(n), 12) {
 					if !tc.done(x.reboot(disk)) {
 						t.Fatalf("call %d: a power cut lost a reported result", n)
 					}
 				}
 			}
 		})
+	}
+}
+
+func TestAnswers_ReportOnlyWhatAPowerCutKeeps(t *testing.T) {
+	bit := func(run func(context.Context, admission.Deps) (bool, error)) func(*fixture) string {
+		return func(x *fixture) string {
+			enrolled, err := run(x.t.Context(), x.deps())
+			return fmt.Sprint(enrolled, err)
+		}
+	}
+	answers := map[string]func(*fixture) string{
+		"hold":           bit(admission.Hold),
+		"refresh status": bit(admission.RefreshStatus),
+		"status": func(x *fixture) string {
+			line, exit := admission.Handle(x.t.Context(), x.deps(), encode(x.t, protocol.AdminCommand{Verb: protocol.VerbStatus}))
+			return fmt.Sprint(exit, string(line))
+		},
+	}
+	journal := func(phase protocol.Phase, cleanup protocol.Cleanup) func(*fixture) protocol.Journal {
+		return func(x *fixture) protocol.Journal {
+			j := x.own()
+			j.Phase, j.Outcome, j.Cleanup = phase, protocol.OutcomeFailed, cleanup
+			return j
+		}
+	}
+	for write, tc := range map[string]struct {
+		prepare func(*fixture)
+		run     func(*fixture) error
+	}{
+		"unenroll": {func(x *fixture) { x.seed() }, func(x *fixture) error {
+			return admission.Unenroll(x.t.Context(), x.deps(), x.state.Expectation.Epoch)
+		}},
+		"admit": {func(x *fixture) { x.seed() }, admitOnce},
+		"journal": {func(x *fixture) {
+			x.putJournal(journal(protocol.PhaseFailed, protocol.CleanupRunning)(x))
+			x.seed(x.ownerOperation("deploy"))
+		}, func(x *fixture) error {
+			store := x.deps().Store
+			return store.WithDelivery(x.t.Context(), func(ctx context.Context) error {
+				return store.PutJournal(ctx, journal(protocol.PhaseFailed, protocol.CleanupDone)(x))
+			})
+		}},
+	} {
+		for command, answer := range answers {
+			t.Run(command+" after "+write, func(t *testing.T) {
+				t.Parallel()
+				for n := 1; n <= countCalls(t, tc.prepare, tc.run); n++ {
+					x := newFixture(t)
+					tc.prepare(x)
+					x.disk.FailAt(n)
+					if err := tc.run(x); err != nil {
+						x.disk.FailAt(0)
+					}
+					told := answer(x)
+					for _, disk := range sample(x.disk.Crashes(), uint64(n), 3) {
+						if kept := answer(x.reboot(disk)); kept != told {
+							t.Fatalf("call %d: answered %s, but after a power cut %s", n, told, kept)
+						}
+					}
+				}
+			})
+		}
 	}
 }
 

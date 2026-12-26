@@ -189,6 +189,20 @@ git -C "$pushed" checkout -q moved
 git -C "$pushed" merge -q --no-ff -m "test: land" forked
 mode=(--landing)
 accepts "$pushed" "$moved" "landing with a merge commit on main"
+
+git -C "$pushed" checkout -q -f -B train "$base"
+git -C "$pushed" checkout -q -B first-car "$base"
+with_source "$pushed" two
+printf '[%s,%s]' "$(entry "$one" 1)" "$(entry "$two" 2)" >"$pushed/$VERSIONS"
+commit "$pushed" "version of the first branch" >/dev/null
+git -C "$pushed" checkout -q -B second-car "$base"
+with_source "$pushed" three
+printf '[%s,%s]' "$(entry "$one" 1)" "$(entry "$three" 2)" >"$pushed/$VERSIONS"
+commit "$pushed" "version of the second branch" >/dev/null
+git -C "$pushed" checkout -q train
+git -C "$pushed" merge -q --no-ff -m "test: land the first" first-car
+git -C "$pushed" merge -q --no-ff -X theirs -m "test: land the second" second-car
+refuses "$pushed" "$base" "train that replaces the version of an earlier car" 'changes or removes an entry'
 mode=()
 
 printf 'check-control-version-test: passed\n'

@@ -127,7 +127,7 @@ func (d Deps) resumed(f state.Fence, epoch protocol.UUID, revision uint64, m Mea
 	i := s.Expectation.Installed
 	return next, cmp.Or(
 		unowned(f),
-		refuseUnless(switchable(d.Policy) && modern(d.Policy, i.Release.Tag), protocol.CodePrecondition),
+		refuseUnless(switchable(d.Policy) && delivery.Modern(d.Policy, i.Release.Tag), protocol.CodePrecondition),
 		unchanged(i, m, f.MinimumTag),
 	)
 }

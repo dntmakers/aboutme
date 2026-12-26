@@ -30,7 +30,11 @@ is written under the same lock, right after the write it describes.
 
 The program changes state only while `/srv/data` and `/var/lib/aboutme` are
 mounted and `/var/lib/aboutme` is the same directory as `/srv/data/aboutme`. A
-lock holder confirms that its path still names the locked file.
+lock holder confirms that its path still names the locked file, and a waiter
+always tries the file the path names now. The program and `fence.sh` sync a
+state file's directory before they use what they read there, including a missing
+journal, so no answer reports a write or a removal that a power cut can still
+lose.
 
 The delivery lock protects journals, baselines, recovery records and sessions.
 It keeps `run`, `cleanup`, `reconcile` and administrative commands from
@@ -45,32 +49,32 @@ operation fields, no key-change or cutover marker, and no active deploy,
 converge or reconcile unit. **Polling is active** means enrolled, not paused,
 and `aboutme-pull.timer` enabled.
 
-| Command                                                        | Locks, in order                                                            | Preconditions                                                                      |
-| -------------------------------------------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `enroll`                                                       | bundle, delivery, `fence.lock`                                             | Idle; no `delivery`                                                                |
-| `enroll --replace`, idle                                       | bundle, delivery, `fence.lock`                                             | Idle; matching epoch                                                               |
-| `enroll --replace`, broken state                               | bundle, delivery, `fence.lock`                                             | Owner with an unusable journal, a contradictory state, or undecodable `delivery`   |
-| `unenroll`                                                     | bundle, delivery, `fence.lock`                                             | Idle; paused; matching epoch. Then it disables the reconcile unit and the timer    |
-| `hold`                                                         | `fence.lock`                                                               | None; does nothing without `delivery`. The installer already holds the bundle lock |
-| `refresh-status`                                               | `fence.lock`                                                               | None                                                                               |
-| `status`, `version`, `permit`                                  | none                                                                       | None                                                                               |
-| `pause`                                                        | `fence.lock`                                                               | Matching epoch and revision                                                        |
-| `resume_polling`                                               | bundle, delivery, `fence.lock`                                             | Idle; paused; [the switch](implementation.md#disabled-state) conditions            |
-| `config_begin`                                                 | bundle, delivery, `fence.lock`                                             | Paused; idle, or a live `settle_repaired` invocation of the delivery owner         |
-| `config_finish`                                                | bundle, delivery, `fence.lock`                                             | The exact open change. The bundle lock proves that the installer has ended         |
-| `attend`                                                       | delivery                                                                   | Enrolled; no other session for the request                                         |
-| `submit`, admission by `discover`                              | bundle, delivery, `fence.lock`                                             | Idle; armed session; paused for `submit`, not paused for `discover`                |
-| `challenge`, `proof`                                           | delivery                                                                   | Matching session                                                                   |
-| `recover`                                                      | delivery, `fence.lock`                                                     | Paused; delivery owner; executor gone; no completion                               |
-| `run`, `cleanup`, `reconcile`                                  | delivery, then `fence.lock`, for each write only                           | The [transitions](#transitions) below                                              |
-| `converge`                                                     | none                                                                       | Live invocation with pending step `host_apply`                                     |
-| `fence.sh lock`                                                | bundle, `fence.lock`                                                       | As today, plus the refusals below                                                  |
-| `fence.sh raise`, `checkpoint`, `release`, `clear`, `lock-for` | `fence.lock`                                                               | As today, plus the refusals below                                                  |
-| `fence.sh check`, `read`, `input-check`                        | `fence.lock` shared                                                        | None                                                                               |
-| `fence.sh floor`                                               | none                                                                       | None                                                                               |
-| Host operation entry and unit                                  | bundle shared, request, `fence.lock`; the unit adds workload and retention | As today                                                                           |
-| `install.sh`                                                   | bundle, retention, `fence.lock`                                            | `input-check` succeeds                                                             |
-| `install-control.sh`                                           | bundle; its call to `hold` adds `fence.lock`                               | No deploy or converge unit                                                         |
+| Command                                                        | Locks, in order                                                            | Preconditions                                                                                                                    |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `enroll`                                                       | bundle, delivery, `fence.lock`                                             | Idle; no `delivery`                                                                                                              |
+| `enroll --replace`, idle                                       | bundle, delivery, `fence.lock`                                             | Idle; matching epoch                                                                                                             |
+| `enroll --replace`, broken state                               | bundle, delivery, `fence.lock`                                             | Owner with an unusable journal, a contradictory state, or undecodable `delivery`                                                 |
+| `unenroll`                                                     | bundle, delivery, `fence.lock`                                             | Idle; paused; matching epoch. Then it disables the reconcile unit and the timer                                                  |
+| `hold`                                                         | `fence.lock`                                                               | None; does nothing without `delivery`. The installer already holds the bundle lock                                               |
+| `refresh-status`                                               | `fence.lock`                                                               | None                                                                                                                             |
+| `status`, `version`, `permit`                                  | none                                                                       | None                                                                                                                             |
+| `pause`                                                        | `fence.lock`                                                               | Matching epoch and revision                                                                                                      |
+| `resume_polling`                                               | bundle, delivery, `fence.lock`                                             | Idle; paused; [the switch](implementation.md#disabled-state) conditions                                                          |
+| `config_begin`                                                 | bundle, delivery, `fence.lock`                                             | Paused; idle, or a live `settle_repaired` invocation of the delivery owner                                                       |
+| `config_finish`                                                | bundle, delivery, `fence.lock`                                             | The exact open change; for a repair, the live attempt as for `config_begin`. The bundle lock proves that the installer has ended |
+| `attend`                                                       | delivery                                                                   | Enrolled; no other session for the request                                                                                       |
+| `submit`, admission by `discover`                              | bundle, delivery, `fence.lock`                                             | Idle; armed session; paused for `submit`, not paused for `discover`                                                              |
+| `challenge`, `proof`                                           | delivery                                                                   | Matching session                                                                                                                 |
+| `recover`                                                      | delivery, `fence.lock`                                                     | Paused; delivery owner; executor gone; no completion                                                                             |
+| `run`, `cleanup`, `reconcile`                                  | delivery, then `fence.lock`, for each write only                           | The [transitions](#transitions) below                                                                                            |
+| `converge`                                                     | none                                                                       | Live invocation with pending step `host_apply`                                                                                   |
+| `fence.sh lock`                                                | bundle, `fence.lock`                                                       | As today, plus the refusals below                                                                                                |
+| `fence.sh raise`, `checkpoint`, `release`, `clear`, `lock-for` | `fence.lock`                                                               | As today, plus the refusals below                                                                                                |
+| `fence.sh check`, `read`, `input-check`                        | `fence.lock` shared                                                        | None                                                                                                                             |
+| `fence.sh floor`                                               | none                                                                       | None                                                                                                                             |
+| Host operation entry and unit                                  | bundle shared, request, `fence.lock`; the unit adds workload and retention | As today                                                                                                                         |
+| `install.sh`                                                   | bundle, retention, `fence.lock`                                            | `input-check` succeeds                                                                                                           |
+| `install-control.sh`                                           | bundle; its call to `hold` adds `fence.lock`                               | No deploy or converge unit                                                                                                       |
 
 - Host operation entry points take the bundle lock shared, then their request
   lock. An operation unit keeps the shared bundle lock for its whole run, up to
@@ -195,10 +199,10 @@ Case 1 keeps the site up through a reboot during a backup.
 | [Contradictory](#contradictory-states)                  | `enroll --replace`                                                                           |
 | A key rotation bound a newer image                      | The rotation finishes as today; admission then says `drift`; `enroll --replace` when idle    |
 
-`settle_repaired` with `journal.previous` is measurement only: the previous
-images are present, the floor permits the release, and the schema and document
-checks in [recovery](recovery.md#activation-rollback-and-recovery) pass. It then
-uses `restore-previous`, which skips flag checks for settings newer than that
+`settle_repaired` with `journal.previous` and without a migration needs only the
+host: the previous images are present and the
+[acceptance check](recovery.md#acceptance-check) passes. It renders with
+`restore-previous`, which skips flag checks for settings newer than that
 release.
 
 ### Contradictory states

@@ -57,6 +57,10 @@ func (h host) shapeOf(w world) shape {
 		out[7] = byte(among(w.truth.units, "", previous) + 4*among(w.truth.serving, "", previous))
 		return out
 	}
+	if live := j.Cleanup == protocol.CleanupPending; live {
+		out[15] = byte(1 + 2*flags(w.truth.config == installed.ConfigRevision,
+			w.truth.renewed.stopped, w.truth.renewed.rendered, w.truth.renewed.started))
+	}
 	target := h.wantedTag(j)
 	out[7] = byte(among(w.truth.units, target, previous) + 4*among(w.truth.serving, target, previous))
 	out[8] = byte(len(j.Proofs))
@@ -111,24 +115,33 @@ func TestEveryReachableState_LeadsToAReleasedOwner(t *testing.T) {
 		name  string
 		mode  protocol.Mode
 		knows func(protocol.Tag) contract
+		rules rules
 	}{
 		{"deploy a release that changes the database", protocol.ModeDeploy, catalog(
 			known{older, contract{1, 1}}, known{previous, contract{2, 2}}, known{between, contract{2, 3}},
 			known{target, contract{3, 3}}, known{"v0.10.1", contract{4, 3}},
-		)},
+		), rules{denied: []protocol.Tag{between}}},
 		{"deploy after a release that changed the database", protocol.ModeDeploy, catalog(
 			known{older, contract{1, 1}}, known{previous, contract{2, 2}},
-		)},
+		), rules{}},
 		{"roll back over new documents", protocol.ModeRollback, catalog(
 			known{older, contract{1, 1}}, known{previous, contract{1, 2}}, known{"v0.9.10", contract{2, 2}},
-		)},
-		{"activate", protocol.ModeActivate, catalog(known{older, contract{1, 1}}, known{"v0.9.10", contract{2, 2}})},
+		), rules{}},
+		{"activate", protocol.ModeActivate, catalog(known{older, contract{1, 1}}, known{"v0.9.10", contract{2, 2}}), rules{}},
+		{"repair a host that never ran its migrations", protocol.ModeDeploy, catalog(
+			known{older, contract{2, 1}}, known{previous, contract{3, 1}},
+		), rules{floors: map[protocol.Tag]protocol.Tag{older: older}, tracked: "v0.9.7"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			h := host{tb: t, f: f, knows: tc.knows}
+			h := host{tb: t, f: f, knows: tc.knows, rules: tc.rules}
 			s, j := f.owned(t, tc.mode)
-			explore(t, h, world{s: s, j: &j, truth: h.settled(previous, contract{tc.knows(previous).migrations, 1})})
+			first := h.settled(previous, contract{tc.knows(previous).migrations, 1})
+			if tc.rules.floors != nil {
+				first = stopped(first)
+				first.holds.migrations = 1
+			}
+			explore(t, h, world{s: s, j: &j, truth: first, first: first})
 		})
 	}
 }
@@ -177,7 +190,9 @@ func explore(t *testing.T, h host, first world) {
 	if stuck := len(before) - countLeadingTo(before, ends); stuck != 0 {
 		t.Errorf("exit: ownership can never end from %d states", stuck)
 	}
-	if len(outcomes) != len(protocol.TerminalOutcomes()) {
+	restorable := h.runs(first, first.j.Previous.Release.Tag)
+	if outcomes[protocol.OutcomeRestored] != restorable || !outcomes[protocol.OutcomeSucceeded] ||
+		!outcomes[protocol.OutcomeAborted] || !outcomes[protocol.OutcomeRepaired] {
 		t.Errorf("outcomes reached = %v", outcomes)
 	}
 	t.Logf("%d reachable states", len(before))
@@ -315,13 +330,16 @@ func (h host) administrativeEdges(w world) []edge {
 	}
 	resumed, err := delivery.Resume(w.s, epoch, revision, proofHash(70))
 	add("resume", resumed, err)
-	begun, err := delivery.BeginConfig(w.s, epoch, revision, *change(installed.ConfigRevision, nil))
+	begun, err := h.beginConfig(w, revision, *change(installed.ConfigRevision, nil))
 	add("begin ordinary config", begun, err)
 	for _, applied := range []bool{false, true} {
-		finished, finishErr := delivery.FinishConfig(w.s, epoch, revision, delivery.FinishedConfig{
+		finished, finishErr := h.finishConfig(w, revision, delivery.FinishedConfig{
 			ChangeID: changeID, BundleHash: installed.BundleHash, Applied: applied,
 		})
 		add("finish ordinary config", finished, finishErr)
+		if finishErr == nil && applied {
+			out[len(out)-1].next.truth.config = finished.Expectation.Installed.ConfigRevision
+		}
 	}
 	if w.j != nil && w.j.Phase != protocol.PhaseComplete {
 		return out
@@ -343,12 +361,13 @@ func (h host) admissionEdges(w world) []edge {
 				}
 				b := bind(h.tb, r)
 				admitted, err := delivery.Admit(w.s, r, b)
-				if err != nil || mode == protocol.ModeRollback && !h.runs(w, tag) {
+				if err != nil || !h.admits(w, r) {
 					continue
 				}
 				j := delivery.NewJournal(r, b, installed, now)
 				next := world{s: admitted, j: &j, truth: w.truth}
-				next.truth.dispatched = nil
+				next.truth.dispatched, next.truth.renewed = nil, renewal{}
+				next.first = next.truth
 				out = append(out, edge{"admit " + string(mode), next})
 			}
 		}

@@ -201,7 +201,7 @@ func (d Deps) unenroll(ctx context.Context, epoch protocol.UUID) error {
 		return fmt.Errorf("admission: read fence: %w", err)
 	}
 	if f.Delivery == nil && f.DeliveryErr == nil {
-		return d.confirm(ctx, func(now state.Fence) bool { return now.Delivery == nil && now.DeliveryErr == nil })
+		return nil
 	}
 	if err := removable(f, epoch); err != nil {
 		return err

@@ -248,3 +248,34 @@ func TestConfigFinish_NeedsTheExactOpenChange(t *testing.T) {
 		x.wantUntouched()
 	})
 }
+
+func TestConfigFinish_NeedsConsumersStoppedByTheLiveRepair(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		code   protocol.ErrorCode
+		change func(*fixture, *protocol.Journal)
+	}{
+		{"stopped unit", protocol.CodePrecondition, func(x *fixture, _ *protocol.Journal) { x.host.active[deploy] = false }},
+		{"unit in cleanup", protocol.CodePrecondition, func(x *fixture, _ *protocol.Journal) {
+			x.host.units[deploy] = protocol.QuiescenceUnit{ActiveState: "deactivating"}
+		}},
+		{"crashed attempt", protocol.CodePrecondition, func(_ *fixture, j *protocol.Journal) { j.Cleanup = protocol.CleanupUnknown }},
+		{"next attempt before its stop", protocol.CodePrecondition, func(_ *fixture, j *protocol.Journal) { j.FinishedSteps = nil }},
+		{"another journal", protocol.CodeUnsafeState, func(_ *fixture, j *protocol.Journal) {
+			j.Phase, j.Outcome = protocol.PhaseCommitted, protocol.OutcomeRepaired
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			x := newFixture(t)
+			j := x.recoveringOwner()
+			c := x.finishing()
+			x.state.ConfigChange.RecoveryBinding, c.RecoveryBinding = x.state.Owner, x.state.Owner
+			tc.change(x, &j)
+			x.putJournal(j)
+			x.seed(x.ownerOperation("deploy"))
+			reply, exit := x.admin(c)
+			x.wantRefusal(reply, exit, tc.code)
+			x.wantUntouched()
+		})
+	}
+}

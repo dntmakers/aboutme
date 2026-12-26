@@ -149,6 +149,10 @@ func (f fixture) target(r protocol.Request) protocol.Installed {
 	out.Release = r.Release
 	out.Server, out.Web, out.Caddy = r.Images.Server.AMD64Digest, r.Images.Web.AMD64Digest, r.Images.Caddy.AMD64Digest
 	out.Observer = r.Observer.Image
+	out.BundleCommit, out.BundleHash = r.Coordinator.Commit, r.Coordinator.BundleHash
+	if r.Mode != protocol.ModeRollback {
+		out.Maintenance = protocol.ObserverState{Tag: r.Release.Tag, SourceCommit: r.Release.SourceCommit, Digest: out.Caddy}
+	}
 	out.ConfigRevision, out.AppliedConfigRevision = 3, 3
 	return out
 }
@@ -157,6 +161,10 @@ func (f fixture) repair(tag protocol.Tag) protocol.Recovery {
 	proposed := f.target(f.request)
 	proposed.Release.Tag = tag
 	proposed.Release.SourceCommit = newCommit
+	proposed.Maintenance = protocol.ObserverState{Tag: tag, SourceCommit: newCommit, Digest: proposed.Caddy}
+	if tag.Compare(f.installed.Release.Tag) < 0 {
+		proposed.Maintenance = f.installed.Maintenance
+	}
 	return protocol.Recovery{
 		Action: protocol.ActionSettleRepaired, EvidenceHash: proofHash(90), ProposedInstalled: &proposed,
 	}

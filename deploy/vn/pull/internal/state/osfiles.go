@@ -157,26 +157,38 @@ func (o osFiles) SyncDir(dir string) (err error) {
 func (o osFiles) Mounted(path string) (bool, error) { return mounted(path) }
 
 func (o osFiles) SameDirectory(a, b string) (bool, error) {
-	var first, second unix.Stat_t
-	if err := unix.Lstat(a, &first); err != nil {
-		return false, pathError("stat", a, err)
+	first, err := o.identity(a)
+	if err == nil {
+		var second unix.Stat_t
+		if second, err = o.identity(b); err == nil {
+			return first.Dev == second.Dev && first.Ino == second.Ino, nil
+		}
 	}
-	if err := unix.Lstat(b, &second); err != nil {
-		return false, pathError("stat", b, err)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
 	}
-	return modeBits(first)&unix.S_IFMT == unix.S_IFDIR && first.Dev == second.Dev && first.Ino == second.Ino, nil
+	return false, err
 }
 
-func (o osFiles) Lock(ctx context.Context, path string, wait time.Duration) (_ io.Closer, err error) {
+func (o osFiles) identity(path string) (st unix.Stat_t, err error) {
+	dir, _, err := o.directory(path)
+	if err != nil {
+		return st, err
+	}
+	defer closeInto(&err, dir)
+	if err := unix.Fstat(fdOf(dir), &st); err != nil {
+		return st, pathError("stat", path, err)
+	}
+	return st, nil
+}
+
+func (o osFiles) Lock(ctx context.Context, path string, wait time.Duration) (io.Closer, error) {
 	deadline := time.NewTimer(wait)
 	defer deadline.Stop()
-	var f *os.File
-	var st unix.Stat_t
 	for {
-		if f == nil {
-			if f, st, err = o.openLockFile(path); err != nil {
-				return nil, err
-			}
+		f, st, err := o.openLockFile(path)
+		if err != nil {
+			return nil, err
 		}
 		err = unix.Flock(fdOf(f), unix.LOCK_EX|unix.LOCK_NB)
 		switch {
@@ -188,18 +200,17 @@ func (o osFiles) Lock(ctx context.Context, path string, wait time.Duration) (_ i
 			if current {
 				return f, nil
 			}
-			if err = f.Close(); err != nil {
-				return nil, pathError("lock", path, err)
-			}
-			f = nil
 		case !errors.Is(err, unix.EWOULDBLOCK) && !errors.Is(err, unix.EINTR):
 			return nil, errors.Join(pathError("lock", path, err), f.Close())
 		}
+		if err = f.Close(); err != nil {
+			return nil, pathError("lock", path, err)
+		}
 		select {
 		case <-ctx.Done():
-			return nil, errors.Join(ctx.Err(), closeOpen(f))
+			return nil, ctx.Err()
 		case <-deadline.C:
-			return nil, errors.Join(delivery.Refusal{Code: protocol.CodeBusy}, closeOpen(f))
+			return nil, delivery.Refusal{Code: protocol.CodeBusy}
 		case <-time.After(lockRetry):
 		}
 	}
@@ -240,13 +251,6 @@ func (o osFiles) stillNamed(path string, held unix.Stat_t) (_ bool, err error) {
 		return false, pathError("lock", path, err)
 	}
 	return named.Dev == held.Dev && named.Ino == held.Ino, nil
-}
-
-func closeOpen(f *os.File) error {
-	if f == nil {
-		return nil
-	}
-	return f.Close()
 }
 
 func openLock(dir *os.File, base, path string) (f *os.File, st unix.Stat_t, err error) {

@@ -622,17 +622,22 @@ for command in sync mv; do
   stub "$command" <<STUB
 at=\$(cat "\$FENCE_TEST/kill-at" 2>/dev/null)
 name=$command
-[[ \$name != sync || ! -d \${!#} ]] || name=sync-directory
+if [[ \$name == sync && -d \${!#} ]]; then
+  name=read-sync
+  [[ ! -e \$FENCE_TEST/moved ]] || name=sync-directory
+fi
 die() { kill -KILL "\$(<"\$FENCE_TEST/pid")" "\$PPID" 2>/dev/null; exit 1; }
 [[ \$at != "before-\$name" ]] || die
 "$real" "\$@" || exit
+[[ \$name != mv ]] || : >"\$FENCE_TEST/moved"
 [[ \$at != "after-\$name" ]] || die
 STUB
 done
-for point in {before,after}-{sync,mv,sync-directory} program; do
+for point in {before,after}-{read-sync,sync,mv,sync-directory} program; do
   label="kill $point"
   write "$free" notice_run
   cp "$state" "$work/before"
+  rm -f "$work/moved"
   printf '%s\n' "$point" >"$work/kill-at"
   rc=0
   { bash -c 'echo "$$" >"$FENCE_TEST/pid"; exec "$@"' _ "$fence" raise "$token" "$tag" >/dev/null 2>&1; } 2>/dev/null || rc=$?
@@ -754,4 +759,66 @@ rm "$work/churn"
 [[ ! -s $work/out && $(<"$work/err") == "fence: $lock was replaced while waiting; could not take the current file within 30 s" ]] || fail "$label: message"
 cmp -s "$work/before" "$state" || fail "$label: state"
 accepted raise "$token" "$tag"
+
+idle() { write null; jq 'del(.delivery)' "$state" >"$work/plain"; cp "$work/plain" "$state"; }
+bundle=$work/operations/.bundle.lock
+bundle_under_waiter() {
+  idle
+  rm -f "$work/attempts"
+  exec {old_fd}>>"$bundle"
+  "$REAL_FLOCK" -x "$old_fd"
+  (exec {old_fd}>&-; exec "$fence" lock deploy v0.4.7) >"$work/out" 2>"$work/err" &
+  waiter=$!
+  test_wait "$label: first attempt" 60 0.05 attempts 1 || exit 1
+  : >"$work/new-lock"
+  chmod "$1" "$work/new-lock"
+  mv "$work/new-lock" "$bundle"
+  exec {new_fd}>>"$bundle"
+  "$REAL_FLOCK" -x "$new_fd"
+  exec {old_fd}>&-
+  test_wait "$label: second attempt" 60 0.05 settled || exit 1
+  sleep 0.5
+}
+label='bundle lock replaced under a waiter'
+bundle_under_waiter 600
+jq -e 'has("operation_id") | not' "$state" >/dev/null || fail "$label: locked beside the holder of the current file"
+exec {new_fd}>&-
+wait "$waiter" || fail "$label: $(<"$work/err")"
+[[ $(<"$work/out") == "$token" ]] || fail "$label: token"
+label='unsafe bundle lock under a waiter'
+bundle_under_waiter 644
+exec {new_fd}>&-
+if wait "$waiter"; then fail "$label: accepted"; fi
+[[ $(<"$work/err") == 'fence: unsafe bundle lock' ]] || fail "$label: $(<"$work/err")"
+chmod 600 "$bundle"
+rm "$work/bin/flock"
+
+label='linked fence lock'
+idle
+rm "$lock"
+: >"$work/lock-target"
+ln -s "$work/lock-target" "$lock"
+refused lock deploy v0.4.7
+grep -qxF "fence: $lock is a symlink" "$work/err" || fail "$label: $(<"$work/err")"
+refused read
+rm "$lock"
+
+real_sync=$(command -v sync)
+stub sync <<STUB
+printf '%s\n' "\$*" >>"\$FENCE_TEST/syncs"
+exec "$real_sync" "\$@"
+STUB
+durable() {
+  rm -f "$work/syncs"
+  accepted "$@"
+  grep -qxF "$work/fence" "$work/syncs" 2>/dev/null || fail "$label: $* answered before the directory was synced"
+}
+label='repeated answer'
+idle
+durable init
+durable release "$token"
+durable clear reason
+accepted lock-for account_delete "$tag" "$id"
+durable lock-for account_delete "$tag" "$id"
+rm "$work/bin/sync"
 echo 'delivery fence tests passed'

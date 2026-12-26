@@ -28,6 +28,6 @@ compare() {
 
 compare "$base"
 # GitHub Actions names the triggering event in GITHUB_EVENT_NAME (GitHub Actions variables reference).
-if [ "${GITHUB_EVENT_NAME:-}" = push ]; then
+if "$landing" || [ "${GITHUB_EVENT_NAME:-}" = push ]; then
   compare "$(git rev-parse HEAD)"
 fi

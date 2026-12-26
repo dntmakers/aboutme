@@ -29,7 +29,7 @@ func (s *Store) Journal(_ context.Context, id protocol.UUID) (protocol.Journal, 
 	if err != nil {
 		return protocol.Journal{}, err
 	}
-	raw, err := s.files.Read(filepath.Join(dir, journalName), recordLimit)
+	raw, err := s.read(filepath.Join(dir, journalName), recordLimit)
 	if err != nil {
 		return protocol.Journal{}, fmt.Errorf("state: read journal: %w", err)
 	}
@@ -182,7 +182,7 @@ func (s *Store) Baseline(_ context.Context, epoch protocol.UUID, n uint64) (prot
 	if err != nil {
 		return protocol.Baseline{}, err
 	}
-	raw, err := s.files.Read(filepath.Join(dir, baselineName(n)), recordLimit)
+	raw, err := s.read(filepath.Join(dir, baselineName(n)), recordLimit)
 	if err != nil {
 		return protocol.Baseline{}, fmt.Errorf("state: read baseline: %w", err)
 	}

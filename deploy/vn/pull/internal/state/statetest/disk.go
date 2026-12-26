@@ -57,7 +57,6 @@ func New(paths state.Paths) *Disk {
 	d.mkdirAll(filepath.Dir(paths.Status), 0o755)
 	d.mkdirAll(paths.Data, 0o755)
 	d.mkdirAll(filepath.Join(paths.Data, "host-operations"), 0o700)
-	d.mkdirAll(paths.Run, 0o700)
 	d.mounts[paths.Data] = true
 	d.mounts[filepath.Dir(paths.Fence)] = true
 	d.bind(filepath.Dir(paths.Fence), filepath.Join(paths.Data, "aboutme"))
