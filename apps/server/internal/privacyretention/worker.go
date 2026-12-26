@@ -15,6 +15,7 @@ const (
 	pageSize             int32 = 1_000
 	maxRowsPerRun        int64 = 10_000
 	nativeTokenPageSize  int32 = 5_000
+	nativeSessionBatch   int32 = 1_000
 	maxNativeTokens      int64 = 2_000_000
 	oauthCleanupBatch          = 200
 	maxRunDuration             = 30 * time.Minute
@@ -54,6 +55,10 @@ type Result struct {
 	SessionMetadataBacklog                    int64 `json:"sessionMetadataBacklog"`
 	SessionOldestAgeSeconds                   int64 `json:"sessionOldestAgeSeconds"`
 	NativeSessionTokensDeleted                int64 `json:"nativeSessionTokensDeleted"`
+	NativeAuthorizationCodesDeleted           int64 `json:"nativeAuthorizationCodesDeleted"`
+	WebAuthnCeremoniesDeleted                 int64 `json:"webauthnCeremoniesDeleted"`
+	PendingAuthenticationsDeleted             int64 `json:"pendingAuthenticationsDeleted"`
+	TOTPEnrollmentsDeleted                    int64 `json:"totpEnrollmentsDeleted"`
 	ExpiredSessionsDeleted                    int64 `json:"expiredSessionsDeleted"`
 	ExpiredSessionsBacklog                    int64 `json:"expiredSessionsBacklog"`
 	ExpiredSessionsOldestAgeSeconds           int64 `json:"expiredSessionsOldestAgeSeconds"`
@@ -141,6 +146,10 @@ func (w *Worker) logResult(ctx context.Context, command string, result Result) {
 		"session_metadata_backlog", result.SessionMetadataBacklog,
 		"session_oldest_age_seconds", result.SessionOldestAgeSeconds,
 		"native_session_tokens_deleted", result.NativeSessionTokensDeleted,
+		"native_authorization_codes_deleted", result.NativeAuthorizationCodesDeleted,
+		"webauthn_ceremonies_deleted", result.WebAuthnCeremoniesDeleted,
+		"pending_authentications_deleted", result.PendingAuthenticationsDeleted,
+		"totp_enrollments_deleted", result.TOTPEnrollmentsDeleted,
 		"expired_sessions_deleted", result.ExpiredSessionsDeleted,
 		"expired_sessions_backlog", result.ExpiredSessionsBacklog,
 		"expired_sessions_oldest_age_seconds", result.ExpiredSessionsOldestAgeSeconds,

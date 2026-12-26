@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"danny.vn/aboutme/apps/server/internal/auth"
 	"danny.vn/aboutme/apps/server/internal/resume/docmigrate"
 	"danny.vn/aboutme/apps/server/internal/sharedreview"
 	"danny.vn/aboutme/apps/server/internal/store"
@@ -41,12 +42,21 @@ func (w *Worker) retentionSteps(conn *pgxpool.Conn, q *store.Queries, now time.T
 			return q.RedactSessionMetadataPage(ctx, store.RedactSessionMetadataPageParams{Cutoff: now.Add(sessionRedactionLead), LimitRows: limit})
 		}),
 		{name: "native_session_tokens", run: func(ctx context.Context) (err error) {
-			result.NativeSessionTokensDeleted, result.Pages, err = runPagesOf(ctx, result.Pages, nativeTokenPageSize, maxNativeTokens,
-				func(ctx context.Context, limit int32) (int64, error) {
-					return q.DeleteEndedNativeSessionTokensPage(ctx, store.DeleteEndedNativeSessionTokensPageParams{Now: now, LimitRows: limit})
-				})
+			result.NativeSessionTokensDeleted, result.Pages, err = deleteEndedNativeTokens(ctx, q, now, result.Pages, nativeTokenLimits{pairs: nativeTokenPageSize, sessions: nativeSessionBatch, run: maxNativeTokens})
 			return err
 		}},
+		paged("native_authorization_codes", &result.NativeAuthorizationCodesDeleted, func(ctx context.Context, limit int32) (int64, error) {
+			return q.DeleteExpiredNativeAuthorizationCodes(ctx, store.DeleteExpiredNativeAuthorizationCodesParams{Cutoff: now.Add(-auth.NativeCodeRetention), MaxRows: limit})
+		}),
+		paged("webauthn_ceremonies", &result.WebAuthnCeremoniesDeleted, func(ctx context.Context, limit int32) (int64, error) {
+			return q.DeleteExpiredWebAuthnCeremoniesPage(ctx, store.DeleteExpiredWebAuthnCeremoniesPageParams{Cutoff: now, LimitRows: limit})
+		}),
+		paged("pending_authentications", &result.PendingAuthenticationsDeleted, func(ctx context.Context, limit int32) (int64, error) {
+			return q.DeleteExpiredPendingAuthenticationsPage(ctx, store.DeleteExpiredPendingAuthenticationsPageParams{Cutoff: now, LimitRows: limit})
+		}),
+		paged("totp_enrollments", &result.TOTPEnrollmentsDeleted, func(ctx context.Context, limit int32) (int64, error) {
+			return q.DeleteExpiredTOTPEnrollmentsPage(ctx, store.DeleteExpiredTOTPEnrollmentsPageParams{Cutoff: now, LimitRows: limit})
+		}),
 		{name: "expired_sessions", run: func(ctx context.Context) (err error) {
 			result.ExpiredSessionsDeleted, result.Pages, err = runPagesUntilEmpty(ctx, result.Pages, func(ctx context.Context, limit int32) (int64, error) {
 				return q.DeleteExpiredSessionsPage(ctx, store.DeleteExpiredSessionsPageParams{Cutoff: now.Add(-sessionRetention), Now: now, LimitRows: limit})

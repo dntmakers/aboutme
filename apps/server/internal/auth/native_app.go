@@ -38,7 +38,7 @@ const (
 const (
 	nativeAccessLifetime   = 15 * time.Minute
 	nativeSessionLimit     = 10
-	nativeCodeRetention    = 24 * time.Hour
+	NativeCodeRetention    = 24 * time.Hour
 	nativeSessionPairLimit = 10000
 	nativeLastSeenThrottle = time.Minute
 	nativeCleanupBatch     = 200

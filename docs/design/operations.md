@@ -98,16 +98,27 @@ reissue never extend that expiry, so a redaction cannot be outrun by staying
 signed in. The two-day lead covers the daily sweep schedule plus one missed run.
 The privacy sweep deletes the session row, revoked or not, 7 days after its
 absolute expiry, when every token in its rotation chain is already dead. The
-delete never waits for a lock: it locks every row it reaches with `SKIP LOCKED`
-and leaves a session it cannot fully lock for a later page, so it takes no user
-lock and cannot deadlock with sign-in, rotation, revocation or account deletion.
-That holds because every path that creates a pending authentication, passkey
-ceremony or TOTP enrollment first locks its session and requires it live.
+delete never waits for a lock: it locks every row it reaches with `SKIP LOCKED`,
+the rows that cascade from a session included, and leaves a session it cannot
+fully lock for a later page, so it takes no user lock and cannot deadlock with
+sign-in, rotation, revocation or account deletion. That holds because every path
+that creates a pending authentication, passkey ceremony, TOTP enrollment or app
+sign-in code first locks its session and requires it live.
+
+Short-lived rows do not wait for their session. The sweep deletes expired
+pending authentications, passkey ceremonies and TOTP enrollments, and app
+sign-in codes a day after they expire: until then a replay can still end the
+session a code issued. The requests that create these rows also delete a few old
+ones, but only the sweep still runs when nobody signs in or a feature is off.
 
 A native app session can hold 10,000 token pairs, so before it deletes sessions
 the sweep deletes the pairs of every ended one, up to 5,000 in a statement, and
 a session that still holds a pair waits for the next run. No single delete then
-depends on how often an app refreshed.
+depends on how often an app refreshed. The sessions that expire soonest come
+first, so turning app access off, which ends every app session at once, does not
+delay a session that is already due. An ended session stays for up to 97 days
+after its pairs are gone, so each statement takes the next 1,000 sessions after
+the last one, and a run passes each of them once.
 
 Lifecycle events contain only a generated event ID, fixed kind, occurrence time
 and an optional media-job ID. Account deletion and media overdue/completion

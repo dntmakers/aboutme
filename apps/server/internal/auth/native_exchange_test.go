@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"danny.vn/aboutme/apps/server/internal/auth"
+	"danny.vn/aboutme/apps/server/internal/store"
 )
 
 func (e *nativeEnv) exchange(t *testing.T, body any) *httptest.ResponseRecorder {
@@ -134,6 +135,59 @@ func TestNativeExchange_SecondUseEndsTheIssuedSession(t *testing.T) {
 	if rowRevokedAt(t, account.sess.ID) != nil {
 		t.Fatal("the replay ended the browser session")
 	}
+}
+
+func TestNativeExchange_ReplayAfterTheSessionEndedEndsNothing(t *testing.T) {
+	for name, end := range map[string]func(*testing.T, *nativeEnv, nativePair){
+		"revoked": func(t *testing.T, e *nativeEnv, pair nativePair) {
+			e.exec(t, `UPDATE sessions SET revoked_at = $2 WHERE id = $1`, pair.SessionID, e.clk.Now())
+		},
+		"idle": func(_ *testing.T, e *nativeEnv, _ nativePair) { e.clk.Advance(31 * 24 * time.Hour) },
+		"past its end": func(t *testing.T, e *nativeEnv, pair nativePair) {
+			e.exec(t, `UPDATE sessions SET absolute_expires_at = $2 WHERE id = $1`, pair.SessionID, e.clk.Now())
+		},
+		"epoch change": func(t *testing.T, e *nativeEnv, pair nativePair) {
+			e.exec(t, `UPDATE users SET auth_epoch = auth_epoch + 1 WHERE id = $1`, pair.UserID)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newNativeEnv(t)
+			endings := &endedAccounts{}
+			e.sessions.SetEndListener(endings)
+			flow := newNativeFlow(t, "sign_in")
+			attempt := flow.attempt(e.approve(t, e.newAccount(t), flow))
+			pair := decodeNative[nativePair](t, e.exchange(t, attempt), http.StatusOK)
+			end(t, e, pair)
+			before := rowRevokedAt(t, pair.SessionID)
+			attempt["codeVerifier"] = nativeRandomText(t)
+			requireNativeError(t, e.exchange(t, attempt), http.StatusBadRequest, "native_code_invalid")
+			endings.requireExactly(t)
+			if after := rowRevokedAt(t, pair.SessionID); (before == nil) != (after == nil) || before != nil && !before.Equal(*after) {
+				t.Fatalf("revoked_at = %v after the replay, want %v", after, before)
+			}
+		})
+	}
+}
+
+func TestNativeExchange_SignInPastTheLimitDoesNotCountASessionEndedElsewhere(t *testing.T) {
+	e := newNativeEnv(t)
+	account := e.newAccount(t)
+	oldest := e.signInApp(t, account)
+	for range 9 {
+		e.clk.Advance(time.Minute)
+		e.signInApp(t, account)
+	}
+	endings := &endedAccounts{}
+	e.sessions.SetEndListener(endings)
+	flow := newNativeFlow(t, "sign_in")
+	attempt := flow.attempt(e.approve(t, account, flow))
+	tx, holder := e.holdPair(t, oldest, func(q *store.Queries, _ store.NativeSessionToken) error {
+		now := e.clk.Now()
+		return q.RevokeSession(t.Context(), store.RevokeSessionParams{ID: oldest.SessionID, RevokedAt: &now})
+	})
+	rec := e.finishAfter(t, tx, holder, func() *httptest.ResponseRecorder { return e.exchange(t, attempt) })
+	decodeNative[nativePair](t, rec, http.StatusOK)
+	endings.requireExactly(t)
 }
 
 func TestNativeExchange_ConcurrentUseIssuesOneSession(t *testing.T) {

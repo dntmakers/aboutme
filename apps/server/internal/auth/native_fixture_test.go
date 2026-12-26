@@ -56,11 +56,12 @@ func newNativeEnvWith(t *testing.T, pool *store.Pool, clk *testutil.Clock, mutat
 		mutate(&native)
 	}
 	logger, logs := newCapturingLogger()
-	svc, err := auth.NewService(logger, config.Config{PublicOrigin: testPublicOrigin, NativeApp: native}, pool)
+	served := traceNativeLockOrder(t, pool)
+	svc, err := auth.NewService(logger, config.Config{PublicOrigin: testPublicOrigin, NativeApp: native}, served)
 	if err != nil {
 		t.Fatalf("NewService() error = %v", err)
 	}
-	sessions := auth.NewSessionManagerWithPoolForTest(pool, clk.Now)
+	sessions := auth.NewSessionManagerWithPoolForTest(served, clk.Now)
 	sessions.SetNativeAccess(native.Enabled)
 	auth.SetSessionManagerForTest(svc, sessions)
 	return &nativeEnv{

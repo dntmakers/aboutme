@@ -90,4 +90,6 @@ sessions are untouched. Off signs every app out: when the server starts, it
 revokes all app sessions and logs `native app access is off` with their number.
 If the feature returns, each person signs in again. Wait for that line before
 turning the feature back on; `ending native app sessions failed; retrying` means
-that some may remain, and the server tries again every minute.
+that some may remain, and the server tries again every minute. Its `timed_out`
+says that another transaction held a session for a minute, and `sqlstate` names
+a database error.

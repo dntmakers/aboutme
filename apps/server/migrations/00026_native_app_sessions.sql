@@ -12,7 +12,10 @@ ALTER TABLE sessions
         END
     );
 
-CREATE INDEX sessions_native_expiry_idx ON sessions (absolute_expires_at, id) WHERE client = 'native';
+CREATE INDEX sessions_native_unrevoked_idx ON sessions (absolute_expires_at, id)
+    WHERE client = 'native' AND revoked_at IS NULL;
+CREATE INDEX sessions_native_revoked_idx ON sessions (absolute_expires_at, id)
+    WHERE client = 'native' AND revoked_at IS NOT NULL;
 
 CREATE TABLE native_session_tokens (
     id uuid PRIMARY KEY DEFAULT uuidv7(),
@@ -86,7 +89,7 @@ DELETE FROM sessions WHERE client = 'native';
 DROP TABLE native_authorization_codes;
 DROP TABLE native_session_tokens;
 
-DROP INDEX sessions_native_expiry_idx;
+DROP INDEX sessions_native_unrevoked_idx, sessions_native_revoked_idx;
 
 ALTER TABLE sessions
     DROP CONSTRAINT sessions_client_token_check,

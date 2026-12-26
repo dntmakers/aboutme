@@ -70,13 +70,9 @@ func (w *Worker) Retain(ctx context.Context) (result Result, returnErr error) {
 }
 
 func runPages(ctx context.Context, pages int64, run func(context.Context, int32) (int64, error)) (total, updatedPages int64, err error) {
-	return runPagesOf(ctx, pages, pageSize, maxRowsPerRun, run)
-}
-
-func runPagesOf(ctx context.Context, pages int64, size int32, maxRows int64, run func(context.Context, int32) (int64, error)) (total, updatedPages int64, err error) {
 	updatedPages = pages
-	for total < maxRows {
-		count, runErr := run(ctx, size)
+	for total < maxRowsPerRun {
+		count, runErr := run(ctx, pageSize)
 		if runErr != nil {
 			return total, updatedPages, runErr
 		}
@@ -85,7 +81,7 @@ func runPagesOf(ctx context.Context, pages int64, size int32, maxRows int64, run
 		}
 		total += count
 		updatedPages++
-		if count < int64(size) {
+		if count < int64(pageSize) {
 			return total, updatedPages, nil
 		}
 	}

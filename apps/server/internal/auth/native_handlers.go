@@ -73,7 +73,7 @@ func (s *Service) handleNativeDecision(w http.ResponseWriter, r *http.Request) {
 
 func (s *Service) reapExpiredNativeCodes(r *http.Request) {
 	if _, err := s.q.DeleteExpiredNativeAuthorizationCodes(r.Context(), store.DeleteExpiredNativeAuthorizationCodesParams{
-		Cutoff: s.sessionMgr.now().Add(-nativeCodeRetention), MaxRows: nativeCleanupBatch,
+		Cutoff: s.sessionMgr.now().Add(-NativeCodeRetention), MaxRows: nativeCleanupBatch,
 	}); err != nil {
 		s.logNativeFailure(r, "reap_native_codes", err)
 	}
