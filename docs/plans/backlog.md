@@ -6,6 +6,7 @@ that the item is still open. Delete a line when its work ships.
 ## Code
 
 - [Local tooling](../design/local-tooling-simplification.md#owner-choices-and-combined-jobs), accepted 2026-11-01, still lacks the attended Mac acceptance of the native runner ([native development](../runbooks/native-development.md#native-macos-https-proofs)) and a first hosted run of the `server-runtime-smoke` job. Preserve exact-commit release CI.
+- The mobile app must not ship before branch `fix/mobile-round2` is finished; the owner postponed the app on 2026-12-26. A review found account data left on the phone when the app is killed during sign-out or account deletion, an automatic resend that can overwrite a newer version, a queued diary entry that stops sending once it is opened, fields hidden by the keyboard, an empty PDF after Android ends the app in the save dialog, and a publish button that keeps a resume private. The fixes are written there and untested.
 
 ## Vietnam production
 
