@@ -174,7 +174,11 @@ func (c Converger) pull(ctx context.Context, tool string, r Request) (int, error
 	if err != nil {
 		return 0, fmt.Errorf("%w: %w", ErrPlaybook, err)
 	}
-	return parseRecap(out)
+	changed, err := parseRecap(out)
+	if err != nil {
+		return 0, fmt.Errorf("%w:\n%s", err, report(out))
+	}
+	return changed, nil
 }
 
 func baseEnvironment(home string) []string {
@@ -204,9 +208,10 @@ func parseRecap(out []byte) (int, error) {
 	}
 	var hosts []string
 	for _, line := range lines[start:] {
-		if strings.TrimSpace(line) != "" {
-			hosts = append(hosts, line)
+		if strings.TrimSpace(line) == "" {
+			break
 		}
+		hosts = append(hosts, line)
 	}
 	if len(hosts) != 1 {
 		return 0, ErrRecap

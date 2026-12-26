@@ -24,6 +24,10 @@ func TestParseRecap(t *testing.T) {
 	if got, err = parseRecap(playOutput(changed)); err != nil || got != 2 {
 		t.Fatalf("changed = %d, %v", got, err)
 	}
+	flushed := append(playOutput(unchangedRecap), "Starting Ansible Pull at 2026-12-26 19:51:09\n/opt/bin/ansible-pull --full\n"...)
+	if got, err = parseRecap(flushed); err != nil || got != 0 {
+		t.Fatalf("with the lines ansible-pull flushes last = %d, %v", got, err)
+	}
 	for name, out := range map[string][]byte{
 		"no recap":     []byte("ok: [localhost]\n"),
 		"empty recap":  playOutput(),

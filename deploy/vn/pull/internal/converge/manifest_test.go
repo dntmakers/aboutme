@@ -43,6 +43,21 @@ func TestManifest_IsCanonicalAndMarksTheFiveStaticFiles(t *testing.T) {
 	}
 }
 
+func TestConfig_LeavesNoSettingEmpty(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join(vnRoot, "ansible", "ansible.cfg"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range strings.Split(strings.TrimSpace(string(raw)), "\n") {
+		if line == "" || strings.HasPrefix(line, "[") {
+			continue
+		}
+		if _, value, ok := strings.Cut(line, "="); !ok || strings.TrimSpace(value) == "" {
+			t.Errorf("%q has no value; Ansible loads an empty list entry as a plugin name", line)
+		}
+	}
+}
+
 func TestLock_PinsEveryRequirementByHash(t *testing.T) {
 	for _, name := range []string{"requirements.lock", "requirements-lint.lock"} {
 		raw, err := os.ReadFile(filepath.Join(vnRoot, "ansible", name))

@@ -1,7 +1,6 @@
 package converge
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -9,10 +8,15 @@ import (
 	"net"
 	"os"
 	"os/exec"
+	"strings"
 	"time"
+	"unicode"
 )
 
-const outputLimit = 1 << 20
+const (
+	outputLimit = 1 << 20
+	reportLimit = 8 << 10
+)
 
 type Command struct {
 	Path      string
@@ -21,17 +25,31 @@ type Command struct {
 
 type Runner func(context.Context, Command) ([]byte, error)
 
-type capped struct {
-	buffer bytes.Buffer
-	over   bool
+type tail struct {
+	limit int
+	data  []byte
+	over  bool
 }
 
-func (c *capped) Write(p []byte) (int, error) {
-	if c.buffer.Len()+len(p) > outputLimit {
-		c.over = true
-		return len(p), nil
+func (t *tail) Write(p []byte) (int, error) {
+	t.data = append(t.data, p...)
+	if extra := len(t.data) - t.limit; extra > 0 {
+		t.over = true
+		t.data = append(t.data[:0], t.data[extra:]...)
 	}
-	return c.buffer.Write(p)
+	return len(p), nil
+}
+
+func report(output []byte) string {
+	if extra := len(output) - reportLimit; extra > 0 {
+		output = output[extra:]
+	}
+	return strings.Map(func(r rune) rune {
+		if r != '\n' && r != '\t' && !unicode.IsPrint(r) {
+			return '?'
+		}
+		return r
+	}, strings.ToValidUTF8(string(output), "?"))
 }
 
 func ExecRunner(stderr io.Writer) Runner {
@@ -40,15 +58,15 @@ func ExecRunner(stderr io.Writer) Runner {
 		cmd.Env = c.Env
 		cmd.Dir = "/"
 		cmd.WaitDelay = 10 * time.Second
-		out := &capped{}
-		cmd.Stdout, cmd.Stderr = out, stderr
+		out, said := &tail{limit: outputLimit}, &tail{limit: reportLimit}
+		cmd.Stdout, cmd.Stderr = out, io.MultiWriter(stderr, said)
 		if err := cmd.Run(); err != nil {
-			return nil, fmt.Errorf("converge: run %s: %w", c.Path, err)
+			return nil, fmt.Errorf("converge: run %s: %w\nstdout:\n%s\nstderr:\n%s", c.Path, err, report(out.data), report(said.data))
 		}
 		if out.over {
 			return nil, errors.New("converge: output is too large")
 		}
-		return out.buffer.Bytes(), nil
+		return out.data, nil
 	}
 }
 
