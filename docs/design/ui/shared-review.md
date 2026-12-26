@@ -129,8 +129,8 @@ Cancel. On success the form returns to New and a polite status reads `deleted`.
 
 ## Feedback you sent
 
-`/app/reviews`, reached from the account menu under Views (“Góp ý đã gửi” or
-“Feedback you sent”, lucide `MessageSquareText`), and from the panels above. It
+`/app/reviews`, reached from “Góp ý” or “Feedback” (lucide `MessageSquareText`)
+in the [menu](shell-and-editor.md#menu-button), and from the panels above. It
 uses the shell's column, a page header with `writtenLead`, and rows in one
 `--card` card separated by `--hairline`, newest save first, as in
 [Projects](projects.md#project-list).
@@ -163,7 +163,7 @@ while anything is unseen, `--background` on the pressed ink pill. The button's
 name then reads `toolUnseen(n)`.
 
 The horizontal rail holds up to eight tools and its spacer, and fits them in 320
-px without scrolling ([shell and editor](shell-and-editor.md#tool-rail)).
+px without scrolling ([tool rail](tool-rail.md)).
 
 The panel uses `InspectorPanel`: the h2, the count “3 / 50” in muted 14 px, and
 `panelLead`. When reviews are closed, a mist panel says `panelClosed` with an

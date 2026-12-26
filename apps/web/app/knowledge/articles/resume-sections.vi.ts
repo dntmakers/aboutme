@@ -149,7 +149,7 @@ const article: KnowledgeArticle = {
           kind: 'paragraph',
           runs: [
             t('Họ tên, dòng tiêu đề (headline), email, số điện thoại, thành '
-              + 'phố, GitHub, LinkedIn và website nằm ở phần đầu trang, ngay '
+              + 'phố, GitHub, LinkedIn và trang web nằm ở phần đầu trang, ngay '
               + 'dưới tên bạn, chứ không thành một mục có tiêu đề riêng. '
               + 'Trong trình chỉnh sửa của aboutme.vn, bạn nhập chúng ở phần '
               + 'Thông tin cá nhân.'),
@@ -191,7 +191,7 @@ const article: KnowledgeArticle = {
             ],
             [
               b('Blog cá nhân hoặc slide thuyết trình:'),
-              t(' gắn ở dạng website.'),
+              t(' gắn ở loại Trang web.'),
             ],
             [b('Facebook:'), t(' không đưa vào CV.')],
           ],

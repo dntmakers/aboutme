@@ -130,7 +130,8 @@ Current behavior lives in code, deployment configuration, and
 | Other   | [UI: showcase page](ui/showcase.md)                                    | Page composition and shared interaction rules                                       |
 | Other   | [UI: showcase filters](ui/showcase-filters.md)                         | Narrow-screen controls, sheet, active filters, and desktop rail                     |
 | Other   | [UI: showcase results](ui/showcase-results.md)                         | Grid, tiles, invitation, pagination, and result states                              |
-| Other   | [UI: shell and editor](ui/shell-and-editor.md)                         | App shell, account pages, resume list, editor, and settings                         |
+| Other   | [UI: shell and editor](ui/shell-and-editor.md)                         | App shell, account pages, resume list, and editor                                   |
+| Other   | [UI: tool rail](ui/tool-rail.md)                                       | Editor tools, their panels, and settings                                            |
 | Other   | [UI: projects workspace](ui/projects.md)                               | Project list and project editor screens                                             |
 | Other   | [UI: resume history](ui/resume-history.md)                             | Editor History panel, version preview, restore and delete dialogs                   |
 | Other   | [UI: proposed changes](ui/proposed-changes.md)                         | Editor panel for assistant proposals: entry, cards, actions, states, layout         |

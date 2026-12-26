@@ -52,6 +52,7 @@ apps/web/app/components/app/FilterBar.vue
 apps/web/app/components/app/FilterSheet.vue
 apps/web/app/components/app/FormDialog.vue
 apps/web/app/components/app/FormField.vue
+apps/web/app/components/app/HeaderMenu.vue
 apps/web/app/components/app/HeldWorkChoice.vue
 apps/web/app/components/app/HeldWorkNotice.vue
 apps/web/app/components/app/IconButton.vue
@@ -194,6 +195,7 @@ apps/web/app/components/knowledge/KnowledgeBlock.vue
 apps/web/app/components/knowledge/KnowledgeCard.vue
 apps/web/app/components/knowledge/KnowledgeExample.vue
 apps/web/app/components/knowledge/KnowledgeIndex.vue
+apps/web/app/components/knowledge/KnowledgeLink.vue
 apps/web/app/components/knowledge/KnowledgeMore.vue
 apps/web/app/components/knowledge/KnowledgeSources.vue
 apps/web/app/components/knowledge/KnowledgeTable.vue
@@ -663,6 +665,7 @@ apps/web/app/landing/styles/home.css
 apps/web/app/lib/showcaseContract.ts
 apps/web/app/lib/showcaseQuery.ts
 apps/web/app/lib/utils.ts
+apps/web/app/middleware/knowledge-locale.global.ts
 apps/web/app/middleware/signed-in.global.ts
 apps/web/app/pages/[...slug].vue
 apps/web/app/pages/_harness/entry-point-fixtures.ts
@@ -737,6 +740,7 @@ apps/web/app/utils/fontCatalog.ts
 apps/web/app/utils/fontsReady.ts
 apps/web/app/utils/htmlText.ts
 apps/web/app/utils/httpsAddress.ts
+apps/web/app/utils/localDay.ts
 apps/web/app/utils/nativeApp.ts
 apps/web/app/utils/pendingReturnPath.ts
 apps/web/app/utils/plainText.ts

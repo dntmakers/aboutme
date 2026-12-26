@@ -16,10 +16,10 @@ const article: KnowledgeArticle = {
         {
           kind: 'paragraph',
           runs: [
-            t('Một bullet tốt trong CV cần phạm vi, công nghệ và kết quả. '
-              + 'Cả ba đều là chi tiết, mà chi tiết thì phai rất nhanh. Đến '
-              + 'lúc ngồi viết CV, thứ còn lại trong đầu thường chỉ là “hồi '
-              + 'đó có làm phần thanh toán”.'),
+            t('Một gạch đầu dòng tốt trong CV cần phạm vi, công nghệ và kết '
+              + 'quả. Cả ba đều là chi tiết, mà chi tiết thì phai rất nhanh. '
+              + 'Đến lúc ngồi viết CV, thứ còn lại trong đầu thường chỉ là '
+              + '“hồi đó có làm phần thanh toán”.'),
           ],
         },
         {
@@ -45,7 +45,7 @@ const article: KnowledgeArticle = {
         {
           kind: 'paragraph',
           runs: [
-            t('Vài tháng sau, mục này thành một bullet trong CV: '),
+            t('Vài tháng sau, mục này thành một gạch đầu dòng trong CV: '),
             c('Tối ưu truy vấn PostgreSQL, giảm p99 latency từ 800 ms '
               + 'xuống 120 ms.'),
           ],
@@ -142,8 +142,8 @@ const article: KnowledgeArticle = {
         {
           kind: 'paragraph',
           runs: [
-            t('Nếu có link liên quan, như một pull request hay bài viết '
-              + 'bạn đã đọc, hãy thêm vào mục; link phải bắt đầu bằng '),
+            t('Nếu có liên kết liên quan, như một pull request hay bài viết '
+              + 'bạn đã đọc, hãy thêm vào mục; địa chỉ phải bắt đầu bằng '),
             c('https://'),
             t('. Bạn cũng có thể gắn mục với một dự án đã có trong thư viện.'),
           ],
@@ -178,10 +178,10 @@ const article: KnowledgeArticle = {
           items: [
             [
               b('Tạo dự án từ mục này.'),
-              t(' Hộp thoại điền sẵn tên dự án từ tiêu đề, công nghệ của '
-                + 'mục, và nội dung mục làm mô tả. Bạn sửa được tất cả trước '
-                + 'khi tạo, và chọn link nào của mục làm link mã nguồn hay '
-                + 'link demo. Dự án mới chưa hiển thị trên CV nào.'),
+              t(' Hộp thoại điền sẵn tên dự án từ tiêu đề, công nghệ của mục, '
+                + 'và nội dung mục làm mô tả. Bạn sửa được tất cả trước khi '
+                + 'tạo, và chọn liên kết nào của mục làm liên kết mã nguồn hay '
+                + 'liên kết demo. Dự án mới chưa hiển thị trên CV nào.'),
             ],
             [
               b('Thêm vào dự án.'),
@@ -207,7 +207,7 @@ const article: KnowledgeArticle = {
               + 'nhật ký, tới dự án, rồi tới CV: bạn chọn CV nào hiển thị dự '
               + 'án ở trang Dự án, như bài '),
             a('Biến dự án thành bằng chứng', '/guide/projects-as-proof'),
-            t(' mô tả. Link trong nhật ký cũng không phải bằng chứng. '
+            t(' mô tả. Liên kết trong nhật ký cũng không phải bằng chứng. '
               + 'aboutme.vn không kiểm tra chúng, và nhãn xác nhận trên '
               + 'trang dự án chỉ đến từ bằng chứng GitHub.'),
           ],
@@ -222,7 +222,7 @@ const article: KnowledgeArticle = {
           kind: 'paragraph',
           runs: [
             t('Nhật ký được lưu trong tài khoản của bạn và chỉ bạn xem '
-              + 'được. Nó không có trang công khai, không có link chia sẻ, '
+              + 'được. Nó không có trang công khai, không có liên kết chia sẻ, '
               + 'và không bao giờ hiện trên CV hay trang Cộng đồng. Vì vậy '
               + 'bạn cứ ghi cả những việc còn dang dở.'),
           ],
@@ -232,14 +232,8 @@ const article: KnowledgeArticle = {
           ordered: false,
           items: [
             [
-              t('Trợ lý AI bạn đã kết nối không đọc được nhật ký, trừ khi '
-                + 'bạn cấp cho nó quyền đọc nhật ký. Có quyền đó, trợ lý đọc '
-                + 'được mọi mục, và nội dung nó đọc sẽ được gửi tới nhà cung '
-                + 'cấp của trợ lý.'),
-            ],
-            [
-              t('Quyền ghi là một quyền riêng. Mục do trợ lý viết được lưu '
-                + 'ngay và mang nhãn “Trợ lý viết”.'),
+              t('Trợ lý AI bạn đã kết nối không đọc và không ghi được nhật '
+                + 'ký. Kết nối chỉ xin quyền với CV và dự án.'),
             ],
             [
               t('Mục bạn xóa bị xóa ngay và không khôi phục được; bản sao '

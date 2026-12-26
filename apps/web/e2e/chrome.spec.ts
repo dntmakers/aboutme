@@ -37,6 +37,7 @@ import {
   chromeScreenContract,
   expectThumbnailRenders,
   mockSignedInSession,
+  mockSignedOutSession,
   prepareScreen,
 } from './support';
 
@@ -760,6 +761,36 @@ mutationTest('chrome rejects auth artwork over the points', async ({
   await proveMutation(() => expectAuthArtworkClear(page),
     () => placeAuthArtworkOverPoints(page), 'Chrome auth artwork clearance.');
 });
+
+for (const locale of ['vi', 'en'] as const) {
+  test(`the signed-out header fits 320px on every page in ${locale}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 900 });
+    await page.context().addCookies([{
+      name: 'aboutme-locale', value: locale, url: 'http://127.0.0.1:20092',
+    }]);
+    await mockSignedOutSession(page);
+    const header = page.getByTestId('app-shell');
+    for (const path of [
+      '/', '/login', '/register', '/templates', '/templates/creative-accent',
+      '/showcase', '/terms', '/privacy', '/verify', '/guide/mcp',
+      locale === 'vi' ? '/guide' : '/guide/en',
+      locale === 'vi' ? '/guide/ats-basics' : '/guide/en/ats-basics',
+    ]) {
+      expect((await page.goto(path))?.status(), path).toBe(200);
+      await expect(header.getByRole('button', { name: 'Menu', exact: true }),
+        path).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      expect(await header.evaluate((node) =>
+        [...node.querySelectorAll('a, button')]
+          .map((control) => control.getBoundingClientRect())
+          .filter(({ width }) => width > 0)
+          .every(({ left, right }) => left >= 15.5 && right <= 304.5)),
+      path).toBe(true);
+    }
+  });
+}
 
 for (const path of ['/', '/login']) {
   test(`${path} hydrates without mismatches under a dark system theme`,

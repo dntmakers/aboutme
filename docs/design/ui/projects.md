@@ -10,9 +10,9 @@ controls that show a project on a resume.
 ## Navigation
 
 The signed-in shell adds a Projects link (“Dự án”) after Resumes, to
-`/app/projects`. It hides below 768 px, and the account menu gains a Projects
-item above Views, so the page is always one tap away. No signed-out page links
-to it; opening it signed out goes to sign in and returns.
+`/app/projects`. It hides below 768 px; the
+[menu](shell-and-editor.md#menu-button) lists Projects at every width. No
+signed-out page links to it; opening it signed out goes to sign in and returns.
 
 ## Project list
 

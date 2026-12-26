@@ -34,7 +34,8 @@ const groups = computed(() => manifest.groups
         }])),
   }))
   .filter(({ group, cards }) => cards.length > 0 || group === 'grow'));
-const buttonClass = 'h-auto min-h-10 text-center whitespace-normal';
+const buttonClass = 'h-auto min-h-10 text-center whitespace-normal '
+  + 'pointer-coarse:min-h-11';
 
 useKnowledgeSeo(() => ({
   locale: props.locale,

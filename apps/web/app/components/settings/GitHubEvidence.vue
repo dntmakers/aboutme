@@ -14,6 +14,7 @@ import { pinnedOwner } from '../../composables/pinnedWrite';
 import { sendWithCsrf } from '../../composables/projectsApi';
 import { validateAuthorizeUrl } from '../../composables/providerAuthorization';
 import { useAccountChanged, useAuth } from '../../composables/useAuth';
+import { formatLocalDay } from '../../utils/localDay';
 import {
   githubEvidenceSettingsCopy,
 } from '../../i18n/github-evidence-settings';
@@ -214,15 +215,6 @@ function readCallbackResult(): void {
   void router.replace({ path: route.path, query, hash: route.hash });
 }
 
-function formatDate(value: string): string {
-  return new Intl.DateTimeFormat(locale.value === 'vi' ? 'vi-VN' : 'en-US', {
-    timeZone: 'UTC',
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  }).format(new Date(value));
-}
-
 function formatClock(value: string): string {
   return new Intl.DateTimeFormat(locale.value === 'vi' ? 'vi-VN' : 'en-US', {
     hour: 'numeric',
@@ -318,7 +310,7 @@ onMounted(() => {
         <p class="text-muted-foreground text-sm">
           {{ copy.connectedOn }}
           <time :datetime="view.connection.connectedAt">{{
-            formatDate(view.connection.connectedAt)
+            formatLocalDay(view.connection.connectedAt, locale)
           }}</time>
         </p>
         <p

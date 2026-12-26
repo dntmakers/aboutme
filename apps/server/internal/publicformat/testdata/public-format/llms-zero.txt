@@ -32,3 +32,5 @@
 - [Your first resume with no work experience](https://aboutme.example/guide/en/first-resume)
 - [Biến dự án thành bằng chứng](https://aboutme.example/guide/projects-as-proof)
 - [Turn projects into proof](https://aboutme.example/guide/en/projects-as-proof)
+- [Ghi lại việc bạn học và làm](https://aboutme.example/guide/keep-a-record)
+- [Keep a record of what you learn and do](https://aboutme.example/guide/en/keep-a-record)

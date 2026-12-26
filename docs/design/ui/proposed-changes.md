@@ -48,7 +48,7 @@ top right corner, “9+” above nine. The badge is `aria-hidden`; the tool's na
 becomes `toolName(n)`. A pressed tool keeps its badge.
 
 The rail then holds eight tools; its sizes on narrow screens are in
-[shell and editor](shell-and-editor.md#tool-rail).
+[tool rail](tool-rail.md).
 
 An icon with a number does not say what waits, so the words appear where a
 person first meets them:

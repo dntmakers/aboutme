@@ -15,8 +15,7 @@ bottom of the vertical rail and the end of the horizontal one. Like Design or
 Photo, it opens its panel in the inspector and is pressed while open. While
 change review is on,
 [Proposed changes](proposed-changes.md#entry-point-and-count) sits before it.
-The rail's sizes on narrow screens are in
-[shell and editor](shell-and-editor.md#tool-rail).
+The rail's sizes on narrow screens are in [tool rail](tool-rail.md).
 
 While History is open, errors, conflicts, the held-write banner, and the session
 banner stay above the panel. The top bar is unchanged: save state keeps

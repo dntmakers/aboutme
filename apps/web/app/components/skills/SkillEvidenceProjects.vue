@@ -14,9 +14,13 @@ const props = defineProps<{
   readonly copy: SkillsCopy;
   readonly skill: string;
   readonly evidence: EvidenceState;
+  readonly resumes: readonly { readonly id: string; readonly title: string }[];
   readonly projects: readonly ProjectLine[];
 }>();
 
+const linkClass = 'inline-flex w-fit max-w-full items-center font-semibold '
+  + 'text-link [overflow-wrap:anywhere] hover:underline '
+  + 'focus-visible:underline pointer-coarse:min-h-11';
 const listId = useId();
 const expanded = ref(false);
 const shown = computed(() => expanded.value
@@ -50,14 +54,24 @@ function meta(line: ProjectLine): string {
     <p class="text-muted-foreground">
       {{ copy.noneHint }}
     </p>
-    <NuxtLink
-      class="inline-flex items-center font-semibold text-link hover:underline
-        focus-visible:underline pointer-coarse:min-h-11"
-      data-action="skills-open-projects"
-      to="/app/projects"
-    >
-      {{ copy.openProjects }}
-    </NuxtLink>
+    <div class="flex flex-wrap gap-x-5 gap-y-1">
+      <NuxtLink
+        v-for="resume in resumes"
+        :key="resume.id"
+        :class="linkClass"
+        data-action="skills-open-resume"
+        :to="`/app/resumes/${encodeURIComponent(resume.id)}`"
+      >
+        {{ copy.openResume(resume.title) }}
+      </NuxtLink>
+      <NuxtLink
+        :class="linkClass"
+        data-action="skills-open-projects"
+        to="/app/projects"
+      >
+        {{ copy.openProjects }}
+      </NuxtLink>
+    </div>
   </div>
   <div
     v-else
@@ -95,7 +109,7 @@ function meta(line: ProjectLine): string {
       v-if="hidden > 0"
       :aria-controls="listId"
       :aria-expanded="expanded"
-      class="pointer-coarse:h-11"
+      class="-ml-3.5 pointer-coarse:h-11"
       data-action="skills-more-projects"
       size="sm"
       type="button"

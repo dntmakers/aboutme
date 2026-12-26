@@ -7,6 +7,11 @@ import StatusBanner from '@/components/app/StatusBanner.vue';
 import SkillEvidenceFilters
   from '@/components/skills/SkillEvidenceFilters.vue';
 import SkillEvidenceList from '@/components/skills/SkillEvidenceList.vue';
+import {
+  parseSkillQuery,
+  sameSkillQuery,
+  skillRouteQuery,
+} from '@/components/skills/skillEvidenceState';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useSkillEvidence } from '@/composables/useSkillEvidence';
@@ -17,7 +22,12 @@ const locale = useRouteLocale();
 const copy = computed(() => skillsCopy[locale.value]);
 useHead({ title: computed(() => workspaceTitles[locale.value].skills) });
 
-const evidence = useSkillEvidence();
+const route = useRoute();
+const router = useRouter();
+const evidence = useSkillEvidence({
+  choice: computed(() => parseSkillQuery(route.query)),
+  returnPath: () => route.fullPath,
+});
 const {
   view, data, reloading, failure, blocked, resumeId, filter, counts, skills,
   announcement, announceKey,
@@ -25,6 +35,15 @@ const {
 const root = ref<HTMLElement | null>(null);
 
 watch(locale, () => evidence.clearAnnouncement());
+watch([view, resumeId, filter, () => route.query], () => {
+  if (view.value !== 'ready' || route.path !== '/app/skills') return;
+  const query = skillRouteQuery({
+    resumeId: resumeId.value, filter: filter.value,
+  });
+  if (!sameSkillQuery(route.query, query)) {
+    void router.replace({ path: '/app/skills', query });
+  }
+});
 
 const hasSkills = computed(() => data.value !== null
   && data.value.resumes.length > 0 && data.value.skills.length > 0);
@@ -38,10 +57,20 @@ const announced = computed(() => {
     : copy.value.showing(current.count);
 });
 
+const reloadHeld = computed(() =>
+  view.value === 'loading' || reloading.value || blocked.value);
+
+async function reload(): Promise<void> {
+  if (!reloadHeld.value) await evidence.reload();
+}
+
 async function tryAgain(): Promise<void> {
-  if (!await evidence.reload()) return;
+  if (blocked.value) return;
+  const target = await evidence.reload()
+    ? 'h1'
+    : '[data-action="skills-retry"]';
   await nextTick();
-  root.value?.querySelector<HTMLElement>('h1')?.focus();
+  root.value?.querySelector<HTMLElement>(target)?.focus();
 }
 </script>
 
@@ -60,13 +89,13 @@ async function tryAgain(): Promise<void> {
       <template #actions>
         <Button
           class="max-[40rem]:size-9 max-[40rem]:px-0! pointer-coarse:h-11
-            pointer-coarse:max-[40rem]:size-11"
+            pointer-coarse:max-[40rem]:size-11 aria-disabled:opacity-50"
+          :aria-disabled="reloadHeld || undefined"
           data-action="skills-reload"
-          :disabled="view === 'loading' || reloading || blocked"
           size="sm"
           type="button"
           variant="outline"
-          @click="evidence.reload()"
+          @click="reload"
         >
           <LoaderCircle
             v-if="reloading"
@@ -109,9 +138,9 @@ async function tryAgain(): Promise<void> {
       >
         {{ failure === 'rate-limited' ? copy.rateLimited : copy.loadFailed }}
         <Button
-          class="mt-2 pointer-coarse:h-11"
+          :aria-disabled="blocked || undefined"
+          class="mt-2 aria-disabled:opacity-50 pointer-coarse:h-11"
           data-action="skills-retry"
-          :disabled="blocked"
           size="sm"
           type="button"
           variant="outline"
@@ -152,7 +181,7 @@ async function tryAgain(): Promise<void> {
             as-child
             class="mt-4 pointer-coarse:h-11"
           >
-            <NuxtLink to="/app/new">
+            <NuxtLink to="/app/resumes">
               {{ copy.createResume }}
             </NuxtLink>
           </Button>
@@ -207,6 +236,7 @@ async function tryAgain(): Promise<void> {
             :busy="reloading"
             :copy="copy"
             :data="data"
+            :resume-id="resumeId"
             :show-tags="showTags"
             :skills="skills"
           />

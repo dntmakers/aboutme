@@ -2,11 +2,11 @@ import { a, b, c, type KnowledgeArticle, t } from '../types';
 
 const article: KnowledgeArticle = {
   lead: [
-    t('Ai cũng viết được “làm website bán hàng bằng React”. Một dự án '
-      + 'thuyết phục hơn khi người đọc mở được link, xem được code, và biết '
-      + 'chính xác bạn làm phần nào. Bài này chỉ cách viết một dự án kiểm '
-      + 'tra được, và cách dùng thư viện dự án trên aboutme.vn để viết nó '
-      + 'một lần cho nhiều CV.'),
+    t('Ai cũng viết được “làm website bán hàng bằng React”. Một dự án thuyết '
+      + 'phục hơn khi người đọc mở được liên kết, xem được code, và biết chính '
+      + 'xác bạn làm phần nào. Bài này chỉ cách viết một dự án kiểm tra được, '
+      + 'và cách dùng thư viện dự án trên aboutme.vn để viết nó một lần cho '
+      + 'nhiều CV.'),
   ],
   sections: [
     {
@@ -39,7 +39,7 @@ const article: KnowledgeArticle = {
               t(' thứ đã chạy được, kèm con số nếu con số có thật.'),
             ],
             [
-              b('Link:'),
+              b('Liên kết:'),
               t(' repository hoặc bản demo, để người đọc tự mở ra xem.'),
             ],
           ],
@@ -62,16 +62,16 @@ const article: KnowledgeArticle = {
             + 'MongoDB.',
           note: [
             t('Không biết bạn làm phần nào, kết quả ra sao, và không có '
-              + 'link nào để mở.'),
+              + 'liên kết nào để mở.'),
           ],
         },
         {
           kind: 'paragraph',
           runs: [
-            t('Đồ án tốt nghiệp ngắn, chưa có link, có thể chỉ là một '
-              + 'bullet trong mục Học vấn. Khi đã có link repository, hãy '
-              + 'đưa nó sang mục Dự án cùng phạm vi và kết quả, đừng ghi lặp '
-              + 'ở cả hai nơi. Cách viết phần kết quả có trong bài '),
+            t('Đồ án tốt nghiệp ngắn, chưa có liên kết, có thể chỉ là một gạch '
+              + 'đầu dòng trong mục Học vấn. Khi đã có liên kết repository, '
+              + 'hãy đưa nó sang mục Dự án cùng phạm vi và kết quả, đừng ghi '
+              + 'lặp ở cả hai nơi. Cách viết phần kết quả có trong bài '),
             a(
               'Viết gạch đầu dòng có kết quả, không chỉ có nhiệm vụ',
               '/guide/achievement-bullets',
@@ -91,7 +91,7 @@ const article: KnowledgeArticle = {
             t('Trên aboutme.vn, dự án không nằm riêng trong từng CV. Bạn '
               + 'viết nó một lần ở trang '),
             a('Dự án', '/app/projects'),
-            t(': tên, vai trò, công nghệ, kết quả, link, thời gian và mô '
+            t(': tên, vai trò, công nghệ, kết quả, liên kết, thời gian và mô '
               + 'tả. Sau đó bạn chọn CV nào hiển thị nó.'),
           ],
         },
@@ -128,18 +128,18 @@ const article: KnowledgeArticle = {
         {
           kind: 'paragraph',
           runs: [
-            t('Khi CV đã xuất bản, mỗi dự án đang hiển thị trên CV đó có '
-              + 'một trang riêng, nằm dưới địa chỉ của CV. Trên trang CV, '
-              + 'tên dự án trở thành link tới trang này, và thanh đầu trang '
-              + 'có thêm link “Dự án” dẫn tới danh sách.'),
+            t('Khi CV đã xuất bản, mỗi dự án đang hiển thị trên CV đó có một '
+              + 'trang riêng, nằm dưới địa chỉ của CV. Trên trang CV, tên dự '
+              + 'án trở thành liên kết tới trang này, và thanh đầu trang có '
+              + 'thêm liên kết “Dự án” dẫn tới danh sách.'),
           ],
         },
         {
           kind: 'paragraph',
           runs: [
-            t('Trang dự án hiển thị tên, vai trò, thời gian, công nghệ, '
-              + 'kết quả, mô tả, link repository và demo, cùng link quay về '
-              + 'CV. Nó không thêm thông tin liên hệ nào ngoài những gì '
+            t('Trang dự án hiển thị tên, vai trò, thời gian, công nghệ, kết '
+              + 'quả, mô tả, liên kết repository và demo, cùng liên kết quay '
+              + 'về CV. Nó không thêm thông tin liên hệ nào ngoài những gì '
               + 'trang CV đã có.'),
           ],
         },
@@ -189,7 +189,7 @@ const article: KnowledgeArticle = {
               + 'không xin GitHub quyền nào ngoài thông tin công khai. Bạn '
               + 'tự chọn từng mục muốn gắn: một repository công khai của '
               + 'bạn, một pull request của bạn đã được merge, một release '
-              + 'của bạn, hoặc một link GitHub bạn dán vào.'),
+              + 'của bạn, hoặc một liên kết GitHub bạn dán vào.'),
           ],
         },
         {
@@ -249,11 +249,11 @@ const article: KnowledgeArticle = {
           kind: 'paragraph',
           runs: [
             t('Không có điểm số hay xếp hạng nào. Nhãn chỉ nói đúng điều '
-              + 'GitHub ghi nhận, ví dụ bạn là tác giả của pull request đó; '
-              + 'nó không khẳng định bạn làm cả dự án một mình. aboutme.vn '
-              + 'không tự kiểm tra lại ở phía sau: mỗi mục giữ ngày kiểm tra '
-              + 'của nó cho tới khi bạn bấm “Kiểm tra lại”. Mục nào không '
-              + 'còn đạt điều kiện sẽ mất nhãn và chỉ còn là một link thường.'),
+              + 'GitHub ghi nhận, ví dụ bạn là tác giả của pull request đó; nó '
+              + 'không khẳng định bạn làm cả dự án một mình. aboutme.vn không '
+              + 'tự kiểm tra lại ở phía sau: mỗi mục giữ ngày kiểm tra của nó '
+              + 'cho tới khi bạn bấm “Kiểm tra lại”. Mục nào không còn đạt '
+              + 'điều kiện sẽ mất nhãn và chỉ còn là một liên kết thường.'),
           ],
         },
         {
@@ -284,14 +284,15 @@ const article: KnowledgeArticle = {
           ordered: false,
           items: [
             [t('Ưu tiên dự án dùng đúng stack mà tin tuyển dụng nêu.')],
-            [t('Ưu tiên dự án có kết quả và có link hơn dự án chỉ có tên.')],
+            [t('Ưu tiên dự án có kết quả và có liên kết hơn dự án chỉ có '
+              + 'tên.')],
             [t('Dự án không phải giải thưởng. Giải thưởng nằm ở mục Học vấn.')],
           ],
         },
         {
           kind: 'paragraph',
           runs: [
-            t('Link GitHub ở phần liên hệ cũng theo ý đó: chỉ nên để khi '
+            t('Liên kết GitHub ở phần liên hệ cũng theo ý đó: chỉ nên để khi '
               + 'các repository ghim trên profile là việc bạn làm thật.'),
           ],
         },

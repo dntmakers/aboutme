@@ -148,7 +148,7 @@ describe('theme preference boundary', () => {
         route: '/app/resumes',
       });
       await flushPromises();
-      await wrapper.get('[aria-label="Account menu"]').trigger('click');
+      await wrapper.get('[aria-label="Menu and account"]').trigger('click');
       await flushPromises();
       const item = document.body.querySelector<HTMLElement>(
         '[data-testid="theme-toggle"]',
@@ -184,9 +184,9 @@ describe('theme preference boundary', () => {
       expect(shell.find('[aria-label^="Switch to"]').exists()).toBe(false);
       expect(
         shell.get('[data-testid="account-menu"]').attributes('aria-label'),
-      ).toBe('Account menu');
+      ).toBe('Menu and account');
 
-      await shell.get('[aria-label="Account menu"]').trigger('click');
+      await shell.get('[aria-label="Menu and account"]').trigger('click');
       await flushPromises();
       expect(document.body.querySelector('[data-testid="theme-toggle"]'))
         .not.toBeNull();

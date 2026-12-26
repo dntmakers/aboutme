@@ -15,7 +15,8 @@ is a link.
 - **Header.** The public link after Community reads “Cẩm nang” or “Guides” and
   goes to `/guide`, or to `/guide/en` when the interface is English. It replaces
   the “Kết nối AI” / “Connect AI” link and keeps its place and its widths: shown
-  from 44 rem signed out and from 64 rem signed in. It carries
+  from 44 rem signed out and from 64 rem signed in; where the bar hides it, it
+  is in the [menu](shell-and-editor.md#menu-button). It carries
   `aria-current="page"` on every path that starts with `/guide`, the MCP guide
   included. The shell copy key `guideMcp` becomes `guide`.
 - **Create button.** Knowledge routes join the routes whose header button reads
@@ -65,8 +66,9 @@ has a card, in manifest order, each named by its `h2` at 24/1.35, weight 800,
   42 rem; hover fills with `--accent`; focus shows a 2 px `--ring` with a 2 px
   offset. No image, icon or shadow.
 - Title in an `h3`, 16/1.6, weight 700, `--foreground`.
-- Summary, 15/1.5, `--muted-foreground`, 8 px under the title, clamped to three
-  lines with the [clamp padding rule](typography-and-tokens.md#type).
+- Summary, 15/1.5, `--muted-foreground`, 8 px under the title, clamped from 42
+  rem to three lines with the
+  [clamp padding rule](typography-and-tokens.md#type).
 - Date line, 12/1.5, weight 500, `--muted-foreground`, 12 px under the summary:
   “Cập nhật 15/01/2027” or “Updated Jan 15, 2027”, in a `time` element.
 
@@ -150,12 +152,19 @@ The example text follows 8 px under the caption in `--font-paper` at 15/1.6,
 with `white-space: pre-line`. A note, when present, follows 8 px under it at
 14/1.5 in `--muted-foreground`.
 
-**Table.** A wrapper `div` with `role="region"`, `tabindex="0"`, named by the
-caption, and `overflow-x: auto`. The `table` is full width, at least 32 rem wide
-when it has three or four columns. The `caption` is left-aligned, 14/1.5, weight
-600, 8 px above the table. Header cells are `th[scope="col"]` at 14/1.5, weight
-600, with a 1 px `--border` rule below; body cells are 15/1.5; every cell has 10
-px by 12 px padding and rows are separated by `--hairline`.
+**Table.** Every article table has the same two forms and never scrolls
+sideways.
+
+- From 42 rem it is a full-width table. The `caption` is left-aligned, 14/1.5,
+  weight 600, 8 px above it. Header cells are `th[scope="col"]` at 14/1.5,
+  weight 600, with a 1 px `--border` rule below; body cells are 15/1.5; every
+  cell has 10 px by 12 px padding and rows are separated by `--hairline`.
+- Below 42 rem each row is a block under the caption, with 12 px above and below
+  and the same rules between rows. Each cell is one line pair: the column name
+  in a 6.5 rem column at 14 px in `--muted-foreground`, and 12 px to its right
+  the text at 15 px. The first cell's text is weight 600, so it reads as the
+  row's title. The header row is hidden, because every cell names its column. So
+  all columns of one row are compared without scrolling.
 
 ### Closing parts
 
@@ -187,18 +196,31 @@ contents label, the note label, the two verdict labels, and the actions, sources
 and more headings. Page titles are “Cẩm nang · aboutme.vn” and “Guides ·
 aboutme.vn” on the index and `<article title> · aboutme.vn` on an article.
 
+### Links from the product
+
+`KnowledgeLink.vue` is one text link, 14/1.5, weight 600, in `--link`,
+underlined on hover and focus, 44 px high under `pointer: coarse`. Its text is
+the question the reader has at that place:
+
+| Place                   | Vietnamese                                 | English                                   |
+| ----------------------- | ------------------------------------------ | ----------------------------------------- |
+| Create resume dialog    | Nên chọn tiếng Việt hay tiếng Anh?         | Should I choose Vietnamese or English?    |
+| Template page, ATS tab  | Cách viết CV để ATS đọc được               | How to write a resume an ATS can read     |
+| Language twin checklist | Thuật ngữ nào nên giữ tiếng Anh?           | Which terms stay in English?              |
+| Projects list           | Cách viết dự án để người đọc kiểm tra được | How to write a project a reader can check |
+
 ## Responsive behavior
 
-| Width         | Index                              | Article                                        |
-| ------------- | ---------------------------------- | ---------------------------------------------- |
-| 320 to 639 px | One card column; buttons stack     | 16 px sides; tables scroll inside their region |
-| 640 to 671 px | One card column; buttons in a row  | Action pills in a row                          |
-| 672 to 767 px | Two card columns (42 rem)          | Unchanged                                      |
-| From 768 px   | Header band padding 48 px (48 rem) | 24 px sides, 64 px top and bottom (48 rem)     |
+| Width         | Index                              | Article                                    |
+| ------------- | ---------------------------------- | ------------------------------------------ |
+| 320 to 639 px | One card column; buttons stack     | 16 px sides; tables stack                  |
+| 640 to 671 px | One card column; buttons in a row  | Action pills in a row                      |
+| 672 to 767 px | Two card columns (42 rem)          | Unchanged                                  |
+| From 768 px   | Header band padding 48 px (48 rem) | 24 px sides, 64 px top and bottom (48 rem) |
 
 Nothing overflows horizontally from 320 px in either language. Under
-`pointer: coarse`, contents links, card links and list links are at least 44 px
-high.
+`pointer: coarse`, contents links, card links, list links and button pills are
+at least 44 px high.
 
 ## Accessibility
 
@@ -210,26 +232,27 @@ high.
   keyboard order follows the DOM order above; focus is always visible.
 - The page sets `html lang` from its address. English terms inside Vietnamese
   text carry no `lang` attribute; code runs carry `translate="no"`.
-- A scrollable table region is focusable and named, so a keyboard user can
-  scroll it.
+- A stacked table keeps its caption, and the column name comes before each
+  cell's text in the DOM, so it is read with it.
 - An example's verdict is in its caption text, so it is read before the example.
 - No animation runs; reduced motion changes nothing.
 - No serious or critical axe violation in light or dark theme.
 
 ## Components
 
-| Component              | Role                               |
-| ---------------------- | ---------------------------------- |
-| `KnowledgeIndex.vue`   | Index page body                    |
-| `KnowledgeCard.vue`    | One article or fixed card          |
-| `KnowledgeArticle.vue` | Article page body                  |
-| `KnowledgeToc.vue`     | Contents list                      |
-| `KnowledgeBlock.vue`   | One block: paragraph, list or note |
-| `KnowledgeExample.vue` | Example figure                     |
-| `KnowledgeTable.vue`   | Scrollable table                   |
-| `KnowledgeActions.vue` | Action band                        |
-| `KnowledgeSources.vue` | Source list                        |
-| `KnowledgeMore.vue`    | Other articles of the group        |
+| Component              | Role                                  |
+| ---------------------- | ------------------------------------- |
+| `KnowledgeIndex.vue`   | Index page body                       |
+| `KnowledgeCard.vue`    | One article or fixed card             |
+| `KnowledgeArticle.vue` | Article page body                     |
+| `KnowledgeToc.vue`     | Contents list                         |
+| `KnowledgeBlock.vue`   | One block: paragraph, list or note    |
+| `KnowledgeExample.vue` | Example figure                        |
+| `KnowledgeTable.vue`   | Table, stacked on phones              |
+| `KnowledgeActions.vue` | Action band                           |
+| `KnowledgeSources.vue` | Source list                           |
+| `KnowledgeMore.vue`    | Other articles of the group           |
+| `KnowledgeLink.vue`    | A link to an article from the product |
 
 All live in `apps/web/app/components/knowledge/` and compose the shared
 primitives; none adds element-level CSS beyond layout utilities

@@ -104,7 +104,17 @@ describe('knowledge pages', () => {
     expect(main.findAll('figure').map(
       (figure) => figure.get('figcaption').text(),
     )).toEqual(['Good', 'Avoid']);
-    expect(main.get('[role="region"] caption').text()).toBe('Headings');
+    const table = main.get('[data-testid="knowledge-table"]');
+    expect(table.get('caption').text()).toBe('Headings');
+    const names = table.findAll('th').map((cell) => cell.text());
+    for (const row of table.findAll('tbody tr')) {
+      expect(row.findAll('[data-column-name]').map((name) => name.text()))
+        .toEqual(names);
+      expect(row.findAll('[data-cell]')).toHaveLength(names.length);
+    }
+    expect(table.get('thead').classes()).toContain('max-[42rem]:hidden');
+    expect(table.get('[data-column-name]').classes())
+      .toContain('min-[42rem]:hidden');
     expect(main.get('aside').text()).toContain('Note');
     expect(main.get('[data-testid="knowledge-actions"]').findAll('a'))
       .toHaveLength(2);
@@ -124,7 +134,7 @@ describe('knowledge pages', () => {
 
   it.each([
     '/guide/unknown',
-    '/guide/keep-a-record',
+    '/guide/not-an-article',
     '/guide/en/mcp',
     '/guide/en/en',
     '/guide/ATS-basics',

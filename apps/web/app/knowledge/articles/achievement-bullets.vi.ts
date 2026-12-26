@@ -134,8 +134,8 @@ const article: KnowledgeArticle = {
         {
           kind: 'example',
           verdict: 'good',
-          text: 'Viết unit test cho module giỏ hàng bằng Jest, nâng độ phủ '
-            + 'test từ 45% lên 80%.',
+          text: 'Viết unit test cho module giỏ hàng bằng Jest, nâng test '
+            + 'coverage từ 45% lên 80%.',
           note: [
             t('Một ví dụ ở quy mô thực tập sinh. Câu vẫn đủ động từ, phạm '
               + 'vi, công nghệ và kết quả.'),
@@ -367,7 +367,7 @@ const article: KnowledgeArticle = {
     },
   ],
   actions: [
-    { label: 'Tạo CV', to: '/templates' },
+    { label: 'Tạo CV của bạn', to: '/app/resumes' },
     { label: 'Viết dự án một lần', to: '/app/projects' },
   ],
   sources: [],

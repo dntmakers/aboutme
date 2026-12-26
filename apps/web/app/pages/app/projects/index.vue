@@ -3,6 +3,7 @@ import { Plus } from '@lucide/vue';
 import { nextTick } from 'vue';
 
 import StatusBanner from '@/components/app/StatusBanner.vue';
+import KnowledgeLink from '@/components/knowledge/KnowledgeLink.vue';
 import ProjectCreateDialog
   from '@/components/projects/ProjectCreateDialog.vue';
 import ProjectList from '@/components/projects/ProjectList.vue';
@@ -126,6 +127,10 @@ function closeRelease(): void {
         >
           {{ copy.skillsLink }}
         </NuxtLink>
+        <KnowledgeLink
+          class="mt-1"
+          slug="projects-as-proof"
+        />
       </div>
       <div
         v-if="view.kind === 'ready' && !empty"
