@@ -32,7 +32,8 @@ classification in `useRouteLocale()` names these paths exactly. It excludes
 settings route joins only by an explicit change.
 
 The [Knowledge](knowledge.md#language) pages are content routes: the address,
-not the cookie, sets the language of the page and its chrome.
+not the cookie, sets the language of the page and its chrome. Following a link
+out of one makes that language the interface language.
 
 Public resume chrome follows resume language: `Tải PDF` and
 `Tạo bằng aboutme.vn`, and `Góp ý` for Vietnamese resumes; `Download PDF`,
@@ -117,6 +118,14 @@ Locale never changes HTTP methods, paths, query keys, redirect URIs, request
 bodies, identifiers, OAuth decisions `approve` and `deny`, scope identifiers
 such as `resumes:read` and `projects:write`, provider identifiers, error codes,
 or the exact uppercase ASCII deletion token `DELETE`.
+
+## Dates
+
+On signed-in screens an instant shows the day and time of the reader's own
+clock, so work done at 01:00 in Vietnam carries that day's date. Values that are
+calendar dates keep their own day in every time zone: a track entry's date, a
+Knowledge article's date, and the UTC days that views are counted in. Public
+pages are rendered once for every reader, so they show the UTC day.
 
 ## Security
 

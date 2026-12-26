@@ -120,10 +120,10 @@ describe('project editor evidence section', () => {
       .toEqual(['First fix', 'Second fix']);
   });
 
-  it('shows a confirmed row with its label, dates and a check date in UTC',
+  it('shows a confirmed row with its label, item date and check date',
     async () => {
       await mountEditor(project({ id: PROJECT, evidence: [evidenceItem({
-        id: E1, itemDate: '2026-01-02T23:30:00Z',
+        id: E1, itemDate: '2026-01-02T08:00:00Z',
         checkedAt: '2026-11-17T08:00:00Z',
       })] }));
 

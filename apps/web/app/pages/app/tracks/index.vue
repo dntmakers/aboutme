@@ -36,6 +36,7 @@ import {
 import { workspaceTitles } from '@/i18n/meta';
 import { projectsCopy } from '@/i18n/projects';
 import { tracksCopy } from '@/i18n/tracks';
+import { knowledgePath } from '../../../knowledge/paths';
 
 const locale = useRouteLocale();
 const copy = computed(() => tracksCopy[locale.value]);
@@ -291,6 +292,7 @@ async function showMore(): Promise<void> {
     </p>
 
     <TrackList
+      :article-path="knowledgePath('keep-a-record', locale)"
       :copy="copy"
       :entries="list.entries.value"
       :filtered="hasTrackFilters(filters)"

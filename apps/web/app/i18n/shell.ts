@@ -14,8 +14,10 @@ export type ShellCopy = {
   readonly skills: string;
   readonly tracks: string;
   readonly views: string;
+  readonly feedback: string;
   readonly settings: string;
   readonly localeLabel: string;
+  readonly menu: string;
   readonly accountMenu: string;
   readonly logout: string;
   readonly lightMode: string;
@@ -44,9 +46,11 @@ export const shellCopy: Record<Locale, ShellCopy> = {
     skills: 'Kỹ năng',
     tracks: 'Nhật ký',
     views: 'Lượt xem',
+    feedback: 'Góp ý',
     settings: 'Cài đặt',
     localeLabel: 'Ngôn ngữ',
-    accountMenu: 'Tài khoản',
+    menu: 'Menu',
+    accountMenu: 'Menu và tài khoản',
     logout: 'Đăng xuất',
     lightMode: 'Chế độ sáng',
     darkMode: 'Chế độ tối',
@@ -78,9 +82,11 @@ export const shellCopy: Record<Locale, ShellCopy> = {
     skills: 'Skills',
     tracks: 'Tracks',
     views: 'Views',
+    feedback: 'Feedback',
     settings: 'Settings',
     localeLabel: 'Language',
-    accountMenu: 'Account menu',
+    menu: 'Menu',
+    accountMenu: 'Menu and account',
     logout: 'Log out',
     lightMode: 'Light mode',
     darkMode: 'Dark mode',

@@ -156,7 +156,7 @@ export const publishCopy: WorkspaceCopy<PublishCopy> = {
       + 'tại Việt Nam.',
     download: 'Tải PDF',
     downloadHelp:
-      'Khách truy cập có thể tải PDF. Bạn luôn có thể xuất bản PDF của mình.',
+      'Khách truy cập có thể tải PDF. Bạn thì luôn tải được PDF của mình.',
     discovery: 'SEO và GEO',
     discoveryHelp:
       'SEO và GEO cho phép công cụ tìm kiếm và công cụ trả lời AI '

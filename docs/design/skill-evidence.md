@@ -51,7 +51,10 @@ outside that file, no similarity measure.
 2. Remove text in round brackets with its brackets, counting nesting. An opening
    bracket with no closing one removes the rest of the text.
 3. Split at each `,` `;` `|` `•` `·` and `、`. Trim each piece and drop empty
-   ones. The piece is the shown form. `/` and `&` never split, so `CI/CD` stays
+   ones. If a piece starts with a label of at most 30 characters, a colon and a
+   space, drop the label: `Backend: Go` is `Go`. A colon with no space after it
+   is part of the name, so `std::vector` stays whole. What remains is the shown
+   form. `/` and `&` never split, so `CI/CD`, `TCP/IP` and `HTML/CSS` stay
    whole, and words such as "and" or "và" never split.
 4. Lower-case the piece with Unicode simple case mapping (`strings.ToLower`).
    Diacritics stay.
@@ -74,6 +77,7 @@ Each row is one text:
 | `Postgres`                    | `postgresql`                            |
 | `.NET (C#)`                   | `.net`                                  |
 | `CI/CD`                       | `ci/cd`                                 |
+| `Backend: Go, PostgreSQL`     | `go`, `postgresql`                      |
 | `Kiểm thử tự động`            | `kiểm thử tự động`                      |
 | `Microsoft 365`               | `microsoft 365`                         |
 | `HTML5`                       | `html`                                  |
@@ -114,8 +118,10 @@ language or topic, and nothing reads GitHub for this view
 The view trades reach for predictability. A skill spelled in a way the alias
 file does not know stays `none` until the owner uses one spelling in both places
 or the file gains the variant. A group entry such as "Tools" with its list in
-the details is one skill named "Tools". The page says both, so an owner can tell
-why a row reads as it does.
+the details is one skill named "Tools". A label is always dropped, also when it
+is itself a technology: `Java: Spring Boot` lists Spring Boot only. The page
+says how names are split and matched, so an owner can tell why a row reads as it
+does.
 
 ## Owner API
 
@@ -330,12 +336,6 @@ Go paths are under `apps/server/internal/`.
 | `docs/api/openapi.yaml`, `apps/web/app/api/generated/`          | The contract and its generated client                                           |
 | `apps/web/`                                                     | The files the [page design](ui/skill-evidence.md#files) lists                   |
 
-Implementation also updates the endpoint table of [API](api.md), the route list
-of [localization](localization.md), the claims and copy of the
-[MCP guide](mcp-guide.md), the registry count in
-[MCP owner workflow](mcp-owner-workflow.md), and
-[architecture](../architecture.md).
-
 ## Release order
 
 Each part is one patch release, with no migration, flag or schema version.
@@ -377,8 +377,8 @@ Decided here under the owner's instruction of 2026-12-25, each with its reason.
    project.** It is the only deterministic link the stored data holds.
 2. **Hidden entries are not listed skills.** The view answers what a reader of
    the resume sees claimed.
-3. **Comma lists in one skill name are split.** The gallery samples write skills
-   that way, so the view would otherwise be empty for them.
+3. **Comma lists in one skill name are split, and a group label in front is
+   dropped.** The gallery samples and many first resumes write skills that way.
 4. **A trailing version is dropped.** `Java 17` in a project should support
    `Java` on a resume; the alias file protects the exceptions.
 5. **Both read scopes, no new scope.** No consent change and no false view.

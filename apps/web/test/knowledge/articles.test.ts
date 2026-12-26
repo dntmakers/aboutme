@@ -32,13 +32,13 @@ describe('knowledge content rules', () => {
       lead: [{
         kind: 'link' as const,
         text: 'x',
-        href: '/guide/keep-a-record',
+        href: '/guide/not-an-article',
         external: false,
       }],
     };
     expect(articleViolations(broken, 'vi')).toEqual([
       'sections outside 2 to 8',
-      'inline link /guide/keep-a-record',
+      'inline link /guide/not-an-article',
       'action https://example.com/',
       'source http://example.com/',
     ]);
@@ -80,6 +80,18 @@ describe('knowledge articles', () => {
     const locale = locales.find((value) => value === language);
     const load = articleLoader(slug!, locale!);
     expect(articleViolations(await load!(), locale!)).toEqual([]);
+  });
+
+  it.each(slugs)('%s offers a resume only where one can start', async (
+    slug,
+  ) => {
+    for (const locale of locales) {
+      const article = await articleLoader(slug, locale)?.();
+      const create = article?.actions.filter(({ label }) =>
+        /^(?:Tạo CV|Create)/u.test(label)) ?? [];
+      expect(create.map(({ to }) => to))
+        .toEqual(create.map(() => '/app/resumes'));
+    }
   });
 
   it.each(slugs)('%s says the same number of sections', async (slug) => {

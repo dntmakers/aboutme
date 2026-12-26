@@ -56,7 +56,7 @@ for (const locale of ['vi', 'en'] as const) {
           await expect(main.locator('h1')).toHaveCount(1);
           expect(await overflow(page)).toBeLessThanOrEqual(0);
           await page.setViewportSize({ width: 320, height: 900 });
-          expect(await overflow(page)).toBeLessThanOrEqual(0);
+          await expect.poll(() => overflow(page)).toBeLessThanOrEqual(0);
           await page.setViewportSize({ width, height: 900 });
 
           const toggle = page.getByTestId(`landing-locale-${other}`);
@@ -80,6 +80,57 @@ test('a visit writes no cookie', async ({ page }) => {
   await page.goto('/guide/en');
   await expect(page.getByTestId('knowledge-index')).toBeVisible();
   expect(await page.context().cookies(ORIGIN)).toEqual([]);
+});
+
+for (const width of [320, 390, 1440]) {
+  test(`every table column shows at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await denyExternalRequests(page);
+    await mockSignedOutSession(page);
+    for (const slug of ['first-resume', 'resume-sections', 'entry-details']) {
+      await page.goto(`/guide/${slug}`);
+      const tables = page.getByTestId('knowledge-table');
+      expect(await tables.count()).toBeGreaterThan(0);
+      expect(await tables.evaluateAll((all) => all.every((table) =>
+        [...table.querySelectorAll('[data-cell]')].every((cell) => {
+          const { left, right, width: wide } = cell.getBoundingClientRect();
+          return wide > 0 && left >= 0
+            && right <= document.documentElement.clientWidth;
+        })))).toBe(true);
+      await expect(tables.first().locator('[data-column-name]').first())
+        .toBeVisible({ visible: width < 672 });
+      expect(await overflow(page)).toBeLessThanOrEqual(0);
+    }
+  });
+}
+
+for (const width of [320, 390]) {
+  test(`a signed-out phone reaches the guides at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await denyExternalRequests(page);
+    await mockSignedOutSession(page);
+    await page.goto('/templates');
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+    await page.getByRole('button', { name: 'Menu', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Cẩm nang' }).click();
+    await expect(page).toHaveURL(`${ORIGIN}/guide`);
+  });
+}
+
+test('following a link from an English guide stays in English', async ({
+  page,
+}) => {
+  await denyExternalRequests(page);
+  await mockSignedOutSession(page);
+  await page.goto('/guide/en');
+  await page.getByTestId('knowledge-card-mcp').click();
+  await expect(page).toHaveURL(`${ORIGIN}/guide/mcp`);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  const cookies = await page.context().cookies(ORIGIN);
+  expect(cookies.find(({ name }) => name === 'aboutme-locale')?.value)
+    .toBe('en');
 });
 
 test('an unknown article is not found', async ({ page }) => {

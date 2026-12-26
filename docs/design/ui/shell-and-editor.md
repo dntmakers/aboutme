@@ -12,9 +12,8 @@ px, weight 600, in `--foreground`; hover and the current page fill a pill with
 `--accent`. The locale toggle is a `--surface-mist` pill track whose pressed
 option is an ink pill. The theme button is a 36 px circle with an icon and no
 visible label at any width; its name stays in `aria-label`. Sign in is a ghost
-pill and the create button a brand pill, both 40 px high. The account trigger is
-a 36 px circle, and its menu follows the
-[menu rule](typography-and-tokens.md#controls).
+pill and the create button a brand pill, both 40 px high. The
+[menu button](#menu-button) holds the rest.
 
 It has the 24 px `AppLogo`, linked home, and a Library link for every visitor,
 then a Community link (“Cộng đồng”) to the [community showcase](showcase.md),
@@ -30,17 +29,16 @@ Terms, Privacy, the Knowledge pages and the MCP guide, and Create account
 elsewhere. On localized routes, both account buttons hide below 44 rem, where
 the page's own links take over. Signed-in navigation also shows Resumes,
 Settings, and an account menu. A Projects link (“Dự án”) follows Resumes, hides
-below 768 px, and is also in the account menu above Views
-([projects workspace](projects.md#navigation)). A Tracks link (“Nhật ký”)
-follows Projects from 80 rem and is in the account menu between Projects and
-Views at every width ([tracks workspace](tracks.md#navigation)). The account
-menu contains Settings, theme switching, and Log out. On signed-in screens below
-640 px, the direct Library and Community links are hidden. The Settings link
-hides below 768 px and remains in the account menu. The guide link hides below
-44 rem signed out and below 64 rem signed in, where the signed-in bar also
-carries Resumes, Views, and Settings. On localized routes, the shell adds the
-Vietnamese and English toggle. Below 640 px its visible labels shorten to VI and
-EN while their accessible names remain complete.
+below 768 px ([projects workspace](projects.md#navigation)). A Tracks link
+(“Nhật ký”) follows Projects from 80 rem
+([tracks workspace](tracks.md#navigation)). On signed-in screens below 640 px,
+the direct Library and Community links are hidden. The Settings link hides below
+768 px. The guide link hides below 44 rem signed out and below 64 rem signed in,
+where the signed-in bar also carries Resumes, Views, and Settings. Signed out
+below 22.5 rem the Community link hides too, so the bar fits 320 px. A link the
+bar hides is in the [menu](#menu-button). On localized routes, the shell adds
+the Vietnamese and English toggle. Below 640 px its visible labels shorten to VI
+and EN while their accessible names remain complete.
 
 Public pages end with the home page's footer band: the Library, template pages,
 the showcase, the MCP guide, the legal pages, the verify page, the account
@@ -129,6 +127,36 @@ no canvas glows:
 
 A project section's Add entry also offers library projects, and a linked entry
 names its project ([projects workspace](projects.md#in-the-resume-editor)).
+
+### Menu button
+
+One 36 px circle at the end of the bar, 44 px to touch under `pointer: coarse`,
+opens a menu under the [menu rule](typography-and-tokens.md#controls). Below 48
+rem it shows the lucide `Menu` icon, because there it is the way to most places;
+from 48 rem it shows `UserRound`. A visible word fits the shell at 320 px but
+takes the last spare pixels of the editor's top bar, which holds the same
+button, so the name is in `aria-label` and the tooltip: “Menu và tài khoản” or
+“Menu and account”.
+
+Signed in, the menu lists the person's own places first, so a new graduate on a
+phone reads where to go before how to manage the account. Library and Community
+are in it only below 640 px, where the bar hides them; there a separator sets
+the three public places apart. From 640 px Guides ends the first group. A
+separator always comes before the account group:
+
+| Group      | Vietnamese                                   | English                                            |
+| ---------- | -------------------------------------------- | -------------------------------------------------- |
+| Own places | CV, Dự án, Nhật ký, Kỹ năng, Lượt xem, Góp ý | Resumes, Projects, Tracks, Skills, Views, Feedback |
+| Public     | Thư viện, Cộng đồng, Cẩm nang                | Library, Community, Guides                         |
+| Account    | Cài đặt, the theme switch, Đăng xuất         | Settings, the theme switch, Log out                |
+
+A menu taller than the screen scrolls inside itself.
+
+Signed out below 44 rem, the same button in the same place replaces the theme
+button. It is named “Menu” and holds Library, Community and Guides, a separator,
+and the theme switch. It does not move when the session check ends and it reads
+no session. The item of the current page, or of the workspace the page belongs
+to, has `aria-current="page"`, the `--accent` fill and weight 700.
 
 ### Tool rail
 

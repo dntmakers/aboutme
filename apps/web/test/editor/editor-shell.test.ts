@@ -132,7 +132,7 @@ describe('EditorShell', () => {
     expect(wrapper.get('[data-region="inspector"]').exists()).toBe(true);
     expect(wrapper.get('[data-resume-title]').text()).toBe('Fixture');
 
-    expect(wrapper.get('[aria-label="Account menu"]').exists()).toBe(true);
+    expect(wrapper.get('[aria-label="Menu and account"]').exists()).toBe(true);
     expect(wrapper.getComponent(AccountMenu).getComponent(IconButton)
       .props('tooltipSide')).toBe('bottom');
     expect(wrapper.find('[aria-label^="Switch to"]').exists()).toBe(false);

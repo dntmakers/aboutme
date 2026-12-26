@@ -102,8 +102,8 @@ Cancel. On success the form returns to New and a polite status reads `deleted`.
 
 ## Feedback you sent
 
-`/app/reviews`, reached from the account menu under Views (“Góp ý đã gửi” or
-“Feedback you sent”, lucide `MessageSquareText`), and from the panels above. It
+`/app/reviews`, reached from “Góp ý” or “Feedback” (lucide `MessageSquareText`)
+in the [menu](shell-and-editor.md#menu-button), and from the panels above. It
 uses the shell's column, a page header with `writtenLead`, and rows in one
 `--card` card separated by `--hairline`, newest save first, as in
 [Projects](projects.md#project-list).

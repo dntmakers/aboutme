@@ -7,6 +7,7 @@ import {
 import type { Locale } from '../../i18n/locale';
 import { projectEvidenceCopy } from '../../i18n/project-evidence';
 import { projectsCopy } from '../../i18n/projects';
+import { formatLocalDay } from '../../utils/localDay';
 import type { EvidenceNotice } from './projectEvidenceState';
 
 function intlLocale(locale: Locale): string {
@@ -14,12 +15,7 @@ function intlLocale(locale: Locale): string {
 }
 
 export function formatEvidenceDate(value: string, locale: Locale): string {
-  return new Intl.DateTimeFormat(intlLocale(locale), {
-    timeZone: 'UTC',
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  }).format(new Date(value));
+  return formatLocalDay(value, locale);
 }
 
 export function formatLiftTime(until: number, locale: Locale): string {

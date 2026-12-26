@@ -9,7 +9,8 @@ and no account data on them. The [page design](ui/knowledge.md) owns layout and
 interface copy.
 
 Status: decided on 2026-12-25 under the owner's instruction that roadmap v1.x
-designs choose and record their own decisions. Not built.
+designs choose and record their own decisions. Built; the browser proofs have no
+recorded run.
 
 ## Decisions
 
@@ -70,6 +71,12 @@ the resume language ([localization](localization.md)).
   each language. Choosing one writes the cookie, as the toggle does elsewhere,
   and navigates to that address. The page never redirects by cookie, by
   `Accept-Language` or by location.
+- Following a link from a Knowledge page to a page outside Knowledge carries the
+  article's language along: it becomes the interface language and is written to
+  the cookie, so an English reader stays in English on `/guide/mcp`,
+  `/templates` or the sign-in page. It covers every link and menu item on the
+  page, header and footer included. A new browser tab reads the stored cookie
+  instead.
 - Links from the product use the interface language: the header and footer link
   to `/guide/en` when the interface is English, else to `/guide`.
 - `useRouteLocale()` returns the Knowledge language for a Knowledge path, the
@@ -170,7 +177,7 @@ action block at its end. Both use only these targets, checked by a test:
 
 | Target                                                    | Signed out                        |
 | --------------------------------------------------------- | --------------------------------- |
-| `/app/projects`, `/app/tracks`                            | The route guard sends to `/login` |
+| `/app/resumes`, `/app/projects`, `/app/tracks`            | The route guard sends to `/login` |
 | `/templates`, `/templates?role={role}`, `/templates/{id}` | Public                            |
 | `/showcase`, `/guide/mcp`, `/verify`                      | Public                            |
 | Another article                                           | Public, in the page's language    |
@@ -182,12 +189,14 @@ interface language:
 
 | Place                                                 | Article             |
 | ----------------------------------------------------- | ------------------- |
-| Create resume dialog, beside the language choice      | `resume-language`   |
+| Create resume dialog, under the language choice       | `resume-language`   |
 | Template page, under the "What an ATS reads" tab text | `ats-basics`        |
 | Language twin checklist                               | `english-terms`     |
-| Projects list, after the lead                         | `projects-as-proof` |
+| Projects list header, also while the list is empty    | `projects-as-proof` |
 | Tracks empty state                                    | `keep-a-record`     |
 
+`KnowledgeLink.vue` renders the first four, with the
+[copy](ui/knowledge.md#links-from-the-product); the Tracks page owns the fifth.
 `knowledgePath(slug, locale)` in `apps/web/app/knowledge/paths.ts` builds every
 such link, and a test fails when a place names a slug the manifest lacks.
 
@@ -243,24 +252,25 @@ landing links.
 - Content changes only through a reviewed commit. A hostile contributor's text
   is caught by review, as any source change is.
 - Nothing about a reader is stored: no view count, no script that reports
-  reading, no cookie on a plain visit.
+  reading, no cookie until the reader follows a link out or picks a language.
 
 ## Files
 
-| Path                                                                                              | Change                                       |
-| ------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| `apps/web/app/knowledge/manifest.json`                                                            | New: the article list                        |
-| `apps/web/app/knowledge/types.ts`, `registry.ts`, `paths.ts`                                      | New: shapes, lazy imports, address helpers   |
-| `apps/web/app/knowledge/articles/{slug}.{vi,en}.ts`                                               | New: eighteen modules                        |
-| `apps/web/app/i18n/knowledge.ts`                                                                  | New: page chrome copy in both languages      |
-| `apps/web/app/composables/useKnowledgeSeo.ts`                                                     | New: head, language pairs and JSON-LD        |
-| `apps/web/app/components/knowledge/`                                                              | New: the components the page design names    |
-| `apps/web/app/pages/guide/index.vue`, `guide/[article].vue`                                       | New: Vietnamese routes                       |
-| `apps/web/app/pages/guide/en/index.vue`, `guide/en/[article].vue`                                 | New: English routes                          |
-| `apps/web/app/i18n/locale.ts`, `composables/useLocale.ts`                                         | Knowledge language from the address          |
-| `apps/web/app/i18n/meta.ts`, `components/app/footerRoutes.ts`                                     | Indexable and footer route sets              |
-| `apps/web/app/components/app/AppShell.vue`, `SiteFooter.vue`, `LocaleToggle.vue`, `i18n/shell.ts` | Navigation                                   |
-| `apps/server/internal/publicformat/knowledge.go`, `discovery.go`                                  | Article list; sitemap and `llms.txt` entries |
+| Path                                                                                              | Change                                             |
+| ------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| `apps/web/app/knowledge/manifest.json`                                                            | New: the article list                              |
+| `apps/web/app/knowledge/types.ts`, `registry.ts`, `paths.ts`                                      | New: shapes, lazy imports, address helpers         |
+| `apps/web/app/knowledge/articles/{slug}.{vi,en}.ts`                                               | New: eighteen modules                              |
+| `apps/web/app/i18n/knowledge.ts`                                                                  | New: page chrome copy in both languages            |
+| `apps/web/app/composables/useKnowledgeSeo.ts`                                                     | New: head, language pairs and JSON-LD              |
+| `apps/web/app/components/knowledge/`                                                              | New: the components the page design names          |
+| `apps/web/app/middleware/knowledge-locale.global.ts`                                              | New: carries the article language to the next page |
+| `apps/web/app/pages/guide/index.vue`, `guide/[article].vue`                                       | New: Vietnamese routes                             |
+| `apps/web/app/pages/guide/en/index.vue`, `guide/en/[article].vue`                                 | New: English routes                                |
+| `apps/web/app/i18n/locale.ts`, `composables/useLocale.ts`                                         | Knowledge language from the address                |
+| `apps/web/app/i18n/meta.ts`, `components/app/footerRoutes.ts`                                     | Indexable and footer route sets                    |
+| `apps/web/app/components/app/AppShell.vue`, `SiteFooter.vue`, `LocaleToggle.vue`, `i18n/shell.ts` | Navigation                                         |
+| `apps/server/internal/publicformat/knowledge.go`, `discovery.go`                                  | Article list; sitemap and `llms.txt` entries       |
 
 ## Release order
 
@@ -268,23 +278,26 @@ landing links.
    navigation change, the sitemap and `llms.txt` entries, and the five product
    links whose targets exist. No migration, flag or floor change. A rollback
    removes the pages and leaves no data.
-2. `keep-a-record` and the Tracks empty-state link ship with or after
-   [Tracks](tracks.md).
+2. `keep-a-record` and the Tracks empty-state link ship with
+   [Tracks](tracks.md). While no consent page offers a tracks scope, the article
+   says an assistant cannot read or write tracks; that text changes with the
+   release that offers the scopes.
 3. A later article is one manifest row, two modules and one row in the Go list.
 
 ## Tests
 
-| Test                                                  | Proves                                                                                                                                                              |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/web/test/knowledge/manifest.test.ts`            | Slug grammar and reserved names; unique slugs; both languages for every article; title and summary bounds; dates                                                    |
-| `apps/web/test/knowledge/articles.test.ts`            | Every module matches its type bounds; unique section ids; link targets in the allowed table; `https` sources; data only                                             |
-| `apps/web/test/knowledge/paths.test.ts`               | Address helpers, the Knowledge language of each path, and that `/guide/mcp` stays a localized path                                                                  |
-| `apps/web/test/knowledge/seo.test.ts`                 | Canonical, the three `hreflang` links on both pages of a pair, no `noindex`, JSON-LD fields                                                                         |
-| `apps/web/test/knowledge/pages.nuxt.test.ts`          | Both languages render with `html lang` from the address under either cookie value; unknown, unpublished and reserved slugs are 404                                  |
-| `apps/web/test/knowledge/product-links.test.ts`       | Each product entry point names a published slug                                                                                                                     |
-| `apps/web/e2e/knowledge.spec.ts`                      | Index and one article at 390 and 1440 px in both languages and themes; the toggle navigates and writes the cookie; no serious axe violation; no horizontal overflow |
-| `apps/server/internal/publicformat/knowledge_test.go` | The Go list equals the manifest's published articles; sitemap and `llms.txt` hold both addresses of each                                                            |
-| `apps/web/test/knowledge/localization.test.ts`        | `i18n/knowledge.ts` has identical keys in both languages, as the MCP guide's localization test checks its catalog                                                   |
+| Test                                                    | Proves                                                                                                                                                              |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web/test/knowledge/manifest.test.ts`              | Slug grammar and reserved names; unique slugs; both languages for every article; title and summary bounds; dates                                                    |
+| `apps/web/test/knowledge/articles.test.ts`              | Every module matches its type bounds; unique section ids; link targets in the allowed table; `https` sources; data only                                             |
+| `apps/web/test/knowledge/paths.test.ts`                 | Address helpers, the Knowledge language of each path, and that `/guide/mcp` stays a localized path                                                                  |
+| `apps/web/test/knowledge/seo.test.ts`                   | Canonical, the three `hreflang` links on both pages of a pair, no `noindex`, JSON-LD fields                                                                         |
+| `apps/web/test/knowledge/pages.nuxt.test.ts`            | Both languages render with `html lang` from the address under either cookie value; unknown, unpublished and reserved slugs are 404                                  |
+| `apps/web/test/knowledge/product-links.test.ts`         | Each product entry point links a published article in the interface language                                                                                        |
+| `apps/web/test/app/knowledge-locale-middleware.test.ts` | A link out of a guide keeps its language; reading a guide writes no cookie                                                                                          |
+| `apps/web/e2e/knowledge.spec.ts`                        | Index and one article at 390 and 1440 px in both languages and themes; the toggle navigates and writes the cookie; no serious axe violation; no horizontal overflow |
+| `apps/server/internal/publicformat/knowledge_test.go`   | The Go list equals the manifest's published articles; sitemap and `llms.txt` hold both addresses of each                                                            |
+| `apps/web/test/knowledge/localization.test.ts`          | `i18n/knowledge.ts` has identical keys in both languages, as the MCP guide's localization test checks its catalog                                                   |
 
 ## Documents that change with implementation
 

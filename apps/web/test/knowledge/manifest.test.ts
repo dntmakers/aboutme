@@ -25,7 +25,8 @@ describe('knowledge manifest', () => {
         ['projects-as-proof', 'start'],
         ['keep-a-record', 'grow'],
       ]);
-    expect(publishedArticle('keep-a-record')).toBeUndefined();
+    expect(manifest.articles.map(({ slug }) => publishedArticle(slug)?.slug))
+      .toEqual(manifest.articles.map(({ slug }) => slug));
   });
 
   it('uses unique slugs that follow the grammar and avoid routes', () => {

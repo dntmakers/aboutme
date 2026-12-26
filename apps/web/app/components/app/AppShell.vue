@@ -14,6 +14,7 @@ import { requiresSession, validateReturnPath } from '@/utils/returnPath';
 import { authPath, isIosAppFlow } from '@/utils/nativeApp';
 import AccountMenu from './AccountMenu.vue';
 import AppLogo from './AppLogo.vue';
+import HeaderMenu from './HeaderMenu.vue';
 import LocaleToggle from './LocaleToggle.vue';
 import ThemeToggle from './ThemeToggle.vue';
 
@@ -86,6 +87,10 @@ const templatesLinkClass = computed(() => cn(
   linkClass,
   signedIn.value && 'max-sm:hidden',
 ));
+const showcaseLinkClass = computed(() => cn(
+  linkClass,
+  signedIn.value ? 'max-sm:hidden' : 'max-[22.5rem]:hidden',
+));
 const compactLogo = computed(() => !signedIn.value);
 const headerClass = computed(() => cn(
   'flex min-h-14 items-center gap-3 border-b border-border bg-background',
@@ -135,7 +140,7 @@ const tracksLinkClass = cn(linkClass, 'max-[80rem]:hidden');
       >{{ copy.templates }}</NuxtLink>
       <NuxtLink
         :aria-current="onShowcasePath ? 'page' : undefined"
-        :class="templatesLinkClass"
+        :class="showcaseLinkClass"
         to="/showcase"
       >{{ copy.community }}</NuxtLink>
       <NuxtLink
@@ -189,10 +194,16 @@ const tracksLinkClass = cn(linkClass, 'max-[80rem]:hidden');
         @pointerdown.prevent
       />
       <AccountMenu v-if="signedIn" />
-      <ThemeToggle
-        v-else
-        :locale="shellLocale"
-      />
+      <template v-else>
+        <ThemeToggle
+          class="max-[44rem]:hidden"
+          :locale="shellLocale"
+        />
+        <HeaderMenu
+          class="min-[44rem]:hidden"
+          signed-out
+        />
+      </template>
       <template v-if="showSignedOutLinks">
         <NuxtLink
           :class="cn(

@@ -2,6 +2,9 @@ import type { KnowledgeGroup } from '../knowledge/types';
 import type { Locale } from './locale';
 import { pageTitle } from './meta';
 
+export type KnowledgeProductLink
+  = 'resume-language' | 'english-terms' | 'ats-basics' | 'projects-as-proof';
+
 export interface KnowledgeCopy {
   readonly pageTitle: string;
   readonly index: {
@@ -37,6 +40,7 @@ export interface KnowledgeCopy {
     readonly heading: string;
     readonly all: string;
   };
+  readonly productLinks: Readonly<Record<KnowledgeProductLink, string>>;
 }
 
 export const knowledgeCopy: Record<Locale, KnowledgeCopy> = {
@@ -76,6 +80,12 @@ export const knowledgeCopy: Record<Locale, KnowledgeCopy> = {
     actions: 'Làm ngay trên aboutme.vn',
     sources: 'Nguồn',
     more: { heading: 'Bài khác trong nhóm', all: 'Tất cả bài viết' },
+    productLinks: {
+      'resume-language': 'Nên chọn tiếng Việt hay tiếng Anh?',
+      'english-terms': 'Thuật ngữ nào nên giữ tiếng Anh?',
+      'ats-basics': 'Cách viết CV để ATS đọc được',
+      'projects-as-proof': 'Cách viết dự án để người đọc kiểm tra được',
+    },
   },
   en: {
     pageTitle: pageTitle('Guides'),
@@ -112,6 +122,12 @@ export const knowledgeCopy: Record<Locale, KnowledgeCopy> = {
     actions: 'Try it on aboutme.vn',
     sources: 'Sources',
     more: { heading: 'More in this group', all: 'All guides' },
+    productLinks: {
+      'resume-language': 'Should I choose Vietnamese or English?',
+      'english-terms': 'Which terms stay in English?',
+      'ats-basics': 'How to write a resume an ATS can read',
+      'projects-as-proof': 'How to write a project a reader can check',
+    },
   },
 };
 

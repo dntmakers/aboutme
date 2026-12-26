@@ -31,6 +31,7 @@ import {
   type SecondFactorPasskey,
 } from '../../composables/secondFactorSettings';
 import { providerNames } from '../../composables/useCapabilities';
+import { formatLocalDay } from '../../utils/localDay';
 import {
   isWebAuthnCancellation,
   isWebAuthnSupported,
@@ -303,15 +304,6 @@ async function submitReauthProvider(provider: AuthProvider): Promise<void> {
     reauthPending.value = false;
   }
 }
-
-function formatTimestamp(value: string): string {
-  return new Intl.DateTimeFormat(locale.value === 'vi' ? 'vi-VN' : 'en-US', {
-    timeZone: 'UTC',
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  }).format(new Date(value));
-}
 </script>
 
 <template>
@@ -422,7 +414,7 @@ function formatTimestamp(value: string): string {
             <p class="text-sm">
               {{ copy.created }}
               <time :datetime="passkey.createdAt">{{
-                formatTimestamp(passkey.createdAt)
+                formatLocalDay(passkey.createdAt, locale)
               }}</time>
             </p>
             <p class="text-muted-foreground text-sm">
@@ -430,7 +422,7 @@ function formatTimestamp(value: string): string {
                 v-if="passkey.lastUsedAt !== null"
                 :datetime="passkey.lastUsedAt"
               >{{ copy.lastUsed }}
-                {{ formatTimestamp(passkey.lastUsedAt) }}</time>
+                {{ formatLocalDay(passkey.lastUsedAt, locale) }}</time>
               <span v-else>{{ copy.neverUsed }}</span>
             </p>
           </div>

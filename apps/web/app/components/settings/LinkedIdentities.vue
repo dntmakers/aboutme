@@ -7,6 +7,7 @@ import { Button } from '../ui/button';
 import type { LinkedIdentityActions } from '../../composables/identitySettings';
 import type { AuthIdentity, AuthProvider } from '../../composables/useAuth';
 import { providerNames } from '../../composables/useCapabilities';
+import { formatLocalDay } from '../../utils/localDay';
 import { identitySettingsCopy } from '../../i18n/identity-settings';
 import { shellCopy } from '../../i18n/shell';
 
@@ -58,7 +59,7 @@ const rows = computed(() =>
       identity,
       name: providerNames[identity.provider],
       usable: isUsable(identity),
-      linkedOn: formatDate(identity.createdAt),
+      linkedOn: formatLocalDay(identity.createdAt, locale.value),
       canUnlink: props.hasPassword || others.length > 0,
     };
   }));
@@ -71,17 +72,6 @@ const targetName = computed(() =>
   target.value ? providerNames[target.value.provider] : '');
 const confirmDescription = computed(() =>
   copy.value.unlinkDescription(targetName.value));
-
-function formatDate(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '';
-  return new Intl.DateTimeFormat(locale.value === 'vi' ? 'vi-VN' : 'en-US', {
-    timeZone: 'UTC',
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  }).format(date);
-}
 
 function openUnlink(identity: AuthIdentity): void {
   errorKind.value = null;

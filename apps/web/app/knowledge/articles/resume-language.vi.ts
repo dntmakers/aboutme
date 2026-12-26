@@ -100,8 +100,8 @@ const article: KnowledgeArticle = {
               'Hoàn toàn bằng tiếng Anh',
             ],
             [
-              'Công ty nước ngoài, vị trí remote, hoặc team làm việc bằng '
-              + 'tiếng Anh',
+              'Công ty nước ngoài, vị trí làm việc từ xa, hoặc nhóm làm '
+              + 'việc bằng tiếng Anh',
               'Hoàn toàn bằng tiếng Anh',
             ],
             [
@@ -234,7 +234,7 @@ const article: KnowledgeArticle = {
               + 'từng câu, đổi cách viết số, và thêm lại ảnh nếu bản tiếng '
               + 'Việt cần ảnh. Bạn cũng có thể nhờ trợ lý AI mà bạn đã '),
             a('kết nối với aboutme.vn', '/guide/mcp'),
-            t(' viết lại câu. Trợ lý không thể đăng CV.'),
+            t(' viết lại câu. Trợ lý không thể xuất bản CV.'),
           ],
         },
       ],
@@ -332,7 +332,10 @@ const article: KnowledgeArticle = {
       ],
     },
   ],
-  actions: [{ label: 'Tạo CV', to: '/templates' }],
+  actions: [
+    { label: 'Tạo CV của bạn', to: '/app/resumes' },
+    { label: 'Xem mẫu CV', to: '/templates' },
+  ],
   sources: [],
 };
 

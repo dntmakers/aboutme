@@ -9,8 +9,8 @@ The feature is “Nhật ký” in Vietnamese and “Tracks” in English.
 
 ## Navigation
 
-- The account menu gains “Nhật ký” / “Tracks” after Projects and above Skills
-  and Views, at every width, so it keeps the header's Projects, Tracks order.
+- The [menu](shell-and-editor.md#menu-button) lists “Nhật ký” / “Tracks” after
+  Projects at every width, in the header's Projects, Tracks order.
 - The signed-in header gains the same link after Projects from 80 rem, with
   `aria-current="page"` on `/app/tracks`. Below 80 rem the menu item is the way
   in. The header must not overflow at 1280 px in either language.
@@ -124,7 +124,7 @@ new title.
 Empty lead: “Mỗi ngày viết vài dòng về điều bạn học hoặc làm. Sau này bạn sẽ có
 sẵn chất liệu để viết CV và dự án.” or “Write a few lines each day about what
 you learned or did. Later you will have the material for your resume and
-projects.” The article link appears once `keep-a-record` is published.
+projects.”
 
 ## Entry dialog
 

@@ -1,5 +1,6 @@
 import {
   computed, getCurrentScope, onScopeDispose, ref, shallowRef, watch,
+  type Ref,
 } from 'vue';
 
 import type { SkillEvidence } from '../components/skills/skillEvidence';
@@ -10,6 +11,7 @@ import {
   keptResumeId,
   skillsForResume,
   type EvidenceFilter,
+  type SkillChoice,
 } from '../components/skills/skillEvidenceState';
 import { signedOutRedirect } from '../utils/returnPath';
 import { isPinnedAccount } from './pinnedWrite';
@@ -29,6 +31,8 @@ export interface SkillEvidenceDeps {
     UseAuthReturn, 'authState' | 'recheckAccount' | 'refresh'
   >;
   readonly navigate?: (path: string) => unknown;
+  readonly choice?: Readonly<Ref<SkillChoice>>;
+  readonly returnPath?: () => string;
 }
 
 export type SkillEvidenceAnnouncement
@@ -47,8 +51,15 @@ export function useSkillEvidence(deps: SkillEvidenceDeps = {}) {
   const loading = ref(false);
   const failure = ref<'rate-limited' | 'unavailable' | null>(null);
   const blocked = ref(false);
-  const resumeId = ref<string | null>(null);
-  const filter = ref<EvidenceFilter>('all');
+  const chosen = shallowRef<SkillChoice>(
+    deps.choice?.value ?? { resumeId: null, filter: 'all' },
+  );
+  const resumeId = computed(() => data.value === null
+    ? chosen.value.resumeId
+    : keptResumeId(data.value, chosen.value.resumeId));
+  const filter = computed(() => data.value === null
+    ? chosen.value.filter
+    : keptFilter(data.value, chosen.value.filter));
   const announcement = shallowRef<SkillEvidenceAnnouncement | null>(null);
   const announceKey = ref(0);
 
@@ -87,7 +98,9 @@ export function useSkillEvidence(deps: SkillEvidenceDeps = {}) {
   async function leave(): Promise<void> {
     if (left || disposed) return;
     left = true;
-    await navigate(signedOutRedirect('/app/skills'));
+    await navigate(signedOutRedirect(
+      deps.returnPath?.() ?? '/app/skills',
+    ));
   }
 
   async function read(): Promise<boolean> {
@@ -103,8 +116,7 @@ export function useSkillEvidence(deps: SkillEvidenceDeps = {}) {
     if (result.kind === 'ok') {
       const reloaded = data.value !== null;
       data.value = result.value;
-      resumeId.value = keptResumeId(result.value, resumeId.value);
-      filter.value = keptFilter(result.value, filter.value);
+      chosen.value = { resumeId: resumeId.value, filter: filter.value };
       loading.value = false;
       if (reloaded) announce({ kind: 'reloaded' });
       return true;
@@ -128,6 +140,12 @@ export function useSkillEvidence(deps: SkillEvidenceDeps = {}) {
       pending = null;
     });
     return pending;
+  }
+
+  if (deps.choice !== undefined) {
+    watch(deps.choice, (next) => {
+      chosen.value = next;
+    }, { flush: 'sync' });
   }
 
   let started = false;
@@ -182,12 +200,12 @@ export function useSkillEvidence(deps: SkillEvidenceDeps = {}) {
     },
     setResume(id: string | null): void {
       if (data.value === null) return;
-      resumeId.value = keptResumeId(data.value, id);
+      chosen.value = { resumeId: id, filter: filter.value };
       announce({ kind: 'showing', count: skills.value.length });
     },
     setFilter(next: EvidenceFilter): void {
       if (next === filter.value) return;
-      filter.value = next;
+      chosen.value = { resumeId: resumeId.value, filter: next };
       announce({ kind: 'showing', count: skills.value.length });
     },
     clearAnnouncement(): void {

@@ -9,6 +9,16 @@ describe('skills catalog', () => {
       .toEqual(Object.keys(skillsCopy.vi.filterLabels));
   });
 
+  it('says how names are matched', () => {
+    for (const { matchNote } of [skillsCopy.vi, skillsCopy.en]) {
+      expect(matchNote).toContain('“Backend:”');
+      expect(matchNote).toContain('CI/CD');
+      expect(matchNote).toContain('HTML/CSS');
+    }
+    expect(skillsCopy.vi.noneHint).toMatch(/^Chưa có dự án nào/u);
+    expect(skillsCopy.vi.emptyLibrary).toContain('chưa có kỹ năng nào');
+  });
+
   it('uses the singular in English only', () => {
     const { en, vi } = skillsCopy;
     expect(en.filterName('All', 1)).toBe('All, 1 skill');

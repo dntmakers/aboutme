@@ -23,9 +23,9 @@ mockNuxtImport('navigateTo', () => vi.fn());
 let api: ReturnType<typeof fakeApi>;
 const mounted: { unmount: () => void }[] = [];
 
-async function mountPage() {
+async function mountPage(route = '/app/skills') {
   const wrapper = await mountSuspended(SkillsPage, {
-    route: '/app/skills',
+    route,
     attachTo: document.body,
   });
   mounted.push(wrapper);
@@ -69,14 +69,14 @@ describe('skills page', () => {
       .toContain('No project in your library names this technology.');
   });
 
-  it('shows five skeleton rows and a disabled Reload', async () => {
+  it('shows five skeleton rows and holds Reload', async () => {
     api.read.mockReturnValue(new Promise(() => {}));
     const wrapper = await mountPage();
 
     expect(wrapper.get('[data-testid="skills-loading"]')
       .findAll('[data-slot="skeleton"]')).toHaveLength(5);
-    expect(wrapper.get('[data-action="skills-reload"]').attributes('disabled'))
-      .toBeDefined();
+    expect(wrapper.get('[data-action="skills-reload"]')
+      .attributes('aria-disabled')).toBe('true');
     expect(wrapper.find('[data-testid="skills-filters"]').exists())
       .toBe(false);
   });
@@ -84,11 +84,15 @@ describe('skills page', () => {
   it.each([
     ['skills-no-resumes', { resumes: [], skills: [] }, 'Create a resume'],
     ['skills-no-skills', { skills: [] }, 'Open your resumes'],
-  ])('shows the %s panel', async (testid, overrides, action) => {
+  ])('shows the %s panel with a way to the resume list', async (
+    testid, overrides, action,
+  ) => {
     api.read.mockResolvedValue(ok(evidence(overrides)));
     const wrapper = await mountPage();
 
-    expect(wrapper.get(`[data-testid="${testid}"] a`).text()).toBe(action);
+    const link = wrapper.get(`[data-testid="${testid}"] a`);
+    expect(link.text()).toBe(action);
+    expect(link.attributes('href')).toBe('/app/resumes');
     expect(wrapper.find('[data-testid="skills-list"]').exists()).toBe(false);
   });
 
@@ -103,6 +107,121 @@ describe('skills page', () => {
     expect(wrapper.get('[data-testid="skills-truncated"]').text())
       .toBe('The page shows the first 100 skills only.');
     expect(wrapper.find('[data-testid="skills-list"]').exists()).toBe(true);
+  });
+
+  it('says once that there are no projects', async () => {
+    api.read.mockResolvedValue(ok(evidence({
+      projectCount: 0,
+      projects: [],
+      skills: ['go', 'kafka', 'redis'].map((key) => skill({
+        key, name: key, evidence: 'none', matches: [],
+      })),
+    })));
+    const wrapper = await mountPage();
+
+    expect(wrapper.findAll('main a[href="/app/projects"]')).toHaveLength(1);
+    const list = wrapper.get('[data-testid="skills-list"]');
+    expect(list.findAll('[data-skill-state]').map((item) => item.text()))
+      .toEqual(Array(3).fill('No evidence yet'));
+    expect(list.find('a').exists()).toBe(false);
+    expect(list.text()).not.toContain('No project in your library');
+  });
+
+  it('links a skill without evidence to its resumes and to projects',
+    async () => {
+      const both = skill({
+        key: 'kafka', name: 'Kafka', evidence: 'none', matches: [],
+        listings: [
+          { resumeId: 'r1', entryId: 'e1', name: 'Kafka' },
+          { resumeId: 'r2', entryId: 'e2', name: 'Kafka' },
+        ],
+      });
+      api.read.mockResolvedValue(ok(evidence({ skills: [both] })));
+      const wrapper = await mountPage();
+      const links = () => wrapper.get('[data-skill="kafka"]').findAll('a')
+        .map((link) => [link.attributes('href'), link.text()]);
+
+      expect(links()).toEqual([
+        ['/app/resumes/r1', 'Open resume “Backend 2026”'],
+        ['/app/resumes/r2', 'Open resume “Data 2026”'],
+        ['/app/projects', 'Open Projects'],
+      ]);
+
+      await wrapper.get('[data-testid="skills-resume"]').setValue('r2');
+      await vi.waitFor(() => expect(links()).toHaveLength(2));
+      expect(links()[0]?.[0]).toBe('/app/resumes/r2');
+    });
+
+  it('keeps the chosen resume and filter in the address', async () => {
+    api.read.mockResolvedValue(ok());
+    const wrapper = await mountPage();
+
+    await wrapper.get('[data-testid="skills-resume"]').setValue('r2');
+    await wrapper.get('[data-filter="none"]').trigger('click');
+
+    await vi.waitFor(() => expect(useRouter().currentRoute.value.query)
+      .toEqual({ resumeId: 'r2', evidence: 'none' }));
+    expect(api.read).toHaveBeenCalledTimes(1);
+
+    await wrapper.get('[data-filter="all"]').trigger('click');
+    await vi.waitFor(() => expect(useRouter().currentRoute.value.query)
+      .toEqual({ resumeId: 'r2' }));
+  });
+
+  it('opens with the choice the address names', async () => {
+    api.read.mockResolvedValue(ok());
+    const wrapper = await mountPage(
+      '/app/skills?resumeId=r2&evidence=none');
+
+    expect(wrapper.findAll('[data-skill]').map((row) =>
+      row.attributes('data-skill'))).toEqual(['kafka']);
+    expect(wrapper.get('[aria-checked="true"]').attributes('data-filter'))
+      .toBe('none');
+
+    await useRouter().push('/app/skills');
+    await vi.waitFor(() => expect(wrapper.findAll('[data-skill]'))
+      .toHaveLength(2));
+  });
+
+  it('drops a choice the address cannot use', async () => {
+    api.read.mockResolvedValue(ok());
+    await mountPage('/app/skills?resumeId=gone&evidence=best&x=1');
+
+    await vi.waitFor(() => expect(useRouter().currentRoute.value.fullPath)
+      .toBe('/app/skills'));
+  });
+
+  it('keeps focus on Reload while it reads', async () => {
+    api.read.mockResolvedValueOnce(ok());
+    const wrapper = await mountPage();
+    let finish: (result: ReturnType<typeof ok>) => void = () => {};
+    api.read.mockReturnValueOnce(new Promise((resolve) => {
+      finish = resolve;
+    }));
+    const reload = wrapper.get('[data-action="skills-reload"]');
+    (reload.element as HTMLElement).focus();
+
+    await reload.trigger('click');
+    expect(reload.attributes('disabled')).toBeUndefined();
+    expect(reload.attributes('aria-disabled')).toBe('true');
+    expect(document.activeElement).toBe(reload.element);
+    await reload.trigger('click');
+    finish(ok());
+    await flushPromises();
+
+    expect(api.read).toHaveBeenCalledTimes(2);
+    expect(reload.attributes('aria-disabled')).toBeUndefined();
+    expect(document.activeElement).toBe(reload.element);
+  });
+
+  it('returns focus to Try again when it fails again', async () => {
+    api.read.mockResolvedValue(unavailable);
+    const wrapper = await mountPage();
+    await wrapper.get('[data-action="skills-retry"]').trigger('click');
+    await flushPromises();
+
+    expect(document.activeElement)
+      .toBe(wrapper.get('[data-action="skills-retry"]').element);
   });
 
   it('moves the radio group with the arrow, Home and End keys', async () => {
@@ -177,8 +296,8 @@ describe('skills page', () => {
 
     expect(wrapper.get('[data-testid="skills-failed"]').text())
       .toContain('Too many requests. Try again in a few minutes.');
-    expect(wrapper.get('[data-action="skills-retry"]').attributes('disabled'))
-      .toBeDefined();
+    expect(wrapper.get('[data-action="skills-retry"]')
+      .attributes('aria-disabled')).toBe('true');
   });
 
   it('speaks Vietnamese by default', async () => {

@@ -40,7 +40,7 @@ your resume language". Guide:
    both, and what the language twin copies and leaves for you to rewrite.
 4. What changes with the language: date format, photo and birth year, Zalo.
 
-Actions: Create a resume (`/templates`).
+Actions: Create your resume (`/app/resumes`); See templates (`/templates`).
 
 ### `resume-sections`
 
@@ -73,7 +73,7 @@ and
 5. Titles and headlines: the four headline pairs; `Fresher` and `Entry-level`.
 6. No pronouns: start with the verb.
 
-Actions: Create a resume (`/templates`).
+Actions: Create your resume (`/app/resumes`); See templates (`/templates`).
 
 ### `achievement-bullets`
 
@@ -90,7 +90,8 @@ show results, not duties". Guide:
 6. Outsourcing and freelance work: one entry per employer, one bullet per
    project.
 
-Actions: Create a resume (`/templates`); Write a project once (`/app/projects`).
+Actions: Create your resume (`/app/resumes`); Write a project once
+(`/app/projects`).
 
 ### `entry-details`
 
@@ -107,7 +108,7 @@ certificates". Guide: [entry rules](vietnam-tech-resumes-entries.md).
 5. Certificates and links: official English titles; which links to show; Zalo by
    resume language.
 
-Actions: Create a resume (`/templates`).
+Actions: Create your resume (`/app/resumes`); See templates (`/templates`).
 
 ### `ats-basics`
 
@@ -173,7 +174,7 @@ Product: [tracks](tracks.md).
 3. A two-minute habit: date, title, two lines, the technologies.
 4. From a record to a project: starting a project from an entry and adding an
    entry to a project.
-5. Private by design: only you read it; what a connected assistant can read when
-   you allow it.
+5. Private by design: only you read it, and a connected assistant does not; what
+   deletion and the data export do.
 
 Actions: Open your tracks (`/app/tracks`).

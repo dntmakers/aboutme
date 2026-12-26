@@ -1,8 +1,11 @@
 // @vitest-environment node
 
+import { readdirSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import {
+  isAppRoute,
   requiresSession,
   signedOutRedirect,
   validateReturnPath,
@@ -84,6 +87,31 @@ describe('login and registration return path', () => {
   ])('keeps only the checked query of %s', (value, want) => {
     expect(validateReturnPath(value)).toBe(want);
   });
+});
+
+const PAGES = resolve(process.cwd(), 'app/pages');
+const FULL_LOAD = new Set(['/app/import/linkedin']);
+const RENAMED: Readonly<Record<string, string>> = {
+  'authorize-app.vue': '/authorize/app',
+};
+const pagePaths = readdirSync(PAGES, { recursive: true, encoding: 'utf8' })
+  .filter((file) => file.endsWith('.vue') && !file.startsWith('_harness'))
+  .filter((file) => file !== '[...slug].vue')
+  .map((file) => RENAMED[file] ?? `/${file.replace(/\.vue$/u, '')}`
+    .replace(/\/index$/u, '')
+    .replace(/\[[^\]]+\]/gu, 'sample'))
+  .map((path) => path === '' ? '/' : path);
+
+describe('isAppRoute', () => {
+  it.each(pagePaths)('knows the page at %s', (path) => {
+    expect(isAppRoute(path)).toBe(!FULL_LOAD.has(path));
+    expect(isAppRoute(`${path}?a=b#c`)).toBe(!FULL_LOAD.has(path));
+  });
+
+  it.each(['/danny', '/danny/projects/one', '/app/unknown', '/guides', '/api'])(
+    'leaves %s to a full load', (path) => {
+      expect(isAppRoute(path)).toBe(false);
+    });
 });
 
 describe('requiresSession', () => {

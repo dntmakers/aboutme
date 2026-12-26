@@ -239,14 +239,9 @@ const article: KnowledgeArticle = {
           ordered: false,
           items: [
             [
-              t('An AI assistant you connected cannot read your tracks '
-                + 'unless you grant it the permission to read tracks. With '
-                + 'that permission it reads every entry, and what it reads '
-                + 'goes to the assistant\'s provider.'),
-            ],
-            [
-              t('Writing is a separate permission. An entry an assistant '
-                + 'writes is saved at once and marked “By an assistant”.'),
+              t('An AI assistant you connected cannot read or write your '
+                + 'tracks. A connection asks only for access to resumes and '
+                + 'projects.'),
             ],
             [
               t('An entry you delete is deleted at once and cannot be '

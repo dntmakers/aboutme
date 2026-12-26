@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 
+import KnowledgeLink from '@/components/knowledge/KnowledgeLink.vue';
 import { Button } from '@/components/ui/button';
 import { useAgentGrants } from '../../composables/agentGrants';
 import {
@@ -106,6 +107,10 @@ function dismiss(): void {
         {{ line }}
       </li>
     </ul>
+    <KnowledgeLink
+      class="mt-3"
+      slug="english-terms"
+    />
     <p
       v-if="agentChecked"
       class="mt-3"

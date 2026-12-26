@@ -10,7 +10,9 @@ const props = defineProps<{
   readonly copy: SkillsCopy;
   readonly skill: SkillEvidenceSkill;
   readonly tags: readonly { readonly id: string; readonly title: string }[];
+  readonly resumes: readonly { readonly id: string; readonly title: string }[];
   readonly projects: readonly ProjectLine[];
+  readonly libraryEmpty: boolean;
 }>();
 
 const MARKS = { github: FolderGit2, project: Folder, none: CircleDashed };
@@ -70,11 +72,15 @@ const stateLabel = computed(() => ({
         </div>
       </div>
     </div>
-    <div class="min-w-0 pl-8 md:pl-0">
+    <div
+      v-if="skill.evidence !== 'none' || !libraryEmpty"
+      class="min-w-0 pl-8 md:pl-0"
+    >
       <SkillEvidenceProjects
         :copy="copy"
         :evidence="skill.evidence"
         :projects="projects"
+        :resumes="resumes"
         :skill="skill.name"
       />
     </div>

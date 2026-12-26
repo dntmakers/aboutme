@@ -6,6 +6,7 @@ import type { OpaqueCreateOutcome } from '../../../editor/coordinator';
 import FormDialog from '@/components/app/FormDialog.vue';
 import FormField from '@/components/app/FormField.vue';
 import SelectField from '@/components/app/SelectField.vue';
+import KnowledgeLink from '@/components/knowledge/KnowledgeLink.vue';
 import SheetThumbnail from '@/components/templates/SheetThumbnail.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -270,6 +271,10 @@ useHeldWork(() => props.open && (
         :label="copy.resumeLanguage"
         name="lng"
         :options="languageOptions"
+      />
+      <KnowledgeLink
+        class="-mt-2"
+        slug="resume-language"
       />
       <FormField
         v-if="languageChoice === OTHER_LANGUAGE"
