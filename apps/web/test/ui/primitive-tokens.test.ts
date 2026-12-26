@@ -114,7 +114,7 @@ const GUARDS: Record<string, Guard> = {
   },
   'dialog/DialogContent.vue': {
     has: [...DIALOG_HAS, 'rounded-[var(--radius-dialog)]',
-      'absolute top-4 right-4 rounded-full'],
+      'absolute top-2 right-2', 'size-8', 'pointer-coarse:size-11'],
     lacks: [...DIALOG_LACKS, 'rounded-xs'],
   },
   'dialog/DialogOverlay.vue': { has: ['bg-overlay'], lacks: ['bg-black/80'] },
@@ -131,7 +131,7 @@ const GUARDS: Record<string, Guard> = {
   'sheet/SheetOverlay.vue': { has: ['bg-overlay'], lacks: ['bg-black/80'] },
   'sheet/SheetContent.vue': {
     has: [...DIALOG_HAS, 'rounded-t-[var(--radius-card)]',
-      'absolute top-4 right-4 rounded-full'],
+      'absolute top-2 right-2', 'size-8', 'pointer-coarse:size-11'],
     lacks: [...DIALOG_LACKS, 'rounded-xs'],
   },
   'dropdown-menu/DropdownMenuContent.vue': {
