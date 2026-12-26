@@ -194,3 +194,34 @@ SQL
   ) || return 1
   [[ $count == 0 ]]
 }
+
+step_database_versions() {
+  local list='^([1-9][0-9]{0,8}(,[1-9][0-9]{0,8})*)?$' present migrations='' tables documents='' table union=''
+  present=$(migrator_query "SELECT to_regclass('public.goose_db_version') IS NOT NULL") ||
+    die "cannot read applied migrations"
+  case $present in
+    t)
+      # goose takes the latest row of a version, which may say is_applied=false (pressly/goose internal/dialects/postgres.go).
+      migrations=$(migrator_query "SELECT coalesce(string_agg(version_id::text, ',' ORDER BY version_id), '') FROM (SELECT DISTINCT ON (version_id) version_id, is_applied FROM public.goose_db_version ORDER BY version_id, id DESC) AS latest WHERE is_applied AND version_id <> 0") ||
+        die "cannot read applied migrations"
+      ;;
+    f) ;;
+    *) die "malformed applied migrations" ;;
+  esac
+  tables=$(migrator_query "SELECT format('%I.%I', n.nspname, c.relname) FROM pg_attribute AS a JOIN pg_class AS c ON c.oid = a.attrelid JOIN pg_namespace AS n ON n.oid = c.relnamespace WHERE a.attname = 'schema_version' AND NOT a.attisdropped AND c.relkind IN ('r', 'p', 'm') AND n.nspname <> 'information_schema' AND n.nspname !~ '^pg_' ORDER BY 1") ||
+    die "cannot list document tables"
+  if [[ -n $tables ]]; then
+    while IFS= read -r table; do
+      [[ $table =~ ^[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*$ ]] || die "unexpected document table name"
+      union+="${union:+ UNION }SELECT schema_version AS v FROM $table"
+    done <<<"$tables"
+    # row_security=off makes a policy that would hide rows an error (PostgreSQL row_security).
+    documents=$(migrator_query "SET row_security = off; SELECT coalesce(string_agg(coalesce(v::text, 'null'), ',' ORDER BY v), '') FROM ($union) AS held") ||
+      die "cannot read document versions"
+  elif [[ -n $migrations ]]; then
+    die "no table holds document versions"
+  fi
+  [[ $migrations =~ $list ]] || die "malformed applied migrations"
+  [[ $documents =~ $list ]] || die "malformed document versions"
+  printf 'migrations=%s;documents=%s\n' "$migrations" "$documents"
+}

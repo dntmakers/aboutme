@@ -556,4 +556,8 @@ for NOTICE_UNIT_JOB in 0 1 invalid; do
 done
 unset NOTICE_UNIT_JOB
 aboutme_assert_cutover_quiescent
+if grep -rlF 'NO TRANSACTION' --include='*.sql' "$root/apps/server/migrations" >/dev/null ||
+   grep -rqE 'goose\.(AddMigration|AddNamedMigration|NewGoMigration|WithGoMigrations)' --include='*.go' "$root/apps/server"; then
+  fail 'a migration can change the schema without its version row'
+fi
 echo "deployment safety tests passed"
