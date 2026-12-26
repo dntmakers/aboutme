@@ -147,6 +147,10 @@ if run_volume xfs '' '' --format; then fail 'data-volume.sh accepted a foreign x
 grep -q 'refusing' "$work/volume-out" || fail "foreign signature: $(cat "$work/volume-out")"
 assert_no_format 'a foreign signature with --format'
 
+grep -q '^data-volume: next: ' "$work/volume-out" || fail 'a refused device names no next command'
+grep -qF "$device was not changed" "$work/volume-out" || fail "a refused device does not say what happened to it: $(cat "$work/volume-out")"
+grep -qF "lsblk -fp $device" "$work/volume-out" || fail 'a refused device names no way to inspect it'
+
 run_volume ext4 '' aboutme-data --format || fail "own volume with --format: $(cat "$work/volume-out")"
 assert_no_format 'an existing aboutme-data volume with --format'
 
@@ -173,5 +177,46 @@ assert_no_format 'unreadable mounts with --format'
 run_volume '' '' '' --format || fail "blank device with --format: $(cat "$work/volume-out")"
 [[ $(grep -E '^(mkfs\.ext4|wipefs) ' "$HOST_RULES_CALLS") == "mkfs.ext4 -q -L aboutme-data $device" ]] ||
   fail "blank device with --format must call mkfs.ext4 once: $(grep -E '^(mkfs\.ext4|wipefs) ' "$HOST_RULES_CALLS" | paste -sd'|')"
+
+installer=$root/deploy/vn/host/install.sh
+gate=$work/gate
+id=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+mkdir -p "$gate/host-operations" "$gate/bin" "$gate/bundle/host" "$gate/state"
+{
+  printf 'set -euo pipefail\nbundle=%q\n' "$gate/bundle"
+  sed -n '/^die() {/,/^fence_owner() /p' "$installer"
+  sed -n '/^flock -x -w 30 "\$operation_bundle_fd"/,/^lib=/p' "$installer" | sed '1,2d;$d'
+  echo 'echo admitted'
+} | sed -e "s|/srv/data/host-operations|$gate/host-operations|g" -e "s|/var/lib/aboutme|$gate/state|g" >"$gate/install.sh"
+grep -q operation_units= "$gate/install.sh" && grep -q 'notice adoption' "$gate/install.sh" || fail 'the installer gate moved'
+printf 'operation_state() { cat "%s/host-operations/$2/state.json"; }\n' "$gate" >"$gate/bundle/host/operation-state.sh"
+cat >"$gate/bin/systemctl" <<'STUB'
+#!/usr/bin/env bash
+[[ -z ${GATE_UNIT:-} ]] || printf '%s loaded activating start operation\n' "$GATE_UNIT"
+STUB
+chmod +x "$gate/bin/systemctl"
+gate_refuses() {
+  if PATH=$gate/bin:$PATH bash "$gate/install.sh" >"$gate/out" 2>&1; then fail "the installer accepted $1"; fi
+  [[ $(wc -l <"$gate/out") == 2 && $(head -n 1 "$gate/out") == *"$2; no installed file was replaced" &&
+    $(tail -n 1 "$gate/out") == "install: next: "*"$3"* ]] || fail "the installer refused $1 with: $(cat "$gate/out")"
+}
+gate_admits() { PATH=$gate/bin:$PATH bash "$gate/install.sh" >"$gate/out" 2>&1 || fail "the installer refused $1: $(cat "$gate/out")"; }
+gate_admits 'an idle host'
+GATE_UNIT=aboutme-operation@$id.service gate_refuses 'a running unit' "aboutme-operation@$id.service may still run" "aboutme-operation@$id.service"
+mkdir "$gate/host-operations/$id"
+gate_refuses 'a malformed operation' "malformed operation state in $gate/host-operations/$id" 'inspect that directory'
+printf '{"phase":"waiting"}\n' >"$gate/host-operations/$id/state.json"
+gate_refuses 'an unresolved operation' "operation $id remains unresolved" "operations.sh status $id"
+rm -r "$gate/host-operations/$id"
+printf '{"operation_id":"%s"}\n' "$id" >"$gate/state/fence.json"
+gate_refuses 'an owned fence' 'an operation holds the fence' 'fence.sh read'
+printf '{}\n' >"$gate/host-operations/key-change.json"
+gate_refuses 'a key change' 'an unfinished key change stops the app' "operations.sh resume $id"
+rm "$gate/host-operations/key-change.json"
+printf '{}\n' | tee "$gate/state/fence.json" >"$gate/state/release.json"
+gate_refuses 'a host without notice adoption' 'notice adoption is required' 'crowdsec-privacy-notice.md'
+printf '{"notice_authority":{"state":"adopted"}}\n' >"$gate/state/fence.json"
+printf '{}\n' >"$gate/state/database-change.json"
+gate_admits 'a host that waits for a fixed release'
 
 echo 'host rules tests passed'

@@ -194,15 +194,70 @@ tagged commit with the database, and names no other release or earlier deploy:
   owns every table. The deployer reads it after taking the operation lock,
   before any downtime, and again once the app is down and before it renders,
   because the serving release can store a newer document version until it stops.
-  A refusal at the second read restarts the running release.
+  A refusal at the second read restarts the running release, unless the
+  [database-change marker](#database-change-marker) was already set.
+- Every read turns row-level security off, so a policy that would hide rows
+  becomes an error and refuses
+  ([PostgreSQL `row_security`](https://www.postgresql.org/docs/18/runtime-config-client.html#GUC-ROW-SECURITY)).
 - A first deploy has no database to read, so it checks once, after `db-setup`
   and before migrations.
 - An unreadable, malformed, or uncovered answer refuses. No flag overrides it.
 
 The check relies on goose writing each version row in the migration's own
 transaction, so SQL migrations with `NO TRANSACTION` and Go migrations are not
-allowed; `deploy/vn/tests/deploy-safety-test.sh` refuses both. A migration
+allowed; `apps/server/migrations/transaction_test.go` refuses both. A migration
 number and a document version keep their meaning once a release used them.
+
+### Database-change marker
+
+The database check judges a deploy. The marker
+`/var/lib/aboutme/database-change.json` carries that judgement to every other
+start: while it exists, no release serves. Rendering names the new release in
+the units and in `release.json` before its migration runs, so without the marker
+a reboot, a manual start, a job timer or a later restore could start a release
+that does not fit the database.
+
+`fence.sh check` is the one judge. Every app unit, migration and job calls it
+before Podman runs, and `deploy-host.sh` calls it before `app-up`. An existing
+marker refuses whatever it holds, even malformed or a symlink.
+
+| While the marker exists | Units                                                                                 |
+| ----------------------- | ------------------------------------------------------------------------------------- |
+| Refused                 | `aboutme-server`, `aboutme-web`, `aboutme-caddy`, every job, new key or deletion work |
+| Allowed                 | `aboutme-maintenance`, `aboutme-db-setup`, `aboutme-migrate`, PostgreSQL, CrowdSec    |
+
+| Event                                                                                | Marker                                 |
+| ------------------------------------------------------------------------------------ | -------------------------------------- |
+| `render` in a deploy or rollback                                                     | Set, before any unit or record changes |
+| A deploy ends in enforced maintenance                                                | Set, if it was not                     |
+| `migrate` exits 0                                                                    | Removed, before anything starts        |
+| A rollback has rendered; it passed the database check with the app stopped           | Removed, before anything starts        |
+| `restore-previous`, which only runs when the database still fits the old release     | Removed, only if this operation set it |
+| The laptop or host stops at any other point, `fence.sh clear`, or `fence.sh release` | Stays                                  |
+
+Only the owner of the operation lock can write or remove the marker, and
+`fence.sh` does both. It syncs the file, renames it, and syncs the directory; a
+removal syncs the directory too. If the write fails, `render` stops before it
+changes a unit, and the previous release returns. If the removal fails,
+`migrate` fails and the deploy ends in enforced maintenance.
+
+A deploy that finds the marker never restores the previous release: whatever
+`release.json` names may be the release that failed. Any failure then leaves the
+app stopped and the marker set. The way out is a deploy that passes `migrate`,
+or a rollback to a release that passes the database check.
+
+After a boot with the marker the edge is stopped: neither Caddy nor the
+maintenance page listens until a deploy, a rollback or the operator starts
+maintenance. Caddy skips its start through unit conditions on the marker, as it
+does for the key-change marker. A refused `ExecStartPre` would make systemd
+retry it every five seconds, and the CrowdSec retention pass fails closed on an
+edge between states. Go and Nuxt need no condition, because they are not edges:
+systemd retries them and `fence.sh` refuses each time. A unit that carries the
+conditions of one marker must carry those of the other.
+
+The alternative was to write the new units and `release.json` only after the
+migration. It leaves the old release named after a migration that applied only
+in part, which the old release does not know, so it would still need the marker.
 
 Application secrets are root-owned 0400 host files on the encrypted data volume,
 supplied as named Podman secrets only to the units that need them. An
@@ -228,6 +283,11 @@ and the secret references.
 That rule assumes each release floor is the first release that reads its
 setting, and a new floor must keep it so: `CHANGE_REVIEW_ENABLED` has the floor
 v0.10.7, the first release that reads it.
+
+Each render records the hash of `flags.env` in `flags.rendered.sha256`. `app-up`
+records it as served only when the file still has that hash. Otherwise it
+removes `flags.served.sha256`, and a key rotation cannot be planned until a
+deploy applies the edit.
 
 The TOTP key ring uses two host secret slots, selected in
 `/etc/aboutme/flags.env`; the [key-management design](totp-key-management.md)

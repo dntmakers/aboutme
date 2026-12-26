@@ -274,6 +274,17 @@ These changes act even while `delivery` is absent:
 5. New read-only steps and commands exist: `render-check`, `backup-label`,
    `quiescence`, `fence.sh floor` and `fence.sh input-check`.
 6. `install.sh` installs `managed.json`, `git` and `python3-venv`.
+7. Every `fence.sh` command that writes, or that reports ownership or an earlier
+   result, first syncs `/var/lib/aboutme` and refuses when that fails. `check`
+   and `check-current` log the failure and judge what they read, so a sync error
+   stops no unit, with or without `delivery`.
+8. `fence.sh` refuses a `fence.lock` that is a symlink.
+9. After a wait, `fence.sh` checks that it holds the current `fence.lock` and
+   the current bundle lock, and takes a replaced file again within the same 30
+   seconds.
+10. The [database-change marker](../deployment.md#database-change-marker) blocks
+    the app and its jobs from `render` until the migration passed. Only
+    `fence.sh` writes it, outside `fence.json`.
 
 All other changes read `delivery` and do nothing without it: the lock refusals,
 the guard call, the barrier in `install.sh` and `secrets-host.sh`, the extra

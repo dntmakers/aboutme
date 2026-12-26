@@ -186,6 +186,10 @@ if [[ $args == *' /usr/local/lib/aboutme/fence.sh read '* ]]; then
   printf '{"minimum_release":%s,"minimum_tag":"v0.1.0","operation_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}\n' "${FENCE_MINIMUM:-1000}"
   exit 0
 fi
+if [[ $args == *' /usr/local/lib/aboutme/fence.sh database-change '* ]]; then
+  printf '%s\n' "${DATABASE_CHANGE-unset}"
+  exit 0
+fi
 if [[ $args == *' /usr/local/lib/aboutme/fence.sh raise '* && ${FAIL_RAISE:-0} == 1 ]]; then exit 1; fi
 if [[ $args == *' /usr/local/lib/aboutme/deploy-host.sh '* ]]; then
   printf '%s\n' "$args" >>"$DEPLOY_TEST_DIR/host.log"
@@ -228,6 +232,7 @@ if [[ $args == *' /usr/local/lib/aboutme/deploy-host.sh '* ]]; then
   if [[ ${FAIL_PRUNE:-0} == 1 && $args == *' prune-images '* ]]; then exit 1; fi
   exit 0
 fi
+if [[ $args == *' /usr/local/lib/aboutme/fence.sh release '* && ${FAIL_RELEASE:-0} == 1 ]]; then exit 1; fi
 exit 0
 STUB
 
@@ -861,6 +866,16 @@ for prune_case in deploy rollback failing-prune; do
   if [[ $prune_case == failing-prune ]] &&
      ! grep -q 'deploy: warning: could not remove unused images' "$work/prune-$prune_case.out"; then
     prune_fail 'a failing prune step gave no warning'
+  fi
+done
+for edge in delayed stuck; do
+  rm -f "$work/edge-count" "$work/ban-count" "$work/probe.pid"
+  : >"$work/host.log"
+  want='state: v0.1.1 serves; the operation lock remains'
+  [[ $edge != stuck ]] || want='stays stopped, also after a reboot; the operation lock remains'
+  if FAIL_RELEASE=1 EDGE_CASE=$edge "$repo_root/deploy/vn/scripts/deploy.sh" v0.1.1 >"$work/release-$edge.out" 2>&1 ||
+     ! grep -qF "$want" "$work/release-$edge.out" || ! grep -qF 'fence.sh clear <reason>' "$work/release-$edge.out"; then
+    prune_fail "a lock that stayed after a $edge edge was not reported with the host state: $(tail -n 3 "$work/release-$edge.out")"
   fi
 done
 for prune_case in smoke render activate; do

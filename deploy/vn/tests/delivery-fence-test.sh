@@ -242,7 +242,8 @@ lock deploy ABOVE => 0
   out TOKEN
   file {"minimum_release":4007,"minimum_tag":"v0.4.7","updated_at":"NOW","operation_id":"TOKEN","operation_kind":"deploy","operation_started_at":"NOW","operation_checked_at":"NOW"}
 lock deploy v0.4.7 => 1
-  err fence: an operation already holds the lock (deploy since NOW)
+  err fence: an operation already holds the lock (deploy since NOW); nothing changed
+  err fence: next: wait for it; if it stopped, follow "Passkey release fence" in docs/runbooks/deploy.md
 checkpoint TOKEN v0.4.7 => 0
 checkpoint TOKEN v0.4.6 => 1
   err fence: v0.4.6 (4006) is below the minimum release 4007
@@ -820,5 +821,42 @@ durable release "$token"
 durable clear reason
 accepted lock-for account_delete "$tag" "$id"
 durable lock-for account_delete "$tag" "$id"
+durable database-change
+durable database-change-start "$id" "$tag"
+durable database-change-start "$id" "$tag"
+grep -qF "$work/fence/.database-change." "$work/syncs" && fail "$label: rewrote an existing marker"
+durable database-change-undo "$id"
+durable database-change-start "$id" "$tag"
+grep -qF "$work/fence/.database-change." "$work/syncs" || fail "$label: the marker was renamed before it was synced"
+durable database-change-clear "$id"
+
+stub sync <<'STUB'
+[[ $* != "$FENCE_DIR" ]] || exit 1
+STUB
+printf '{"release_number":%s}\n' "$number" >"$work/release.json"
+for label in 'failing sync without delivery' 'failing sync with delivery'; do
+  if [[ $label == *without* ]]; then idle; else write "$free"; fi
+  for unit in aboutme-maintenance postgresql@18-main aboutme-server aboutme-crowdsec-retention.service; do
+    accepted check "$number" "$unit"
+    grep -qF "could not sync $work/fence; judging the start by what was read" "$work/err" || fail "$label: silent $unit"
+    accepted check-current "$unit"
+  done
+  if "$fence" check 4000 aboutme-server >/dev/null 2>&1; then fail "$label: started below the minimum"; fi
+  for unit in aboutme-server aboutme-caddy; do
+    printf '{}\n' >"$marker"
+    refused check "$number" "$unit"
+    rm "$marker"
+    printf '{}\n' >"$work/fence/database-change.json"
+    refused check "$number" "$unit"
+    rm "$work/fence/database-change.json"
+  done
+  refused read
+  refused init
+  refused release "$token"
+  refused clear reason
+  refused lock notice_run "$tag"
+  refused lock-for account_delete "$tag" "$id"
+  refused database-change
+done
 rm "$work/bin/sync"
 echo 'delivery fence tests passed'

@@ -366,6 +366,10 @@ request ID from `sudo /usr/local/lib/aboutme/fence.sh read`, then run
 starts the app. If that fails, use
 [repair](#repair-a-rotation-that-cannot-serve).
 
+If `/var/lib/aboutme/database-change.json` exists after a reboot, a deploy did
+not finish its migration and the edge stays stopped. Do not remove the file;
+follow [Failed deploy](deploy.md#failed-deploy).
+
 ## Healthy state
 
 Healthy state has these properties:
