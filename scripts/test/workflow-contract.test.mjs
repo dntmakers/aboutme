@@ -9,6 +9,8 @@ import { parseDocument, visit } from "yaml";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const read = (path) => readFileSync(`${root}${path}`, "utf8");
+const accountDeleteUsage = read("apps/server/cmd/server/account_delete.go")
+  .match(/^const accountDeleteUsage = "(.+)"$/m)[1];
 const pins = Object.fromEntries(
   read(".tool-versions")
     .trim()
@@ -814,7 +816,7 @@ docker() {
         case "\${*:8}" in
           'account-delete status invalid')
             probe=usage code=2
-            output='usage: server account-delete {show <slug> | confirm <slug> <user-id> | status <user-id>}' ;;
+            output='${accountDeleteUsage}' ;;
           'account-delete status 018f5b6a-9a3e-7c21-8b1e-000000000030')
             probe=status code=1 output='account-delete status failed' ;;
           'media-deletion-status extra')
