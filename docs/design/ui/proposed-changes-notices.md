@@ -90,17 +90,19 @@ place of its one:
   resumes or the projects in your library and, with write access, create, edit,
   or delete resumes, photos, and projects. It cannot publish or unpublish.
   Review is on for every published resume unless you turn it off. While review
-  is on, the assistant's changes to that resume, or to a project it shows, are
-  stored as proposals and take effect only when you accept them. The assistant
-  also cannot upload a photo to that resume or delete it. An assistant can still
-  change these at once: an unpublished resume, including deleting it; a
-  published resume where you turned review off, where deleting it takes its link
-  down; and a library project that no resume with review on shows."
+  is on, the assistant's changes to that resume, or to a project linked to it
+  (including in a hidden entry or a waiting proposal), are stored as proposals
+  and take effect only when you accept them. The assistant also cannot delete
+  that resume or upload a photo to it. An assistant can still change these at
+  once: an unpublished resume, including deleting it; a published resume where
+  you turned review off, where deleting it takes its link down; and a library
+  project that is not linked to a resume with review on or to its waiting
+  proposals."
 - EN, second: "We keep a proposal for up to 14 days from its first change, then
-  delete its content. Its outcome (accepted, rejected, expired, or withdrawn),
-  without the content, is kept for 7 more days so the assistant can read it.
-  Each pending proposal also keeps the source the assistant named for new
-  content, as a kind and a short name; it is deleted with the proposed text.
+  delete its content. Its outcome (accepted, rejected, dismissed, expired, or
+  withdrawn), without the content, is kept for 7 more days so the assistant can
+  read it. Each pending proposal also keeps the source the assistant named for
+  new content, as a kind and a short name; it is deleted with the proposed text.
   Revoking an assistant discards its waiting proposals; deleting a library
   project discards the proposals waiting for it; and deleting a resume or your
   account deletes its proposals. An assistant cannot read a resume's history or
@@ -111,23 +113,24 @@ place of its one:
   dự án trong thư viện, và, nếu bạn cấp quyền chỉnh sửa, tạo, sửa hoặc xóa CV,
   ảnh và dự án. Trợ lý không thể xuất bản hay hủy xuất bản CV. Mọi CV đang công
   khai đều được bật xem lại, trừ khi bạn tắt. Khi xem lại đang bật, thay đổi của
-  trợ lý trên CV đó, hoặc trên dự án mà CV đó đang hiện, được lưu thành đề xuất
-  và chỉ có hiệu lực khi bạn chấp nhận. Trợ lý cũng không tải ảnh lên hay xóa
-  được CV đó. Trợ lý vẫn thay đổi được ngay những thứ sau: CV chưa công khai, kể
-  cả xóa CV đó; CV công khai mà bạn đã tắt xem lại, và nếu trợ lý xóa CV này thì
-  đường dẫn của nó ngừng hoạt động; và dự án trong thư viện không hiện trên CV
-  nào có bật xem lại."
+  trợ lý trên CV đó, hoặc trên dự án gắn với CV đó (kể cả ở mục đang ẩn hoặc
+  trong đề xuất đang chờ), được lưu thành đề xuất và chỉ có hiệu lực khi bạn
+  chấp nhận. Trợ lý cũng không tải ảnh lên hay xóa được CV đó. Trợ lý vẫn thay
+  đổi được ngay những thứ sau: CV chưa công khai, kể cả xóa CV đó; CV công khai
+  mà bạn đã tắt xem lại, và nếu trợ lý xóa CV này thì đường dẫn của nó ngừng
+  hoạt động; và dự án trong thư viện chưa gắn với CV nào có bật xem lại, cũng
+  không nằm trong đề xuất đang chờ của CV đó."
 - VI, second: "Chúng tôi giữ một đề xuất tối đa 14 ngày kể từ thay đổi đầu tiên
   của nó, rồi xóa nội dung đề xuất. Kết quả của đề xuất (đã chấp nhận, bị từ
-  chối, hết hạn hoặc bị hủy), không kèm nội dung, được giữ thêm 7 ngày để trợ lý
-  đọc. Mỗi đề xuất đang chờ còn giữ nguồn mà trợ lý nêu cho nội dung mới, gồm
-  loại nguồn và một tên ngắn; dữ liệu này bị xóa cùng nội dung đề xuất. Thu hồi
-  quyền của một trợ lý sẽ hủy các đề xuất đang chờ của trợ lý đó; xóa một dự án
-  trong thư viện sẽ hủy các đề xuất đang chờ cho dự án đó; xóa CV hoặc tài khoản
-  sẽ xóa các đề xuất của chúng. Trợ lý không đọc được lịch sử CV hay đề xuất của
-  trợ lý khác. Nội dung trợ lý đọc được sẽ đến dịch vụ AI mà bạn chọn, có thể ở
-  ngoài Việt Nam. Bạn là người quyết định việc chuyển dữ liệu này. Bạn có thể
-  thu hồi quyền bất cứ lúc nào trong Cài đặt."
+  chối, đã bỏ qua, hết hạn hoặc bị hủy), không kèm nội dung, được giữ thêm 7
+  ngày để trợ lý đọc. Mỗi đề xuất đang chờ còn giữ nguồn mà trợ lý nêu cho nội
+  dung mới, gồm loại nguồn và một tên ngắn; dữ liệu này bị xóa cùng nội dung đề
+  xuất. Thu hồi quyền của một trợ lý sẽ hủy các đề xuất đang chờ của trợ lý đó;
+  xóa một dự án trong thư viện sẽ hủy các đề xuất đang chờ cho dự án đó; xóa CV
+  hoặc tài khoản sẽ xóa các đề xuất của chúng. Trợ lý không đọc được lịch sử CV
+  hay đề xuất của trợ lý khác. Nội dung trợ lý đọc được sẽ đến dịch vụ AI mà bạn
+  chọn, có thể ở ngoài Việt Nam. Bạn là người quyết định việc chuyển dữ liệu
+  này. Bạn có thể thu hồi quyền bất cứ lúc nào trong Cài đặt."
 
 **Your controls** (“Quyền kiểm soát của bạn”): the export sentence also names
 the waiting proposals, after the library projects:

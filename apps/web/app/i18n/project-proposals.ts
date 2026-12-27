@@ -60,8 +60,8 @@ export const projectProposalsCopy: WorkspaceCopy<ProjectProposalsCopy> = {
       + 'đó đổi ngay.',
     privateEffect:
       'Dự án chưa hiện trên CV công khai nào, nên chỉ bạn thấy thay đổi.',
-    noUndo: 'Dự án không có lịch sử phiên bản, nên hãy đọc kỹ trước khi '
-      + 'chấp nhận.',
+    noUndo: 'Dự án không có lịch sử phiên bản, nên hãy đọc kỹ đề xuất của '
+      + 'trợ lý AI trước khi chấp nhận.',
     several: 'Chấp nhận một đề xuất sẽ làm các đề xuất khác cho dự án này '
       + 'không còn áp dụng được.',
     acceptBlockedDirty:
@@ -110,8 +110,8 @@ export const projectProposalsCopy: WorkspaceCopy<ProjectProposalsCopy> = {
         + ' When you accept, its page on them changes at once.',
     privateEffect:
       'No public resume shows this project, so only you see the change.',
-    noUndo: 'Projects keep no version history, so read this carefully before '
-      + 'you accept.',
+    noUndo: 'Projects keep no version history, so read the AI assistant\'s '
+      + 'proposal carefully before you accept.',
     several: 'Accepting one proposal makes the others for this project no '
       + 'longer apply.',
     acceptBlockedDirty: 'Save or discard your own changes before accepting.',

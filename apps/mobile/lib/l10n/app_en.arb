@@ -1005,7 +1005,7 @@
   "projectProposalsDeletePages": "Its public project pages will stop working.",
   "projectProposalsPublicEffect": "{n, plural, =1{This project is shown on 1 public resume ({titles}). When you accept, its page on it changes at once.} other{This project is shown on {n} public resumes ({titles}). When you accept, its page on them changes at once.}}",
   "projectProposalsPrivateEffect": "No public resume shows this project, so only you see the change.",
-  "projectProposalsNoUndo": "Projects keep no version history, so read this carefully before you accept.",
+  "projectProposalsNoUndo": "Projects keep no version history, so read the AI assistant''s proposal carefully before you accept.",
   "projectProposalsSeveral": "Accepting one proposal makes the others for this project no longer apply.",
   "projectProposalsStale": "No longer applies: the project changed after the AI assistant proposed this.",
   "projectProposalsStaleNow": "Couldn''t accept: the project changed after the AI assistant proposed this. You can dismiss it.",

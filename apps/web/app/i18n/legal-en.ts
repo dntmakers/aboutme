@@ -291,8 +291,9 @@ export const legalEn: LegalCopy = {
           + 'record the owner can still block the sender, and the feedback '
           + 'still counts toward the sender\'s limits. A block is kept until '
           + 'you unblock the person in the editor or either account is '
-          + 'deleted. You can turn feedback off for each resume when you '
-          + 'publish. If an owner reports feedback to us as a serious breach '
+          + 'deleted. You can turn feedback off for each resume in the '
+          + 'publish settings. If an owner reports feedback to us as a '
+          + 'serious breach '
           + 'of the Terms of Service, we read that feedback, and look at the '
           + 'sender\'s account ID and resume addresses, to check the report.',
           'When you delete your account:',
