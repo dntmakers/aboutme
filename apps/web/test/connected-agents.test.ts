@@ -190,7 +190,7 @@ describe('ConnectedAgents', () => {
       agentHandler = () => ({ data: { grants: [] } });
       const wrapper = await mountSuspended(ConnectedAgents);
       await flushPromises();
-      expect(wrapper.text()).toContain('connects through MCP');
+      expect(wrapper.text()).toContain('appears here after you connect it');
       const link = wrapper.get('[data-testid="agents-guide-link"]');
       expect(link.attributes('href')).toBe('/guide/mcp');
       expect(link.text()).toBe('See how to connect an AI assistant');

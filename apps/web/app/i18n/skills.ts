@@ -106,10 +106,12 @@ export const skillsCopy: WorkspaceCopy<SkillsCopy> = {
     openProjects: 'Mở Dự án',
     matchNote: 'Trang này so tên kỹ năng với phần Công nghệ của từng dự án, '
       + 'không phân biệt chữ hoa, chữ thường và số phiên bản. Một mục ghi '
-      + 'nhiều kỹ năng cách nhau bằng dấu phẩy được tách thành từng kỹ năng; '
-      + 'nhãn nhóm ở đầu như “Backend:” được bỏ qua. Tên có dấu gạch chéo '
-      + 'như CI/CD hay HTML/CSS được giữ nguyên là một kỹ năng. Muốn tính '
-      + 'riêng, hãy viết HTML, CSS.',
+      + 'nhiều kỹ năng cách nhau bằng dấu phẩy hoặc dấu chấm phẩy được tách '
+      + 'thành từng kỹ năng. Nhãn nhóm ở đầu như “Backend:” và phần trong '
+      + 'ngoặc đơn, như “Django” trong “Python (Django)”, được bỏ qua. Tên có '
+      + 'dấu gạch chéo như CI/CD hay HTML/CSS được giữ nguyên là một kỹ năng. '
+      + 'Muốn tính riêng từng kỹ năng, hãy viết ngoài ngoặc và cách nhau bằng '
+      + 'dấu phẩy, ví dụ HTML, CSS.',
     githubNote: 'Bằng chứng GitHub là kho mã, pull request hoặc bản phát '
       + 'hành bạn đã gắn vào dự án. GitHub xác nhận bạn là tác giả hoặc chủ '
       + 'sở hữu của mục đó, không xác nhận kỹ năng.',
@@ -171,11 +173,13 @@ export const skillsCopy: WorkspaceCopy<SkillsCopy> = {
     openResume: (title) => `Open resume “${title}”`,
     openProjects: 'Open Projects',
     matchNote: 'This page compares each skill name with the technologies of '
-      + 'each project, ignoring letter case and version numbers. An entry '
-      + 'that lists several skills separated by commas is split into single '
-      + 'skills, and a group label in front, such as “Backend:”, is left out. '
-      + 'A name with a slash, such as CI/CD or HTML/CSS, stays one skill. To '
-      + 'count them apart, write HTML, CSS.',
+      + 'each project, ignoring letter case and version numbers. An entry that '
+      + 'lists several skills separated by commas or semicolons is split into '
+      + 'single skills. A group label in front, such as “Backend:”, and '
+      + 'anything in parentheses, such as “Django” in “Python (Django)”, are '
+      + 'left out. A name with a slash, such as CI/CD or HTML/CSS, stays one '
+      + 'skill. To count skills apart, write them outside parentheses with '
+      + 'commas between them, such as HTML, CSS.',
     githubNote: 'GitHub evidence is a repository, pull request or release '
       + 'you attached to a project. GitHub confirms that you authored or own '
       + 'that item, not the skill.',

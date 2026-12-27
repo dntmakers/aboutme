@@ -186,7 +186,7 @@ export const viewsDetailCopy: WorkspaceCopy<ViewsDetailCopy> = {
     filteredHeading: 'Lượt không tính trong 90 ngày qua',
     filteredLabels: {
       bot: 'Bot',
-      datacenter: 'Truy cập từ máy chủ',
+      datacenter: 'Mạng máy chủ (hosting)',
       anomaly: 'Tăng đột biến',
       invalid: 'Không vượt qua kiểm tra',
       crawler: 'Trình thu thập dữ liệu',

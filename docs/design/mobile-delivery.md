@@ -213,7 +213,43 @@ No agent does these. They need identity, payment, legal acceptance or a secret.
 7. **Listing.** Approve the Vietnamese and English text, screenshots made from
    sample resumes, and the privacy notice and Terms changes.
 8. **Switch.** Set the server values and turn `NATIVE_APP_ENABLED` on after the
-   checks below pass on a test build.
+   checks below pass on a test build and the Privacy Policy holds the
+   [text below](#privacy-text-before-the-switch).
+
+## Privacy text before the switch
+
+The published Privacy Policy describes browsers only, because app sign-in is
+off. Before `NATIVE_APP_ENABLED` is on in production, both languages gain this
+text, checked again against the code and [mobile saving](mobile-sync.md), and
+the page's own rule on telling people about new data collection applies.
+
+In **What we collect**, a new item after the sessions item:
+
+- EN: "App sign-in: when you sign in to the aboutme app, we record the app
+  version and operating system in place of the browser. We store only hashes of
+  the single-use sign-in code, which works for 60 seconds and is deleted about a
+  day later, and of the app's session tokens, which the daily cleanup deletes
+  once the session has ended. The time limits for browser sessions also apply to
+  the app."
+- VI: "Đăng nhập trên ứng dụng: khi bạn đăng nhập trên ứng dụng aboutme, chúng
+  tôi ghi phiên bản ứng dụng và hệ điều hành thay cho thông tin trình duyệt.
+  Chúng tôi chỉ lưu mã băm của mã đăng nhập dùng một lần, có hiệu lực 60 giây và
+  bị xóa sau khoảng một ngày, và mã băm của token phiên ứng dụng, bị xóa trong
+  đợt dọn dẹp hằng ngày sau khi phiên kết thúc. Các thời hạn của phiên trình
+  duyệt cũng áp dụng cho ứng dụng."
+
+In **What we don't do**, a new item after the browser storage items:
+
+- EN: "The app keeps on your phone: sign-in tokens, in the system's secure
+  storage (Keychain or Keystore); copies of the resumes and projects you opened;
+  changes and track drafts not sent yet; and the last PDF you viewed. None of it
+  goes into the phone's cloud backup. The app deletes it when you sign out or
+  delete your account."
+- VI: "Ứng dụng lưu trên điện thoại của bạn: token đăng nhập, trong bộ nhớ bảo
+  mật của hệ thống (Keychain hoặc Keystore); bản sao các CV và dự án bạn đã mở;
+  các thay đổi và bản nháp nhật ký chưa gửi; và tệp PDF bạn xem gần nhất. Không
+  dữ liệu nào trong số này được đưa vào bản sao lưu đám mây của điện thoại. Ứng
+  dụng xóa chúng khi bạn đăng xuất hoặc xóa tài khoản."
 
 ## Order of work
 

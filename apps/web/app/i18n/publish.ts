@@ -147,8 +147,8 @@ export const publishCopy: WorkspaceCopy<PublishCopy> = {
     description: 'Chọn cách chia sẻ CV này công khai.',
     slug: 'Đường dẫn',
     slugError:
-      'Dùng 4–30 chữ cái hoặc số ASCII viết thường, '
-      + 'ngăn cách bằng một dấu gạch nối.',
+      'Dùng 4–30 ký tự: chữ thường không dấu, chữ số, và một dấu gạch nối giữa '
+      + 'các từ.',
     options: 'Tùy chọn xuất bản',
     live: 'CV công khai',
     liveHelp:
@@ -167,8 +167,8 @@ export const publishCopy: WorkspaceCopy<PublishCopy> = {
       'Người xem đăng nhập bằng Google hoặc LinkedIn. Bạn không thấy họ là ai.',
     feedback: {
       label: 'Nhận góp ý',
-      help: 'Trang CV công khai sẽ có nút Góp ý. Ai có tài khoản aboutme '
-        + 'cũng gửi được góp ý; chỉ bạn và người viết đọc được.',
+      help: 'Trang CV công khai sẽ có nút Góp ý. Ai có tài khoản aboutme cũng '
+        + 'gửi được góp ý riêng cho bạn; góp ý không hiện công khai.',
       needsPublic: 'Bật CV công khai để nhận góp ý.',
       needsOpenView: 'Không dùng được khi bật Yêu cầu đăng nhập để xem.',
       offKeeps: 'Góp ý đã nhận vẫn được giữ trong trình chỉnh sửa.',
@@ -208,21 +208,22 @@ export const publishCopy: WorkspaceCopy<PublishCopy> = {
     reauthRateLimited: 'Xác thực lại đang bị giới hạn. Hãy thử lại sau.',
     reauthUnavailable: 'Không thể xác thực lại. Hãy thử lại sau.',
     secondFactorIntro:
-      'Tài khoản của bạn có bước xác minh thứ hai. Hoàn tất bước đó '
-      + 'trong tab mới, rồi quay lại đây.',
+      'Tài khoản của bạn có bước xác minh thứ hai. Hoàn tất bước đó trong thẻ '
+      + 'mới, rồi quay lại đây.',
     secondFactorLink: 'Mở bước xác minh',
     secondFactorContinue: 'Tiếp tục',
     secondFactorIncomplete: 'Bước xác minh thứ hai chưa hoàn tất.',
     blocked: {
       'not-loaded': 'CV vẫn đang tải. Chưa thể bắt đầu xuất bản.',
-      'saving': 'Lưu các thay đổi CV mới nhất trước khi xuất bản.',
-      'conflict': 'Giải quyết xung đột CV trước khi xuất bản.',
+      'saving': 'Hãy chờ lưu xong các thay đổi mới nhất rồi xuất bản.',
+      'conflict': 'Hãy xử lý chỗ xung đột trong CV trước khi xuất bản.',
       'session-lost':
         'Phiên của bạn đã kết thúc. Đăng nhập lại trước khi xuất bản.',
-      'issue': 'Giải quyết các vấn đề CV hiện tại trước khi xuất bản.',
-      'partial-template': 'Hoàn tất khôi phục thay đổi mẫu trước khi xuất bản.',
-      'opaque-photo': 'Giải quyết thay đổi ảnh trước khi xuất bản.',
-      'read-required': 'Làm mới CV hoàn chỉnh trước khi xuất bản.',
+      'issue': 'Hãy sửa các mục đang báo lỗi trong CV trước khi xuất bản.',
+      'partial-template': 'Việc đổi mẫu CV chưa xong. Hãy hoàn tất trước khi '
+        + 'xuất bản.',
+      'opaque-photo': 'Hãy xem lại thay đổi ảnh trước khi xuất bản.',
+      'read-required': 'Hãy tải lại CV trước khi xuất bản.',
     },
     issue: {
       required_for_live: 'Thiếu trường bắt buộc để xuất bản.',
@@ -230,7 +231,8 @@ export const publishCopy: WorkspaceCopy<PublishCopy> = {
       invalid_format: 'Định dạng đường dẫn không hợp lệ.',
       reserved: 'Đường dẫn này đã được dành riêng.',
       required: 'Thiếu trường bắt buộc.',
-      visible_entry_required: 'Thêm một mục CV hiển thị trước khi xuất bản.',
+      visible_entry_required: 'Hãy thêm ít nhất một mục đang hiện trong CV '
+        + 'trước khi xuất bản.',
       disabled:
         'Một tùy chọn vừa thay đổi hiện không dùng được. '
         + 'Tải lại trang rồi thử lại.',
@@ -242,7 +244,8 @@ export const publishCopy: WorkspaceCopy<PublishCopy> = {
       + 'xuất bản lại.',
     rateLimited: 'Tạm thời không thể xuất bản. Hãy thử lại sau.',
     unknown:
-      'Không thể xác nhận việc xuất bản. Thử xuất bản lại để kiểm tra an toàn.',
+      'Chưa xác nhận được kết quả xuất bản. Hãy chọn Thử xuất bản lại để kiểm '
+      + 'tra; làm lại bước này không gây lỗi.',
     sessionLost: 'Phiên của bạn đã kết thúc. Đăng nhập lại trước khi xuất bản.',
     failed: {
       provider_disabled:
@@ -305,8 +308,8 @@ export const publishCopy: WorkspaceCopy<PublishCopy> = {
     description: 'Choose how this resume is shared publicly.',
     slug: 'Slug',
     slugError:
-      'Use 4–30 lowercase ASCII letters or numbers, '
-      + 'separated by single hyphens.',
+      'Use 4–30 characters: lowercase letters without accents, numbers, and '
+      + 'single hyphens between words.',
     options: 'Publish options',
     live: 'Public resume',
     liveHelp:
@@ -324,9 +327,8 @@ export const publishCopy: WorkspaceCopy<PublishCopy> = {
       'Viewers sign in with Google or LinkedIn. You do not see who they are.',
     feedback: {
       label: 'Accept feedback',
-      help: 'Your public page shows a Feedback button. Anyone with an '
-        + 'aboutme account can send feedback; only you and the writer can '
-        + 'read it.',
+      help: 'Your public page shows a Feedback button. Anyone with an aboutme '
+        + 'account can send you private feedback; it never appears publicly.',
       needsPublic: 'Turn on Public resume to accept feedback.',
       needsOpenView: 'Not available while Require sign-in to view is on.',
       offKeeps: 'Feedback you already received stays in the editor.',

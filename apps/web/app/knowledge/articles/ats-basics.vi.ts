@@ -68,8 +68,9 @@ const article: KnowledgeArticle = {
               c('Kỹ năng'),
               t(', '),
               c('Học vấn'),
-              t('. Danh sách đầy đủ có trong bài '),
+              t('. Danh sách đầy đủ có trong bài “'),
               a('CV IT cần những mục nào?', '/guide/resume-sections'),
+              t('”.'),
             ],
             [
               t('Viết mọi kỹ năng thành chữ. Một thanh cấp độ không kèm tên '

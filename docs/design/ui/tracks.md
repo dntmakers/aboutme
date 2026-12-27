@@ -121,8 +121,8 @@ columns from 640 px: the date (56 px), the body, and the menu.
   `FolderOpen` at 14 px to `/app/projects/{id}`; up to two links, each showing
   its label or else its host, opening in a new tab with
   `rel="noopener noreferrer nofollow"`, and a “+n” count for the rest; and, when
-  `updatedBy` is `agent`, a lucide `Bot` at 14 px with “Trợ lý viết” or “By an
-  assistant” at 12/1.5 in `--muted-foreground`.
+  `updatedBy` is `agent`, a lucide `Bot` at 14 px with “Trợ lý AI viết” or “By
+  an AI assistant” at 12/1.5 in `--muted-foreground`.
 - **Menu.** A 36 px `IconButton` (44 px under `pointer: coarse`) with a lucide
   `MoreHorizontal`, named “Tùy chọn cho “{title}”” or “Options for “{title}””.
 
@@ -232,7 +232,7 @@ field is locked while it runs.
 | Not `https://`       | Liên kết phải bắt đầu bằng https://                 | A link must start with https://                                      |
 | Label, no address    | Hãy nhập địa chỉ cho liên kết này.                  | Enter an address for this link.                                      |
 | Not a usable address | Địa chỉ này chưa đủ, hoặc có dấu cách hay ký tự lạ. | This address is not complete or has a space or an unusual character. |
-| Address too long     | Địa chỉ dài quá 1.024 byte.                         | The address is longer than 1,024 bytes.                              |
+| Address too long     | Địa chỉ này quá dài. Hãy dùng đường dẫn ngắn hơn.   | This address is too long. Use a shorter link.                        |
 | Label too long       | Tối đa 80 ký tự.                                    | Use at most 80 characters.                                           |
 
 | Outcome                     | What the dialog does                                                                                                                                     |

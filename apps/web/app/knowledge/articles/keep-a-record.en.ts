@@ -245,7 +245,8 @@ const article: KnowledgeArticle = {
             ],
             [
               t('An entry you delete is deleted at once and cannot be '
-                + 'restored; system backups expire after 30 days.'),
+                + 'restored; system backups keep earlier copies for up to '
+                + 'about 5 weeks after that, only for disaster recovery.'),
             ],
             [
               t('Tracks are in your data export and are deleted with your '

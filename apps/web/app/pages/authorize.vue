@@ -299,6 +299,7 @@ onMounted(() => {
         }}</bdi>{{ copy.selfNamedAfter }}
       </template>
       <template v-else>
+        {{ copy.clientRequestBefore }}
         <strong data-testid="consent-client-name">{{
           view.clientName
         }}</strong>

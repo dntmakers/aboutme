@@ -274,8 +274,8 @@ export const projectsCopy: WorkspaceCopy<ProjectsCopy> = {
       reauthRateLimited: 'Xác thực lại đang bị giới hạn. Hãy thử lại sau.',
       reauthUnavailable: 'Không thể xác thực lại. Hãy thử lại sau.',
       secondFactorIntro:
-        'Tài khoản của bạn có bước xác minh thứ hai. Hoàn tất bước đó '
-        + 'trong tab mới, rồi quay lại đây.',
+        'Tài khoản của bạn có bước xác minh thứ hai. Hoàn tất bước đó trong '
+        + 'thẻ mới, rồi quay lại đây.',
       secondFactorLink: 'Mở bước xác minh',
       secondFactorContinue: 'Tiếp tục',
       secondFactorIncomplete: 'Bước xác minh thứ hai chưa hoàn tất.',

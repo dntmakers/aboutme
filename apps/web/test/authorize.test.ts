@@ -310,56 +310,59 @@ describe('/authorize', () => {
     [
       'en', ['resumes:read', 'resumes:write'],
       'Allow Resume agent to edit your resumes?',
-      'Resume agent is asking to edit your resumes.',
+      'The AI assistant Resume agent is asking to edit your resumes.',
     ],
     [
       'vi', ['resumes:read', 'resumes:write'],
       'Cho phép Resume agent chỉnh sửa CV của bạn?',
-      'Resume agent đang yêu cầu quyền chỉnh sửa CV của bạn.',
+      'Trợ lý AI Resume agent đang yêu cầu quyền chỉnh sửa CV của bạn.',
     ],
     [
       'en', ['resumes:read', 'projects:write'],
       'Allow Resume agent to read your resumes and edit your projects?',
-      'Resume agent is asking to read your resumes and edit your projects.',
+      'The AI assistant Resume agent is asking to read your resumes and edit '
+      + 'your projects.',
     ],
     [
       'vi', ['resumes:read', 'projects:write'],
       'Cho phép Resume agent đọc CV và chỉnh sửa dự án của bạn?',
-      'Resume agent đang yêu cầu quyền đọc CV và chỉnh sửa dự án của bạn.',
+      'Trợ lý AI Resume agent đang yêu cầu quyền đọc CV và chỉnh sửa dự án của '
+      + 'bạn.',
     ],
     [
       'en', ['tracks:read'],
       'Allow Resume agent to read your tracks?',
-      'Resume agent is asking to read your tracks.',
+      'The AI assistant Resume agent is asking to read your tracks.',
     ],
     [
       'vi', ['resumes:read', 'tracks:read'],
       'Cho phép Resume agent đọc CV và nhật ký của bạn?',
-      'Resume agent đang yêu cầu quyền đọc CV và nhật ký của bạn.',
+      'Trợ lý AI Resume agent đang yêu cầu quyền đọc CV và nhật ký của bạn.',
     ],
     [
       'en', ['resumes:write', 'projects:write', 'tracks:write'],
       'Allow Resume agent to edit your resumes, projects, and tracks?',
-      'Resume agent is asking to edit your resumes, projects, and tracks.',
+      'The AI assistant Resume agent is asking to edit your resumes, projects, '
+      + 'and tracks.',
     ],
     [
       'vi', ['resumes:write', 'projects:write', 'tracks:write'],
       'Cho phép Resume agent chỉnh sửa CV, dự án và nhật ký của bạn?',
-      'Resume agent đang yêu cầu quyền chỉnh sửa CV, dự án và nhật ký của '
-      + 'bạn.',
+      'Trợ lý AI Resume agent đang yêu cầu quyền chỉnh sửa CV, dự án và nhật '
+      + 'ký của bạn.',
     ],
     [
       'en', ['resumes:write', 'projects:read', 'tracks:read'],
       'Allow Resume agent to read your projects and tracks, and edit your '
       + 'resumes?',
-      'Resume agent is asking to read your projects and tracks, and edit '
-      + 'your resumes.',
+      'The AI assistant Resume agent is asking to read your projects and '
+      + 'tracks, and edit your resumes.',
     ],
     [
       'vi', ['resumes:write', 'projects:read', 'tracks:read'],
       'Cho phép Resume agent đọc dự án và nhật ký, chỉnh sửa CV của bạn?',
-      'Resume agent đang yêu cầu quyền đọc dự án và nhật ký, chỉnh sửa CV '
-      + 'của bạn.',
+      'Trợ lý AI Resume agent đang yêu cầu quyền đọc dự án và nhật ký, chỉnh '
+      + 'sửa CV của bạn.',
     ],
   ] as const)(
     'shows the DCR headline and request line in %s for %j',

@@ -323,7 +323,8 @@ address, token, name or resume text.
 The server receives what a browser sends: the address, and a `User-Agent` of
 `aboutme-app/<version> (<build>; <ios|android>; <system version>)`, which
 appears in the owner's device list. The privacy notice, in both languages,
-describes the app's local copy and its removal before the app ships.
+describes app sign-in, the app's local copy and its removal
+[before app sign-in is switched on](mobile-delivery.md#privacy-text-before-the-switch).
 
 ## Tests
 

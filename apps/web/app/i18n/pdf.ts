@@ -19,7 +19,7 @@ export const pdfCopy: WorkspaceCopy<PdfCopy> = {
     download: 'Tải PDF',
     downloading: 'Đang tải PDF…',
     ariaDownload: (size) => `Tải PDF, ${size}`,
-    openTab: 'Mở PDF trong tab mới',
+    openTab: 'Mở PDF trong thẻ mới',
     openingTab: 'Đang mở PDF…',
     openSaveRequired: 'Lưu thay đổi trước khi mở PDF.',
     error: {
@@ -27,7 +27,7 @@ export const pdfCopy: WorkspaceCopy<PdfCopy> = {
       'session-lost': 'Phiên của bạn đã kết thúc. Đăng nhập lại.',
       'download-failed': 'Không thể tải PDF. Hãy thử lại.',
       'temporarily-unavailable': 'PDF tạm thời không khả dụng. Hãy thử lại.',
-      'popup-blocked': 'Trình duyệt chặn tab mới. Cho phép cửa sổ bật lên.',
+      'popup-blocked': 'Trình duyệt chặn thẻ mới. Cho phép cửa sổ bật lên.',
       'generic': 'Không thể tải PDF. Hãy thử lại.',
     },
   },

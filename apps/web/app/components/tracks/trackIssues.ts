@@ -7,7 +7,6 @@ import {
   ENTRY_TECHNOLOGY_LIMIT,
   LABEL_LENGTH,
   TITLE_LENGTH,
-  URL_LENGTH,
   type TrackIssue,
   type TrackLinkPart,
 } from './trackDocument';
@@ -52,7 +51,7 @@ function linkMessage(issue: TrackIssue, copy: TracksCopy): string {
   switch (issue.code) {
     case 'required': return copy.linkRequired;
     case 'scheme': return copy.linkInvalid;
-    case 'maxLength': return copy.linkTooLong(URL_LENGTH);
+    case 'maxLength': return copy.linkTooLong;
     default: return copy.linkIncomplete;
   }
 }

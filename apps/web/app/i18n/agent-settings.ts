@@ -46,7 +46,8 @@ export const agentSettingsCopy: WorkspaceCopy<AgentSettingsCopy> = {
       'Không tải được danh sách trợ lý AI đã kết nối. Hãy thử lại.',
     retry: 'Thử lại',
     emptyTitle: 'Chưa có trợ lý AI nào được kết nối.',
-    emptyDescription: 'Trợ lý kết nối qua MCP sau khi bạn cấp quyền.',
+    emptyDescription: 'Trợ lý sẽ hiện ở đây sau khi bạn kết nối và cấp '
+      + 'quyền.',
     guideLink: 'Xem cách kết nối trợ lý AI',
     clientHost: (host) => ` (${host})`,
     scopes: {
@@ -94,7 +95,7 @@ export const agentSettingsCopy: WorkspaceCopy<AgentSettingsCopy> = {
     retry: 'Retry',
     emptyTitle: 'No connected AI assistants.',
     emptyDescription:
-      'An assistant connects through MCP after you approve access.',
+      'An assistant appears here after you connect it and approve access.',
     guideLink: 'See how to connect an AI assistant',
     clientHost: (host) => ` (${host})`,
     scopes: {

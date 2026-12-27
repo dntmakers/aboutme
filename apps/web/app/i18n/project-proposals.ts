@@ -60,15 +60,16 @@ export const projectProposalsCopy: WorkspaceCopy<ProjectProposalsCopy> = {
       + 'đó đổi ngay.',
     privateEffect:
       'Dự án chưa hiện trên CV công khai nào, nên chỉ bạn thấy thay đổi.',
-    noUndo: 'Dự án không có lịch sử phiên bản, nên hãy đọc kỹ trước khi '
-      + 'chấp nhận.',
+    noUndo: 'Dự án không có lịch sử phiên bản, nên hãy đọc kỹ đề xuất của '
+      + 'trợ lý AI trước khi chấp nhận.',
     several: 'Chấp nhận một đề xuất sẽ làm các đề xuất khác cho dự án này '
       + 'không còn áp dụng được.',
     acceptBlockedDirty:
       'Hãy lưu hoặc bỏ các thay đổi của bạn trước khi chấp nhận.',
-    stale: 'Không còn áp dụng được: dự án đã thay đổi sau khi trợ lý đề xuất.',
-    staleNow: 'Chưa chấp nhận được: dự án đã thay đổi sau khi trợ lý đề xuất. '
-      + 'Bạn có thể bỏ qua đề xuất này.',
+    stale: 'Không còn áp dụng được: dự án đã thay đổi sau khi trợ lý AI đề '
+      + 'xuất.',
+    staleNow: 'Chưa chấp nhận được: dự án đã thay đổi sau khi trợ lý AI đề '
+      + 'xuất. Bạn có thể bỏ qua đề xuất này.',
     accepted: 'Đã chấp nhận. Dự án đã được cập nhật.',
     acceptedPublic: (count) => 'Đã chấp nhận. Dự án đã được cập nhật, và '
       + `${count} CV công khai đang hiển thị nội dung mới.`,
@@ -109,14 +110,14 @@ export const projectProposalsCopy: WorkspaceCopy<ProjectProposalsCopy> = {
         + ' When you accept, its page on them changes at once.',
     privateEffect:
       'No public resume shows this project, so only you see the change.',
-    noUndo: 'Projects keep no version history, so read this carefully before '
-      + 'you accept.',
+    noUndo: 'Projects keep no version history, so read the AI assistant\'s '
+      + 'proposal carefully before you accept.',
     several: 'Accepting one proposal makes the others for this project no '
       + 'longer apply.',
     acceptBlockedDirty: 'Save or discard your own changes before accepting.',
-    stale: 'No longer applies: the project changed after the assistant '
+    stale: 'No longer applies: the project changed after the AI assistant '
       + 'proposed this.',
-    staleNow: 'Couldn\'t accept: the project changed after the assistant '
+    staleNow: 'Couldn\'t accept: the project changed after the AI assistant '
       + 'proposed this. You can dismiss it.',
     accepted: 'Accepted. The project is updated.',
     acceptedPublic: (count) => count === 1

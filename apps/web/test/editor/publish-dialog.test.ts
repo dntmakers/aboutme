@@ -149,7 +149,7 @@ describe('PublishDialog', () => {
     ['en', { kind: 'unknown', reason: 'transport' },
       'We could not confirm publication.'],
     ['vi', { kind: 'unknown', reason: 'transport' },
-      'Không thể xác nhận việc xuất bản.'],
+      'Chưa xác nhận được kết quả xuất bản.'],
     ['en', { kind: 'session-lost' },
       'Your session ended. Sign in again before publishing.'],
     ['vi', { kind: 'session-lost' },
@@ -175,11 +175,15 @@ describe('PublishDialog', () => {
 
   it.each([
     ['en', 'saving', 'Save the latest resume changes before publishing.'],
-    ['vi', 'saving', 'Lưu các thay đổi CV mới nhất trước khi xuất bản.'],
+    ['vi', 'saving', 'Hãy chờ lưu xong các thay đổi mới nhất rồi xuất bản.'],
     ['en', 'conflict', 'Resolve the resume conflict before publishing.'],
-    ['vi', 'conflict', 'Giải quyết xung đột CV trước khi xuất bản.'],
+    ['vi', 'conflict', 'Hãy xử lý chỗ xung đột trong CV trước khi xuất bản.'],
     ['en', 'issue', 'Resolve the current resume issues before publishing.'],
-    ['vi', 'issue', 'Giải quyết các vấn đề CV hiện tại trước khi xuất bản.'],
+    [
+      'vi',
+      'issue',
+      'Hãy sửa các mục đang báo lỗi trong CV trước khi xuất bản.',
+    ],
   ] as const)('renders %s copy for blocked %s', async (
     nextLocale,
     reason,
@@ -549,7 +553,8 @@ describe('PublishDialog', () => {
 
       await live.trigger('click');
       await slug.setValue('abc');
-      expect(wrapper.text()).toContain('Use 4–30 lowercase ASCII letters');
+      expect(wrapper.text()).toContain('Use 4–30 characters: lowercase '
+        + 'letters');
       expect(submit.attributes('disabled')).toBeDefined();
       await slug.setValue('ada-lovelace');
       await wrapper.get('[data-action="publish-submit"]').trigger('click');
@@ -646,8 +651,8 @@ describe('PublishDialog', () => {
     ],
     [
       'vi',
-      'Tài khoản của bạn có bước xác minh thứ hai. Hoàn tất bước đó trong '
-      + 'tab mới, rồi quay lại đây.',
+      'Tài khoản của bạn có bước xác minh thứ hai. Hoàn tất bước đó trong thẻ '
+      + 'mới, rồi quay lại đây.',
       'Mở bước xác minh',
       'Tiếp tục',
     ],

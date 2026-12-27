@@ -19,18 +19,19 @@ const text = {
       'Trang Cộng đồng: nếu bạn bật tùy chọn này cho một CV, chúng tôi lưu '
       + 'thời điểm bạn bật và vị trí bạn chọn.',
     features:
-      'Các tính năng tùy chọn (xuất bản CV công khai, cho phép lập chỉ mục, '
-      + 'hiện CV trong trang Cộng đồng, gửi góp ý cho CV của người khác '
-      + 'hoặc nhận góp ý cho CV của bạn, kết nối trợ lý AI, đăng nhập bằng '
-      + 'Google hoặc LinkedIn) chỉ chạy khi bạn tự bật',
+      'Các tính năng tùy chọn (xuất bản CV công khai, yêu cầu đăng nhập để '
+      + 'xem, cho phép công cụ tìm kiếm và AI lập chỉ mục, hiện CV trong trang '
+      + 'Cộng đồng, gửi góp ý cho CV của người khác, kết nối GitHub, kết nối '
+      + 'trợ lý AI, xác thực hai bước, đăng nhập bằng Google hoặc LinkedIn) '
+      + 'chỉ chạy khi bạn tự bật',
     public:
-      'Trang Cộng đồng (aboutme.vn/showcase) chỉ hiện những CV mà chủ CV '
-      + 'bật Hiện trong trang Cộng đồng. Trang này hiện ảnh xem trước của CV '
-      + '(họ tên, tiêu đề và ảnh của bạn), mẫu, ngôn ngữ và vị trí bạn chọn, '
-      + 'kèm đường dẫn đến CV. Khi bạn tắt tùy chọn này, hủy xuất bản, hoặc '
-      + 'bật Yêu cầu đăng nhập để xem, CV rời khỏi trang Cộng đồng ngay lập '
-      + 'tức. Trang Cộng đồng không cho công cụ tìm kiếm lập chỉ mục, nhưng '
-      + 'bất kỳ ai truy cập đều có thể xem và sao chép những gì trang '
+      'Trang Cộng đồng (aboutme.vn/showcase) chỉ hiện những CV mà chủ CV bật '
+      + 'Hiện trong trang Cộng đồng. Trang này hiện ảnh xem trước của CV (họ '
+      + 'tên, tiêu đề và ảnh của bạn), mẫu, ngôn ngữ và vị trí bạn chọn, kèm '
+      + 'đường dẫn đến CV. Khi bạn tắt tùy chọn này, hủy xuất bản, hoặc bật '
+      + 'Yêu cầu đăng nhập để xem, CV rời khỏi trang Cộng đồng ngay lập tức. '
+      + 'Chúng tôi đề nghị công cụ tìm kiếm không lập chỉ mục trang Cộng đồng, '
+      + 'nhưng bất kỳ ai truy cập đều có thể xem và sao chép những gì trang '
       + 'hiển thị.',
     content:
       'Nếu bạn bật Hiện trong trang Cộng đồng cho một CV, bạn cũng cho phép '
@@ -43,20 +44,19 @@ const text = {
       'Community showcase: if you turn it on for a resume, we store when you '
       + 'turned it on and the role you picked.',
     features:
-      'Optional features (publishing, search and AI indexing, the community '
-      + 'showcase, sending feedback on a resume or accepting it on yours, '
-      + 'connected AI assistants, Google or LinkedIn sign-in) run only when '
-      + 'you turn them on',
+      'Optional features (publishing, requiring sign-in to view, search and AI '
+      + 'indexing, the community showcase, sending feedback on someone\'s '
+      + 'resume, the GitHub connection, connected AI assistants, a second '
+      + 'factor, Google or LinkedIn sign-in) run only when you turn them on',
     public:
       'The community showcase (aboutme.vn/showcase) lists only resumes whose '
-      + 'owners turn on Show in the community showcase. It shows the '
-      + 'resume\'s preview image (your name, headline, and photo), its '
-      + 'template, language, and the role you picked, with a link to the '
-      + 'resume. When you turn the option '
-      + 'off, unpublish, or turn on Require sign-in to view, the '
-      + 'resume leaves the showcase right away. Search engines are asked not '
-      + 'to index the showcase, but anyone who visits it can see and copy '
-      + 'what it shows.',
+      + 'owners turn on Show in the community showcase. It shows the resume\'s '
+      + 'preview image (your name, headline, and photo), its template, '
+      + 'language, and the role you picked, with a link to the resume. When '
+      + 'you turn the option off, unpublish, or turn on Require sign-in to '
+      + 'view, the resume leaves the showcase right away. We ask search '
+      + 'engines not to index the showcase, but anyone who visits it can see '
+      + 'and copy what it shows.',
     content:
       'If you turn on Show in the community showcase for a resume, you also '
       + 'let aboutme.vn show its preview image, template, language, and the '

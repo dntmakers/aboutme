@@ -75,10 +75,10 @@ has a card, in manifest order, each named by its `h2` at 24/1.35, weight 800,
 The `grow` group ends with one fixed card for the MCP guide, to `/guide/mcp`,
 with no date line:
 
-|         | Vietnamese                                                                                     | English                                                                                         |
-| ------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Title   | Kết nối trợ lý AI của bạn                                                                      | Connect your AI assistant                                                                       |
-| Summary | Để Claude hoặc trợ lý khác đọc và sửa CV của bạn qua MCP. Việc xuất bản vẫn do bạn quyết định. | Let Claude or another assistant read and edit your resumes over MCP. Publishing stays with you. |
+|         | Vietnamese                                                                                                  | English                                                                                               |
+| ------- | ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Title   | Kết nối trợ lý AI của bạn                                                                                   | Connect your AI assistant                                                                             |
+| Summary | Để Claude hoặc trợ lý khác đọc và sửa CV ngay trong tài khoản của bạn. Việc xuất bản vẫn do bạn quyết định. | Let Claude or another assistant read and edit the resumes in your account. Publishing stays with you. |
 
 **Closing band.** A `section` on `--surface-mist` with `--radius-card`, 24 px
 padding, 32 px from 42 rem: an `h2` at 20/1.4, weight 700, “Sẵn sàng viết CV?”

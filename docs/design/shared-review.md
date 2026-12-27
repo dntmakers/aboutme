@@ -21,8 +21,9 @@ taken for removing one. Code, tables and routes say review.
 ## Rules
 
 1. **Two readers.** Only the resume's owner and the person who wrote a review
-   can read it. Visitors and other reviewers see no review, name or count, and
-   no public representation says whether one exists.
+   can read it, except that aboutme reads one its owner
+   [reports](#reports-and-removal). Visitors and other reviewers see no review,
+   name or count, and no public representation says whether one exists.
 2. **The owner decides.** Reviews are open only on a live resume with sign in to
    view off, whose owner published it with the switch on.
 3. **Text only.** A review holds comments in plain text. It holds no score,

@@ -122,7 +122,8 @@ export const sharedReviewCopy: WorkspaceCopy<SharedReviewCopy> = {
   vi: {
     publicLink: 'Góp ý',
     title: (name) => `Góp ý cho CV của ${name}`,
-    lead: 'Chỉ bạn và chủ CV đọc được góp ý này.',
+    lead: 'Chỉ bạn và chủ CV đọc được góp ý này, trừ khi chủ CV báo cáo vi '
+      + 'phạm.',
     viewPublic: 'Xem CV công khai',
     tabsLabel: 'CV và góp ý',
     tabResume: 'CV',
@@ -154,7 +155,8 @@ export const sharedReviewCopy: WorkspaceCopy<SharedReviewCopy> = {
     send: 'Gửi góp ý',
     sending: 'Đang gửi…',
     save: 'Lưu thay đổi',
-    sent: 'Đã gửi góp ý. Bạn có thể sửa hoặc xóa bất cứ lúc nào.',
+    sent: 'Đã gửi góp ý. Bạn có thể xóa bất cứ lúc nào, và sửa khi CV này còn '
+      + 'nhận góp ý.',
     updated: 'Đã lưu thay đổi.',
     savedAt: (time) => `Đã lưu ${time}`,
     expiresAt: (date) => `Tự xóa ngày ${date}`,
@@ -168,7 +170,8 @@ export const sharedReviewCopy: WorkspaceCopy<SharedReviewCopy> = {
     loadFailed: 'Không tải được góp ý.',
     fixErrors: 'Hãy sửa các mục được đánh dấu rồi gửi lại.',
     required: 'Hãy viết nội dung cho mục này.',
-    emptyReview: 'Hãy viết ít nhất một nhận xét.',
+    emptyReview: 'Hãy viết nhận xét chung hoặc nhận xét cho ít nhất một '
+      + 'phần.',
     choosePart: 'Hãy chọn phần CV mà nhận xét này nói đến.',
     partMissing: 'Phần này không còn trên CV. Hãy chọn phần khác.',
     tooLong: (max) => `Tối đa ${max} ký tự.`,
@@ -211,8 +214,8 @@ export const sharedReviewCopy: WorkspaceCopy<SharedReviewCopy> = {
       + 'cho chủ CV ở đó.',
     tool: 'Góp ý',
     toolUnseen: (n) => `Góp ý, ${n} mới`,
-    panelLead: 'Chỉ bạn và người viết đọc được. Tên do người viết tự nhập, '
-      + 'chưa được xác minh.',
+    panelLead: 'Chỉ bạn và người viết đọc được, trừ khi bạn báo cáo vi phạm. '
+      + 'Tên do người viết tự nhập, chưa được xác minh.',
     panelClosed: 'CV này đang không nhận góp ý mới.',
     openPublish: 'Mở phần xuất bản',
     panelFull: 'Đã đủ 50 góp ý. Hãy xóa bớt để nhận thêm.',
@@ -268,7 +271,8 @@ export const sharedReviewCopy: WorkspaceCopy<SharedReviewCopy> = {
   en: {
     publicLink: 'Feedback',
     title: (name) => `Feedback on ${name}'s resume`,
-    lead: 'Only you and the resume\'s owner can read this feedback.',
+    lead: 'Only you and the resume\'s owner can read this feedback, unless the '
+      + 'owner reports it.',
     viewPublic: 'View the public resume',
     tabsLabel: 'Resume and feedback',
     tabResume: 'Resume',
@@ -298,7 +302,8 @@ export const sharedReviewCopy: WorkspaceCopy<SharedReviewCopy> = {
     send: 'Send feedback',
     sending: 'Sending…',
     save: 'Save changes',
-    sent: 'Feedback sent. You can edit or delete it at any time.',
+    sent: 'Feedback sent. You can delete it at any time, and edit it while '
+      + 'this resume takes feedback.',
     updated: 'Changes saved.',
     savedAt: (time) => `Saved ${time}`,
     expiresAt: (date) => `Deletes itself on ${date}`,
@@ -356,8 +361,8 @@ export const sharedReviewCopy: WorkspaceCopy<SharedReviewCopy> = {
       + 'write to its owner there.',
     tool: 'Feedback',
     toolUnseen: (n) => `Feedback, ${n} new`,
-    panelLead: 'Only you and the writer can read this. Writers type their own '
-      + 'names; we don\'t verify them.',
+    panelLead: 'Only you and the writer can read this, unless you report it. '
+      + 'Writers type their own names; we don\'t verify them.',
     panelClosed: 'This resume isn\'t taking new feedback.',
     openPublish: 'Open publish settings',
     panelFull: 'You have 50 pieces of feedback. Delete some to receive more.',
@@ -408,6 +413,6 @@ export const sharedReviewCopy: WorkspaceCopy<SharedReviewCopy> = {
     emptyOpen: 'Your public page has a Feedback button. Send the '
       + 'link to people whose opinion you want.',
     copyLink: 'Copy link',
-    cardNew: (n) => `${n} new feedback`,
+    cardNew: (n) => `${n} new feedback ${n === 1 ? 'item' : 'items'}`,
   },
 };

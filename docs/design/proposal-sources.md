@@ -274,7 +274,7 @@ the actions. It takes the change's `claims` and shows nothing when there are
 none. Copy is in `apps/web/app/i18n/proposal-claims.ts`.
 
 ```text
- Nội dung mới
+ Nội dung mới từ trợ lý AI
  [ Chưa có nguồn ]  40%
  Built the payment API in Go, cutting latency by 40%
  ----------------------------------------------------
@@ -304,7 +304,7 @@ naming the block's heading. A stale change still shows its claims.
 
 | Key                      | Vietnamese                                                  | English                                                          |
 | ------------------------ | ----------------------------------------------------------- | ---------------------------------------------------------------- |
-| `heading`                | Nội dung mới                                                | New content                                                      |
+| `heading`                | Nội dung mới từ trợ lý AI                                   | New content from the AI assistant                                |
 | `unsourced`              | Trợ lý chưa nêu nguồn                                       | No source named                                                  |
 | `check`                  | Hãy kiểm tra xem có đúng với bạn không trước khi chấp nhận. | Check that it is true for you before you accept.                 |
 | `count(n)`               | {n} thay đổi chưa nêu nguồn                                 | {n} changes with no source named (1: `1 change`)                 |

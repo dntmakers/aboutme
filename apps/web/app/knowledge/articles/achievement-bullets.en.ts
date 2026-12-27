@@ -133,8 +133,8 @@ const article: KnowledgeArticle = {
         {
           kind: 'example',
           verdict: 'good',
-          text: 'Viết unit test cho module giỏ hàng bằng Jest, nâng độ phủ '
-            + 'test từ 45% lên 80%.',
+          text: 'Viết unit test cho module giỏ hàng bằng Jest, nâng test '
+            + 'coverage từ 45% lên 80%.',
           note: [
             t('An intern-sized example: unit tests for a cart module, with '
               + 'test coverage raised from 45% to 80%. It still has a verb, '

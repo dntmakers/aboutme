@@ -167,7 +167,7 @@ page. A write that sets or changes `projectId` also needs `projects:read`. The
 - The account export gains `tracks`, every entry in list order with all its
   fields, from export version 6 on.
 - Deleting an entry removes its row in the request's transaction. Backups keep
-  it until they expire after 30 days.
+  it until they expire, up to about 5 weeks.
 - Account deletion removes every entry by cascade, through both the self-delete
   path and the operator `account-delete` command.
 - Deleting a library project clears `projectId` on its entries in the same
@@ -181,20 +181,29 @@ The Privacy Policy gains one paragraph in each language, and its date changes
 with the release. Vietnamese:
 
 > **Nhật ký.** Các mục nhật ký bạn viết (ngày, tiêu đề, nội dung, loại, công
-> nghệ, liên kết) được lưu trong tài khoản của bạn và chỉ bạn xem được. Nhật ký
-> không có trang công khai. Trợ lý AI bạn kết nối chỉ đọc hoặc ghi nhật ký khi
-> bạn cấp quyền đó; nội dung trợ lý đọc sẽ được gửi tới nhà cung cấp của trợ lý.
-> Mục bạn xóa bị xóa ngay, còn bản sao lưu hết hạn sau 30 ngày. Nhật ký có trong
-> tệp xuất dữ liệu và bị xóa cùng tài khoản.
+> nghệ, liên kết và dự án bạn gắn) được lưu trong tài khoản của bạn và chỉ bạn
+> xem được. Nhật ký không có trang công khai. Trợ lý AI bạn kết nối không đọc và
+> không ghi được nhật ký. Mục bạn xóa bị xóa ngay khỏi tài khoản; bản sao lưu cơ
+> sở dữ liệu giữ bản cũ trong tối đa khoảng 5 tuần sau đó. Nhật ký có trong tệp
+> xuất dữ liệu và bị xóa cùng tài khoản.
 
 English:
 
 > **Tracks.** The entries you write (date, title, text, kind, technologies,
-> links) are stored in your account, and only you can read them. Tracks have no
-> public page. An AI assistant you connect reads or writes tracks only when you
-> grant that permission; what it reads goes to the assistant's provider. An
-> entry you delete is deleted at once, and backups expire after 30 days. Tracks
-> are in your data export and are deleted with your account.
+> links, and any project you attach) are stored in your account, and only you
+> can read them. Tracks have no public page. An AI assistant you connect cannot
+> read or write tracks. An entry you delete is removed from your account at
+> once; database backups keep earlier copies for up to about 5 weeks after that.
+> Tracks are in your data export and are deleted with your account.
+
+No assistant can hold a tracks scope in the first release, so the text says so.
+The release that offers the scopes replaces that sentence in both languages,
+before the consent page offers them, with:
+
+- VI: "Trợ lý AI bạn kết nối chỉ đọc hoặc ghi nhật ký khi bạn cấp quyền đó; nội
+  dung trợ lý đọc sẽ được gửi tới nhà cung cấp của trợ lý."
+- EN: "An AI assistant you connect reads or writes tracks only when you grant
+  that permission; what it reads goes to the assistant's provider."
 
 Nothing about tracks is counted, and no entry text enters a log, a metric label
 or an error message.
@@ -216,7 +225,7 @@ inside each write transaction. Every failure refuses.
 | Network position                         | HTTPS only; responses are `no-store, no-transform`                                                                                                                                                                                    |
 | Compromised container on the host        | The Go and database containers hold entries in plain text. Nuxt never receives them: the page fetches in the browser, and no server render reads tracks                                                                               |
 | Database writer without application keys | Can read and change entries; nothing is signed. Cannot publish them, because no public read selects the table                                                                                                                         |
-| Leaked backup                            | Holds every entry, and entries deleted in the last 30 days, in plain text                                                                                                                                                             |
+| Leaked backup                            | Holds every entry, and entries deleted in about the last 5 weeks, in plain text                                                                                                                                                       |
 
 ## Release order
 
@@ -230,7 +239,8 @@ inside each write transaction. Every failure refuses.
    tracked floor to the first release, because an older release cannot read a
    grant with a tracks scope.
 3. The [Knowledge](knowledge.md) article `keep-a-record` ships with the first
-   release. Its text on assistants changes with the second.
+   release. Its text on assistants, and the one in the Privacy Policy, changes
+   with the second.
 
 A rollback of the first release leaves the table unread. The migration's down
 step refuses while a grant or code holds a tracks scope.

@@ -5,7 +5,11 @@ import { editorProposalsCopy } from '../../../app/i18n/editor-proposals';
 import { guideCopy } from '../../../app/i18n/guide';
 import { guideView } from '../../../app/i18n/guide-review';
 import { legalCopy } from '../../../app/i18n/legal';
-import { legalView } from '../../../app/i18n/legal-review';
+import {
+  legalView,
+  replaceSections,
+  swapOnce,
+} from '../../../app/i18n/legal-review';
 import { proposalClaimsCopy } from '../../../app/i18n/proposal-claims';
 import { projectProposalsCopy }
   from '../../../app/i18n/project-proposals';
@@ -27,19 +31,67 @@ describe('review notices', () => {
     });
 
   it.each([
-    ['en', 'Review is on for every published resume', 'waiting proposals',
-      'for up to 14 days', 'December 25, 2026'],
+    ['en', 'Review is on for every published resume',
+      'discards its waiting proposals',
+      'for up to 14 days', 'December 27, 2026'],
     ['vi', 'Mọi CV đang công khai đều được bật xem lại',
-      'các đề xuất còn chờ', 'tối đa 14 ngày', '25/12/2026'],
+      'hủy các đề xuất đang chờ', 'tối đa 14 ngày', '27/12/2026'],
   ] as const)('replaces the %s legal sentences', (
-    locale, agents, exported, stored, updated,
+    locale, agents, revoked, stored, updated,
   ) => {
     expect(text(locale, true, 'privacy')).toContain(agents);
-    expect(text(locale, true, 'privacy')).toContain(exported);
+    expect(text(locale, true, 'privacy')).toContain(revoked);
     expect(text(locale, true, 'terms')).toContain(stored);
     const view = legalView(locale, true);
     expect(view.privacyUpdated).toContain(updated);
     expect(view.termsUpdated).toContain(updated);
+  });
+
+  it.each([
+    ['vi', 'Quyền kiểm soát của bạn',
+      'dự án trong thư viện, các đề xuất đang chờ cho CV và dự án, nhật ký'],
+    ['en', 'Your controls',
+      'the projects in your library, the proposals waiting for your resumes '
+      + 'and projects, your tracks'],
+  ] as const)('says in %s that the export holds waiting proposals', (
+    locale, heading, sentence,
+  ) => {
+    const controls = (reviewing: boolean) => legalView(locale, reviewing)
+      .privacy.sections.find((item) => item.heading === heading)
+      ?.paragraphs?.join('\n');
+    expect(controls(true)).toContain(sentence);
+    expect(controls(false)).not.toContain(sentence);
+  });
+
+  it.each(['vi', 'en'] as const)(
+    'changes only the replaced %s sections, and each of them', (locale) => {
+      const changed = (page: 'privacy' | 'terms') => {
+        const base = legalCopy[locale][page].sections;
+        return legalView(locale, true)[page].sections
+          .flatMap((item, at) => item === base[at] ? [] : [at]);
+      };
+      const at = (page: 'privacy' | 'terms', heading: string) =>
+        legalCopy[locale][page].sections
+          .findIndex((item) => item.heading === heading);
+      const [agents, controls, content] = locale === 'vi'
+        ? ['Trợ lý AI đã kết nối', 'Quyền kiểm soát của bạn',
+            'Nội dung của bạn']
+        : ['Connected AI assistants', 'Your controls', 'Your content'];
+      expect(changed('privacy')).toEqual(
+        [at('privacy', agents!), at('privacy', controls!)]);
+      expect(changed('terms')).toEqual([at('terms', content!)]);
+      expect(legalCopy[locale].privacy.sections[at('privacy', agents!)])
+        .toHaveProperty('paragraphs.length', 1);
+    });
+
+  it('refuses a sentence or a heading that is not there once', () => {
+    const section = { heading: 'A', paragraphs: ['one two', 'two'] };
+    expect(swapOnce(section, 'one', '$& three').paragraphs)
+      .toEqual(['$& three two', 'two']);
+    expect(() => swapOnce(section, 'four', 'five')).toThrow('0 matches');
+    expect(() => swapOnce(section, 'two', 'five')).toThrow('2 matches');
+    expect(() => replaceSections([section],
+      [{ heading: 'B', change: (item) => item }])).toThrow('"B"');
   });
 
   it.each([
@@ -76,6 +128,24 @@ describe('review notices', () => {
       .toHaveLength(base.privacy.points.length + 1);
     expect(view.troubleshooting.pairs)
       .toHaveLength(base.troubleshooting.pairs.length + 1);
+  });
+
+  it.each([
+    ['vi', 'Thu hồi bất cứ lúc nào'],
+    ['en', 'Revoke any time'],
+  ] as const)('puts each %s guide text in the place of its own item', (
+    locale, revoke,
+  ) => {
+    const base = guideCopy[locale];
+    const view = guideView(locale, true);
+    const start = (item: unknown) => JSON.stringify(item).split(/[ ,]/u)[0];
+    for (const at of [2, 3, 4, 5]) {
+      expect(start(view.canCannot.can[at]))
+        .toBe(start(base.canCannot.can[at]));
+    }
+    for (const points of [base.privacy.points, view.privacy.points]) {
+      expect(JSON.stringify(points[4])).toContain(revoke);
+    }
   });
 });
 
