@@ -4,6 +4,7 @@ import type { WorkspaceCopy } from './workspace';
 type ConsentCopy = {
   readonly title: string;
   readonly allowClient: (clientName: string, access: string) => string;
+  readonly clientRequestBefore: string;
   readonly clientRequest: (access: string) => string;
   readonly hostRequestAfter: (access: string) => string;
   readonly access: (scopes: readonly OAuthConsentScope[]) => string;
@@ -97,6 +98,7 @@ export const consentCopy: WorkspaceCopy<ConsentCopy> = {
   vi: {
     title: 'Cấp quyền cho trợ lý AI',
     allowClient: (clientName, access) => `Cho phép ${clientName} ${access}?`,
+    clientRequestBefore: 'Trợ lý AI',
     clientRequest: (access) => `đang yêu cầu quyền ${access}.`,
     hostRequestAfter: (access) => ` muốn ${access}.`,
     access: vietnameseAccess,
@@ -176,6 +178,7 @@ export const consentCopy: WorkspaceCopy<ConsentCopy> = {
   en: {
     title: 'Authorize an AI assistant',
     allowClient: (clientName, access) => `Allow ${clientName} to ${access}?`,
+    clientRequestBefore: 'The AI assistant',
     clientRequest: (access) => `is asking to ${access}.`,
     hostRequestAfter: (access) => ` wants to ${access}.`,
     access: englishAccess,

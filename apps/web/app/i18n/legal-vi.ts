@@ -1,8 +1,8 @@
 import type { LegalCopy } from './legal';
 
 export const legalVi: LegalCopy = {
-  privacyUpdated: 'Cập nhật lần cuối ngày 25/12/2026',
-  termsUpdated: 'Cập nhật lần cuối ngày 25/12/2026',
+  privacyUpdated: 'Cập nhật lần cuối ngày 27/12/2026',
+  termsUpdated: 'Cập nhật lần cuối ngày 27/12/2026',
   privacyLink: 'Chính sách quyền riêng tư',
   termsLink: 'Điều khoản sử dụng',
   verifyLink: 'Kiểm chứng',
@@ -38,30 +38,36 @@ export const legalVi: LegalCopy = {
           'Nhập từ LinkedIn: trình duyệt của bạn đọc tệp PDF hồ sơ '
           + 'LinkedIn bạn chọn. Chúng tôi không nhận tệp này; chúng tôi '
           + 'chỉ lưu CV bạn tạo từ nó.',
-          'Nội dung: các CV bạn viết, ảnh bạn tải lên, và, khi một CV '
-          + 'đang công khai, ảnh xem trước chúng tôi tạo từ CV đó để hiển '
-          + 'thị khi đường dẫn được chia sẻ.',
+          'Nội dung: các CV bạn viết, với mọi thông tin bạn ghi trong đó, như '
+          + 'số điện thoại, email, địa chỉ, năm sinh, quá trình làm việc, học '
+          + 'vấn và kỹ năng; ảnh bạn tải lên; các dự án trong thư viện; các '
+          + 'mục nhật ký; và, khi một CV đang công khai, ảnh xem trước chúng '
+          + 'tôi tạo từ CV đó để hiển thị khi đường dẫn được chia sẻ.',
           'Trang Cộng đồng: nếu bạn bật tùy chọn này cho một CV, chúng tôi '
           + 'lưu thời điểm bạn bật và vị trí bạn chọn.',
           'Góp ý cho CV: nếu bạn gửi góp ý cho CV của người khác, chúng tôi '
-          + 'lưu tên bạn nhập, các nhận xét, phần CV mà mỗi nhận xét nói đến, '
-          + 'địa chỉ CV và thời điểm bạn lưu. Chủ CV thấy tên bạn nhập, các '
-          + 'nhận xét và các thời điểm đó. Chúng tôi không cho họ thấy email, '
-          + 'tên tài khoản hay ID tài khoản của bạn. Chỉ bạn và chủ CV đọc '
-          + 'được góp ý. '
-          + 'Nếu bạn chặn một người gửi góp ý, chúng tôi lưu lệnh chặn và tên '
-          + 'người đó đã nhập. Việc mở trang góp ý không được ghi lại.',
-          'Phiên đăng nhập: thông tin trình duyệt (user-agent) và địa chỉ '
-          + 'IP của từng phiên, dùng cho bảo mật. Mục Cài đặt → Thiết bị đã '
-          + 'đăng nhập liệt kê các thiết bị đang đăng nhập. Chúng tôi '
-          + 'xóa địa chỉ IP và '
-          + 'thông tin trình duyệt ghi nhận cho một lần đăng nhập trong '
-          + 'vòng 90 ngày kể từ lần đăng nhập đó. Việc duy trì phiên đăng '
-          + 'nhập không kéo dài thời hạn này.',
-          'Xác thực hai bước: khoá công khai của passkey (public key), mã '
-          + 'bí mật của ứng dụng xác thực (đã mã hoá), và mã băm của các '
-          + 'mã khôi phục. Bất thường về bộ đếm passkey được giữ trong '
-          + '180 ngày.',
+          + 'lưu ID tài khoản của bạn, tên bạn nhập, các nhận xét, phần CV mà '
+          + 'mỗi nhận xét nói đến, địa chỉ CV, thời điểm bạn lưu, và việc chủ '
+          + 'CV đã xem góp ý hay đã đánh dấu nhận xét nào là đã xử lý. Chủ CV '
+          + 'thấy tên bạn nhập, các nhận xét và các thời điểm đó. Chúng tôi '
+          + 'không cho họ thấy email, tên tài khoản hay ID tài khoản của bạn. '
+          + 'Chỉ bạn và chủ CV đọc được góp ý, trừ khi chủ CV báo cáo góp ý đó '
+          + 'vi phạm nghiêm trọng Điều khoản sử dụng. Khi đó, chúng tôi đọc '
+          + 'góp ý để kiểm tra. Nếu bạn chặn một người gửi góp ý, chúng tôi '
+          + 'lưu ID tài khoản của người đó, tên họ đã nhập và thời điểm chặn. '
+          + 'Việc mở trang góp ý không được ghi lại.',
+          'Phiên đăng nhập: thông tin trình duyệt (user-agent) và địa chỉ IP '
+          + 'của từng phiên, dùng cho bảo mật. Mục Cài đặt → Thiết bị đã đăng '
+          + 'nhập liệt kê các thiết bị đang đăng nhập. Phiên kết thúc sau 30 '
+          + 'ngày không dùng, và muộn nhất là 90 ngày kể từ lần đăng nhập. '
+          + 'Chúng tôi xóa địa chỉ IP và thông tin trình duyệt ghi nhận cho '
+          + 'một lần đăng nhập trong vòng 90 ngày kể từ lần đăng nhập đó. Việc '
+          + 'duy trì phiên đăng nhập không kéo dài thời hạn này. Phần còn lại '
+          + 'của bản ghi phiên bị xóa khoảng 7 ngày sau mốc 90 ngày đó, kể cả '
+          + 'khi bạn đã đăng xuất sớm hơn.',
+          'Xác thực hai bước: khóa công khai của passkey (public key), mã bí '
+          + 'mật của ứng dụng xác thực (đã mã hóa), và mã băm của các mã khôi '
+          + 'phục. Bất thường về bộ đếm passkey được giữ trong 180 ngày.',
           'Trợ lý AI đã kết nối: tên trợ lý, các địa chỉ chuyển hướng '
           + '(redirect) của trợ lý, quyền truy cập bạn đã cấp, và lần '
           + 'dùng gần nhất. Token truy cập chỉ được lưu dưới dạng mã băm.',
@@ -114,15 +120,18 @@ export const legalVi: LegalCopy = {
       {
         heading: 'Mục đích và cơ sở xử lý',
         paragraphs: [
-          'Chúng tôi xử lý dữ liệu cá nhân của bạn để thực hiện thỏa '
-          + 'thuận giữa bạn và aboutme.vn theo Điều khoản sử dụng: cung cấp '
-          + 'tài khoản và các CV bạn tạo, giữ an toàn cho dịch vụ, và gửi '
-          + 'email về tài khoản. Các tính năng tùy chọn (xuất bản CV công '
-          + 'khai, cho phép lập chỉ mục, hiện CV trong trang Cộng đồng, gửi '
-          + 'góp ý cho CV của người khác hoặc nhận góp ý cho CV của bạn, kết '
-          + 'nối trợ lý AI, đăng nhập bằng Google hoặc LinkedIn) chỉ chạy '
-          + 'khi bạn tự bật, và bạn có thể tắt bất cứ lúc nào. Bạn có thể '
-          + 'chấm dứt thỏa thuận bằng cách xóa tài khoản.',
+          'Chúng tôi xử lý dữ liệu cá nhân của bạn để thực hiện thỏa thuận '
+          + 'giữa bạn và aboutme.vn theo Điều khoản sử dụng: cung cấp tài '
+          + 'khoản và các CV bạn tạo, giữ an toàn cho dịch vụ, và gửi email về '
+          + 'tài khoản. Các tính năng tùy chọn (xuất bản CV công khai, yêu cầu '
+          + 'đăng nhập để xem, cho phép công cụ tìm kiếm và AI lập chỉ mục, '
+          + 'hiện CV trong trang Cộng đồng, gửi góp ý cho CV của người khác, '
+          + 'kết nối GitHub, kết nối trợ lý AI, xác thực hai bước, đăng nhập '
+          + 'bằng Google hoặc LinkedIn) chỉ chạy khi bạn tự bật, và bạn có thể '
+          + 'tắt bất cứ lúc nào. Riêng tùy chọn nhận góp ý được bật sẵn khi '
+          + 'bạn xuất bản một CV; bạn có thể tắt trước khi xuất bản hoặc bất '
+          + 'cứ lúc nào sau đó. Bạn có thể chấm dứt thỏa thuận bằng cách xóa '
+          + 'tài khoản.',
           'Người xem CV công khai không cần tài khoản. Khi bạn mở một CV '
           + 'công khai, chúng tôi dùng địa chỉ IP và thông tin trình '
           + 'duyệt của bạn để phục vụ trang, chặn lạm dụng, và lọc bot '
@@ -146,14 +155,15 @@ export const legalVi: LegalCopy = {
           + 'chờ trong năm phút, ghi nhớ giao diện và ngôn ngữ bạn chọn, '
           + 'và, khi chủ CV yêu cầu đăng nhập để xem, cho phép bạn xem CV '
           + 'đó trong 7 ngày.',
-          'Bộ nhớ của trình duyệt dùng để ghi nhớ: đường dẫn quay '
-          + 'lại sau khi bạn xác minh email (tối đa 24 giờ); chế độ xem '
-          + 'trước (PDF hoặc web), mức thu phóng và độ rộng khung chỉnh '
-          + 'sửa bạn chọn trong trình chỉnh sửa CV; việc bạn đã đóng lời '
-          + 'mời tạo CV miễn phí (tối đa 90 ngày); và, chỉ trong phiên '
-          + 'duyệt hiện tại (sessionStorage), thời điểm một trang CV công '
-          + 'khai tự tải lại lần cuối, để tránh tải lại liên tục. Không có '
-          + 'dữ liệu nào trong số này được gửi đến máy chủ.',
+          'Bộ nhớ của trình duyệt dùng để ghi nhớ: đường dẫn quay lại sau khi '
+          + 'bạn xác minh email (tối đa 24 giờ); mức thu phóng và độ rộng '
+          + 'khung chỉnh sửa bạn chọn trong trình chỉnh sửa CV; việc bạn đã '
+          + 'đóng lời mời tạo CV miễn phí (tối đa 90 ngày); và, chỉ trong '
+          + 'phiên duyệt hiện tại (sessionStorage), thời điểm một trang CV '
+          + 'công khai tự tải lại lần cuối, để tránh tải lại liên tục, và dấu '
+          + 'hiệu cho biết trình duyệt vừa chuyển sang tài khoản khác, để báo '
+          + 'cho bạn một lần. Không có dữ liệu nào trong số này được gửi đến '
+          + 'máy chủ.',
           'Trang web lưu địa chỉ các trang bạn đã xem và vị trí cuộn trong bộ '
           + 'nhớ phiên của thẻ để khi quay lại, bạn thấy đúng chỗ cũ. Dữ liệu '
           + 'này chỉ nằm trong trình duyệt suốt phiên của thẻ.',
@@ -162,33 +172,38 @@ export const legalVi: LegalCopy = {
       {
         heading: 'Nhật ký',
         paragraphs: [
-          'Các mục nhật ký bạn viết (ngày, tiêu đề, nội dung, loại, công '
-          + 'nghệ, liên kết) được lưu trong tài khoản của bạn và chỉ bạn xem '
-          + 'được. Nhật ký không có trang công khai. Trợ lý AI bạn kết nối '
-          + 'chỉ đọc hoặc ghi nhật ký khi bạn cấp quyền đó; nội dung trợ lý '
-          + 'đọc sẽ được gửi tới nhà cung cấp của trợ lý. Mục bạn xóa bị xóa '
-          + 'ngay, còn bản sao lưu hết hạn sau 30 ngày. Nhật ký có trong tệp '
-          + 'xuất dữ liệu và bị xóa cùng tài khoản.',
+          'Các mục nhật ký bạn viết (ngày, tiêu đề, nội dung, loại, công nghệ, '
+          + 'liên kết và dự án bạn gắn) được lưu trong tài khoản của bạn và '
+          + 'chỉ bạn xem được. Nhật ký không có trang công khai. Trợ lý AI bạn '
+          + 'kết nối không đọc và không ghi được nhật ký. Mục bạn xóa bị xóa '
+          + 'ngay khỏi tài khoản; bản sao lưu cơ sở dữ liệu giữ bản cũ trong '
+          + 'tối đa khoảng 5 tuần sau đó. Nhật ký có trong tệp xuất dữ liệu và '
+          + 'bị xóa cùng tài khoản.',
         ],
       },
       {
         heading: 'Chỉ công khai khi bạn chọn',
         paragraphs: [
-          'CV ở chế độ riêng tư cho đến khi bạn xuất bản. Mỗi CV có đường '
-          + 'dẫn riêng. Việc lập chỉ mục cho công cụ tìm kiếm và AI mặc '
-          + 'định tắt cho đến khi bạn bật. Khi bạn hủy xuất bản, đường '
-          + 'dẫn công khai ngừng hoạt động ngay lập tức. Khi bạn xóa hoặc '
-          + 'đổi đường dẫn của một CV, chúng tôi giữ chỗ đường dẫn cũ '
-          + 'trong 180 ngày để không ai khác chiếm được đường dẫn đó. '
-          + 'Việc giữ chỗ này không gắn với tài khoản của bạn, và sẽ bị '
-          + 'xóa sau 180 ngày.',
+          'CV ở chế độ riêng tư cho đến khi bạn xuất bản. Mỗi CV có đường dẫn '
+          + 'riêng. Một dự án chỉ có trang công khai khi một CV công khai hiện '
+          + 'dự án đó. Việc lập chỉ mục cho công cụ tìm kiếm và AI mặc định '
+          + 'tắt cho đến khi bạn bật. Khi bạn hủy xuất bản, đường dẫn công '
+          + 'khai ngừng hoạt động ngay lập tức. Khi bạn xóa hoặc đổi đường dẫn '
+          + 'của một CV, chúng tôi giữ chỗ đường dẫn cũ trong 180 ngày để '
+          + 'không ai khác chiếm được đường dẫn đó. Việc giữ chỗ này không gắn '
+          + 'với tài khoản của bạn, và sẽ bị xóa sau 180 ngày. Khi bạn xóa '
+          + 'hoặc đổi địa chỉ một dự án trong thư viện, chúng tôi cũng giữ địa '
+          + 'chỉ cũ trong 180 ngày để đường dẫn cũ không dẫn đến một dự án '
+          + 'khác của bạn. Địa chỉ này gắn với tài khoản của bạn và bị xóa '
+          + 'cùng tài khoản nếu bạn xóa tài khoản trước đó.',
           'Trang công khai được gửi trực tiếp từ máy chủ của chúng tôi tại '
-          + 'Việt Nam. Khi CV đang công khai, bất kỳ ai xem được cũng có '
-          + 'thể lưu hoặc chụp lại trang. Theo mặc định, người xem cũng có '
-          + 'thể tải về bản PDF của CV; bạn có thể tắt tính năng này. Đừng '
-          + 'đưa dữ liệu cá nhân nhạy cảm, như số hoặc ảnh giấy tờ tùy thân, '
-          + 'tình trạng sức khoẻ, tôn giáo, hoặc quan điểm chính trị, vào '
-          + 'một CV công khai.',
+          + 'Việt Nam. Khi CV đang công khai, mọi thông tin hiện trên CV, kể '
+          + 'cả số điện thoại, email và địa chỉ, đều công khai, và bất kỳ ai '
+          + 'xem được cũng có thể lưu hoặc chụp lại trang. Theo mặc định, '
+          + 'người xem cũng có thể tải về bản PDF của CV; bạn có thể tắt tính '
+          + 'năng này. Đừng đưa địa chỉ nhà hoặc dữ liệu cá nhân nhạy cảm, như '
+          + 'số hoặc ảnh giấy tờ tùy thân, tình trạng sức khỏe, tôn giáo, hoặc '
+          + 'quan điểm chính trị, vào một CV công khai.',
           'Khi bất kỳ ai chia sẻ đường dẫn công khai của bạn trong một ứng '
           + 'dụng nhắn tin hoặc mạng xã hội, dịch vụ đó sẽ lấy tiêu đề '
           + 'trang, phần tóm tắt và ảnh xem trước của trang (họ tên, tiêu '
@@ -197,24 +212,25 @@ export const legalVi: LegalCopy = {
           'Các mục bạn gắn vào dự án hiện trên trang công khai của dự án đó '
           + 'kèm đường dẫn tới GitHub, và có thể cho thấy tên người dùng '
           + 'GitHub của bạn.',
-          'Trang Cộng đồng (aboutme.vn/showcase) chỉ hiện những CV mà chủ '
-          + 'CV bật Hiện trong trang Cộng đồng. Trang này hiện ảnh xem trước '
-          + 'của CV (họ tên, tiêu đề và ảnh của bạn), mẫu, ngôn ngữ và vị '
-          + 'trí bạn chọn, kèm đường dẫn đến CV. Khi bạn tắt tùy chọn này, '
-          + 'hủy xuất bản, hoặc bật Yêu cầu đăng nhập để xem, CV rời khỏi '
-          + 'trang Cộng đồng ngay lập tức. Trang Cộng đồng không cho công cụ '
-          + 'tìm kiếm lập chỉ mục, nhưng bất kỳ ai truy cập đều có thể xem '
+          'Trang Cộng đồng (aboutme.vn/showcase) chỉ hiện những CV mà chủ CV '
+          + 'bật Hiện trong trang Cộng đồng. Trang này hiện ảnh xem trước của '
+          + 'CV (họ tên, tiêu đề và ảnh của bạn), mẫu, ngôn ngữ và vị trí bạn '
+          + 'chọn, kèm đường dẫn đến CV. Khi bạn tắt tùy chọn này, hủy xuất '
+          + 'bản, hoặc bật Yêu cầu đăng nhập để xem, CV rời khỏi trang Cộng '
+          + 'đồng ngay lập tức. Chúng tôi đề nghị công cụ tìm kiếm không lập '
+          + 'chỉ mục trang Cộng đồng, nhưng bất kỳ ai truy cập đều có thể xem '
           + 'và sao chép những gì trang hiển thị.',
         ],
       },
       {
         heading: 'Dữ liệu được lưu ở đâu',
         paragraphs: [
-          'Tài khoản, CV, ảnh, bản sao lưu và nhật ký của bạn được lưu trên '
-          + 'hạ tầng GreenNode tại Thành phố Hồ Chí Minh, Việt Nam. Bizfly '
-          + 'Email Transaction gửi email tài khoản qua SMTP. Cloudflare cung '
-          + 'cấp DNS có thẩm quyền. Tất cả bản ghi đều ở chế độ chỉ DNS '
-          + '(DNS-only), không dùng proxy.',
+          'Tài khoản, CV, ảnh, dự án, nhật ký và góp ý của bạn, cùng bản sao '
+          + 'lưu và nhật ký vận hành máy chủ, được lưu trên hạ tầng GreenNode '
+          + 'tại Thành phố Hồ Chí Minh, Việt Nam. Bizfly Email Transaction gửi '
+          + 'email tài khoản qua SMTP. Cloudflare cung cấp DNS có thẩm quyền. '
+          + 'Tất cả bản ghi đều ở chế độ chỉ DNS (DNS-only), không dùng '
+          + 'proxy.',
           'Google (Hoa Kỳ) và LinkedIn (Hoa Kỳ) cung cấp lựa chọn đăng '
           + 'nhập. Khi dùng một trong hai dịch vụ để đăng nhập vào tài '
           + 'khoản, bạn đăng nhập tại nhà cung cấp và chúng tôi nhận tên, '
@@ -224,8 +240,11 @@ export const legalVi: LegalCopy = {
           + 'gốc) được lưu trong hộp thư Google Workspace.',
           'GitHub (Hoa Kỳ) cung cấp tính năng kết nối GitHub không bắt buộc. '
           + 'Khi kết nối, bạn đăng nhập tại GitHub và chúng tôi nhận ID tài '
-          + 'khoản và tên người dùng của bạn. Khi bạn chọn mục để gắn, máy '
-          + 'chủ của chúng tôi hỏi GitHub về các đường dẫn bạn nhập.',
+          + 'khoản và tên người dùng của bạn. Khi bạn chọn mục để gắn, máy chủ '
+          + 'của chúng tôi hỏi GitHub danh sách kho mã công khai, pull request '
+          + 'đã được merge và bản phát hành của bạn, rồi kiểm tra mục bạn chọn '
+          + 'hoặc đường dẫn bạn dán. Khi bạn chọn Kiểm tra lại, máy chủ hỏi '
+          + 'lại GitHub về mục đó.',
           'Đăng nhập bằng Google hoặc LinkedIn, kết nối GitHub, gửi email '
           + 'hỗ trợ, thư trả '
           + 'lời và thông báo không gửi được email tài khoản, dịch vụ '
@@ -236,45 +255,51 @@ export const legalVi: LegalCopy = {
         ],
       },
       {
-        heading: 'Trợ lý AI được kết nối',
+        heading: 'Trợ lý AI đã kết nối',
         paragraphs: [
-          'Trợ lý bạn kết nối chỉ làm được những gì bạn cho phép: đọc '
-          + 'CV, và nếu bạn cấp quyền ghi, tạo, sửa hoặc xóa CV và ảnh. '
-          + 'Trợ lý không thể xuất bản hay hủy xuất bản CV, nhưng nếu '
-          + 'xóa một CV đang công khai thì đường dẫn của CV đó ngừng hoạt '
-          + 'động. Nội dung trợ lý đọc được sẽ đến dịch vụ AI mà bạn chọn, có '
-          + 'thể ở ngoài Việt Nam. Bạn là người quyết định việc chuyển '
-          + 'dữ liệu này. Bạn có thể thu hồi quyền bất cứ lúc nào trong '
-          + 'Cài đặt.',
+          'Trợ lý bạn kết nối chỉ làm được những gì bạn cho phép: đọc CV hoặc '
+          + 'dự án trong thư viện, và, nếu bạn cấp quyền chỉnh sửa, tạo, sửa '
+          + 'hoặc xóa CV, ảnh và dự án. Trợ lý không thể xuất bản hay hủy xuất '
+          + 'bản CV, nhưng nếu trợ lý xóa một CV đang công khai thì đường dẫn '
+          + 'của CV đó ngừng hoạt động. Nếu trợ lý sửa hoặc xóa một dự án đang '
+          + 'hiện trên CV công khai, thay đổi cũng công khai ngay. Nội dung '
+          + 'trợ lý đọc được sẽ đến dịch vụ AI mà bạn chọn, có thể ở ngoài '
+          + 'Việt Nam. Bạn là người quyết định việc chuyển dữ liệu này. Bạn có '
+          + 'thể thu hồi quyền bất cứ lúc nào trong Cài đặt.',
         ],
       },
       {
         heading: 'Quyền kiểm soát của bạn',
         paragraphs: [
-          'Bạn có thể xuất dữ liệu tài khoản, sửa hoặc xóa CV, và xóa tài '
-          + 'khoản. Chúng tôi giữ tài khoản, CV và ảnh của bạn cho đến khi '
-          + 'bạn xóa chúng hoặc xóa tài khoản. Mỗi CV còn giữ các phiên bản '
-          + 'trước của nội dung, thông tin liên hệ, bố cục, tiêu đề và ngôn '
-          + 'ngữ trong tối đa 30 ngày để bạn có thể khôi phục. Nội dung bạn '
-          + 'xóa khỏi CV vẫn nằm trong các phiên bản đó cho đến khi chúng đủ '
-          + '30 ngày hoặc bạn xóa lịch sử của CV trong trình chỉnh sửa. Xóa '
-          + 'CV hoặc tài khoản sẽ xóa lịch sử của CV. Bản xuất gồm hồ sơ, '
-          + 'các CV kèm lịch sử, ảnh trong CV, và các góp ý bạn đã gửi và đã '
-          + 'nhận. Để lấy '
-          + 'lịch sử phiên đăng nhập, '
+          'Bạn có thể xuất dữ liệu tài khoản, sửa hoặc xóa CV, dự án và mục '
+          + 'nhật ký, và xóa tài khoản. Chúng tôi giữ tài khoản, CV, ảnh, dự '
+          + 'án và nhật ký của bạn cho đến khi bạn xóa chúng hoặc xóa tài '
+          + 'khoản. Mỗi CV còn giữ các phiên bản trước của nội dung, thông tin '
+          + 'liên hệ, bố cục, tiêu đề và ngôn ngữ trong tối đa 30 ngày để bạn '
+          + 'có thể khôi phục. Nội dung bạn xóa khỏi CV vẫn nằm trong các '
+          + 'phiên bản đó cho đến khi chúng đủ 30 ngày hoặc bạn xóa lịch sử '
+          + 'của CV trong trình chỉnh sửa. Xóa CV hoặc tài khoản sẽ xóa lịch '
+          + 'sử của CV. Bản xuất gồm hồ sơ tài khoản, các CV kèm lịch sử và '
+          + 'ảnh, dự án trong thư viện, nhật ký, kết nối GitHub, các góp ý bạn '
+          + 'đã gửi và đã nhận, bản ghi về góp ý bị xóa trong 7 ngày gần nhất, '
+          + 'và danh sách người bạn đã chặn. Để lấy lịch sử phiên đăng nhập, '
           + 'hãy liên hệ qua email. Bạn có thể ngắt kết nối GitHub trong Cài '
-          + 'đặt và chọn giữ hay xóa các mục đã gắn. Kết nối và các mục này '
-          + 'có trong bản xuất dữ liệu của bạn và bị xóa cùng tài khoản.',
-          'Bạn có thể sửa hoặc xóa góp ý đã gửi, và xóa góp ý đã nhận, bất '
-          + 'cứ lúc nào. Chúng tôi giữ góp ý tối đa 180 ngày kể từ lần lưu '
-          + 'cuối, và xóa sớm hơn khi CV hoặc tài khoản của một trong hai '
-          + 'người bị xóa. Khi một trong hai người xóa góp ý, nội dung bị xóa '
-          + 'ngay. Trong 7 ngày, chúng tôi giữ lại thông tin là góp ý đó từng '
-          + 'tồn tại: tên đã nhập, các thời điểm và ai đã xóa. Chủ CV có thể '
-          + 'dùng thông tin này để chặn người gửi, và góp ý đó vẫn tính vào '
-          + 'giới hạn của người gửi. Bạn có thể tắt góp ý cho từng CV trong '
-          + 'phần xuất bản. Nếu chủ CV báo cáo một góp ý vi phạm nghiêm trọng '
-          + 'Điều khoản, chúng tôi đọc góp ý đó để kiểm tra báo cáo.',
+          + 'đặt và chọn giữ hay xóa các mục đã gắn. Kết nối và các mục này bị '
+          + 'xóa cùng tài khoản.',
+          'Bạn có thể xóa góp ý đã gửi hoặc đã nhận bất cứ lúc nào, và sửa góp '
+          + 'ý đã gửi khi CV đó còn nhận góp ý. Chúng tôi giữ góp ý tối đa 180 '
+          + 'ngày kể từ lần lưu cuối, và xóa sớm hơn khi CV hoặc tài khoản của '
+          + 'một trong hai người bị xóa. Khi một trong hai người xóa góp ý, '
+          + 'các nhận xét bị xóa ngay. Trong khoảng 7 ngày sau đó, chúng tôi '
+          + 'giữ một bản ghi về góp ý đã xóa, gồm ID tài khoản của người gửi, '
+          + 'tên đã nhập, CV được góp ý, các thời điểm và ai đã xóa. Nhờ bản '
+          + 'ghi này, chủ CV vẫn chặn được người gửi, và góp ý đó vẫn tính vào '
+          + 'giới hạn của người gửi. Lệnh chặn được giữ cho đến khi bạn bỏ '
+          + 'chặn trong trình chỉnh sửa hoặc một trong hai tài khoản bị xóa. '
+          + 'Bạn có thể tắt góp ý cho từng CV trong phần xuất bản. Nếu chủ CV '
+          + 'báo cáo một góp ý vi phạm nghiêm trọng Điều khoản sử dụng, chúng '
+          + 'tôi đọc góp ý đó, và xem ID tài khoản cùng địa chỉ các CV của '
+          + 'người gửi, để kiểm tra báo cáo.',
           'Khi bạn xóa tài khoản:',
         ],
         items: [
@@ -286,9 +311,10 @@ export const legalVi: LegalCopy = {
           'Bản ghi về việc xóa tài khoản và gỡ liên kết nhà cung cấp (chỉ '
           + 'gồm loại sự kiện và thời điểm) được giữ trong 180 ngày, sau đó '
           + 'được xóa trong các đợt dọn dẹp hằng ngày.',
-          'Nếu chúng tôi xóa một tài khoản do vi phạm Điều khoản dịch vụ, '
-          + 'chúng tôi giữ bản ghi gồm mã tài khoản, đường dẫn các CV của '
-          + 'tài khoản đó và thời điểm xóa trong tối đa 180 ngày.',
+          'Khi chúng tôi kiểm tra hoặc xóa một tài khoản do vi phạm Điều khoản '
+          + 'sử dụng, chúng tôi giữ bản ghi gồm ID tài khoản, đường dẫn các CV '
+          + 'của tài khoản đó, mã góp ý bị báo cáo (nếu có) và thời điểm, '
+          + 'trong tối đa 180 ngày.',
         ],
       },
       {
@@ -303,23 +329,23 @@ export const legalVi: LegalCopy = {
       {
         heading: 'Quyền của bạn',
         paragraphs: [
-          'Bạn có quyền được biết về việc xử lý dữ liệu cá nhân của mình; '
-          + 'đồng ý, không đồng ý, hoặc rút lại sự đồng ý; xem, chỉnh '
-          + 'sửa, hoặc yêu cầu chỉnh sửa; yêu cầu cung cấp, xóa, hoặc hạn '
-          + 'chế xử lý, và phản đối việc xử lý; yêu cầu chúng tôi áp dụng '
-          + 'biện pháp bảo vệ dữ liệu của bạn; và khiếu nại, tố cáo, khởi '
-          + 'kiện, yêu cầu bồi thường thiệt hại theo quy định của pháp '
-          + 'luật. Bạn tự xuất dữ liệu, sửa hoặc xóa CV, và xóa tài khoản '
-          + 'trong Cài đặt. Các yêu cầu khác xin gửi qua email bên dưới; '
-          + 'nếu yêu cầu liên quan đến một tài khoản, xin gửi từ địa chỉ '
-          + 'email của tài khoản đó để chúng tôi xác minh. Chúng tôi phản '
-          + 'hồi trong vòng 2 ngày làm việc. Chúng tôi cho bạn xem, sửa, '
-          + 'hoặc nhận bản sao dữ liệu trong vòng 10 ngày; xóa dữ liệu '
-          + 'trong vòng 20 ngày; và xử lý yêu cầu hạn chế, phản đối, rút '
-          + 'lại sự đồng ý, hoặc áp dụng biện pháp bảo vệ trong vòng 15 '
-          + 'ngày. Nếu một yêu cầu cần thêm thời gian, chúng tôi báo cho '
-          + 'bạn lý do và chỉ gia hạn một lần, trong giới hạn pháp luật '
-          + 'cho phép.',
+          'Bạn có quyền được biết về việc xử lý dữ liệu cá nhân của mình; đồng '
+          + 'ý, không đồng ý, hoặc rút lại sự đồng ý; xem, chỉnh sửa, hoặc yêu '
+          + 'cầu chỉnh sửa; yêu cầu cung cấp, xóa, hoặc hạn chế xử lý, và phản '
+          + 'đối việc xử lý; yêu cầu chúng tôi hoặc cơ quan có thẩm quyền áp '
+          + 'dụng biện pháp bảo vệ dữ liệu của bạn; và khiếu nại, tố cáo, khởi '
+          + 'kiện, yêu cầu bồi thường thiệt hại theo quy định của pháp luật. '
+          + 'Bạn có thể tự sửa hoặc xóa CV, dự án, nhật ký và góp ý tại trang '
+          + 'của từng mục, và tự xuất dữ liệu hoặc xóa tài khoản trong Cài '
+          + 'đặt. Các yêu cầu khác xin gửi qua email bên dưới; nếu yêu cầu '
+          + 'liên quan đến một tài khoản, xin gửi từ địa chỉ email của tài '
+          + 'khoản đó để chúng tôi xác minh. Chúng tôi phản hồi trong vòng 2 '
+          + 'ngày làm việc. Chúng tôi cho bạn xem, sửa, hoặc nhận bản sao dữ '
+          + 'liệu trong vòng 10 ngày; xóa dữ liệu trong vòng 20 ngày; và xử lý '
+          + 'yêu cầu hạn chế, phản đối, rút lại sự đồng ý, hoặc áp dụng biện '
+          + 'pháp bảo vệ trong vòng 15 ngày. Nếu một yêu cầu cần thêm thời '
+          + 'gian, chúng tôi báo cho bạn lý do và chỉ gia hạn một lần, trong '
+          + 'giới hạn pháp luật cho phép.',
           'Nếu xảy ra sự cố làm lộ hoặc mất dữ liệu cá nhân của bạn, '
           + 'chúng tôi báo cho cơ quan chuyên trách bảo vệ dữ liệu cá nhân '
           + 'thuộc Bộ Công an theo quy định của pháp luật và gửi email '

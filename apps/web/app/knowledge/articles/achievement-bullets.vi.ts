@@ -204,12 +204,13 @@ const article: KnowledgeArticle = {
           kind: 'paragraph',
           runs: [
             t('Đừng dịch từng chữ từ bản tiếng Việt. Hãy viết lại câu bằng '
-              + 'tiếng Anh, giữ nguyên sự việc và con số. Nên gửi bản nào '
-              + 'thì xem bài '),
+              + 'tiếng Anh, giữ nguyên sự việc và con số. Nên gửi bản nào thì '
+              + 'xem bài “'),
             a(
               'CV tiếng Việt hay tiếng Anh: chọn thế nào?',
               '/guide/resume-language',
             ),
+            t('”.'),
           ],
         },
       ],

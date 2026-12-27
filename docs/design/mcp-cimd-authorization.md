@@ -107,8 +107,9 @@ The host and name render as text, never markup or links. C6 approves both
 languages.
 
 A DCR client has no host to lead with. Its headline is “Cho phép {name}
-{access}?” / “Allow {name} to {access}?”, and the line under it is “{name} đang
-yêu cầu quyền {access}.” / “{name} is asking to {access}.”
+{access}?” / “Allow {name} to {access}?”, and the line under it is “Trợ lý AI
+{name} đang yêu cầu quyền {access}.” / “The AI assistant {name} is asking to
+{access}.”
 
 **What access says.** `{access}` states exactly what the scopes allow, never
 more. Each family is resumes, projects or tracks (CV, dự án, nhật ký), in that

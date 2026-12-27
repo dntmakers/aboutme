@@ -59,8 +59,8 @@ export const knowledgeCopy: Record<Locale, KnowledgeCopy> = {
     },
     mcpCard: {
       title: 'Kết nối trợ lý AI của bạn',
-      summary: 'Để Claude hoặc trợ lý khác đọc và sửa CV của bạn qua MCP. '
-        + 'Việc xuất bản vẫn do bạn quyết định.',
+      summary: 'Để Claude hoặc trợ lý khác đọc và sửa CV ngay trong tài khoản '
+        + 'của bạn. Việc xuất bản vẫn do bạn quyết định.',
     },
     closing: {
       heading: 'Sẵn sàng viết CV?',
@@ -101,8 +101,8 @@ export const knowledgeCopy: Record<Locale, KnowledgeCopy> = {
     },
     mcpCard: {
       title: 'Connect your AI assistant',
-      summary: 'Let Claude or another assistant read and edit your resumes '
-        + 'over MCP. Publishing stays with you.',
+      summary: 'Let Claude or another assistant read and edit the resumes in '
+        + 'your account. Publishing stays with you.',
     },
     closing: {
       heading: 'Ready to write your resume?',

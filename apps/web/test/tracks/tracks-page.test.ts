@@ -125,7 +125,7 @@ describe('tracks page', () => {
     expect(wrapper.findAll('h2').map((heading) => heading.text()))
       .toEqual(['December 2026', 'November 2026']);
     expect(wrapper.get('[data-testid="track-row-b"]').text())
-      .toContain('By an assistant');
+      .toContain('By an AI assistant');
     const row = wrapper.get('[data-testid="track-row-a"]');
     expect(row.findAll('[data-track-technology]').map((chip) => chip.text()))
       .toEqual(['Go', 'Vue', 'SQL', '+1']);

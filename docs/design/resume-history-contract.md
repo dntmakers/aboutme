@@ -170,25 +170,21 @@ IP".
 ## Copy
 
 `apps/web/app/i18n/legal-en.ts` and `legal-vi.ts`, with `privacyUpdated` and
-`termsUpdated` set to the release date. In "Your controls", these sentences
-replace "We keep your account, resumes, and photos until you delete them or your
-account. The export includes your profile, resume content, and resume photos."
-and their Vietnamese counterparts:
+`termsUpdated` set to the release date. In "Your controls", after the sentence
+on how long the account is kept:
 
-- EN: "We keep your account, resumes, and photos until you delete them or your
-  account. Each resume also keeps earlier versions of its text, contact details,
+- EN: "Each resume also keeps earlier versions of its text, contact details,
   layout, title, and language for up to 30 days, so you can restore them. Text
   you remove from a resume stays in those versions until they are 30 days old or
   you delete the resume's history in the editor. Deleting a resume or your
-  account deletes its history. The export includes your profile, your resumes
-  with their history, and resume photos."
-- VI: "Chúng tôi giữ tài khoản, CV và ảnh của bạn cho đến khi bạn xóa chúng hoặc
-  xóa tài khoản. Mỗi CV còn giữ các phiên bản trước của nội dung, thông tin liên
-  hệ, bố cục, tiêu đề và ngôn ngữ trong tối đa 30 ngày để bạn có thể khôi phục.
-  Nội dung bạn xóa khỏi CV vẫn nằm trong các phiên bản đó cho đến khi chúng đủ
-  30 ngày hoặc bạn xóa lịch sử của CV trong trình chỉnh sửa. Xóa CV hoặc tài
-  khoản sẽ xóa lịch sử của CV. Bản xuất gồm hồ sơ, các CV cùng lịch sử của
-  chúng, và ảnh trong CV của bạn."
+  account deletes its history."
+- VI: "Mỗi CV còn giữ các phiên bản trước của nội dung, thông tin liên hệ, bố
+  cục, tiêu đề và ngôn ngữ trong tối đa 30 ngày để bạn có thể khôi phục. Nội
+  dung bạn xóa khỏi CV vẫn nằm trong các phiên bản đó cho đến khi chúng đủ 30
+  ngày hoặc bạn xóa lịch sử của CV trong trình chỉnh sửa. Xóa CV hoặc tài khoản
+  sẽ xóa lịch sử của CV."
+
+The export sentence there names resumes "with their history".
 
 In "Your content", the sentence beginning "This permission ends" becomes:
 

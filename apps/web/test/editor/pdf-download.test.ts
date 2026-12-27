@@ -524,7 +524,7 @@ describe('PDF in a new tab', () => {
 
   it.each([
     ['en', 'Open PDF in new tab', 'Opening PDF…'],
-    ['vi', 'Mở PDF trong tab mới', 'Đang mở PDF…'],
+    ['vi', 'Mở PDF trong thẻ mới', 'Đang mở PDF…'],
   ] as const)('labels the %s button for idle and pending', async (
     nextLocale,
     idle,
@@ -583,7 +583,7 @@ describe('PDF in a new tab', () => {
     ['en', 'popup-blocked',
       'The browser blocked the tab. Allow pop-ups.'],
     ['vi', 'popup-blocked',
-      'Trình duyệt chặn tab mới. Cho phép cửa sổ bật lên.'],
+      'Trình duyệt chặn thẻ mới. Cho phép cửa sổ bật lên.'],
   ] as const)('renders %s copy for %s', (nextLocale, code, text) => {
     locale.value = nextLocale;
     const wrapper = mount(PDFOpenButton, {

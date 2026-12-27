@@ -1,8 +1,8 @@
 import type { LegalCopy } from './legal';
 
 export const legalEn: LegalCopy = {
-  privacyUpdated: 'Last updated December 25, 2026',
-  termsUpdated: 'Last updated December 25, 2026',
+  privacyUpdated: 'Last updated December 27, 2026',
+  termsUpdated: 'Last updated December 27, 2026',
   privacyLink: 'Privacy Policy',
   termsLink: 'Terms of Service',
   verifyLink: 'Verify',
@@ -38,25 +38,33 @@ export const legalEn: LegalCopy = {
           'LinkedIn import: your browser reads the LinkedIn profile PDF '
           + 'you pick. We never receive the file; we store only the '
           + 'resume you create from it.',
-          'Content: the resumes you write, the photos you upload, and, '
-          + 'while a resume is public, the preview image we make from it '
-          + 'for link previews.',
+          'Content: the resumes you write, with everything you put in them, '
+          + 'such as your phone number, email, address, birth year, work '
+          + 'history, education, and skills; the photos you upload; the '
+          + 'projects in your library; your track entries; and, while a resume '
+          + 'is public, the preview image we make from it for link previews.',
           'Community showcase: if you turn it on for a resume, we store '
           + 'when you turned it on and the role you picked.',
           'Feedback on resumes: if you send feedback on someone\'s resume, we '
-          + 'store the name you type, your comments, which part of the resume '
-          + 'each one is about, the resume\'s address, and when you saved it. '
-          + 'The resume\'s owner sees the name you typed, your comments and '
-          + 'those times. We do not show them your email, your account name or '
-          + 'your account ID. Only you and the owner can read the feedback. If '
-          + 'you block someone from sending you feedback, we store the block '
-          + 'and the name they typed. Opening the feedback page records '
-          + 'nothing.',
-          'Sessions: the browser user-agent and IP address of each '
-          + 'session, used for security. Settings → Signed-in devices lists '
-          + 'your signed-in devices. We delete the IP address and browser '
-          + '(user agent) recorded for a sign-in no later than 90 days '
-          + 'after that sign-in. Staying signed in does not extend this.',
+          + 'store your account ID, the name you type, your comments, which '
+          + 'part of the resume each one is about, the resume\'s address, when '
+          + 'you saved it, and whether the owner has seen it or marked a '
+          + 'comment as done. The resume\'s owner sees the name you typed, '
+          + 'your comments and those times. We do not show them your email, '
+          + 'your account name or your account ID. Only you and the owner can '
+          + 'read the feedback, unless the owner reports it as a serious '
+          + 'breach of the Terms of Service. Then we read it to check. If you '
+          + 'block someone from sending you feedback, we store their account '
+          + 'ID, the name they typed, and when you blocked them. Opening the '
+          + 'feedback page records nothing.',
+          'Sessions: the browser user-agent and IP address of each session, '
+          + 'used for security. Settings → Signed-in devices lists your '
+          + 'signed-in devices. A session ends after 30 days without use, and '
+          + 'at most 90 days after sign-in. We delete the IP address and '
+          + 'browser (user agent) recorded for a sign-in no later than 90 days '
+          + 'after that sign-in. Staying signed in does not extend this. The '
+          + 'rest of the session record is deleted about 7 days after that '
+          + '90-day limit, even if you signed out earlier.',
           'Second factor: your passkey public keys, your authenticator-'
           + 'app secret (encrypted), and hashes of your recovery codes. '
           + 'Passkey counter anomalies are kept for 180 days.',
@@ -109,15 +117,18 @@ export const legalEn: LegalCopy = {
       {
         heading: 'Why we use your data',
         paragraphs: [
-          'We process your personal data to perform our agreement with '
-          + 'you under the Terms of Service: to provide your account and '
-          + 'the resumes you create, keep the service secure, and send '
-          + 'account emails. Optional features (publishing, search and '
-          + 'AI indexing, the community showcase, sending feedback on a '
-          + 'resume or accepting it on yours, connected AI assistants, '
-          + 'Google or LinkedIn sign-in) run only when you turn them on, '
-          + 'and you can turn them off at any time. You can end the '
-          + 'agreement by deleting your account.',
+          'We process your personal data to perform our agreement with you '
+          + 'under the Terms of Service: to provide your account and the '
+          + 'resumes you create, keep the service secure, and send account '
+          + 'emails. Optional features (publishing, requiring sign-in to view, '
+          + 'search and AI indexing, the community showcase, sending feedback '
+          + 'on someone\'s resume, the GitHub connection, connected AI '
+          + 'assistants, a second factor, Google or LinkedIn sign-in) run only '
+          + 'when you turn them on, and you can turn them off at any time. '
+          + 'Accepting feedback is the exception: it is already on when you '
+          + 'publish a resume, and you can turn it off before you publish or '
+          + 'at any time after. You can end the agreement by deleting your '
+          + 'account.',
           'Viewers of public resumes need no account. When you open a '
           + 'public resume, we use your IP address and browser details to '
           + 'serve the page, stop abuse, and keep bots out of the view '
@@ -139,14 +150,14 @@ export const legalEn: LegalCopy = {
           + 'sign-in for five minutes, to remember your theme and '
           + 'language, and, when a resume owner requires sign-in to '
           + 'view, to let you view that resume for 7 days.',
-          'Browser storage is used to remember: the page to return '
-          + 'to after you verify your email (for up to 24 hours); the '
-          + 'preview mode (PDF or web), zoom, and editor panel width you '
-          + 'chose in the resume editor; whether you closed the '
-          + 'free-resume invite (for up to 90 days); and, for the current '
-          + 'browser session only (sessionStorage), when a public resume '
-          + 'page last reloaded itself, to stop reload loops. None of '
-          + 'this is sent to our servers.',
+          'Browser storage is used to remember: the page to return to after '
+          + 'you verify your email (for up to 24 hours); the zoom and editor '
+          + 'panel width you chose in the resume editor; whether you closed '
+          + 'the free-resume invite (for up to 90 days); and, for the current '
+          + 'browser session only (sessionStorage), when a public resume page '
+          + 'last reloaded itself, to stop reload loops, and a mark that the '
+          + 'browser just switched to another account, so we can tell you '
+          + 'once. None of this is sent to our servers.',
           'The site keeps the addresses of pages you visited and their scroll '
           + 'positions in the tab’s session storage so Back returns you to the '
           + 'same place. This stays in your browser for the tab session.',
@@ -156,30 +167,37 @@ export const legalEn: LegalCopy = {
         heading: 'Tracks',
         paragraphs: [
           'The entries you write (date, title, text, kind, technologies, '
-          + 'links) are stored in your account, and only you can read them. '
-          + 'Tracks have no public page. An AI assistant you connect reads or '
-          + 'writes tracks only when you grant that permission; what it reads '
-          + 'goes to the assistant\'s provider. An entry you delete is '
-          + 'deleted at once, and backups expire after 30 days. Tracks are in '
-          + 'your data export and are deleted with your account.',
+          + 'links, and any project you attach) are stored in your account, '
+          + 'and only you can read them. Tracks have no public page. An AI '
+          + 'assistant you connect cannot read or write tracks. An entry you '
+          + 'delete is removed from your account at once; database backups '
+          + 'keep earlier copies for up to about 5 weeks after that. Tracks '
+          + 'are in your data export and are deleted with your account.',
         ],
       },
       {
         heading: 'Public only by your choice',
         paragraphs: [
-          'A resume is private until you publish it. Each resume has its '
-          + 'own link. Search engine and AI indexing stays off until you '
-          + 'turn it on. When you unpublish, the public link stops '
-          + 'working right away. When you delete a resume or change its web '
-          + 'address, we keep its old web address reserved for 180 days so '
-          + 'no one else can take over your link. The reservation is not '
-          + 'linked to your account, and we delete it after the 180 days.',
-          'Public pages are delivered directly from our host in Vietnam. '
-          + 'While a resume is public, anyone who can see it can save or '
-          + 'screenshot it. By default, viewers can also download the '
-          + 'resume\'s PDF; you can turn this off. Avoid putting sensitive '
-          + 'personal data, such as ID numbers or ID card images, health '
-          + 'information, religion, or political views, in a public resume.',
+          'A resume is private until you publish it. Each resume has its own '
+          + 'link. A project has a public page only while a public resume '
+          + 'shows it. Search engine and AI indexing stays off until you turn '
+          + 'it on. When you unpublish, the public link stops working right '
+          + 'away. When you delete a resume or change its web address, we keep '
+          + 'its old web address reserved for 180 days so no one else can take '
+          + 'over your link. The reservation is not linked to your account, '
+          + 'and we delete it after the 180 days. When you delete a library '
+          + 'project or change its address, we also keep the old address for '
+          + '180 days, so an old link does not lead to a different project of '
+          + 'yours. That address is linked to your account and is deleted with '
+          + 'it if you delete your account sooner.',
+          'Public pages are delivered directly from our host in Vietnam. While '
+          + 'a resume is public, everything shown on it is public, including '
+          + 'your phone number, email, and address, and anyone who can see it '
+          + 'can save or screenshot it. By default, viewers can also download '
+          + 'the resume\'s PDF; you can turn this off. Avoid putting your home '
+          + 'address or sensitive personal data, such as ID numbers or ID card '
+          + 'images, health information, religion, or political views, in a '
+          + 'public resume.',
           'When anyone shares your public link in a chat app or social '
           + 'network, that service fetches the page\'s title, summary, and '
           + 'preview image (your name, headline, and photo), and may keep '
@@ -187,25 +205,25 @@ export const legalEn: LegalCopy = {
           'Items you attach to a project appear on that project\'s public '
           + 'page with links to GitHub, which can reveal your GitHub '
           + 'username.',
-          'The community showcase (aboutme.vn/showcase) lists only '
-          + 'resumes whose owners turn on Show in the community '
-          + 'showcase. It shows the resume\'s preview image (your name, '
-          + 'headline, and photo), its template, language, and the role '
-          + 'you picked, with a link to the resume. When you turn the option '
-          + 'off, unpublish, or turn on Require sign-in to view, the resume '
-          + 'leaves the showcase right away. Search engines are asked not '
-          + 'to index the showcase, but anyone who visits it can see and '
-          + 'copy what it shows.',
+          'The community showcase (aboutme.vn/showcase) lists only resumes '
+          + 'whose owners turn on Show in the community showcase. It shows the '
+          + 'resume\'s preview image (your name, headline, and photo), its '
+          + 'template, language, and the role you picked, with a link to the '
+          + 'resume. When you turn the option off, unpublish, or turn on '
+          + 'Require sign-in to view, the resume leaves the showcase right '
+          + 'away. We ask search engines not to index the showcase, but anyone '
+          + 'who visits it can see and copy what it shows.',
         ],
       },
       {
         heading: 'Where your data is stored',
         paragraphs: [
-          'Your account, resumes, photos, backups, and logs are stored on '
+          'Your account, resumes, photos, projects, tracks, and feedback, '
+          + 'along with backups and server operational logs, are stored on '
           + 'GreenNode infrastructure in Ho Chi Minh City, Vietnam. Bizfly '
           + 'Email Transaction sends account emails over SMTP. Cloudflare '
-          + 'provides authoritative DNS. Every record is DNS-only, with '
-          + 'no proxying.',
+          + 'provides authoritative DNS. Every record is DNS-only, with no '
+          + 'proxying.',
           'Google (United States) and LinkedIn (United States) provide '
           + 'optional sign-in. When you use one to sign in to your account, '
           + 'you sign in at that provider and we receive your name, email, '
@@ -215,8 +233,11 @@ export const legalEn: LegalCopy = {
           + 'in a Google Workspace mailbox.',
           'GitHub (United States) provides the optional GitHub connection. '
           + 'When you connect, you sign in at GitHub and we receive your '
-          + 'account ID and username. While you pick items, our server asks '
-          + 'GitHub about the links you enter.',
+          + 'account ID and username. When you pick items to attach, our '
+          + 'server asks GitHub for your public repositories, merged pull '
+          + 'requests, and releases, then checks the item you pick or the link '
+          + 'you paste. When you choose Check again, it asks GitHub about that '
+          + 'item again.',
           'Google or LinkedIn sign-in, the GitHub connection, support '
           + 'email, replies to and failed '
           + 'deliveries of account emails, connected AI services '
@@ -230,43 +251,50 @@ export const legalEn: LegalCopy = {
         heading: 'Connected AI assistants',
         paragraphs: [
           'An AI assistant you connect can do only what you allow: read your '
-          + 'resumes and, with write access, create, edit, or delete '
-          + 'resumes and photos. It cannot publish or unpublish, but '
-          + 'deleting a published resume takes its link down. Content the '
-          + 'assistant reads goes to the AI service you chose, which may be '
-          + 'outside Vietnam. You decide this transfer. You can revoke '
-          + 'access at any time in Settings.',
+          + 'resumes or the projects in your library and, with write access, '
+          + 'create, edit, or delete resumes, photos, and projects. It cannot '
+          + 'publish or unpublish, but if it deletes a published resume, that '
+          + 'resume\'s link stops working. If it changes or deletes a project '
+          + 'shown on a published resume, that change is public at once too. '
+          + 'Content the assistant reads goes to the AI service you chose, '
+          + 'which may be outside Vietnam. You decide this transfer. You can '
+          + 'revoke access at any time in Settings.',
         ],
       },
       {
         heading: 'Your controls',
         paragraphs: [
-          'You can export your account data, edit or delete your '
-          + 'resumes, and delete your account. We keep your account, '
-          + 'resumes, and photos until you delete them or your account. '
-          + 'Each resume also keeps earlier versions of its text, contact '
-          + 'details, layout, title, and language for up to 30 days, so you '
-          + 'can restore them. Text you remove from a resume stays in those '
-          + 'versions until they are 30 days old or you delete the resume\'s '
-          + 'history in the editor. Deleting a resume or your account '
-          + 'deletes its history. The export includes your profile, your '
-          + 'resumes with their history, resume photos, and the feedback '
-          + 'you sent and received. Email us for '
-          + 'session history. You can disconnect '
-          + 'GitHub in Settings and choose to keep or remove the items you '
-          + 'attached. The connection and its items are in your data export '
-          + 'and are deleted with your account.',
-          'You can edit or delete feedback you sent, and delete feedback you '
-          + 'received, at any time. We keep feedback for up to 180 days after '
-          + 'it was last saved, and delete it earlier when the resume or '
-          + 'either person\'s account is deleted. When one of you deletes '
-          + 'feedback, its text goes at once. For 7 days we keep a record '
-          + 'that it existed: the typed name, the times and who deleted it. '
-          + 'The owner can use it to block the sender, and it counts toward '
-          + 'the sender\'s limits. You can turn feedback off for each resume '
-          + 'when you publish. If an owner reports feedback to us as a '
-          + 'serious breach of the Terms, we read that feedback to check the '
-          + 'report.',
+          'You can export your account data, edit or delete your resumes, '
+          + 'projects, and track entries, and delete your account. We keep '
+          + 'your account, resumes, photos, projects, and tracks until you '
+          + 'delete them or your account. Each resume also keeps earlier '
+          + 'versions of its text, contact details, layout, title, and '
+          + 'language for up to 30 days, so you can restore them. Text you '
+          + 'remove from a resume stays in those versions until they are 30 '
+          + 'days old or you delete the resume\'s history in the editor. '
+          + 'Deleting a resume or your account deletes its history. The export '
+          + 'includes your account profile, your resumes with their history '
+          + 'and photos, the projects in your library, your tracks, your '
+          + 'GitHub connection, the feedback you sent and received, records of '
+          + 'feedback deleted in the last 7 days, and the people you blocked. '
+          + 'Email us for session history. You can disconnect GitHub in '
+          + 'Settings and choose to keep or remove the items you attached. The '
+          + 'connection and its items are deleted with your account.',
+          'You can delete feedback you sent or received at any time, and edit '
+          + 'feedback you sent while that resume still accepts feedback. We '
+          + 'keep feedback for up to 180 days after it was last saved, and '
+          + 'delete it earlier when the resume or either person\'s account is '
+          + 'deleted. When one of you deletes feedback, its comments are '
+          + 'deleted at once. For about 7 days after that we keep a record of '
+          + 'the deleted feedback: the sender\'s account ID, the typed name, '
+          + 'the resume it was about, the times, and who deleted it. With this '
+          + 'record the owner can still block the sender, and the feedback '
+          + 'still counts toward the sender\'s limits. A block is kept until '
+          + 'you unblock the person in the editor or either account is '
+          + 'deleted. You can turn feedback off for each resume when you '
+          + 'publish. If an owner reports feedback to us as a serious breach '
+          + 'of the Terms of Service, we read that feedback, and look at the '
+          + 'sender\'s account ID and resume addresses, to check the report.',
           'When you delete your account:',
         ],
         items: [
@@ -278,9 +306,10 @@ export const legalEn: LegalCopy = {
           'Records of account deletions and provider unlinks, holding only '
           + 'the event type and time, are kept for 180 days, then removed by '
           + 'the daily cleanup.',
-          'If we delete an account for a breach of our Terms of Service, we '
-          + 'keep a record of the account ID, the web addresses of its '
-          + 'resumes, and the time, for up to 180 days.',
+          'When we check or delete an account over a breach of our Terms of '
+          + 'Service, we keep a record of the account ID, the web addresses of '
+          + 'its resumes, the ID of the reported feedback (if any), and the '
+          + 'time, for up to 180 days.',
         ],
       },
       {
@@ -295,22 +324,23 @@ export const legalEn: LegalCopy = {
       {
         heading: 'Your rights',
         paragraphs: [
-          'You have the right to know how your personal data is '
-          + 'processed; to consent, refuse, or withdraw consent; to view, '
-          + 'correct, or ask us to correct it; to ask for a copy, '
-          + 'deletion, or restricted processing, and to object to '
-          + 'processing; to ask us to take measures to protect your data; '
-          + 'and to complain, report, sue, and claim damages as the law '
-          + 'allows. You can export your data, edit or delete resumes, '
-          + 'and delete your account yourself in Settings. Send other '
-          + 'requests to the address below; if a request concerns an '
-          + 'account, send it from that account\'s email address so we '
-          + 'can verify it. We reply within 2 working days. We let you '
-          + 'view, correct, or get a copy of your data within 10 days; '
-          + 'delete data within 20 days; and handle requests to restrict, '
-          + 'object, withdraw consent, or take protective measures within '
-          + '15 days. If a request needs more time, we tell you why and '
-          + 'extend only once, within the limits the law allows.',
+          'You have the right to know how your personal data is processed; to '
+          + 'consent, refuse, or withdraw consent; to view, correct, or ask us '
+          + 'to correct it; to ask for a copy, deletion, or restricted '
+          + 'processing, and to object to processing; to ask us or the '
+          + 'competent authorities to take measures to protect your data; and '
+          + 'to complain, report, sue, and claim damages as the law allows. '
+          + 'You can edit or delete your resumes, projects, tracks, and '
+          + 'feedback yourself on their own pages, and export your data or '
+          + 'delete your account in Settings. Send other requests to the '
+          + 'address below; if a request concerns an account, send it from '
+          + 'that account\'s email address so we can verify it. We reply '
+          + 'within 2 working days. We let you view, correct, or get a copy of '
+          + 'your data within 10 days; delete data within 20 days; and handle '
+          + 'requests to restrict, object, withdraw consent, or take '
+          + 'protective measures within 15 days. If a request needs more time, '
+          + 'we tell you why and extend only once, within the limits the law '
+          + 'allows.',
           'If an incident exposes or loses your personal data, we report '
           + 'it to the data protection authority of the Ministry of '
           + 'Public Security as the law requires, and we email you.',

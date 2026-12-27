@@ -186,10 +186,11 @@ const article: KnowledgeArticle = {
           runs: [
             t('Trong một dự án ở thư viện, bạn chọn “Thêm bằng chứng từ '
               + 'GitHub” rồi kết nối tài khoản GitHub của mình. Kết nối này '
-              + 'không xin GitHub quyền nào ngoài thông tin công khai. Bạn '
-              + 'tự chọn từng mục muốn gắn: một repository công khai của '
-              + 'bạn, một pull request của bạn đã được merge, một release '
-              + 'của bạn, hoặc một liên kết GitHub bạn dán vào.'),
+              + 'không xin GitHub quyền nào ngoài thông tin công khai. Bạn tự '
+              + 'chọn từng mục muốn gắn: một kho mã (repository) công khai của '
+              + 'bạn, một pull request của bạn đã được merge, một bản phát '
+              + 'hành (release) của bạn, hoặc một đường dẫn GitHub bạn dán '
+              + 'vào.'),
           ],
         },
         {
@@ -206,7 +207,7 @@ const article: KnowledgeArticle = {
           head: ['Loại', 'Được xác nhận khi', 'Nhãn trên trang dự án'],
           rows: [
             [
-              'Repository',
+              'Kho mã (repository)',
               'Công khai, không phải fork, và chủ sở hữu là tài khoản bạn '
               + 'đã kết nối',
               'Chủ sở hữu kho mã này',
@@ -218,7 +219,7 @@ const article: KnowledgeArticle = {
               'Tác giả của pull request đã được merge',
             ],
             [
-              'Release',
+              'Bản phát hành (release)',
               'Đã phát hành chứ không phải bản nháp, nằm trong repository '
               + 'công khai, và tác giả là bạn',
               'Tác giả của bản phát hành này',

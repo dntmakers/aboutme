@@ -223,7 +223,8 @@ const article: KnowledgeArticle = {
             ],
             ['Photo', 'Not copied'],
             [
-              'Contact lines labelled Date of birth, Birth year or Zalo',
+              'Custom contact lines labelled Date of birth, Birth year or '
+              + 'Zalo',
               'Left off the English version',
             ],
             [

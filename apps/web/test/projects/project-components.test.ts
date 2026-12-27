@@ -259,8 +259,8 @@ describe('release second verification step', () => {
     ],
     [
       'vi',
-      'Tài khoản của bạn có bước xác minh thứ hai. Hoàn tất bước đó trong '
-      + 'tab mới, rồi quay lại đây.',
+      'Tài khoản của bạn có bước xác minh thứ hai. Hoàn tất bước đó trong thẻ '
+      + 'mới, rồi quay lại đây.',
       'Mở bước xác minh',
       'Tiếp tục',
     ],

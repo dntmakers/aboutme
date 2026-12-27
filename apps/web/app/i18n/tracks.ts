@@ -63,7 +63,7 @@ export interface TracksCopy {
   readonly linkInvalid: string;
   readonly linkRequired: string;
   readonly linkIncomplete: string;
-  readonly linkTooLong: (limit: number) => string;
+  readonly linkTooLong: string;
   readonly linksFull: (limit: number) => string;
   readonly project: string;
   readonly noProject: string;
@@ -148,7 +148,7 @@ export const tracksCopy: Readonly<Record<Locale, TracksCopy>> = {
     listLabel: (month) => `Các mục ${month}`,
     moreTechnologies: (count) => `+${count}`,
     moreLinks: (count) => `+${count}`,
-    byAssistant: 'Trợ lý viết',
+    byAssistant: 'Trợ lý AI viết',
     options: (title) => `Tùy chọn cho “${title}”`,
     edit: 'Sửa',
     startProject: 'Tạo dự án từ mục này',
@@ -196,8 +196,7 @@ export const tracksCopy: Readonly<Record<Locale, TracksCopy>> = {
     linkRequired: 'Hãy nhập địa chỉ cho liên kết này.',
     linkIncomplete:
       'Địa chỉ này chưa đủ, hoặc có dấu cách hay ký tự lạ.',
-    linkTooLong: (limit) =>
-      `Địa chỉ dài quá ${viNumber.format(limit)} byte.`,
+    linkTooLong: 'Địa chỉ này quá dài. Hãy dùng đường dẫn ngắn hơn.',
     linksFull: (limit) => `Mỗi mục có tối đa ${limit} liên kết.`,
     project: 'Dự án',
     noProject: 'Không gắn dự án',
@@ -286,7 +285,7 @@ export const tracksCopy: Readonly<Record<Locale, TracksCopy>> = {
     listLabel: (month) => `Entries of ${month}`,
     moreTechnologies: (count) => `+${count}`,
     moreLinks: (count) => `+${count}`,
-    byAssistant: 'By an assistant',
+    byAssistant: 'By an AI assistant',
     options: (title) => `Options for “${title}”`,
     edit: 'Edit',
     startProject: 'Start a project from this entry',
@@ -334,8 +333,7 @@ export const tracksCopy: Readonly<Record<Locale, TracksCopy>> = {
     linkRequired: 'Enter an address for this link.',
     linkIncomplete:
       'This address is not complete or has a space or an unusual character.',
-    linkTooLong: (limit) =>
-      `The address is longer than ${enNumber.format(limit)} bytes.`,
+    linkTooLong: 'This address is too long. Use a shorter link.',
     linksFull: (limit) => `An entry holds at most ${limit} links.`,
     project: 'Project',
     noProject: 'No project',

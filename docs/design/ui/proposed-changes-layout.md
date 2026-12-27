@@ -81,7 +81,7 @@ Desktop, 1440 px (`P*` pressed tool, `(3)` coin badge, `~` word mark):
 +---+-----------+------------------------------+-----------------------------+
 | D | CV     v +|                              | Thay đổi được đề xuất  3 chờ |
 | S | Thông tin |   +----------------------+   | Chỉ khi bạn chấp nhận, thay  |
-| T | Kinh ngh. |   | Nguyễn Văn An        |   | đổi mới vào CV và hiện ngay..|
+| T | Kinh ngh. |   | Nguyễn Văn An        |   | đổi của trợ lý AI mới vào CV.|
 | M | Học vấn   |   | Backend Engineer     |   | [b] Claude · 3 thay đổi      |
 | P | Dự án     |   +----------------------+   | Hết hạn sau 9 ngày · 1 thay..|
 |   |           |                              | +--------------------------+ |
@@ -108,7 +108,7 @@ Phone, 390 px, Edit tab:
 | [D][S][T][M][P]  [P*(3)][H]|
 | Thay đổi được đề xuất 3 chờ|
 | Chỉ khi bạn chấp nhận, thay|
-| đổi mới vào CV và hiện...  |
+| đổi của trợ lý AI mới vào..|
 | [b] Claude · 3 thay đổi    |
 | Hết hạn sau 9 ngày         |
 | +------------------------+ |

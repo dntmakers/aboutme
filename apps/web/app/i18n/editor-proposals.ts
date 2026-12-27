@@ -159,10 +159,11 @@ export const editorProposalsCopy: WorkspaceCopy<EditorProposalsCopy> = {
     count: (n) => `${n} đang chờ`,
     countName: (n) => `${n} thay đổi đang chờ bạn xem lại`,
     publicNote: (link) =>
-      'Chỉ khi bạn chấp nhận, thay đổi mới vào CV và hiện ngay tại '
+      'Chỉ khi bạn chấp nhận, thay đổi của trợ lý AI mới vào CV và hiện ngay '
+      + 'tại '
       + `${link}.`,
-    privateNote: 'Chỉ khi bạn chấp nhận, thay đổi mới vào CV. CV chưa công '
-      + 'khai, nên chỉ bạn thấy.',
+    privateNote: 'Chỉ khi bạn chấp nhận, thay đổi của trợ lý AI mới vào CV. CV '
+      + 'chưa công khai, nên chỉ bạn thấy.',
     reviewOffNote: 'Bạn đã tắt xem lại cho CV này, nên trợ lý AI lưu thay '
       + 'đổi mới trực tiếp. Các thay đổi dưới đây vẫn chờ bạn quyết định.',
     unpublishedNote: 'CV này không còn công khai, nên trợ lý AI lưu thay đổi '
@@ -176,7 +177,7 @@ export const editorProposalsCopy: WorkspaceCopy<EditorProposalsCopy> = {
     groupCount: (n) => `${n} thay đổi`,
     expires: (days) => `Hết hạn sau ${days} ngày`,
     expiresToday: 'Hết hạn hôm nay',
-    disconnected: 'Trợ lý này không còn kết nối với tài khoản của bạn.',
+    disconnected: 'Trợ lý AI này không còn kết nối với tài khoản của bạn.',
     acceptAll: 'Chấp nhận tất cả',
     rejectAll: 'Từ chối tất cả',
     moreCards: (n) => `Hiện thêm ${n} thay đổi`,
@@ -261,7 +262,7 @@ export const editorProposalsCopy: WorkspaceCopy<EditorProposalsCopy> = {
       [removed, `bỏ ${removed} mục`],
     ], ' và ', 'Đề xuất chỉ đổi thứ tự.'),
     stale: 'Không còn áp dụng được: CV hoặc dự án liên quan đã thay đổi sau '
-      + 'khi trợ lý đề xuất.',
+      + 'khi trợ lý AI đề xuất.',
     staleShow: 'Xem nội dung đã đề xuất',
     staleUnreadable: 'Không còn đọc được nội dung đã đề xuất.',
     stalePartUnreadable: 'Một phần nội dung đã đề xuất không còn đọc được.',
@@ -340,10 +341,11 @@ export const editorProposalsCopy: WorkspaceCopy<EditorProposalsCopy> = {
       ? '1 change waiting for your review'
       : `${n} changes waiting for your review`),
     publicNote: (link) =>
-      'Nothing changes until you accept. Accepted changes show at '
+      'The AI assistant\'s changes reach your resume only when you accept '
+      + 'them. Accepted changes show at '
       + `${link} at once.`,
-    privateNote: 'Nothing changes until you accept. This resume isn\'t '
-      + 'public, so only you see it.',
+    privateNote: 'The AI assistant\'s changes reach your resume only when you '
+      + 'accept them. This resume isn\'t public, so only you see it.',
     reviewOffNote: 'Review is off for this resume, so assistants save new '
       + 'changes directly. The changes below still wait for your decision.',
     unpublishedNote: 'This resume is no longer public, so assistants save new '
@@ -356,7 +358,7 @@ export const editorProposalsCopy: WorkspaceCopy<EditorProposalsCopy> = {
     groupCount: (n) => counted(n, 'change', 'changes'),
     expires: (days) => `Expires in ${counted(days, 'day', 'days')}`,
     expiresToday: 'Expires today',
-    disconnected: 'This assistant is no longer connected to your account.',
+    disconnected: 'This AI assistant is no longer connected to your account.',
     acceptAll: 'Accept all',
     rejectAll: 'Reject all',
     moreCards: (n) => `Show ${counted(n, 'more change', 'more changes')}`,
@@ -444,7 +446,7 @@ export const editorProposalsCopy: WorkspaceCopy<EditorProposalsCopy> = {
       [removed, `removes ${counted(removed, 'item', 'items')}`],
     ], ' and ', 'The proposal only changes the order.'),
     stale: 'No longer applies: the resume or a linked project changed after '
-      + 'the assistant proposed this.',
+      + 'the AI assistant proposed this.',
     staleShow: 'Show what was proposed',
     staleUnreadable: 'What was proposed can no longer be read.',
     stalePartUnreadable: 'Part of what was proposed can no longer be read.',

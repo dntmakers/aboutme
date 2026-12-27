@@ -236,8 +236,9 @@ const article: KnowledgeArticle = {
                 + 'ký. Kết nối chỉ xin quyền với CV và dự án.'),
             ],
             [
-              t('Mục bạn xóa bị xóa ngay và không khôi phục được; bản sao '
-                + 'lưu của hệ thống hết hạn sau 30 ngày.'),
+              t('Mục bạn xóa bị xóa ngay và không khôi phục được; bản sao lưu '
+                + 'của hệ thống giữ bản cũ trong tối đa khoảng 5 tuần sau đó, '
+                + 'chỉ để khôi phục sau sự cố.'),
             ],
             [
               t('Nhật ký có trong tệp xuất dữ liệu của bạn và bị xóa cùng '

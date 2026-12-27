@@ -15,7 +15,7 @@ type ProposalClaimsCopy = {
 
 export const proposalClaimsCopy: WorkspaceCopy<ProposalClaimsCopy> = {
   vi: {
-    heading: 'Nội dung mới',
+    heading: 'Nội dung mới từ trợ lý AI',
     unsourced: 'Trợ lý chưa nêu nguồn',
     check: 'Hãy kiểm tra xem có đúng với bạn không trước khi chấp nhận.',
     count: (count) => `${count} thay đổi chưa nêu nguồn`,
@@ -34,7 +34,7 @@ export const proposalClaimsCopy: WorkspaceCopy<ProposalClaimsCopy> = {
     more: (count) => `Xem thêm ${count} mục`,
   },
   en: {
-    heading: 'New content',
+    heading: 'New content from the AI assistant',
     unsourced: 'No source named',
     check: 'Check that it is true for you before you accept.',
     count: (count) => (count === 1

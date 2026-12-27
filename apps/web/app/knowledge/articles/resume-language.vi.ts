@@ -206,7 +206,10 @@ const article: KnowledgeArticle = {
           caption: 'Bản mới sao chép gì và để lại gì cho bạn',
           head: ['Phần của CV', 'Trong bản mới'],
           rows: [
-            ['Các mục, ngày tháng đã nhập, bố cục', 'Sao chép nguyên vẹn'],
+            [
+              'Các phần, các mục, ngày tháng đã nhập, bố cục',
+              'Sao chép nguyên vẹn',
+            ],
             [
               'Tiêu đề mục',
               'Đổi sang tiêu đề chuẩn của ngôn ngữ kia; tiêu đề ngoài danh '
@@ -218,7 +221,7 @@ const article: KnowledgeArticle = {
             ],
             ['Ảnh', 'Không sao chép'],
             [
-              'Dòng liên hệ có nhãn Ngày sinh, Năm sinh hoặc Zalo',
+              'Dòng liên hệ Tùy chỉnh có nhãn Ngày sinh, Năm sinh hoặc Zalo',
               'Bỏ khỏi bản tiếng Anh',
             ],
             [

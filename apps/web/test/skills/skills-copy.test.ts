@@ -12,6 +12,7 @@ describe('skills catalog', () => {
   it('says how names are matched', () => {
     for (const { matchNote } of [skillsCopy.vi, skillsCopy.en]) {
       expect(matchNote).toContain('“Backend:”');
+      expect(matchNote).toContain('“Python (Django)”');
       expect(matchNote).toContain('CI/CD');
       expect(matchNote).toContain('HTML/CSS');
     }

@@ -66,9 +66,10 @@ export const projectProposalsCopy: WorkspaceCopy<ProjectProposalsCopy> = {
       + 'không còn áp dụng được.',
     acceptBlockedDirty:
       'Hãy lưu hoặc bỏ các thay đổi của bạn trước khi chấp nhận.',
-    stale: 'Không còn áp dụng được: dự án đã thay đổi sau khi trợ lý đề xuất.',
-    staleNow: 'Chưa chấp nhận được: dự án đã thay đổi sau khi trợ lý đề xuất. '
-      + 'Bạn có thể bỏ qua đề xuất này.',
+    stale: 'Không còn áp dụng được: dự án đã thay đổi sau khi trợ lý AI đề '
+      + 'xuất.',
+    staleNow: 'Chưa chấp nhận được: dự án đã thay đổi sau khi trợ lý AI đề '
+      + 'xuất. Bạn có thể bỏ qua đề xuất này.',
     accepted: 'Đã chấp nhận. Dự án đã được cập nhật.',
     acceptedPublic: (count) => 'Đã chấp nhận. Dự án đã được cập nhật, và '
       + `${count} CV công khai đang hiển thị nội dung mới.`,
@@ -114,9 +115,9 @@ export const projectProposalsCopy: WorkspaceCopy<ProjectProposalsCopy> = {
     several: 'Accepting one proposal makes the others for this project no '
       + 'longer apply.',
     acceptBlockedDirty: 'Save or discard your own changes before accepting.',
-    stale: 'No longer applies: the project changed after the assistant '
+    stale: 'No longer applies: the project changed after the AI assistant '
       + 'proposed this.',
-    staleNow: 'Couldn\'t accept: the project changed after the assistant '
+    staleNow: 'Couldn\'t accept: the project changed after the AI assistant '
       + 'proposed this. You can dismiss it.',
     accepted: 'Accepted. The project is updated.',
     acceptedPublic: (count) => count === 1

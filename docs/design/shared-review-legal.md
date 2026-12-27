@@ -14,29 +14,44 @@ A new item after the community showcase item.
 
 English:
 
-> Feedback on resumes: if you send feedback on someone's resume, we store the
-> name you type, your comments, which part of the resume each one is about, the
-> resume's address, and when you saved it. The resume's owner sees the name you
+> Feedback on resumes: if you send feedback on someone's resume, we store your
+> account ID, the name you type, your comments, which part of the resume each
+> one is about, the resume's address, when you saved it, and whether the owner
+> has seen it or marked a comment as done. The resume's owner sees the name you
 > typed, your comments and those times. We do not show them your email, your
-> account name or your account ID. Only you and the owner can read the feedback.
-> If you block someone from sending you feedback, we store the block and the
-> name they typed. Opening the feedback page records nothing.
+> account name or your account ID. Only you and the owner can read the feedback,
+> unless the owner reports it as a serious breach of the Terms of Service. Then
+> we read it to check. If you block someone from sending you feedback, we store
+> their account ID, the name they typed, and when you blocked them. Opening the
+> feedback page records nothing.
 
 Vietnamese:
 
-> Góp ý cho CV: nếu bạn gửi góp ý cho CV của người khác, chúng tôi lưu tên bạn
-> nhập, các nhận xét, phần CV mà mỗi nhận xét nói đến, địa chỉ CV và thời điểm
-> bạn lưu. Chủ CV thấy tên bạn nhập, các nhận xét và các thời điểm đó. Chúng tôi
-> không cho họ thấy email, tên tài khoản hay ID tài khoản của bạn. Chỉ bạn và
-> chủ CV đọc được góp ý. Nếu bạn chặn một người gửi góp ý, chúng tôi lưu lệnh
-> chặn và tên người đó đã nhập. Việc mở trang góp ý không được ghi lại.
+> Góp ý cho CV: nếu bạn gửi góp ý cho CV của người khác, chúng tôi lưu ID tài
+> khoản của bạn, tên bạn nhập, các nhận xét, phần CV mà mỗi nhận xét nói đến,
+> địa chỉ CV, thời điểm bạn lưu, và việc chủ CV đã xem góp ý hay đã đánh dấu
+> nhận xét nào là đã xử lý. Chủ CV thấy tên bạn nhập, các nhận xét và các thời
+> điểm đó. Chúng tôi không cho họ thấy email, tên tài khoản hay ID tài khoản của
+> bạn. Chỉ bạn và chủ CV đọc được góp ý, trừ khi chủ CV báo cáo góp ý đó vi phạm
+> nghiêm trọng Điều khoản sử dụng. Khi đó, chúng tôi đọc góp ý để kiểm tra. Nếu
+> bạn chặn một người gửi góp ý, chúng tôi lưu ID tài khoản của người đó, tên họ
+> đã nhập và thời điểm chặn. Việc mở trang góp ý không được ghi lại.
 
 ### Why we use your data
 
-In the optional features list, after the community showcase:
+The optional features list names, after the community showcase:
 
-- EN `sending feedback on a resume or accepting it on yours`
-- VI `gửi góp ý cho CV của người khác hoặc nhận góp ý cho CV của bạn`
+- EN `sending feedback on someone's resume`
+- VI `gửi góp ý cho CV của người khác`
+
+Accepting feedback is not in that list, because
+[the switch](shared-review.md#the-setting) is already on when an owner first
+publishes. A sentence after the list says so:
+
+- EN: "Accepting feedback is the exception: it is already on when you publish a
+  resume, and you can turn it off before you publish or at any time after."
+- VI: "Riêng tùy chọn nhận góp ý được bật sẵn khi bạn xuất bản một CV; bạn có
+  thể tắt trước khi xuất bản hoặc bất cứ lúc nào sau đó."
 
 ### Your controls
 
@@ -45,32 +60,39 @@ also gains the feedback.
 
 English:
 
-> You can edit or delete feedback you sent, and delete feedback you received, at
-> any time. We keep feedback for up to 180 days after it was last saved, and
-> delete it earlier when the resume or either person's account is deleted. When
-> one of you deletes feedback, its text goes at once. For 7 days we keep a
-> record that it existed: the typed name, the times and who deleted it. The
-> owner can use it to block the sender, and it counts toward the sender's
-> limits. You can turn feedback off for each resume when you publish. If an
-> owner reports feedback to us as a serious breach of the Terms, we read that
-> feedback to check the report.
+> You can delete feedback you sent or received at any time, and edit feedback
+> you sent while that resume still accepts feedback. We keep feedback for up to
+> 180 days after it was last saved, and delete it earlier when the resume or
+> either person's account is deleted. When one of you deletes feedback, its
+> comments are deleted at once. For about 7 days after that we keep a record of
+> the deleted feedback: the sender's account ID, the typed name, the resume it
+> was about, the times, and who deleted it. With this record the owner can still
+> block the sender, and the feedback still counts toward the sender's limits. A
+> block is kept until you unblock the person in the editor or either account is
+> deleted. You can turn feedback off for each resume when you publish. If an
+> owner reports feedback to us as a serious breach of the Terms of Service, we
+> read that feedback, and look at the sender's account ID and resume addresses,
+> to check the report.
 
 Vietnamese:
 
-> Bạn có thể sửa hoặc xóa góp ý đã gửi, và xóa góp ý đã nhận, bất cứ lúc nào.
-> Chúng tôi giữ góp ý tối đa 180 ngày kể từ lần lưu cuối, và xóa sớm hơn khi CV
-> hoặc tài khoản của một trong hai người bị xóa. Khi một trong hai người xóa góp
-> ý, nội dung bị xóa ngay. Trong 7 ngày, chúng tôi giữ lại thông tin là góp ý đó
-> từng tồn tại: tên đã nhập, các thời điểm và ai đã xóa. Chủ CV có thể dùng
-> thông tin này để chặn người gửi, và góp ý đó vẫn tính vào giới hạn của người
-> gửi. Bạn có thể tắt góp ý cho từng CV trong phần xuất bản. Nếu chủ CV báo cáo
-> một góp ý vi phạm nghiêm trọng Điều khoản, chúng tôi đọc góp ý đó để kiểm tra
-> báo cáo.
+> Bạn có thể xóa góp ý đã gửi hoặc đã nhận bất cứ lúc nào, và sửa góp ý đã gửi
+> khi CV đó còn nhận góp ý. Chúng tôi giữ góp ý tối đa 180 ngày kể từ lần lưu
+> cuối, và xóa sớm hơn khi CV hoặc tài khoản của một trong hai người bị xóa. Khi
+> một trong hai người xóa góp ý, các nhận xét bị xóa ngay. Trong khoảng 7 ngày
+> sau đó, chúng tôi giữ một bản ghi về góp ý đã xóa, gồm ID tài khoản của người
+> gửi, tên đã nhập, CV được góp ý, các thời điểm và ai đã xóa. Nhờ bản ghi này,
+> chủ CV vẫn chặn được người gửi, và góp ý đó vẫn tính vào giới hạn của người
+> gửi. Lệnh chặn được giữ cho đến khi bạn bỏ chặn trong trình chỉnh sửa hoặc một
+> trong hai tài khoản bị xóa. Bạn có thể tắt góp ý cho từng CV trong phần xuất
+> bản. Nếu chủ CV báo cáo một góp ý vi phạm nghiêm trọng Điều khoản sử dụng,
+> chúng tôi đọc góp ý đó, và xem ID tài khoản cùng địa chỉ các CV của người gửi,
+> để kiểm tra báo cáo.
 
-- EN
-  `The export includes your profile, your resumes with their history, resume photos, and the feedback you sent and received.`
-- VI
-  `Bản xuất gồm hồ sơ, các CV kèm lịch sử, ảnh trong CV, và các góp ý bạn đã gửi và đã nhận.`
+The export sentence there names every part of the export: the account profile,
+resumes with history and photos, library projects, tracks, the GitHub
+connection, feedback sent and received, records of deleted feedback, and blocked
+people.
 
 ## Terms of Service
 
