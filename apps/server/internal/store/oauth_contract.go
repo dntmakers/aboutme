@@ -29,7 +29,7 @@ type OAuthQueries interface {
 	GetLiveOAuthGrant(context.Context, GetLiveOAuthGrantParams) (OAuthGrant, error)
 	GetOAuthGrantForUpdate(context.Context, uuid.UUID) (OAuthGrant, error)
 	CountLiveOAuthGrantsForUser(context.Context, uuid.UUID) (int64, error)
-	ListLiveOAuthGrantsForUser(context.Context, ListLiveOAuthGrantsForUserParams) ([]ListLiveOAuthGrantsForUserRow, error)
+	ListRevocableOAuthGrantsForUser(context.Context, ListRevocableOAuthGrantsForUserParams) ([]ListRevocableOAuthGrantsForUserRow, error)
 	RevokeOAuthGrant(context.Context, RevokeOAuthGrantParams) (int64, error)
 	RevokeOAuthGrantForUser(context.Context, RevokeOAuthGrantForUserParams) (OAuthGrant, error)
 

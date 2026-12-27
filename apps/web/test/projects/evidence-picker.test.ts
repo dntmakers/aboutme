@@ -233,6 +233,37 @@ async function typeLink(value: string): Promise<void> {
 }
 
 describe('evidence picker', () => {
+  it('says what keeps and loses a typed link after a switch', async () => {
+    await mountPicker();
+    await openPicker();
+    expect(dialog().querySelector('[data-testid="held-work-notice"]'))
+      .toBeNull();
+    useState('aboutme-account-pin').value = 'ada';
+    useState('aboutme-account-seen').value = 'bob';
+    await nextTick();
+
+    expect(inDocument('[data-testid="held-work-notice"]').textContent)
+      .toContain('Reloading discards unsaved work');
+    expect(dialog().contains(inDocument('[data-testid="held-work-notice"]')))
+      .toBe(true);
+    clearNuxtState(['aboutme-account-pin', 'aboutme-account-seen']);
+  });
+
+  it('starts GitHub for the owner it finds after reading the account again',
+    async () => {
+      const { picker, github, user, auth } = await mountPicker();
+      const owner = user.value;
+      user.value = { ...owner!, id: 'someone-else' };
+      auth.recheckAccount.mockImplementation(async () => {
+        user.value = owner;
+        return true;
+      });
+
+      await picker.continueWithGitHub();
+
+      expect(github.start).toHaveBeenCalledOnce();
+    });
+
   beforeEach(() => {
     setSiteLocale('en');
     clearNuxtData();
@@ -343,6 +374,56 @@ describe('evidence picker', () => {
       ]);
     expect(rows()).toEqual(['octocat/hello', 'octocat/tools', 'octocat/later']);
     expect(query('[data-action="evidence-more"]')).toBeNull();
+  });
+
+  it('keeps focus on More while it loads, then moves to the first new row',
+    async () => {
+      const { evidenceApi } = await mountPicker();
+      const later = candidate({ candidateId: id(9), title: 'octocat/later',
+        repository: { id: 109, fullName: 'octocat/later' } });
+      const last = candidate({ candidateId: id(10), title: 'octocat/last',
+        attached: true, repository: { id: 110, fullName: 'octocat/last' } });
+      let finish = (_: unknown): void => {};
+      evidenceApi.candidates
+        .mockResolvedValueOnce(page(repositories, 2))
+        .mockReturnValueOnce(new Promise((resolve) => {
+          finish = resolve as never;
+        }) as never)
+        .mockResolvedValueOnce(page([last]));
+      await openPicker();
+      const more = inDocument('[data-action="evidence-more"]');
+      more.focus();
+      more.click();
+      await flushPromises();
+      expect(document.activeElement).toBe(more);
+      expect(more.getAttribute('aria-disabled')).toBe('true');
+      more.click();
+      await flushPromises();
+      expect(evidenceApi.candidates).toHaveBeenCalledTimes(2);
+
+      finish(page([later], 3));
+      await flushPromises();
+      expect(document.activeElement?.closest('[data-evidence-candidate]')
+        ?.getAttribute('data-evidence-candidate')).toBe(id(9));
+
+      await clickIn('[data-action="evidence-more"]');
+      expect(query('[data-action="evidence-more"]')).toBeNull();
+      expect(document.activeElement?.textContent?.trim()).toBe('Attached');
+      expect(document.activeElement?.closest('[data-evidence-candidate]')
+        ?.getAttribute('data-evidence-candidate')).toBe(id(10));
+    });
+
+  it('stays in the list when the last page brings nothing', async () => {
+    const { evidenceApi } = await mountPicker();
+    evidenceApi.candidates
+      .mockResolvedValueOnce(page(repositories, 2))
+      .mockResolvedValueOnce(page([]));
+    await openPicker();
+    inDocument('[data-action="evidence-more"]').focus();
+    await clickIn('[data-action="evidence-more"]');
+
+    expect(document.activeElement?.closest('[data-evidence-candidate]')
+      ?.getAttribute('data-evidence-candidate')).toBe(id(2));
   });
 
   it('names each Attach after its row and marks the row Attached after an '

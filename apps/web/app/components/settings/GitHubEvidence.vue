@@ -10,9 +10,12 @@ import {
   type GitHubEvidenceOutcome,
   type GitHubEvidenceStatus,
 } from '../../composables/githubEvidenceApi';
+import { pinnedOwner } from '../../composables/pinnedWrite';
 import { sendWithCsrf } from '../../composables/projectsApi';
 import { validateAuthorizeUrl } from '../../composables/providerAuthorization';
-import { useAuth } from '../../composables/useAuth';
+import { useAccountChanged, useAuth } from '../../composables/useAuth';
+import { formatLocalDay } from '../../utils/localDay';
+import { signedOutRedirect } from '../../utils/returnPath';
 import {
   githubEvidenceSettingsCopy,
 } from '../../i18n/github-evidence-settings';
@@ -22,8 +25,11 @@ import { projectsCopy } from '../../i18n/projects';
 type Failure = Exclude<GitHubEvidenceFailure, 'session-lost'>;
 type Notice = 'connected' | 'failed' | 'different-account';
 
+const SIGN_IN = signedOutRedirect('/app/settings/sessions');
+
 const auth = useAuth();
 const { csrfToken } = auth;
+const accountChanged = useAccountChanged();
 const api = createGitHubEvidenceApi();
 const route = useRoute();
 const router = useRouter();
@@ -64,25 +70,25 @@ const errorMessage = computed(() => {
   return messages[failure.value];
 });
 
-function withCsrf<T>(
+async function withCsrf<T>(
   send: (token: string) => Promise<GitHubEvidenceOutcome<T>>,
 ): Promise<GitHubEvidenceOutcome<T>> {
-  const ownerId = auth.user.value?.id;
-  if (ownerId === undefined) {
-    return Promise.resolve({ kind: 'failed', failure: 'session-lost' });
-  }
+  const ownerId = await pinnedOwner(auth);
+  if (ownerId === null) return { kind: 'failed', failure: 'session-lost' };
   return sendWithCsrf(auth, ownerId, send);
 }
 
 async function refreshState(): Promise<void> {
+  if (accountChanged.value) return;
   const result = await api.status();
+  if (accountChanged.value) return;
   if (result.kind === 'ok') {
     view.value = result.value;
     loadFailed.value = false;
     return;
   }
   if (result.failure === 'session-lost') {
-    await navigateTo('/login');
+    await navigateTo(SIGN_IN);
     return;
   }
   loadFailed.value = true;
@@ -112,7 +118,7 @@ async function perform<T>(
       return result;
     }
     if (result.failure === 'session-lost') {
-      await navigateTo('/login');
+      if (!accountChanged.value) await navigateTo(SIGN_IN);
       return result;
     }
     failure.value = result.failure;
@@ -212,15 +218,6 @@ function readCallbackResult(): void {
   void router.replace({ path: route.path, query, hash: route.hash });
 }
 
-function formatDate(value: string): string {
-  return new Intl.DateTimeFormat(locale.value === 'vi' ? 'vi-VN' : 'en-US', {
-    timeZone: 'UTC',
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  }).format(new Date(value));
-}
-
 function formatClock(value: string): string {
   return new Intl.DateTimeFormat(locale.value === 'vi' ? 'vi-VN' : 'en-US', {
     hour: 'numeric',
@@ -316,7 +313,7 @@ onMounted(() => {
         <p class="text-muted-foreground text-sm">
           {{ copy.connectedOn }}
           <time :datetime="view.connection.connectedAt">{{
-            formatDate(view.connection.connectedAt)
+            formatLocalDay(view.connection.connectedAt, locale)
           }}</time>
         </p>
         <p

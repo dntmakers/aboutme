@@ -15,6 +15,7 @@ import {
 
 // eslint-disable-next-line max-len -- dialog component import.
 import CreateResumeDialog from '../../app/components/editor/list/CreateResumeDialog.vue';
+import { registerCapabilities } from '../support/capabilities';
 import { setSiteLocale } from '../support/locale';
 // eslint-disable-next-line max-len -- dialog component import.
 import DeleteResumeDialog from '../../app/components/editor/list/DeleteResumeDialog.vue';
@@ -123,13 +124,15 @@ describe('useResumeList', () => {
         list: vi.fn().mockResolvedValue({ kind: 'ready', items: [] }),
       } as never),
       authState,
+      returnPath: () => '/app/resumes',
     });
     await nextTick();
 
     authState.value = 'anonymous';
     await nextTick();
 
-    expect(vi.mocked(navigateTo)).toHaveBeenLastCalledWith('/login');
+    expect(vi.mocked(navigateTo)).toHaveBeenLastCalledWith(
+      '/login?next=%2Fapp%2Fresumes');
   });
 
   it.each([
@@ -787,6 +790,33 @@ describe('useResumeList', () => {
     },
   );
 
+  it('shows waiting changes and new feedback on one card', async () => {
+    clearNuxtData();
+    registerCapabilities({
+      providerLogin: false, agentAccess: true, changeReview: true,
+    });
+    const wrapper = await mountSuspended(ResumeList, {
+      props: {
+        items: [
+          summary({ id: 'both', pendingChangeCount: 2 }),
+          summary({ id: 'none', pendingChangeCount: 0 }),
+        ],
+        newFeedback: { both: 3 },
+        busyIds: [],
+        removalFocusId: null,
+        removalFocusVersion: 0,
+      },
+    });
+    await flushPromises();
+    const both = wrapper.get('[data-testid="resume-row-both"]');
+    expect(both.get('[href="/app/resumes/both?panel=proposals"]').text())
+      .toContain('2');
+    expect(both.get('[href="/app/resumes/both?panel=feedback"]').text())
+      .toContain('3');
+    expect(wrapper.get('[data-testid="resume-row-none"]')
+      .findAll('[href*="panel="]')).toHaveLength(0);
+  });
+
   it(
     'renders three sheets without empty slots and disables Create resume',
     () => {
@@ -805,10 +835,10 @@ describe('useResumeList', () => {
       });
       const list = wrapper.get('[data-testid="resume-list"]');
       expect(list.classes()).toEqual(expect.arrayContaining([
-        'mx-auto',
         'w-full',
-        'max-w-7xl',
-        'px-4',
+        'px-[max(1rem,calc((100vw-75rem)/2))]',
+        'md:px-[max(1.5rem,calc((100vw-75rem)/2))]',
+        'lg:px-[max(2rem,calc((100vw-75rem)/2))]',
         'py-10',
         'space-y-8',
       ]));
@@ -1015,6 +1045,53 @@ describe('useResumeList', () => {
         '[data-testid="create-other-language"]',
       );
       expect(item?.getAttribute('aria-disabled')).toBe('true');
+      expect(item?.textContent).toContain('Create the Vietnamese version');
+      expect(item?.textContent).toContain('Resume limit reached (3)');
+      wrapper.unmount();
+    });
+
+  it.each([
+    ['vi', 2, '2 / 3', undefined],
+    ['vi', 3, '3 / 3', 'Bạn đã có 3 CV. Hãy xóa một CV để tạo CV khác.'],
+    ['en', 3, '3 / 3', 'You have 3 resumes. Delete one to create another.'],
+  ] as const)('counts resumes and gives the reason at the limit (%s, %i)', (
+    locale, count, shown, reason,
+  ) => {
+    setSiteLocale(locale);
+    const wrapper = mount(ResumeList, {
+      props: {
+        items: ['a', 'b', 'c'].slice(0, count).map((id) => summary({ id })),
+        busyIds: [],
+        removalFocusId: null,
+        removalFocusVersion: 0,
+      },
+    });
+    const create = wrapper.get('[data-testid="create-resume"]');
+    const limit = wrapper.find('[data-testid="resume-limit"]');
+
+    expect(wrapper.get('[data-testid="resume-count"]').text()).toBe(shown);
+    expect(create.attributes('disabled') !== undefined)
+      .toBe(reason !== undefined);
+    expect(limit.exists() ? limit.text() : undefined).toBe(reason);
+    expect(create.attributes('aria-describedby'))
+      .toBe(reason === undefined ? undefined : limit.attributes('id'));
+    wrapper.unmount();
+  });
+
+  it('leaves the interface language to the page behind the create dialog',
+    async () => {
+      const wrapper = mount(CreateResumeDialog, {
+        attachTo: document.body,
+        props: { open: true, busy: false, retained: null, resumeCount: 1 },
+      });
+      await nextTick();
+      const dialog = document.body.querySelector('[role="dialog"]')!;
+      expect(dialog.querySelector('[lang]')).toBeNull();
+      expect([...dialog.querySelectorAll('[role="group"]')]
+        .map((group) => group.getAttribute('aria-label')))
+        .toEqual(['Start from']);
+      expect(dialog.querySelector('.create-resume-browse')?.textContent?.trim())
+        .toMatch(/^Browse all \d+ templates in the library$/u);
       wrapper.unmount();
     });
 
@@ -1452,7 +1529,8 @@ describe('useResumeList', () => {
       props: { open: true, busy: false, retained: null },
     });
     await nextTick();
-    const form = document.body.querySelector('[role="dialog"] form')!;
+    const form = document.body.querySelector(
+      '[role="dialog"] [data-testid="dialog-fields"]')!;
     expect(form.classList.contains('grid')).toBe(true);
     expect(form.classList.contains('gap-4')).toBe(true);
     wrapper.unmount();
@@ -1558,10 +1636,14 @@ describe('useResumeList', () => {
     dialog.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
     );
+    await flushPromises();
+    expect(wrapper.emitted('close')).toBeUndefined();
+    document.body.querySelector<HTMLElement>(
+      '[data-action="dialog-discard"]')!.click();
     await nextTick();
     expect(wrapper.emitted('close')).toHaveLength(1);
     await wrapper.setProps({ item: null });
-    await nextTick();
+    await flushPromises();
     expect(document.activeElement).toBe(trigger);
     wrapper.unmount();
     trigger.remove();
@@ -1673,6 +1755,7 @@ describe('resume list page language action', () => {
     const auth = {
       user: computed(() => ({ id: ownerId.value })),
       authState,
+      recheckAccount: () => null,
     };
     const accepted = acceptedFixture();
     const item = summary();
@@ -2019,7 +2102,8 @@ describe('resume list page language action', () => {
       try {
         context.api.read.mockResolvedValue({ kind: 'session-lost' });
         await context.selectTwin();
-        expect(navigateTo).toHaveBeenLastCalledWith('/login');
+        expect(navigateTo).toHaveBeenLastCalledWith(
+          '/login?next=%2Fapp%2Fresumes');
         expect(context.coordinator.createResume).not.toHaveBeenCalled();
       } finally {
         context.dispose();

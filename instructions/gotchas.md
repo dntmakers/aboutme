@@ -13,7 +13,7 @@ Read this file when running repository tools. Task-specific gotchas live in [Go]
 
 ## macOS local tooling
 
-Install Homebrew `bash`, `coreutils`, `make`, and `shellcheck`, plus Python 3 and the repository's pinned Go, Node, pnpm, Caddy, and Podman tools. Put Homebrew Bash's `bin`, coreutils' `libexec/gnubin`, and GNU make's `libexec/gnubin` before the system tools on PATH. Make recipes resolve `bash` from PATH; `make pre-push` and `make dev-https-browser-image` require Bash 4+. Native tooling checks GNU `realpath`, `stat`, `base64`, `sha256sum`, and `date` before using their options. Python 3 supplies managed locks, detach helpers, and owned-process cleanup. The accepted portable session/listener helpers remain pending; see [local tooling](../docs/design/local-tooling-simplification.md#session-contract) before assuming `lsof` can replace Linux-only probes.
+Install Homebrew `bash`, `coreutils`, `flock`, `make`, and `shellcheck`, plus Python 3 and the repository's pinned Go, Node, pnpm, Caddy, and Podman tools. Put Homebrew Bash's `bin`, coreutils' `libexec/gnubin`, and GNU make's `libexec/gnubin` before the system tools on PATH. Make recipes resolve `bash` from PATH; `make pre-push` and `make dev-https-browser-image` require Bash 4+. Native tooling checks GNU `realpath`, `stat`, `base64`, `sha256sum`, and `date` before using their options. Python 3 supplies managed locks, detach helpers, and owned-process cleanup. Portable session and listener helpers live in `scripts/lib/platform.sh` and `scripts/lib/dev-https-session.sh`; use them under the [session contract](../docs/design/local-tooling-simplification.md#session-contract) instead of Linux-only probes or bare `lsof`.
 
 Install Caddy 2.11.9 from its official macOS ARM64 release archive at `https://github.com/caddyserver/caddy/releases/download/v2.11.9/caddy_2.11.9_mac_arm64.tar.gz` and put its `caddy` binary on PATH; CI uses the matching pinned release binary.
 
@@ -21,7 +21,7 @@ Start `podman machine` before `make test-db-up`. The shared `aboutme-test-db` co
 
 On non-Linux hosts the native server starts with print and PDF rendering disabled and logs that limitation once. Owner PDF, public PDF and share-image render requests return 503 through their existing error envelopes. The private print listener also returns 503. Linux still requires the browser sandbox check to pass at startup; no platform launches an unsandboxed browser.
 
-Native macOS HTTPS proofs remain pending runner integration and acceptance: use the owner-account trusted-commit boundary, attended disposable-profile CA import, strict TLS, and the exact whole-journey skips in [local tooling](../docs/design/local-tooling-simplification.md). Native HTTPS WebKit skips; display harness PDFs still run. Never install a CA in host trust stores or use TLS bypass.
+The native macOS HTTPS runner is built and still owes an attended acceptance run on a Mac. It uses the owner-account trusted-commit boundary, attended disposable-profile CA import, strict TLS, and the exact whole-journey skips in [local tooling](../docs/design/local-tooling-simplification.md). Native HTTPS WebKit skips; display harness PDFs still run. Never install a CA in host trust stores or use TLS bypass.
 
 ## Portable scripts and tests
 

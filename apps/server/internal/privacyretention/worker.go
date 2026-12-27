@@ -14,6 +14,9 @@ import (
 const (
 	pageSize             int32 = 1_000
 	maxRowsPerRun        int64 = 10_000
+	nativeTokenPageSize  int32 = 5_000
+	nativeSessionBatch   int32 = 1_000
+	maxNativeTokens      int64 = 2_000_000
 	oauthCleanupBatch          = 200
 	maxRunDuration             = 30 * time.Minute
 	cleanupTimeout             = 5 * time.Second
@@ -51,6 +54,11 @@ type Result struct {
 	SessionMetadataRedacted                   int64 `json:"sessionMetadataRedacted"`
 	SessionMetadataBacklog                    int64 `json:"sessionMetadataBacklog"`
 	SessionOldestAgeSeconds                   int64 `json:"sessionOldestAgeSeconds"`
+	NativeSessionTokensDeleted                int64 `json:"nativeSessionTokensDeleted"`
+	NativeAuthorizationCodesDeleted           int64 `json:"nativeAuthorizationCodesDeleted"`
+	WebAuthnCeremoniesDeleted                 int64 `json:"webauthnCeremoniesDeleted"`
+	PendingAuthenticationsDeleted             int64 `json:"pendingAuthenticationsDeleted"`
+	TOTPEnrollmentsDeleted                    int64 `json:"totpEnrollmentsDeleted"`
 	ExpiredSessionsDeleted                    int64 `json:"expiredSessionsDeleted"`
 	ExpiredSessionsBacklog                    int64 `json:"expiredSessionsBacklog"`
 	ExpiredSessionsOldestAgeSeconds           int64 `json:"expiredSessionsOldestAgeSeconds"`
@@ -72,6 +80,21 @@ type Result struct {
 	ResumeCheckpointsDeleted                  int64 `json:"resumeCheckpointsDeleted"`
 	ResumeCheckpointsBacklog                  int64 `json:"resumeCheckpointsBacklog"`
 	ResumeCheckpointsOldestSeconds            int64 `json:"resumeCheckpointsOldestSeconds"`
+	ResumeProposalsExpired                    int64 `json:"resumeProposalsExpired"`
+	ResumeProposalChangesDeleted              int64 `json:"resumeProposalChangesDeleted"`
+	ResumeProposalsDeleted                    int64 `json:"resumeProposalsDeleted"`
+	ResumeProposalsBacklog                    int64 `json:"resumeProposalsBacklog"`
+	ResumeProposalsOldestSeconds              int64 `json:"resumeProposalsOldestSeconds"`
+	ProjectProposalsExpired                   int64 `json:"projectProposalsExpired"`
+	ProjectProposalsDeleted                   int64 `json:"projectProposalsDeleted"`
+	ProjectProposalsBacklog                   int64 `json:"projectProposalsBacklog"`
+	ProjectProposalsOldestSeconds             int64 `json:"projectProposalsOldestSeconds"`
+	ResumeReviewsDeleted                      int64 `json:"resumeReviewsDeleted"`
+	ResumeReviewsBacklog                      int64 `json:"resumeReviewsBacklog"`
+	ResumeReviewsOldestSeconds                int64 `json:"resumeReviewsOldestSeconds"`
+	ReviewRemovalsDeleted                     int64 `json:"reviewRemovalsDeleted"`
+	ReviewRemovalsBacklog                     int64 `json:"reviewRemovalsBacklog"`
+	ReviewRemovalsOldestSeconds               int64 `json:"reviewRemovalsOldestSeconds"`
 
 	OAuthTransactionsDeleted       int64 `json:"oauthTransactionsDeleted"`
 	OAuthAuthorizationCodesDeleted int64 `json:"oauthAuthorizationCodesDeleted"`
@@ -122,6 +145,11 @@ func (w *Worker) logResult(ctx context.Context, command string, result Result) {
 		"session_metadata_redacted", result.SessionMetadataRedacted,
 		"session_metadata_backlog", result.SessionMetadataBacklog,
 		"session_oldest_age_seconds", result.SessionOldestAgeSeconds,
+		"native_session_tokens_deleted", result.NativeSessionTokensDeleted,
+		"native_authorization_codes_deleted", result.NativeAuthorizationCodesDeleted,
+		"webauthn_ceremonies_deleted", result.WebAuthnCeremoniesDeleted,
+		"pending_authentications_deleted", result.PendingAuthenticationsDeleted,
+		"totp_enrollments_deleted", result.TOTPEnrollmentsDeleted,
 		"expired_sessions_deleted", result.ExpiredSessionsDeleted,
 		"expired_sessions_backlog", result.ExpiredSessionsBacklog,
 		"expired_sessions_oldest_age_seconds", result.ExpiredSessionsOldestAgeSeconds,
@@ -138,6 +166,21 @@ func (w *Worker) logResult(ctx context.Context, command string, result Result) {
 		"resume_checkpoints_deleted", result.ResumeCheckpointsDeleted,
 		"resume_checkpoints_backlog", result.ResumeCheckpointsBacklog,
 		"resume_checkpoints_oldest_seconds", result.ResumeCheckpointsOldestSeconds,
+		"resume_proposals_expired", result.ResumeProposalsExpired,
+		"resume_proposal_changes_deleted", result.ResumeProposalChangesDeleted,
+		"resume_proposals_deleted", result.ResumeProposalsDeleted,
+		"resume_proposals_backlog", result.ResumeProposalsBacklog,
+		"resume_proposals_oldest_seconds", result.ResumeProposalsOldestSeconds,
+		"project_proposals_expired", result.ProjectProposalsExpired,
+		"project_proposals_deleted", result.ProjectProposalsDeleted,
+		"project_proposals_backlog", result.ProjectProposalsBacklog,
+		"project_proposals_oldest_seconds", result.ProjectProposalsOldestSeconds,
+		"resume_reviews_deleted", result.ResumeReviewsDeleted,
+		"resume_reviews_backlog", result.ResumeReviewsBacklog,
+		"resume_reviews_oldest_seconds", result.ResumeReviewsOldestSeconds,
+		"review_removals_deleted", result.ReviewRemovalsDeleted,
+		"review_removals_backlog", result.ReviewRemovalsBacklog,
+		"review_removals_oldest_seconds", result.ReviewRemovalsOldestSeconds,
 		"slug_tombstones_deleted", result.SlugTombstonesDeleted,
 		"slug_tombstones_backlog", result.SlugTombstonesBacklog,
 		"slug_tombstones_oldest_seconds", result.SlugTombstonesOldestSeconds,

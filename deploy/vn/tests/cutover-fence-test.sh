@@ -79,6 +79,30 @@ grep -qF "is above the tracked floor $floor_tag" "$work/raise.err"
 "$fence" raise "$raise_op" "$floor_tag"
 [[ $(jq -r '"\(.minimum_release) \(.minimum_tag)"' "$work/fence/fence.json") == "$floor_release $floor_tag" ]]
 "$fence" release "$raise_op"
+below_release=$((floor_release - 1))
+below_tag=v$((below_release / 1000000)).$((below_release / 1000 % 1000)).$((below_release % 1000))
+cp "$work/fence/fence.json" "$work/at-floor.json"
+for kind in deploy rollback activate totp_reencrypt account_delete view_pass_rotate cutover notice_restore; do
+  if "$fence" lock "$kind" "$below_tag" >"$work/below.out" 2>"$work/below.err"; then
+    echo "lock $kind accepted a release below the minimum" >&2
+    exit 1
+  fi
+  [[ ! -s $work/below.out ]]
+  grep -qxF "fence: $below_tag ($below_release) is below the minimum release $floor_release" "$work/below.err"
+  cmp -s "$work/at-floor.json" "$work/fence/fence.json" || {
+    echo "a refused lock changed the fence document" >&2
+    exit 1
+  }
+done
+for unit in aboutme-server aboutme-web aboutme-caddy aboutme-maintenance aboutme-migrate \
+  aboutme-db-setup aboutme-job@media-deletion-sweep postgresql@18-main; do
+  if "$fence" check "$below_release" "$unit" >"$work/below.out" 2>"$work/below.err"; then
+    echo "$unit started below the minimum release" >&2
+    exit 1
+  fi
+  grep -qxF "aboutme-fence-refused unit=$unit release=$below_release minimum=$floor_release" "$work/below.out"
+done
+"$fence" check "$floor_release" aboutme-server
 for invalid in missing-directory directory-mode missing-lock lock-mode symlink-lock; do
   case $invalid in
     missing-directory) mv "$work/operations" "$work/saved-operations" ;;
@@ -235,12 +259,14 @@ fi
 "$fence" recover-cutover-media "$op" media-writer-stopped-and-result-inspected inspect
 "$fence" release "$op"
 
-deploy_op=$("$fence" lock deploy "$floor_tag")
-for unit in aboutme-server aboutme-web aboutme-caddy \
-  aboutme-job@media-deletion-sweep aboutme-db-setup aboutme-migrate; do
-  "$fence" check "$floor_release" "$unit"
+for kind in deploy notice_run; do
+  deploy_op=$("$fence" lock "$kind" "$floor_tag")
+  for unit in aboutme-server aboutme-web aboutme-caddy \
+    aboutme-job@media-deletion-sweep aboutme-db-setup aboutme-migrate; do
+    "$fence" check "$floor_release" "$unit"
+  done
+  "$fence" release "$deploy_op"
 done
-"$fence" release "$deploy_op"
 
 printf '{"state":"active"}\n' >"$work/fence/cutover-mutation.json"
 if "$fence" check "$floor_release" aboutme-server 2>/dev/null; then

@@ -10,18 +10,19 @@ controls that show a project on a resume.
 ## Navigation
 
 The signed-in shell adds a Projects link (“Dự án”) after Resumes, to
-`/app/projects`. It hides below 768 px, and the account menu gains a Projects
-item above Views, so the page is always one tap away. No signed-out page links
-to it; opening it signed out goes to sign in and returns.
+`/app/projects`. It hides below 768 px; the
+[menu](shell-and-editor.md#menu-button) lists Projects at every width. No
+signed-out page links to it; opening it signed out goes to sign in and returns.
 
 ## Project list
 
-`/app/projects` uses the shell's 76 rem column. The page header holds the h1 “Dự
-án” or “Projects”, a one-line lead (“Viết mỗi dự án một lần, rồi chọn CV nào
-hiển thị nó.” or “Write each project once, then choose which resumes show it.”),
-the count as “3 / 30”, and New project, a main pill with a plus icon. At 30
-projects the button is disabled and a line under the header says the limit is
-reached.
+`/app/projects` uses the shell's column and gutters (`shellGutters.ts`), as
+every workspace list does, so its title starts under the header logo. The page
+header holds the h1 “Dự án” or “Projects”, a one-line lead (“Viết mỗi dự án một
+lần, rồi chọn CV nào hiển thị nó.” or “Write each project once, then choose
+which resumes show it.”), the count as “3 / 30”, and New project, a main pill
+with a plus icon. At 30 projects the button is disabled and a line under the
+header says the limit is reached.
 
 Projects are rows in one `--card` card with a `--border` edge and
 `--radius-card`, separated by `--hairline` rules, newest update first, not paper
@@ -49,16 +50,19 @@ proposes the address from the name.
 
 `/app/projects/{id}` is a form page in a 48 rem column, with a breadcrumb back
 to Projects and the project name as the h1. It is not the resume editor: there
-is no preview, rail or inspector.
+is no preview, rail or inspector. The title, the notices and the
+[proposed changes](proposed-changes-surfaces.md) sit above the form, so they
+stay in place when the form takes a new version of the project.
 
 Sections, in order, each under a top rule as in Settings:
 
 1. **Text.** A tab per language with text, the default one marked, and Add
-   language while the project has fewer than four. Each tab has Name, Role,
-   Summary, Outcome and Description. Description uses the resume rich text
-   editor; the others are plain fields with a character counter that appears
-   within 20 characters of the limit. A tab's menu offers Make default and
-   Remove language; the default language cannot be removed.
+   language while the project has fewer than four, then “Dự án đã đủ 4 ngôn
+   ngữ.” or “The project already has 4 languages.” in its place. Each tab has
+   Name, Role, Summary, Outcome and Description. Description uses the resume
+   rich text editor; the others are plain fields with a character counter that
+   appears within 20 characters of the limit. A tab's menu offers Make default
+   and Remove language; the default language cannot be removed.
 2. **Details.** Dates use the resume entry date range control. Repository link
    and Demo link take `https` addresses. Technologies is a chip input: Enter or
    a comma adds one, Backspace on an empty field removes the last, and each chip
@@ -69,6 +73,9 @@ Sections, in order, each under a top rule as in Settings:
 With the GitHub evidence capability on, an Evidence section sits between Details
 and Resumes; the [picker design](../github-evidence-picker.md#picker) specifies
 it.
+
+A Related tracks section sits between Resumes and Address; the
+[tracks workspace](tracks.md#project-editor) specifies it.
 
 Saving is explicit. A bar fixed to the bottom of the column holds the save state
 and Save, enabled only when something changed. Save sends the whole document
@@ -196,6 +203,26 @@ linked; Cancel there leaves the project in the library, unlinked.
 The editor reads the library list once when a project section is opened and
 again after a link; it never blocks editing on that read. A failed read hides
 From your projects behind a Retry item.
+
+## Unsaved work in a dialog
+
+A dialog of the workspace that holds something typed or chosen keeps it until
+the person drops it or it is saved:
+
+- Escape, a press outside, the close button and Cancel ask “Bỏ thay đổi chưa
+  lưu?” or “Discard unsaved changes?”, with “Bỏ thay đổi” / “Discard” and “Tiếp
+  tục sửa” / “Keep editing”. `FormDialog` asks for every form that says it is
+  unsaved.
+- Leaving for another page asks the page's own question first.
+- When the session ends, the page stays. A save that finds no session keeps the
+  text and shows its message with “Mở trang đăng nhập trong thẻ khác” or “Open
+  sign-in in another tab”. After signing in there, the person presses the same
+  button again.
+- When nothing is held, an ended session goes to sign in and returns to the same
+  address. So does a dialog the person discards after the session ended.
+
+The close button of a dialog is 32 px, 44 px under `pointer: coarse`, and the
+title keeps 24 px clear of it.
 
 ## Accessibility and fit
 

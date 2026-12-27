@@ -222,7 +222,7 @@ notice_owner_run() {
   notice_release_read || return 1
   snapshot=$notice_release
   notice_owner_receipts || return 1
-  notice_owner_operation=$(notice_fence lock deploy "$notice_tag" 2>/dev/null) || return 1
+  notice_owner_operation=$(notice_fence lock notice_run "$notice_tag" 2>/dev/null) || return 1
   exec {notice_owner_fd}>>/run/aboutme/workload.lock || return 1
   flock -x -w 300 "$notice_owner_fd" || return 1
   notice_recheck_mount && notice_authority_check || return 1

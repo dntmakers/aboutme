@@ -11,8 +11,8 @@ The landing page leads with “CV của bạn. Chia sẻ theo cách của bạn.
 and “Your resume. Your link. Your control.” in English. It shows a compiled-in
 resume rendered by the shared `ResumeDocument`, rather than a profile card or
 template carousel. Publishing is a deliberate action with three named choices:
-Public resume, PDF download, and SEO and GEO. The publish dialog also controls
-the optional browser-tab title and emoji icon.
+Public resume, PDF download, and Show in search engines and AI. The publish
+dialog also controls the optional browser-tab title and emoji icon.
 
 The editor, public page, and PDF use the same document renderer. Application
 chrome may frame the renderer but does not change its output.
@@ -55,9 +55,9 @@ canvas, the seal logo, the stamp, and the tokens.
 - The resume is a whole white sheet with a neutral paper shadow. It stays white
   in the application's dark theme and never takes an Aurora token, gradient,
   radius, or shadow. Only the owner's Dark or Match device
-  [color scheme](docs/design/public-page-theme.md#dark-palette-rule) shows it on
-  a dark ground, derived by the dark palette rule, on the public page and the
-  editor's Web preview. The PDF, print, and the link-preview card stay light.
+  [color scheme](docs/design/public-page-dark-palette.md) shows it on a dark
+  ground, derived by the dark palette rule, on the public page and the editor's
+  Web preview. The PDF, print, and the link-preview card stay light.
 - Blue leads: actions, links, focus, and `/verify`'s verified state. There are
   two ink blues: `--primary` fills and `--link` colors text. Indigo, jade, and
   ochre support templates, customization, and features. A section uses a few,

@@ -13,10 +13,11 @@ states, empty states, menus, and dialogs; pages and editor panels compose those
 layers with layout utilities. `AppShell` links the public template gallery and
 renders Sign in, Create account, and a theme toggle until the session read
 resolves. Signed-in navigation adds Resumes, Settings, and the account menu. The
-signed-in theme action moves into the account menu. `AccountMenu` and
-`ThemeToggle` provide account actions and the persisted theme choice.
-Capability-gated provider and connected-agent controls remain hidden when their
-capability is false.
+signed-in theme action moves into the account menu. Signed out on a phone the
+same menu holds the public places and the theme. `AccountMenu`, built on
+`HeaderMenu`, and `ThemeToggle` provide account actions and the persisted theme
+choice. Capability-gated provider and connected-agent controls remain hidden
+when their capability is false.
 
 The homepage, authentication pages, legal pages, template gallery, resume
 workspace, settings, and agent consent support Vietnamese and English, with

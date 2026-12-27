@@ -6,7 +6,7 @@ import { SheetClose, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import type { FilterControlCopy } from '@/i18n/filters';
 
 defineProps<{
-  readonly prefix: 'showcase' | 'gallery';
+  readonly prefix: 'showcase' | 'gallery' | 'tracks';
   readonly copy: FilterControlCopy;
   readonly resultsLabel: string;
   readonly status: string;

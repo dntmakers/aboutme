@@ -34,9 +34,9 @@ without publishing an account profile.
 | Discovery           | Search engine optimization (SEO) and generative engine optimization (GEO), only after explicit opt-in    |
 | Export              | Owner PDF; optional public PDF                                                                           |
 | Agent access        | Remote Model Context Protocol (MCP) endpoint; editor parity minus publish; account-wide consent scopes   |
-| Viewer analytics    | Owner-only view counts; viewer detail only with consent or sign-in                                       |
+| Viewer analytics    | Owner-only view counts; optional sign in to view; no viewer detail                                       |
 | Community showcase  | Opt-in listing of live resumes at `/showcase`, without review; never indexed ([showcase](showcase.md))   |
-| Mobile              | Deferred until the deployed web v1; the API and document format remain language-neutral                  |
+| Mobile              | iOS and Android app for the owner, without design controls; not shipped ([mobile app](mobile-app.md))    |
 
 Out of v1: cover letters, a job tracker, first-party AI writing features, custom
 domains, teams, interface languages beyond Vietnamese and English, and
@@ -58,14 +58,15 @@ endpoint on the canonical origin and authenticates through the service's own
 OAuth 2.1 authorization server; it never holds a session cookie. Consent is
 explicit, names the client and the scopes it asked for, and grants account-wide
 `resumes:read`, `resumes:write`, `projects:read`, and `projects:write`. The
+[tracks](tracks.md) scopes are stored and enforced but not yet offered. The
 settings page lists every connected agent with its last-used time and revokes
 any of them.
 
 Agent tools reach the same validation, sanitizing, bounds, and concurrency
 boundary as the editor, so an agent cannot store a document a person could not.
 There is no publish, unpublish, or public-read tool: making a resume public
-stays a human decision in the web UI. Detailed behavior lives in
-[the API design](api.md#agent-access-and-the-bearer-world),
+stays a human decision in the owner's own web or app session. Detailed behavior
+lives in [the API design](api.md#agent-access-and-the-bearer-world),
 [the security design](security.md#agent-authorization-and-the-bearer-world), and
 [ADR 0018](../adr/0018-mcp-agent-access.md).
 
@@ -81,11 +82,12 @@ any route may claim it, and drift between the registry, OpenAPI root paths, the
 Nuxt page manifest, or generated dispatch fails the build.
 
 The registry keys one row per literal top-level segment; finer paths dispatch
-inside the owning router. `packages/publicroots/public-roots.v11.json` holds the
+inside the owning router. `packages/publicroots/public-roots.v12.json` holds the
 exact roots. `admin`, `people`, and `u` are reserved for future use with no
 handler ([ADR 0003](../adr/0003-public-namespace-and-no-operator-surface.md)).
-`guide` is reserved for the [MCP guide](mcp-guide.md) at `/guide/mcp` and any
-later page under `/guide/`. `showcase` dispatches to the Nuxt
+`guide` holds the public [Knowledge](knowledge.md) pages at `/guide`,
+`/guide/en` and one address per article and language, and the
+[MCP guide](mcp-guide.md) at `/guide/mcp`. `showcase` dispatches to the Nuxt
 [community showcase](showcase.md#route-and-navigation) page. The dotted and
 underscore-prefixed roots cannot pass the slug grammar but stay in the registry
 so dispatch and reservation parity remain exhaustive. Dynamic `/{slug}` and
@@ -106,23 +108,27 @@ rationale.
 
 ## Publish controls
 
-Publishing is a human action taken in the web UI. The publish dialog exposes
-these choices:
+Publishing is a human action taken in the owner's own session, in the web UI or
+the [mobile app](mobile-app.md). It offers these choices:
 
 1. **Public resume** controls whether any public representation exists.
 2. **PDF download** controls the public PDF. The owner can always export a PDF.
-3. **SEO and GEO** controls indexing and discovery surfaces. It defaults off.
+3. **Show in search engines and AI** controls indexing and discovery surfaces.
+   It defaults off.
 4. **Require sign-in to view** puts a sign-in gate before the resume
    ([sign in to view](viewer-analytics/sign-in-to-view.md)). It defaults off.
 5. **Show in the community showcase** lists the resume on `/showcase` at once,
    with an optional role from a closed list. It defaults off and can be on only
    while the resume is live with sign in to view off
    ([community showcase](showcase.md#opt-in)).
+6. **Accept feedback** lets signed-in people send private feedback. It can be on
+   only while the resume is live with sign in to view off
+   ([shared review](shared-review.md#the-setting)).
 
 It also sets two optional page details: the browser-tab title (default
-`<full name> — Resume`) and one emoji shown as the page icon (default none).
-Both are public, like the slug
-([ADR 0014](../adr/0014-public-page-head-and-link-preview.md)).
+`<full name> — CV` for a Vietnamese resume and `<full name> — Resume` for any
+other) and one emoji shown as the page icon (default none). Both are public,
+like the slug ([ADR 0014](../adr/0014-public-page-head-and-link-preview.md)).
 
 | State                    | Public behavior                                                                                                                                 |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -132,15 +138,18 @@ Both are public, like the slug
 | Download enabled         | The public PDF route is available and the public page links it; otherwise the route returns `404` and the page shows no link                    |
 | Preview card             | Stored 1200 by 630 PNG with name, headline, and photo, never contact details; live only, independent of download and discovery; ADR 0014        |
 | Showcase on              | Listed on `/showcase` while live with sign in to view off, without review; never changes indexing; ADR 0028                                     |
+| Accept feedback on       | The page links to the feedback form while live with sign in to view off; only the owner and the writer read it                                  |
 
-The sitemap lists `/`, `/privacy`, `/terms`, `/templates`, and each
-`/templates/{id}` page, then every discoverable resume. `llms.txt` follows the
-llms.txt convention: a title, a one-line summary, the site pages and source
-code, then each discoverable resume's markdown. `robots.txt` allows everything
-except `/app/`, `/api/`, and the sign-in pages. Under `/api/` it allows only the
-preview card, which link previews fetch ([link previews](link-previews.md)).
-Each sign-in page is disallowed by exact path, with or without a query, so a
-slug that starts with the same letters stays crawlable.
+The sitemap lists `/`, `/privacy`, `/terms`, `/templates`, `/guide/mcp`, the two
+[Knowledge](knowledge.md) indexes and both addresses of each published article,
+and each `/templates/{id}` page, then every discoverable resume. `llms.txt`
+follows the llms.txt convention: a title, a one-line summary, the site pages and
+source code, then each discoverable resume's markdown. `robots.txt` allows
+everything except `/app/`, `/api/`, and the sign-in pages. Under `/api/` it
+allows only the preview card, which link previews fetch
+([link previews](link-previews.md)). Each sign-in page is disallowed by exact
+path, with or without a query, so a slug that starts with the same letters stays
+crawlable.
 
 Deleted, renamed, tombstoned, and never-published slugs all return the same
 public `404`. The service does not expose which internal state caused absence.

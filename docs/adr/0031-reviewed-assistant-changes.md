@@ -2,7 +2,8 @@
 
 Status: Accepted (2026-11-21) by the owner after an independent review. The
 [change review](../design/change-review.md) design applies it. Decisions 1 and 2
-shipped in v0.10.0; the rest are not implemented yet.
+shipped in v0.10.0. The server side of the rest is built behind a flag, waits
+for its database tests, and has not shipped.
 
 ## Context
 
@@ -96,3 +97,6 @@ draft copy of the whole resume out of scope.
 
 - 2026-11-21: proposed as a new record for roadmap v0.10, and accepted by the
   owner after an independent review.
+- 2026-12-25: review of resume writes is release v0.10.7 and review of library
+  project edits is v0.10.8, because tags v0.10.1 to v0.10.5 shipped other work
+  and v0.10.6 is kept for a security release.

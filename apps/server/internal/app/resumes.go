@@ -49,6 +49,7 @@ func NewResumes(deps ResumeDependencies) *resumeapi.Service {
 			RecoveryPool:        deps.Pool,
 			PrintQueue:          deps.PrintQueue,
 			SignInToViewEnabled: cfg.SignInToViewEnabled,
+			ChangeReviewEnabled: cfg.ChangeReviewEnabled,
 			Showcase:            deps.Showcase,
 		},
 	)

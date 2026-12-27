@@ -209,6 +209,20 @@ async function verify(mode, path) {
       revocation: true,
       cleanup: true,
     },
+  } : mode === 'shared-review' ? {
+    ...common,
+    scenario: 'shared-review',
+    schemaVersion: 1,
+    steps: {
+      published: true,
+      followedLink: true,
+      saved: true,
+      counted: true,
+      resolved: true,
+      blocked: true,
+      turnedOff: true,
+      cleanup: true,
+    },
   } : mode === 'publish' ? {
     ...common,
     scenario: 'native-https-publish',

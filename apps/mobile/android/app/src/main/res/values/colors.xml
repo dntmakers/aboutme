@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="icon_ground">#FFFFFF</color>
+    <color name="icon_mark">#DE1B5A</color>
+    <color name="launch_ground">#FFFFFF</color>
+    <color name="launch_mark">#DE1B5A</color>
+</resources>

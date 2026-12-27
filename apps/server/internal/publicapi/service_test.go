@@ -75,7 +75,7 @@ func TestPublicJSONCacheSitsAfterLiveAdmission(t *testing.T) {
 	if first.Code != http.StatusOK {
 		t.Fatalf("initial status = %d", first.Code)
 	}
-	key := publiccache.Key{RouteClass: "resume", Representation: publicstate.RepresentationJSON, Variant: "default", ResumeID: backing.row.ID, Generation: 1, FormatVersion: 1, AppDigest: "sha256:app"}
+	key := publiccache.Key{RouteClass: "resume", Representation: publicstate.RepresentationJSON, Variant: "default", ResumeID: backing.row.ID, Generation: 1, FormatVersion: jsonFormatVersion, AppDigest: "sha256:app"}
 	if _, ok := cache.Get(key); !ok {
 		t.Fatal("successful JSON response was not retained under its admitted generation")
 	}

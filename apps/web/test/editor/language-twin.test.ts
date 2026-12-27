@@ -142,6 +142,59 @@ describe('languageTwin', () => {
     expect(twin?.notes).not.toContain('headings-left');
   });
 
+  it.each([
+    { lng: 'vi', label: 'Thư điện tử', kept: true },
+    { lng: 'en', label: 'Personal site', kept: true },
+    { lng: 'vi', label: '  ', kept: false },
+    { lng: 'vi', label: undefined, kept: false },
+    { lng: 'en', label: 'Zalo', kept: false },
+  ])('keeps the contact label $label and reports it: $kept', ({
+    lng, label, kept,
+  }) => {
+    const document = resume();
+    document.personalDetails.details = [
+      detail(PHONE, label === 'Zalo' ? 'custom' : 'phone', '+84', label),
+    ];
+
+    const twin = languageTwin({ title: 'Backend', lng, document });
+
+    expect(twin?.document.personalDetails.details)
+      .toEqual(document.personalDetails.details);
+    expect(twin?.notes.includes('labels-left')).toBe(kept);
+  });
+
+  it.each([
+    ['vi', 'vi',
+      'Nhãn của thông tin liên hệ được giữ nguyên. Đổi sang tiếng Anh nếu '
+      + 'cần.'],
+    ['en', 'vi',
+      'Contact labels were kept as they are. Change them to English if '
+      + 'needed.'],
+    ['vi', 'en',
+      'Nhãn của thông tin liên hệ được giữ nguyên. Đổi sang tiếng Việt nếu '
+      + 'cần.'],
+    ['en', 'en',
+      'Contact labels were kept as they are. Change them to Vietnamese if '
+      + 'needed.'],
+  ] as const)('reminds of kept contact labels in %s for a %s source', async (
+    locale, lng, line,
+  ) => {
+    setSiteLocale(locale);
+    const document = resume();
+    document.personalDetails.details = [
+      detail(PHONE, 'phone', '+84', 'Di động'),
+    ];
+    rememberLanguageTwin(
+      'labels', languageTwin({ title: 'Backend', lng, document })!);
+    const wrapper = mount(LanguageTwinReview, {
+      props: { resumeId: 'labels', title: 'Backend' },
+      global: { stubs: { NuxtLink: true } },
+    });
+    await flushPromises();
+    expect(wrapper.findAll('li').map((item) => item.text())).toContain(line);
+    wrapper.unmount();
+  });
+
   it('copies a Vietnamese resume into an unpublished English draft', () => {
     const document = resume();
     const before = structuredClone(document);

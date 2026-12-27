@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 
+import HeldWorkNotice from '../app/HeldWorkNotice.vue';
 import {
   AlertDialog,
+  AlertDialogBody,
   AlertDialogContent,
   AlertDialogFooter,
   AlertDialogHeader,
+  AlertDialogIntro,
   AlertDialogTitle,
 } from '../ui/alert-dialog';
 import { Button } from '../ui/button';
@@ -55,6 +58,11 @@ function onOpenChange(open: boolean): void {
       <AlertDialogHeader>
         <AlertDialogTitle>{{ title }}</AlertDialogTitle>
       </AlertDialogHeader>
+      <AlertDialogBody>
+        <AlertDialogIntro>
+          <HeldWorkNotice />
+        </AlertDialogIntro>
+      </AlertDialogBody>
       <AlertDialogFooter>
         <Button
           data-action="evidence-disconnect-cancel"

@@ -25,6 +25,7 @@ type PublicRenderRequest struct {
 	JoinInvite       string                    `json:"joinInvite,omitempty"`
 	ProjectLinks     []EntryProjectLink        `json:"projectLinks,omitempty"`
 	ProjectsURL      string                    `json:"projectsUrl,omitempty"`
+	ReviewURL        string                    `json:"reviewUrl,omitempty"`
 }
 
 type EntryProjectLink struct {

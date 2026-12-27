@@ -51,13 +51,14 @@ func (op personalDetailsMutation) Run(ctx context.Context, qtx *store.Queries, m
 	if err = requireLinkAuthority(mutation, &current.Doc, doc); err != nil {
 		return mutationRunResult{}, err
 	}
-	updated, err := op.service.resumes.SaveDocumentTx(
+	writer := op.service.writerFor(mutation)
+	updated, err := writer.SaveDocumentTx(
 		ctx, qtx, mutation.UserID, input.ResumeID, doc, *mutation.ExpectedRevision, mutation.checkpointWrite(),
 	)
 	if err != nil {
 		return mutationRunResult{}, err
 	}
-	if err = requireNextRevision(updated, *mutation.ExpectedRevision); err != nil {
+	if err = writer.RequireSaved(updated, *mutation.ExpectedRevision); err != nil {
 		return mutationRunResult{}, err
 	}
 	response, err := input.Response(updated, updated.Doc, mutation.WireVersion)
@@ -114,6 +115,7 @@ func (s *Service) handleUpdateResumePersonalDetails(w http.ResponseWriter, r *ht
 		},
 		Run:        personalDetailsMutation{service: s},
 		Transition: s.nonDrainingTransition,
+		Review:     reviewProposes,
 	}
 	s.executeMutation(w, r, spec)
 }

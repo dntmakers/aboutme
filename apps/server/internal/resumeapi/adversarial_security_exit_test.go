@@ -123,6 +123,7 @@ func TestEveryRoute_NoSession_401(t *testing.T) {
 
 func TestMultipartOnlyOnPhotoUpload(t *testing.T) {
 	h := newResumeAPITestHarness(t)
+	h.service.changeReviewEnabled = true
 	storageCalls := &securityExitCountingBackend{Backend: h.service.blobs}
 	idempotencyCalls := &securityExitCountingIdempotency{delegate: h.service.idempotency}
 	h.service.blobs = storageCalls
@@ -174,6 +175,7 @@ func TestMultipartOnlyOnPhotoUpload(t *testing.T) {
 
 func TestEveryMutation_MediaTypeMatrix_PreflightIsolation(t *testing.T) {
 	h := newResumeAPITestHarness(t)
+	h.service.changeReviewEnabled = true
 	storageCalls := &securityExitCountingBackend{Backend: h.service.blobs}
 	idempotencyCalls := &securityExitCountingIdempotency{delegate: h.service.idempotency}
 	h.service.blobs = storageCalls
@@ -345,6 +347,7 @@ func TestSessionRevokedBetweenRequests(t *testing.T) {
 
 func TestGetSafeMethodsBypassCSRFButNotAuth(t *testing.T) {
 	h := newResumeAPITestHarness(t)
+	h.service.changeReviewEnabled = true
 	created := h.createResume(t)
 	checkpoint := seedCheckpointForTest(t, h, created.ID)
 	operations := securityExitOpenAPIResumeOperations(t)
@@ -774,7 +777,7 @@ func securityExitOpenAPIResumeOperations(t *testing.T) []securityExitOpenAPIOper
 
 	var operations []securityExitOpenAPIOperation
 	for path, item := range document.Paths {
-		if !strings.HasPrefix(path, "/resumes") {
+		if !resumeAPIPath(path) {
 			continue
 		}
 		for method, declared := range map[string]*operation{
@@ -841,7 +844,7 @@ func securityExitMutationRequest(t *testing.T, h *resumeAPITestHarness,
 		request.Header.Set(auth.CSRFHeaderName, h.csrfToken)
 	}
 	request.Header.Set("Idempotency-Key", uuid.NewString())
-	if (operation.Method != http.MethodPost || operation.Path != apiResumePath) && !checkpointDeletionOperation(operation.OperationID) {
+	if (operation.Method != http.MethodPost || operation.Path != apiResumePath) && !versionlessOperation(operation.OperationID) {
 		request.Header.Set("If-Match", fmt.Sprintf(`"r%d"`, revision))
 	}
 	if contentType != "" {

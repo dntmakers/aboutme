@@ -87,6 +87,7 @@ export interface GuideCopy {
   readonly tryRequest: {
     readonly heading: string;
     readonly examples: readonly string[];
+    readonly note: string;
     readonly after: string;
   };
   readonly privacy: {
@@ -147,6 +148,15 @@ export const guideCopy: WorkspaceCopy<GuideCopy> = {
         'Đọc và chỉnh sửa dự án trong thư viện, và gắn dự án vào CV. Thay '
         + 'đổi trên một dự án đang hiện trên CV đã xuất bản sẽ công khai '
         + 'ngay.',
+        'Đánh giá một CV hoặc so sánh CV với tin tuyển dụng theo hướng '
+        + 'dẫn của aboutme.vn. Tin tuyển dụng ở lại trong cuộc trò chuyện '
+        + 'với trợ lý; aboutme.vn không nhận nội dung đó.',
+        'Đọc trang Kỹ năng của bạn để gợi ý khoảng trống và bước tiếp '
+        + 'theo cho vị trí bạn nhắm tới. Đó là lời khuyên, không phải điểm '
+        + 'số.',
+        'Đặt câu hỏi luyện phỏng vấn từ CV, dự án và tin tuyển dụng bạn '
+        + 'dán vào cuộc trò chuyện. aboutme.vn không lưu câu hỏi, câu trả '
+        + 'lời hay tin tuyển dụng.',
       ],
       cannotHeading: 'Không được phép',
       cannot: [
@@ -158,6 +168,8 @@ export const guideCopy: WorkspaceCopy<GuideCopy> = {
         'Xem lượt xem, xuất PDF hoặc nhập hồ sơ LinkedIn.',
         'Lưu thứ mà trình chỉnh sửa sẽ từ chối. Mọi thay đổi đều qua cùng '
         + 'các bước kiểm tra.',
+        'Xác nhận một kỹ năng, gắn bằng chứng GitHub hoặc chấm điểm bạn. '
+        + 'Bằng chứng do bạn tự gắn trong mục Dự án.',
       ],
       scope: 'Quyền áp dụng cho mọi CV trong tài khoản; không giới hạn được '
         + 'cho riêng một CV.',
@@ -196,14 +208,14 @@ export const guideCopy: WorkspaceCopy<GuideCopy> = {
       },
       loginStep: {
         line: [t('Đăng nhập. Trên trang aboutme.vn, kiểm tra bên yêu cầu '
-          + 'truy cập là claude.ai và nơi quay lại là ứng dụng trên máy '
-          + 'tính này (localhost), rồi chọn '), b('Cho phép'),
+          + 'truy cập là claude.ai và nơi quay lại là trợ lý trên thiết '
+          + 'bị này (localhost), rồi chọn '), b('Cho phép'),
         t('. Bạn cần cho phép mỗi lần đăng nhập lại.')],
         command: loginCommand,
         scrollLabel: 'Lệnh đăng nhập máy chủ aboutme',
       },
       removeStep: [t('Để gỡ, chạy '), c('claude mcp remove aboutme'),
-        t(', rồi vào '), b('Cài đặt'), t(' > '), b('Tác nhân đã kết nối'),
+        t(', rồi vào '), b('Cài đặt'), t(' > '), b('Trợ lý AI đã kết nối'),
         t(' trên aboutme.vn để thu hồi quyền của Claude Code.')],
       copyCommandLabel: 'Sao chép lệnh',
       commandCopied: 'Đã sao chép lệnh.',
@@ -218,7 +230,17 @@ export const guideCopy: WorkspaceCopy<GuideCopy> = {
         + 'công ty, ngày tháng và số liệu.',
         'Viết lại các gạch đầu dòng ở công việc gần nhất để nêu kết quả '
         + 'trước, nhưng không thêm điều tôi chưa làm.',
+        'Đánh giá CV “Backend 2026” của tôi theo hướng dẫn của aboutme.',
+        'So sánh CV “Backend 2026” của tôi với tin tuyển dụng này theo '
+        + 'hướng dẫn của aboutme: (dán tin vào đây)',
+        'Dựa trên CV “Backend 2026”, tôi cần làm gì để ứng tuyển vị trí '
+        + 'Senior Backend Engineer? Hãy dùng hướng dẫn lộ trình nghề nghiệp '
+        + 'của aboutme.',
+        'Giúp tôi luyện phỏng vấn với CV “Backend 2026” và tin tuyển dụng '
+        + 'này theo hướng dẫn của aboutme: (dán tin vào đây)',
       ],
+      note: 'Kết quả là gợi ý, không phải điểm số. Hãy kiểm tra từng ý '
+        + 'trước khi dùng.',
       after: 'Mở CV trong trình chỉnh sửa để xem lại thay đổi. Thay đổi trên '
         + 'CV đã xuất bản sẽ công khai ngay; với CV chưa xuất bản, hãy tự '
         + 'xuất bản khi bạn sẵn sàng.',
@@ -227,7 +249,7 @@ export const guideCopy: WorkspaceCopy<GuideCopy> = {
       heading: 'Quyền riêng tư và quyền kiểm soát',
       points: [
         plain('Bạn duyệt từng kết nối trên aboutme.vn. Trang cấp quyền ghi '
-          + 'tên ứng dụng, nơi bạn sẽ quay lại, và hai quyền: Đọc CV và '
+          + 'tên trợ lý, nơi bạn sẽ quay lại, và hai quyền: Đọc CV và '
           + 'Chỉnh sửa CV.'),
         [t('Chỉ cho phép yêu cầu do chính bạn vừa bắt đầu. Nếu trang cấp '
           + 'quyền mở ra khi bạn không kết nối gì, hãy chọn '),
@@ -239,20 +261,20 @@ export const guideCopy: WorkspaceCopy<GuideCopy> = {
         a('Chính sách quyền riêng tư', '/privacy'), t('.')],
         [t('Thu hồi bất cứ lúc nào trong '),
           a('Cài đặt', settingsSessionsPath),
-          t(' > Tác nhân đã kết nối. Yêu cầu tiếp theo của trợ lý sẽ bị từ '
+          t(' > Trợ lý AI đã kết nối. Yêu cầu tiếp theo của trợ lý sẽ bị từ '
             + 'chối; các thay đổi đã lưu vẫn còn.')],
       ],
     },
     otherApps: {
-      heading: 'Ứng dụng khác',
+      heading: 'Trợ lý AI khác',
       requirements: [
         t('Để dùng '), c(mcpServerUrl),
-        t(', ứng dụng cần hỗ trợ MCP từ xa (Streamable HTTP) và đăng nhập '
-          + 'OAuth. Ứng dụng phải tự đăng ký hoặc dùng tài liệu mô tả ứng '
+        t(', trợ lý AI cần hỗ trợ MCP từ xa (Streamable HTTP) và đăng nhập '
+          + 'OAuth. Trợ lý phải tự đăng ký hoặc dùng tài liệu mô tả ứng '
           + 'dụng (client ID metadata document) qua HTTPS.'),
       ],
-      limits: plain('Ứng dụng chỉ chạy máy chủ MCP cục bộ, chỉ nhận khóa '
-        + 'API, hoặc quay về một địa chỉ riêng của ứng dụng thay vì https '
+      limits: plain('Trợ lý chỉ chạy máy chủ MCP cục bộ, chỉ nhận khóa '
+        + 'API, hoặc quay về một địa chỉ riêng của mình thay vì https '
         + 'hay localhost thì chưa kết nối được.'),
     },
     troubleshooting: {
@@ -270,13 +292,13 @@ export const guideCopy: WorkspaceCopy<GuideCopy> = {
             + 'nối lại từ trợ lý.'),
         },
         {
-          question: 'Trang báo bạn đã có 10 trợ lý được kết nối.',
+          question: 'Trang báo bạn đã có 10 trợ lý AI được kết nối.',
           answer: [t('Thu hồi một trợ lý cũ trong '),
             a('Cài đặt', settingsSessionsPath), t(', rồi kết nối lại.')],
         },
         {
           question: 'Báo quá nhiều lần thử.',
-          answer: plain('aboutme.vn giới hạn số lần ứng dụng đăng ký và '
+          answer: plain('aboutme.vn giới hạn số lần trợ lý đăng ký và '
             + 'đăng nhập. Đợi đến một giờ rồi thử lại.'),
         },
         {
@@ -332,6 +354,14 @@ export const guideCopy: WorkspaceCopy<GuideCopy> = {
         'Read and edit the projects in your library and link them to your '
         + 'resumes. A change to a project shown on a published resume is '
         + 'public at once.',
+        'Review a resume, or compare it with a job post, using '
+        + 'aboutme.vn\'s guide. The job post stays in your chat with the '
+        + 'assistant; aboutme.vn does not receive it.',
+        'Read your Skills page to suggest gaps and next steps for the '
+        + 'role you want. It is advice, not a score.',
+        'Ask interview practice questions drawn from your resume, your '
+        + 'projects and a job post you paste in the chat. aboutme.vn keeps '
+        + 'none of the questions, answers or the post.',
       ],
       cannotHeading: 'Cannot',
       cannot: [
@@ -343,6 +373,8 @@ export const guideCopy: WorkspaceCopy<GuideCopy> = {
         'See view counts, export a PDF, or import from LinkedIn.',
         'Save anything the editor would reject. Every change passes the '
         + 'same checks.',
+        'Confirm a skill, attach GitHub evidence, or score you. You '
+        + 'attach evidence yourself under Projects.',
       ],
       scope: 'Access covers every resume in your account; you cannot '
         + 'limit it to one resume.',
@@ -363,7 +395,7 @@ export const guideCopy: WorkspaceCopy<GuideCopy> = {
           t(', choose it.')],
         [t('An aboutme.vn page opens. Sign in if asked, check that the '
           + 'request names Claude and returns to claude.ai, then choose '),
-        b('Approve'), t('.')],
+        b('Allow'), t('.')],
         [t('In a chat, choose '), b('+'), t(', then '), b('Connectors'),
           t(', and turn on aboutme.vn.')],
       ],
@@ -382,15 +414,15 @@ export const guideCopy: WorkspaceCopy<GuideCopy> = {
       },
       loginStep: {
         line: [t('Sign in. On the aboutme.vn page, check that claude.ai '
-          + 'is requesting access and approval returns to an app on this '
-          + 'computer (localhost), then choose '), b('Approve'),
-        t('. You need to approve each time you sign in again.')],
+          + 'is requesting access and you return to an assistant on this '
+          + 'device (localhost), then choose '), b('Allow'),
+        t('. You need to allow it each time you sign in again.')],
         command: loginCommand,
         scrollLabel: 'Command to sign in to aboutme',
       },
       removeStep: [t('To remove it, run '), c('claude mcp remove aboutme'),
         t(', then revoke Claude Code\'s access in aboutme.vn '), b('Settings'),
-        t(' > '), b('Connected agents'), t('.')],
+        t(' > '), b('Connected AI assistants'), t('.')],
       copyCommandLabel: 'Copy command',
       commandCopied: 'Copied the command.',
       commandCopyFailed: 'Could not copy. Select the command and copy it '
@@ -404,7 +436,18 @@ export const guideCopy: WorkspaceCopy<GuideCopy> = {
         + 'names, dates, and numbers exactly.',
         'Rewrite the bullets in my latest job to lead with results, '
         + 'without adding anything I did not do.',
+        'Review my resume “Backend 2026” with the aboutme guide.',
+        'Compare my resume “Backend 2026” with this job post using the '
+        + 'aboutme guide: (paste the post here)',
+        'From my resume “Backend 2026”, what should I do next to apply '
+        + 'for a Senior Backend Engineer role? Use the aboutme career path '
+        + 'guide.',
+        'Help me practice for an interview with my resume “Backend 2026” '
+        + 'and this job post, using the aboutme guide: (paste the post '
+        + 'here)',
       ],
+      note: 'The result is advice, not a score. Check each point before '
+        + 'you use it.',
       after: 'Open the resume in the editor to review the changes. Changes '
         + 'to a published resume are public at once; publish an unpublished '
         + 'one yourself when you are ready.',
@@ -413,9 +456,9 @@ export const guideCopy: WorkspaceCopy<GuideCopy> = {
       heading: 'Privacy and control',
       points: [
         plain('You approve each connection on aboutme.vn. The approval '
-          + 'page names the app, where you return, and two permissions: '
+          + 'page names the assistant, where you return, and two permissions: '
           + 'Read resumes and Write resumes.'),
-        [t('Approve only a request you just started. If an approval page '
+        [t('Allow only a request you just started. If an approval page '
           + 'opens when you did not connect anything, choose '),
         b('Deny'), t('.')],
         plain('The assistant never gets your password or sign-in session, '
@@ -424,20 +467,20 @@ export const guideCopy: WorkspaceCopy<GuideCopy> = {
           + 'chose, under that service\'s policy. See the '),
         a('Privacy Policy', '/privacy'), t('.')],
         [t('Revoke any time in '), a('Settings', settingsSessionsPath),
-          t(' > Connected agents. The assistant\'s next request is '
+          t(' > Connected AI assistants. The assistant\'s next request is '
             + 'refused; changes it already saved stay.')],
       ],
     },
     otherApps: {
-      heading: 'Other apps',
+      heading: 'Other AI assistants',
       requirements: [
         t('To use '), c(mcpServerUrl),
-        t(', an app needs remote MCP support (Streamable HTTP) and OAuth '
-          + 'sign-in. It must support automatic client registration or '
+        t(', an AI assistant needs remote MCP support (Streamable HTTP) and '
+          + 'OAuth sign-in. It must support automatic client registration or '
           + 'use a client ID metadata document served over HTTPS.'),
       ],
-      limits: plain('Apps that only run local MCP servers, only accept '
-        + 'API keys, or return to an app-specific address instead of '
+      limits: plain('Assistants that only run local MCP servers, only '
+        + 'accept API keys, or return to an address of their own instead of '
         + 'https or localhost cannot connect yet.'),
     },
     troubleshooting: {
@@ -455,14 +498,15 @@ export const guideCopy: WorkspaceCopy<GuideCopy> = {
             + 'the connection again from your assistant.'),
         },
         {
-          question: 'The page says you already have 10 connected agents.',
+          question: 'The page says you already have 10 connected AI '
+            + 'assistants.',
           answer: [t('Revoke an old one in '),
             a('Settings', settingsSessionsPath), t(', then connect '
               + 'again.')],
         },
         {
           question: 'It says there were too many attempts.',
-          answer: plain('aboutme.vn limits how often apps register and '
+          answer: plain('aboutme.vn limits how often assistants register and '
             + 'sign in. Wait up to an hour and try again.'),
         },
         {

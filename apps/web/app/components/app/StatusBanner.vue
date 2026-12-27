@@ -9,10 +9,12 @@ const props = defineProps<{
   readonly title?: string;
   readonly testid?: string;
   readonly focusOnMount?: boolean;
+  readonly alertIcon?: boolean;
   readonly class?: string;
 }>();
 const root = ref<{ $el?: HTMLElement } | null>(null);
-const icon = computed(() => (props.kind === 'error' ? CircleAlert : Info));
+const icon = computed(() =>
+  props.kind === 'error' || props.alertIcon ? CircleAlert : Info);
 onMounted(() => {
   if (props.focusOnMount) root.value?.$el?.focus();
 });
@@ -23,7 +25,11 @@ defineExpose({ focus: (): void => root.value?.$el?.focus() });
   <Alert
     ref="root"
     :class="
-      cn(kind === 'success' && 'border-border text-foreground', props.class)
+      cn(
+        '[overflow-wrap:anywhere]',
+        kind === 'success' && 'border-border text-foreground',
+        props.class,
+      )
     "
     :data-testid="testid"
     :role="kind === 'error' ? 'alert' : 'status'"

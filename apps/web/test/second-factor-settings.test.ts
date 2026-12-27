@@ -900,8 +900,8 @@ describe('second-factor settings', () => {
     await wrapper.get('[data-testid="passkey-remove-pk-1"]').trigger('click');
     await flushPromises();
     expect(dialogBody().textContent).toContain(
-      'Remove this passkey? Every other device and connected agent will be '
-      + 'signed out.',
+      'Remove this passkey? Every other device and connected AI '
+      + 'assistant will be signed out.',
     );
 
     clickInDialog('[data-action="passkey-remove-confirm"]');
@@ -1041,7 +1041,7 @@ describe('second-factor settings', () => {
     await flushPromises();
     expect(dialogBody().textContent).toContain(
       'Regenerating invalidates your old recovery codes and signs out every '
-      + 'other device and connected agent.',
+      + 'other device and connected AI assistant.',
     );
 
     clickInDialog('[data-action="recovery-regenerate-confirm"]');
@@ -1181,7 +1181,7 @@ describe('second-factor settings', () => {
     ).toBe(
       'Adding, replacing, or removing a passkey or authenticator app, or '
       + 'regenerating recovery codes, signs out every other device and '
-      + 'connected agent. This device stays signed in.',
+      + 'connected AI assistant. This device stays signed in.',
     );
   });
 
@@ -1497,7 +1497,7 @@ describe('second-factor settings', () => {
       await flushPromises();
       expect(dialogBody().textContent).toContain(
         'Remove this authenticator app? Every other device and connected '
-        + 'agent will be signed out.',
+        + 'AI assistant will be signed out.',
       );
 
       clickInDialog('[data-action="totp-remove-confirm"]');

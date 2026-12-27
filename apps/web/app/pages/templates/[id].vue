@@ -2,6 +2,7 @@
 import type { SampleLanguage } from '@aboutme/schema/samples';
 import { computed, ref, watch } from 'vue';
 
+import KnowledgeLink from '@/components/knowledge/KnowledgeLink.vue';
 import ResumeDocument from '@/components/resume/ResumeDocument.vue';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
@@ -302,9 +303,13 @@ useHead(computed(() => ({
             </ol>
           </TabsContent>
           <TabsContent value="ats">
-            <p class="mb-3 text-sm text-muted-foreground">
+            <p class="text-sm text-muted-foreground">
               {{ detail.atsHint }}
             </p>
+            <KnowledgeLink
+              class="mt-1 mb-3"
+              slug="ats-basics"
+            />
             <pre
               class="template-paper paper-surface whitespace-pre-wrap p-6
                 font-sans text-sm leading-6"

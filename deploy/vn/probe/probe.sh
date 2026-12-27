@@ -231,7 +231,7 @@ c_bridge_to_host() {
     >/dev/null 2>&1 &
   echo $! >"$work/http.pid"
   for _ in 1 2 3 4 5; do
-    ss -Hltn "sport = :$HOST_PORT" | grep -q . && break
+    [[ -z $(ss -Hltn "sport = :$HOST_PORT") ]] || break
     sleep 1
   done
   body=$(podman run --rm --name "${PREFIX}bridge" --network aboutme "$IMAGE" \

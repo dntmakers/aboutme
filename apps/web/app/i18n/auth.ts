@@ -46,11 +46,14 @@ export type AuthCopy = {
   readonly providers: Readonly<Record<Provider, string>>;
   readonly login: {
     readonly lead: string;
+    readonly reviewLead: string;
     readonly pending: string;
     readonly forgotPassword: string;
+    readonly appProvidersNote: string;
   };
   readonly register: {
     readonly lead: string;
+    readonly reviewLead: string;
     readonly pending: string;
     readonly success: string;
     readonly afterVerify: string;
@@ -58,6 +61,7 @@ export type AuthCopy = {
     readonly noEmail: string;
     readonly noEmailProviders: string;
     readonly closed: string;
+    readonly closedInApp: string;
   };
   readonly forgot: {
     readonly title: string;
@@ -144,11 +148,16 @@ export const authCopy: Record<Locale, AuthCopy> = {
     },
     login: {
       lead: 'Dùng email và mật khẩu của tài khoản.',
+      reviewLead: 'Đăng nhập để góp ý cho CV này.',
       pending: 'Đang đăng nhập…',
       forgotPassword: 'Quên mật khẩu?',
+      appProvidersNote:
+        'Nếu bạn tạo tài khoản bằng Google hoặc LinkedIn, hãy đăng nhập trên '
+        + 'web và thêm mật khẩu trong Cài đặt trước.',
     },
     register: {
       lead: 'Tạo tài khoản để viết và xuất bản CV của bạn.',
+      reviewLead: 'Tạo tài khoản để góp ý cho CV này.',
       pending: 'Đang tạo tài khoản…',
       success: 'Hãy kiểm tra email để xác minh địa chỉ của bạn.',
       afterVerify: 'sau khi bạn xác minh email.',
@@ -159,6 +168,7 @@ export const authCopy: Record<Locale, AuthCopy> = {
       closed:
         'Đăng ký bằng email đang tạm đóng. Hãy tiếp tục bằng một trong các '
         + 'tài khoản sau.',
+      closedInApp: 'Đăng ký bằng email đang tạm đóng.',
     },
     forgot: {
       title: 'Quên mật khẩu',
@@ -241,11 +251,16 @@ export const authCopy: Record<Locale, AuthCopy> = {
     },
     login: {
       lead: 'Use the email and password for your account.',
+      reviewLead: 'Sign in to send your feedback.',
       pending: 'Signing in…',
       forgotPassword: 'Forgot password?',
+      appProvidersNote:
+        'If you made your account with Google or LinkedIn, first sign in on '
+        + 'the web and add a password in Settings.',
     },
     register: {
       lead: 'Create an account to build and publish your resumes.',
+      reviewLead: 'Sign up to send your feedback.',
       pending: 'Creating account…',
       success: 'Check your email to verify your address.',
       afterVerify: 'after you verify your email.',
@@ -257,6 +272,7 @@ export const authCopy: Record<Locale, AuthCopy> = {
       closed:
         'Email sign-up is temporarily closed. Continue with one of these '
         + 'accounts instead.',
+      closedInApp: 'Email sign-up is temporarily closed.',
     },
     forgot: {
       title: 'Forgot password',

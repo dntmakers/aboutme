@@ -37,94 +37,37 @@ const pinnedUse = (uses, action, label) => {
 };
 
 const repositoryId = "1318874703";
-const repositoryGuard = `github.repository_id == ${repositoryId} && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'`;
 const renewalGuard = `github.repository_id == ${repositoryId} && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule')`;
 
 function guardAdmits(condition, github) {
-  assert.ok([repositoryGuard, renewalGuard].includes(condition));
+  assert.equal(condition, renewalGuard);
   assert.match(condition, /^[\w.' =&/()|-]+$/, "guard uses only comparisons");
   return Function("github", `return ${condition}`)(github);
 }
 
-function checkApprovalProbe(workflow) {
-  const condition = repositoryGuard;
-  const job = (name, stepName, text) => ({
-    name, if: condition, "runs-on": "ubuntu-24.04", "timeout-minutes": 2,
-    permissions: {}, steps: [{ name: stepName, run: `echo '${text}'` }],
-  });
-  assert.deepEqual(workflow, {
-    name: "Approval probe", on: { workflow_dispatch: null }, permissions: {},
-    concurrency: { group: "approval-probe", "cancel-in-progress": false },
-    jobs: {
-      "prepare-request": job("Prepare request", "Prepare harmless request", "Harmless approval probe request prepared."),
-      "record-approval": {
-        ...job("Record approval", "Record harmless approval", "Harmless approval probe approved."),
-        needs: ["prepare-request"], environment: "approval-probe",
-      },
-    },
-  }, "approval probe must retain the harmless main-only gated contract");
-}
-
-test("approval probe has only fixed echoes and a main-only environment gate", () => {
-  checkApprovalProbe(readWorkflow("approval-probe"));
-});
-
-test("run guards admit the repository under both names and nothing else", () => {
-  const guards = [
-    ...Object.values(readWorkflow("approval-probe").jobs).map((job) => [job.if, repositoryGuard, false]),
-    [readWorkflow("vmonitor-renew").jobs.renew.if, renewalGuard, true],
-  ];
+test("the renewal guard admits the repository under both names and nothing else", () => {
+  const condition = readWorkflow("vmonitor-renew").jobs.renew.if;
   const dispatch = { ref: "refs/heads/main", event_name: "workflow_dispatch" };
-  for (const [condition, expected, scheduled] of guards) {
-    assert.equal(condition, expected);
-    for (const repository of ["dannyota/aboutme", "dntmakers/aboutme"]) {
-      assert.equal(guardAdmits(condition, { ...dispatch, repository, repository_id: repositoryId }), true, repository);
-      assert.equal(guardAdmits(condition, { ...dispatch, repository, repository_id: repositoryId, event_name: "schedule" }), scheduled, repository);
-    }
-    for (const github of [
-      { ...dispatch, repository: "fork/aboutme", repository_id: "999", event_name: "schedule" },
-      { ...dispatch, repository: "dannyota/aboutme", repository_id: repositoryId, ref: "refs/heads/topic", event_name: "schedule" },
-      { ...dispatch, repository: "dannyota/aboutme", repository_id: "1" },
-      { ...dispatch, repository: "fork/aboutme", repository_id: "999" },
-      { ...dispatch, repository: "dntmakers/aboutme", repository_id: `${repositoryId}0` },
-      { ...dispatch, repository: "dannyota/aboutme", repository_id: repositoryId, ref: "refs/heads/topic" },
-      { ...dispatch, repository: "dannyota/aboutme", repository_id: repositoryId, event_name: "push" },
-    ]) {
-      assert.equal(guardAdmits(condition, github), false, JSON.stringify(github));
+  for (const repository of ["dannyota/aboutme", "dntmakers/aboutme"]) {
+    for (const event_name of ["workflow_dispatch", "schedule"]) {
+      assert.equal(guardAdmits(condition, { ...dispatch, repository, repository_id: repositoryId, event_name }), true, repository);
     }
   }
-  for (const name of ["approval-probe", "vmonitor-renew"]) {
-    assert.doesNotMatch(read(`.github/workflows/${name}.yml`), /dannyota|dntmakers|github\.repository ==/, `${name}: no repository name pin`);
-  }
-});
-
-test("approval probe rejects trigger, authority, gate, and execution drift", () => {
-  for (const mutate of [
-    (workflow) => { workflow.on.push = null; },
-    (workflow) => { workflow.permissions = { contents: "read" }; },
-    (workflow) => { workflow.env = { TOKEN: "${{ secrets.GITHUB_TOKEN }}" }; },
-    (workflow) => { workflow.concurrency["cancel-in-progress"] = true; },
-    (workflow) => { workflow.jobs["prepare-request"].environment = "approval-probe"; },
-    (workflow) => { workflow.jobs["record-approval"].if = workflow.jobs["record-approval"].if.replace(`github.repository_id == ${repositoryId}`, "github.repository == 'dannyota/aboutme'"); },
-    (workflow) => { delete workflow.jobs["record-approval"].environment; },
-    (workflow) => { workflow.jobs["record-approval"].environment = "production"; },
-    (workflow) => { delete workflow.jobs["record-approval"].needs; },
-    ...["prepare-request", "record-approval"].flatMap((name) => [
-      (workflow) => { delete workflow.jobs[name].if; },
-      (workflow) => { workflow.jobs[name].permissions = { contents: "write" }; },
-      (workflow) => { workflow.jobs[name]["timeout-minutes"] = 30; },
-      (workflow) => { workflow.jobs[name].steps[0].run = "echo '${{ github.actor }}'"; },
-      (workflow) => { workflow.jobs[name].steps.push({ uses: "actions/checkout@main" }); },
-      (workflow) => { workflow.jobs[name].steps[0].env = { TOKEN: "${{ github.token }}" }; },
-    ]),
+  for (const github of [
+    { ...dispatch, repository: "fork/aboutme", repository_id: "999", event_name: "schedule" },
+    { ...dispatch, repository: "dannyota/aboutme", repository_id: repositoryId, ref: "refs/heads/topic", event_name: "schedule" },
+    { ...dispatch, repository: "dannyota/aboutme", repository_id: "1" },
+    { ...dispatch, repository: "fork/aboutme", repository_id: "999" },
+    { ...dispatch, repository: "dntmakers/aboutme", repository_id: `${repositoryId}0` },
+    { ...dispatch, repository: "dannyota/aboutme", repository_id: repositoryId, ref: "refs/heads/topic" },
+    { ...dispatch, repository: "dannyota/aboutme", repository_id: repositoryId, event_name: "push" },
   ]) {
-    const workflow = readWorkflow("approval-probe");
-    mutate(workflow);
-    assert.throws(() => checkApprovalProbe(workflow), /harmless main-only gated contract/);
+    assert.equal(guardAdmits(condition, github), false, JSON.stringify(github));
   }
+  assert.doesNotMatch(read(".github/workflows/vmonitor-renew.yml"), /dannyota|dntmakers|github\.repository ==/, "vmonitor-renew: no repository name pin");
 });
 
-const proseJobs = ["macos-tooling", "vn-infra", "server", "server-integration", "server-resumeapi", "web", "web-e2e", "dev-https-proofs"];
+const proseJobs = ["macos-tooling", "vn-infra", "server", "server-integration", "server-resumeapi", "web", "web-e2e", "mobile", "dev-https-proofs", "server-runtime-smoke"];
 const contractJobs = ["contracts", "operational", "dev-https-static"];
 const selectionCondition = "github.event_name != 'pull_request' || needs.preflight.outputs.selection != 'prose'";
 const webE2eCondition = `(${selectionCondition}) && needs.preflight.outputs.selection != 'no-web'`;
@@ -146,7 +89,8 @@ function checkSelection(ci) {
   assert.match(step.run, /gh api "repos\/\$GITHUB_REPOSITORY\/actions\/workflows\/ci\.yml\/runs\?head_sha=\$BEFORE_SHA&event=push&per_page=50"/);
   assert.match(step.run, /python3 -I scripts\/ci-path-selection.py/);
   for (const name of proseJobs) {
-    assert.deepEqual(ci.jobs[name].needs, ["preflight"], `${name}: required preflight`);
+    const needs = name === "server-runtime-smoke" ? ["preflight", "server", "web"] : ["preflight"];
+    assert.deepEqual(ci.jobs[name].needs, needs, `${name}: required preflight`);
     assert.equal(ci.jobs[name].if, name === "web-e2e" ? webE2eCondition : selectionCondition, `${name}: exact selection condition`);
   }
   assert.equal(ci.jobs["web-e2e"].steps.find((step) => step.run?.includes("make web-e2e")).env.WEB_E2E_MUTATIONS,
@@ -799,6 +743,12 @@ if [ "$1" = scan-image ] && [ "$FAIL_STAGE" = scan ]; then exit 1; fi
 `, { mode: 0o700 });
   const stub = `
 sleep() { :; }
+tar() { :; }
+cp() { :; }
+node() {
+  printf 'licences %s\\n' "$3" >> "$TRACE_FILE"
+  [ "$FAIL_STAGE" != licences ]
+}
 timeout() {
   [ "$1" = 30 ] || return 125
   shift
@@ -848,6 +798,8 @@ docker() {
     build) [ "$FAIL_STAGE" != build ] ;;
     inspect) printf 'linux/%s\\n' "$ARCH" ;;
     logs) printf 'docker logs %s\\n' "$2" >> "$TRACE_FILE" ;;
+    create) printf 'licence-root\\n' ;;
+    export) : ;;
     rm)
       [ "$2" = -f ] && [ "$3" = smoke ] || return 125
       printf 'docker rm %s\\n' "$3" >> "$TRACE_FILE" ;;
@@ -867,6 +819,10 @@ docker() {
             probe=status code=1 output='account-delete status failed' ;;
           'media-deletion-status extra')
             probe=queue code=2 output='usage: server media-deletion-status' ;;
+          'totp-key-status extra')
+            probe=key-usage code=2 output='usage: server totp-key-status' ;;
+          'totp-key-status')
+            probe=key-status code=1 output='totp-key-status failed' ;;
           'totp-key-reencrypt extra')
             probe=reencrypt code=1 output='usage: server totp-key-reencrypt' ;;
           *) return 125 ;;
@@ -892,8 +848,8 @@ docker() {
   try {
     for (const name of ["caddy", "server", "web"]) {
       const stages = name === "web"
-        ? ["none", "build", "smoke", "web-get", "web-render-status", "web-render-body", "scan"]
-        : ["none", "build", "smoke", "scan", "probe-usage", "probe-status", "probe-queue", "probe-reencrypt", "probe-output", "probe-timeout", "contents"];
+        ? ["none", "build", "smoke", "web-get", "web-render-status", "web-render-body", "licences", "scan"]
+        : ["none", "build", "smoke", "licences", "scan", "probe-usage", "probe-status", "probe-queue", "probe-key-usage", "probe-key-status", "probe-reencrypt", "probe-output", "probe-timeout", "contents"];
       for (const arch of ["arm64", "amd64"]) {
         for (const stage of stages) {
           rmSync(trace, { force: true });
@@ -931,7 +887,7 @@ docker() {
             assert.ok(commands.includes("report"), "report must run");
             assert.ok(commands.indexOf("scan-image") < commands.indexOf("push"));
             assert.deepEqual(commands.filter((command) => command.startsWith("probe ")),
-              name === "server" ? ["probe usage", "probe status", "probe queue", "probe reencrypt"] : [],
+              name === "server" ? ["probe usage", "probe status", "probe queue", "probe key-usage", "probe key-status", "probe reencrypt"] : [],
               `${name}/${arch}/${stage}: server-only dispatch probes`);
             assert.equal(commands.includes("contents"), name === "server", `${name}/${arch}/${stage}: server-only contents check`);
           }
@@ -952,7 +908,8 @@ const serverRuntimePackages = [
   "xfonts-cyrillic", "xfonts-scalable",
 ];
 const chromiumModes = [
-  "RUN find /ms-playwright/chromium-1248 -type d -exec chmod 0755 {} + \\",
+  "RUN rm -rf /ms-playwright/chromium-1248/*/WidevineCdm \\",
+  "    && find /ms-playwright/chromium-1248 -type d -exec chmod 0755 {} + \\",
   "    && find /ms-playwright/chromium-1248 -type f -exec sh -c 'for file; do \\",
   "        case \"$(head -c 4 \"$file\" | od -An -tx1 | tr -d \" \\n\")\" in \\",
   "            7f454c46|2321*) chmod 0755 \"$file\" ;; \\",
@@ -963,13 +920,14 @@ const chromiumModes = [
 
 function checkServerDockerfile(text) {
   const stages = [...text.matchAll(/^FROM (\S+)(?: AS (\S+))?$/gm)].map((match) => ({ image: match[1], name: match[2] }));
-  assert.deepEqual(stages.map((stage) => stage.name), ["build", "chromium", "runtime"], "server stages");
+  assert.deepEqual(stages.map((stage) => stage.name), ["build", "chromium", "licences", "ubuntu-base", "runtime", "account", undefined], "server stages");
   const image = Object.fromEntries(stages.map((stage) => [stage.name, stage.image]));
   assert.match(image.chromium, /^mcr\.microsoft\.com\/playwright:v[0-9.]+-noble@sha256:[0-9a-f]{64}$/, "Chromium source is the pinned Playwright image");
   assert.match(image.runtime, /^docker\.io\/library\/ubuntu:noble(-[0-9]{8}(\.[0-9]+)?)?@sha256:[0-9a-f]{64}$/, "runtime base is digest-pinned Ubuntu noble");
-  const chromium = text.slice(text.indexOf(`FROM ${image.chromium} AS chromium`), text.indexOf(`FROM ${image.runtime} AS runtime`));
+  const chromium = text.slice(text.indexOf(`FROM ${image.chromium} AS chromium`), text.indexOf(`FROM ${image.licences} AS licences`));
+  assert.equal(image["ubuntu-base"], image.runtime, "the base inventory is read from the runtime's base image");
   assert.equal(chromium.trim(), `FROM ${image.chromium} AS chromium\n\n${chromiumModes}`, "Chromium tree is not writable by group or others");
-  const runtime = text.slice(text.indexOf(`FROM ${image.runtime} AS runtime`));
+  const runtime = text.slice(text.indexOf(`FROM ${image.runtime} AS runtime`), text.indexOf("\nFROM licences AS account"));
   assert.deepEqual(runtime.match(/^ARG UBUNTU_SNAPSHOT=.*$/gm), ["ARG UBUNTU_SNAPSHOT=20261225T000000Z"], "one fixed Ubuntu snapshot");
   assert.ok(runtime.includes("'URIs: https://snapshot.ubuntu.com/ubuntu/'\"${UBUNTU_SNAPSHOT}\"/"), "apt reads only the snapshot");
   assert.deepEqual(runtime.match(/from=chromium\S*/g), [
@@ -1017,6 +975,52 @@ test("server runtime is pinned Ubuntu noble with only Playwright's Chromium", ()
     const mutated = mutate(dockerfile);
     assert.notEqual(mutated, dockerfile, `${name}: fixture applies`);
     assert.throws(() => checkServerDockerfile(mutated), diagnostic, name);
+  }
+});
+
+const publicationJobs = {
+  eligibility: { name: "Release eligibility" },
+  build: { name: "Build ${{ matrix.name }} ${{ matrix.arch }}", matrix: { name: ["server", "web", "caddy"], arch: ["arm64", "amd64"] } },
+  image: { name: "Index ${{ matrix.name }}", matrix: { name: ["server", "web", "caddy"] } },
+  release: { name: "Publish release" },
+  "observer-image-amd64": { name: "Build observer amd64" },
+};
+
+function checkPublicationNames(release) {
+  for (const [id, want] of Object.entries(publicationJobs)) {
+    const job = release.jobs[id];
+    assert.equal(job?.name, want.name, `${id}: publication name`);
+    if (!want.matrix) {
+      assert.equal(job.strategy, undefined, `${id}: publication matrix`);
+      continue;
+    }
+    const { include = [], ...axes } = job.strategy.matrix;
+    assert.deepEqual(axes, want.matrix, `${id}: publication matrix`);
+    for (const entry of include) {
+      const keys = Object.keys(want.matrix).filter((key) => key in entry);
+      assert.ok(keys.length > 0 && keys.every((key) => want.matrix[key].includes(entry[key])), `${id}: publication matrix include adds a job`);
+    }
+  }
+  for (const [id, job] of Object.entries(release.jobs)) {
+    if (id in publicationJobs) continue;
+    assert.doesNotMatch(job.name, /^(Release eligibility|Publish release|Build |Index )/, `${id}: borrows a publication name`);
+  }
+}
+
+test("release jobs keep the publication names a verifier matches", () => {
+  checkPublicationNames(readWorkflow("release-images"));
+  for (const [name, mutate, diagnostic] of [
+    ...Object.keys(publicationJobs).map((id) => [`${id} renamed`, (release) => { release.jobs[id].name = `${release.jobs[id].name} job`; }, /publication name/]),
+    ["build id changed", (release) => { release.jobs.images = release.jobs.build; delete release.jobs.build; }, /publication name/],
+    ["build component dropped", (release) => { release.jobs.build.strategy.matrix.name.pop(); }, /publication matrix/],
+    ["index component added", (release) => { release.jobs.image.strategy.matrix.name.push("observer"); }, /publication matrix/],
+    ["extra build through include", (release) => { release.jobs.build.strategy.matrix.include.push({ name: "observer" }); }, /include adds a job/],
+    ["matrix on a single job", (release) => { release.jobs.release.strategy = { matrix: { arch: ["amd64"] } }; }, /publication matrix/],
+    ["borrowed name", (release) => { release.jobs["trivy-db"].name = "Publish release"; }, /borrows a publication name/],
+  ]) {
+    const release = readWorkflow("release-images");
+    mutate(release);
+    assert.throws(() => checkPublicationNames(release), diagnostic, name);
   }
 });
 
@@ -1107,7 +1111,7 @@ function checkReleaseContracts(manual, release, action) {
   assert.deepEqual(release.jobs.eligibility.permissions, { contents: "read", actions: "read" });
   assert.deepEqual(release.jobs.release.permissions, { actions: "read", contents: "write" });
   assert.equal(action.runs.using, "composite");
-  assert.deepEqual(action.runs.steps.map((step) => step.id), ["load-ci-tools", "build-release-image", "smoke-test-release-image", "probe-host-operation-dispatch", "check-server-runtime-contents", "install-trivy", "download-trivy-db", "scan-image", "upload-trivy-report"], "shared build-only steps");
+  assert.deepEqual(action.runs.steps.map((step) => step.id), ["load-ci-tools", "build-release-image", "smoke-test-release-image", "probe-host-operation-dispatch", "check-server-runtime-contents", "verify-image-licences", "install-trivy", "download-trivy-db", "scan-image", "upload-trivy-report"], "shared build-only steps");
   assert.equal(action.runs.steps[0].uses, "./.github/actions/ci-tools", "Trivy comes from the ci-tools package");
   for (const step of action.runs.steps) {
     assert.equal(step["continue-on-error"], undefined, `${step.name}: must block on failure`);
@@ -1138,6 +1142,95 @@ function checkReleaseContracts(manual, release, action) {
 
 test("ci requires every job and calls the reusable VN infrastructure workflow", () => {
   checkRequiredGate(readWorkflow("ci"), readWorkflow("vn-infra"));
+});
+
+test("runtime smoke runs the exported binaries of this commit and keeps bounded evidence", () => {
+  const ci = readWorkflow("ci");
+  const smoke = ci.jobs["server-runtime-smoke"];
+  assert.equal(smoke.name, "Server runtime smoke");
+  assert.equal(smoke["runs-on"], "ubuntu-24.04");
+  assert.deepEqual(smoke.permissions, { contents: "read" });
+  assert.match(smoke.steps[0].run, /SMOKE_ENTRY_EPOCH=\$\(date \+%s\).*GITHUB_ENV/, "preparation counts from job entry");
+  const order = Object.keys(ci.jobs);
+  assert.equal(order[order.indexOf("web") + 1], "server-runtime-smoke", "job position");
+  for (const step of smoke.steps) assert.equal(step["continue-on-error"], undefined, `${step.name}: blocks the job`);
+  assert.ok(!smoke.steps.some((step) => /\b(go build|pnpm|make )/.test(step.run ?? "")), "no build or install");
+
+  const uploads = Object.values(ci.jobs).flatMap((job) => job.steps ?? [])
+    .filter((step) => step.uses?.startsWith("actions/upload-artifact@"));
+  const upload = (name) => uploads.find((step) => step.with.name === name);
+  for (const name of ["runtime-server", "runtime-web"]) {
+    assert.equal(upload(name).with["retention-days"], 1, `${name}: retention`);
+    assert.equal(upload(name).with["if-no-files-found"], "error", `${name}: required`);
+    assert.equal(smoke.steps.filter((step) => step.with?.name === name).length, 1, `${name}: download`);
+  }
+  assert.equal(upload("runtime-web").with["include-hidden-files"], true, "Nuxt writes .output");
+  const evidence = upload("server-runtime-smoke");
+  assert.equal(evidence.if, "always()");
+  assert.equal(evidence["timeout-minutes"], 1);
+  assert.equal(evidence.with.path, "server-runtime-smoke/evidence.json");
+  assert.equal(evidence.with["retention-days"], 14);
+  assert.equal(evidence.with["if-no-files-found"], "error", "missing evidence fails");
+});
+
+test("runtime smoke export and join steps produce the manifest the script checks", () => {
+  const ci = readWorkflow("ci");
+  const stepRun = (job, name) => {
+    const step = ci.jobs[job].steps.find((item) => item.name === name);
+    assert.ok(step, `${job}: ${name}`);
+    return step.run;
+  };
+  const directory = mkdtempSync(join(tmpdir(), "runtime-smoke-wiring-"));
+  try {
+    const put = (path, content, mode = 0o644) => {
+      mkdirSync(join(directory, path, ".."), { recursive: true });
+      writeFileSync(join(directory, path), content, { mode });
+    };
+    put("scripts/server-runtime-smoke.sh", read("scripts/server-runtime-smoke.sh"));
+    put("apps/server/.keep", "");
+    put("apps/web/.output/server/index.mjs", "export default 1\n");
+    put("apps/web/.output/server/node_modules/.nitro/pkg/index.js", "1\n");
+    symlinkSync(".nitro/pkg", join(directory, "apps/web/.output/server/node_modules/pkg"));
+    put("bin/go", '#!/bin/sh\nwhile [ "$1" != -o ]; do shift; done\nprintf "%s\\n" "$2" >"$2"\n', 0o755);
+    const run = (script) => spawnSync("bash", ["-eo", "pipefail", "-c", script], {
+      cwd: directory, encoding: "utf8", timeout: 30000,
+      env: { PATH: `${join(directory, "bin")}:${process.env.PATH}`, RUNNER_TEMP: join(directory, "temp"), GITHUB_SHA: sha },
+    });
+    for (const [job, name] of [
+      ["server", "Export the runtime smoke server binaries"],
+      ["web", "Export the runtime smoke web output"],
+    ]) {
+      const result = run(stepRun(job, name));
+      assert.equal(result.status, 0, `${name}: ${result.stderr}`);
+    }
+    for (const half of ["runtime-server/web", "runtime-web/server"]) {
+      rmSync(join(directory, "temp", half), { recursive: true });
+    }
+    const assemble = stepRun("server-runtime-smoke", "Join the artifacts of this commit");
+    const env = { PATH: process.env.PATH, RUNNER_TEMP: join(directory, "temp"), GITHUB_SHA: sha };
+    const shell = (script, extra = {}) => spawnSync("bash", ["-eo", "pipefail", "-c", script], {
+      cwd: directory, encoding: "utf8", timeout: 30000, env: { ...env, ...extra },
+    });
+    assert.notEqual(shell(assemble, { GITHUB_SHA: "b".repeat(40) }).status, 0, "artifacts of another commit");
+    const joined = shell(assemble);
+    assert.equal(joined.status, 0, joined.stderr);
+    const manifest = shell('bash scripts/server-runtime-smoke.sh manifest "$RUNNER_TEMP/runtime"');
+    assert.equal(manifest.status, 0, manifest.stderr);
+    assert.equal(manifest.stdout, readFileSync(join(directory, "temp/runtime.sha256"), "utf8"));
+    assert.equal(manifest.stdout.trim().split("\n").length, 7);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("runtime smoke takes its base images from the release Dockerfiles", () => {
+  const step = readWorkflow("ci").jobs["server-runtime-smoke"].steps
+    .find((item) => item.run?.includes("server-runtime-smoke.sh run"));
+  const result = spawnSync("bash", ["-eo", "pipefail", "-c",
+    step.run.replace(/bash scripts\/server-runtime-smoke\.sh run[\s\S]*$/, 'printf "%s\\n" "$server_base" "$web_base"')],
+  { cwd: root, encoding: "utf8", timeout: 5000 });
+  assert.match(result.stdout,
+    /^mcr\.microsoft\.com\/playwright:\S+@sha256:[0-9a-f]{64}\ndocker\.io\/library\/node:\S+@sha256:[0-9a-f]{64}\n$/);
 });
 
 test("required gate rejects incomplete needs and independent VN triggers", () => {
@@ -1233,7 +1326,7 @@ test("aggregate accepts success and only explicit prose skips", () => {
 test("aggregate rejects unrestricted job and event skips", () => {
   for (const condition of [
     '$event == "pull_request"',
-    '(.key | IN("macos-tooling", "vn-infra", "server", "server-integration", "server-resumeapi", "web", "web-e2e", "dev-https-proofs"))',
+    '(.key | IN("macos-tooling", "vn-infra", "server", "server-integration", "server-resumeapi", "web", "web-e2e", "mobile", "dev-https-proofs", "server-runtime-smoke"))',
   ]) {
     const ci = readWorkflow("ci");
     const step = aggregateStep(ci);
@@ -1307,7 +1400,7 @@ function checkProofCoverage(ci) {
     "totp:replay-concurrent", "totp:primary", "totp:skew", "totp:locale-attempts",
     "totp:replace-recovery", "totp:epoch-disabled", "passkey:primary-disabled",
     "passkey:recovery-attempts", "public", "auth", "editor", "exports", "entry",
-    "publish", "linkedin-import", "password", "privacy", "transport", "mcp",
+    "publish", "shared-review", "linkedin-import", "password", "privacy", "transport", "mcp",
     "mcp-sdk", "mcp-ts-sdk", "sample-start", "linkedin",
   ].sort(), "complete proof coverage");
   const run = job.steps.find((step) => step.env?.PROOFS);
@@ -1336,7 +1429,8 @@ test("preflight gates every large job and publishes the validated comparison bas
   assert.match(comparison.run, /check-released-schemas.sh --commits "\$base" HEAD/);
   for (const [name, job] of Object.entries(ci.jobs)) {
     if (["ci", "preflight"].includes(name)) continue;
-    assert.deepEqual(job.needs, ["preflight"], `${name}: must wait for preflight`);
+    const needs = name === "server-runtime-smoke" ? ["preflight", "server", "web"] : ["preflight"];
+    assert.deepEqual(job.needs, needs, `${name}: must wait for preflight`);
   }
   assert.equal(ci.jobs.ci["timeout-minutes"], 5);
   const docs = ci.jobs.contracts.steps.find((step) => step.env?.DOC_LINK_BASE);
@@ -1371,7 +1465,7 @@ test("CI rejects changed job timeouts", () => {
   for (const name of Object.keys(readWorkflow("vn-infra").jobs)) {
     const vn = readWorkflow("vn-infra");
     for (const minutes of [1, 10, 20, 21]) {
-      const expected = name === "crowdsec-integration" ? 20 : 10;
+      const expected = vnTimeout(name);
       if (minutes === expected) continue;
       vn.jobs[name]["timeout-minutes"] = minutes;
       assert.throws(() => checkJobTimeouts(readWorkflow("ci"), vn), /timeout-minutes/, `${name}/${minutes}`);
@@ -1383,6 +1477,40 @@ test("CI separates event concurrency and keeps every main push run", () => {
   const ci = readWorkflow("ci");
   assert.equal(ci.concurrency.group, "ci-${{ github.event_name }}-${{ github.event_name == 'push' && github.run_id || github.ref }}");
   assert.equal(ci.concurrency["cancel-in-progress"], "${{ github.event_name != 'push' }}");
+});
+
+test("the mobile job builds unsigned and the iOS build stays outside the aggregate", () => {
+  const job = readWorkflow("ci").jobs.mobile;
+  const commands = job.steps.map((step) => step.run ?? "").join("\n");
+  for (const command of [
+    "dart format --output=none --set-exit-if-changed lib test integration_test",
+    "analyze --no-pub --fatal-infos",
+    "test --no-pub",
+    "build appbundle --release",
+    "check-app-config.py android",
+    "python3 -I scripts/copy-to-arb.py --check",
+    "node --no-warnings tool/web-copy.mjs",
+    "python3 -I apps/mobile/scripts/test/check_store_build_test.py",
+  ]) {
+    assert.ok(commands.includes(command), command);
+  }
+  assert.equal(job.permissions, undefined);
+  assert.equal(job.environment, undefined);
+  assert.equal(job.steps.find((step) => step.with?.name === "mobile-unsigned-bundle").with["retention-days"], 7);
+
+  const ios = readWorkflow("mobile-ios");
+  assert.deepEqual(Object.keys(ios.on).sort(), ["push", "schedule", "workflow_dispatch"]);
+  assert.deepEqual(ios.on.push.branches, ["main"]);
+  for (const path of ["apps/mobile/**", "docs/api/openapi.yaml", "packages/schema/**", ".github/workflows/mobile-ios.yml"]) {
+    assert.ok(ios.on.push.paths.includes(path), path);
+  }
+  assert.deepEqual(ios.permissions, { contents: "read" });
+  assert.equal(ios.jobs.ios["runs-on"], "macos-26");
+  assert.equal(ios.jobs.ios["timeout-minutes"], 45);
+  assert.equal(ios.jobs.ios.permissions, undefined);
+  assert.equal(ios.jobs.ios.environment, undefined);
+  assert.ok(ios.jobs.ios.steps.some((step) => step.run?.includes("build ios --release --no-codesign")));
+  assert.doesNotMatch(read(".github/workflows/mobile-ios.yml"), /secrets\./);
 });
 
 test("browser artifacts contain only staged diagnostics and optional review images", () => {
@@ -1647,12 +1775,94 @@ function checkPreflightBases(ci) {
 test("VN keeps database migration in the PostgreSQL job", () => {
   const vn = readWorkflow("vn-infra");
   assert.deepEqual(Object.keys(vn.jobs).sort(), [
-    "check", "crowdsec-integration", "crowdsec-postgresql", "crowdsec-privacy-notice",
+    "check", "crowdsec-integration", "crowdsec-postgresql", "crowdsec-privacy-notice", "key-rotation",
   ]);
   const job = vn.jobs["crowdsec-postgresql"];
   const step = job.steps.find((entry) => entry.run === "sudo bash deploy/vn/tests/crowdsec-migrate-test.sh");
   assert.ok(step, "migration test step");
   assert.ok(!step.if && !step["continue-on-error"], "migration test must block");
+});
+
+function checkSharedFenceStep(vn) {
+  const steps = vn.jobs.check.steps;
+  const step = steps.find((entry) => entry.name === "Test the fence that Go and shell share");
+  assert.ok(step, "shared fence step");
+  assert.ok(!step.if && !step["continue-on-error"], "shared fence test must block");
+  assert.match(step.run, /^sudo bash deploy\/vn\/tests\/pull-fence-test\.sh "\$RUNNER_TEMP\/aboutme-deploy"$/m, "shared fence test runs as root");
+  const loop = steps.find((entry) => entry.name === "Test deployment safety").run;
+  assert.match(loop, /\[ "\$test" = deploy\/vn\/tests\/pull-fence-test\.sh \]/, "the unprivileged loop must leave the root test out");
+}
+
+test("VN runs the shared fence test as root and nowhere else", () => {
+  checkSharedFenceStep(readWorkflow("vn-infra"));
+  for (const mutate of [
+    (steps) => steps.splice(steps.findIndex((step) => step.name === "Test the fence that Go and shell share"), 1),
+    (steps) => { const step = steps.find((entry) => entry.name === "Test the fence that Go and shell share"); step.run = step.run.replace("sudo ", ""); },
+    (steps) => { steps.find((entry) => entry.name === "Test the fence that Go and shell share").if = "false"; },
+  ]) {
+    const vn = readWorkflow("vn-infra");
+    mutate(vn.jobs.check.steps);
+    assert.throws(() => checkSharedFenceStep(vn), /shared fence/);
+  }
+});
+
+const keysSuite = "deploy/vn/tests/host-operations-keys-test.sh";
+
+function checkKeyRotationSections(script, vn) {
+  const listed = script.match(/^case \$section in\n\s*all \| ([a-z |]+)\) ;;$/m)?.[1].split(" | ").sort();
+  assert.ok(listed, "keys suite section list");
+  const used = [...new Set([...script.matchAll(/\bin_section ([a-z0-9_-]+)/g)].map((match) => match[1]))].sort();
+  assert.deepEqual(used, listed, "keys suite guards match its section list");
+  const job = vn.jobs["key-rotation"];
+  assert.deepEqual([...job.strategy.matrix.section].sort(), listed, "key rotation matrix matches the suite sections");
+  assert.deepEqual(Object.keys(job.strategy.matrix), ["section"], "key rotation matrix axis");
+  assert.equal(job.strategy["fail-fast"], false, "every section finishes");
+  assert.equal(job["runs-on"], "ubuntu-24.04");
+  assert.deepEqual(job.permissions, { contents: "read" });
+  assert.equal(job["continue-on-error"], undefined);
+  const run = job.steps.find((step) => step.run);
+  assert.equal(run.run, `bash ${keysSuite} "$SECTION"`);
+  assert.equal(run.env.SECTION, "${{ matrix.section }}");
+  for (const step of job.steps) {
+    assert.equal(step.if, undefined, "key rotation steps are unconditional");
+    assert.equal(step["continue-on-error"], undefined, "key rotation failures block the job");
+  }
+}
+
+test("VN runs every key rotation section in its own matrix job", () => {
+  checkKeyRotationSections(read(keysSuite), readWorkflow("vn-infra"));
+});
+
+test("VN rejects a key rotation matrix that differs from the suite", () => {
+  const script = read(keysSuite);
+  const fixtures = [
+    ["section only in the script", script.replace("| repair) ;;", "| repair | extra) ;;") + "\nif in_section extra; then :; fi\n", () => {}, /matrix matches/],
+    ["unlisted guard", script + "\nif in_section extra; then :; fi\n", () => {}, /guards match/],
+    ["section only in the matrix", script, (job) => job.strategy.matrix.section.push("extra"), /matrix matches/],
+    ["section missing from the matrix", script, (job) => job.strategy.matrix.section.pop(), /matrix matches/],
+    ["fail fast", script, (job) => { delete job.strategy["fail-fast"]; }, /every section finishes/],
+  ];
+  for (const [name, source, mutate, diagnostic] of fixtures) {
+    const vn = readWorkflow("vn-infra");
+    mutate(vn.jobs["key-rotation"]);
+    assert.throws(() => checkKeyRotationSections(source, vn), diagnostic, name);
+  }
+});
+
+test("VN check job leaves the keys suite to its matrix and runs the other suites", () => {
+  const step = readWorkflow("vn-infra").jobs.check.steps.find((item) => item.name === "Test deployment safety");
+  const directory = mkdtempSync(join(tmpdir(), "vn-safety-loop-"));
+  try {
+    mkdirSync(join(directory, "deploy/vn/tests"), { recursive: true });
+    for (const path of [keysSuite, "deploy/vn/tests/host-operations-test.sh", "deploy/vn/tests/watch-test.sh"]) {
+      writeFileSync(join(directory, path), '#!/bin/sh\necho "$0"\n', { mode: 0o755 });
+    }
+    const result = spawnSync("bash", ["-eo", "pipefail", "-c", step.run], { cwd: directory, encoding: "utf8", timeout: 5000 });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, "deploy/vn/tests/host-operations-test.sh\n");
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 test("VN CrowdSec jobs load verified packages before the package proof", () => {
@@ -1682,7 +1892,9 @@ function checkJobTimeouts(ci, vn) {
     "server-resumeapi": 20,
     web: 20,
     "web-e2e": 60,
+    mobile: 30,
     "dev-https-proofs": 40,
+    "server-runtime-smoke": 10,
     ci: 5,
   };
   assert.deepEqual(Object.keys(ci.jobs).sort(), [...Object.keys(timeouts), "vn-infra"].sort(), "CI timeout job set");
@@ -1691,8 +1903,12 @@ function checkJobTimeouts(ci, vn) {
   }
   assert.equal(ci.jobs["vn-infra"]["timeout-minutes"], undefined, "reusable VN caller inherits timeouts");
   for (const [name, job] of Object.entries(vn.jobs)) {
-    assert.equal(job["timeout-minutes"], name === "crowdsec-integration" ? 20 : 10, `VN ${name}: timeout-minutes`);
+    assert.equal(job["timeout-minutes"], vnTimeout(name), `VN ${name}: timeout-minutes`);
   }
+}
+
+function vnTimeout(name) {
+  return ["check", "crowdsec-integration", "key-rotation"].includes(name) ? 20 : 10;
 }
 
 function aggregateStep(ci) {
@@ -1881,6 +2097,13 @@ test("Dependabot contract rejects missing grouping and changed scope or cadence"
           { "dependency-name": "@axe-core/playwright" },
         ],
       },
+      ...[["pub", "/apps/mobile"], ["gradle", "/apps/mobile/android"]].map(([ecosystem, directory]) => ({
+        "package-ecosystem": ecosystem,
+        directories: [directory],
+        schedule: { interval: "weekly" },
+        "open-pull-requests-limit": 2,
+        groups: { [ecosystem]: { patterns: ["*"], "update-types": ["minor", "patch"] } },
+      })),
     ],
   };
   checkDependabot(valid);
@@ -1945,6 +2168,7 @@ test("one conflicting mirror fails even when another mirror matches", () => {
   const fixtures = [
     ["nodejs", (v) => `with: {node-version: '${v}'}`],
     ["golang", (v) => `with: {go-version: '${v}'}`],
+    ["flutter", (v) => `env: {FLUTTER_VERSION: '${v}'}`],
     ["golangci-lint", (v) => `run: sha256sum -c golangci-lint-${v}-linux-amd64.tar.gz`],
     ["govulncheck", (v) => `run: go install golang.org/x/vuln/cmd/govulncheck@v${v}`],
     ["sqlc", (v) => `run: go install github.com/sqlc-dev/sqlc/cmd/sqlc@v${v}`],
@@ -2006,6 +2230,8 @@ function checkDependabot(config) {
       { "dependency-name": "pdfjs-dist" },
     ]],
     ["npm", ["/deploy/dev-https-browser"], [...browserPackages, { "dependency-name": "@axe-core/playwright" }]],
+    ["pub", ["/apps/mobile"], []],
+    ["gradle", ["/apps/mobile/android"], []],
   ];
   const updates = scopes.map(([ecosystem, directories, ignores]) => ({
     "package-ecosystem": ecosystem,
@@ -2051,6 +2277,7 @@ function checkToolMirrors(source, path, expected, seen = new Set()) {
       for (const [key, nested] of Object.entries(value)) {
         if (key === "node-version") check("nodejs", String(nested));
         if (key === "go-version") check("golang", String(nested));
+        if (key === "FLUTTER_VERSION") check("flutter", String(nested));
         walk(nested);
       }
     }
@@ -2325,7 +2552,7 @@ test("renewal workflow keeps its trusted dispatch and credential boundary", () =
     (w) => { w.on.push = null; },
     (w) => { w.jobs.renew.steps[4].env.ACTION = "${{ inputs.action }}"; },
     (w) => { w.jobs.renew.steps[4].env.ACTION = "renew"; },
-    (w) => { w.jobs.renew.if = repositoryGuard; },
+    (w) => { w.jobs.renew.if = w.jobs.renew.if.replace(" || github.event_name == 'schedule'", ""); },
     (w) => { w.on.workflow_dispatch.inputs.action.options.push("other"); },
     (w) => { w.jobs.renew.if = "always()"; },
     (w) => { w.jobs.renew.if = w.jobs.renew.if.replace(`github.repository_id == ${repositoryId}`, "github.repository == 'dannyota/aboutme'"); },
@@ -2366,4 +2593,16 @@ test("renewal workflow keeps its trusted dispatch and credential boundary", () =
     assert.throws(() => checkRenewalWorkflow(workflow));
   }
   assert.ok(!JSON.stringify(readWorkflow("ci")).includes("vmonitor-renew"));
+});
+
+test("every browser spec is registered with the Makefile, the Playwright config and the evidence collector", () => {
+  const specs = readdirSync(`${root}apps/web/e2e`).filter((name) => name.endsWith(".spec.ts"));
+  const makefile = read("Makefile");
+  const config = read("apps/web/e2e/playwright.config.ts");
+  const collector = read("scripts/collect-browser-diagnostics.py");
+  for (const spec of specs) {
+    assert.ok(makefile.includes(spec), `Makefile: ${spec}`);
+    assert.ok(config.includes(spec), `playwright.config.ts: ${spec}`);
+    assert.ok(collector.includes(`"${spec}":`), `collect-browser-diagnostics.py: ${spec}`);
+  }
 });

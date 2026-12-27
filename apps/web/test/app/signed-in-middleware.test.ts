@@ -62,6 +62,7 @@ describe('signed-in.global middleware', () => {
     vi.restoreAllMocks();
     await useRouter().push('/');
     clearNuxtData();
+    clearNuxtState(['aboutme-account-pin', 'aboutme-account-seen']);
     replace = vi.spyOn(useRouter(), 'replace').mockResolvedValue(undefined);
   });
 

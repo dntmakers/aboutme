@@ -140,7 +140,8 @@ while IFS= read -r path; do
   done
   case $path in
     package.json | pnpm-workspace.yaml | pnpm-lock.yaml | apps/web/* | packages/schema/* | \
-      docs/api/openapi.yaml) ;;
+      docs/api/openapi.yaml | scripts/licences/* | third_party/licences/* | \
+      THIRD_PARTY_NOTICES.md) ;;
     *) fail "manifest path is outside the closed source roots: $path" ;;
   esac
   is_secret_like "$path" && fail "secret-like manifest path is forbidden: $path"

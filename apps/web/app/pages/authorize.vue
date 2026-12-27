@@ -8,8 +8,10 @@ import {
   canonicalScopeSet,
   useOAuthConsent,
 } from '../composables/useOAuthConsent';
+import { SessionChangedError } from '../composables/useAuth';
 import StatusBanner from '@/components/app/StatusBanner.vue';
 import { Button } from '@/components/ui/button';
+import { useCapabilities } from '@/composables/useCapabilities';
 import { consentCopy } from '@/i18n/consent';
 import { workspaceTitles } from '@/i18n/meta';
 import { validateReturnPath } from '@/utils/returnPath';
@@ -19,6 +21,7 @@ const copy = computed(() => consentCopy[locale.value]);
 
 useHead({ title: computed(() => workspaceTitles[locale.value].authorize) });
 
+const { changeReview, resolved: reviewResolved } = useCapabilities();
 const route = useRoute();
 const consent = useOAuthConsent();
 
@@ -30,6 +33,13 @@ const state = ref<PageState>('loading');
 const view = ref<OAuthConsentView | null>(null);
 const errorSummary = ref<HTMLElement | null>(null);
 const pending = ref(false);
+const signOutFailed = ref(false);
+const auth = useAuth();
+const shown = ref<{
+  readonly userId: string;
+  readonly email: string;
+} | null>(null);
+const accountChanged = useAccountChanged();
 
 function queryString(value: unknown): string | null {
   return typeof value === 'string' && value !== '' ? value : null;
@@ -37,12 +47,32 @@ function queryString(value: unknown): string | null {
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
-const requestsProjects = computed(() => view.value?.scopes.some(
-  (scope) => scope === 'projects:read' || scope === 'projects:write',
-) ?? false);
+const access = computed(() => copy.value.access(view.value?.scopes ?? []));
+const requestsResumeWrites = computed(
+  () => view.value?.scopes.includes('resumes:write') ?? false,
+);
+const waitingForReview = computed(
+  () => state.value === 'ready' && !reviewResolved.value,
+);
 const requestsProjectWrites = computed(
   () => view.value?.scopes.includes('projects:write') ?? false,
 );
+
+const requestsTrackReads = computed(
+  () => view.value?.scopes.includes('tracks:read') ?? false,
+);
+
+const loopbackHost = computed(() => {
+  if (view.value === null || authorizeQuery === null) return null;
+  try {
+    const url = new URL(authorizeQuery.redirect_uri);
+    return url.protocol === 'http:' && LOOPBACK_HOSTS.has(url.hostname)
+      ? url.hostname
+      : null;
+  } catch {
+    return null;
+  }
+});
 
 const returnToLine = computed(() => {
   if (view.value === null || authorizeQuery === null) return null;
@@ -54,20 +84,7 @@ const returnToLine = computed(() => {
     return null;
   }
   if (url.protocol === 'https:') return copy.value.returnToHost(url.host);
-  if (url.protocol === 'http:' && LOOPBACK_HOSTS.has(url.hostname)) {
-    return copy.value.returnToLoopback(url.hostname);
-  }
-  return null;
-});
-
-const loopbackRedirect = computed(() => {
-  if (view.value === null || authorizeQuery === null) return false;
-  try {
-    const url = new URL(authorizeQuery.redirect_uri);
-    return url.protocol === 'http:' && LOOPBACK_HOSTS.has(url.hostname);
-  } catch {
-    return false;
-  }
+  return loopbackHost.value === null ? null : copy.value.returnToLoopback;
 });
 
 function parseQuery(): OAuthConsentRequest | null {
@@ -106,13 +123,19 @@ function parseQuery(): OAuthConsentRequest | null {
 const authorizeQuery = parseQuery();
 const loginReturnPath = validateReturnPath(route.fullPath);
 
+function loginPath(): string {
+  return loginReturnPath === null
+    ? '/login'
+    : `/login?next=${encodeURIComponent(loginReturnPath)}`;
+}
+
 function loginForSession(): void {
   if (loginReturnPath === null) {
     state.value = 'restart';
     void focusError();
     return;
   }
-  void navigateTo(`/login?next=${encodeURIComponent(loginReturnPath)}`);
+  void navigateTo(loginPath());
 }
 
 async function focusError(): Promise<void> {
@@ -126,8 +149,20 @@ async function load(): Promise<void> {
     await focusError();
     return;
   }
+  state.value = 'loading';
+  shown.value = null;
+  view.value = null;
   try {
-    view.value = await consent.get(authorizeQuery);
+    const consentView = await consent.get(authorizeQuery);
+    await auth.refresh();
+    const user = auth.user.value;
+    if (user === null || auth.csrfToken.value === null) {
+      state.value = 'unavailable';
+      await focusError();
+      return;
+    }
+    shown.value = { userId: user.id, email: user.email };
+    view.value = consentView;
     state.value = 'ready';
   } catch (failure) {
     if (
@@ -154,11 +189,29 @@ function failureState(kind: OAuthConsentFailure['kind']): PageState {
 }
 
 async function submit(decision: OAuthConsentDecision): Promise<void> {
-  if (pending.value || authorizeQuery === null) return;
+  const account = shown.value;
+  if (pending.value || authorizeQuery === null || account === null) return;
   pending.value = true;
+  signOutFailed.value = false;
   state.value = 'ready';
   try {
-    const result = await consent.decide(authorizeQuery, decision);
+    await auth.refresh();
+    if (accountChanged.value) return;
+    const csrfToken = auth.csrfToken.value;
+    if (auth.user.value?.id !== account.userId || csrfToken === null) {
+      if (auth.authState.value === 'anonymous') {
+        loginForSession();
+        return;
+      }
+      state.value = 'unavailable';
+      await focusError();
+      return;
+    }
+    const result = await consent.decide(
+      authorizeQuery,
+      decision,
+      csrfToken,
+    );
     await navigateTo(result.redirectTo, { external: true });
   } catch (failure) {
     if (
@@ -166,6 +219,13 @@ async function submit(decision: OAuthConsentDecision): Promise<void> {
       && failure.kind === 'session-required'
     ) {
       loginForSession();
+      return;
+    }
+    if (
+      failure instanceof OAuthConsentFailure
+      && failure.kind === 'csrf-rejected'
+    ) {
+      await load();
       return;
     }
     state.value = failure instanceof OAuthConsentFailure
@@ -177,6 +237,25 @@ async function submit(decision: OAuthConsentDecision): Promise<void> {
   }
 }
 
+async function useAnotherAccount(): Promise<void> {
+  if (pending.value) return;
+  pending.value = true;
+  signOutFailed.value = false;
+  try {
+    await auth.mutate('/api/v1/auth/logout', { method: 'POST' });
+  } catch (error) {
+    const ended = error instanceof SessionChangedError
+      ? error.kind === 'session_ended'
+      : (error as { statusCode?: number }).statusCode === 401;
+    if (!ended) {
+      signOutFailed.value = !accountChanged.value;
+      pending.value = false;
+      return;
+    }
+  }
+  await navigateTo(loginPath(), { external: true });
+}
+
 onMounted(() => {
   void load();
 });
@@ -184,13 +263,13 @@ onMounted(() => {
 
 <template>
   <main
-    class="mx-auto my-16 w-[calc(100%-2rem)] max-w-[32rem]
+    class="mx-auto my-6 w-[calc(100%-2rem)] max-w-[32rem]
       rounded-[var(--radius-card)] border border-border bg-card p-6
-      sm:p-8"
+      sm:my-16 sm:p-8"
     data-testid="authorize-page"
   >
     <h1
-      class="text-2xl font-extrabold tracking-[-0.02em]"
+      class="text-xl font-extrabold tracking-[-0.02em] sm:text-2xl"
       data-page-title
     >
       <template v-if="view?.clientKind === 'cimd'">
@@ -199,17 +278,11 @@ onMounted(() => {
           dir="ltr"
           data-testid="consent-client-host"
         >{{ view.clientHost }}</bdi>{{
-          requestsProjects
-            ? copy.hostRequestAfterProjects
-            : copy.hostRequestAfter
+          copy.hostRequestAfter(access)
         }}
       </template>
       <template v-else-if="view">
-        {{
-          requestsProjects
-            ? copy.allowClientProjects(view.clientName)
-            : copy.allowClient(view.clientName)
-        }}
+        {{ copy.allowClient(view.clientName, access) }}
       </template>
       <template v-else>
         {{ copy.title }}
@@ -226,14 +299,11 @@ onMounted(() => {
         }}</bdi>{{ copy.selfNamedAfter }}
       </template>
       <template v-else>
+        {{ copy.clientRequestBefore }}
         <strong data-testid="consent-client-name">{{
           view.clientName
         }}</strong>
-        {{
-          requestsProjects
-            ? copy.clientRequestProjects
-            : copy.clientRequest
-        }}
+        {{ copy.clientRequest(access) }}
       </template>
     </p>
     <p
@@ -244,15 +314,23 @@ onMounted(() => {
       {{ returnToLine }}
     </p>
     <p
-      v-if="view?.clientKind === 'cimd' && loopbackRedirect"
+      v-if="loopbackHost !== null"
+      class="mt-1 text-sm text-muted-foreground"
+      data-testid="consent-return-address"
+    >
+      {{ copy.loopbackAddress }} <bdi dir="ltr">{{ loopbackHost }}</bdi>
+    </p>
+    <p
+      v-if="view?.clientKind === 'cimd' && loopbackHost !== null"
       class="mt-2 text-base text-muted-foreground"
       data-testid="consent-loopback-warning"
     >
       {{ copy.loopbackWarning }}
     </p>
     <p
-      v-if="state === 'loading'"
+      v-if="state === 'loading' || waitingForReview"
       class="mt-8 text-base text-muted-foreground"
+      role="status"
     >
       {{ copy.loading }}
     </p>
@@ -301,49 +379,105 @@ onMounted(() => {
         class="divide-y divide-hairline border-y border-hairline"
         data-testid="consent-scopes"
       >
-        <template
+        <div
           v-for="scope in view.scopes"
           :key="scope"
+          class="py-3"
         >
-          <dt class="pt-3 font-medium first:pt-4">
+          <dt class="font-medium">
             {{ copy.scopes[scope].name }}
           </dt>
-          <dd class="pb-3 text-sm text-muted-foreground last:pb-4">
-            {{
-              copy.scopes[scope].description
-            }}
+          <dd class="text-sm text-muted-foreground">
+            {{ copy.scopes[scope].description }}
           </dd>
-        </template>
+        </div>
       </dl>
+      <p
+        v-if="changeReview && requestsResumeWrites"
+        class="text-sm text-muted-foreground"
+        data-testid="consent-review"
+      >
+        {{ copy.reviewNote }}
+      </p>
       <p
         v-if="requestsProjectWrites"
         class="text-sm text-muted-foreground"
         data-testid="consent-projects-public"
       >
-        {{ copy.projectsPublicAtOnce }}
+        {{ changeReview ? copy.projectsReview : copy.projectsPublicAtOnce }}
       </p>
-      <div class="flex flex-wrap gap-2">
+      <p
+        v-if="requestsTrackReads"
+        class="text-sm text-muted-foreground"
+        data-testid="consent-tracks-provider"
+      >
+        {{ copy.tracksToProvider }}
+      </p>
+      <p
+        class="text-sm text-muted-foreground"
+        data-testid="consent-revoke-note"
+      >
+        {{ copy.revokeNote }}
+      </p>
+      <p
+        v-if="shown"
+        class="text-sm text-muted-foreground [overflow-wrap:anywhere]"
+        data-testid="consent-account"
+      >
+        {{ copy.signedInAs }}
+        <bdi class="font-medium text-foreground">{{ shown.email }}</bdi>
+      </p>
+      <StatusBanner
+        v-if="signOutFailed"
+        focus-on-mount
+        kind="error"
+        testid="consent-sign-out-error"
+      >
+        {{ copy.signOutFailed }}
+      </StatusBanner>
+      <div class="flex flex-wrap gap-3">
         <Button
+          class="pointer-coarse:min-h-11"
           data-decision="approve"
-          :disabled="pending"
+          :disabled="pending || accountChanged"
           type="submit"
         >
           {{ pending ? copy.working : copy.approve }}
         </Button>
         <Button
+          class="pointer-coarse:min-h-11"
           data-decision="deny"
-          :disabled="pending"
+          :disabled="pending || accountChanged"
           type="button"
           variant="outline"
           @click="submit('deny')"
         >
           {{ copy.deny }}
         </Button>
+        <Button
+          class="pointer-coarse:min-h-11"
+          data-testid="consent-other-account"
+          :disabled="pending || accountChanged"
+          type="button"
+          variant="ghost"
+          @click="useAnotherAccount"
+        >
+          {{ copy.otherAccount }}
+        </Button>
       </div>
     </form>
     <Button
+      v-if="state === 'unavailable'"
+      class="mt-6 pointer-coarse:min-h-11"
+      data-testid="consent-retry"
+      type="button"
+      @click="load"
+    >
+      {{ copy.retry }}
+    </Button>
+    <Button
       v-if="state === 'reauth' || state === 'restart'"
-      class="mt-6"
+      class="mt-6 pointer-coarse:min-h-11"
       data-testid="consent-sign-in-again"
       type="button"
       @click="state === 'restart' ? navigateTo('/login') : loginForSession()"

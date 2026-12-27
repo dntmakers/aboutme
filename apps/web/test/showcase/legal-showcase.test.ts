@@ -19,17 +19,19 @@ const text = {
       'Trang Cộng đồng: nếu bạn bật tùy chọn này cho một CV, chúng tôi lưu '
       + 'thời điểm bạn bật và vị trí bạn chọn.',
     features:
-      'Các tính năng tùy chọn (xuất bản CV công khai, cho phép lập chỉ mục, '
-      + 'hiện CV trong trang Cộng đồng, kết nối trợ lý AI, đăng nhập bằng '
-      + 'Google hoặc LinkedIn) chỉ chạy khi bạn tự bật',
+      'Các tính năng tùy chọn (xuất bản CV công khai, yêu cầu đăng nhập để '
+      + 'xem, cho phép công cụ tìm kiếm và AI lập chỉ mục, hiện CV trong trang '
+      + 'Cộng đồng, gửi góp ý cho CV của người khác, kết nối GitHub, kết nối '
+      + 'trợ lý AI, xác thực hai bước, đăng nhập bằng Google hoặc LinkedIn) '
+      + 'chỉ chạy khi bạn tự bật',
     public:
-      'Trang Cộng đồng (aboutme.vn/showcase) chỉ hiện những CV mà chủ CV '
-      + 'bật Hiện trong trang Cộng đồng. Trang này hiện ảnh xem trước của CV '
-      + '(họ tên, tiêu đề và ảnh của bạn), mẫu, ngôn ngữ và vị trí bạn chọn, '
-      + 'kèm đường dẫn đến CV. Khi bạn tắt tùy chọn này, hủy xuất bản, hoặc '
-      + 'bật Yêu cầu đăng nhập để xem, CV rời khỏi trang Cộng đồng ngay lập '
-      + 'tức. Trang Cộng đồng không cho công cụ tìm kiếm lập chỉ mục, nhưng '
-      + 'bất kỳ ai truy cập đều có thể xem và sao chép những gì trang '
+      'Trang Cộng đồng (aboutme.vn/showcase) chỉ hiện những CV mà chủ CV bật '
+      + 'Hiện trong trang Cộng đồng. Trang này hiện ảnh xem trước của CV (họ '
+      + 'tên, tiêu đề và ảnh của bạn), mẫu, ngôn ngữ và vị trí bạn chọn, kèm '
+      + 'đường dẫn đến CV. Khi bạn tắt tùy chọn này, hủy xuất bản, hoặc bật '
+      + 'Yêu cầu đăng nhập để xem, CV rời khỏi trang Cộng đồng ngay lập tức. '
+      + 'Chúng tôi đề nghị công cụ tìm kiếm không lập chỉ mục trang Cộng đồng, '
+      + 'nhưng bất kỳ ai truy cập đều có thể xem và sao chép những gì trang '
       + 'hiển thị.',
     content:
       'Nếu bạn bật Hiện trong trang Cộng đồng cho một CV, bạn cũng cho phép '
@@ -42,19 +44,19 @@ const text = {
       'Community showcase: if you turn it on for a resume, we store when you '
       + 'turned it on and the role you picked.',
     features:
-      'Optional features (publishing, search and AI indexing, the community '
-      + 'showcase, connected AI agents, Google or LinkedIn sign-in) run only '
-      + 'when you turn them on',
+      'Optional features (publishing, requiring sign-in to view, search and AI '
+      + 'indexing, the community showcase, sending feedback on someone\'s '
+      + 'resume, the GitHub connection, connected AI assistants, a second '
+      + 'factor, Google or LinkedIn sign-in) run only when you turn them on',
     public:
       'The community showcase (aboutme.vn/showcase) lists only resumes whose '
-      + 'owners turn on Show in the community showcase. It shows the '
-      + 'resume\'s preview image (your name, headline, and photo), its '
-      + 'template, language, and the role you picked, with a link to the '
-      + 'resume. When you turn the option '
-      + 'off, unpublish, or turn on Require sign-in to view, the '
-      + 'resume leaves the showcase right away. Search engines are asked not '
-      + 'to index the showcase, but anyone who visits it can see and copy '
-      + 'what it shows.',
+      + 'owners turn on Show in the community showcase. It shows the resume\'s '
+      + 'preview image (your name, headline, and photo), its template, '
+      + 'language, and the role you picked, with a link to the resume. When '
+      + 'you turn the option off, unpublish, or turn on Require sign-in to '
+      + 'view, the resume leaves the showcase right away. We ask search '
+      + 'engines not to index the showcase, but anyone who visits it can see '
+      + 'and copy what it shows.',
     content:
       'If you turn on Show in the community showcase for a resume, you also '
       + 'let aboutme.vn show its preview image, template, language, and the '
@@ -88,7 +90,8 @@ describe.each(['vi', 'en'] as const)('showcase legal text (%s)', (lng) => {
     const at = items.indexOf(text[lng].collect);
     expect(at).toBeGreaterThan(0);
     expect(items[at - 1]).toMatch(/^(Nội dung|Content):/u);
-    expect(items[at + 1]).toMatch(/^(Phiên đăng nhập|Sessions):/u);
+    expect(items[at + 1]).toMatch(/^(Góp ý cho CV|Feedback on resumes):/u);
+    expect(items[at + 2]).toMatch(/^(Phiên đăng nhập|Sessions):/u);
   });
 
   it('names the showcase in the optional features list', () => {
@@ -106,9 +109,11 @@ describe.each(['vi', 'en'] as const)('showcase legal text (%s)', (lng) => {
   it('adds the Terms paragraph after the first of Your content', () => {
     const paragraphs = section('terms', lng, headings[lng].content)
       .paragraphs!;
-    expect(paragraphs).toHaveLength(3);
+    expect(paragraphs).toHaveLength(4);
     expect(paragraphs[1]).toBe(text[lng].content);
-    expect(paragraphs[2]).toContain(headings[lng].contentNext);
+    expect(paragraphs[2])
+      .toMatch(/^(Khi gửi góp ý|When you send feedback)/u);
+    expect(paragraphs[3]).toContain(headings[lng].contentNext);
   });
 
   it('adds no showcase line under Acceptable use', () => {

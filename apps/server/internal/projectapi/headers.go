@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
+
+	"danny.vn/aboutme/apps/server/internal/resumeclaim"
 )
 
 type mutationHeaders struct {
@@ -71,9 +73,13 @@ func parseMatch(r *http.Request) (int64, *clientError) {
 }
 func revisionTag(revision int64) string { return `"r` + strconv.FormatInt(revision, 10) + `"` }
 
-func identity(method string, id uuid.UUID, revision int64, caller string, body []byte) (string, [32]byte) {
+func identity(method string, id uuid.UUID, revision int64, caller string, source *resumeclaim.Source, body []byte) (string, [32]byte) {
 	operation := sha256.Sum256([]byte("aboutme.project.operation.v1\x00" + method + "\x00" + id.String()))
 	request := append(strconv.AppendInt(nil, revision, 10), 0)
 	request = append(append(request, caller...), 0)
-	return hex.EncodeToString(operation[:]), sha256.Sum256(append(request, body...))
+	request = append(request, body...)
+	if source != nil {
+		request = append(request, "\x00source\x00"+source.Kind+"\x00"+source.Note...)
+	}
+	return hex.EncodeToString(operation[:]), sha256.Sum256(request)
 }

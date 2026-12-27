@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, useId } from 'vue';
+import { computed, nextTick, ref, useId } from 'vue';
 
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -17,6 +17,7 @@ const props = defineProps<{
 }>();
 
 const uid = useId();
+const root = ref<HTMLElement | null>(null);
 const copy = computed(() => projectEvidenceCopy[props.locale]);
 const listing = computed(() => props.picker.listing(props.kind));
 const choosing = computed(() =>
@@ -36,10 +37,32 @@ async function attach(candidate: EvidenceCandidate): Promise<void> {
   await nextTick();
   document.getElementById(rowId(candidate, 'attached'))?.focus();
 }
+
+async function loadRows(run: () => Promise<void>): Promise<void> {
+  if (listing.value.status === 'loading') return;
+  const known = listing.value.items.length;
+  await run();
+  await nextTick();
+  const active = document.activeElement;
+  if (active?.matches('input, textarea') === true) return;
+  if (listing.value.status === 'failed') {
+    root.value?.querySelector<HTMLElement>('[data-action="evidence-retry"]')
+      ?.focus();
+    return;
+  }
+  const rows = root.value?.querySelectorAll<HTMLElement>(
+    '[data-evidence-candidate]');
+  const row = rows?.[known] ?? rows?.[known - 1];
+  (row?.querySelector<HTMLElement>(
+    'button:not(:disabled), [data-evidence-attached]') ?? row)?.focus();
+}
 </script>
 
 <template>
-  <div class="grid gap-3">
+  <div
+    ref="root"
+    class="grid gap-3"
+  >
     <p
       v-if="listing.incomplete"
       class="text-sm text-muted-foreground"
@@ -58,6 +81,7 @@ async function attach(candidate: EvidenceCandidate): Promise<void> {
         class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2
           px-4 py-3"
         :data-evidence-candidate="candidate.candidateId"
+        tabindex="-1"
       >
         <Button
           v-if="choosing"
@@ -151,19 +175,20 @@ async function attach(candidate: EvidenceCandidate): Promise<void> {
           size="sm"
           type="button"
           variant="outline"
-          @click="picker.retry(kind)"
+          @click="loadRows(() => picker.retry(kind))"
         >
           {{ copy.tryAgain }}
         </Button>
       </div>
     </div>
-    <div v-else-if="listing.status === 'ready' && listing.nextPage !== null">
+    <div v-else-if="listing.items.length > 0 && listing.nextPage !== null">
       <Button
+        :aria-disabled="listing.status === 'loading' || undefined"
         data-action="evidence-more"
         size="sm"
         type="button"
         variant="outline"
-        @click="picker.more(kind)"
+        @click="loadRows(() => picker.more(kind))"
       >
         {{ copy.more }}
       </Button>

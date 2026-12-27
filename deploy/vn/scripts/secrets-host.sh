@@ -13,7 +13,7 @@ imported=(google-client-id google-client-secret linkedin-client-id linkedin-clie
   github-evidence-client-id github-evidence-client-secret
   smtp-username smtp-password totp-key-b telegram-bot-token telegram-chat-id)
 replaceable=(auth-email-active-key-id auth-email-active-key password-rate-hmac-key
-  view-pass-key totp-key-a totp-key-b google-client-id google-client-secret
+  totp-key-a totp-key-b google-client-id google-client-secret
   linkedin-client-id linkedin-client-secret smtp-username smtp-password
   github-evidence-client-id github-evidence-client-secret
   telegram-bot-token telegram-chat-id)
@@ -23,6 +23,9 @@ podman_names=(db-admin-password db-migrator-password db-app-password
   linkedin-client-id linkedin-client-secret media-access-key-id
   github-evidence-client-id github-evidence-client-secret
   media-secret-access-key smtp-username smtp-password crowdsec-bouncer-key)
+
+rotation_keys=(totp-key-a totp-key-b view-pass-key)
+release_record=/var/lib/aboutme/release.json
 
 say() { printf 'secrets: %s\n' "$*" >&2; }
 die() {
@@ -34,6 +37,10 @@ member() {
   shift
   for x in "$@"; do [[ $x == "$w" ]] && return 0; done
   return 1
+}
+
+rotation_owned() {
+  member "$1" "${rotation_keys[@]}" && [[ -e $release_record || -L $release_record ]]
 }
 
 require_root_dir() {
@@ -70,6 +77,10 @@ cmd_generate() {
       say "kept $name"
       continue
     }
+    if rotation_owned "$name"; then
+      say "skipped $name: operations.sh owns it"
+      continue
+    fi
     case $name in
       auth-email-active-key-id) printf k1 | store "$name" 0 ;;
       *-password | pgbackrest-cipher-pass) hex48 | store "$name" 0 ;;
@@ -105,8 +116,12 @@ write_pgbackrest_conf() {
 cmd_import() {
   local name=$1 replace=0
   [[ ${2-} == --replace ]] && replace=1
+  [[ $name != view-pass-key ]] || die "view-pass-key is only generated on the host"
   member "$name" "${imported[@]}" "${replaceable[@]}" || die "$name is not an importable name"
   ((!replace)) || member "$name" "${replaceable[@]}" || die "$name cannot be replaced"
+  if rotation_owned "$name" || { member "$name" "${rotation_keys[@]}" && ((replace)) && [[ -e $dir/$name || -L $dir/$name ]]; }; then
+    die "$name changes only through operations.sh"
+  fi
   case $name in
     telegram-bot-token | telegram-chat-id)
       store_telegram "$name" "$replace"
@@ -188,6 +203,7 @@ cmd_podman_sync() {
   if [[ ${1-} == --replace ]]; then
     name=$2
     member "$name" "${podman_names[@]}" || die 'not a Podman secret'
+    ! rotation_owned "$name" || die "$name changes only through operations.sh"
     podman secret rm "$name" >/dev/null 2>&1 || true
     podman secret create "$name" "$dir/$name" >/dev/null
     say "replaced Podman secret $name"
@@ -196,6 +212,10 @@ cmd_podman_sync() {
   for name in "${podman_names[@]}"; do
     [[ -s $dir/$name ]] || continue
     if podman secret exists "$name"; then
+      continue
+    fi
+    if rotation_owned "$name"; then
+      say "skipped $name: operations.sh owns it"
       continue
     fi
     podman secret create "$name" "$dir/$name" >/dev/null
@@ -247,7 +267,7 @@ cmd_list() {
 cmd_age_copy() {
   [[ $1 =~ ^age1[0-9a-z]{58}$ ]] || die "'$1' is not an age X25519 recipient"
   command -v age >/dev/null || die "age is not installed"
-  tar -C / -cf - "${dir#/}" "${pgb_conf#/}" 2>/dev/null | age -r "$1"
+  tar -C / --exclude="${dir#/}/staging" --exclude="${dir#/}/view-pass-key" -cf - "${dir#/}" "${pgb_conf#/}" 2>/dev/null | age -r "$1"
 }
 
 [[ $(id -u) == 0 ]] || die "run as root on the host"
@@ -263,8 +283,9 @@ case "${1-}:$#" in
   bouncer-register:1) cmd_bouncer_register ;;
   list:1) cmd_list ;;
   age-copy:2) cmd_age_copy "$2" ;;
+  operation-copy:2) exec /usr/local/lib/aboutme/operation-run.sh export "$2" ;;
   *)
-    say "usage: secrets-host.sh generate | import <name> [--replace] | import-s3 <media|backups> [--replace] | podman-sync | bouncer-register | list | age-copy <recipient>"
+    say "usage: secrets-host.sh generate | import <name> [--replace] | import-s3 <media|backups> [--replace] | podman-sync | bouncer-register | list | age-copy <recipient> | operation-copy <request-id>"
     exit 2
     ;;
 esac

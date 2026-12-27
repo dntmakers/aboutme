@@ -2,6 +2,7 @@ import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime';
 import { flushPromises } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { projectsCopy } from '../../app/i18n/projects';
 import ProjectListPage from '../../app/pages/app/projects/index.vue';
 import { setSiteLocale } from '../support/locale';
 import { failed, fakeApi, ok, project } from './fixtures';
@@ -72,6 +73,9 @@ describe('project list page', () => {
     const wrapper = await mountList();
 
     expect(wrapper.get('[data-testid="project-count"]').text()).toBe('2 / 30');
+    const skills = wrapper.get('[data-testid="projects-skills-link"]');
+    expect(skills.attributes('href')).toBe('/app/skills');
+    expect(skills.text()).toBe('See which skills have evidence');
     const rows = wrapper.findAll('[data-testid^="project-row-"]');
     expect(rows.map((row) => row.attributes('data-testid')))
       .toEqual(['project-row-new', 'project-row-old']);
@@ -85,6 +89,34 @@ describe('project list page', () => {
     expect(rows[1]!.get('[data-project-role]').text()).toBe('Lead engineer');
     expect(first.get('time').attributes('datetime'))
       .toBe('2026-11-02T00:00:00Z');
+  });
+
+  it('links a project with waiting proposals to its section', async () => {
+    registerSignedIn({ changeReview: true });
+    api.list.mockResolvedValue(ok([
+      project({ id: 'waiting', pendingProposalCount: 2 }),
+      project({ id: 'quiet', pendingProposalCount: 0 }),
+      project({ id: 'older-server' }),
+    ]));
+    const wrapper = await mountList();
+    const links = await vi.waitUntil(() => {
+      const found = wrapper.findAll('[data-project-pending]');
+      return found.length > 0 && found;
+    });
+    expect(links).toHaveLength(1);
+    expect(links[0]!.attributes('href'))
+      .toBe('/app/projects/waiting#project-proposals');
+    expect(links[0]!.text()).toBe(projectsCopy.en.pending(2));
+    expect(links[0]!.attributes('aria-label'))
+      .toBe(projectsCopy.en.pendingName(2, 'Shop site'));
+  });
+
+  it('shows no waiting count while review is off', async () => {
+    api.list.mockResolvedValue(ok([
+      project({ id: 'waiting', pendingProposalCount: 2 }),
+    ]));
+    const wrapper = await mountList();
+    expect(wrapper.find('[data-project-pending]').exists()).toBe(false);
   });
 
   it('shows three skeleton rows while loading', async () => {

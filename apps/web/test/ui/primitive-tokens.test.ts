@@ -64,7 +64,7 @@ const GUARDS: Record<string, Guard> = {
   'switch/Switch.vue': {
     has: [
       'data-[state=checked]:bg-primary data-[state=unchecked]:bg-input',
-      FOCUS_RING, 'rounded-full',
+      FOCUS_RING, 'rounded-full', 'p-0',
     ],
     lacks: [
       'focus-visible:border-ring', 'focus-visible:ring-ring/50',
@@ -75,7 +75,7 @@ const GUARDS: Record<string, Guard> = {
   'checkbox/Checkbox.vue': {
     has: [
       'data-[state=checked]:bg-primary', FOCUS_RING,
-      'aria-invalid:border-destructive', 'border bg-background',
+      'aria-invalid:border-destructive', 'border bg-background p-0',
     ],
     lacks: [
       'focus-visible:border-ring', 'focus-visible:ring-ring/50',
@@ -114,7 +114,7 @@ const GUARDS: Record<string, Guard> = {
   },
   'dialog/DialogContent.vue': {
     has: [...DIALOG_HAS, 'rounded-[var(--radius-dialog)]',
-      'absolute top-4 right-4 rounded-full'],
+      'absolute top-2 right-2', 'size-8', 'pointer-coarse:size-11'],
     lacks: [...DIALOG_LACKS, 'rounded-xs'],
   },
   'dialog/DialogOverlay.vue': { has: ['bg-overlay'], lacks: ['bg-black/80'] },
@@ -131,7 +131,7 @@ const GUARDS: Record<string, Guard> = {
   'sheet/SheetOverlay.vue': { has: ['bg-overlay'], lacks: ['bg-black/80'] },
   'sheet/SheetContent.vue': {
     has: [...DIALOG_HAS, 'rounded-t-[var(--radius-card)]',
-      'absolute top-4 right-4 rounded-full'],
+      'absolute top-2 right-2', 'size-8', 'pointer-coarse:size-11'],
     lacks: [...DIALOG_LACKS, 'rounded-xs'],
   },
   'dropdown-menu/DropdownMenuContent.vue': {

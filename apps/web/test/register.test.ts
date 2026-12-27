@@ -192,6 +192,23 @@ describe('usePasswordAuth.register', () => {
 });
 
 describe('register.vue', () => {
+  it.each([
+    ['en', 'Sign up to send your feedback.'],
+    ['vi', 'Tạo tài khoản để góp ý cho CV này.'],
+  ] as const)('says why on the way to a review in %s', async (
+    locale, reason,
+  ) => {
+    setSiteLocale(locale);
+    const review = await mountSuspended(RegisterPage, {
+      route: '/register?next=%2Fapp%2Freview%2Fsample-person',
+    });
+    expect(review.get('[data-testid="register-lead"]').text()).toBe(reason);
+    const other = await mountSuspended(RegisterPage, {
+      route: '/register?next=%2Fapp%2Fresumes',
+    });
+    expect(other.text()).not.toContain(reason);
+  });
+
   it('composes the auth page and generated fields', async () => {
     const wrapper = await mountSuspended(RegisterPage);
 

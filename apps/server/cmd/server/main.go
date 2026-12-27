@@ -55,6 +55,9 @@ func dispatch(args []string) error {
 	if len(args) > 0 && args[0] == totpKeyReencryptCommandName {
 		return runTOTPKeyReencrypt(args[1:])
 	}
+	if len(args) > 0 && args[0] == totpKeyStatusCommandName {
+		return runTOTPKeyStatus(args[1:])
+	}
 	if len(args) > 0 && args[0] == accountDeleteCommandName {
 		return runAccountDelete(args[1:])
 	}
@@ -153,6 +156,7 @@ func run() error {
 		return errors.New("initialize private print handler")
 	}
 	sessionManager := auth.NewSessionManagerWithPool(pool)
+	sessionManager.SetNativeAccess(cfg.NativeApp.Enabled)
 	accountService, err := app.NewAccount(app.AccountDependencies{
 		Config: cfg, Pool: pool, Sessions: sessionManager, Coordinator: coordinator,
 		Media: blobs, Projector: projector, Logger: logger,
@@ -209,7 +213,20 @@ func run() error {
 	projectService := app.NewProjects(app.ProjectDependencies{
 		Config: cfg, Pool: pool, Sessions: sessionManager, Resumes: resumeService, Evidence: evidence,
 	})
-	agentRoutes, err := app.NewAgents(ctx, cfg, pool, queries, resumeService, projectService, sessionManager)
+	skillEvidence, err := app.NewSkillEvidence(app.SkillEvidenceDependencies{
+		Pool: pool, Sessions: sessionManager, Resumes: resumeService, Evidence: evidence,
+	})
+	if err != nil {
+		return fmt.Errorf("create skill evidence: %w", err)
+	}
+	trackService := app.NewTracks(app.TrackDependencies{Config: cfg, Pool: pool, Sessions: sessionManager, Resumes: resumeService})
+	reviewService, err := app.NewSharedReviews(app.SharedReviewDependencies{
+		Config: cfg, Pool: pool, Projector: projector, Logger: logger, Sessions: sessionManager, Resumes: resumeService,
+	})
+	if err != nil {
+		return fmt.Errorf("create shared review routes: %w", err)
+	}
+	agentRoutes, err := app.NewAgents(ctx, cfg, pool, queries, resumeService, projectService, skillEvidence, trackService, sessionManager)
 	if err != nil {
 		return fmt.Errorf("create agent access: %w", err)
 	}
@@ -220,9 +237,9 @@ func run() error {
 
 	handler := app.NewRouter(app.RouterDependencies{
 		Config: cfg, Logger: logger, Readiness: readiness, Public: publicService,
-		Providers: authService, Account: accountService, Resumes: resumeService, Projects: projectService, Passwords: passwordAuth.Service,
+		Providers: authService, Account: accountService, Resumes: resumeService, Projects: projectService, Tracks: trackService, Passwords: passwordAuth.Service,
 		Agents: agentRoutes, SecondFactor: secondFactor.RegisterRoutes, Streams: streams, Views: views.Service,
-		Evidence: evidence.RegisterRoutes,
+		Evidence: evidence.RegisterRoutes, SkillEvidence: skillEvidence, Reviews: reviewService,
 	})
 
 	var lc net.ListenConfig
@@ -266,6 +283,7 @@ func run() error {
 	if healthErr := secondFactor.TOTPHealth.Check(ctx); healthErr != nil {
 		logger.Error("totp key health check failed at startup", "err", "query failed")
 	}
+	nativeOffDone := app.EndNativeSessionsWhenOff(workerCtx, cfg, logger, sessionManager)
 	cardsDone := cards.Run(workerCtx, logger)
 	viewsCtx, stopViews := context.WithCancel(context.WithoutCancel(ctx))
 	defer stopViews()
@@ -294,7 +312,7 @@ func run() error {
 			cancelWorker()
 			stopViews()
 		},
-		joins:      []<-chan struct{}{workerDone, listenerDone, totpHealthDone, cardsDone, viewsDone},
+		joins:      []<-chan struct{}{workerDone, listenerDone, totpHealthDone, nativeOffDone, cardsDone, viewsDone},
 		flushViews: views.Counter.Flush,
 		closePool:  pool.Close,
 	})

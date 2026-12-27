@@ -180,9 +180,9 @@ fi
 [ "$#" -eq 2 ]
 [[ $1 == */scripts/generate-public-roots.mjs ]]
 [ "$2" = --check ]
-[ -f "$PWD/packages/publicroots/public-roots.v11.json" ]
+[ -f "$PWD/packages/publicroots/public-roots.v12.json" ]
 [ -f "$PWD/deploy/caddy/public-roots.generated.caddy" ]
-[ "$(sha256sum "$PWD/packages/publicroots/public-roots.v11.json" | awk '{print $1}')" = "$FAKE_REGISTRY_SHA256" ]
+[ "$(sha256sum "$PWD/packages/publicroots/public-roots.v12.json" | awk '{print $1}')" = "$FAKE_REGISTRY_SHA256" ]
 [ "$(sha256sum "$PWD/deploy/caddy/public-roots.generated.caddy" | awk '{print $1}')" = "$FAKE_FRAGMENT_SHA256" ]
 printf '%s\n' \
   'APP_BUILD_DIGEST=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' \
@@ -348,7 +348,7 @@ EOF
   cp "$SOURCE_ROOT/scripts/chromium-path.mjs" "$fixture/repo/scripts/chromium-path.mjs"
   cp "$SOURCE_ROOT/deploy/caddy/Caddyfile" "$fixture/repo/deploy/caddy/Caddyfile"
   cp "$SOURCE_ROOT/deploy/caddy/public-roots.generated.caddy" "$fixture/repo/deploy/caddy/public-roots.generated.caddy"
-  cp "$SOURCE_ROOT/packages/publicroots/public-roots.v11.json" "$fixture/repo/packages/publicroots/public-roots.v11.json"
+  cp "$SOURCE_ROOT/packages/publicroots/public-roots.v12.json" "$fixture/repo/packages/publicroots/public-roots.v12.json"
   cat >"$fixture/repo/Makefile" <<'EOF'
 .PHONY: tools-check test-db-up
 tools-check:
@@ -383,7 +383,7 @@ fixture_env() {
   export DEV_HTTPS_DIAGNOSTICS_DIR=$fixture/diagnostics
   export BASH_ENV=$SOURCE_ROOT/scripts/dev-https-test-diagnostics.sh
   export FAKE_GO_FAIL_MARKER=$fixture/go-fail-marker
-  export FAKE_REGISTRY_SHA256=$(sha256sum "$fixture/repo/packages/publicroots/public-roots.v11.json" | awk '{print $1}')
+  export FAKE_REGISTRY_SHA256=$(sha256sum "$fixture/repo/packages/publicroots/public-roots.v12.json" | awk '{print $1}')
   export FAKE_FRAGMENT_SHA256=$(sha256sum "$fixture/repo/deploy/caddy/public-roots.generated.caddy" | awk '{print $1}')
   export DEV_HTTPS_STOP_TERM_ATTEMPTS=5
   export DEV_HTTPS_STOP_KILL_ATTEMPTS=20

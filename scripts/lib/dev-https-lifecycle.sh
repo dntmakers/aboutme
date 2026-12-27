@@ -27,7 +27,6 @@ write_service_env() {
     ;;
   server)
     local passkey_enrollment totp_enrollment dev_https_view_pass_key
-    # The throwaway viewer-pass key belongs only to this development harness.
     dev_https_view_pass_key=$(printf '%s' "aboutme-dev-only-view-pass-key32" | base64 -w0 | tr '+/' '-_' | tr -d '=')
     passkey_enrollment=$(passkey_enrollment_flag) || return 1
     totp_enrollment=$(totp_enrollment_flag) || return 1
@@ -40,12 +39,13 @@ write_service_env() {
       "$dev_https_view_pass_key" true true >"$file"
     printf 'OAUTH_CIMD_ENABLED=%q\nOAUTH_CIMD_DEV_STUB_ADDR=%q\nSSL_CERT_FILE=%q\n' \
       true "127.0.0.1:$CADDY_PORT" "$CADDY_ROOT" >>"$file"
+    printf 'CHANGE_REVIEW_ENABLED=%q\n' true >>"$file"
     local chromium_path
     chromium_path=$(node "$ROOT/scripts/chromium-path.mjs") || return 1
     printf 'PRINT_LISTEN_ADDR=%q\nCHROMIUM_PATH=%q\n' "$PRINT_LISTEN_ADDR" "$chromium_path" >>"$file"
     ;;
   mail-capture) : >"$file" ;;
-  web) printf 'NUXT_PRINT_ORIGIN=%q\n' "http://$PRINT_LISTEN_ADDR" >"$file" ;;
+  web) printf 'NUXT_PRINT_ORIGIN=%q\nCHANGE_REVIEW_ENABLED=%q\n' "http://$PRINT_LISTEN_ADDR" true >"$file" ;;
   caddy)
     printf 'XDG_CONFIG_HOME=%q\nXDG_DATA_HOME=%q\n' "$CADDY_DIR/config" "$CADDY_DIR/data" >"$file"
     ;;
@@ -63,11 +63,19 @@ wait_http() {
     if validate_service_listeners "$name" 1; then
       local probe_status=0
       curl -fsS -o /dev/null --max-time 5 "$url" 2>/dev/null || probe_status=$?
-      session_startup_health && validate_service_listeners "$name" || { latch_session_failure "$SESSION_TOKEN"; return 1; }
+      local health=0
+      session_startup_health && validate_service_listeners "$name" || health=$?
+      if [ "$health" -ne 0 ]; then
+        [ "$health" = 3 ] || latch_session_failure "$SESSION_TOKEN"
+        return 1
+      fi
       [ "$probe_status" -ne 0 ] || return 0
     else
       local status=$?
-      [ "$status" = 1 ] || { latch_session_failure "$SESSION_TOKEN"; return 1; }
+      [ "$status" = 1 ] || {
+        [ "$status" = 3 ] || latch_session_failure "$SESSION_TOKEN"
+        return 1
+      }
     fi
     sleep 0.3
   done
@@ -87,7 +95,10 @@ wait_https() {
       [ "$probe_status" -ne 0 ] || return 0
     else
       local status=$?
-      [ "$status" = 1 ] || { latch_session_failure "$SESSION_TOKEN"; return 1; }
+      [ "$status" = 1 ] || {
+        [ "$status" = 3 ] || latch_session_failure "$SESSION_TOKEN"
+        return 1
+      }
     fi
     sleep 0.3
   done
@@ -169,9 +180,6 @@ start_mock() {
   CURRENT_SERVICE=
 }
 
-# wait_mail_capture treats a bound loopback listener as readiness: the capture
-# server authenticates every route, so an HTTP probe cannot be used without
-# putting the bearer secret on a command line.
 wait_mail_capture() {
   local name=$1 timeout=$3 pid deadline status
   pid=$(service_pid "$name") || return 1

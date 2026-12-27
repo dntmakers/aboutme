@@ -26,19 +26,23 @@ import {
 } from '../components/projects/projectDocument';
 import { choosesTwoPublished } from '../editor/projectLinks';
 import type { ResumeSummary } from '../editor/resumeApi';
+import { signedOutRedirect } from '../utils/returnPath';
+import { isPinnedAccount } from './pinnedWrite';
 import {
   createProjectsApi,
   sendWithCsrf,
   type ProjectAuth,
   type ProjectsApi,
 } from './projectsApi';
-import { useAuth, type AuthState } from './useAuth';
+import { useAccountChanged, useAuth, type AuthState } from './useAuth';
+import { holdsUnsavedWork } from './useUnsavedNavigationGuard';
 
 export interface ProjectsDeps {
   readonly api?: ProjectsApi;
   readonly auth?: ProjectAuth;
   readonly uuid?: () => string;
   readonly navigate?: (path: string) => unknown;
+  readonly returnPath?: () => string;
   readonly linker?: ProjectLinker;
 }
 
@@ -47,18 +51,34 @@ interface ResolvedDeps {
   readonly auth: ProjectAuth;
   readonly uuid: () => string;
   readonly navigate: (path: string) => unknown;
+  readonly signIn: () => Promise<boolean>;
+}
+
+export function signInFrom(
+  navigate: (path: string) => unknown,
+  returnPath?: () => string,
+): () => Promise<boolean> {
+  const route = returnPath === undefined ? useRoute() : null;
+  return async () => {
+    if (holdsUnsavedWork()) return false;
+    await navigate(signedOutRedirect(
+      returnPath?.() ?? route?.fullPath ?? '/'));
+    return true;
+  };
 }
 
 function resolve(deps: ProjectsDeps): ResolvedDeps {
+  const navigate = deps.navigate ?? ((path: string) => navigateTo(path));
   return {
     api: deps.api ?? createProjectsApi(),
     auth: deps.auth ?? useAuth(),
     uuid: deps.uuid ?? (() => crypto.randomUUID()),
-    navigate: deps.navigate ?? ((path) => navigateTo(path)),
+    navigate,
+    signIn: signInFrom(navigate, deps.returnPath),
   };
 }
 
-function intentKeys(uuid: () => string) {
+export function intentKeys(uuid: () => string) {
   let pending: { fingerprint: string; key: string } | null = null;
   return {
     keyFor(request: unknown): string {
@@ -74,31 +94,42 @@ function intentKeys(uuid: () => string) {
   };
 }
 
-function followSession(
+export function followSession(
   authState: Readonly<Ref<AuthState>>,
   handlers: {
     readonly waiting: () => void;
     readonly signedIn: () => void;
     readonly failed: () => void;
     readonly lost: () => void;
+    readonly kept?: () => void;
   },
 ): void {
+  const accountChanged = useAccountChanged();
+  const ended = ref(false);
   let wasAuthenticated = false;
   watch(authState, (state) => {
+    ended.value = state === 'anonymous' && wasAuthenticated;
+    if (accountChanged.value && state !== 'anonymous') {
+      handlers.kept?.();
+      return;
+    }
     if (state === 'loading') {
       handlers.waiting();
     } else if (state === 'authenticated') {
       wasAuthenticated = true;
       handlers.signedIn();
     } else if (state === 'anonymous') {
-      if (wasAuthenticated) handlers.lost();
+      if (wasAuthenticated) handlers.kept?.();
     } else {
       handlers.failed();
     }
   }, { immediate: true });
+  watch(() => ended.value && !holdsUnsavedWork(), (leave) => {
+    if (leave) handlers.lost();
+  });
 }
 
-function useDisposed(): Ref<boolean> {
+export function useDisposed(): Ref<boolean> {
   const disposed = ref(false);
   if (getCurrentScope() !== undefined) {
     onScopeDispose(() => {
@@ -136,7 +167,7 @@ export function useProjectList(
   locale: Readonly<Ref<Locale>>,
   deps: ProjectsDeps = {},
 ): ProjectListController {
-  const { api, auth, uuid, navigate } = resolve(deps);
+  const { api, auth, uuid, navigate, signIn } = resolve(deps);
   const linker = deps.linker ?? createProjectLinker({ auth });
   const view = ref<ProjectListView>({ kind: 'waiting-auth' });
   const createState = ref<CreateState>('idle');
@@ -144,6 +175,11 @@ export function useProjectList(
   const privacyNote = ref(false);
   const keys = intentKeys(uuid);
   const disposed = useDisposed();
+  const accountChanged = useAccountChanged();
+  let shown: ProjectListView | null = null;
+  watch(view, (next) => {
+    if (next.kind === 'ready' && !accountChanged.value) shown = next;
+  }, { flush: 'sync' });
 
   const items = computed<readonly Project[]>(() =>
     view.value.kind === 'ready'
@@ -153,13 +189,17 @@ export function useProjectList(
   const atLimit = computed(() => items.value.length >= PROJECT_LIMIT);
 
   async function load(): Promise<void> {
+    if (accountChanged.value) {
+      await isPinnedAccount(auth);
+      return;
+    }
     view.value = { kind: 'loading' };
     const result = await api.list();
-    if (disposed.value) return;
+    if (disposed.value || accountChanged.value) return;
     if (result.kind === 'ok') {
       view.value = { kind: 'ready', items: result.value };
     } else if (result.kind === 'failed' && result.failure === 'session-lost') {
-      await navigate('/login');
+      if (!(await signIn())) view.value = shown ?? { kind: 'unavailable' };
     } else {
       view.value = { kind: 'unavailable' };
     }
@@ -173,7 +213,10 @@ export function useProjectList(
     failed: () => {
       view.value = { kind: 'unavailable' };
     },
-    lost: () => void navigate('/login'),
+    lost: () => void signIn(),
+    kept: () => {
+      view.value = shown ?? view.value;
+    },
   });
 
   function setItems(next: readonly Project[]): void {
@@ -184,7 +227,7 @@ export function useProjectList(
 
   async function loadResumes(): Promise<void> {
     const result = await linker.resumes();
-    if (!disposed.value) {
+    if (!disposed.value && !accountChanged.value) {
       resumes.value = result.kind === 'ready' ? result.items : [];
     }
   }
@@ -236,6 +279,14 @@ export function useProjectList(
     if (atLimit.value) {
       createState.value = 'limit';
       return;
+    }
+    const recheck = auth.recheckAccount();
+    if (recheck !== null) {
+      createState.value = 'busy';
+      if (!(await recheck)) {
+        createState.value = 'session-lost';
+        return;
+      }
     }
     const ownerId = auth.user.value?.id;
     if (ownerId === undefined) {
@@ -315,6 +366,7 @@ export interface ProjectEditorController {
   save(extraIssues?: readonly ProjectIssue[]): Promise<void>;
   reload(): Promise<void>;
   adopt(project: Project): void;
+  adoptSaved(project: Project): void;
   adoptEvidence(evidence: readonly ProjectEvidence[], revision: string): void;
   markStale(project: Project): void;
   addLanguage(key: string): boolean;
@@ -326,7 +378,7 @@ export function useProjectEditor(
   id: string,
   deps: ProjectsDeps = {},
 ): ProjectEditorController {
-  const { api, auth, uuid, navigate } = resolve(deps);
+  const { api, auth, uuid, signIn } = resolve(deps);
   const view = ref<ProjectEditorView>('waiting-auth');
   const loaded = ref<Project | null>(null);
   const draft = ref<ProjectDraft | null>(null);
@@ -370,7 +422,7 @@ export function useProjectEditor(
     } else if (result.kind === 'failed' && result.failure === 'not-found') {
       view.value = 'not-found';
     } else if (result.kind === 'failed' && result.failure === 'session-lost') {
-      await navigate('/login');
+      if (!(await signIn())) view.value = 'unavailable';
     } else {
       view.value = 'unavailable';
     }
@@ -387,7 +439,7 @@ export function useProjectEditor(
       if (loaded.value === null) view.value = 'unavailable';
     },
     lost: () => {
-      if (!dirty.value) void navigate('/login');
+      if (!dirty.value) void signIn();
     },
   });
 
@@ -485,6 +537,7 @@ export function useProjectEditor(
       if (draft.value !== null) draft.value.slug = project.slug;
       winner = null;
     },
+    adoptSaved: take,
     adoptEvidence(evidence, revision) {
       const current = loaded.value;
       if (current !== null) {

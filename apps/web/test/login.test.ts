@@ -18,6 +18,23 @@ registerCapabilities();
 mockNuxtImport('navigateTo', () => vi.fn());
 
 describe('login.vue', () => {
+  it.each([
+    ['en', 'Sign in to send your feedback.'],
+    ['vi', 'Đăng nhập để góp ý cho CV này.'],
+  ] as const)('says why on the way to a review in %s', async (
+    locale, reason,
+  ) => {
+    setSiteLocale(locale);
+    const review = await mountSuspended(LoginPage, {
+      route: '/login?next=%2Fapp%2Freview%2Fsample-person',
+    });
+    expect(review.get('[data-testid="login-lead"]').text()).toBe(reason);
+    const other = await mountSuspended(LoginPage, {
+      route: '/login?next=%2Fapp%2Freviews',
+    });
+    expect(other.text()).not.toContain(reason);
+  });
+
   it('renders a real top-level link for each OAuth provider', async () => {
     const wrapper = await mountSuspended(LoginPage);
     await flushPromises();
@@ -31,6 +48,20 @@ describe('login.vue', () => {
     expect(google.element.tagName).toBe('A');
     expect(github.element.tagName).toBe('A');
     expect(linkedin.element.tagName).toBe('A');
+  });
+
+  it('offers email and password only to the iOS app', async () => {
+    const wrapper = await mountSuspended(LoginPage, {
+      route: '/login?app=ios',
+    });
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="login-form"]').exists()).toBe(true);
+    expect(wrapper.find('[href^="/api/v1/auth/"]').exists()).toBe(false);
+    expect(wrapper.get('[data-testid="login-app-providers-note"]').text())
+      .toContain('add a password');
+    expect(wrapper.get('[data-testid="login-create-account"]')
+      .attributes('href')).toBe('/register?app=ios');
   });
 
   it('shows no error banner when there is no ?error= query param', async () => {

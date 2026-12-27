@@ -45,11 +45,14 @@ longer, so the first card a platform fetches is the one people see.
      table generated from Unicode 17.0.0 `emoji-data.txt` by a committed
      generator.
 3. **Rendering.** The server computes the exact `<title>`: the owner's title or
-   `<full name> — Resume`. When an emoji is set, it also computes the exact
-   favicon URL: `data:image/svg+xml,` followed by an SVG holding the emoji in a
-   `<text>` element, with every byte outside the URL-unreserved set
-   percent-encoded. It passes both to the renderer. The page emits
-   `<link rel="icon" href="…">` only when an emoji is set.
+   the default. The default is `<full name> — CV` when the primary subtag of the
+   resume language is `vi`, and `<full name> — Resume` otherwise; with no name
+   it is `CV` or `Resume`. The JSON-LD `ProfilePage` name is the default, and
+   the publish dialog shows it as the placeholder. When an emoji is set, it also
+   computes the exact favicon URL: `data:image/svg+xml,` followed by an SVG
+   holding the emoji in a `<text>` element, with every byte outside the
+   URL-unreserved set percent-encoded. It passes both to the renderer. The page
+   emits `<link rel="icon" href="…">` only when an emoji is set.
 4. **Output validation.** The public HTML validator accepts only that exact
    title and, when set, exactly one `<link rel="icon">` with exactly `rel` and
    the exact `href`. Any other icon link, a second one, or an icon when none is
@@ -119,6 +122,9 @@ Vietnam.
 
 ## History
 
+- 2026-12-26: the default title follows the resume language. A Vietnamese resume
+  gets "CV" where every other language keeps "Resume". An owner-set title is
+  unchanged.
 - Former ADR 0032 (2026-09-05): one live-gated 1200 by 630 top-of-resume share
   image rendered on request. Replaced by the stored card because of its render
   cost, unreadable thumbnail, and exposed contact details.

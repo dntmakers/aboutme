@@ -13,13 +13,16 @@ import {
   type PasswordAuthFailure,
   usePasswordAuth,
 } from '../composables/usePasswordAuth';
+import { adoptSignIn } from '../composables/useAuth';
 import { providerNames, useCapabilities } from '../composables/useCapabilities';
 import { pageTitle } from '@/i18n/meta';
 import {
   DEFAULT_RETURN_PATH,
   isAppRoute,
+  isReviewPath,
   validateReturnPath,
 } from '@/utils/returnPath';
+import { authPath, isIosAppFlow } from '@/utils/nativeApp';
 
 const route = useRoute();
 // Nuxt nests login/second-factor.vue under this page (file-based routing).
@@ -35,9 +38,13 @@ const explicitNext = computed(() => validateReturnPath(route.query.next));
 const loginDestination = computed(
   () => explicitNext.value ?? DEFAULT_RETURN_PATH,
 );
-const registerLink = computed(() => (explicitNext.value
-  ? `/register?next=${encodeURIComponent(explicitNext.value)}`
-  : '/register'));
+const iosApp = computed(() => isIosAppFlow(route.query));
+const registerLink = computed(
+  () => authPath('/register', explicitNext.value, iosApp.value),
+);
+const forgotPasswordLink = computed(() => (iosApp.value
+  ? authPath('/forgot-password', explicitNext.value, true)
+  : '/forgot-password'));
 
 const errorMessages: Record<string, AuthMessage> = {
   auth_failed: 'providerFailed',
@@ -108,6 +115,7 @@ async function onSubmit() {
       next: explicitNext.value ?? undefined,
     });
     password.value = '';
+    if (!result.secondFactorRequired) await adoptSignIn();
     await goTo(
       result.secondFactorRequired
         ? '/login/second-factor'
@@ -133,8 +141,11 @@ async function onSubmit() {
     >
       {{ copy.signIn }}
     </h1>
-    <p class="mt-4 text-base text-muted-foreground">
-      {{ copy.login.lead }}
+    <p
+      class="mt-4 text-base text-muted-foreground"
+      data-testid="login-lead"
+    >
+      {{ isReviewPath(explicitNext) ? copy.login.reviewLead : copy.login.lead }}
     </p>
     <StatusBanner
       v-if="errorMessage"
@@ -187,8 +198,15 @@ async function onSubmit() {
         {{ pending ? copy.login.pending : copy.signIn }}
       </Button>
     </form>
+    <p
+      v-if="iosApp"
+      class="mt-6 text-sm text-muted-foreground"
+      data-testid="login-app-providers-note"
+    >
+      {{ copy.login.appProvidersNote }}
+    </p>
     <div
-      v-if="!resolved"
+      v-else-if="!resolved"
       aria-hidden="true"
       class="invisible"
       data-testid="provider-placeholder"
@@ -229,7 +247,7 @@ async function onSubmit() {
     <nav class="mt-6 flex justify-between gap-3 text-sm">
       <NuxtLink
         class="text-link underline-offset-4 hover:underline"
-        to="/forgot-password"
+        :to="forgotPasswordLink"
       >
         {{ copy.login.forgotPassword }}
       </NuxtLink>

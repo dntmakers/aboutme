@@ -1,14 +1,20 @@
 import { ref, type Ref } from 'vue';
 import { createApiClient } from '../api/client';
 import type { components } from '../api/generated/openapi';
-import { useAuth } from './useAuth';
+import { isPinnedAccount } from './pinnedWrite';
+import { SessionChangedError, useAccountChanged, useAuth } from './useAuth';
 
-export type AgentGrant = components['schemas']['OAuthAgentGrant'];
-export type AgentGrantScope = components['schemas']['OAuthAgentGrantScope'];
+export type AgentGrantScope
+  = components['schemas']['OAuthAgentGrantScope']
+    | 'tracks:read' | 'tracks:write';
+export type AgentGrant
+  = Omit<components['schemas']['OAuthAgentGrant'], 'scopes'>
+    & { readonly scopes: AgentGrantScope[] };
 type GrantID = components['parameters']['GrantID'];
 
 export type AgentGrantsError
   = 'session-required'
+    | 'account-changed'
     | 'not-found'
     | 'unavailable';
 
@@ -40,6 +46,14 @@ function codeOf(error: unknown): unknown {
 }
 
 function mapAgentGrantsError(error: unknown): AgentGrantsFailure {
+  if (error instanceof SessionChangedError) {
+    if (error.kind === 'account_changed') {
+      return new AgentGrantsFailure('account-changed');
+    }
+    if (error.kind === 'session_ended') {
+      return new AgentGrantsFailure('session-required');
+    }
+  }
   const status = statusOf(error);
   const code = codeOf(error);
   if (status === 401 && code === 'session_required') {
@@ -56,6 +70,8 @@ const scopes: readonly AgentGrantScope[] = [
   'resumes:write',
   'projects:read',
   'projects:write',
+  'tracks:read',
+  'tracks:write',
 ];
 
 function isScope(value: unknown): value is AgentGrantScope {
@@ -89,6 +105,7 @@ function isGrant(value: unknown): value is AgentGrant {
     scopes?: unknown;
     createdAt?: unknown;
     lastUsedAt?: unknown;
+    connected?: unknown;
   };
   return typeof candidate.id === 'string'
     && isClientIdentity(candidate)
@@ -100,6 +117,7 @@ function isGrant(value: unknown): value is AgentGrant {
     && candidate.scopes.length <= scopes.length
     && new Set(candidate.scopes).size === candidate.scopes.length
     && candidate.scopes.every(isScope)
+    && typeof candidate.connected === 'boolean'
     && isIsoDate(candidate.createdAt)
     && (candidate.lastUsedAt === null || isIsoDate(candidate.lastUsedAt));
 }
@@ -144,12 +162,19 @@ export interface UseAgentGrants {
   revoke: (grantId: GrantID) => Promise<void>;
 }
 
+const accountRefusal = (): AgentGrantsFailure =>
+  new AgentGrantsFailure('account-changed');
+
 export function useAgentGrants(): UseAgentGrants {
   const auth = useAuth();
+  const accountChanged = useAccountChanged();
   const grants = ref<AgentGrant[]>([]);
 
   async function refresh(): Promise<void> {
     try {
+      if (accountChanged.value && !(await isPinnedAccount(auth))) {
+        throw accountRefusal();
+      }
       const api = import.meta.env.MODE === 'test'
         ? createApiClient({
             baseUrl: 'http://localhost/api/v1',
@@ -157,6 +182,7 @@ export function useAgentGrants(): UseAgentGrants {
           })
         : createApiClient();
       const { data, error, response } = await api.GET('/me/agents');
+      if (accountChanged.value) throw accountRefusal();
       const next = grantsFrom(data);
       if (next !== null) {
         grants.value = next;

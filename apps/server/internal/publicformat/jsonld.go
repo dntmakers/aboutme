@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strings"
 
+	"danny.vn/aboutme/apps/server/internal/publicpage"
 	"danny.vn/aboutme/apps/server/internal/publicresume"
 )
 
@@ -39,7 +40,7 @@ func profilePageJSON(resume publicresume.PublicResume, origin publicresume.Publi
 	out.WriteString(`{"@context":"https://schema.org","@type":"ProfilePage","url":`)
 	jsonString(&out, origin.Resolve("/"+resume.Slug))
 	out.WriteString(`,"name":`)
-	jsonString(&out, person.FullName+" — Resume")
+	jsonString(&out, publicpage.DefaultTitle(person.FullName, resume.Lng))
 	out.WriteString(`,"inLanguage":`)
 	jsonString(&out, resume.Lng)
 	out.WriteString(`,"mainEntity":{"@type":"Person","name":`)

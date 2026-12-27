@@ -8,18 +8,21 @@ import {
 } from '../app/public-roots.generated';
 
 describe('generated public-root registry', () => {
-  it('matches the immutable v11 source in authority order', () => {
+  it('matches the immutable v12 source in authority order', () => {
     expect(publicRootRoutes).toEqual([
       { root: '.well-known', dispatch: 'go' },
       { root: 'admin', dispatch: 'reserved' },
       { root: 'api', dispatch: 'go' },
       { root: 'app', dispatch: 'nuxt' },
       { root: 'authorize', dispatch: 'nuxt' },
+      { root: 'font-licenses', dispatch: 'nuxt' },
       { root: 'forgot-password', dispatch: 'nuxt' },
       { root: 'guide', dispatch: 'nuxt' },
       { root: 'healthz', dispatch: 'go' },
       { root: '_nuxt', dispatch: 'nuxt' },
       { root: 'internal-render', dispatch: 'deny' },
+      { root: 'landing', dispatch: 'nuxt' },
+      { root: 'licenses', dispatch: 'nuxt' },
       { root: 'llms.txt', dispatch: 'go' },
       { root: 'login', dispatch: 'nuxt' },
       { root: 'mcp', dispatch: 'go' },
@@ -39,7 +42,7 @@ describe('generated public-root registry', () => {
       { root: 'verify', dispatch: 'nuxt' },
       { root: 'verify-email', dispatch: 'nuxt' },
     ]);
-    expect(publicRootRoutes).toHaveLength(28);
+    expect(publicRootRoutes).toHaveLength(31);
   });
 
   it('reserves every registered root and no unknown root', () => {

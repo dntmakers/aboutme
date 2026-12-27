@@ -1,0 +1,28 @@
+{
+  "buildOutput": [
+    "/usr/bin/caddy",
+    "/etc/caddy",
+    "/usr/local/bin/aboutme-caddy"
+  ],
+  "components": [],
+  "generated": [
+    "/etc/apk/**",
+    "/lib/apk/db/**",
+    "/usr/lib/apk/db/**",
+    "/etc/group",
+    "/etc/group-",
+    "/etc/passwd",
+    "/etc/passwd-",
+    "/etc/shadow",
+    "/etc/shadow-",
+    "/etc/shells",
+    "/etc/hostname",
+    "/etc/hosts",
+    "/etc/resolv.conf",
+    "/etc/ssl/certs/**",
+    "/etc/ssl/cert.pem",
+    "/var/cache/apk/**",
+    "/var/cache/misc/**",
+    "/var/log/apk.log"
+  ]
+}

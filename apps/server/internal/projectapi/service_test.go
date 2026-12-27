@@ -39,6 +39,11 @@ type harness struct {
 
 func newHarness(t *testing.T) *harness {
 	t.Helper()
+	return newHarnessWith(t, false)
+}
+
+func newHarnessWith(t *testing.T, changeReview bool) *harness {
+	t.Helper()
 	pool, err := store.NewPool(t.Context(), testutil.RequireMigratedTestDatabaseURL(t))
 	if err != nil {
 		t.Fatal(err)
@@ -71,9 +76,9 @@ func newHarness(t *testing.T) *harness {
 	projector := docmigrate.NewIdentityProjector()
 	idempotency := resume.NewIdempotencyStore(pool)
 	resumes := resumeapi.New(resume.NewStore(pool, projector), idempotency, projector, nil, resumeapi.Options{
-		SessionManager: sessions, PublicOrigin: origin, Coordinator: coordinator, RecoveryPool: pool,
+		SessionManager: sessions, PublicOrigin: origin, Coordinator: coordinator, RecoveryPool: pool, ChangeReviewEnabled: changeReview,
 	})
-	svc := New(pool, idempotency, Options{Sessions: sessions, PublicOrigin: origin, ReadLimit: pass, WriteLimit: pass, AllowSlug: func(uuid.UUID, time.Time) bool { return true }, Links: resumes})
+	svc := New(pool, idempotency, Options{Sessions: sessions, PublicOrigin: origin, ReadLimit: pass, WriteLimit: pass, AllowSlug: func(uuid.UUID, time.Time) bool { return true }, Links: resumes, ChangeReviewEnabled: changeReview})
 	mux := http.NewServeMux()
 	svc.RegisterRoutes(mux)
 	return &harness{pool: pool, q: q, svc: svc, mux: mux, user: user, session: session, token: token, coordinator: coordinator}

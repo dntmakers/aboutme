@@ -47,6 +47,7 @@ const copy = computed(() => editorShellCopy[locale.value]);
 const previewRoot = shallowRef<HTMLElement | null>(null);
 const estimatedPages = ref<number | null>(null);
 const renderFailed = ref(false);
+const laidOut = ref(true);
 const hasSettled = ref(false);
 const viewportWidth = ref<number | null>(null);
 const windowWidth = ref<number | null>(null);
@@ -210,8 +211,25 @@ watch(() => props.document, () => {
   hasSettled.value = false;
 });
 
+function hasLayout(): boolean {
+  let element = previewRoot.value;
+  while (element !== null) {
+    if (window.getComputedStyle(element).display === 'none') return false;
+    element = element.parentElement;
+  }
+  return true;
+}
+
 function onRenderFailed(): void {
-  if (!hasSettled.value) renderFailed.value = true;
+  if (hasSettled.value) return;
+  if (hasLayout()) renderFailed.value = true;
+  else laidOut.value = false;
+}
+
+function onResize(width: number): void {
+  if (width <= 0) return;
+  viewportWidth.value = width;
+  laidOut.value = true;
 }
 
 watch(currentZoom, (step) => writeStoredPreviewZoom(step));
@@ -232,7 +250,7 @@ onMounted(async () => {
     viewportWidth.value = previewRoot.value.clientWidth || window.innerWidth;
     if (typeof ResizeObserver !== 'undefined') {
       resizeObserver = new ResizeObserver(([entry]) => {
-        if (entry !== undefined) viewportWidth.value = entry.contentRect.width;
+        if (entry !== undefined) onResize(entry.contentRect.width);
       });
       resizeObserver.observe(previewRoot.value);
     }
@@ -267,14 +285,16 @@ onBeforeUnmount(() => {
       tabindex="0"
       @wheel="onPreviewWheel"
     >
-      <p
+      <div
         v-if="renderFailed"
         class="mx-auto mt-16 max-w-md rounded-lg border bg-card p-4
           text-muted-foreground"
         role="status"
       >
-        {{ copy.previewUnavailable }}
-      </p>
+        <slot name="unavailable">
+          {{ copy.previewUnavailable }}
+        </slot>
+      </div>
       <div
         v-else
         class="mx-auto w-fit"
@@ -288,6 +308,7 @@ onBeforeUnmount(() => {
         >
           <ScaledSheet :scale="sheetZoom">
             <ResumeDocument
+              v-if="laidOut"
               :context="context"
               :document="projected"
               @failed="onRenderFailed"

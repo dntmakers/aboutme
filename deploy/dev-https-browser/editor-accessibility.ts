@@ -72,7 +72,7 @@ export async function setEditorTheme(page: Page, target: 'light' | 'dark'): Prom
     () => document.documentElement.dataset.theme,
   );
   if (current === target) return;
-  await page.getByRole('button', { name: 'Account menu' }).press('Enter');
+  await page.getByRole('button', { name: 'Menu and account' }).press('Enter');
   const menu = page.getByRole('menu');
   await expect(menu).toHaveCount(1);
   await menu.getByRole('menuitem', {

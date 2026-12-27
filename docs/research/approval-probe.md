@@ -9,8 +9,7 @@ reads were observed to be cached for up to 60 seconds.
 
 - Observation date (UTC): 2026-11-01, about 14:00 to 14:25.
 - Tested commit: `f1bd30a2` (checker, workflow, and runbook on `main`).
-- Reviewed pins commit (IDs remain in `scripts/approval-probe.json`):
-  `9b529813`.
+- Reviewed pins commit, which holds the enrolled IDs: `9b529813`.
 - Independent expected main SHA source: `git rev-parse origin/main` after
   `git fetch`, taken before each dispatch.
 - Required reviewer setting inspected: one required reviewer, `dannyota`.
@@ -80,9 +79,9 @@ state, or treat anonymous answers younger than that window as provisional.
   pagination, second-maintainer approval, or the full-cycle budget into verified
   evidence.
 - Evidence supporting that decision: this record and the hosted fixtures.
-- Probe workflow and environment removal: planned in the
-  [design release order](../design/production-pull-deploy/README.md#release-order-and-owner-decisions),
-  including removal of the checker and its supporting files after review.
+- Probe removal: the workflow, checker, and runbook are removed. The
+  [design release order](../design/production-pull-deploy/README.md#release-order-and-owner-decisions)
+  covers deleting the environment.
 
 ## Sources
 

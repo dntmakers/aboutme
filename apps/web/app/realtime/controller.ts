@@ -42,6 +42,10 @@ export interface RealtimeControllerOptions {
   onRevision: (value: unknown) => RevisionDecision;
   onUnknownVersion: () => void;
   onNotFound?: () => void;
+  proposals?: {
+    readonly decide: (value: unknown) => RevisionDecision;
+    readonly refetch: () => void;
+  };
   now?: () => number;
   timers?: TimerApi;
   silentAfterMs?: number;
@@ -211,6 +215,7 @@ export function createRealtimeController(
       pollTimer = null;
       if (!running || !fallback) return;
       scheduleRead('conditional');
+      options.proposals?.refetch();
       schedulePoll();
     }, pollEveryMs);
   }
@@ -228,6 +233,19 @@ export function createRealtimeController(
     if (decision === 'accept') scheduleRead('unconditional');
   };
 
+  const onProposals = (event: MessageEvent<string>): void => {
+    if (!running || options.proposals === undefined) return;
+    markFrame();
+    const value = parseFrame(event);
+    if (value === undefined || !isVersionOne(value)) {
+      unknownVersion();
+      return;
+    }
+    const decision = options.proposals.decide(value);
+    if (decision === 'unknown') unknownVersion();
+    if (decision === 'accept') options.proposals.refetch();
+  };
+
   const onHeartbeat = (event: MessageEvent<string>): void => {
     if (!running) return;
     const value = parseFrame(event);
@@ -243,6 +261,7 @@ export function createRealtimeController(
     if (!running) return;
     consecutiveErrors = 0;
     scheduleRead('unconditional');
+    options.proposals?.refetch();
   };
 
   const onError = (): void => {
@@ -279,6 +298,11 @@ export function createRealtimeController(
         source.addEventListener('revision', (event) => {
           if (startGeneration === generation) onRevision(event);
         });
+        if (options.proposals !== undefined) {
+          source.addEventListener('proposals', (event) => {
+            if (startGeneration === generation) onProposals(event);
+          });
+        }
         source.addEventListener('heartbeat', (event) => {
           if (startGeneration === generation) onHeartbeat(event);
         });

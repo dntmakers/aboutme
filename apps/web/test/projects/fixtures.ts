@@ -108,6 +108,7 @@ export function fakeAuth(options: { hasPassword?: boolean } = {}) {
     authState: computed(() => authState.value),
     identities: computed(() => identities.value),
     refresh: vi.fn(async () => {}),
+    recheckAccount: vi.fn((): Promise<boolean> | null => null),
     mutate: vi.fn(answered(204)),
   } satisfies ProjectAuth;
   return { auth, user, csrfToken, authState, identities };

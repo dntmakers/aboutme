@@ -505,7 +505,7 @@ app() {
     [[ $(jq -Sc . "$work/out") == "$(jq -Sc . "$work/aggregate")" ]] || fail 'aggregate output changed'
   fi; cp /var/lib/aboutme/fence.json "$work/owner-baseline"
 }
-invalid_aggregate() { refuse bash "$wrapper" "${1:-authorize-send}"; jq -e '.operation_kind=="deploy" and (.operation_id|type=="string")' /var/lib/aboutme/fence.json >/dev/null || fail 'invalid post-call output released owner'; cp "$work/owner-baseline" /var/lib/aboutme/fence.json; }
+invalid_aggregate() { refuse bash "$wrapper" "${1:-authorize-send}"; jq -e '.operation_kind=="notice_run" and (.operation_id|type=="string")' /var/lib/aboutme/fence.json >/dev/null || fail 'invalid post-call output released owner'; cp "$work/owner-baseline" /var/lib/aboutme/fence.json; }
 "$fence" check "$floor_release" aboutme-server >"$work/out" 2>"$work/err" || fail 'notice marker blocked compatible ordinary mail'
 refuse bash "$wrapper" enqueue; refuse bash "$wrapper" authorize-send
 jq -nc --arg digest "$digest" '{schema_version:1,result:"initial_reconciled",campaign_id:"crowdsec-postgres-paths-v1",
@@ -620,6 +620,10 @@ cmp -s "$authority/initial-epoch" "$work/initial-current" || fail 'initial actio
 [[ ! -e $authority/send.json && ! -e $authority/activation.json ]] || fail 'initial success issued authority'
 before=$(wc -l <"$work/initial-calls"); app 0 reconcile-initial
 [[ $(wc -l <"$work/initial-calls") == $((before + 1)) ]] || fail 'absent marker bypassed database proof'
+enroll='.delivery={schema:1,expectation:{revision:9,installed:{minimum_tag:.minimum_tag}},owner:null,completion:null,config_change:null}'
+jq "$enroll" "$work/initial-fence" >/var/lib/aboutme/fence.json; jq .delivery /var/lib/aboutme/fence.json >"$work/enrolled-delivery"
+app 0 reconcile-initial; jq .delivery /var/lib/aboutme/fence.json | cmp -s - "$work/enrolled-delivery" || fail 'initial reconciliation changed the delivery state'
+initial_reset
 for fault in before-store after-rename after-sync lost-response; do
   NOTICE_INITIAL_RELEASE=$fault refuse bash "$wrapper" reconcile-initial
   [[ ! -e $authority/restore-reconciliation && ! -e $authority/send.json && ! -e $authority/activation.json ]] || fail 'uncertain release changed notice authority'
@@ -675,7 +679,7 @@ jq '.result="activated" | .state="activated" | .counts={unqueued:0,queued:0,acce
 cp /var/lib/aboutme/fence.json "$work/ceiling-fence"; /usr/bin/rm -f "$work/container-args"
 release_fixture "$above_floor" "$above_release"; printf '0\n' >"$work/app-exit"; refuse bash "$wrapper" activate
 grep -qxF activate "$work/container-args" && [[ ! -e $authority/activation.json ]] &&
-  jq -e --slurpfile before "$work/ceiling-fence" '.operation_kind=="deploy" and .minimum_release==$before[0].minimum_release
+  jq -e --slurpfile before "$work/ceiling-fence" '.operation_kind=="notice_run" and .minimum_release==$before[0].minimum_release
     and .minimum_tag==$before[0].minimum_tag' /var/lib/aboutme/fence.json >/dev/null || fail 'activation above the tracked floor'
 release_fixture "$floor_tag" "$floor_release"; cp "$work/ceiling-fence" /var/lib/aboutme/fence.json
 cp "$work/current-send" "$authority/send.json"; chmod 0444 "$authority/send.json"
@@ -686,6 +690,12 @@ awk '$0=="stop" {stopped=NR} $0=="join" {joined=NR} $0=="rm send.json" {revoked=
 cp "$authority/activation.json" "$work/current-activation"; app 0 activate; cmp -s "$authority/activation.json" "$work/current-activation" || fail 'reconstruction changed activation'
 [[ $(date -u +%Y-%m-%d) == 2026-11-01 ]] || fail 'delayed activation clock'; rm "$authority/activation.json"; app 0 activate
 cmp -s "$authority/activation.json" "$work/current-activation" || fail 'delayed reconstruction changed evidence'
+cp /var/lib/aboutme/fence.json "$work/unenrolled-fence"; jq "$enroll" "$work/unenrolled-fence" >/var/lib/aboutme/fence.json; app 0 activate
+jq -e --arg tag "$floor_tag" '.delivery.expectation=={revision:10,installed:{minimum_tag:$tag}} and (has("operation_id")|not)' /var/lib/aboutme/fence.json >/dev/null ||
+  fail 'enrolled activation did not raise both floor copies'
+jq '.delivery.owner={}' /var/lib/aboutme/fence.json >"$work/deploying-fence"; cp "$work/deploying-fence" /var/lib/aboutme/fence.json
+refuse bash "$wrapper" activate; cmp -s "$work/deploying-fence" /var/lib/aboutme/fence.json || fail 'a notice run started beside a deployment'
+cp "$work/unenrolled-fence" /var/lib/aboutme/fence.json; cp "$work/unenrolled-fence" "$work/owner-baseline"
 touch "$authority/restore-reconciliation"; chmod 0444 "$authority/restore-reconciliation"; refuse bash "$wrapper" authorize-send; refuse bash "$wrapper" activate
 rm "$authority/restore-reconciliation"
 rm "$authority/activation.json"

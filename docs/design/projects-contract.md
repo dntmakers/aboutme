@@ -235,18 +235,18 @@ and `projects:write`.
 
 ## Representations
 
-| Artifact                         | Change in v0.9                                                                 |
-| -------------------------------- | ------------------------------------------------------------------------------ |
-| Project and project-list HTML    | New. Gate page without a pass; `noindex` unless SEO and GEO is on              |
-| Resume HTML                      | Title links and the bar link, from the project link context                    |
-| Canonical and head               | Each page is its own canonical; title and description from the project text    |
-| Link preview card and Open Graph | Reuses the resume's stored card; a project edit rebuilds nothing               |
-| Public JSON                      | Gains `projectLinks` only; no project id                                       |
-| JSON-LD, `/{slug}.md`            | Unchanged; no project id, slug or URL                                          |
-| Sitemap and `llms.txt`           | Unchanged; project pages are not discovery members, so no discovery generation |
-| Showcase                         | Unchanged; project pages are never listed                                      |
-| Live stream                      | Protocol unchanged; a resume page refetches on the advanced revision           |
-| Public PDF                       | Title links only, below                                                        |
+| Artifact                         | Change in v0.9                                                                      |
+| -------------------------------- | ----------------------------------------------------------------------------------- |
+| Project and project-list HTML    | New. Gate page without a pass; `noindex` unless Show in search engines and AI is on |
+| Resume HTML                      | Title links and the bar link, from the project link context                         |
+| Canonical and head               | Each page is its own canonical; title and description from the project text         |
+| Link preview card and Open Graph | Reuses the resume's stored card; a project edit rebuilds nothing                    |
+| Public JSON                      | Gains `projectLinks` only; no project id                                            |
+| JSON-LD, `/{slug}.md`            | Unchanged; no project id, slug or URL                                               |
+| Sitemap and `llms.txt`           | Unchanged; project pages are not discovery members, so no discovery generation      |
+| Showcase                         | Unchanged; project pages are never listed                                           |
+| Live stream                      | Protocol unchanged; a resume page refetches on the advanced revision                |
+| Public PDF                       | Title links only, below                                                             |
 
 As for the resume, the card and title stay public behind sign in to view, and a
 preview a third party has already fetched cannot be recalled

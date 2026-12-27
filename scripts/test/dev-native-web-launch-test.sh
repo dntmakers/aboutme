@@ -22,7 +22,8 @@ fail() {
 mkdir -p "$REPO/scripts/lib" "$REPO/apps/web/node_modules" "$REPO/.dev" "$WORK/bin"
 chmod 0700 "$REPO/.dev"
 awk '$0 != "main \"$@\""' "$ROOT/scripts/dev-native.sh" >"$REPO/scripts/dev-native.sh"
-cp "$ROOT/scripts/lib/platform.sh" "$ROOT/scripts/lib/run-owned.py" "$REPO/scripts/lib/"
+cp "$ROOT/scripts/lib/platform.sh" "$ROOT/scripts/lib/run-owned.py" \
+  "$ROOT/scripts/lib/native-identity.py" "$REPO/scripts/lib/"
 cp "$ROOT/scripts/run-owned.sh" "$REPO/scripts/"
 
 # `npm install --global --ignore-scripts pnpm` installs a launcher without a shebang (pnpm package file `pnpm`).

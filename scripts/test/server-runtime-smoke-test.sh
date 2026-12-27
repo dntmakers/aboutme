@@ -208,7 +208,8 @@ if args[0] == 'exec':
         oom = int(service == 'server' and ((case == 'oom-increase' and state['ready'] > 2)
                   or (case == 'oom-at-exit' and item['exit'] is not None)))
         killed = int(case == 'oom-kill-increase' and service == 'server' and state['ready'] > 2)
-        finish('\n'.join([str(limit), swap, cpu, '12345', 'oom '+str(oom), 'oom_kill '+str(killed)]))
+        finish('\n'.join([str(limit), swap, cpu, '12345', 'oom '+str(oom), 'oom_kill '+str(killed),
+                          'child ' + ('running' if item['exit'] is None else str(item['exit']))]))
     if command[:2] == ['sh', '-c'] and '/control/go' in script:
         item['go'] = True
         if service in ('setup', 'migrate'):
@@ -301,6 +302,9 @@ assert evidence['result'] == ('passed' if passed else 'failed')
 state = json.loads((directory / 'state.json').read_text())
 if scenario in ('success', 'shutdown-timeout'):
     assert evidence['samples'] == 30 and state['ready'] == 31, (scenario, evidence)
+    readiness = [index for index, call in enumerate(state['calls'])
+                 if call[0] == 'exec' and call[2] == 'timeout']
+    assert all(after - before <= 9 for before, after in zip(readiness[1:], readiness[2:])), scenario
     assert state['chromium_path'] == [chromium_path], (scenario, state.get('chromium_path'))
     assert evidence['preparation_seconds'] < 1, (scenario, evidence)
     assert evidence['cleanup_seconds'] < 1, (scenario, evidence)
@@ -436,4 +440,13 @@ import json, pathlib, sys
 assert not json.loads(pathlib.Path(sys.argv[1]).read_text())['calls']
 PY
 done
+late="$tmp/late-entry"
+mkdir "$late"
+printf '{"containers":{},"calls":[],"ready":0}\n' > "$late/state.json"
+if (cd "$late" && PATH="$tmp/bin:$PATH" SMOKE_CASE=success SMOKE_STATE="$late/state.json" \
+  SMOKE_ENTRY_EPOCH=$(($(date +%s) - 400)) bash "$smoke" run --artifacts "$tmp/artifacts" \
+  --manifest "$tmp/manifest" --server-base "$server_pin" --web-base "$web_pin") > "$late/console" 2>&1; then
+  printf '%s\n' 'runtime ignored the job entry time' >&2; exit 1
+fi
+grep -q '"reason":"deadline_exceeded"' "$late/server-runtime-smoke/evidence.json"
 printf '%s\n' 'server runtime smoke fixture passed'

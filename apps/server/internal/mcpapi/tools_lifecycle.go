@@ -32,55 +32,49 @@ type updateResumeMetadataInput struct {
 }
 
 func registerLifecycleTools(server *mcp.Server, runtime *toolRuntime) {
-	mcp.AddTool(server, &mcp.Tool{Name: "create_resume", Description: "Create a private resume draft."},
-		func(ctx context.Context, _ *mcp.CallToolRequest, input createResumeInput) (*mcp.CallToolResult, mutationOutput, error) {
+	addResumeWrite(server, runtime, &mcp.Tool{Name: "create_resume", Description: "Create a private resume draft."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, input createResumeInput) (resumeapi.AgentResponse, error) {
 			payload, err := json.Marshal(struct {
 				Title    *string        `json:"title,omitempty"`
 				Lng      *string        `json:"lng,omitempty"`
 				Document map[string]any `json:"document,omitempty"`
 			}{Title: input.Title, Lng: input.Lng, Document: input.Document})
 			if err != nil {
-				return nil, mutationOutput{}, closedToolError("validation_failed")
+				return resumeapi.AgentResponse{}, closedToolError("validation_failed")
 			}
-			response, err := runtime.execute(ctx, oauthsrv.ScopeResumesWrite, resumeapi.AgentCall{
+			return runtime.execute(ctx, oauthsrv.ScopeResumesWrite, resumeapi.AgentCall{
 				Operation: resumeapi.AgentCreateResume, IdempotencyKey: input.IdempotencyKey, Payload: payload,
 			})
-			if err != nil {
-				return nil, mutationOutput{}, err
-			}
-			output, err := responseMutation(response.Body)
-			return nil, output, err
 		})
 
-	mcp.AddTool(server, &mcp.Tool{Name: "delete_resume", Description: "Delete a private or published resume using its current revision."},
-		func(ctx context.Context, _ *mcp.CallToolRequest, input resumeMutationInput) (*mcp.CallToolResult, deleteResumeOutput, error) {
-			_, err := runtime.execute(ctx, oauthsrv.ScopeResumesWrite, resumeapi.AgentCall{
+	addReviewedTool(server, runtime, &mcp.Tool{Name: "delete_resume", Description: "Delete a private or published resume using its current revision."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, input resumeMutationInput) (resumeapi.AgentResponse, error) {
+			return runtime.execute(ctx, oauthsrv.ScopeResumesWrite, resumeapi.AgentCall{
 				Operation: resumeapi.AgentDeleteResume, IdempotencyKey: input.IdempotencyKey,
 				ResumeID: input.ResumeID, Revision: input.Revision,
 			})
-			if err != nil {
-				return nil, deleteResumeOutput{}, err
-			}
-			return nil, deleteResumeOutput{Revision: input.Revision, ID: input.ResumeID, Deleted: true}, nil
+		}, deletedResume,
+		func(input resumeMutationInput, body []byte) (reviewedDeleteResumeOutput, error) {
+			output, err := deletedResume(input, body)
+			return reviewedDeleteResumeOutput{Outcome: outcomeSaved, deleteResumeOutput: output}, err
 		})
 
-	mcp.AddTool(server, &mcp.Tool{Name: "update_resume_metadata", Description: "Update resume title or language using revision compare-and-swap."},
-		func(ctx context.Context, _ *mcp.CallToolRequest, input updateResumeMetadataInput) (*mcp.CallToolResult, mutationOutput, error) {
+	addResumeWrite(server, runtime, &mcp.Tool{Name: "update_resume_metadata", Description: "Update resume title or language using revision compare-and-swap."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, input updateResumeMetadataInput) (resumeapi.AgentResponse, error) {
 			payload, err := json.Marshal(struct {
 				Title *string `json:"title,omitempty"`
 				Lng   *string `json:"lng,omitempty"`
 			}{Title: input.Title, Lng: input.Lng})
 			if err != nil {
-				return nil, mutationOutput{}, closedToolError("validation_failed")
+				return resumeapi.AgentResponse{}, closedToolError("validation_failed")
 			}
-			response, err := runtime.execute(ctx, oauthsrv.ScopeResumesWrite, resumeapi.AgentCall{
+			return runtime.execute(ctx, oauthsrv.ScopeResumesWrite, resumeapi.AgentCall{
 				Operation: resumeapi.AgentUpdateResumeMetadata, IdempotencyKey: input.IdempotencyKey, ResumeID: input.ResumeID,
 				Revision: input.Revision, Payload: payload,
 			})
-			if err != nil {
-				return nil, mutationOutput{}, err
-			}
-			output, err := responseMutation(response.Body)
-			return nil, output, err
 		})
+}
+
+func deletedResume(input resumeMutationInput, _ []byte) (deleteResumeOutput, error) {
+	return deleteResumeOutput{Revision: input.Revision, ID: input.ResumeID, Deleted: true}, nil
 }

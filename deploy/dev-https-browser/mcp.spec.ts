@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from './proof-runtime';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { request as httpsRequest, type IncomingHttpHeaders } from 'node:https';
@@ -16,11 +17,12 @@ import {
   pinEnglish,
 } from './harness-lib';
 import { ALLOWED_ORIGIN } from './network-policy';
+import { evidencePath, inputPath } from './proof-paths';
 
 const ORIGIN = ALLOWED_ORIGIN;
-const EVIDENCE_PATH = '/evidence/mcp-proof.json';
-const CA_PATH = '/uat-input/caddy-root.crt';
-const CLIENT_NAME_PATH = '/uat-input/mcp-client-name';
+const EVIDENCE_PATH = evidencePath('mcp-proof.json');
+const CA_PATH = inputPath('caddy-root.crt');
+const CLIENT_NAME_PATH = inputPath('mcp-client-name');
 const REDIRECT_URI = 'http://127.0.0.1:20090/callback';
 const UAT_ACCOUNT = 'MCP Proof — mcp-proof@example.invalid';
 const ENTRY_TITLE = 'MCP UAT Entry';
@@ -30,16 +32,23 @@ const ALL_SCOPES = 'resumes:read resumes:write projects:read projects:write';
 const EXPECTED_TOOLS = [
   'create_project',
   'create_resume',
+  'create_track_entry',
   'delete_entry',
   'delete_photo',
   'delete_project',
   'delete_resume',
+  'delete_track_entry',
+  'get_guide',
   'get_photo',
   'get_project',
   'get_resume',
+  'get_resume_for_comparison',
+  'get_skill_evidence',
+  'get_track_entry',
   'link_project',
   'list_projects',
   'list_resumes',
+  'list_track_entries',
   'refresh_project_entry',
   'update_customization',
   'update_personal_details',
@@ -48,9 +57,11 @@ const EXPECTED_TOOLS = [
   'update_resume_metadata',
   'update_section',
   'update_structure',
+  'update_track_entry',
   'upload_photo',
   'upsert_entry',
 ] as const;
+const REVIEW_TOOLS = [...EXPECTED_TOOLS, 'list_proposals'].sort();
 
 interface TrustedResponse {
   readonly body: string;
@@ -237,6 +248,7 @@ function mutation(result: MCPCallResult): {
   const structured = object(result.structuredContent);
   const state = object(structured?.state);
   const revision = structured?.revision;
+  expect(structured?.outcome).toBe('saved');
   if (state === null || typeof revision !== 'string') {
     throw new Error('MCP mutation returned invalid structured content');
   }
@@ -326,6 +338,10 @@ test('proves MCP agent access over trusted HTTPS', async ({
   const upsertIdempotencyKey = randomUUID();
 
   try {
+    stage('review-capability');
+    const capabilities = await trustedRequest(ca, '/api/v1/capabilities', 'GET', {});
+    expect(object(parseJSON(capabilities.body, 'capabilities').data)?.changeReview).toBe(true);
+
     stage('register-client');
     const registrationBody = JSON.stringify({
       client_name: clientName,
@@ -412,8 +428,16 @@ test('proves MCP agent access over trusted HTTPS', async ({
     await expect(permissions).toContainText('Write resumes');
     await expect(permissions).toContainText('Read projects');
     await expect(permissions).toContainText('Write projects');
+    await expect(page.getByTestId('consent-review')).toHaveText(
+      'On a published resume, this assistant\'s changes wait until you accept '
+        + 'them in the editor, and it cannot delete that resume. On an '
+        + 'unpublished resume, or one where you turned review off, changes are '
+        + 'saved at once, deletions included.',
+    );
     await expect(page.getByTestId('consent-projects-public')).toHaveText(
-      'A change to a project shown on a published resume is public at once.',
+      'A change to a project shown on a resume with review on also waits until '
+        + 'you accept it. If only published resumes with review off show the '
+        + 'project, the change is public at once.',
     );
     let consentRequests = 0;
     const countConsentRequests = (request: { url(): string }): void => {
@@ -429,7 +453,7 @@ test('proves MCP agent access over trusted HTTPS', async ({
     await expect(permissions).toContainText('Đọc dự án');
     await expect(permissions).toContainText('Chỉnh sửa dự án');
     await page.getByTestId('landing-locale-en').click();
-    await expect(page.getByRole('button', { name: 'Approve', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Allow', exact: true })).toBeVisible();
     expect(consentRequests).toBe(0);
     page.off('request', countConsentRequests);
 
@@ -440,7 +464,7 @@ test('proves MCP agent access over trusted HTTPS', async ({
           url.origin === new URL(REDIRECT_URI).origin &&
           url.pathname === new URL(REDIRECT_URI).pathname,
       ),
-      page.getByRole('button', { name: 'Approve' }).click(),
+      page.getByRole('button', { name: 'Allow' }).click(),
     ]);
     expect(callbackURL).not.toBeNull();
     const code = callbackURL?.searchParams.get('code');
@@ -489,8 +513,7 @@ test('proves MCP agent access over trusted HTTPS', async ({
       .map((tool) => object(tool)?.name)
       .filter((name): name is string => typeof name === 'string')
       .sort();
-    expect(names).toEqual([...EXPECTED_TOOLS]);
-    expect(tools).toHaveLength(22);
+    expect(names).toEqual(REVIEW_TOOLS);
 
     stage('create-resume');
     const created = mutation(
@@ -617,6 +640,7 @@ test('proves MCP agent access over trusted HTTPS', async ({
       ).structuredContent,
     );
     expect(deletedProject).toEqual({
+      outcome: 'saved',
       id: projectID,
       deleted: true,
       changed_resumes: [{ id: resumeID, revision: '5' }],

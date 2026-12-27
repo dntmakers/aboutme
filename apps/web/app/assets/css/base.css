@@ -8,6 +8,20 @@ html[data-ui="app"] body {
   font-weight: 500;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  overflow-wrap: break-word;
+}
+
+html[data-ui="app"]
+  body
+  :where(.grid):not(
+    :where(
+      .resume-document,
+      .paged-resume,
+      .resume-document *,
+      .paged-resume *
+    )
+  ) {
+  grid-auto-columns: minmax(0, auto);
 }
 
 html[data-ui="app"]

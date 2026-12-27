@@ -1,0 +1,38 @@
+name: Mobile iOS
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/mobile/**
+      - docs/api/openapi.yaml
+      - packages/schema/**
+      - .github/actions/setup-flutter/**
+      - .github/workflows/mobile-ios.yml
+  schedule:
+    - cron: '41 18 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-ios-${{ github.event_name == 'push' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
+
+jobs:
+  ios:
+    name: iOS build
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-flutter
+      - name: Build the unsigned iOS app
+        working-directory: apps/mobile
+        run: flutter --suppress-analytics build ios --release --no-codesign --no-pub
+      - name: Check the built app configuration
+        run: >-
+          python3 -I apps/mobile/scripts/check-app-config.py ios
+          apps/mobile/build/ios/iphoneos/Runner.app
+          apps/mobile/ios/Runner/Runner.entitlements

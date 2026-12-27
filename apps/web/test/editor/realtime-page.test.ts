@@ -15,7 +15,10 @@ const mocks = vi.hoisted(() => ({
 }));
 
 mockNuxtImport('useAuth', () => () => mocks.auth);
-mockNuxtImport('useRoute', () => () => ({ params: { id: 'resume-1' } }));
+mockNuxtImport('useRoute', () => () => ({
+  params: { id: 'resume-1' },
+  fullPath: '/app/resumes/resume-1',
+}));
 mockNuxtImport('navigateTo', () => vi.fn());
 
 vi.mock('../../app/editor/resumeApi', () => ({
@@ -69,6 +72,7 @@ describe('resume editor realtime session expiry', () => {
       record: computed(() => record),
       stop: mocks.stopEditor,
       wake: vi.fn(async () => {}),
+      recheckAccount: () => null,
       refresh: vi.fn(async () => {
         record.sessionLost = true;
         return { kind: 'session-lost' };

@@ -88,6 +88,8 @@ type Service struct {
 
 	accountDeleteHandler http.Handler
 
+	native *nativeApp
+
 	googleIssuerOverride string
 
 	githubEndpointOverride string
@@ -109,6 +111,7 @@ func NewService(logger *slog.Logger, cfg config.Config, pool *store.Pool) (*Serv
 	}
 	q := store.New(pool)
 	sessionMgr := NewSessionManagerWithPool(pool)
+	sessionMgr.SetNativeAccess(cfg.NativeApp.Enabled)
 	return &Service{
 		tx:                      NewTransactionStore(q),
 		q:                       q,
@@ -144,6 +147,7 @@ func NewService(logger *slog.Logger, cfg config.Config, pool *store.Pool) (*Serv
 			clientID:     cfg.LinkedInClientID,
 			clientSecret: cfg.LinkedInClientSecret,
 		},
+		native: newNativeApp(cfg),
 	}, nil
 }
 

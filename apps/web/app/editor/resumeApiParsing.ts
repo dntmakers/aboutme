@@ -107,6 +107,13 @@ export function parseSummary(value: unknown): ResumeSummary {
     || (value.signInToView !== undefined
       && typeof value.signInToView !== 'boolean')
     || (value.slug !== null && typeof value.slug !== 'string')
+    || (value.reviewEnabled !== undefined
+      && typeof value.reviewEnabled !== 'boolean')
+    || (value.pendingChangeCount !== undefined
+      && !isCount(value.pendingChangeCount))
+    || (value.feedbackEnabled !== undefined
+      && value.feedbackEnabled !== null
+      && typeof value.feedbackEnabled !== 'boolean')
     || !optionalText(value.publicTitle)
     || !optionalText(value.faviconEmoji)
     || typeof value.createdAt !== 'string'
@@ -123,9 +130,18 @@ export function parseSummary(value: unknown): ResumeSummary {
     downloadEnabled: value.downloadEnabled,
     seoGeoEnabled: value.seoGeoEnabled,
     signInToView: value.signInToView === true,
+    ...(typeof value.reviewEnabled === 'boolean'
+      ? { reviewEnabled: value.reviewEnabled }
+      : {}),
+    ...(typeof value.pendingChangeCount === 'number'
+      ? { pendingChangeCount: value.pendingChangeCount }
+      : {}),
     slug: value.slug,
     publicTitle: (value.publicTitle as string | null | undefined) ?? null,
     faviconEmoji: (value.faviconEmoji as string | null | undefined) ?? null,
+    ...(value.feedbackEnabled === undefined
+      ? {}
+      : { feedbackEnabled: value.feedbackEnabled as boolean | null }),
     ...(value.showcase === undefined
       ? {}
       : { showcase: parseOwnerShowcase(value.showcase) }),
@@ -134,6 +150,10 @@ export function parseSummary(value: unknown): ResumeSummary {
     updatedAt: value.updatedAt,
     revision: parseRevision(value.revision),
   });
+}
+
+function isCount(value: unknown): boolean {
+  return Number.isSafeInteger(value) && (value as number) >= 0;
 }
 
 function optionalText(value: unknown): boolean {

@@ -155,7 +155,9 @@ where the tag is HMAC-SHA-256 under `VIEW_PASS_KEY` over a fixed domain label
 and the other fields. The whole cookie stays under 1 KiB.
 
 - The key is 32 random bytes, loaded like the other runtime keys and never
-  stored in the database. It survives deploys; rotating it ends every pass.
+  stored in the database. It survives deploys;
+  [rotating it](../vietnam-host-operations-keys.md#view-pass-rotation-and-recovery)
+  ends every pass.
 - A pass expires 7 days after sign-in and is never extended. Adding an 11th pass
   drops the one that expires first; expired and unreadable passes are dropped
   whenever the cookie is rewritten. The cookie's `Max-Age` is the latest

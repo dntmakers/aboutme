@@ -2,8 +2,10 @@
 
 Status: Accepted with conditions (2026-11-01), under the
 [ADR 0026 amendment](../../adr/0026-vietnam-hosted-production.md#amendment-anonymous-approval-pull-deployment-2026-11-01).
-Implementation is planned; the [live probe](../../research/approval-probe.md)
-records the evidence and its limits.
+The [implementation page](implementation.md) settles how the host side is built;
+the host side is not built yet. The
+[live probe](../../research/approval-probe.md) records the evidence and its
+limits.
 
 Runtime decision (owner, 2026-11-01): keep the Podman containers on the host and
 use Ansible pull for deployment and host configuration. A read-only measurement
@@ -27,14 +29,18 @@ decision.
 
 ## Pages
 
-| Page                                        | Holds                                                             |
-| ------------------------------------------- | ----------------------------------------------------------------- |
-| [Protocol](protocol.md)                     | Closed schemas and durable state                                  |
-| [Evidence](evidence.md)                     | Trust, release modes, image verification, and historical evidence |
-| [Execution](execution.md)                   | Discovery, admission, transitions, cleanup, and Ansible           |
-| [Attendance](attendance.md)                 | Administrative commands and external proofs                       |
-| [Recovery](recovery.md)                     | Configuration revisions, activation, rollback, and recovery       |
-| [Status and threats](status-and-threats.md) | Public status, custody, threats, and network boundaries           |
+| Page                                            | Holds                                                             |
+| ----------------------------------------------- | ----------------------------------------------------------------- |
+| [Protocol](protocol.md)                         | Closed schemas and durable state                                  |
+| [Evidence](evidence.md)                         | Trust, release modes, image verification, and historical evidence |
+| [Execution](execution.md)                       | Discovery, admission, transitions, cleanup, and Ansible           |
+| [Attendance](attendance.md)                     | Administrative commands and external proofs                       |
+| [Recovery](recovery.md)                         | Configuration revisions, activation, rollback, and recovery       |
+| [Status and threats](status-and-threats.md)     | Public status, custody, threats, and network boundaries           |
+| [Implementation](implementation.md)             | Program, installation, Ansible, tests, disabled state             |
+| [Host state](implementation-state.md)           | Files, locks, units, crash results, recovery exits                |
+| [Host interfaces](implementation-interfaces.md) | Enrollment, hashes, floors, shell steps, replies                  |
+| [Go interfaces](implementation-go.md)           | Signatures that parallel workers share                            |
 
 ## Anonymous verification prerequisite
 
@@ -136,50 +142,55 @@ maintainer may approve after that gate passes; one approval suffices.
 The owner accepted the evidence and transport. Ship the remaining changes in
 this order, with independent review and exact-commit CI for each release:
 
-1. **Retire the probe.** Disable the workflow and cancel/drain its runs. In a
-   reviewed change remove `.github/workflows/approval-probe.yml`, its assertions
-   in `scripts/test/workflow-contract.test.mjs` and
-   `scripts/test/workflow-safety-test.sh`, `scripts/approval-probe.sh`,
-   `scripts/approval-probe.json`, `scripts/test/approval-probe-test.sh`, their
-   three `Makefile` lines, and `docs/runbooks/approval-probe.md`. Keep the
-   research evidence and Git history. The checker is removed, not retained as
-   the host reference: it permits multi-page history and does not implement the
-   accepted cache or full host verification contract. After that change lands
-   green and no pending run can recreate it, delete the `approval-probe`
-   environment and confirm absence. Environment deletion is a separate primary
-   operation.
+1. **Probe retired.** The probe workflow, checker, pinned IDs, fixtures, and
+   runbook are removed. Its [2026-11-01 run](../../research/approval-probe.md)
+   proved that anonymous reads can tell an accepted self-approval from a
+   rejection, a wrong comment, a missing approval, a rerun, and a cancellation,
+   and that those reads can be cached for 60 seconds. It did not prove
+   multi-page review history, approval by a maintainer other than the
+   dispatcher, or the full-cycle request budget. The checker is not a host
+   reference: it permits multi-page history and lacks the cache wait and full
+   host verification. A maintainer deletes the `approval-probe` environment once
+   no probe run is pending, and confirms its absence.
 2. **Release status and publication names.** Own `deploy/caddy/production/`,
    `deploy/vn/host/quadlet/`, `deploy/vn/tests/`,
    `.github/workflows/release-images.yml`, and its assertions in
    `scripts/test/workflow-contract.test.mjs`. Add serving/maintenance status and
    the [publication names](evidence.md); publish and prove a candidate for `F`.
 3. **Durable state and admission.** Own `deploy/vn/pull/`,
-   `deploy/vn/scripts/fence.sh`, and `deploy/vn/tests/`. Implement closed
-   schemas, atomic state/journals, generation and revision checks, configuration
-   barriers, and admission locks. Keep pull disabled.
+   `deploy/vn/scripts/fence.sh`, `deploy/vn/scripts/crowdsec-privacy-notice.sh`,
+   `deploy/vn/tests/`, a test in `apps/server/migrations/`, and the Go and
+   control-version check steps in `.github/workflows/ci.yml`. Implement closed
+   schemas, atomic state/journals, public status, enrollment, generation and
+   revision checks, configuration barriers, and admission locks. Keep pull
+   disabled.
 4. **Execution and shared laptop protocol.** Own `deploy/vn/pull/`,
-   `deploy/vn/host/`, `deploy/vn/scripts/`, `deploy/vn/tests/`, and
-   `docs/runbooks/production.md`. Integrate lifecycle guards, attendance,
-   cleanup, recovery, and laptop entry points; prove interruption safety in a
-   disposable Ubuntu VM. Keep pull disabled and laptop deployment usable.
+   `deploy/vn/host/`, `deploy/vn/scripts/`, `deploy/vn/tests/`,
+   `deploy/vn/ansible/managed.json`, and `docs/runbooks/production.md`.
+   Integrate lifecycle guards, attendance, cleanup, recovery, and laptop entry
+   points; prove interruption safety in a disposable Ubuntu VM. Keep pull
+   disabled and laptop deployment usable.
 5. **Pinned Ansible.** Own `deploy/vn/ansible/`, `deploy/vn/host/install.sh`,
    `deploy/vn/pull/`, `deploy/vn/tests/`, and `.github/workflows/vn-infra.yml`.
    Pin toolchain hashes, converge unchanged enrolled configuration, prove no
    changes/restarts on repeat convergence, and verify host memory fit.
 6. **Host verifier and independent checker.** Own `deploy/vn/pull/`,
-   `deploy/vn/tests/`, `deploy/observer/internal/verify/`, and
+   `deploy/vn/scripts/deploy.sh`, `deploy/vn/tests/`,
+   `deploy/observer/cmd/observer/`,
+   `docs/design/deployment-transparency/verification.md`,
+   `deploy/observer/internal/verify/`, `deploy/observer/evidence/`, and
    `docs/runbooks/continuous-deployment/`. Implement approval/freshness, release
-   and image checks, request inspection, denial lists, and budget accounting.
+   and image checks, request inspection, denied commits, and budget accounting.
    Use the accepted contract and evidence, not the retired probe as authority.
 7. **Approval workflow and polling integration.** Own
    `.github/workflows/production-approve.yml`,
    `scripts/test/workflow-contract.test.mjs`,
    `scripts/test/workflow-safety-test.sh`, `deploy/vn/pull/`,
-   `deploy/vn/host/etc/systemd/system/`, `deploy/vn/tests/`, and
-   `docs/runbooks/continuous-deployment/`. Prove the full anonymous cycle and
-   failure/deferral paths, including live or controlled refusal evidence for
-   multi-page history and more than one relevant review. Keep production polling
-   disabled until those proofs pass.
+   `deploy/vn/tests/`, and `docs/runbooks/continuous-deployment/`. Protect the
+   `production` environment before this workflow reaches `main`. Prove the full
+   anonymous cycle and failure/deferral paths, including live or controlled
+   refusal evidence for multi-page history and more than one relevant review.
+   Keep production polling disabled until those proofs pass.
 8. **Attended enrollment and first pull.** Own
    `docs/runbooks/continuous-deployment/` and private host enrollment state;
    separately reviewed ingress changes own `deploy/vn/prod/` and
@@ -195,10 +206,10 @@ this order, with independent review and exact-commit CI for each release:
 
 Hosted CI must cover schema rejection, approval substitution,
 publication/evidence profiles, reruns, replay, downgrade refusal, challenge
-pending/delivery/expiry/reconnect, wrong-key receipts, egress/session erasure,
-configuration interruption/drift, bound recovery repair, baseline/revision crash
-boundaries, locks, activation, recovery, and faults at every
-intent/result/commit boundary. Run Ansible lint, syntax, and
+pending/delivery/expiry/reconnect, wrong-session receipts, egress/session
+erasure, configuration interruption/drift, bound recovery repair,
+baseline/revision crash boundaries, locks, activation, recovery, and faults at
+every intent/result/commit boundary. Run Ansible lint, syntax, and
 unchanged-convergence checks without production access. A disposable Ubuntu VM
 must prove systemd cleanup, successful exit preserving service, reboot guards,
 and blocked admission during cleanup; container tests alone are insufficient.

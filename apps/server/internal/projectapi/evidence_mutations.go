@@ -19,7 +19,7 @@ import (
 	"danny.vn/aboutme/apps/server/internal/store"
 )
 
-const maxEvidenceBodyBytes = 16 << 10
+const maxSmallBodyBytes = 16 << 10
 
 type evidenceCall struct {
 	owner    uuid.UUID
@@ -97,15 +97,9 @@ func readEvidenceCall(r *http.Request, route evidenceRoute) (evidenceCall, []byt
 			return call, nil, requestError()
 		}
 	}
-	if r.Body == nil {
-		r.Body = http.NoBody
-	}
-	body, err := io.ReadAll(io.LimitReader(r.Body, maxEvidenceBodyBytes+1))
-	if err != nil {
-		return call, nil, requestError()
-	}
-	if len(body) > maxEvidenceBodyBytes {
-		return call, nil, failure(413, "body_too_large", "request body exceeds the 16384 byte limit")
+	body, bodyErr := readSmallBody(r)
+	if bodyErr != nil {
+		return call, nil, bodyErr
 	}
 	call.route = route
 	switch route {
@@ -122,6 +116,20 @@ func readEvidenceCall(r *http.Request, route evidenceRoute) (evidenceCall, []byt
 		return call, nil, mapError(err)
 	}
 	return call, body, nil
+}
+
+func readSmallBody(r *http.Request) ([]byte, *clientError) {
+	if r.Body == nil {
+		r.Body = http.NoBody
+	}
+	body, err := io.ReadAll(io.LimitReader(r.Body, maxSmallBodyBytes+1))
+	if err != nil {
+		return nil, requestError()
+	}
+	if len(body) > maxSmallBodyBytes {
+		return nil, failure(413, "body_too_large", "request body exceeds the 16384 byte limit")
+	}
+	return body, nil
 }
 
 func (s *Service) readEvidence(ctx context.Context, sess store.Session, call *evidenceCall) error {

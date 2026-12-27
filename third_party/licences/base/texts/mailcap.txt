@@ -1,0 +1,2 @@
+The Alpine build recipe declares the mailcap package Public Domain.
+Upstream: https://pagure.io/mailcap

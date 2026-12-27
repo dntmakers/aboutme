@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { HTMLAttributes } from 'vue';
 import { cn } from '@/lib/utils';
+import { footerClass } from '../dialog/shell';
 
 const props = defineProps<{
   class?: HTMLAttributes['class'];
@@ -10,12 +11,7 @@ const props = defineProps<{
 <template>
   <div
     data-slot="alert-dialog-footer"
-    :class="
-      cn(
-        'flex flex-col-reverse gap-2 sm:flex-row sm:justify-end',
-        props.class,
-      )
-    "
+    :class="cn(footerClass, props.class)"
   >
     <slot />
   </div>

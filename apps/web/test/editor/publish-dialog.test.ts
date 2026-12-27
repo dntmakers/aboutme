@@ -6,6 +6,9 @@ import { computed, nextTick, ref, type Ref } from 'vue';
 import PublishDialog from '../../app/components/editor/PublishDialog.vue';
 import PublishResult from '../../app/components/editor/PublishResult.vue';
 import { publishCopy } from '../../app/i18n/publish';
+import {
+  holdsUnsavedWork,
+} from '../../app/composables/useUnsavedNavigationGuard';
 import type {
   ResumeEditorActions,
 } from '../../app/composables/useResumeEditor';
@@ -19,8 +22,10 @@ import { acceptedFixture } from './fixture';
 const locale = ref<'vi' | 'en'>('en');
 mockNuxtImport('useLocale', () => () => ({ locale }));
 const signInToViewCapability = ref(false);
+const changeReviewCapability = ref(false);
 mockNuxtImport('useCapabilities', () => () => ({
   signInToView: computed(() => signInToViewCapability.value),
+  changeReview: computed(() => changeReviewCapability.value),
 }));
 
 const mounted: VueWrapper[] = [];
@@ -32,6 +37,7 @@ const clipboardDescriptor = Object.getOwnPropertyDescriptor(
 afterEach(() => {
   locale.value = 'en';
   signInToViewCapability.value = false;
+  changeReviewCapability.value = false;
   for (const wrapper of mounted.splice(0)) wrapper.unmount();
   if (clipboardDescriptor === undefined) {
     Reflect.deleteProperty(navigator, 'clipboard');
@@ -96,11 +102,54 @@ function dialog(): DOMWrapper<Element> {
 }
 
 describe('PublishDialog', () => {
+  it('says what keeps and loses the typed fields after a switch', async () => {
+    useState('aboutme-account-pin').value = 'ada';
+    useState('aboutme-account-seen').value = 'bob';
+    const record = editorRecord({ live: true, slug: 'ada-lovelace' });
+
+    const harness = await mountDialog(record, actionsFor(record).actions);
+
+    expect(harness.get('[data-testid="held-work-notice"]').text())
+      .toContain('Reloading discards unsaved work');
+    clearNuxtState(['aboutme-account-pin', 'aboutme-account-seen']);
+  });
+
+  it('steps aside while the editor asks for sign-in and keeps the address',
+    async () => {
+      const record = editorRecord({ live: true, slug: 'ada-lovelace' });
+      const { actions } = actionsFor(record, { kind: 'session-lost' });
+      const harness = await mountDialog(record, actions);
+      await harness.get('[data-action="publish-slug"]').setValue('ada-next');
+      const hidden = () => harness.get('[role="dialog"]').classes()
+        .includes('invisible');
+      expect(hidden()).toBe(false);
+
+      await harness.setProps({ record: { ...record, sessionLost: true } });
+      expect(hidden()).toBe(true);
+      expect(actions.publish.cancel).not.toHaveBeenCalled();
+
+      await harness.setProps({ record: { ...record, sessionLost: false } });
+      expect(hidden()).toBe(false);
+      expect(actions.publish.cancel).toHaveBeenCalledOnce();
+      expect((harness.get('[data-action="publish-slug"]')
+        .element as HTMLInputElement).value).toBe('ada-next');
+    });
+
+  it('reports typed publish fields as held work', async () => {
+    const record = editorRecord({ live: true, slug: 'ada-lovelace' });
+    const harness = await mountDialog(record, actionsFor(record).actions);
+    expect(holdsUnsavedWork()).toBe(false);
+
+    await harness.get('[data-action="publish-slug"]').setValue('ada-next');
+
+    expect(holdsUnsavedWork()).toBe(true);
+  });
+
   it.each([
     ['en', { kind: 'unknown', reason: 'transport' },
       'We could not confirm publication.'],
     ['vi', { kind: 'unknown', reason: 'transport' },
-      'Không thể xác nhận việc xuất bản.'],
+      'Chưa xác nhận được kết quả xuất bản.'],
     ['en', { kind: 'session-lost' },
       'Your session ended. Sign in again before publishing.'],
     ['vi', { kind: 'session-lost' },
@@ -126,11 +175,15 @@ describe('PublishDialog', () => {
 
   it.each([
     ['en', 'saving', 'Save the latest resume changes before publishing.'],
-    ['vi', 'saving', 'Lưu các thay đổi CV mới nhất trước khi xuất bản.'],
+    ['vi', 'saving', 'Hãy chờ lưu xong các thay đổi mới nhất rồi xuất bản.'],
     ['en', 'conflict', 'Resolve the resume conflict before publishing.'],
-    ['vi', 'conflict', 'Giải quyết xung đột CV trước khi xuất bản.'],
+    ['vi', 'conflict', 'Hãy xử lý chỗ xung đột trong CV trước khi xuất bản.'],
     ['en', 'issue', 'Resolve the current resume issues before publishing.'],
-    ['vi', 'issue', 'Giải quyết các vấn đề CV hiện tại trước khi xuất bản.'],
+    [
+      'vi',
+      'issue',
+      'Hãy sửa các mục đang báo lỗi trong CV trước khi xuất bản.',
+    ],
   ] as const)('renders %s copy for blocked %s', async (
     nextLocale,
     reason,
@@ -226,17 +279,18 @@ describe('PublishDialog', () => {
       expect(wrapper.find('img[src="x"]').exists()).toBe(false);
     });
 
-  it('renders exactly the four product choices and both disclosures',
+  it('renders exactly the five product choices and both disclosures',
     async () => {
       const record = editorRecord();
       const { actions } = actionsFor(record);
       await mountDialog(record, actions);
 
       const choices = dialog().findAll('[role="switch"]');
-      expect(choices).toHaveLength(4);
+      expect(choices).toHaveLength(5);
       expect(dialog().text()).toContain('Public resume');
       expect(dialog().text()).toContain('PDF download');
-      expect(dialog().text()).toContain('SEO and GEO');
+      expect(dialog().text()).toContain('Show in search engines and AI');
+      expect(dialog().text()).toContain('Accept feedback');
       expect(dialog().text()).toContain('Show in the community showcase');
       expect(dialog().text()).toContain(
         'Public resumes are delivered directly from our host in Vietnam.',
@@ -246,8 +300,8 @@ describe('PublishDialog', () => {
         + 'You can always export your own.',
       );
       expect(dialog().text()).toContain(
-        'SEO and GEO allow search crawlers and AI answer engines to discover '
-        + 'and reuse public resume content.',
+        'Lets search engines such as Google and AI answer tools find and '
+        + 'reuse the content of your public resume.',
       );
     });
 
@@ -499,7 +553,8 @@ describe('PublishDialog', () => {
 
       await live.trigger('click');
       await slug.setValue('abc');
-      expect(wrapper.text()).toContain('Use 4–30 lowercase ASCII letters');
+      expect(wrapper.text()).toContain('Use 4–30 characters: lowercase '
+        + 'letters');
       expect(submit.attributes('disabled')).toBeDefined();
       await slug.setValue('ada-lovelace');
       await wrapper.get('[data-action="publish-submit"]').trigger('click');
@@ -527,6 +582,7 @@ describe('PublishDialog', () => {
       live: true,
       downloadEnabled: true,
       seoGeoEnabled: true,
+      feedbackEnabled: true,
     } satisfies PublishCommand);
   });
 
@@ -595,8 +651,8 @@ describe('PublishDialog', () => {
     ],
     [
       'vi',
-      'Tài khoản của bạn có bước xác minh thứ hai. Hoàn tất bước đó trong '
-      + 'tab mới, rồi quay lại đây.',
+      'Tài khoản của bạn có bước xác minh thứ hai. Hoàn tất bước đó trong thẻ '
+      + 'mới, rồi quay lại đây.',
       'Mở bước xác minh',
       'Tiếp tục',
     ],
@@ -1132,6 +1188,8 @@ describe('PublishDialog', () => {
       expect(stamp.element.compareDocumentPosition(pill.element)
         & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       const link = pill.get('[data-action="view-public-resume"]');
+      expect(link.attributes('target')).toBe('_blank');
+      expect(link.attributes('rel')).toBe('noopener noreferrer');
       expect(link.classes()).toEqual(expect.arrayContaining([
         'min-w-0',
         'truncate',
@@ -1543,6 +1601,18 @@ describe('PublishDialog browser tab fields', () => {
     return record;
   }
 
+  it('names a Vietnamese resume CV in the default title', async () => {
+    const record = withName(editorRecord(), 'Nguyễn Minh Khoa');
+    record.current.metadata.lng = 'vi-VN';
+    const { actions } = actionsFor(record);
+    const wrapper = await mountDialog(record, actions);
+
+    expect(wrapper.get('[data-action="publish-public-title"]')
+      .attributes('placeholder')).toBe('Nguyễn Minh Khoa — CV');
+    expect(wrapper.get('[data-testid="publish-tab-preview"]')
+      .get('[data-tab-title]').text()).toBe('Nguyễn Minh Khoa — CV');
+  });
+
   it('shows the defaults as placeholder, counter, and tab preview',
     async () => {
       const record = withName(editorRecord(), 'Ada Lovelace');
@@ -1726,6 +1796,113 @@ describe('PublishDialog browser tab fields', () => {
       expect(wrapper.text())
         .toContain('Off because this resume requires sign-in to view.');
     });
+  });
+
+  describe('assistant review switch', () => {
+    const reviewSwitch = '[data-action="publish-assistant-review"]';
+    const press = (wrapper: DialogHarness, selector: string) =>
+      wrapper.get(selector).trigger('click');
+
+    it('is absent while the capability is off', async () => {
+      const { actions } = actionsFor(editorRecord({ live: true }));
+      const wrapper = await mountDialog(
+        editorRecord({ live: true, slug: 'ada-lovelace' }), actions);
+      expect(wrapper.find(reviewSwitch).exists()).toBe(false);
+    });
+
+    it.each([
+      [true, 0, false],
+      [true, 1, true],
+      [true, 2, false],
+      [false, 1, true],
+    ])('stored %s, moved %i times: sends it %s', async (
+      reviewEnabled, moves, sends,
+    ) => {
+      changeReviewCapability.value = true;
+      const record = editorRecord({
+        live: true, slug: 'ada-lovelace', reviewEnabled,
+      });
+      const { actions } = actionsFor(record);
+      const wrapper = await mountDialog(record, actions);
+      for (let move = 0; move < moves; move += 1) {
+        await press(wrapper, reviewSwitch);
+      }
+      expect(actions.publish.submit).not.toHaveBeenCalled();
+      await press(wrapper, '[data-action="publish-submit"]');
+      expect(actions.publish.submit).toHaveBeenLastCalledWith(sends
+        ? expect.objectContaining({ reviewEnabled: !reviewEnabled })
+        : expect.not.objectContaining({ reviewEnabled: expect.anything() }));
+    });
+
+    it('sends no review setting once the capability goes off', async () => {
+      changeReviewCapability.value = true;
+      const record = editorRecord({
+        live: true, slug: 'ada-lovelace', reviewEnabled: true,
+      });
+      const { actions } = actionsFor(record);
+      const wrapper = await mountDialog(record, actions);
+      await press(wrapper, reviewSwitch);
+      changeReviewCapability.value = false;
+      await press(wrapper, '[data-action="publish-submit"]');
+      const [sent] = vi.mocked(actions.publish.submit).mock.lastCall!;
+      expect(sent).not.toHaveProperty('reviewEnabled');
+    });
+
+    it('keeps the stored choice when the resume goes offline', async () => {
+      changeReviewCapability.value = true;
+      const record = editorRecord({
+        live: true, slug: 'ada-lovelace', reviewEnabled: true,
+      });
+      const { actions } = actionsFor(record);
+      const wrapper = await mountDialog(record, actions);
+      await press(wrapper, reviewSwitch);
+      await press(wrapper, '[data-action="publish-live"]');
+      await press(wrapper, '[data-action="publish-submit"]');
+      const [sent] = vi.mocked(actions.publish.submit).mock.lastCall!;
+      expect(sent).toMatchObject({ live: false });
+      expect(sent).not.toHaveProperty('reviewEnabled');
+    });
+
+    it('sends assistant review and feedback as separate choices', async () => {
+      changeReviewCapability.value = true;
+      const record = editorRecord({
+        live: true, slug: 'ada-lovelace',
+        reviewEnabled: true, feedbackEnabled: false,
+      });
+      const { actions } = actionsFor(record);
+      const wrapper = await mountDialog(record, actions);
+      const feedback = '[data-action="publish-feedback"]';
+      expect(wrapper.get(reviewSwitch).attributes('aria-checked'))
+        .toBe('true');
+      expect(wrapper.get(feedback).attributes('aria-checked')).toBe('false');
+
+      await press(wrapper, feedback);
+      await press(wrapper, '[data-action="publish-submit"]');
+      const [first] = vi.mocked(actions.publish.submit).mock.lastCall!;
+      expect(first).toMatchObject({ feedbackEnabled: true });
+      expect(first).not.toHaveProperty('reviewEnabled');
+
+      await press(wrapper, feedback);
+      await press(wrapper, reviewSwitch);
+      await press(wrapper, '[data-action="publish-submit"]');
+      expect(actions.publish.submit).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          reviewEnabled: false, feedbackEnabled: false,
+        }));
+    });
+
+    it.each(['en', 'vi'] as const)('explains a refused option in %s',
+      async (nextLocale) => {
+        locale.value = nextLocale;
+        const record = editorRecord({ live: true, slug: 'ada-lovelace' });
+        const { actions } = actionsFor(record, {
+          kind: 'invalid',
+          issues: [{ path: '/reviewEnabled', code: 'disabled' }],
+        } as PublishControllerState);
+        const wrapper = await mountDialog(record, actions);
+        expect(wrapper.text())
+          .toContain(publishCopy[nextLocale].issue.disabled);
+      });
   });
 });
 

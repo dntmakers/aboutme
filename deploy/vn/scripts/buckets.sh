@@ -97,7 +97,7 @@ done
 
 if [[ $BUCKET_ENCRYPTION == required ]]; then
   if ((${#missing[@]})); then
-    vng_ro storage create-bucket --help 2>&1 | grep -q -e '--encryption' ||
+    [[ $(vng_ro storage create-bucket --help 2>&1) == *--encryption* ]] ||
       die "create-bucket offers no --encryption flag; install vngcloud v0.66.0 or later. Missing: ${missing[*]}"
   fi
   for b in "${BUCKETS[@]}"; do

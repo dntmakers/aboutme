@@ -8,6 +8,7 @@ import {
   localeCookie,
   writeLocaleCookie,
 } from '@/i18n/locale';
+import { knowledgeLocale } from '../knowledge/paths';
 
 export function useLocale() {
   const preference = useCookie<string | undefined>(localeCookie, {
@@ -30,6 +31,13 @@ export function useLocale() {
 export function useRouteLocale() {
   const route = useRoute();
   const { locale } = useLocale();
+  return computed<Locale>(() => knowledgeLocale(route.path)
+    ?? (isLocalizedPath(route.path) ? locale.value : 'en'));
+}
+
+export function useChromeLocale() {
+  const route = useRoute();
+  const { locale } = useLocale();
   return computed<Locale>(() =>
-    isLocalizedPath(route.path) ? locale.value : 'en');
+    knowledgeLocale(route.path) ?? locale.value);
 }

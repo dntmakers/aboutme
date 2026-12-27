@@ -64,7 +64,11 @@ slug tombstones are deleted 180 days after release (`slug_tombstones_*` log
 keys); `slug_tombstones_oldest_seconds` reports age since release. Released
 project slug holds are deleted 180 days after release
 (`project_slug_holds_deleted` log key). Lifecycle audit records and completed
-media jobs are retained for 180 days from occurrence or completion. Pending and
+media jobs are retained for 180 days from occurrence or completion. App sign-in
+codes are deleted one day after they expire
+(`native_authorization_codes_deleted`), and unfinished passkey, sign-in and
+authenticator setups after they expire (`webauthn_ceremonies_deleted`,
+`pending_authentications_deleted`, `totp_enrollments_deleted`). Pending and
 overdue media jobs never expire. Existing OAuth transaction, authorization-code,
 token, and idle-client cleanup is limited to 200 rows per category/pass. The
 result reports category totals, backlogs, and oldest ages.

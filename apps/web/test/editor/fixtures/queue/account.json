@@ -1,0 +1,36 @@
+{ "start": { "revision": "4", "title": "Resume", "fullName": "An", "headline": "Engineer", "entries": { "entry-1": "Engineer", "entry-2": "Lead" } },
+  "cases": [
+    { "name": "a write held by a lost session is never sent as another account", "steps": [
+      { "answers": [{ "kind": "sessionLost" }] },
+      { "edit": { "kind": "personalField", "path": "fullName", "value": { "present": true, "value": "Bình" } } },
+      { "pass": 2000 },
+      { "check": { "state": "sessionLost", "queued": 1, "sent": 1 } },
+      { "signIn": "other" },
+      { "pass": 60000 },
+      { "check": { "state": "sessionLost", "queued": 1, "sent": 1, "log": ["write"] } },
+      { "signIn": "same" },
+      { "pass": 1000 },
+      { "check": { "state": "saved", "sent": 2, "keys": 1, "log": ["write", "read", "write"], "server": { "fullName": "Bình", "revision": "5" } } }
+    ] },
+    { "name": "an edit queued before the account changed waits for its owner", "steps": [
+      { "edit": { "kind": "personalField", "path": "fullName", "value": { "present": true, "value": "Bình" } } },
+      { "pass": 500 },
+      { "signIn": "other" },
+      { "pass": 60000 },
+      { "check": { "state": "unsaved", "queued": 1, "sent": 0, "log": [], "server": { "fullName": "An", "revision": "4" } } },
+      { "signIn": "same" },
+      { "pass": 1000 },
+      { "check": { "state": "saved", "sent": 1, "log": ["read", "write"], "server": { "fullName": "Bình", "revision": "5" } } }
+    ] },
+    { "name": "a retry due after the account changed is not sent", "steps": [
+      { "answers": [{ "kind": "unreachable" }, { "kind": "unreachable" }] },
+      { "edit": { "kind": "personalField", "path": "fullName", "value": { "present": true, "value": "Bình" } } },
+      { "pass": 1500 },
+      { "signIn": "other" },
+      { "pass": 60000 },
+      { "check": { "queued": 1, "sent": 2, "log": ["write", "write"], "server": { "fullName": "An", "revision": "4" } } },
+      { "signIn": "same" },
+      { "pass": 1000 },
+      { "check": { "state": "saved", "sent": 3, "keys": 1, "server": { "fullName": "Bình", "revision": "5" } } }
+    ] }
+  ] }

@@ -39,19 +39,7 @@ func requireCSRF(allowedOrigin string, mediaTypeAllowed func(http.Header) bool,
 				return
 			}
 
-			if !originAllowed(r, allowedOrigin) {
-				rejectCSRF(w)
-				return
-			}
-
-			sess, ok := SessionFromContext(r.Context())
-			if !ok {
-				rejectCSRF(w)
-				return
-			}
-
-			token, tokenOK := singletonSecurityHeader(r.Header, CSRFHeaderName)
-			if !tokenOK || !validCSRFToken(token, sess.CSRFSecret) {
+			if _, native := NativeAccessExpiry(r.Context()); !native && !cookieRequestAllowed(r, allowedOrigin) {
 				rejectCSRF(w)
 				return
 			}
@@ -64,6 +52,18 @@ func requireCSRF(allowedOrigin string, mediaTypeAllowed func(http.Header) bool,
 			next.ServeHTTP(w, r)
 		})
 	}
+}
+
+func cookieRequestAllowed(r *http.Request, allowedOrigin string) bool {
+	if !originAllowed(r, allowedOrigin) {
+		return false
+	}
+	sess, ok := SessionFromContext(r.Context())
+	if !ok {
+		return false
+	}
+	token, tokenOK := singletonSecurityHeader(r.Header, CSRFHeaderName)
+	return tokenOK && validCSRFToken(token, sess.CSRFSecret)
 }
 
 func RequireCSRFToken() api.Middleware {

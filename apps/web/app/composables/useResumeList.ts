@@ -17,14 +17,17 @@ import {
   type ResumeSummary,
 } from '../editor/resumeApi';
 import type { EditorRuntime } from '../editor/types';
+import { signedOutRedirect } from '../utils/returnPath';
 import { useResumeStore, type ResumeRecord } from '../stores/resumes';
 import {
   browserEditorRuntime,
   createResumeEditorActions,
   type ResumeEditorActions,
 } from './useResumeEditor';
-import { useAuth, type AuthState } from './useAuth';
-import { hasUnsafeWork } from './useUnsavedNavigationGuard';
+import { useAccountChanged, useAuth, type AuthState } from './useAuth';
+import {
+  hasUnsafeWork, holdsUnsavedWork,
+} from './useUnsavedNavigationGuard';
 
 type ResumeListView
   = | { readonly kind: 'waiting-auth' }
@@ -81,6 +84,8 @@ export interface ResumeListDeps {
   store?: ReturnType<typeof useResumeStore>;
   actionsFor?: (resumeId: string) => ResumeEditorActions;
   refreshAuth?: () => Promise<void>;
+  returnPath?: () => string;
+  onOpening?: () => void;
 }
 
 export const RESUME_CAP = 3;
@@ -101,6 +106,7 @@ export function createNotice(result: CreateResumeResult): CreateNotice {
 
 export function useResumeList(deps: ResumeListDeps = {}): ResumeListController {
   const auth = useAuth();
+  const accountChanged = useAccountChanged();
   const api = deps.api ?? createResumeApi();
   const store = deps.store ?? useResumeStore();
   const runtime = deps.runtime ?? browserEditorRuntime;
@@ -117,6 +123,10 @@ export function useResumeList(deps: ResumeListDeps = {}): ResumeListController {
   const refreshAuth = deps.refreshAuth
     ?? (deps.authState === undefined ? auth.refresh : async () => {});
   const view = ref<ResumeListView>({ kind: 'waiting-auth' });
+  let pinnedView: ResumeListView | null = null;
+  watch(view, (next) => {
+    if (next.kind === 'ready' && !accountChanged.value) pinnedView = next;
+  }, { flush: 'sync' });
   const actionNotice = ref<ResumeListNotice>(null);
   const removalFocusId = ref<string | null>(null);
   const removalFocusVersion = ref(0);
@@ -129,6 +139,9 @@ export function useResumeList(deps: ResumeListDeps = {}): ResumeListController {
   } | null = null;
   let settling: Promise<void> = Promise.resolve();
   let wasAuthenticated = false;
+  const ended = ref(false);
+  const route = useRoute();
+  const returnPath = deps.returnPath ?? (() => route.fullPath);
   const disposed = ref(false);
   const touched = ref(new Set<string>());
   const starting = ref(0);
@@ -168,11 +181,13 @@ export function useResumeList(deps: ResumeListDeps = {}): ResumeListController {
       const record = store.recordFor(id);
       if (!hasUnsafeWork(record)) continue;
       const held = record!.attempt;
-      const rename = held?.command.kind === 'metadataField'
-        && held.command.field === 'title';
-      states[id] = rename && held.kind !== 'dispatching' && !held.sending
-        ? 'rename-held'
-        : 'saving';
+      const command = held?.command ?? record!.pending[0];
+      const rename = command?.kind === 'metadataField'
+        && command.field === 'title';
+      const waiting = held
+        ? held.kind !== 'dispatching' && !held.sending
+        : record!.sessionLost || accountChanged.value;
+      states[id] = rename && waiting ? 'rename-held' : 'saving';
     }
     return states;
   });
@@ -200,6 +215,7 @@ export function useResumeList(deps: ResumeListDeps = {}): ResumeListController {
 
   const load = (): Promise<void> => {
     const pending = api.list().then((result) => {
+      if (accountChanged.value) return;
       if (result.kind === 'ready') {
         view.value = { kind: 'ready', items: result.items };
         return;
@@ -213,6 +229,11 @@ export function useResumeList(deps: ResumeListDeps = {}): ResumeListController {
   };
 
   watch(authState, (state) => {
+    ended.value = state === 'anonymous' && wasAuthenticated;
+    if (accountChanged.value && state !== 'anonymous') {
+      view.value = pinnedView ?? view.value;
+      return;
+    }
     if (state === 'loading') {
       view.value = { kind: 'waiting-auth' };
       return;
@@ -224,11 +245,14 @@ export function useResumeList(deps: ResumeListDeps = {}): ResumeListController {
       return;
     }
     if (state === 'anonymous') {
-      if (wasAuthenticated) void navigateTo('/login');
+      if (wasAuthenticated) view.value = pinnedView ?? view.value;
       return;
     }
     view.value = { kind: 'unavailable' };
   }, { immediate: true });
+  watch(() => ended.value && (unsettled() || !holdsUnsavedWork()), (leave) => {
+    if (leave) void navigateTo(signedOutRedirect(returnPath()));
+  });
 
   const create = async (
     title: string,
@@ -237,6 +261,10 @@ export function useResumeList(deps: ResumeListDeps = {}): ResumeListController {
     options?: CreateOpenOptions,
   ): Promise<CreateResumeResult> => {
     if (options?.isCurrent?.() === false) {
+      return { kind: 'blocked', intentId: '', reason: 'session-lost' };
+    }
+    const recheck = auth.recheckAccount();
+    if (recheck !== null && !(await recheck)) {
       return { kind: 'blocked', intentId: '', reason: 'session-lost' };
     }
     const currentOwner = ownerId.value;
@@ -288,6 +316,7 @@ export function useResumeList(deps: ResumeListDeps = {}): ResumeListController {
       }
       if (result.kind === 'created') {
         options?.beforeOpen?.(result.resume.metadata.id);
+        deps.onOpening?.();
         await navigateTo(
           `/app/resumes/${encodeURIComponent(result.resume.metadata.id)}`,
         );
@@ -329,7 +358,7 @@ export function useResumeList(deps: ResumeListDeps = {}): ResumeListController {
     starting.value += 1;
     try {
       await refreshAuth();
-      if (disposed.value) return null;
+      if (disposed.value || accountChanged.value) return null;
       const read = await api.read(id);
       if (disposed.value) return null;
       if (read.kind !== 'complete') {
@@ -405,10 +434,22 @@ export function useResumeList(deps: ResumeListDeps = {}): ResumeListController {
     if (!disposed.value) showRecord(id);
   };
 
-  const retry = (id: string): Promise<void> => {
-    const held = store.recordFor(id)?.attempt;
-    if (held === null || held === undefined) return Promise.resolve();
-    return coordinator.retry(id, held.command.id);
+  const retry = async (id: string): Promise<void> => {
+    if (store.recordFor(id)?.sessionLost === true) {
+      await coordinator.resumeAfterAuth(id);
+      return;
+    }
+    const recheck = auth.recheckAccount();
+    if (recheck !== null && !(await recheck)) return;
+    const record = store.recordFor(id);
+    const held = record?.attempt;
+    if (held === null || held === undefined) {
+      if (record !== undefined && record.pending.length > 0) {
+        await coordinator.flush(id);
+      }
+      return;
+    }
+    await coordinator.retry(id, held.command.id);
   };
 
   const unsettled = (): boolean => starting.value > 0

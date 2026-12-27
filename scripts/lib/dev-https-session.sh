@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 start_session() {
-  local name generated attempt token
+  local name generated attempt token status
   for name in "${SERVICES[@]}"; do write_service_env "$name" || return 1; done
   generated=$(generate_caddyfile) || return 1
   printf '%s' "$generated" >"$CADDYFILE_GEN" || return 1
@@ -9,7 +9,10 @@ start_session() {
   detach "$BASH_BIN" "$ROOT/scripts/lib/dev-https-session.sh" "$ROOT" "$token" \
     >>"$LOG_DIR/session.log" 2>&1 </dev/null || return 1
   for attempt in $(seq 1 100); do
-    if validate_session_anchor && [ "$SESSION_TOKEN" = "$token" ] &&
+    status=0
+    validate_session_anchor || status=$?
+    [ "$status" != 3 ] || return 3
+    if [ "$status" = 0 ] && [ "$SESSION_TOKEN" = "$token" ] &&
       [ -f "$RUN_DIR/session.children" ] && [ "$(wc -l <"$RUN_DIR/session.children")" -eq 6 ]; then
       return 0
     fi
@@ -19,12 +22,14 @@ start_session() {
 }
 
 stop_session() {
-  local token pid members attempt file deadline
+  local token pid members attempt file deadline status=0
   validate_session_record || return 1
   token=$SESSION_TOKEN pid=$SESSION_PID
   members=$(platform_group_members "$pid") || return 1
   if [ -n "$members" ]; then
-    validate_session_anchor || { warn 'missing or mismatched anchor; manual recovery required; state preserved'; return 1; }
+    validate_session_anchor || status=$?
+    [ "$status" != 3 ] || { warn 'anchor inspection failed, ownership was not verified; state preserved'; return 1; }
+    [ "$status" = 0 ] || { warn 'missing or mismatched anchor; manual recovery required; state preserved'; return 1; }
     [ "$SESSION_TOKEN" = "$token" ] || return 1
     if session_health && (load_source_digests && validate_effective_config) >/dev/null 2>&1; then
       notify_proofs stopped || return 1
@@ -85,8 +90,6 @@ supervise_session() {
       (set -o noclobber; printf "%s\n" "$token" >"$RUN_DIR/session.stopping") || exit 1
     fi
   fi' TERM INT
-  # Publish exclusively before the first service. An existing record is never
-  # replaced, and a failed publication starts no children.
   python3 -I - "$RUN_DIR/session" "$ROOT" "$$" "$token" <<'PY' || exit 1
 import os, sys
 path, root, pid, token = sys.argv[1:]
@@ -134,7 +137,7 @@ PY
         validate_service_listeners "$name" 1 || status=$?
         [ "$SESSION_STOPPING" = 0 ] || break
         case $status in
-        0 | 1) ;;
+        0 | 1 | 3) ;;
         *) failed_service=$name; break ;;
         esac
       done
@@ -221,8 +224,6 @@ cmd_guard() {
   python3 -I - "$ROOT/scripts/dev-https.sh" "$marker" "$allow_stop" "$@" <<'PY' &
 import os, select, signal, subprocess, sys, time
 script, marker, allow_stop = sys.argv[1:4]
-# Keep a live anchor while its command exits or drains, so group cleanup never
-# infers signal authority from a stale process number.
 anchor_code = '''import os, signal, subprocess, sys, time
 signal.signal(signal.SIGTERM, lambda *_: None)
 fd = int(sys.argv[1])
@@ -260,7 +261,6 @@ try:
     os.close(writer)
     while anchor.poll() is None:
         ready, _, _ = select.select([reader], [], [], 1)
-        # Once unhealthy, a probe may use only the time left before the 20 s cap.
         limit = 15 if first_failure is None else max(1, min(15, first_failure + 20 - time.monotonic()))
         status = health_status(limit)
         if status == 0:
@@ -271,8 +271,6 @@ try:
             failures += 1
             if first_failure is None:
                 first_failure = now
-            # Tolerate a short transition, but stop a broken harness within
-            # about 10 s, or 20 s when probes are slow.
             if status == 3 or (failures >= 5 and now - first_failure >= 10) or (failures >= 2 and now - first_failure >= 20):
                 print(f"proof guard: reason={reasons.get(status, 'probe-error')} samples={failures}",
                     file=sys.stderr, flush=True)
@@ -299,8 +297,6 @@ finally:
                 clean = True
         except (OSError, subprocess.SubprocessError):
             pass
-    # TERM can finish the command and make the anchor publish its status.
-    # Keep its reader alive until group cleanup has killed and joined it.
     os.close(reader)
 sys.exit(result if clean else 1)
 PY

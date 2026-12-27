@@ -93,7 +93,6 @@ case "${1-}:$#" in
       [auth-email-active-key-id]=/aboutme/prod/auth-email/active-key-id
       [auth-email-active-key]=/aboutme/prod/auth-email/active-key
       [password-rate-hmac-key]=/aboutme/prod/password-rate-hmac-key
-      [view-pass-key]=/aboutme/prod/view-pass-key
       [totp-key-a]=/aboutme/prod/totp/key-a
       [totp-key-b]=/aboutme/prod/totp/key-b
       [google-client-id]=/aboutme/prod/oauth/google-client-id
@@ -102,9 +101,9 @@ case "${1-}:$#" in
       [linkedin-client-secret]=/aboutme/prod/oauth/linkedin-client-secret
     )
     for name in "${!from[@]}"; do
-      if ! aws ssm describe-parameters --region ap-southeast-1 \
+      if [[ $(aws ssm describe-parameters --region ap-southeast-1 \
         --parameter-filters "Key=Name,Values=${from[$name]}" \
-        --query 'length(Parameters)' --output text | grep -qx 1; then
+        --query 'length(Parameters)' --output text) != 1 ]]; then
         say "skipped $name: ${from[$name]} does not exist"
         continue
       fi

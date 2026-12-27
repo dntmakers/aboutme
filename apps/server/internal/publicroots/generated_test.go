@@ -16,11 +16,14 @@ var wantRoutes = []Route{
 	{Root: "api", Dispatch: DispatchGo},
 	{Root: "app", Dispatch: DispatchNuxt},
 	{Root: "authorize", Dispatch: DispatchNuxt},
+	{Root: "font-licenses", Dispatch: DispatchNuxt},
 	{Root: "forgot-password", Dispatch: DispatchNuxt},
 	{Root: "guide", Dispatch: DispatchNuxt},
 	{Root: "healthz", Dispatch: DispatchGo},
 	{Root: "_nuxt", Dispatch: DispatchNuxt},
 	{Root: "internal-render", Dispatch: DispatchDeny},
+	{Root: "landing", Dispatch: DispatchNuxt},
+	{Root: "licenses", Dispatch: DispatchNuxt},
 	{Root: "llms.txt", Dispatch: DispatchGo},
 	{Root: "login", Dispatch: DispatchNuxt},
 	{Root: "mcp", Dispatch: DispatchGo},
@@ -41,7 +44,7 @@ var wantRoutes = []Route{
 	{Root: "verify-email", Dispatch: DispatchNuxt},
 }
 
-func TestRoutesMatchTheV11Authority(t *testing.T) {
+func TestRoutesMatchTheV12Authority(t *testing.T) {
 	t.Parallel()
 
 	if len(Routes) != len(wantRoutes) {
@@ -224,6 +227,21 @@ func TestShowcaseRootIsNuxtAndUnclaimable(t *testing.T) {
 		t.Error(`ValidSlug("showcase") = true, want false for a reserved root`)
 	}
 	for _, slug := range []string{"showcase-me", "my-showcase", "showcases"} {
+		if !ValidSlug(slug) {
+			t.Errorf("ValidSlug(%q) = false, want true: only the exact root is reserved", slug)
+		}
+	}
+}
+
+func TestPublicDirectoryRootsAreNuxtAndUnclaimable(t *testing.T) {
+	t.Parallel()
+
+	for _, root := range []string{"font-licenses", "landing", "licenses"} {
+		if !Reserved(root) || ValidSlug(root) {
+			t.Errorf("%q must be reserved and unclaimable", root)
+		}
+	}
+	for _, slug := range []string{"landings", "my-licenses", "font-licenses-2"} {
 		if !ValidSlug(slug) {
 			t.Errorf("ValidSlug(%q) = false, want true: only the exact root is reserved", slug)
 		}

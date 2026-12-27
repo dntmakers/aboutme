@@ -339,7 +339,7 @@ SQL
 }
 
 retention_trim_feed() {
-  local active
+  local active links
   local feed=/run/aboutme/caddy-log/crowdsec
   [[ -d $feed && ! -L $feed && $(stat -c '%u:%g:%a' "$feed") == 10001:10001:700 &&
     $(findmnt -n -o FSTYPE -T "$feed") == tmpfs ]] || return 1
@@ -349,9 +349,10 @@ retention_trim_feed() {
     setpriv --reuid 10001 --regid 10001 --clear-groups \
       truncate -s 0 -- "$feed/$active.json" || return 1
   done
-  if find "$feed" -maxdepth 1 -type l -regextype posix-extended \
+  links=$(find "$feed" -maxdepth 1 -type l -regextype posix-extended \
     -regex '.*/(serving|maintenance)(-bouncer)?-[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}-[0-9]{2}-[0-9]{2}\.[0-9]{3}-(time|size)\.json' \
-    -print -quit | grep -q .; then return 1; fi
+    -print -quit) || return 1
+  [[ -z $links ]] || return 1
   setpriv --reuid 10001 --regid 10001 --clear-groups \
     find "$feed" -maxdepth 1 -type f -regextype posix-extended \
     -regex '.*/(serving|maintenance)(-bouncer)?-[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}-[0-9]{2}-[0-9]{2}\.[0-9]{3}-(time|size)\.json' \

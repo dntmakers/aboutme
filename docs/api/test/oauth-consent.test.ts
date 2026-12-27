@@ -81,10 +81,14 @@ describe("OAuth consent and agent grant OpenAPI contract", () => {
       expect(op?.tags, `${method.toUpperCase()} ${path}`).toEqual([
         "OAuthAgentAccess",
       ]);
-      expect(op?.security, `${method.toUpperCase()} ${path}`).toEqual(
+      const cookie =
         method === "get"
-          ? [{ sessionCookie: [] }]
-          : [{ sessionCookie: [], csrfToken: [] }],
+          ? { sessionCookie: [] }
+          : { sessionCookie: [], csrfToken: [] };
+      expect(op?.security, `${method.toUpperCase()} ${path}`).toEqual(
+        path.startsWith("/me/agents")
+          ? [cookie, { nativeBearer: [] }]
+          : [cookie],
       );
     }
   });
@@ -296,6 +300,12 @@ describe("OAuth consent and agent grant OpenAPI contract", () => {
       expect(view.properties.clientKind.enum).toEqual(["dcr", "cimd"]);
       expect(view.properties.clientHost.type).toEqual(["string", "null"]);
     }
+    expect(grant.required).toContain("connected");
+    expect(grant.properties.connected.type).toBe("boolean");
+    expect(
+      responseDataSchema(operation("listAgentGrants").responses["200"])
+        .properties.grants.maxItems,
+    ).toBe(20);
   });
 
   it("documents closed fetch admission failures with Retry-After", () => {

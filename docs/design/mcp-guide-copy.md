@@ -1,14 +1,16 @@
 # MCP guide copy
 
-The Claude Code sign-in and removal steps and the Other apps requirement are
-proposed updates to the shipped copy. Their scope and release gate live in
-[MCP guide](mcp-guide.md#cimd-copy-update).
+The Claude Code sign-in and removal steps and the Other AI assistants
+requirement are proposed updates to the shipped copy. Their scope and release
+gate live in [MCP guide](mcp-guide.md#cimd-copy-update).
 
 The Vietnamese and English text of the [MCP guide](mcp-guide.md), in page order.
 Vietnamese is the default. **Bold** marks a UI name set in weight 600; backticks
 mark inline code. Claude's UI names stay in English in both languages. `{url}`
 is `https://aboutme.vn/mcp`, built from the site origin. A slash separates a
-troubleshooting question from its answer.
+troubleshooting question from its answer. While change review is on,
+[review notices](ui/proposed-changes-notices.md#mcp-guide) replace some of these
+strings.
 
 ## Head
 
@@ -32,7 +34,7 @@ troubleshooting question from its answer.
 - Landing “Bring your own AI” card
   - vi: Xem cách kết nối
   - en: See how to connect
-- Settings, Connected agents
+- Settings, Connected AI assistants
   - vi: Xem cách kết nối trợ lý AI
   - en: See how to connect an AI assistant
 
@@ -99,6 +101,22 @@ troubleshooting question from its answer.
      - en: Read and edit the projects in your library and link them to your
        resumes. A change to a project shown on a published resume is public at
        once.
+  7. - vi: Đánh giá một CV hoặc so sánh CV với tin tuyển dụng theo hướng dẫn của
+       aboutme.vn. Tin tuyển dụng ở lại trong cuộc trò chuyện với trợ lý;
+       aboutme.vn không nhận nội dung đó.
+     - en: Review a resume, or compare it with a job post, using aboutme.vn's
+       guide. The job post stays in your chat with the assistant; aboutme.vn
+       does not receive it.
+  8. - vi: Đọc trang Kỹ năng của bạn để gợi ý khoảng trống và bước tiếp theo cho
+       vị trí bạn nhắm tới. Đó là lời khuyên, không phải điểm số.
+     - en: Read your Skills page to suggest gaps and next steps for the role you
+       want. It is advice, not a score.
+  9. - vi: Đặt câu hỏi luyện phỏng vấn từ CV, dự án và tin tuyển dụng bạn dán
+       vào cuộc trò chuyện. aboutme.vn không lưu câu hỏi, câu trả lời hay tin
+       tuyển dụng.
+     - en: Ask interview practice questions drawn from your resume, your
+       projects and a job post you paste in the chat. aboutme.vn keeps none of
+       the questions, answers or the post.
 - Cannot heading
   - vi: Không được phép
   - en: Cannot
@@ -117,6 +135,10 @@ troubleshooting question from its answer.
        bước kiểm tra.
      - en: Save anything the editor would reject. Every change passes the same
        checks.
+  6. - vi: Xác nhận một kỹ năng, gắn bằng chứng GitHub hoặc chấm điểm bạn. Bằng
+       chứng do bạn tự gắn trong mục Dự án.
+     - en: Confirm a skill, attach GitHub evidence, or score you. You attach
+       evidence yourself under Projects.
 - Scope line
   - vi: Quyền áp dụng cho mọi CV trong tài khoản; không giới hạn được cho riêng
     một CV.
@@ -150,7 +172,7 @@ troubleshooting question from its answer.
   5. - vi: Trang aboutme.vn mở ra. Đăng nhập nếu được hỏi, kiểm tra yêu cầu ghi
        tên Claude và quay lại claude.ai, rồi chọn **Cho phép**.
      - en: An aboutme.vn page opens. Sign in if asked, check that the request
-       names Claude and returns to claude.ai, then choose **Approve**.
+       names Claude and returns to claude.ai, then choose **Allow**.
   6. - vi: Trong một cuộc trò chuyện, chọn **+**, rồi **Connectors**, và bật
        aboutme.vn.
      - en: In a chat, choose **+**, then **Connectors**, and turn on aboutme.vn.
@@ -169,16 +191,16 @@ troubleshooting question from its answer.
      - Command block:
        `claude mcp add --transport http --scope user aboutme {url}`
   2. - vi: Đăng nhập. Trên trang aboutme.vn, kiểm tra bên yêu cầu truy cập là
-       claude.ai và nơi quay lại là ứng dụng trên máy tính này (localhost), rồi
+       claude.ai và nơi quay lại là trợ lý trên thiết bị này (localhost), rồi
        chọn **Cho phép**. Bạn cần cho phép mỗi lần đăng nhập lại.
      - en: Sign in. On the aboutme.vn page, check that claude.ai is requesting
-       access and approval returns to an app on this computer (localhost), then
-       choose **Approve**. You need to approve each time you sign in again.
+       access and you return to an assistant on this device (localhost), then
+       choose **Allow**. You need to allow it each time you sign in again.
      - Command block: `claude mcp login aboutme`
-  3. - vi: Để gỡ, chạy `claude mcp remove aboutme`, rồi vào **Cài đặt** > **Tác
-       nhân đã kết nối** trên aboutme.vn để thu hồi quyền của Claude Code.
+  3. - vi: Để gỡ, chạy `claude mcp remove aboutme`, rồi vào **Cài đặt** > **Trợ
+       lý AI đã kết nối** trên aboutme.vn để thu hồi quyền của Claude Code.
      - en: To remove it, run `claude mcp remove aboutme`, then revoke Claude
-       Code's access in aboutme.vn **Settings** > **Connected agents**.
+       Code's access in aboutme.vn **Settings** > **Connected AI assistants**.
 - Command copy button name
   - vi: Sao chép lệnh
   - en: Copy command
@@ -205,6 +227,24 @@ troubleshooting question from its answer.
        nhưng không thêm điều tôi chưa làm.
      - en: Rewrite the bullets in my latest job to lead with results, without
        adding anything I did not do.
+  4. - vi: Đánh giá CV “Backend 2026” của tôi theo hướng dẫn của aboutme.
+     - en: Review my resume “Backend 2026” with the aboutme guide.
+  5. - vi: So sánh CV “Backend 2026” của tôi với tin tuyển dụng này theo hướng
+       dẫn của aboutme: (dán tin vào đây)
+     - en: Compare my resume “Backend 2026” with this job post using the aboutme
+       guide: (paste the post here)
+  6. - vi: Dựa trên CV “Backend 2026”, tôi cần làm gì để ứng tuyển vị trí Senior
+       Backend Engineer? Hãy dùng hướng dẫn lộ trình nghề nghiệp của aboutme.
+     - en: From my resume “Backend 2026”, what should I do next to apply for a
+       Senior Backend Engineer role? Use the aboutme career path guide.
+  7. - vi: Giúp tôi luyện phỏng vấn với CV “Backend 2026” và tin tuyển dụng này
+       theo hướng dẫn của aboutme: (dán tin vào đây)
+     - en: Help me practice for an interview with my resume “Backend 2026” and
+       this job post, using the aboutme guide: (paste the post here)
+- Note under the examples
+  - vi: Kết quả là gợi ý, không phải điểm số. Hãy kiểm tra từng ý trước khi
+    dùng.
+  - en: The result is advice, not a score. Check each point before you use it.
 - After
   - vi: Mở CV trong trình chỉnh sửa để xem lại thay đổi. Thay đổi trên CV đã
     xuất bản sẽ công khai ngay; với CV chưa xuất bản, hãy tự xuất bản khi bạn
@@ -219,15 +259,15 @@ troubleshooting question from its answer.
   - vi: Quyền riêng tư và quyền kiểm soát
   - en: Privacy and control
 - Points
-  1. - vi: Bạn duyệt từng kết nối trên aboutme.vn. Trang cấp quyền ghi tên ứng
-       dụng, nơi bạn sẽ quay lại, và hai quyền: Đọc CV và Chỉnh sửa CV.
+  1. - vi: Bạn duyệt từng kết nối trên aboutme.vn. Trang cấp quyền ghi tên trợ
+       lý, nơi bạn sẽ quay lại, và hai quyền: Đọc CV và Chỉnh sửa CV.
      - en: You approve each connection on aboutme.vn. The approval page names
-       the app, where you return, and two permissions: Read resumes and Write
-       resumes.
+       the assistant, where you return, and two permissions: Read resumes and
+       Write resumes.
   2. - vi: Chỉ cho phép yêu cầu do chính bạn vừa bắt đầu. Nếu trang cấp quyền mở
        ra khi bạn không kết nối gì, hãy chọn **Từ chối**.
-     - en: Approve only a request you just started. If an approval page opens
-       when you did not connect anything, choose **Deny**.
+     - en: Allow only a request you just started. If an approval page opens when
+       you did not connect anything, choose **Deny**.
   3. - vi: Trợ lý không bao giờ nhận mật khẩu hay phiên đăng nhập của bạn, chỉ
        nhận một mã truy cập riêng mà bạn thu hồi được.
      - en: The assistant never gets your password or sign-in session, only its
@@ -236,29 +276,29 @@ troubleshooting question from its answer.
        sách của dịch vụ đó. Xem [Chính sách quyền riêng tư].
      - en: Content the assistant reads goes to the AI service you chose, under
        that service's policy. See the [Privacy Policy].
-  5. - vi: Thu hồi bất cứ lúc nào trong [Cài đặt] > Tác nhân đã kết nối. Yêu cầu
-       tiếp theo của trợ lý sẽ bị từ chối; các thay đổi đã lưu vẫn còn.
-     - en: Revoke any time in [Settings] > Connected agents. The assistant's
-       next request is refused; changes it already saved stay.
+  5. - vi: Thu hồi bất cứ lúc nào trong [Cài đặt] > Trợ lý AI đã kết nối. Yêu
+       cầu tiếp theo của trợ lý sẽ bị từ chối; các thay đổi đã lưu vẫn còn.
+     - en: Revoke any time in [Settings] > Connected AI assistants. The
+       assistant's next request is refused; changes it already saved stay.
 
-## Other apps
+## Other AI assistants
 
 - `h2`
-  - vi: Ứng dụng khác
-  - en: Other apps
+  - vi: Trợ lý AI khác
+  - en: Other AI assistants
 - Requirements
-  - vi: Để dùng `{url}`, ứng dụng cần hỗ trợ MCP từ xa (Streamable HTTP) và đăng
-    nhập OAuth. Ứng dụng phải tự đăng ký hoặc dùng tài liệu mô tả ứng dụng
+  - vi: Để dùng `{url}`, trợ lý AI cần hỗ trợ MCP từ xa (Streamable HTTP) và
+    đăng nhập OAuth. Trợ lý phải tự đăng ký hoặc dùng tài liệu mô tả ứng dụng
     (client ID metadata document) qua HTTPS.
-  - en: To use `{url}`, an app needs remote MCP support (Streamable HTTP) and
-    OAuth sign-in. It must support automatic client registration or use a client
-    ID metadata document served over HTTPS.
+  - en: To use `{url}`, an AI assistant needs remote MCP support (Streamable
+    HTTP) and OAuth sign-in. It must support automatic client registration or
+    use a client ID metadata document served over HTTPS.
 - Limits
-  - vi: Ứng dụng chỉ chạy máy chủ MCP cục bộ, chỉ nhận khóa API, hoặc quay về
-    một địa chỉ riêng của ứng dụng thay vì https hay localhost thì chưa kết nối
-    được.
-  - en: Apps that only run local MCP servers, only accept API keys, or return to
-    an app-specific address instead of https or localhost cannot connect yet.
+  - vi: Trợ lý chỉ chạy máy chủ MCP cục bộ, chỉ nhận khóa API, hoặc quay về một
+    địa chỉ riêng của mình thay vì https hay localhost thì chưa kết nối được.
+  - en: Assistants that only run local MCP servers, only accept API keys, or
+    return to an address of their own instead of https or localhost cannot
+    connect yet.
 - Visual Studio Code, shown only after its proof passes
   - vi: Visual Studio Code: chạy lệnh **MCP: Add Server**, chọn **HTTP**, dán
     địa chỉ, rồi đăng nhập khi được hỏi.
@@ -280,14 +320,14 @@ troubleshooting question from its answer.
        đã được dùng. Bắt đầu kết nối lại từ trợ lý.
      - en: The approval page says the request is invalid. / The request expired
        or was already used. Start the connection again from your assistant.
-  3. - vi: Trang báo bạn đã có 10 trợ lý được kết nối. / Thu hồi một trợ lý cũ
-       trong [Cài đặt], rồi kết nối lại.
-     - en: The page says you already have 10 connected agents. / Revoke an old
-       one in [Settings], then connect again.
-  4. - vi: Báo quá nhiều lần thử. / aboutme.vn giới hạn số lần ứng dụng đăng ký
-       và đăng nhập. Đợi đến một giờ rồi thử lại.
+  3. - vi: Trang báo bạn đã có 10 trợ lý AI được kết nối. / Thu hồi một trợ lý
+       cũ trong [Cài đặt], rồi kết nối lại.
+     - en: The page says you already have 10 connected AI assistants. / Revoke
+       an old one in [Settings], then connect again.
+  4. - vi: Báo quá nhiều lần thử. / aboutme.vn giới hạn số lần trợ lý đăng ký và
+       đăng nhập. Đợi đến một giờ rồi thử lại.
      - en: It says there were too many attempts. / aboutme.vn limits how often
-       apps register and sign in. Wait up to an hour and try again.
+       assistants register and sign in. Wait up to an hour and try again.
   5. - vi: Trợ lý không tạo được CV mới. / Mỗi tài khoản có tối đa ba CV. Xóa
        một CV hoặc để trợ lý sửa CV có sẵn.
      - en: The assistant cannot create a resume. / Each account holds at most

@@ -8,15 +8,27 @@ Narrow editor layouts, interaction and motion, and accessibility. Part of the
 At widths up to 72 rem, the editor tool rail becomes a horizontal bar, the
 outline and inspector share the lower workspace, the preview spans the available
 editor area, and the bottom Edit/Preview tab bar switches between the editor and
-preview. At widths up to 42 rem, the outline moves into a Sections sheet.
+preview. At widths up to 42 rem, the outline moves into a Sections sheet, whose
+button hides while Proposed changes is open. While assistant changes wait, these
+widths also show
+[their count in words](proposed-changes.md#entry-point-and-count).
 
 At widths up to 42 rem, the editor top bar grows to 96 px and splits into two
-rows. The first holds the logo mark alone, save state, and the language toggle;
-the divider, title, and public mark are hidden. The second holds Download PDF,
-Publish, and the account menu. The bottom Edit and Preview tabs mark the active
-tab with the secondary fill and semibold `--link` text. The preview uses a fit
-zoom calculated from the available width minus 32 px on phone screens; larger
-narrow layouts use 0.72 and wide layouts use 0.84 unless full zoom is requested.
+rows. The first holds the logo mark, the [identity block](tool-rail.md) and the
+language toggle, without the divider. The second holds Download PDF, Publish,
+and the account menu. The bottom Edit and Preview tabs mark the active tab with
+the secondary fill and semibold `--link` text. The preview uses a fit zoom
+calculated from the available width minus 32 px on phone screens; larger narrow
+layouts use 0.72 and wide layouts use 0.84 unless full zoom is requested.
+
+Text that a person or an assistant writes, such as a title, name, address or
+note, never widens a page or a dialog. `base.css` holds the rule: a word too
+long for its line breaks, and an implicit grid column may be narrower than its
+content. A table keeps whole words, so its columns take the width they need.
+
+Under `pointer: coarse` a target is 44 px high. A link inside a line of text and
+the button on a chip reach it with a pseudo-element, so the line and the chip
+keep their height.
 
 ## Interaction and motion
 
@@ -40,6 +52,19 @@ focus rings, semantic buttons and links, toolbar and tab roles, and
 `aria-current`/`aria-selected` state where applicable. Dialogs, sheets, menus,
 and tabs are keyboard-operable. Save, photo, preview, publish, copy, and failure
 messages use status or alert announcements where needed.
+
+A dialog with a form keeps focus inside it from opening to closing:
+
+- it opens on its first control that is not disabled;
+- a step that asks the person to sign in again takes focus when it appears: the
+  password, the provider button, or the link;
+- Enter in the password sends it;
+- while a request disables every control, focus rests on the dialog. Afterwards
+  it returns to the control that had it, or to the first enabled one when that
+  control is gone.
+
+A control that is blocked but still focusable uses `aria-disabled`, looks
+disabled, and is described by the reason, which is also visible.
 
 The renderer names the person in an h1 by default. A renderer embed inside a
 chrome page whose heading owns the h1 passes `nameHeading: 'p'` in its render

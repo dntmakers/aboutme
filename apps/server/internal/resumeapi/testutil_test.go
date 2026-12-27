@@ -87,11 +87,7 @@ func newResumeAPITestHarness(t *testing.T) *resumeAPITestHarness {
 
 	dsn := testutil.RequireMigratedTestDatabaseURL(t)
 	ctx := context.Background()
-	pool, err := store.NewPool(ctx, dsn)
-	if err != nil {
-		t.Fatalf("open test database: %v", err)
-	}
-	t.Cleanup(func() { pool.Close(context.Background()) })
+	pool := newLockOrderPool(ctx, t, dsn)
 	queries := store.New(pool)
 	projector := docmigrate.NewIdentityProjector()
 	idempotency := resume.NewIdempotencyStore(pool)
@@ -249,6 +245,7 @@ func concreteRoutePath(pattern string) string {
 		"{sectionKey}", "work",
 		"{entryId}", "01890f47-7e8a-7b2a-8d70-9a1f2c3d4e60",
 		"{checkpointId}", "01890f47-7e8a-7b2a-8d70-9a1f2c3d4e61",
+		"{proposalId}", "01890f47-7e8a-7b2a-8d70-9a1f2c3d4e62",
 	)
 	return replacer.Replace(pattern)
 }

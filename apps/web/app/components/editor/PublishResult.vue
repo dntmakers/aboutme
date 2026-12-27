@@ -97,6 +97,8 @@ onBeforeUnmount(resetCopyState);
             text-link underline-offset-4 hover:underline
             focus-visible:underline"
           data-action="view-public-resume"
+          rel="noopener noreferrer"
+          target="_blank"
         >aboutme.vn{{ publicHref }}</a>
         <Button
           data-action="copy-link"

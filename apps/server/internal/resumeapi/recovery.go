@@ -143,9 +143,11 @@ func (r mutationRecovery) exactStoredPublishResponse(record store.IdempotencyRec
 	if envelope.Data.ID != r.publish.ResumeID || envelope.Data.Revision != fmt.Sprintf("%d", r.publish.Effective.Revision) ||
 		envelope.Data.Live != r.publish.Effective.Live || envelope.Data.DownloadEnabled != r.publish.Effective.DownloadEnabled ||
 		envelope.Data.SEOGeoEnabled != r.publish.Effective.SEOGeoEnabled ||
-		envelope.Data.SignInToView != r.publish.Effective.SignInToView || !equalOptionalString(envelope.Data.Slug, r.publish.Effective.Slug) ||
-		!equalOptionalString(envelope.Data.PublicTitle, r.publish.Effective.PublicTitle) ||
-		!equalOptionalString(envelope.Data.FaviconEmoji, r.publish.Effective.FaviconEmoji) {
+		envelope.Data.SignInToView != r.publish.Effective.SignInToView ||
+		envelope.Data.ReviewEnabled != r.publish.Effective.ReviewEnabled ||
+		!equalOptional(envelope.Data.FeedbackEnabled, r.publish.Effective.FeedbackEnabled) || !equalOptional(envelope.Data.Slug, r.publish.Effective.Slug) ||
+		!equalOptional(envelope.Data.PublicTitle, r.publish.Effective.PublicTitle) ||
+		!equalOptional(envelope.Data.FaviconEmoji, r.publish.Effective.FaviconEmoji) {
 		return errors.New("resumeapi: publish recovery response does not match intended state")
 	}
 	return nil
@@ -182,10 +184,11 @@ func (r mutationRecovery) proveCommittedPublish(ctx context.Context, q *store.Qu
 	}
 	if row.Revision != r.publish.Effective.Revision || row.Live != r.publish.Effective.Live ||
 		row.DownloadEnabled != r.publish.Effective.DownloadEnabled || row.SEOGeoEnabled != r.publish.Effective.SEOGeoEnabled ||
-		row.SignInToView != r.publish.Effective.SignInToView ||
-		!equalOptionalString(row.Slug, r.publish.Effective.Slug) ||
-		!equalOptionalString(row.PublicTitle, r.publish.Effective.PublicTitle) ||
-		!equalOptionalString(row.FaviconEmoji, r.publish.Effective.FaviconEmoji) {
+		row.SignInToView != r.publish.Effective.SignInToView || row.ReviewEnabled != r.publish.Effective.ReviewEnabled ||
+		!equalOptional(store.OptionalBool(row.FeedbackEnabled), r.publish.Effective.FeedbackEnabled) ||
+		!equalOptional(row.Slug, r.publish.Effective.Slug) ||
+		!equalOptional(row.PublicTitle, r.publish.Effective.PublicTitle) ||
+		!equalOptional(row.FaviconEmoji, r.publish.Effective.FaviconEmoji) {
 		return errors.New("resumeapi: publish recovery row does not match intended state")
 	}
 	if r.publish.Effective.Slug != nil {
@@ -203,7 +206,7 @@ func (r mutationRecovery) proveCommittedPublish(ctx context.Context, q *store.Qu
 	return nil
 }
 
-func equalOptionalString(left, right *string) bool {
+func equalOptional[T comparable](left, right *T) bool {
 	return left == nil && right == nil || left != nil && right != nil && *left == *right
 }
 

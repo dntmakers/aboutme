@@ -13,7 +13,7 @@ apply:
 
 Production uses the [Vietnam host fence](vietnam-production.md#release-fence)
 and the [host commands](../runbooks/production.md#passkey-release-fence). Host
-TOTP re-encryption remains an
-[open host procedure](../runbooks/totp-keys.md#key-rotation).
+TOTP re-encryption runs through the
+[rotation operation](../runbooks/totp-keys.md#key-rotation).
 
 The fence does not constrain privileged host administration.

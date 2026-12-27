@@ -44,6 +44,7 @@ Direct user instructions and platform safety rules come first.
 |HTTP contract|[API](docs/api/AGENTS.md)|
 |Deployment artifacts|[deploy](deploy/AGENTS.md)|
 |Vietnam production|[Vietnam host](deploy/vn/AGENTS.md)|
+|Pull deployment control|[host program](deploy/vn/pull/AGENTS.md)|
 |Edge routing|[Caddy](deploy/caddy/AGENTS.md)|
 |Deployment transparency|[observer](deploy/observer/AGENTS.md)|
 |HTTPS browser proofs|[browser harness](deploy/dev-https-browser/AGENTS.md)|
@@ -51,7 +52,7 @@ Direct user instructions and platform safety rules come first.
 
 Design wins over a plan. An accepted ADR wins over design text it contradicts; fix the text. Disagreement between code, deployment config, and OpenAPI is a defect: repair them together rather than picking one silently.
 
-`aboutme` is a public AGPL-3.0 resume builder and hosted display service: Go API, Nuxt/Vue web app, PostgreSQL, deferred Flutter app. Resumes, not users, have public URLs. Production runs at `https://aboutme.vn` on one GreenNode host in Vietnam with Cloudflare DNS-only ([ADR 0026](docs/adr/0026-vietnam-hosted-production.md)). **The repository and its CI logs are public.** Never commit secrets, personal data, credentials, or internal notes.
+`aboutme` is a public AGPL-3.0 resume builder and hosted display service: Go API, Nuxt/Vue web app, PostgreSQL, a Flutter app (built, not shipped). Resumes, not users, have public URLs. Production runs at `https://aboutme.vn` on one GreenNode host in Vietnam with Cloudflare DNS-only ([ADR 0026](docs/adr/0026-vietnam-hosted-production.md)). **The repository and its CI logs are public.** Never commit secrets, personal data, credentials, or internal notes.
 
 ## Instruction files
 

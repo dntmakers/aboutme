@@ -7,6 +7,7 @@ import {
 import { flushPromises } from '@vue/test-utils';
 import { setResponseStatus } from 'h3';
 import AppShell from '../../app/components/app/AppShell.vue';
+import { registerCapabilities } from '../support/capabilities';
 import { setSiteLocale } from '../support/locale';
 import { holdSignedOutRedirects } from '../support/signedOutRedirects';
 
@@ -24,8 +25,10 @@ const me = {
   },
 };
 let meStatus = 401;
+let meReads = 0;
 mockNuxtImport('navigateTo', () => vi.fn());
 registerEndpoint('/api/v1/me', (event) => {
+  meReads += 1;
   if (meStatus !== 200) {
     setResponseStatus(event, meStatus);
     return { error: { code: 'session_required', message: 'Sign in.' } };
@@ -58,10 +61,12 @@ describe('AppShell', () => {
     clearNuxtData();
     vi.mocked(navigateTo).mockClear();
     holdSignedOutRedirects();
+    registerCapabilities();
   });
 
   it('shows sign-in and registration while signed out', async () => {
     meStatus = 401;
+    meReads = 0;
     const wrapper = await mountShell('/forgot-password');
     await flushPromises();
     const found = links(wrapper);
@@ -71,6 +76,8 @@ describe('AppShell', () => {
     expect(found['Resumes']).toBeUndefined();
     expect(found['Settings']).toBeUndefined();
     expect(wrapper.find('[data-testid="account-menu"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="site-menu"]').exists()).toBe(true);
+    expect(meReads).toBe(1);
   });
   it('shows the signed-out shell when /me returns a server error', async () => {
     meStatus = 500;
@@ -180,7 +187,7 @@ describe('AppShell', () => {
     expect(found['Library']).toBe('/templates');
     expect(found['Sign in']).toBeUndefined();
     expect(found['Create account']).toBeUndefined();
-    expect(wrapper.get('[aria-label="Account menu"]').exists()).toBe(true);
+    expect(wrapper.get('[aria-label="Menu and account"]').exists()).toBe(true);
     expect(
       document.body.querySelector('[data-testid="account-menu"] [onerror]'),
     ).toBeNull();
@@ -245,24 +252,157 @@ describe('AppShell', () => {
     },
   );
 
-  it('lists Projects above Views in the account menu', async () => {
+  it('lists the places first, then settings, theme and log out', async () => {
     meStatus = 200;
-    const wrapper = await mountShell();
+    const wrapper = await mountShell('/app/projects/project-1');
     await flushPromises();
     await wrapper.get('[data-testid="account-menu"]').trigger('click');
     await flushPromises();
-    const items = [...document.body.querySelectorAll<HTMLElement>(
-      '[data-testid^="account-menu-"]',
-    )].map((item) => item.dataset.testid);
-    expect(items.slice(0, 2))
-      .toEqual(['account-menu-projects', 'account-menu-views']);
+    const rows = [...document.body.querySelectorAll<HTMLElement>(
+      '[role="menu"] :is([role="menuitem"], [role="separator"])',
+    )];
+    expect(rows.map((row) => row.getAttribute('role') === 'separator'
+      ? '---'
+      : row.textContent?.trim())).toEqual([
+      'Resumes', 'Projects', 'Tracks', 'Skills', 'Views', 'Feedback you sent',
+      '---',
+      'Library', 'Community', 'Guides', '---', 'Settings',
+      expect.stringMatching(/^(?:Dark|Light) theme$/u), 'Log out',
+    ]);
+    expect(rows.filter((row) => row.classList.contains('sm:hidden'))
+      .map((row) => row.textContent?.trim()))
+      .toEqual(['', 'Library', 'Community']);
+    expect(rows.filter((row) => row.getAttribute('aria-current') === 'page')
+      .map((row) => row.dataset.testid)).toEqual(['account-menu-projects']);
     document.body
-      .querySelector<HTMLElement>('[data-testid="account-menu-projects"]')
+      .querySelector<HTMLElement>('[data-testid="account-menu-guides"]')
       ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     await flushPromises();
-    expect(vi.mocked(navigateTo)).toHaveBeenCalledWith('/app/projects');
+    expect(vi.mocked(navigateTo)).toHaveBeenCalledWith('/guide/en');
     wrapper.unmount();
   });
+  it('names Tracks only when the server serves it', async () => {
+    meStatus = 200;
+    const served = await mountShell();
+    await vi.waitFor(() =>
+      expect(links(served)['Tracks']).toBe('/app/tracks'));
+    served.unmount();
+
+    clearNuxtData();
+    registerCapabilities({
+      providerLogin: true, agentAccess: true, tracks: false,
+    });
+    const absent = await mountShell();
+    await flushPromises();
+    await absent.get('[data-testid="account-menu"]').trigger('click');
+    await flushPromises();
+    expect(links(absent)['Projects']).toBe('/app/projects');
+    expect(links(absent)['Tracks']).toBeUndefined();
+    expect(document.body.querySelector('[data-testid="account-menu-skills"]'))
+      .not.toBeNull();
+    expect(document.body.querySelector('[data-testid="account-menu-tracks"]'))
+      .toBeNull();
+    absent.unmount();
+  });
+  it('asks for no capabilities while signed out', async () => {
+    meStatus = 401;
+    let reads = 0;
+    registerEndpoint('/api/v1/capabilities', () => {
+      reads += 1;
+      return { data: {} };
+    });
+    const wrapper = await mountShell('/terms');
+    await flushPromises();
+    expect(reads).toBe(0);
+    wrapper.unmount();
+  });
+  it('shows a menu icon on phones and the person icon from 48 rem',
+    async () => {
+      meStatus = 200;
+      const wrapper = await mountShell();
+      await flushPromises();
+      const trigger = wrapper.get('[data-testid="account-menu"]');
+      expect(trigger.get('.lucide-menu').classes()).toContain('md:hidden');
+      expect(trigger.get('.lucide-user-round').classes())
+        .toContain('max-md:hidden');
+      expect(trigger.classes()).toContain('pointer-coarse:after:-inset-1');
+      wrapper.unmount();
+    });
+  it.each([
+    ['vi', [
+      'Tạo CV của bạn', 'Đăng nhập', 'Thư viện', 'Cộng đồng', 'Cẩm nang',
+    ], '/guide'],
+    ['en', [
+      'Create your resume', 'Sign in', 'Library', 'Community', 'Guides',
+    ], '/guide/en'],
+  ] as const)('reaches every place from a signed-out phone in %s', async (
+    locale, places, target,
+  ) => {
+    meStatus = 401;
+    setSiteLocale(locale);
+    const wrapper = await mountShell('/templates');
+    await flushPromises();
+    const trigger = wrapper.get('[data-testid="site-menu"]');
+    expect(trigger.attributes('aria-label')).toBe('Menu');
+    expect(trigger.classes()).toContain('min-[44rem]:hidden');
+    expect(wrapper.get('.theme-toggle').classes())
+      .toContain('max-[44rem]:hidden');
+    expect(wrapper.get('nav a[href="/showcase"]').classes())
+      .toContain('max-[22.5rem]:hidden');
+    await trigger.trigger('click');
+    await flushPromises();
+    const items = [...document.body.querySelectorAll<HTMLElement>(
+      '[role="menuitem"]',
+    )];
+    expect(items.slice(0, 5).map((item) => item.textContent?.trim()))
+      .toEqual(places);
+    expect(items).toHaveLength(6);
+    expect(items[2]?.getAttribute('aria-current')).toBe('page');
+    expect([...document.body.querySelectorAll(
+      '[role="menu"] [role="separator"]',
+    )].map((line) => line.classList.contains('sm:hidden')))
+      .toEqual([false, false]);
+    items[4]?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await flushPromises();
+    expect(vi.mocked(navigateTo)).toHaveBeenCalledWith(target);
+    wrapper.unmount();
+  });
+  it.each([
+    ['/terms', '/register', '/login'],
+    ['/login?next=%2Fapp%2Fskills', '/register?next=%2Fapp%2Fskills',
+      '/login?next=%2Fapp%2Fskills'],
+  ])('sends the menu of %s to the same places as the bar', async (
+    route, create, signIn,
+  ) => {
+    meStatus = 401;
+    const wrapper = await mountShell(route);
+    await flushPromises();
+    for (const [id, target] of [['create', create], ['sign-in', signIn]]) {
+      await wrapper.get('[data-testid="site-menu"]').trigger('click');
+      await flushPromises();
+      document.body
+        .querySelector<HTMLElement>(`[data-testid="account-menu-${id}"]`)
+        ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await flushPromises();
+      expect(vi.mocked(navigateTo)).toHaveBeenLastCalledWith(target);
+      expect(wrapper.findAll('a').map((a) => a.attributes('href')))
+        .toContain(target);
+    }
+    wrapper.unmount();
+  });
+  it('offers no account links in the menu of a page that needs a session',
+    async () => {
+      meStatus = 401;
+      const wrapper = await mountShell('/app/resumes');
+      await flushPromises();
+      await wrapper.get('[data-testid="site-menu"]').trigger('click');
+      await flushPromises();
+      expect(document.body.querySelectorAll('[role="menuitem"]'))
+        .toHaveLength(4);
+      expect(document.body.querySelector(
+        '[data-testid="account-menu-sign-in"]')).toBeNull();
+      wrapper.unmount();
+    });
   it('navigates from account menu and logs out', async () => {
     meStatus = 200;
     const wrapper = await mountShell();
@@ -293,7 +433,7 @@ describe('AppShell', () => {
     await flushPromises();
     expect(wrapper.find('[aria-label^="Switch to"]').exists()).toBe(false);
 
-    await wrapper.get('[aria-label="Account menu"]').trigger('click');
+    await wrapper.get('[aria-label="Menu and account"]').trigger('click');
     await flushPromises();
     const toggle = document.body.querySelector<HTMLElement>(
       '[data-testid="theme-toggle"]',
@@ -383,7 +523,7 @@ describe('AppShell', () => {
     const wrapper = await mountShell('/');
     await flushPromises();
     expect(wrapper.find('[data-testid="landing-locale"]').exists()).toBe(true);
-    expect(wrapper.find('[aria-label="Account menu"]').exists()).toBe(true);
+    expect(wrapper.find('[aria-label="Menu and account"]').exists()).toBe(true);
     wrapper.unmount();
   });
   it('localizes the shell on the account pages', async () => {
@@ -531,7 +671,7 @@ describe('AppShell', () => {
     await flushPromises();
     await wrapper.get('[data-testid="account-menu"]').trigger('click');
     await flushPromises();
-    expect(wrapper.get('[aria-label="Tài khoản"]').exists()).toBe(true);
+    expect(wrapper.get('[aria-label="Menu và tài khoản"]').exists()).toBe(true);
     expect(document.body.querySelector('[data-testid="account-menu-views"]')
       ?.textContent).toContain('Lượt xem');
     expect(document.body.querySelector('[data-testid="account-menu-settings"]')
@@ -567,6 +707,7 @@ describe('AppShell', () => {
     ['/verify', 'Create your resume'],
     ['/showcase', 'Create your resume'],
     ['/guide/mcp', 'Create your resume'],
+    ['/guide/en', 'Create your resume'],
     ['/login', 'Create account'],
     ['/register', 'Create account'],
   ])('labels the header CTA %s as %s', async (route, label) => {
@@ -580,7 +721,7 @@ describe('AppShell', () => {
   });
 
   it(
-    'links the MCP guide directly after Community with aria-current on it',
+    'links the guides index directly after Community, current on guide pages',
     async () => {
       meStatus = 401;
       setSiteLocale('en');
@@ -589,18 +730,18 @@ describe('AppShell', () => {
       const anchors = wrapper.findAll('a');
       const labels = anchors.map((a) => a.text().trim());
       const libraryIndex = labels.indexOf('Library');
-      const guideIndex = labels.indexOf('Connect AI');
+      const guideIndex = labels.indexOf('Guides');
       expect(libraryIndex).toBeGreaterThanOrEqual(0);
       expect(labels[libraryIndex + 1]).toBe('Community');
       expect(guideIndex).toBe(libraryIndex + 2);
       const guideLink = anchors[guideIndex]!;
-      expect(guideLink.attributes('href')).toBe('/guide/mcp');
+      expect(guideLink.attributes('href')).toBe('/guide/en');
       expect(guideLink.attributes('aria-current')).toBe('page');
 
       const elsewhere = await mountShell('/templates');
       await flushPromises();
       const other = elsewhere.findAll('a')
-        .find((a) => a.attributes('href') === '/guide/mcp');
+        .find((a) => a.attributes('href') === '/guide/en');
       expect(other?.attributes('aria-current')).toBeUndefined();
     },
   );
@@ -733,23 +874,23 @@ describe('AppShell', () => {
     }
   });
 
-  it('speaks Vietnamese for the MCP guide header link', async () => {
+  it('speaks Vietnamese for the guides header link', async () => {
     meStatus = 401;
     setSiteLocale('vi');
     const wrapper = await mountShell('/');
     await flushPromises();
-    expect(links(wrapper)['Kết nối AI']).toBe('/guide/mcp');
+    expect(links(wrapper)['Cẩm nang']).toBe('/guide');
   });
 
   it(
-    'hides the MCP guide link below 44rem signed out, 64rem signed in',
+    'hides the guides link below 44rem signed out, 64rem signed in',
     async () => {
       meStatus = 401;
       setSiteLocale('en');
       const signedOut = await mountShell('/');
       await flushPromises();
       const signedOutGuide = signedOut.findAll('a')
-        .find((a) => a.attributes('href') === '/guide/mcp');
+        .find((a) => a.attributes('href') === '/guide/en');
       expect(signedOutGuide?.classes()).toContain('max-[44rem]:hidden');
       expect(signedOutGuide?.classes()).not.toContain('max-[64rem]:hidden');
       signedOut.unmount();
@@ -759,7 +900,7 @@ describe('AppShell', () => {
       const signedIn = await mountShell();
       await flushPromises();
       const signedInGuide = signedIn.findAll('a')
-        .find((a) => a.attributes('href') === '/guide/mcp');
+        .find((a) => a.attributes('href') === '/guide/en');
       expect(signedInGuide?.classes()).toContain('max-[64rem]:hidden');
       expect(signedInGuide?.classes()).not.toContain('max-[44rem]:hidden');
     },

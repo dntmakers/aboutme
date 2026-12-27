@@ -155,6 +155,19 @@ export function replay(value: unknown): void {
     record.templateState = null;
   }
   clearPhotoWhenUnbound(record);
+  dropSettledIssues(record, [...active, ...record.pending]);
+}
+
+function dropSettledIssues(
+  record: ResumeRecord,
+  queued: readonly EditorQueueItem[],
+): void {
+  const ids = new Set(queued.map((item) => item.id));
+  const entries = Object.entries(record.issues);
+  const kept = entries.filter(([id]) => ids.has(id));
+  if (kept.length !== entries.length) {
+    record.issues = Object.fromEntries(kept);
+  }
 }
 
 function replayQueueItem(

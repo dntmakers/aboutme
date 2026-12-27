@@ -42,10 +42,16 @@ const describedBy = computed(() => {
       :name="name"
       :model-value="modelValue"
       :disabled="disabled"
+      class="relative mt-0.5 pointer-coarse:mt-3.5 pointer-coarse:after:absolute
+        pointer-coarse:after:-inset-3.5"
       @update:model-value="(value) => emit('update:modelValue', Boolean(value))"
     />
-    <div class="grid gap-1">
-      <Label :for="fieldId">{{ label }}</Label>
+    <div class="grid min-w-0 flex-1 gap-1">
+      <Label
+        :class="cn(
+          'leading-normal pointer-coarse:min-h-11', disabled && 'opacity-50')"
+        :for="fieldId"
+      >{{ label }}</Label>
       <p
         v-if="description"
         :id="descriptionId"

@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * Observe revision changes for the signed-in account
-         * @description Use EventSource. Each revision event contains version 1, resume_id, decimal-string revision, and deleted. No document content is sent. A heartbeat with version 1 is flushed immediately and every 25 seconds. Initial connection and every reconnect require an unconditional resume refetch. Last-Event-ID is not a replay cursor. A deleted event uses the last stored revision plus one, clamped at the int64 ceiling; the deleted flag always triggers a refetch even at an equal revision. Sessions are rechecked before every revision and heartbeat; expiry, revocation, dependency failure, listener loss, or slow consumption closes the stream. Limits are 20 connections per account, 100 per canonical IP, and 2,000 per server task, with at least 25% file descriptor headroom. Unsupported methods return 405.
+         * @description Use EventSource. Each revision event contains version 1, resume_id, decimal-string revision, and deleted. No document content is sent. A heartbeat with version 1 is flushed immediately and every 25 seconds. Initial connection and every reconnect require an unconditional resume refetch. Last-Event-ID is not a replay cursor. A deleted event uses the last stored revision plus one, clamped at the int64 ceiling; the deleted flag always triggers a refetch even at an equal revision. While change review is on, a proposals event contains version 1 and exactly one of resume_id and project_id. It has no event id. The client then refetches that resume's or library project's proposals. Sessions are rechecked before every revision and heartbeat; expiry, revocation, dependency failure, listener loss, or slow consumption closes the stream. A stream opened with a native access token also closes when that token expires. Limits are 20 connections per account, 100 per canonical IP, and 2,000 per server task, with at least 25% file descriptor headroom. Unsupported methods return 405.
          */
         get: operations["getOwnerEvents"];
         put?: never;
@@ -339,13 +339,15 @@ export interface paths {
          * @description Returns the authenticated caller's own user record, a fresh CSRF token, and which OAuth providers they have a linked identity for. Identities are ordered by `(created_at, id)`, oldest first, so clients have a stable default reauthentication provider even when timestamps are equal.
          *
          *     The CSRF token is returned **only** here, in the response body — never in a header, cookie, URL, or log line. A client must echo it back on the `X-CSRF-Token` header for every mutating cookie-authenticated request (see the `csrfToken` security scheme).
+         *
+         *     A native session also receives `csrfToken`, because the field is required. It opens nothing: no cookie can reach that session, and bearer requests need no CSRF token.
          */
         get: operations["getMe"];
         put?: never;
         post?: never;
         /**
          * Delete the caller’s account and revoke access
-         * @description Requires a live cookie session, exact Origin/CSRF and reauthentication within 15 minutes, rechecked under the account lock. Takes the global discovery fence then every owned resume fence in UUID order, drains active public delivery within one five-second deadline, and atomically deletes account state, retains slug tombstones, queues exact private-media removal and records lifecycle audit. A concurrent new resume retries the complete plan at most three times, then returns account_changed. Media removal targets 24 hours; backups expire on the 30-day schedule. No body, query, schema, conditional or idempotency input is accepted. Separate 5/minute account-and-client-IP limit. A successful response clears the session and OAuth transaction cookies. An ambiguous database commit is independently resolved before success; unresolved public admission stays closed.
+         * @description Requires a live session, exact Origin/CSRF for a cookie request, and reauthentication within 15 minutes, rechecked under the account lock. Takes the global discovery fence then every owned resume fence in UUID order, drains active public delivery within one five-second deadline, and atomically deletes account state, retains slug tombstones, queues exact private-media removal and records lifecycle audit. A concurrent new resume retries the complete plan at most three times, then returns account_changed. Media removal targets 24 hours; backups expire on the 30-day schedule. No body, query, schema, conditional or idempotency input is accepted. Separate 5/minute account-and-client-IP limit. A successful response clears the session and OAuth transaction cookies; a response to a native bearer request sets no cookie and no Clear-Site-Data. An ambiguous database commit is independently resolved before success; unresolved public admission stays closed.
          */
         delete: operations["deleteAccount"];
         options?: never;
@@ -392,7 +394,7 @@ export interface paths {
         };
         /**
          * Download the caller’s portable account data
-         * @description Downloads one complete version-3 JSON bundle of the account profile, up to three current-version resume documents with checkpoint history from the last 30 days at accepted versions (unconvertible history is skipped), and the private project library, including hidden/private content and incomplete drafts. Strings are not HTML-escaped. Each normalized photo is separate standard-base64 data with its crop; document.personalDetails.photo is removed. No backend object keys, provider subjects, password/session/CSRF/OAuth credentials or cleanup data appear. Reads account and documents in one database snapshot and buffers the complete attachment before success. A referenced photo that is missing, invalid or over 2 MiB fails the export. Complete response cap: 25,165,824 bytes. No body, query, schema, conditional or idempotency input is accepted. Separate 5/minute account-and-client-IP limit.
+         * @description Downloads one complete version-7 JSON bundle of the account profile, up to three current-version resume documents with checkpoint history from the last 30 days at accepted versions (unconvertible history is skipped) and assistant changes waiting for review, the private project library, every private track entry, and the reviews the account received and wrote with its blocks and the records of reviews deleted in the last 7 days, including hidden/private content and incomplete drafts. Strings are not HTML-escaped. Each normalized photo is separate standard-base64 data with its crop; document.personalDetails.photo is removed. No backend object keys, provider subjects, password/session/CSRF/OAuth credentials or cleanup data appear. Reads account and documents in one database snapshot and buffers the complete attachment before success. A referenced photo that is missing, invalid or over 2 MiB fails the export. Complete response cap: 40,894,464 bytes. No body, query, schema, conditional or idempotency input is accepted. Separate 5/minute account-and-client-IP limit.
          */
         get: operations["getAccountExport"];
         put?: never;
@@ -412,7 +414,7 @@ export interface paths {
         };
         /**
          * Which optional sign-in and agent surfaces this deployment enables
-         * @description Unauthenticated read of the configuration the web needs before it renders a sign-in or settings page: `providerLogin` and `providers` (`PROVIDER_LOGIN_ENABLED`), `agentAccess` (`MCP_ENABLED`), `passwordRegistration` (`PASSWORD_REGISTRATION_ENABLED`), `passkeyEnrollment` (`PASSKEY_ENROLLMENT_ENABLED`), `totpEnrollment` (`TOTP_ENROLLMENT_ENABLED`), `signInToView` (`SIGN_IN_TO_VIEW_ENABLED`), and `githubEvidence` (`GITHUB_EVIDENCE_CLIENT_ID` and `GITHUB_EVIDENCE_CLIENT_SECRET` both set). The response is `Cache-Control: no-store` so a configuration change is visible on the next request. It reveals no other configuration.
+         * @description Unauthenticated read of the configuration the web needs before it renders a sign-in or settings page: `providerLogin` and `providers` (`PROVIDER_LOGIN_ENABLED`), `agentAccess` (`MCP_ENABLED`), `passwordRegistration` (`PASSWORD_REGISTRATION_ENABLED`), `passkeyEnrollment` (`PASSKEY_ENROLLMENT_ENABLED`), `totpEnrollment` (`TOTP_ENROLLMENT_ENABLED`), `signInToView` (`SIGN_IN_TO_VIEW_ENABLED`), `githubEvidence` (`GITHUB_EVIDENCE_CLIENT_ID` and `GITHUB_EVIDENCE_CLIENT_SECRET` both set), `changeReview` (`CHANGE_REVIEW_ENABLED`), `tracks` (always true in a release that serves the tracks routes; no setting turns it off), and `nativeApp` (`NATIVE_APP_ENABLED`, with `NATIVE_APP_MIN_BUILD_IOS` and `NATIVE_APP_MIN_BUILD_ANDROID`). The response is `Cache-Control: no-store` so a configuration change is visible on the next request. It reveals no other configuration.
          */
         get: operations["getCapabilities"];
         put?: never;
@@ -434,7 +436,7 @@ export interface paths {
         put?: never;
         /**
          * Log out (revoke the current session)
-         * @description Revokes the caller's own current session, clears the `__Host-session` cookie, and sets `Clear-Site-Data: "cookies", "storage"` so the browser drops any cached credential-derived state too.
+         * @description Revokes the caller's own current session, clears the `__Host-session` cookie, and sets `Clear-Site-Data: "cookies", "storage"` so the browser drops any cached credential-derived state too. A native bearer request revokes its own session and gets neither the cookie change nor `Clear-Site-Data`.
          */
         post: operations["postAuthLogout"];
         delete?: never;
@@ -452,14 +454,14 @@ export interface paths {
         };
         /**
          * List the caller's own live sessions (device list)
-         * @description Every LIVE session belonging to the caller. A session is excluded the moment ANY of these become true: it is explicitly revoked; it is idle-expired (no activity for 30 days); it is absolute-expired (90 days since it was first issued, regardless of activity); or it is a grace-dead rotation predecessor (a superseded session row whose rotation grace window has already elapsed but isn't itself marked revoked).
+         * @description Every LIVE session belonging to the caller. A session is excluded the moment ANY of these become true: it is explicitly revoked; it is idle-expired (no activity for 30 days); it is absolute-expired (90 days since it was first issued, regardless of activity); or it is a grace-dead rotation predecessor (a superseded session row whose rotation grace window has already elapsed but isn't itself marked revoked). `client` tells a browser session from a session of the mobile app.
          */
         get: operations["getSessions"];
         put?: never;
         post?: never;
         /**
          * Log out everywhere (revoke every live session)
-         * @description Revokes every one of the caller's own live sessions, clears the current `__Host-session` cookie, and sets `Clear-Site-Data: "cookies", "storage"`. Needs only a live current-epoch session and no recent reauthentication, because ending sessions only reduces access.
+         * @description Revokes every one of the caller's own live sessions, clears the current `__Host-session` cookie, and sets `Clear-Site-Data: "cookies", "storage"`. Needs only a live current-epoch session and no recent reauthentication, because ending sessions only reduces access. A response to a native bearer request sets no cookie and no `Clear-Site-Data`.
          */
         delete: operations["deleteSessions"];
         options?: never;
@@ -489,11 +491,95 @@ export interface paths {
          *
          *     Also revokes the target's own rotation LINEAGE partner(s), if any: the session it was itself rotated from, and the session (if still live) that was rotated from it. This applies to any target, not only the caller's current session — a caller who sees both halves of a still-open rotation pair in their own device list must not be able to leave the other half live by revoking just one of the two rows.
          *
-         *     Clears the caller's own `__Host-session` cookie and sets `Clear-Site-Data` whenever the caller's OWN current session dies as part of this request — whether `id` named it directly, OR a DIFFERENT id was named and the caller's current session turned out to be THAT target's lineage partner (predecessor or successor). Revoking a session unrelated to the caller's own current one leaves both response artifacts, and the current session itself, untouched.
+         *     Clears the caller's own `__Host-session` cookie and sets `Clear-Site-Data` whenever the caller's OWN current session dies as part of this request — whether `id` named it directly, OR a DIFFERENT id was named and the caller's current session turned out to be THAT target's lineage partner (predecessor or successor). Revoking a session unrelated to the caller's own current one leaves both response artifacts, and the current session itself, untouched. A response to a native bearer request never carries either artifact.
          *
          *     An `id` that doesn't exist, belongs to a DIFFERENT user, is already revoked, is idle-expired, is absolute-expired, or is a grace-dead rotation predecessor all return the same `404` under the no-oracle contract — never a distinct `403` that would confirm the id exists for someone else, or a distinct `410`/`400` that would confirm it once existed but is merely dead.
          */
         delete: operations["deleteSession"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/native/authorization": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check a mobile app authorization request
+         * @description Validates the query that the mobile app opened `/authorize/app` with and tells the page whether the person must sign in again before approving. The query is checked before the session, so an invalid request is `400` with or without one. Every parameter is required exactly once; an unknown parameter, the page's own `lang` included, is `400`. Creates nothing. No answer is ever a redirect.
+         */
+        get: operations["getNativeAuthorization"];
+        put?: never;
+        /**
+         * Approve or cancel a mobile app authorization request
+         * @description Records the person's choice. `approve` needs a sign-in within 15 minutes and, for an enrolled account, a factor proof in the same window; it issues a single-use code that lives 60 seconds. `deny` issues none. Both answer with the address the page must open next. Limited to 30 per minute per account and client IP together, in one budget with the provider link and reauthentication starts.
+         */
+        post: operations["decideNativeAuthorization"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/native/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Exchange a mobile app code for a native session
+         * @description Creates a native session from a `sign_in` code and returns its first token pair. Any attempt that names a known code uses it up, and presenting a used code again ends the session it created. Every failed code gives the same `400 native_code_invalid`. An account has at most 10 live native sessions; one more ends the one seen least recently. Reads no cookie and sets none. Limited to 120 per minute per client IP together with refresh and reauth.
+         */
+        post: operations["exchangeNativeCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/native/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replace a native session's token pair
+         * @description Returns a new pair and supersedes the presented one. A refresh token works once, except that the same token may be sent again while the pair it produced was never used, because its answer was lost. Any other reuse ends the session. Reads no cookie and sets none. Limited to 120 per minute per client IP together with exchange and reauth, and to 10 per minute per session.
+         */
+        post: operations["refreshNativeSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/native/reauth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Renew a native session's recent sign-in
+         * @description Copies the sign-in and factor times of the browser session that approved a `reauth` code to the calling native session. The code must belong to the same account. Every failed code gives the same `400 native_code_invalid` and changes nothing on the session. Limited to 120 per minute per client IP together with exchange and refresh.
+         */
+        post: operations["reauthNativeSession"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -616,7 +702,7 @@ export interface paths {
         };
         /**
          * List connected agent grants
-         * @description Lists every live agent grant for the authenticated account. The response contains display metadata and timestamps only; it never contains token, authorization-code, or other credential material.
+         * @description Lists at most ten live agent grants for the authenticated account and at most ten revoked grants that still have pending proposals, live ones first. The response contains display metadata and timestamps only; it never contains token, authorization-code, or other credential material.
          */
         get: operations["listAgentGrants"];
         put?: never;
@@ -662,7 +748,7 @@ export interface paths {
         };
         /**
          * List the caller's private project library
-         * @description Lists only the caller's projects in creation order. No project in the list carries `evidence`. Reads share the resume read limiter. Query parameters and bodies are rejected. Every response uses Cache-Control no-store, no-transform.
+         * @description Lists only the caller's projects in creation order. No project in the list carries `evidence`, and each carries `pendingProposalCount`. Reads share the resume read limiter. Query parameters and bodies are rejected. Every response uses Cache-Control no-store, no-transform.
          */
         get: operations["listProjects"];
         put?: never;
@@ -827,6 +913,160 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{id}/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The owned library project's server-generated UUIDv7. */
+                id: components["parameters"]["ProjectID"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List assistant edits to a project waiting for review
+         * @description Lists every pending, unexpired proposal of connected assistants for this library project, oldest first, beside its current slug and content. An `Authorization` header that carries an assistant token, or any such header while the mobile app is off, answers `404 project_not_found`. While `CHANGE_REVIEW_ENABLED` is off the answer is `404 project_not_found`. See `docs/design/project-proposal-contract.md`.
+         */
+        get: operations["listProjectProposals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{id}/proposals/{proposalId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The owned library project's server-generated UUIDv7. */
+                id: components["parameters"]["ProjectID"];
+                /**
+                 * @description A proposal's id. One that belongs to another resume, project or account answers exactly like a missing one.
+                 * @example 018f5b6a-9a3e-7c21-8b1e-0000000000d1
+                 */
+                proposalId: components["parameters"]["ProposalID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept a proposed project edit or deletion
+         * @description Applies the proposal as `replaceProject` or `deleteProject` would, with the same revision advances, slug hold and limits. `If-Match` names the project revision. A slug change and a deletion require recent primary proof and, for an enrolled account, recent second-factor proof.
+         */
+        post: operations["acceptProjectProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{id}/proposals/{proposalId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The owned library project's server-generated UUIDv7. */
+                id: components["parameters"]["ProjectID"];
+                /**
+                 * @description A proposal's id. One that belongs to another resume, project or account answers exactly like a missing one.
+                 * @example 018f5b6a-9a3e-7c21-8b1e-0000000000d1
+                 */
+                proposalId: components["parameters"]["ProposalID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject or dismiss a proposed project edit or deletion
+         * @description Closes the proposal and deletes its text. The project and its revision do not change, so `If-Match` is rejected.
+         */
+        post: operations["rejectProjectProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/skill-evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the caller's skill evidence view
+         * @description Lists each skill the caller's resumes show in a skill section and, for each, the library projects whose technologies name it. `resumeId` limits the view to one owned resume; a missing and a foreign id answer the same `resume_not_found`. Any other query parameter, a repeated one or a body answers `request_invalid`. One read-only transaction reads the resumes, the library and its evidence, so the view is consistent. Hidden entries, `level` and `infoHtml` are never read. Reads share the resume read limiter. `HEAD` answers with the same headers and no body. Every response uses Cache-Control no-store, no-transform and carries no ETag.
+         */
+        get: operations["getSkillEvidence"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tracks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the caller's private track entries
+         * @description Lists only the caller's entries, newest date first and then newest entry first, with keyset paging. Every filter is optional and may appear at most once; an unknown parameter, a repeated one, or a value outside its rule is request_invalid. `q` is a literal, case-insensitive substring of the title or body. `total` and `technologies` describe the whole account whatever the filters. Reads share the resume read limiter. Bodies are rejected. Every response uses Cache-Control no-store, no-transform.
+         */
+        get: operations["listTrackEntries"];
+        put?: never;
+        /**
+         * Create a private track entry
+         * @description Creates at most 1,000 entries and 4,194,304 bytes of entry text per account. `createdBy` and `updatedBy` are set by the server from the caller. A `projectId` must name a library project of the caller. If-Match is rejected. Writes share the resume write limiter. The bounded request, normalized precondition and concrete operation identify one replay. Every response uses Cache-Control no-store, no-transform.
+         */
+        post: operations["createTrackEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tracks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The owned track entry's server-generated UUIDv7. */
+                id: components["parameters"]["TrackEntryID"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read one owned track entry
+         * @description Missing and foreign IDs return the same track_entry_not_found response. Reads share the resume read limiter. Every response uses Cache-Control no-store, no-transform.
+         */
+        get: operations["getTrackEntry"];
+        /**
+         * Replace a complete owned track entry
+         * @description Replaces the entry whole: an omitted body is empty, omitted technologies and links are empty lists, and an omitted or null projectId clears the project link. Every successful write advances the entry revision and sets `updatedBy` from the caller. The account text total is checked with the new size in place of the old. No resume or project revision changes. Writes share the resume write limiter. Every response uses Cache-Control no-store, no-transform.
+         */
+        put: operations["replaceTrackEntry"];
+        post?: never;
+        /**
+         * Delete an owned track entry
+         * @description Deletes the entry in the same transaction as its replay response. Nothing is kept for restore. No request body is accepted: a non-empty body is request_invalid, and one over 65,536 bytes is body_too_large. Writes share the resume write limiter. Every response uses Cache-Control no-store, no-transform.
+         */
+        delete: operations["deleteTrackEntry"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/resumes": {
         parameters: {
             query?: never;
@@ -836,7 +1076,7 @@ export interface paths {
         };
         /**
          * List the caller's own resumes
-         * @description Returns the caller's own resumes as summaries: identity, title, language, revision, publish state, and timestamps. The resume document is deliberately absent — a list view never pays for up to three 512 KB documents. Fetch one document with `GET /resumes/{id}`.
+         * @description Returns the caller's own resumes as summaries: identity, title, language, revision, publish state, timestamps, and the number of assistant changes waiting for review. The resume document is deliberately absent — a list view never pays for up to three 512 KB documents. Fetch one document with `GET /resumes/{id}`.
          *
          *     Ordering is `(created_at, id)`, oldest first, so a client has a stable list across equal timestamps. A caller with no resumes gets an empty array, never `404`.
          */
@@ -867,6 +1107,8 @@ export interface paths {
          * @description Returns one owned resume and its whole document, projected to the requested wire version. A read never writes: a stored document below the current version is projected in memory and the row keeps its revision and `updated_at` (ADR 0004).
          *
          *     Another account's resume id is indistinguishable from a missing one: both are `404 resume_not_found`, so the API is not an existence oracle.
+         *
+         *     The strong `ETag` is the revision, which every change to the returned representation advances. `If-None-Match` accepts one well-formed strong tag: the current revision is `304` with no body, a different tag is `200`.
          */
         get: operations["getResume"];
         put?: never;
@@ -951,6 +1193,66 @@ export interface paths {
          * @description Restores the visible checkpoint and first checkpoints the state it replaces. Keeps the current photo and publishing settings. Does not restore missing library projects. There is no request body.
          */
         post: operations["restoreResumeCheckpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/resumes/{id}/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List assistant changes waiting for review
+         * @description Lists every pending, unexpired proposal of connected assistants for this resume, oldest first, without paging. Values are the stored values at `revision` beside the proposed ones, at the current document version. An `Authorization` header that carries an assistant token, or any such header while the mobile app is off, answers `404 resume_not_found`; an assistant reads its own proposals over MCP. While `CHANGE_REVIEW_ENABLED` is off the answer is `404 resume_not_found`. See `docs/design/proposal-contract.md`.
+         */
+        get: operations["listResumeProposals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/resumes/{id}/proposals/{proposalId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept proposed changes
+         * @description Writes the proposed values of the selected changes in one save, after a checkpoint of the state it replaces. All of them are saved or none. Each selected change must still be pending with the sequence number the owner saw. On a published resume the result is public at once. Accepting a photo deletion deletes the photo.
+         */
+        post: operations["acceptResumeProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/resumes/{id}/proposals/{proposalId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject or dismiss proposed changes
+         * @description Closes the selected changes and deletes their text. A pending change becomes rejected and a stale one dismissed. The resume and its revision do not change, so `If-Match` is rejected. The X-Resume-Schema-Version header is ignored.
+         */
+        post: operations["rejectResumeProposal"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1215,6 +1517,234 @@ export interface paths {
          *     The photo key is read inside the compare-and-swap transaction and preserved, and the route performs no object-store I/O at all. Ordinary JSON write admission applies; the upload-only limits, `415`, and `media_busy` are unreachable here.
          */
         patch: operations["updateResumePhotoCrop"];
+        trace?: never;
+    };
+    "/review-targets/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check whether the caller may review a resume
+         * @description Returns the caller's stored review of the resume at this slug, or null when they have none and may write one. Reading it records nothing.
+         */
+        get: operations["getReviewTarget"];
+        /**
+         * Create or replace the caller's review
+         * @description Replaces the whole review. Send `If-None-Match: *` to create, or `If-Match` with the review's revision to replace, never both. A save equal to the stored review returns it unchanged whatever the precondition says, so a retry is safe. Changing the text or anchor of a resolved comment reopens it. The request body is at most 32 KiB.
+         */
+        put: operations["saveReview"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the reviews the caller wrote
+         * @description Newest save first, without paging. `slug` is the address at the last save; `open` is true only while reviews are open to the caller and that is still the resume's address.
+         */
+        get: operations["listWrittenReviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reviews/{reviewId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a review the caller wrote
+         * @description Also works after the resume stops taking reviews. A review the caller did not write answers like a missing one.
+         */
+        get: operations["getWrittenReview"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a review the caller wrote
+         * @description Removes the review for both people, also after the resume stops taking reviews. The text is deleted at once. The resume's owner sees a record without text for 7 days, and it still counts toward the writer's limits in that time. No request body or precondition.
+         */
+        delete: operations["deleteWrittenReview"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/review-counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Count received reviews per owned resume
+         * @description One item for each owned resume that has any review. `unseen` counts reviews saved since the owner last displayed them.
+         */
+        get: operations["listReviewCounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/resumes/{id}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the reviews of an owned resume
+         * @description Newest save first, with every comment, without paging, and a record without text of each review deleted in the last 7 days. Works whether or not the resume takes new reviews. The writer appears only by the name they typed. Reading marks nothing as seen.
+         */
+        get: operations["listReceivedReviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/resumes/{id}/reviews/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark displayed reviews as seen
+         * @description Marks each named review as seen up to the revision the owner displayed, so a save that arrives meanwhile stays unseen. Unknown review ids are ignored.
+         */
+        post: operations["markReviewsSeen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/resumes/{id}/reviews/{reviewId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a received review
+         * @description Removes the review for both people. The writer may write again. The text is deleted at once. The owner sees a record without text for 7 days, and it still counts toward the writer's limits in that time. No request body or precondition.
+         */
+        delete: operations["deleteReceivedReview"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/resumes/{id}/reviews/{reviewId}/comments/{commentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Resolve or reopen a comment
+         * @description Sets the mark the writer also sees. `If-Match` names the review revision the owner read. The review's revision does not change.
+         */
+        patch: operations["setReviewCommentResolved"];
+        trace?: never;
+    };
+    "/resumes/{id}/reviews/{reviewId}/block": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Block the writer of a review
+         * @description Deletes every review that account wrote on any of the owner's resumes and refuses new ones. Works from a review or, for 7 days, from a deleted one. No request body or precondition. A repeat in that time answers `204`.
+         */
+        post: operations["blockReviewer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/review-blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the owner's blocks
+         * @description Newest first. A block shows only the name typed in the review it came from.
+         */
+        get: operations["listReviewBlocks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/review-blocks/{blockId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a block
+         * @description The account may write again; its deleted reviews do not return. No request body.
+         */
+        delete: operations["deleteReviewBlock"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/views": {
@@ -1854,12 +2384,110 @@ export interface components {
          */
         OAuthConsentScope: "resumes:read" | "resumes:write" | "projects:read" | "projects:write";
         /**
-         * @description Account-wide permission a connected agent's grant holds.
+         * @description Account-wide permission a connected agent's grant holds. A grant may hold the two tracks scopes before consent offers them.
          * @enum {string}
          */
-        OAuthAgentGrantScope: "resumes:read" | "resumes:write" | "projects:read" | "projects:write";
+        OAuthAgentGrantScope: "resumes:read" | "resumes:write" | "projects:read" | "projects:write" | "tracks:read" | "tracks:write";
         /** @description DCR UUID or exact CIMD HTTPS URL. CIMD uses a lowercase ASCII DNS host, a nonempty path, no userinfo, port, query, fragment, backslash or dot segments. Canonical-host and local-name exclusions and address checks follow docs/design/mcp-cimd-fetch.md. Identity is byte for byte. */
         OAuthPublicClientID: string & (unknown | unknown);
+        /**
+         * @description Names the app. It is public and authenticates nothing.
+         * @constant
+         */
+        NativeClientID: "vn.aboutme.app";
+        /** @enum {string} */
+        NativePlatform: "ios" | "android";
+        /**
+         * @description `sign_in` creates a native session; `reauth` renews the recent sign-in of an existing one.
+         * @enum {string}
+         */
+        NativePurpose: "sign_in" | "reauth";
+        /**
+         * Format: uri
+         * @description Exactly `<PUBLIC_ORIGIN>/oauth/native/callback`. A loopback deployment with `NATIVE_APP_DEV_REDIRECT` on also accepts `vn.aboutme.app.dev:/oauth/native/callback`.
+         * @example https://aboutme.vn/oauth/native/callback
+         */
+        NativeRedirectURI: string;
+        /** @description 32 bytes in base64url without padding. */
+        NativeSecretText: string;
+        NativeAuthorizationResponse: {
+            data: {
+                platform: components["schemas"]["NativePlatform"];
+                purpose: components["schemas"]["NativePurpose"];
+                /** @description The browser session lacks a sign-in, or an enrolled account's factor proof, within the last 15 minutes. */
+                reauthRequired: boolean;
+            };
+        };
+        /** @description Strict JSON copy of the validated query and the person's decision. Unknown and duplicate fields are rejected. */
+        NativeAuthorizationDecisionRequest: {
+            clientId: components["schemas"]["NativeClientID"];
+            redirectUri: components["schemas"]["NativeRedirectURI"];
+            /** @constant */
+            responseType: "code";
+            codeChallenge: components["schemas"]["NativeSecretText"];
+            /** @constant */
+            codeChallengeMethod: "S256";
+            state: components["schemas"]["NativeSecretText"];
+            platform: components["schemas"]["NativePlatform"];
+            purpose: components["schemas"]["NativePurpose"];
+            /** @enum {string} */
+            decision: "approve" | "deny";
+        };
+        NativeAuthorizationDecisionResponse: {
+            data: {
+                /**
+                 * Format: uri
+                 * @description The app callback address with `state` and `iss`, and either `code` or `error=access_denied`. The app rejects an answer whose `state` or `iss` differs from its own.
+                 */
+                redirectTo: string;
+            };
+        };
+        /** @description Strict JSON. Unknown and duplicate fields are rejected. */
+        NativeCodeRequest: {
+            clientId: components["schemas"]["NativeClientID"];
+            /**
+             * @description `amnc_` and 43 base64url characters. Any other text is `native_code_invalid`.
+             * @example amnc_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+             */
+            code: string;
+            /**
+             * @description RFC 7636 verifier.
+             * @example dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk
+             */
+            codeVerifier: string;
+            redirectUri: components["schemas"]["NativeRedirectURI"];
+        };
+        /** @description Strict JSON. Unknown and duplicate fields are rejected. */
+        NativeRefreshRequest: {
+            clientId: components["schemas"]["NativeClientID"];
+            /**
+             * @description `amnr_` and 43 base64url characters. Any other text is `native_session_ended`.
+             * @example amnr_HxwdHhsaGRgXFhUUExIREA8ODQwLCgkIBwYFBAMCAQA
+             */
+            refreshToken: string;
+        };
+        NativeTokensResponse: {
+            data: components["schemas"]["NativeTokens"];
+        };
+        NativeTokens: {
+            accessToken: string;
+            /**
+             * Format: date-time
+             * @description 15 minutes after issue, and never past `sessionExpiresAt`.
+             */
+            accessExpiresAt: string;
+            /** @description Works once. */
+            refreshToken: string;
+            /** Format: uuid */
+            sessionId: string;
+            /** Format: uuid */
+            userId: string;
+            /**
+             * Format: date-time
+             * @description The session's absolute end. 30 days without a request end it sooner.
+             */
+            sessionExpiresAt: string;
+        };
         /** @description Strict JSON representation of the validated authorization request and the user's decision. Unknown and duplicate fields are rejected. */
         OAuthConsentDecisionRequest: {
             client_id: components["schemas"]["OAuthPublicClientID"];
@@ -1912,6 +2540,8 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             lastUsedAt: string | null;
+            /** @description False for a revoked grant that still has pending proposals; the owner can revoke it to withdraw them. */
+            connected: boolean;
         };
         OAuthAgentGrantsResponse: {
             data: {
@@ -2149,6 +2779,18 @@ export interface components {
             signInToView: boolean;
             /** @description The `/github-evidence` routes are registered: both `GITHUB_EVIDENCE_CLIENT_ID` and `GITHUB_EVIDENCE_CLIENT_SECRET` are set. Independent of `providers` and `PROVIDER_LOGIN_ENABLED`. */
             githubEvidence: boolean;
+            /** @description Assistant writes to a published resume wait for the owner when its `reviewEnabled` is on (`CHANGE_REVIEW_ENABLED`). While false the web shows no review setting, proposals or review copy. See `docs/design/proposal-contract.md`. */
+            changeReview: boolean;
+            /** @description The server serves the private tracks routes. */
+            tracks: boolean;
+            /** @description Mobile app sign-in (`NATIVE_APP_ENABLED`): `null` when off, else the smallest app build this deployment supports on each platform. An older build asks the person to update. */
+            nativeApp: components["schemas"]["NativeAppCapability"] | null;
+        };
+        NativeAppCapability: {
+            minimumBuild: {
+                ios: number;
+                android: number;
+            };
         };
         /**
          * @description One linked OAuth provider identity. `GET /me` exposes the link's own id, its provider, and when it was linked — never the provider's own subject/user id, an internal correlation key with no reason to ever reach a client. `id` is the value `DELETE /me/identities/{identityId}` takes.
@@ -2177,6 +2819,7 @@ export interface components {
          *       "lastSeenAt": "2026-08-02T09:30:00Z",
          *       "ua": "Mozilla/5.0 (Macintosh; ...)",
          *       "ip": "203.0.113.7",
+         *       "client": "browser",
          *       "current": true
          *     }
          */
@@ -2197,6 +2840,11 @@ export interface components {
             ua: string | null;
             /** @description The client IP recorded when this session was issued, or `null` if none could be determined. */
             ip: string | null;
+            /**
+             * @description `native` for a session of the aboutme mobile app.
+             * @enum {string}
+             */
+            client: "browser" | "native";
             /** @description `true` for exactly the one session the request itself is authenticated with. */
             current: boolean;
         };
@@ -2254,7 +2902,7 @@ export interface components {
             live: boolean;
             downloadEnabled: boolean;
             seoGeoEnabled: boolean;
-            /** @description Public page title. Omitted keeps the stored value; empty or white-space-only clears it to the default "<full name> — Resume". Otherwise the trimmed value must be at most 70 grapheme clusters (`too_long`) and hold no control or format characters other than U+200D ZERO WIDTH JOINER (`invalid_characters`). It is text; the page escapes it. */
+            /** @description Public page title. Omitted keeps the stored value; empty or white-space-only clears it to the default "<full name> — CV" when the resume language is Vietnamese, else "<full name> — Resume". Otherwise the trimmed value must be at most 70 grapheme clusters (`too_long`) and hold no control or format characters other than U+200D ZERO WIDTH JOINER (`invalid_characters`). It is text; the page escapes it. */
             publicTitle?: string;
             /** @description Public page icon. Omitted keeps the stored value; empty clears it. Otherwise the trimmed value must be exactly one emoji grapheme: an Extended_Pictographic base with only modifiers, variation selectors, ZWJ, and tags after it, or one Regional Indicator flag (`invalid_emoji`). */
             faviconEmoji?: string;
@@ -2264,6 +2912,10 @@ export interface components {
             showcaseEnabled?: boolean;
             /** @description The role shown with the listing: one of the `ShowcaseRole` values, or empty to clear it. Omitted keeps the stored value. Any other value is `invalid_format`, and a role is allowed only while the switch is on (`invalid_format`). */
             showcaseRole?: string;
+            /** @description Hold assistant changes for review while this resume is live. Omitted keeps the stored value, which starts as true. Any value is a `disabled` publish issue while `CHANGE_REVIEW_ENABLED` is false. Turning it off leaves pending proposals for the owner to decide. Only the web app sets it: no MCP tool reads or changes it. See `docs/design/proposal-contract.md`. */
+            reviewEnabled?: boolean;
+            /** @description Let signed-in people send the owner private feedback on this resume. Omitted keeps the stored value, which is null until an owner first sets it. It takes effect only while the resume is live with sign in to view off, and causes no publish issue otherwise. Only the web app sets it: no MCP tool reads or changes it. See `docs/design/shared-review.md`. */
+            feedbackEnabled?: boolean;
         };
         /** @description One deterministic semantic publish-policy issue. */
         PublishValidationIssue: {
@@ -2294,6 +2946,8 @@ export interface components {
             document: components["schemas"]["PublicResumeDocument"];
             /** @description The project link context: one page link per visible entry that links an available library project, in layout order (main, then sidebar) and entry order. Every public JSON read carries it, empty when there is none; other uses of this schema omit it. It never carries a project id. */
             projectLinks?: components["schemas"]["PublicProjectLink"][];
+            /** @description Whether the page offers the link to send the owner feedback. Every public JSON read carries it; other uses of this schema omit it. It never says whether any review exists. */
+            feedbackOpen?: boolean;
         };
         /** @description One linking entry and the absolute address of its project page on the canonical origin. */
         PublicProjectLink: {
@@ -2592,6 +3246,8 @@ export interface components {
             linkedResumeIds: string[];
             /** @description Read-only. Present on every single-project response (create, read, replace and the `412 revision_mismatch` details) while GitHub evidence is on; absent while it is off and always absent from the list. A request never carries it. */
             evidence?: components["schemas"]["ProjectEvidenceList"];
+            /** @description Assistant proposals for this project that the owner has not decided. Present only in the project list; zero while change review is off. */
+            pendingProposalCount?: number;
         };
         ProjectResponse: {
             data: components["schemas"]["Project"];
@@ -2624,6 +3280,95 @@ export interface components {
             id: string;
             revision: components["schemas"]["Revision"];
         }[];
+        /**
+         * @description A closed label for filtering. It is never checked against anything.
+         * @enum {string}
+         */
+        TrackKind: "learning" | "work" | "project" | "achievement" | "note";
+        TrackLink: {
+            /**
+             * Format: uri
+             * @description An absolute HTTPS URL. The scheme is stored lowercase; every other character is kept as given. The server never requests it.
+             */
+            url: string;
+            label?: string;
+        };
+        /** @description The writable fields of an entry. Text is plain: line endings are normalized to LF, a tab is kept, and any other control character is rejected. Unknown fields and duplicate keys are rejected. */
+        TrackEntryContent: {
+            /**
+             * Format: date
+             * @description A calendar date from 1970-01-01 to one day after the date it is anywhere on Earth (the server's UTC time plus 14 hours).
+             */
+            date: string;
+            kind: components["schemas"]["TrackKind"];
+            /** @description One line, trimmed. */
+            title: string;
+            /** @description At most 8,192 UTF-8 bytes. Omitted means empty. */
+            body?: string;
+            /** @description Unique ignoring case. Omitted means empty. */
+            technologies?: string[];
+            /** @description Omitted means empty. */
+            links?: components["schemas"]["TrackLink"][];
+            /** @description A library project of the caller, or null. Omitted means null. */
+            projectId?: string | null;
+        };
+        TrackEntry: {
+            /** Format: uuid */
+            id: string;
+            revision: components["schemas"]["Revision"];
+            /** Format: date */
+            date: string;
+            kind: components["schemas"]["TrackKind"];
+            title: string;
+            body: string;
+            technologies: string[];
+            links: components["schemas"]["TrackLink"][];
+            projectId: string | null;
+            createdBy: components["schemas"]["TrackWriter"];
+            updatedBy: components["schemas"]["TrackWriter"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        /**
+         * @description `owner` for a signed-in session and `agent` for a connected agent's token. Set by the server; a request never carries it.
+         * @enum {string}
+         */
+        TrackWriter: "owner" | "agent";
+        TrackEntryResponse: {
+            data: components["schemas"]["TrackEntry"];
+        };
+        TrackEntryListResponse: {
+            data: {
+                entries: components["schemas"]["TrackEntry"][];
+                /** @description Opaque. Send it back as `cursor` with the same filters. Null on the last page. */
+                nextCursor: string | null;
+                /** @description Every entry of the account, whatever the filters. */
+                total: number;
+                /** @description The account's distinct technology names ignoring case, each in the spelling of its newest entry, sorted ignoring case. */
+                technologies: string[];
+            };
+        };
+        TrackEntryDeleteResponse: {
+            data: {
+                /** Format: uuid */
+                id: string;
+                /** @constant */
+                deleted: true;
+            };
+        };
+        TrackRevisionError: {
+            error: {
+                /** @constant */
+                code: "revision_mismatch";
+                message: string;
+                details: {
+                    revision: components["schemas"]["Revision"];
+                    entry: components["schemas"]["TrackEntry"];
+                };
+            };
+        };
         /** @enum {string} */
         ProjectEvidenceKind: "repository" | "pullRequest" | "release";
         /** @description One evidence item. `confirmed` is derived at read time: the last check met the item's rule, the account has a live connection, and that connection's binding is the one the check ran under. */
@@ -2716,6 +3461,219 @@ export interface components {
                 };
             };
         };
+        /**
+         * @description `github`: a matching library project holds at least one confirmed GitHub evidence item. `project`: a library project matches and none of the matching projects holds a confirmed item. `none`: no library project matches. A state records what the owner wrote down; it is not a level, a score or a confirmation of the skill.
+         * @enum {string}
+         */
+        SkillEvidenceState: "github" | "project" | "none";
+        SkillEvidenceResume: {
+            /** Format: uuid */
+            id: string;
+            /** @description Owner-visible title. Not public. */
+            title: string;
+            /** @description Canonical BCP 47 tag of the resume, or `und`. */
+            lng: string;
+        };
+        SkillEvidenceProject: {
+            /**
+             * Format: uuid
+             * @description Library project id. Never public.
+             */
+            id: string;
+            /** @description The project's name in its default language. */
+            name: string;
+            /** @description Evidence items of this project that carry the confirmed mark now. Always 0 while GitHub evidence is off. */
+            confirmedEvidence: number;
+            /** @description The resumes of this response that link the project. */
+            resumeIds: string[];
+        };
+        SkillEvidenceListing: {
+            /** Format: uuid */
+            resumeId: string;
+            /**
+             * Format: uuid
+             * @description The first visible skill entry of that resume that lists the skill.
+             */
+            entryId: string;
+            /** @description The skill as that entry spells it. */
+            name: string;
+        };
+        SkillEvidenceMatch: {
+            /**
+             * Format: uuid
+             * @description An id present in `projects`.
+             */
+            projectId: string;
+            /** @description The project's first technology item that matched, as stored. */
+            technology: string;
+        };
+        SkillEvidenceSkill: {
+            /** @description The normalized skill name: lower case, alias applied, a trailing version removed. Unique within the response. */
+            key: string;
+            /** @description The spelling of the skill's first listing. */
+            name: string;
+            evidence: components["schemas"]["SkillEvidenceState"];
+            /** @description One per resume that lists the skill, in resume order. */
+            listings: components["schemas"]["SkillEvidenceListing"][];
+            /** @description One per matching project, in library order. Empty for `none`. */
+            matches: components["schemas"]["SkillEvidenceMatch"][];
+        };
+        SkillEvidence: {
+            /** @description Version of the committed alias file used for matching. */
+            aliasVersion: number;
+            /** @description Whether GitHub evidence is on. While false no evidence is read and no skill has the state `github`. */
+            evidenceAvailable: boolean;
+            /** @description True when the resumes list more than 100 distinct skills. */
+            truncated: boolean;
+            /** @description Size of the caller's project library. */
+            projectCount: number;
+            /** @description The resumes read, in creation order, with or without skills. */
+            resumes: components["schemas"]["SkillEvidenceResume"][];
+            /** @description Each project that matches a returned skill, once, in library order. */
+            projects: components["schemas"]["SkillEvidenceProject"][];
+            /** @description Distinct listed skills in reading order. */
+            skills: components["schemas"]["SkillEvidenceSkill"][];
+        };
+        SkillEvidenceResponse: {
+            data: components["schemas"]["SkillEvidence"];
+        };
+        /** @enum {string} */
+        ReviewSectionType: "profile" | "work" | "education" | "skill" | "language" | "certificate" | "project" | "custom";
+        /** @description The section or entry a comment is about. The target may have left the resume since; the ids and type are all the server keeps. */
+        ReviewAnchor: {
+            sectionKey: string;
+            sectionType: components["schemas"]["ReviewSectionType"];
+            /**
+             * Format: uuid
+             * @description Null when the comment is about the whole section.
+             */
+            entryId: string | null;
+        };
+        ReviewComment: {
+            /** Format: uuid */
+            id: string;
+            /** @description Null for the one overall note. */
+            anchor: null | components["schemas"]["ReviewAnchor"];
+            /** @description Plain text. Show it as text, never as HTML or links. */
+            body: string;
+            resolved: boolean;
+        };
+        ReviewTarget: {
+            review: null | components["schemas"]["WrittenReview"];
+        };
+        /** @description One review the caller wrote, without its text. */
+        WrittenReviewSummary: {
+            /** Format: uuid */
+            id: string;
+            /** @description The resume's address when the caller last saved. */
+            slug: string;
+            /** @description Whether the caller may edit now and `slug` is still the resume's address. False says nothing about why. */
+            open: boolean;
+            revision: components["schemas"]["Revision"];
+            commentCount: number;
+            resolvedCount: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /**
+             * Format: date-time
+             * @description When the daily sweep may delete it, 178 days after `updatedAt`.
+             */
+            expiresAt: string;
+        };
+        WrittenReview: components["schemas"]["WrittenReviewSummary"] & {
+            reviewerName: string;
+            comments: components["schemas"]["ReviewComment"][];
+        };
+        /** @description A review of the caller's resume. It never carries the writer's email, account name, avatar or account id. */
+        ReceivedReview: {
+            /** Format: uuid */
+            id: string;
+            /** @description The name the writer typed. Not verified. */
+            reviewerName: string;
+            /**
+             * @description `new` before the owner first displays it, `edited` when the writer saved after that, else `seen`.
+             * @enum {string}
+             */
+            state: "new" | "edited" | "seen";
+            revision: components["schemas"]["Revision"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /**
+             * Format: date-time
+             * @description When the daily sweep may delete it, 178 days after `updatedAt`.
+             */
+            expiresAt: string;
+            comments: components["schemas"]["ReviewComment"][];
+        };
+        /** @description A record, without text, that a review existed. The owner can block its writer until it expires. */
+        RemovedReview: {
+            /**
+             * Format: uuid
+             * @description The deleted review's id.
+             */
+            id: string;
+            /** @description The name the writer typed. Not verified. */
+            reviewerName: string;
+            /** @enum {string} */
+            removedBy: "writer" | "owner";
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            removedAt: string;
+            /**
+             * Format: date-time
+             * @description 7 days after `removedAt`.
+             */
+            expiresAt: string;
+        };
+        /** @description The whole review. Text is trimmed and normalized to NFC. Control characters other than line feed, line and paragraph separators, invisible characters other than U+200D, U+FE0E and U+FE0F, and text holding `://` or `www.` are `review_invalid`. All comment text together is at most 8 KiB of UTF-8. */
+        SaveReviewRequest: {
+            /** @description The name the owner sees, 1 to 80 characters on one line. */
+            reviewerName: string;
+            /** @description In display order: at most one overall note, whose anchor is null, and at most 20 anchored comments; at least one in all. */
+            comments: {
+                /**
+                 * Format: uuid
+                 * @description The id of a stored comment of this review, kept so its resolved mark survives. Omit it for a new comment.
+                 */
+                id?: string;
+                anchor: null | {
+                    sectionKey: string;
+                    /** Format: uuid */
+                    entryId: string | null;
+                };
+                /** @description 1 to 2,000 characters for the overall note, 1 to 1,000 for an anchored comment. */
+                body: string;
+            }[];
+        };
+        MarkReviewsSeenRequest: {
+            reviews: {
+                /** Format: uuid */
+                id: string;
+                revision: components["schemas"]["Revision"];
+            }[];
+        };
+        ResolveReviewCommentRequest: {
+            resolved: boolean;
+        };
+        ReviewCount: {
+            /** Format: uuid */
+            resumeId: string;
+            total: number;
+            unseen: number;
+        };
+        ReviewBlock: {
+            /** Format: uuid */
+            id: string;
+            /** @description The name typed in the review the block came from. */
+            name: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
         ResumeCheckpointActor: {
             /** @constant */
             kind: "owner";
@@ -2754,20 +3712,322 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        ProposalAssistant: {
+            /** @description The client's display name, copied when it first proposed. */
+            name: string;
+            /** @description Whether the grant it proposed with is still live. False after the client revoked its own token; the proposal stays for the owner. */
+            connected: boolean;
+        };
+        ResumeProposalList: {
+            /** @description The resume revision that `current` and every status were computed against; use it for `If-Match`. */
+            revision: components["schemas"]["Revision"];
+            proposals: components["schemas"]["ResumeProposal"][];
+        };
+        /** @description One assistant's pending changes to one resume. */
+        ResumeProposal: {
+            /** Format: uuid */
+            id: string;
+            assistant: components["schemas"]["ProposalAssistant"];
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Fourteen days after `createdAt`; later changes do not move it.
+             */
+            expiresAt: string;
+            /** @description In the order they were first proposed. A later update of a change does not move it. */
+            changes: components["schemas"]["ResumeProposalChange"][];
+        };
+        /**
+         * @description `stale` when the stored value, a linked project or the document version moved after the proposal. A stale change can only be dismissed.
+         * @enum {string}
+         */
+        ProposalStatus: "pending" | "stale";
+        /**
+         * Format: int64
+         * @description Grows each time the assistant changes the item. A decision names the number the owner saw.
+         */
+        ProposalSequence: number;
+        /** @description What the assistant said a new line, number or fact came from. It is the assistant's claim, not a verified fact. */
+        ProposalSource: {
+            /** @enum {string} */
+            kind: "owner_statement" | "owner_document" | "resume" | "library_project";
+            /** @description A short name; absent for `owner_statement`. */
+            note?: string;
+        };
+        /** @description A proposed line, number or fact that the resume or project did not hold. */
+        ProposalClaim: {
+            /** @description The field that holds the line. `entry` names the facts of an added entry, and a project text field reads `text.<language>.<field>`. */
+            field: string;
+            /** @description The line as shown; a longer one is cut and ends in `…`. */
+            line: string;
+            reasons: ("achievement" | "number" | "fact")[];
+            /** @description The numbers in the line that no known text holds. */
+            numbers: string[];
+            /** @description Null when the assistant named none. */
+            source: null | components["schemas"]["ProposalSource"];
+        };
+        AccountExportProposalClaim: {
+            /** @description The part key, or `project` in a project proposal. */
+            part: string;
+            field: string;
+            line: string;
+            reasons: ("achievement" | "number" | "fact")[];
+            numbers: string[];
+            source: null | components["schemas"]["ProposalSource"];
+        };
+        /** @description Parts the assistant changed together. The owner decides them as one. */
+        ResumeProposalChange: {
+            /** Format: uuid */
+            id: string;
+            sequence: components["schemas"]["ProposalSequence"];
+            status: components["schemas"]["ProposalStatus"];
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description When the assistant last changed it.
+             */
+            updatedAt: string;
+            items: components["schemas"]["ResumeProposalItem"][];
+            /** @description Each library project the change links or refreshes, as it was when the assistant proposed it. Accepting shows this content on the resume's project page. */
+            projects: components["schemas"]["ProposalProject"][];
+            /** @description In part order, then line order. */
+            claims: components["schemas"]["ProposalClaim"][];
+        };
+        ProposalProject: components["schemas"]["ProjectContent"] & {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The entry that names this project after the change.
+             */
+            entryId: string;
+            slug: components["schemas"]["ProjectSlug"];
+            revision: components["schemas"]["Revision"];
+            /**
+             * Format: date-time
+             * @description When the library saved this revision.
+             */
+            updatedAt: string;
+            /**
+             * @description Whether the library still holds this revision. Anything but `current` makes the change stale.
+             * @enum {string}
+             */
+            status: "current" | "changed" | "missing";
+        };
+        ProposalSectionRef: {
+            key: string;
+            /** @enum {string} */
+            sectionType: "profile" | "work" | "education" | "skill" | "language" | "certificate" | "project" | "custom";
+            /** @description Empty when the section uses its default name. */
+            displayName: string;
+        };
+        ProposalEntryRef: {
+            /** Format: uuid */
+            id: string;
+            /** @description Plain text that names the entry, such as its job title; empty when it has none. */
+            label: string;
+        };
+        /** @description Where the item is, in terms the owner can find in the editor. */
+        ProposalTarget: {
+            section: null | components["schemas"]["ProposalSectionRef"];
+            entry: null | components["schemas"]["ProposalEntryRef"];
+            /** @description The entry field name for `entryField`, the dotted path for `customization`, else null. */
+            field: string | null;
+        };
+        ProposalStructure: {
+            main: components["schemas"]["ProposalSectionRef"][];
+            sidebar: components["schemas"]["ProposalSectionRef"][];
+        };
+        /** @description One part of a change. `current` is the stored value now and `proposed` the value accepting writes; null means the resume has no such value. Rich text is stored HTML and must pass the editor's sanitizer before it is shown. */
+        ResumeProposalItem: {
+            /** @description The closed part key, unique in the change. See `docs/design/proposal-contract.md`. */
+            key: string;
+            /**
+             * @description `applied` when the stored value already equals the proposed one; `stale` when it equals neither side of the proposal.
+             * @enum {string}
+             */
+            status: "pending" | "applied" | "stale";
+            target: components["schemas"]["ProposalTarget"];
+        } & ({
+            /** @enum {unknown} */
+            kind: "title" | "language" | "fullName" | "headline" | "sectionName" | "sectionIcon";
+            current: string | null;
+            proposed: string | null;
+        } | {
+            /** @constant */
+            kind: "details";
+            current: Record<string, never>[] | null;
+            proposed: Record<string, never>[] | null;
+        } | {
+            /** @constant */
+            kind: "photo";
+            current: boolean;
+            proposed: boolean;
+        } | {
+            /** @constant */
+            kind: "photoCrop";
+            current: null | components["schemas"]["PublicPhotoCrop"];
+            proposed: null | components["schemas"]["PublicPhotoCrop"];
+        } | {
+            /** @constant */
+            kind: "structure";
+            current: null | components["schemas"]["ProposalStructure"];
+            proposed: null | components["schemas"]["ProposalStructure"];
+        } | {
+            /** @constant */
+            kind: "entryOrder";
+            current: components["schemas"]["ProposalEntryRef"][] | null;
+            proposed: components["schemas"]["ProposalEntryRef"][] | null;
+        } | {
+            /** @enum {unknown} */
+            kind: "section" | "entry";
+            current: Record<string, never> | null;
+            proposed: Record<string, never> | null;
+        } | {
+            /** @enum {unknown} */
+            kind: "entryField" | "customization";
+            current: unknown;
+            proposed: unknown;
+        });
+        /**
+         * @example {
+         *       "changes": [
+         *         {
+         *           "id": "018f5b6a-9a3e-7c21-8b1e-0000000000e1",
+         *           "sequence": 3
+         *         }
+         *       ]
+         *     }
+         */
+        ResumeProposalDecision: {
+            /** @description Changes of this proposal, each named once. */
+            changes: {
+                /** Format: uuid */
+                id: string;
+                sequence: components["schemas"]["ProposalSequence"];
+            }[];
+        };
+        ProjectProposal: {
+            /** Format: uuid */
+            id: string;
+            assistant: components["schemas"]["ProposalAssistant"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            sequence: components["schemas"]["ProposalSequence"];
+            /** @enum {string} */
+            kind: "update" | "delete";
+            status: components["schemas"]["ProposalStatus"];
+            /** @description The whole proposed project; null for a deletion. */
+            proposed: null | components["schemas"]["ReplaceProjectRequest"];
+            claims: components["schemas"]["ProposalClaim"][];
+        };
+        ProjectProposalListResponse: {
+            data: {
+                revision: components["schemas"]["Revision"];
+                current: components["schemas"]["ReplaceProjectRequest"];
+                /** @description The caller's live resumes that link the project. Accepting changes them at once. */
+                publishedResumeIds: string[];
+                proposals: components["schemas"]["ProjectProposal"][];
+            };
+        };
+        /**
+         * @example {
+         *       "sequence": 1
+         *     }
+         */
+        ProjectProposalDecision: {
+            sequence: components["schemas"]["ProposalSequence"];
+        };
+        ProjectProposalAcceptResponse: {
+            data: {
+                /** @description The stored project; null after a deletion. */
+                project: null | components["schemas"]["Project"];
+                changedResumes: components["schemas"]["ProjectChangedResumes"];
+            };
+        };
+        AccountExportProposal: {
+            /** Format: uuid */
+            id: string;
+            assistantName: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            changes: {
+                /** Format: uuid */
+                id: string;
+                sequence: components["schemas"]["ProposalSequence"];
+                /** @description The document version the values were proposed at. */
+                schemaVersion: number;
+                /** Format: date-time */
+                updatedAt: string;
+                parts: {
+                    key: string;
+                    base?: unknown;
+                    result?: unknown;
+                }[];
+                projects: {
+                    /** Format: uuid */
+                    id: string;
+                    revision: components["schemas"]["Revision"];
+                    slug: components["schemas"]["ProjectSlug"];
+                    /** Format: date-time */
+                    updatedAt: string;
+                    document: components["schemas"]["ProjectContent"];
+                }[];
+                claims: components["schemas"]["AccountExportProposalClaim"][];
+            }[];
+        };
+        AccountExportProjectProposal: {
+            /** Format: uuid */
+            id: string;
+            assistantName: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** @enum {string} */
+            kind: "update" | "delete";
+            sequence: components["schemas"]["ProposalSequence"];
+            baseRevision: components["schemas"]["Revision"];
+            /** @description The proposed project; null for a deletion. */
+            result: null | {
+                slug: components["schemas"]["ProjectSlug"];
+                document: components["schemas"]["ProjectContent"];
+            };
+            claims: components["schemas"]["AccountExportProposalClaim"][];
+        };
         AccountExport: {
             data: {
                 /** @constant */
-                exportVersion: 3;
+                exportVersion: 7;
                 /** Format: date-time */
                 exportedAt: string;
                 account: components["schemas"]["AccountExportProfile"];
                 resumes: components["schemas"]["AccountExportResume"][];
                 projects: components["schemas"]["AccountExportProject"][];
+                /** @description Every track entry of the account, newest date first and then newest entry first. */
+                tracks: components["schemas"]["TrackEntry"][];
+                /** @description Reviews the account wrote on other people's resumes. */
+                writtenReviews: components["schemas"]["WrittenReview"][];
+                /** @description Records of deleted reviews the account wrote. */
+                removedReviews: components["schemas"]["RemovedReview"][];
+                reviewBlocks: components["schemas"]["ReviewBlock"][];
                 /** @description Present only when a GitHub account is connected for evidence: its GitHub user id, login and connected time. Never holds a token. */
                 githubConnection?: components["schemas"]["GitHubConnection"];
             };
         };
         AccountExportProject: components["schemas"]["ProjectRecord"] & {
+            /** @description Pending, unexpired assistant proposals for this project, oldest first. */
+            proposals: components["schemas"]["AccountExportProjectProposal"][];
             /** @description The project's stored evidence, present whether or not GitHub evidence is on. Carries no generation, binding or GitHub account id. */
             evidence: components["schemas"]["ProjectEvidenceList"];
         };
@@ -2784,10 +4044,16 @@ export interface components {
             linkedProviders: ("google" | "github" | "linkedin")[];
         };
         AccountExportResume: components["schemas"]["ResumeSummary"] & {
+            /** @description Reviews received on this resume. */
+            reviews: components["schemas"]["ReceivedReview"][];
+            /** @description Records of deleted reviews received on this resume. */
+            removedReviews: components["schemas"]["RemovedReview"][];
             showcase?: null | components["schemas"]["AccountExportShowcase"];
             document: components["schemas"]["AccountExportDocument"];
             photo: components["schemas"]["AccountExportPhoto"];
             checkpoints: components["schemas"]["ResumeCheckpoint"][];
+            /** @description Pending, unexpired assistant proposals, oldest first, present whether or not change review is on. */
+            proposals: components["schemas"]["AccountExportProposal"][];
         };
         /** @description Full current-version owner document with personalDetails.photo removed; the portable photo is beside the document. All other fields, including hidden/private content, remain. */
         AccountExportDocument: components["schemas"]["ResumeDocument"] & {
@@ -2816,10 +4082,12 @@ export interface components {
          *       "publicTitle": "Danny from aboutme.vn",
          *       "faviconEmoji": "🚀",
          *       "signInToView": false,
+         *       "reviewEnabled": true,
          *       "showcase": {
          *         "state": "listed",
          *         "role": "backend"
          *       },
+         *       "feedbackEnabled": true,
          *       "schemaVersion": 6,
          *       "createdAt": "2026-08-01T09:00:00Z",
          *       "updatedAt": "2026-08-11T18:20:00Z"
@@ -2844,20 +4112,29 @@ export interface components {
             downloadEnabled: boolean;
             /** @description Whether this live resume participates in discovery. */
             seoGeoEnabled: boolean;
-            /** @description The public page's browser-tab title, or null for the default "<full name> — Resume". Public, like the slug. */
+            /** @description The public page's browser-tab title, or null for the default "<full name> — CV" when the resume language is Vietnamese, else "<full name> — Resume". Public, like the slug. */
             publicTitle: string | null;
             /** @description One emoji shown as the public page's icon, or null for none. Public, like the slug. */
             faviconEmoji: string | null;
             /** @description Whether viewers must sign in with Google or LinkedIn before this resume shows. Never part of the document and never changes the rendered resume. See `docs/design/viewer-analytics/sign-in-to-view.md`. */
             signInToView: boolean;
+            /** @description Whether assistant changes wait for the owner while this resume is live and `CHANGE_REVIEW_ENABLED` is on. Owner-only: never part of the document, the public resume JSON, or any MCP tool. */
+            reviewEnabled: boolean;
             /** @description The community showcase state of this resume: `null` while the resume is not opted in. Owner-only. It is never part of the document, the public resume JSON, or any MCP tool. See `docs/design/showcase.md`. */
             showcase: null | components["schemas"]["ResumeShowcase"];
+            /** @description The stored feedback setting: null until the owner first sets it, and null means closed. Reviews are open only while this is true, the resume is live, and sign in to view is off. Owner-only: never part of the public resume JSON or any MCP tool. See `docs/design/shared-review.md`. */
+            feedbackEnabled: boolean | null;
             /** @description Document version this response was emitted at. Equal to the `X-Resume-Schema-Version` response header. */
             schemaVersion: number;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        /** @description A resume summary as the owner's list shows it. */
+        ResumeListItem: components["schemas"]["ResumeSummary"] & {
+            /** @description Changes that connected assistants proposed and the owner has not decided, stale ones included. Zero while change review is off. */
+            pendingChangeCount: number;
         };
         /**
          * @description The closed role list of the community showcase: the nine Library roles plus Other.
@@ -3767,6 +5044,97 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
+        /** @description `request_invalid` (malformed JSON, unknown or repeated field, bad query parameter, bad id or cursor), `idempotency_key_required`, `idempotency_key_invalid`, `precondition_malformed`, or `precondition_not_supported`. */
+        TrackBadRequest: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `track_entry_not_found`, identical for a missing entry and another account's entry. */
+        TrackEntryNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `project_not_found`: `projectId` names a missing project or another account's project, identically. Nothing is committed. */
+        TrackProjectNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `track_entry_not_found`, identical for a missing entry and another account's entry, or `project_not_found` when `projectId` names a missing project or another account's project. Nothing is committed. */
+        TrackEntryOrProjectNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `track_limit` when the write would pass 1,000 entries or 4,194,304 bytes of entry text per account, or `idempotency_key_reuse`. No mutation is committed. */
+        TrackConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `idempotency_key_reuse`: the key was already used with a different request. No mutation is committed. */
+        TrackIdempotencyConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `document_invalid`: a field breaks its rule, such as a date outside its range, a kind outside the closed list, a control character in text, a duplicate technology, or a link that is not absolute HTTPS. */
+        TrackDocumentInvalid: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `revision_mismatch`, carrying the current revision and entry. No mutation is committed. */
+        TrackRevisionMismatch: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["TrackRevisionError"];
+            };
+        };
+        /** @description `body_too_large`: the request body exceeded 65,536 bytes. Rejection precedes decode and any state change. */
+        TrackBodyTooLarge: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description Unsupported method for this tracks route. */
+        TrackMethodNotAllowed: {
+            headers: {
+                Allow?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
         /** @description The project's evidence in the owner's order, the advanced project revision, and each published linking resume with its new revision. */
         ProjectEvidenceWritten: {
             headers: {
@@ -4029,6 +5397,42 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
+        /** @description `request_invalid`: `resumeId` is not a UUID or appears twice, another query parameter is present, or the request carries a body. */
+        SkillEvidenceBadRequest: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "request_invalid",
+                 *         "message": "request is invalid"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `method_not_allowed`: the route accepts only GET and HEAD. */
+        SkillEvidenceMethodNotAllowed: {
+            headers: {
+                /** @description Methods this path serves. */
+                Allow?: "GET, HEAD";
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "method_not_allowed",
+                 *         "message": "method not allowed on this route"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
         /** @description One owned resume, projected to the requested wire version. */
         ResumeRead: {
             headers: {
@@ -4051,7 +5455,9 @@ export interface components {
                  *         "publicTitle": "Danny from aboutme.vn",
                  *         "faviconEmoji": "🚀",
                  *         "signInToView": false,
+                 *         "reviewEnabled": true,
                  *         "showcase": null,
+                 *         "feedbackEnabled": null,
                  *         "schemaVersion": 6,
                  *         "createdAt": "2026-08-01T09:00:00Z",
                  *         "updatedAt": "2026-08-11T18:20:00Z",
@@ -4088,7 +5494,9 @@ export interface components {
                  *         "publicTitle": "Danny from aboutme.vn",
                  *         "faviconEmoji": "🚀",
                  *         "signInToView": false,
+                 *         "reviewEnabled": true,
                  *         "showcase": null,
+                 *         "feedbackEnabled": null,
                  *         "schemaVersion": 6,
                  *         "createdAt": "2026-08-01T09:00:00Z",
                  *         "updatedAt": "2026-08-12T09:05:00Z",
@@ -4148,6 +5556,299 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
+        /** @description `invalid_client_ip`; `request_invalid` for a malformed path, body, unknown or repeated field, an unexpected body, or both preconditions at once; or `precondition_malformed`. */
+        ReviewBadRequest: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "request_invalid",
+                 *         "message": "invalid review request"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `review_own_resume`: the caller owns the resume at this slug. */
+        ReviewOwnResume: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "review_own_resume",
+                 *         "message": "this resume belongs to the caller"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `csrf_rejected`, checked before any lookup, or `review_own_resume` when the caller owns the resume at this slug. */
+        ReviewSaveForbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "review_own_resume",
+                 *         "message": "this resume belongs to the caller"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `review_unavailable`: the one answer for a missing, private or sign-in-gated resume, one whose owner takes no reviews or blocked the caller, and one that already holds 50 reviews. The cases are indistinguishable. */
+        ReviewUnavailable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "review_unavailable",
+                 *         "message": "this resume is not taking reviews"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `review_not_found`: missing, deleted, expired, or not the caller's. The cases are indistinguishable. */
+        ReviewNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "review_not_found",
+                 *         "message": "review not found"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `resume_not_found` when the resume is missing or owned by another account; `review_not_found` when it has no such review or comment. */
+        ReceivedReviewNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "review_not_found",
+                 *         "message": "review not found"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `review_changed`: the review's stored revision differs, or a create met a stored review with other content. Read it again. */
+        ReviewChanged: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "review_changed",
+                 *         "message": "the review was saved since it was read"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `precondition_required`: a save sent neither `If-Match` nor `If-None-Match: *`, or a resolve sent no `If-Match`. */
+        ReviewPreconditionRequired: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "precondition_required",
+                 *         "message": "this mutation requires a review precondition"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description A limit on the caller's own reviews: `review_account_full` at 50 standing reviews, or `review_daily_limit` at 10 created in 24 hours. */
+        ReviewLimitReached: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "review_daily_limit",
+                 *         "message": "too many new reviews today"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `review_block_limit`: the owner already has 200 blocks. */
+        ReviewBlockLimit: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "review_block_limit",
+                 *         "message": "too many blocks"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `review_invalid`: a text rule, anchor or comment id. `details.issues[].code` is one of `required`, `too_long`, `too_many`, `too_large`, `duplicate`, `invalid_characters`, `link_not_allowed`, `anchor_unknown` and `comment_unknown`. A hidden entry and a missing one give the same `anchor_unknown`. */
+        ReviewInvalid: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "review_invalid",
+                 *         "message": "review is not valid",
+                 *         "details": {
+                 *           "issues": [
+                 *             {
+                 *               "path": "comments[0].body",
+                 *               "code": "link_not_allowed",
+                 *               "message": "links are not allowed"
+                 *             }
+                 *           ]
+                 *         }
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `method_not_allowed` on a review route. */
+        ReviewMethodNotAllowed: {
+            headers: {
+                /**
+                 * @description Methods this path serves.
+                 * @example GET
+                 */
+                Allow?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "method_not_allowed",
+                 *         "message": "method not allowed"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description The caller's own review. */
+        ReviewSaved: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "data": {
+                 *         "id": "018f5b6a-9a3e-7c21-8b1e-0000000000a1",
+                 *         "slug": "ada-lovelace",
+                 *         "open": true,
+                 *         "revision": "1",
+                 *         "commentCount": 1,
+                 *         "resolvedCount": 0,
+                 *         "createdAt": "2026-12-20T09:00:00Z",
+                 *         "updatedAt": "2026-12-20T09:00:00Z",
+                 *         "expiresAt": "2027-06-16T09:00:00Z",
+                 *         "reviewerName": "Ada",
+                 *         "comments": [
+                 *           {
+                 *             "id": "018f5b6a-9a3e-7c21-8b1e-0000000000b1",
+                 *             "anchor": {
+                 *               "sectionKey": "work",
+                 *               "sectionType": "work",
+                 *               "entryId": "7f9c24e8-3b12-4f6a-9d6e-2b1a5c3d4e5f"
+                 *             },
+                 *             "body": "Say what changed for users.",
+                 *             "resolved": false
+                 *           }
+                 *         ]
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Envelope"] & {
+                    data?: components["schemas"]["WrittenReview"];
+                };
+            };
+        };
+        /** @description The received review after the change. */
+        ReceivedReviewWritten: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "data": {
+                 *         "id": "018f5b6a-9a3e-7c21-8b1e-0000000000a1",
+                 *         "reviewerName": "Ada",
+                 *         "state": "seen",
+                 *         "revision": "1",
+                 *         "createdAt": "2026-12-20T09:00:00Z",
+                 *         "updatedAt": "2026-12-20T09:00:00Z",
+                 *         "expiresAt": "2027-06-16T09:00:00Z",
+                 *         "comments": [
+                 *           {
+                 *             "id": "018f5b6a-9a3e-7c21-8b1e-0000000000b1",
+                 *             "anchor": {
+                 *               "sectionKey": "work",
+                 *               "sectionType": "work",
+                 *               "entryId": "7f9c24e8-3b12-4f6a-9d6e-2b1a5c3d4e5f"
+                 *             },
+                 *             "body": "Say what changed for users.",
+                 *             "resolved": true
+                 *           }
+                 *         ]
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Envelope"] & {
+                    data?: components["schemas"]["ReceivedReview"];
+                };
+            };
+        };
         /** @description `method_not_allowed` on a history collection or item. */
         MethodNotAllowedCheckpoint: {
             headers: {
@@ -4164,6 +5865,96 @@ export interface components {
                  *       "error": {
                  *         "code": "method_not_allowed",
                  *         "message": "method not allowed"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `method_not_allowed` on the proposal list of a resume. */
+        MethodNotAllowedProposals: {
+            headers: {
+                /**
+                 * @description Methods this path serves.
+                 * @example GET
+                 */
+                Allow?: "GET";
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "method_not_allowed",
+                 *         "message": "method not allowed"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `resume_not_found` for a missing or foreign resume, for a proposal that is not on this resume, and on every proposal route while change review is off. */
+        ResumeProposalNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "resume_not_found",
+                 *         "message": "resume not found"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `proposal_changed` when a selected change has another sequence number, no longer holds the same changes, was already decided, or its proposal expired or was withdrawn; `proposal_stale` when the resume, a linked project or the document version moved under a selected change, which can then only be dismissed; `project_already_linked` when two entries would name the same project; or `idempotency_key_reuse`. Nothing is saved. */
+        ResumeProposalAcceptConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "proposal_stale",
+                 *         "message": "the resume changed after this proposal"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `proposal_changed` when a selected change has another sequence number, no longer holds the same changes, was already decided, or its proposal expired or was withdrawn; or `idempotency_key_reuse`. Nothing is closed. */
+        ProposalRejectConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "proposal_changed",
+                 *         "message": "the proposal changed since you last loaded it"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `proposal_changed` when the proposal has another sequence number, was already decided, expired or was withdrawn; `proposal_stale` when the project moved after the proposal, which can then only be dismissed; `project_slug_taken`, `project_slug_held`, or `idempotency_key_reuse`. Nothing is saved. */
+        ProjectProposalAcceptConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "proposal_changed",
+                 *         "message": "the proposal changed since you last loaded it"
                  *       }
                  *     }
                  */
@@ -4247,7 +6038,7 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description Missing or invalid `__Host-session` cookie (`session_required`). */
+        /** @description No live session in the request's authentication mode (`session_required`). A bearer request also gets `WWW-Authenticate: Bearer`. */
         ResumeUnauthorized: {
             headers: {
                 [name: string]: unknown;
@@ -5436,6 +7227,78 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
+        /** @description `native_request_invalid`: a parameter or body field is missing, repeated, unknown or malformed. */
+        NativeRequestInvalid: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "native_request_invalid",
+                 *         "message": "the app request is invalid"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `native_request_invalid` for a body that is not the documented shape, or `native_code_invalid` for any code that does not work, without saying why. */
+        NativeCodeInvalid: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "native_code_invalid",
+                 *         "message": "the sign-in code is invalid or expired"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `not_found`: mobile app sign-in, or the requested platform, is off on this deployment. */
+        NativeNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "not_found",
+                 *         "message": "resource not found"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description The session's new token pair. */
+        NativeTokensIssued: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "data": {
+                 *         "accessToken": "amna_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+                 *         "accessExpiresAt": "2026-12-25T12:15:00Z",
+                 *         "refreshToken": "amnr_HxwdHhsaGRgXFhUUExIREA8ODQwLCgkIBwYFBAMCAQA",
+                 *         "sessionId": "018f5b6a-9a3e-7c21-8b1e-000000000002",
+                 *         "userId": "018f5b6a-9a3e-7c21-8b1e-000000000001",
+                 *         "sessionExpiresAt": "2027-03-25T12:00:00Z"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["NativeTokensResponse"];
+            };
+        };
         /** @description The generic `202` acceptance used by registration and forgot-password. Byte-identical for every account state and reveals no email ownership. */
         PasswordAccepted: {
             headers: {
@@ -6028,6 +7891,24 @@ export interface components {
         GrantID: string;
         /** @description The owned library project's server-generated UUIDv7. */
         ProjectID: string;
+        /** @description The owned track entry's server-generated UUIDv7. */
+        TrackEntryID: string;
+        /** @description Only entries of this kind. */
+        TrackKindFilter: components["schemas"]["TrackKind"];
+        /** @description Only entries that name this technology, ignoring case. */
+        TrackTechnologyFilter: string;
+        /** @description Only entries linked to this library project. A missing project or another account's project matches nothing. */
+        TrackProjectFilter: string;
+        /** @description Only entries dated on or after this date. It may not follow `to`. */
+        TrackFromFilter: string;
+        /** @description Only entries dated on or before this date. */
+        TrackToFilter: string;
+        /** @description Only entries whose title or body contains this text, ignoring case. A literal substring: no wildcard, and accents matter. */
+        TrackTextFilter: string;
+        /** @description The `nextCursor` of the previous page of the same filters. */
+        TrackCursor: string;
+        /** @description Entries per page. */
+        TrackLimit: number;
         /** @description An evidence item's UUID. An unknown id, or one that belongs to another project or account, is `404 evidence_not_found`. */
         EvidenceID: string;
         /**
@@ -6036,10 +7917,45 @@ export interface components {
          */
         CheckpointID: string;
         /**
+         * @description Limit the view to this owned resume. May appear once. A resume owned by another account answers exactly like a missing one.
+         * @example 018f5b6a-9a3e-7c21-8b1e-000000000010
+         */
+        SkillEvidenceResumeID: string;
+        /**
+         * @description A proposal's id. One that belongs to another resume, project or account answers exactly like a missing one.
+         * @example 018f5b6a-9a3e-7c21-8b1e-0000000000d1
+         */
+        ProposalID: string;
+        /**
          * @description A resume's id (`resumes.id`, `uuidv7`). A resume owned by another account answers exactly like a missing one.
          * @example 018f5b6a-9a3e-7c21-8b1e-000000000010
          */
         ResumeID: string;
+        /**
+         * @description A review's id. One the caller has no part in answers like a missing one.
+         * @example 018f5b6a-9a3e-7c21-8b1e-0000000000a1
+         */
+        ReviewID: string;
+        /**
+         * @description The id of a comment of the named review.
+         * @example 018f5b6a-9a3e-7c21-8b1e-0000000000b1
+         */
+        ReviewCommentID: string;
+        /**
+         * @description The id of one of the caller's blocks.
+         * @example 018f5b6a-9a3e-7c21-8b1e-0000000000c1
+         */
+        ReviewBlockID: string;
+        /**
+         * @description The review's revision as `"r<revision>"`, one strong tag in one field line. It is a review revision, never the resume's. Required to replace a review and to resolve a comment; without it those answer `428`.
+         * @example "r1"
+         */
+        ReviewIfMatch: string;
+        /**
+         * @description Exactly `*`, to create a review only when none is stored.
+         * @example *
+         */
+        ReviewIfNoneMatch: "*";
         /**
          * @description An owned passkey's id (`webauthn_credentials.id`, `uuidv7`). An invalid, missing, foreign, or already-removed id answers the same `404 factor_not_found`.
          * @example 01900000-0000-7000-8000-000000000001
@@ -6075,7 +7991,7 @@ export interface components {
          */
         SchemaVersionHeader: string;
         /**
-         * @description Conditional representation read. Owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
+         * @description Conditional representation read. Owner resume, owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
          *
          *     Singleton header: a repeated field line, a comma-folded list, a weak tag, or `*` is `400 request_invalid`. This route deliberately does not implement multi-tag negotiation.
          * @example "p-3f2a91c8"
@@ -6105,6 +8021,11 @@ export interface components {
          * @example "r1"
          */
         ProjectETag: string;
+        /**
+         * @description The track entry's revision as a strong entity tag, `"r<revision>"`. Send it back as `If-Match` on the next mutation.
+         * @example "r1"
+         */
+        TrackETag: string;
         /**
          * @description The owning resume's revision as a strong entity tag, `"r<revision>"`. Send it back as `If-Match` on the next mutation.
          * @example "r43"
@@ -6162,6 +8083,9 @@ export interface operations {
                      *     event: revision
                      *     id: 22222222-2222-4222-8222-222222222222:2
                      *     data: {"version":1,"resume_id":"22222222-2222-4222-8222-222222222222","revision":"2","deleted":false}
+                     *
+                     *     event: proposals
+                     *     data: {"version":1,"resume_id":"22222222-2222-4222-8222-222222222222"}
                      */
                     "text/event-stream": string;
                 };
@@ -7297,7 +9221,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Complete portable JSON attachment, at most 25,165,824 bytes. */
+            /** @description Complete portable JSON attachment, at most 40,894,464 bytes. */
             200: {
                 headers: {
                     "Cache-Control"?: "no-store, no-transform";
@@ -7313,7 +9237,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "data": {
-                     *         "exportVersion": 3,
+                     *         "exportVersion": 7,
                      *         "exportedAt": "2026-09-06T00:00:00Z",
                      *         "account": {
                      *           "id": "018f5b6a-9a3e-7c21-8b1e-000000000001",
@@ -7324,7 +9248,11 @@ export interface operations {
                      *           "linkedProviders": []
                      *         },
                      *         "resumes": [],
-                     *         "projects": []
+                     *         "projects": [],
+                     *         "tracks": [],
+                     *         "writtenReviews": [],
+                     *         "removedReviews": [],
+                     *         "reviewBlocks": []
                      *       }
                      *     }
                      */
@@ -7415,7 +9343,15 @@ export interface operations {
                      *         "passkeyEnrollment": false,
                      *         "totpEnrollment": false,
                      *         "signInToView": false,
-                     *         "githubEvidence": false
+                     *         "githubEvidence": false,
+                     *         "changeReview": false,
+                     *         "tracks": true,
+                     *         "nativeApp": {
+                     *           "minimumBuild": {
+                     *             "ios": 1,
+                     *             "android": 1
+                     *           }
+                     *         }
                      *       }
                      *     }
                      */
@@ -7496,6 +9432,7 @@ export interface operations {
                      *           "lastSeenAt": "2026-08-02T09:30:00Z",
                      *           "ua": "Mozilla/5.0 (Macintosh; ...)",
                      *           "ip": "203.0.113.7",
+                     *           "client": "browser",
                      *           "current": true
                      *         }
                      *       ]
@@ -7630,6 +9567,212 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+        };
+    };
+    getNativeAuthorization: {
+        parameters: {
+            query: {
+                client_id: components["schemas"]["NativeClientID"];
+                /** @description Exactly the deployment's app callback address. */
+                redirect_uri: components["schemas"]["NativeRedirectURI"];
+                response_type: "code";
+                /** @description RFC 7636 S256 challenge. */
+                code_challenge: components["schemas"]["NativeSecretText"];
+                code_challenge_method: "S256";
+                /** @description 32 random bytes in base64url, created by the app. */
+                state: components["schemas"]["NativeSecretText"];
+                platform: components["schemas"]["NativePlatform"];
+                purpose: components["schemas"]["NativePurpose"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request is valid. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": {
+                     *         "platform": "ios",
+                     *         "purpose": "sign_in",
+                     *         "reauthRequired": false
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["NativeAuthorizationResponse"];
+                };
+            };
+            400: components["responses"]["NativeRequestInvalid"];
+            401: components["responses"]["ResumeUnauthorized"];
+            404: components["responses"]["NativeNotFound"];
+            500: components["responses"]["ResumeInternalError"];
+            503: components["responses"]["PasswordUnavailable"];
+        };
+    };
+    decideNativeAuthorization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "clientId": "vn.aboutme.app",
+                 *       "redirectUri": "https://aboutme.vn/oauth/native/callback",
+                 *       "responseType": "code",
+                 *       "codeChallenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+                 *       "codeChallengeMethod": "S256",
+                 *       "state": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+                 *       "platform": "ios",
+                 *       "purpose": "sign_in",
+                 *       "decision": "approve"
+                 *     }
+                 */
+                "application/json": components["schemas"]["NativeAuthorizationDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description The next address. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": {
+                     *         "redirectTo": "https://aboutme.vn/oauth/native/callback?error=access_denied&iss=https%3A%2F%2Faboutme.vn&state=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["NativeAuthorizationDecisionResponse"];
+                };
+            };
+            400: components["responses"]["NativeRequestInvalid"];
+            401: components["responses"]["ResumeUnauthorized"];
+            /** @description `csrf_rejected` for a missing or wrong CSRF token or Origin, or `reauth_required` when an approval lacks a recent sign-in or factor proof. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "reauth_required",
+                     *         "message": "recent reauthentication required"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            404: components["responses"]["NativeNotFound"];
+            413: components["responses"]["PasswordBodyTooLarge"];
+            415: components["responses"]["PasswordMediaTypeUnsupported"];
+            429: components["responses"]["PasswordRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+            503: components["responses"]["PasswordUnavailable"];
+        };
+    };
+    exchangeNativeCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NativeCodeRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["NativeTokensIssued"];
+            400: components["responses"]["NativeCodeInvalid"];
+            404: components["responses"]["NativeNotFound"];
+            413: components["responses"]["PasswordBodyTooLarge"];
+            415: components["responses"]["PasswordMediaTypeUnsupported"];
+            429: components["responses"]["PasswordRateLimited"];
+            503: components["responses"]["PasswordUnavailable"];
+        };
+    };
+    refreshNativeSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NativeRefreshRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["NativeTokensIssued"];
+            400: components["responses"]["NativeRequestInvalid"];
+            /** @description `native_session_ended`: the session cannot continue. The app returns to sign-in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "native_session_ended",
+                     *         "message": "this session has ended; sign in again"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            404: components["responses"]["NativeNotFound"];
+            413: components["responses"]["PasswordBodyTooLarge"];
+            415: components["responses"]["PasswordMediaTypeUnsupported"];
+            429: components["responses"]["PasswordRateLimited"];
+            503: components["responses"]["PasswordUnavailable"];
+        };
+    };
+    reauthNativeSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NativeCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description Renewed. No response body. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["NativeCodeInvalid"];
+            401: components["responses"]["ResumeUnauthorized"];
+            404: components["responses"]["NativeNotFound"];
+            413: components["responses"]["PasswordBodyTooLarge"];
+            415: components["responses"]["PasswordMediaTypeUnsupported"];
+            429: components["responses"]["PasswordRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+            503: components["responses"]["PasswordUnavailable"];
         };
     };
     getGitHubEvidence: {
@@ -8167,7 +10310,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The caller's live connected-agent grants. */
+            /** @description The caller's live grants, then revoked grants with pending proposals. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -8187,7 +10330,8 @@ export interface operations {
                      *               "resumes:write"
                      *             ],
                      *             "createdAt": "2026-09-01T09:00:00Z",
-                     *             "lastUsedAt": null
+                     *             "lastUsedAt": null,
+                     *             "connected": true
                      *           }
                      *         ]
                      *       }
@@ -8752,6 +10896,457 @@ export interface operations {
             503: components["responses"]["ProjectPublicStateBusy"];
         };
     };
+    listProjectProposals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The owned library project's server-generated UUIDv7. */
+                id: components["parameters"]["ProjectID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pending proposals, or an empty list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectProposalListResponse"];
+                };
+            };
+            400: components["responses"]["ProjectBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            404: components["responses"]["ProjectNotFound"];
+            405: components["responses"]["ProjectMethodNotAllowed"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+        };
+    };
+    acceptProjectProposal: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Optimistic-concurrency precondition, ETag form: `"r<revision>"` (quotes included, per RFC 9110). Required on every mutation of an existing resume or library project. Resume and project creation have no prior revision and reject an `If-Match` header. A mismatch returns `412 Precondition Failed` with the current revision/document — never `409` (see the write-safety section above).
+                 *
+                 *     Singleton header: exactly one field line with one value. A repeated field line or a comma-folded value is `400 precondition_malformed`, never silently first-wins.
+                 * @example "r42"
+                 */
+                "If-Match": components["parameters"]["IfMatch"];
+                /**
+                 * @description Client-generated UUID scoping this mutation to `(user, canonical operation identity, key)`. The operation identity contains the method, registered operation, and canonical concrete target values. Replaying the same scoped key with a matching semantic request fingerprint returns the original stored response; a different fingerprint is rejected as a domain conflict.
+                 *
+                 *     Singleton header: exactly one field line with one value. A repeated field line or a comma-folded value is `400 idempotency_key_invalid`, never silently first-wins.
+                 * @example 018f0f3e-9e3a-7000-8000-000000000001
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description The owned library project's server-generated UUIDv7. */
+                id: components["parameters"]["ProjectID"];
+                /**
+                 * @description A proposal's id. One that belongs to another resume, project or account answers exactly like a missing one.
+                 * @example 018f5b6a-9a3e-7c21-8b1e-0000000000d1
+                 */
+                proposalId: components["parameters"]["ProposalID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectProposalDecision"];
+            };
+        };
+        responses: {
+            /** @description The stored project, or null after a deletion, and each advanced resume. */
+            200: {
+                headers: {
+                    /** @description The new project revision; absent after a deletion. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectProposalAcceptResponse"];
+                };
+            };
+            400: components["responses"]["ProjectBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            403: components["responses"]["ProjectForbidden"];
+            404: components["responses"]["ProjectNotFound"];
+            405: components["responses"]["ProjectMethodNotAllowed"];
+            409: components["responses"]["ProjectProposalAcceptConflict"];
+            412: components["responses"]["ProjectRevisionMismatch"];
+            413: components["responses"]["ResumeBodyTooLarge"];
+            422: components["responses"]["ProjectDocumentInvalid"];
+            428: components["responses"]["ResumePreconditionRequired"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+            503: components["responses"]["ProjectPublicStateBusy"];
+        };
+    };
+    rejectProjectProposal: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Client-generated UUID scoping this mutation to `(user, canonical operation identity, key)`. The operation identity contains the method, registered operation, and canonical concrete target values. Replaying the same scoped key with a matching semantic request fingerprint returns the original stored response; a different fingerprint is rejected as a domain conflict.
+                 *
+                 *     Singleton header: exactly one field line with one value. A repeated field line or a comma-folded value is `400 idempotency_key_invalid`, never silently first-wins.
+                 * @example 018f0f3e-9e3a-7000-8000-000000000001
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description The owned library project's server-generated UUIDv7. */
+                id: components["parameters"]["ProjectID"];
+                /**
+                 * @description A proposal's id. One that belongs to another resume, project or account answers exactly like a missing one.
+                 * @example 018f5b6a-9a3e-7c21-8b1e-0000000000d1
+                 */
+                proposalId: components["parameters"]["ProposalID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectProposalDecision"];
+            };
+        };
+        responses: {
+            /** @description Closed. Zero bytes and no change to the project revision. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ProjectBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            403: components["responses"]["ResumeCsrfRejected"];
+            404: components["responses"]["ProjectNotFound"];
+            405: components["responses"]["ProjectMethodNotAllowed"];
+            409: components["responses"]["ProposalRejectConflict"];
+            413: components["responses"]["ResumeBodyTooLarge"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+        };
+    };
+    getSkillEvidence: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Limit the view to this owned resume. May appear once. A resume owned by another account answers exactly like a missing one.
+                 * @example 018f5b6a-9a3e-7c21-8b1e-000000000010
+                 */
+                resumeId?: components["parameters"]["SkillEvidenceResumeID"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The view, with every list in the order of its stored source. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": {
+                     *         "aliasVersion": 1,
+                     *         "evidenceAvailable": true,
+                     *         "truncated": false,
+                     *         "projectCount": 4,
+                     *         "resumes": [
+                     *           {
+                     *             "id": "018f5b6a-9a3e-7c21-8b1e-000000000010",
+                     *             "title": "Backend 2026",
+                     *             "lng": "en"
+                     *           }
+                     *         ],
+                     *         "projects": [
+                     *           {
+                     *             "id": "018f5b6a-9a3e-7c21-8b1e-000000000020",
+                     *             "name": "Payments API",
+                     *             "confirmedEvidence": 2,
+                     *             "resumeIds": [
+                     *               "018f5b6a-9a3e-7c21-8b1e-000000000010"
+                     *             ]
+                     *           }
+                     *         ],
+                     *         "skills": [
+                     *           {
+                     *             "key": "postgresql",
+                     *             "name": "PostgreSQL",
+                     *             "evidence": "github",
+                     *             "listings": [
+                     *               {
+                     *                 "resumeId": "018f5b6a-9a3e-7c21-8b1e-000000000010",
+                     *                 "entryId": "018f5b6a-9a3e-7c21-8b1e-000000000030",
+                     *                 "name": "PostgreSQL"
+                     *               }
+                     *             ],
+                     *             "matches": [
+                     *               {
+                     *                 "projectId": "018f5b6a-9a3e-7c21-8b1e-000000000020",
+                     *                 "technology": "Postgres 16"
+                     *               }
+                     *             ]
+                     *           },
+                     *           {
+                     *             "key": "kafka",
+                     *             "name": "Kafka",
+                     *             "evidence": "none",
+                     *             "listings": [
+                     *               {
+                     *                 "resumeId": "018f5b6a-9a3e-7c21-8b1e-000000000010",
+                     *                 "entryId": "018f5b6a-9a3e-7c21-8b1e-000000000031",
+                     *                 "name": "Kafka"
+                     *               }
+                     *             ],
+                     *             "matches": []
+                     *           }
+                     *         ]
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["SkillEvidenceResponse"];
+                };
+            };
+            400: components["responses"]["SkillEvidenceBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            404: components["responses"]["ResumeNotFound"];
+            405: components["responses"]["SkillEvidenceMethodNotAllowed"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+        };
+    };
+    listTrackEntries: {
+        parameters: {
+            query?: {
+                /** @description Only entries of this kind. */
+                kind?: components["parameters"]["TrackKindFilter"];
+                /** @description Only entries that name this technology, ignoring case. */
+                technology?: components["parameters"]["TrackTechnologyFilter"];
+                /** @description Only entries linked to this library project. A missing project or another account's project matches nothing. */
+                projectId?: components["parameters"]["TrackProjectFilter"];
+                /** @description Only entries dated on or after this date. It may not follow `to`. */
+                from?: components["parameters"]["TrackFromFilter"];
+                /** @description Only entries dated on or before this date. */
+                to?: components["parameters"]["TrackToFilter"];
+                /** @description Only entries whose title or body contains this text, ignoring case. A literal substring: no wildcard, and accents matter. */
+                q?: components["parameters"]["TrackTextFilter"];
+                /** @description The `nextCursor` of the previous page of the same filters. */
+                cursor?: components["parameters"]["TrackCursor"];
+                /** @description Entries per page. */
+                limit?: components["parameters"]["TrackLimit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of entries with the account's count and technology names. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackEntryListResponse"];
+                };
+            };
+            400: components["responses"]["TrackBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            405: components["responses"]["TrackMethodNotAllowed"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+        };
+    };
+    createTrackEntry: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Client-generated UUID scoping this mutation to `(user, canonical operation identity, key)`. The operation identity contains the method, registered operation, and canonical concrete target values. Replaying the same scoped key with a matching semantic request fingerprint returns the original stored response; a different fingerprint is rejected as a domain conflict.
+                 *
+                 *     Singleton header: exactly one field line with one value. A repeated field line or a comma-folded value is `400 idempotency_key_invalid`, never silently first-wins.
+                 * @example 018f0f3e-9e3a-7000-8000-000000000001
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrackEntryContent"];
+            };
+        };
+        responses: {
+            /** @description The stored entry, starting at revision 1. */
+            201: {
+                headers: {
+                    ETag: components["headers"]["TrackETag"];
+                    /** @description The owner entry resource path. */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackEntryResponse"];
+                };
+            };
+            400: components["responses"]["TrackBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            403: components["responses"]["ResumeCsrfRejected"];
+            404: components["responses"]["TrackProjectNotFound"];
+            405: components["responses"]["TrackMethodNotAllowed"];
+            409: components["responses"]["TrackConflict"];
+            413: components["responses"]["TrackBodyTooLarge"];
+            422: components["responses"]["TrackDocumentInvalid"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+        };
+    };
+    getTrackEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The owned track entry's server-generated UUIDv7. */
+                id: components["parameters"]["TrackEntryID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The private entry with its revision validator. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["TrackETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackEntryResponse"];
+                };
+            };
+            400: components["responses"]["TrackBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            404: components["responses"]["TrackEntryNotFound"];
+            405: components["responses"]["TrackMethodNotAllowed"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+        };
+    };
+    replaceTrackEntry: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Optimistic-concurrency precondition, ETag form: `"r<revision>"` (quotes included, per RFC 9110). Required on every mutation of an existing resume or library project. Resume and project creation have no prior revision and reject an `If-Match` header. A mismatch returns `412 Precondition Failed` with the current revision/document — never `409` (see the write-safety section above).
+                 *
+                 *     Singleton header: exactly one field line with one value. A repeated field line or a comma-folded value is `400 precondition_malformed`, never silently first-wins.
+                 * @example "r42"
+                 */
+                "If-Match": components["parameters"]["IfMatch"];
+                /**
+                 * @description Client-generated UUID scoping this mutation to `(user, canonical operation identity, key)`. The operation identity contains the method, registered operation, and canonical concrete target values. Replaying the same scoped key with a matching semantic request fingerprint returns the original stored response; a different fingerprint is rejected as a domain conflict.
+                 *
+                 *     Singleton header: exactly one field line with one value. A repeated field line or a comma-folded value is `400 idempotency_key_invalid`, never silently first-wins.
+                 * @example 018f0f3e-9e3a-7000-8000-000000000001
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description The owned track entry's server-generated UUIDv7. */
+                id: components["parameters"]["TrackEntryID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrackEntryContent"];
+            };
+        };
+        responses: {
+            /** @description The stored entry at its new revision. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["TrackETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackEntryResponse"];
+                };
+            };
+            400: components["responses"]["TrackBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            403: components["responses"]["ResumeCsrfRejected"];
+            404: components["responses"]["TrackEntryOrProjectNotFound"];
+            405: components["responses"]["TrackMethodNotAllowed"];
+            409: components["responses"]["TrackConflict"];
+            412: components["responses"]["TrackRevisionMismatch"];
+            413: components["responses"]["TrackBodyTooLarge"];
+            422: components["responses"]["TrackDocumentInvalid"];
+            428: components["responses"]["ResumePreconditionRequired"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+        };
+    };
+    deleteTrackEntry: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Optimistic-concurrency precondition, ETag form: `"r<revision>"` (quotes included, per RFC 9110). Required on every mutation of an existing resume or library project. Resume and project creation have no prior revision and reject an `If-Match` header. A mismatch returns `412 Precondition Failed` with the current revision/document — never `409` (see the write-safety section above).
+                 *
+                 *     Singleton header: exactly one field line with one value. A repeated field line or a comma-folded value is `400 precondition_malformed`, never silently first-wins.
+                 * @example "r42"
+                 */
+                "If-Match": components["parameters"]["IfMatch"];
+                /**
+                 * @description Client-generated UUID scoping this mutation to `(user, canonical operation identity, key)`. The operation identity contains the method, registered operation, and canonical concrete target values. Replaying the same scoped key with a matching semantic request fingerprint returns the original stored response; a different fingerprint is rejected as a domain conflict.
+                 *
+                 *     Singleton header: exactly one field line with one value. A repeated field line or a comma-folded value is `400 idempotency_key_invalid`, never silently first-wins.
+                 * @example 018f0f3e-9e3a-7000-8000-000000000001
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description The owned track entry's server-generated UUIDv7. */
+                id: components["parameters"]["TrackEntryID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The closed deletion marker. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackEntryDeleteResponse"];
+                };
+            };
+            400: components["responses"]["TrackBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            403: components["responses"]["ResumeCsrfRejected"];
+            404: components["responses"]["TrackEntryNotFound"];
+            405: components["responses"]["TrackMethodNotAllowed"];
+            409: components["responses"]["TrackIdempotencyConflict"];
+            412: components["responses"]["TrackRevisionMismatch"];
+            413: components["responses"]["TrackBodyTooLarge"];
+            428: components["responses"]["ResumePreconditionRequired"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+        };
+    };
     listResumes: {
         parameters: {
             query?: never;
@@ -8793,16 +11388,19 @@ export interface operations {
                      *           "publicTitle": "Danny from aboutme.vn",
                      *           "faviconEmoji": "🚀",
                      *           "signInToView": false,
+                     *           "reviewEnabled": true,
                      *           "showcase": null,
+                     *           "feedbackEnabled": null,
                      *           "schemaVersion": 6,
                      *           "createdAt": "2026-08-01T09:00:00Z",
-                     *           "updatedAt": "2026-08-11T18:20:00Z"
+                     *           "updatedAt": "2026-08-11T18:20:00Z",
+                     *           "pendingChangeCount": 2
                      *         }
                      *       ]
                      *     }
                      */
                     "application/json": components["schemas"]["Envelope"] & {
-                        data?: components["schemas"]["ResumeSummary"][];
+                        data?: components["schemas"]["ResumeListItem"][];
                     };
                 };
             };
@@ -8887,7 +11485,9 @@ export interface operations {
                      *         "publicTitle": null,
                      *         "faviconEmoji": null,
                      *         "signInToView": false,
+                     *         "reviewEnabled": true,
                      *         "showcase": null,
+                     *         "feedbackEnabled": null,
                      *         "schemaVersion": 6,
                      *         "createdAt": "2026-08-12T09:00:00Z",
                      *         "updatedAt": "2026-08-12T09:00:00Z",
@@ -8927,6 +11527,13 @@ export interface operations {
                  * @example 2
                  */
                 "X-Resume-Schema-Version"?: components["parameters"]["SchemaVersionHeader"];
+                /**
+                 * @description Conditional representation read. Owner resume, owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
+                 *
+                 *     Singleton header: a repeated field line, a comma-folded list, a weak tag, or `*` is `400 request_invalid`. This route deliberately does not implement multi-tag negotiation.
+                 * @example "p-3f2a91c8"
+                 */
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
             };
             path: {
                 /**
@@ -8940,6 +11547,15 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["ResumeRead"];
+            /** @description The caller's `If-None-Match` matches the current revision. Zero bytes and no `Content-Type`. */
+            304: {
+                headers: {
+                    ETag: components["headers"]["ParentETag"];
+                    "X-Resume-Schema-Version": components["headers"]["EmittedSchemaVersion"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             400: components["responses"]["ResumeReadBadRequest"];
             401: components["responses"]["ResumeUnauthorized"];
             404: components["responses"]["ResumeNotFound"];
@@ -9288,6 +11904,216 @@ export interface operations {
             429: components["responses"]["ResumeRateLimited"];
             500: components["responses"]["ResumeInternalError"];
             503: components["responses"]["PublicStateBusy"];
+        };
+    };
+    listResumeProposals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description A resume's id (`resumes.id`, `uuidv7`). A resume owned by another account answers exactly like a missing one.
+                 * @example 018f5b6a-9a3e-7c21-8b1e-000000000010
+                 */
+                id: components["parameters"]["ResumeID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pending proposals, or an empty list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": {
+                     *         "revision": "42",
+                     *         "proposals": [
+                     *           {
+                     *             "id": "018f5b6a-9a3e-7c21-8b1e-0000000000d1",
+                     *             "assistant": {
+                     *               "name": "Example assistant",
+                     *               "connected": true
+                     *             },
+                     *             "createdAt": "2026-12-25T09:00:00Z",
+                     *             "expiresAt": "2027-01-08T09:00:00Z",
+                     *             "changes": [
+                     *               {
+                     *                 "id": "018f5b6a-9a3e-7c21-8b1e-0000000000e1",
+                     *                 "sequence": 3,
+                     *                 "status": "pending",
+                     *                 "createdAt": "2026-12-25T09:00:00Z",
+                     *                 "updatedAt": "2026-12-25T09:05:00Z",
+                     *                 "projects": [],
+                     *                 "claims": [
+                     *                   {
+                     *                     "field": "jobTitle",
+                     *                     "line": "Senior engineer",
+                     *                     "reasons": [
+                     *                       "fact"
+                     *                     ],
+                     *                     "numbers": [],
+                     *                     "source": {
+                     *                       "kind": "owner_statement"
+                     *                     }
+                     *                   }
+                     *                 ],
+                     *                 "items": [
+                     *                   {
+                     *                     "key": "entry:work:018f5b6a-9a3e-7c21-8b1e-0000000000a1:jobTitle",
+                     *                     "kind": "entryField",
+                     *                     "status": "pending",
+                     *                     "target": {
+                     *                       "section": {
+                     *                         "key": "work",
+                     *                         "sectionType": "work",
+                     *                         "displayName": "Experience"
+                     *                       },
+                     *                       "entry": {
+                     *                         "id": "018f5b6a-9a3e-7c21-8b1e-0000000000a1",
+                     *                         "label": "Senior engineer"
+                     *                       },
+                     *                       "field": "jobTitle"
+                     *                     },
+                     *                     "current": "Engineer",
+                     *                     "proposed": "Senior engineer"
+                     *                   }
+                     *                 ]
+                     *               }
+                     *             ]
+                     *           }
+                     *         ]
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["ResumeProposalList"];
+                    };
+                };
+            };
+            400: components["responses"]["CheckpointReadBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            404: components["responses"]["ResumeNotFound"];
+            405: components["responses"]["MethodNotAllowedProposals"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+        };
+    };
+    acceptResumeProposal: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Optimistic-concurrency precondition, ETag form: `"r<revision>"` (quotes included, per RFC 9110). Required on every mutation of an existing resume or library project. Resume and project creation have no prior revision and reject an `If-Match` header. A mismatch returns `412 Precondition Failed` with the current revision/document — never `409` (see the write-safety section above).
+                 *
+                 *     Singleton header: exactly one field line with one value. A repeated field line or a comma-folded value is `400 precondition_malformed`, never silently first-wins.
+                 * @example "r42"
+                 */
+                "If-Match": components["parameters"]["IfMatch"];
+                /**
+                 * @description Client-generated UUID scoping this mutation to `(user, canonical operation identity, key)`. The operation identity contains the method, registered operation, and canonical concrete target values. Replaying the same scoped key with a matching semantic request fingerprint returns the original stored response; a different fingerprint is rejected as a domain conflict.
+                 *
+                 *     Singleton header: exactly one field line with one value. A repeated field line or a comma-folded value is `400 idempotency_key_invalid`, never silently first-wins.
+                 * @example 018f0f3e-9e3a-7000-8000-000000000001
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /**
+                 * @description The resume document version this request speaks. Absent means the server's current version. It appears on every JSON resume read and every mutation, including bodyless deletes, because a mutation resolves it into its idempotency fingerprint. The binary photo and PDF reads are outside this contract.
+                 *
+                 *     A value outside the accepted set is `400 unsupported_schema_version` with `details.acceptedVersions`.
+                 *
+                 *     Singleton header: exactly one field line with one value. A repeated field line or a comma-folded value is `400 unsupported_schema_version`, never silently first-wins.
+                 * @example 2
+                 */
+                "X-Resume-Schema-Version"?: components["parameters"]["SchemaVersionHeader"];
+            };
+            path: {
+                /**
+                 * @description A resume's id (`resumes.id`, `uuidv7`). A resume owned by another account answers exactly like a missing one.
+                 * @example 018f5b6a-9a3e-7c21-8b1e-000000000010
+                 */
+                id: components["parameters"]["ResumeID"];
+                /**
+                 * @description A proposal's id. One that belongs to another resume, project or account answers exactly like a missing one.
+                 * @example 018f5b6a-9a3e-7c21-8b1e-0000000000d1
+                 */
+                proposalId: components["parameters"]["ProposalID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResumeProposalDecision"];
+            };
+        };
+        responses: {
+            200: components["responses"]["ResumeWritten"];
+            400: components["responses"]["ResumeWriteBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            403: components["responses"]["ResumeCsrfRejected"];
+            404: components["responses"]["ResumeProposalNotFound"];
+            405: components["responses"]["MethodNotAllowedPostOnly"];
+            409: components["responses"]["ResumeProposalAcceptConflict"];
+            412: components["responses"]["ResumeRevisionMismatch"];
+            413: components["responses"]["ResumeBodyTooLarge"];
+            422: components["responses"]["ResumeDocumentInvalid"];
+            428: components["responses"]["ResumePreconditionRequired"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+            503: components["responses"]["PublicStateBusy"];
+        };
+    };
+    rejectResumeProposal: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Client-generated UUID scoping this mutation to `(user, canonical operation identity, key)`. The operation identity contains the method, registered operation, and canonical concrete target values. Replaying the same scoped key with a matching semantic request fingerprint returns the original stored response; a different fingerprint is rejected as a domain conflict.
+                 *
+                 *     Singleton header: exactly one field line with one value. A repeated field line or a comma-folded value is `400 idempotency_key_invalid`, never silently first-wins.
+                 * @example 018f0f3e-9e3a-7000-8000-000000000001
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /**
+                 * @description A resume's id (`resumes.id`, `uuidv7`). A resume owned by another account answers exactly like a missing one.
+                 * @example 018f5b6a-9a3e-7c21-8b1e-000000000010
+                 */
+                id: components["parameters"]["ResumeID"];
+                /**
+                 * @description A proposal's id. One that belongs to another resume, project or account answers exactly like a missing one.
+                 * @example 018f5b6a-9a3e-7c21-8b1e-0000000000d1
+                 */
+                proposalId: components["parameters"]["ProposalID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResumeProposalDecision"];
+            };
+        };
+        responses: {
+            /** @description Closed. Zero bytes and no change to the resume revision. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["CheckpointDeleteBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            403: components["responses"]["ResumeCsrfRejected"];
+            404: components["responses"]["ResumeProposalNotFound"];
+            405: components["responses"]["MethodNotAllowedPostOnly"];
+            409: components["responses"]["ProposalRejectConflict"];
+            413: components["responses"]["ResumeBodyTooLarge"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
         };
     };
     publishResume: {
@@ -9982,7 +12808,7 @@ export interface operations {
             query?: never;
             header?: {
                 /**
-                 * @description Conditional representation read. Owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
+                 * @description Conditional representation read. Owner resume, owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
                  *
                  *     Singleton header: a repeated field line, a comma-folded list, a weak tag, or `*` is `400 request_invalid`. This route deliberately does not implement multi-tag negotiation.
                  * @example "p-3f2a91c8"
@@ -10222,6 +13048,562 @@ export interface operations {
             500: components["responses"]["ResumeInternalError"];
         };
     };
+    getReviewTarget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Public resume slug. The router applies this closed grammar, but a malformed, missing, private, renamed, deleted, tombstoned, or flag-disabled slug receives the same `404 public_not_found` response.
+                 * @example ada-lovelace
+                 */
+                slug: components["parameters"]["PublicSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller may review this resume. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": {
+                     *         "review": null
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["ReviewTarget"];
+                    };
+                };
+            };
+            400: components["responses"]["ReviewBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            403: components["responses"]["ReviewOwnResume"];
+            404: components["responses"]["ReviewUnavailable"];
+            405: components["responses"]["ReviewMethodNotAllowed"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+        };
+    };
+    saveReview: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description The review's revision as `"r<revision>"`, one strong tag in one field line. It is a review revision, never the resume's. Required to replace a review and to resolve a comment; without it those answer `428`.
+                 * @example "r1"
+                 */
+                "If-Match"?: components["parameters"]["ReviewIfMatch"];
+                /**
+                 * @description Exactly `*`, to create a review only when none is stored.
+                 * @example *
+                 */
+                "If-None-Match"?: components["parameters"]["ReviewIfNoneMatch"];
+            };
+            path: {
+                /**
+                 * @description Public resume slug. The router applies this closed grammar, but a malformed, missing, private, renamed, deleted, tombstoned, or flag-disabled slug receives the same `404 public_not_found` response.
+                 * @example ada-lovelace
+                 */
+                slug: components["parameters"]["PublicSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "reviewerName": "Ada",
+                 *       "comments": [
+                 *         {
+                 *           "anchor": null,
+                 *           "body": "Clear and short. Put the newest job first."
+                 *         },
+                 *         {
+                 *           "anchor": {
+                 *             "sectionKey": "work",
+                 *             "entryId": "7f9c24e8-3b12-4f6a-9d6e-2b1a5c3d4e5f"
+                 *           },
+                 *           "body": "Say what changed for users."
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["SaveReviewRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["ReviewSaved"];
+            400: components["responses"]["ReviewBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            403: components["responses"]["ReviewSaveForbidden"];
+            404: components["responses"]["ReviewUnavailable"];
+            405: components["responses"]["ReviewMethodNotAllowed"];
+            409: components["responses"]["ReviewLimitReached"];
+            412: components["responses"]["ReviewChanged"];
+            413: components["responses"]["ResumeBodyTooLarge"];
+            422: components["responses"]["ReviewInvalid"];
+            428: components["responses"]["ReviewPreconditionRequired"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+        };
+    };
+    listWrittenReviews: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's reviews of other people's resumes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "018f5b6a-9a3e-7c21-8b1e-0000000000a1",
+                     *           "slug": "ada-lovelace",
+                     *           "open": true,
+                     *           "revision": "2",
+                     *           "commentCount": 2,
+                     *           "resolvedCount": 1,
+                     *           "createdAt": "2026-12-20T09:00:00Z",
+                     *           "updatedAt": "2026-12-21T09:00:00Z",
+                     *           "expiresAt": "2027-06-17T09:00:00Z"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["WrittenReviewSummary"][];
+                    };
+                };
+            };
+            400: components["responses"]["ReviewBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            405: components["responses"]["ReviewMethodNotAllowed"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+        };
+    };
+    getWrittenReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description A review's id. One the caller has no part in answers like a missing one.
+                 * @example 018f5b6a-9a3e-7c21-8b1e-0000000000a1
+                 */
+                reviewId: components["parameters"]["ReviewID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["ReviewSaved"];
+            400: components["responses"]["ReviewBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            404: components["responses"]["ReviewNotFound"];
+            405: components["responses"]["ReviewMethodNotAllowed"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+        };
+    };
+    deleteWrittenReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description A review's id. One the caller has no part in answers like a missing one.
+                 * @example 018f5b6a-9a3e-7c21-8b1e-0000000000a1
+                 */
+                reviewId: components["parameters"]["ReviewID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted for both people. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ReviewBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            403: components["responses"]["ResumeCsrfRejected"];
+            404: components["responses"]["ReviewNotFound"];
+            405: components["responses"]["ReviewMethodNotAllowed"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+        };
+    };
+    listReviewCounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Counts for the owner's resumes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "resumeId": "018f5b6a-9a3e-7c21-8b1e-000000000010",
+                     *           "total": 3,
+                     *           "unseen": 1
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["ReviewCount"][];
+                    };
+                };
+            };
+            400: components["responses"]["ReviewBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            405: components["responses"]["ReviewMethodNotAllowed"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+        };
+    };
+    listReceivedReviews: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description A resume's id (`resumes.id`, `uuidv7`). A resume owned by another account answers exactly like a missing one.
+                 * @example 018f5b6a-9a3e-7c21-8b1e-000000000010
+                 */
+                id: components["parameters"]["ResumeID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The reviews received and the records of deleted ones. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": {
+                     *         "reviews": [
+                     *           {
+                     *             "id": "018f5b6a-9a3e-7c21-8b1e-0000000000a1",
+                     *             "reviewerName": "Ada",
+                     *             "state": "new",
+                     *             "revision": "1",
+                     *             "createdAt": "2026-12-20T09:00:00Z",
+                     *             "updatedAt": "2026-12-20T09:00:00Z",
+                     *             "expiresAt": "2027-06-16T09:00:00Z",
+                     *             "comments": [
+                     *               {
+                     *                 "id": "018f5b6a-9a3e-7c21-8b1e-0000000000b1",
+                     *                 "anchor": null,
+                     *                 "body": "Clear and short.",
+                     *                 "resolved": false
+                     *               }
+                     *             ]
+                     *           }
+                     *         ],
+                     *         "removed": [
+                     *           {
+                     *             "id": "018f5b6a-9a3e-7c21-8b1e-0000000000a2",
+                     *             "reviewerName": "Grace",
+                     *             "removedBy": "writer",
+                     *             "createdAt": "2026-12-19T09:00:00Z",
+                     *             "removedAt": "2026-12-20T10:00:00Z",
+                     *             "expiresAt": "2026-12-27T10:00:00Z"
+                     *           }
+                     *         ]
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: {
+                            reviews: components["schemas"]["ReceivedReview"][];
+                            /** @description Reviews deleted in the last 7 days, newest first, without those of blocked writers. */
+                            removed: components["schemas"]["RemovedReview"][];
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["ReviewBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            404: components["responses"]["ResumeNotFound"];
+            405: components["responses"]["ReviewMethodNotAllowed"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+        };
+    };
+    markReviewsSeen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description A resume's id (`resumes.id`, `uuidv7`). A resume owned by another account answers exactly like a missing one.
+                 * @example 018f5b6a-9a3e-7c21-8b1e-000000000010
+                 */
+                id: components["parameters"]["ResumeID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "reviews": [
+                 *         {
+                 *           "id": "018f5b6a-9a3e-7c21-8b1e-0000000000a1",
+                 *           "revision": "1"
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["MarkReviewsSeenRequest"];
+            };
+        };
+        responses: {
+            /** @description Marked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ReviewBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            403: components["responses"]["ResumeCsrfRejected"];
+            404: components["responses"]["ResumeNotFound"];
+            405: components["responses"]["ReviewMethodNotAllowed"];
+            413: components["responses"]["ResumeBodyTooLarge"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+        };
+    };
+    deleteReceivedReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description A resume's id (`resumes.id`, `uuidv7`). A resume owned by another account answers exactly like a missing one.
+                 * @example 018f5b6a-9a3e-7c21-8b1e-000000000010
+                 */
+                id: components["parameters"]["ResumeID"];
+                /**
+                 * @description A review's id. One the caller has no part in answers like a missing one.
+                 * @example 018f5b6a-9a3e-7c21-8b1e-0000000000a1
+                 */
+                reviewId: components["parameters"]["ReviewID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted for both people. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ReviewBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            403: components["responses"]["ResumeCsrfRejected"];
+            404: components["responses"]["ReceivedReviewNotFound"];
+            405: components["responses"]["ReviewMethodNotAllowed"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+        };
+    };
+    setReviewCommentResolved: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description The review's revision as `"r<revision>"`, one strong tag in one field line. It is a review revision, never the resume's. Required to replace a review and to resolve a comment; without it those answer `428`.
+                 * @example "r1"
+                 */
+                "If-Match"?: components["parameters"]["ReviewIfMatch"];
+            };
+            path: {
+                /**
+                 * @description A resume's id (`resumes.id`, `uuidv7`). A resume owned by another account answers exactly like a missing one.
+                 * @example 018f5b6a-9a3e-7c21-8b1e-000000000010
+                 */
+                id: components["parameters"]["ResumeID"];
+                /**
+                 * @description A review's id. One the caller has no part in answers like a missing one.
+                 * @example 018f5b6a-9a3e-7c21-8b1e-0000000000a1
+                 */
+                reviewId: components["parameters"]["ReviewID"];
+                /**
+                 * @description The id of a comment of the named review.
+                 * @example 018f5b6a-9a3e-7c21-8b1e-0000000000b1
+                 */
+                commentId: components["parameters"]["ReviewCommentID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "resolved": true
+                 *     }
+                 */
+                "application/json": components["schemas"]["ResolveReviewCommentRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["ReceivedReviewWritten"];
+            400: components["responses"]["ReviewBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            403: components["responses"]["ResumeCsrfRejected"];
+            404: components["responses"]["ReceivedReviewNotFound"];
+            405: components["responses"]["ReviewMethodNotAllowed"];
+            412: components["responses"]["ReviewChanged"];
+            413: components["responses"]["ResumeBodyTooLarge"];
+            428: components["responses"]["ReviewPreconditionRequired"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+        };
+    };
+    blockReviewer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description A resume's id (`resumes.id`, `uuidv7`). A resume owned by another account answers exactly like a missing one.
+                 * @example 018f5b6a-9a3e-7c21-8b1e-000000000010
+                 */
+                id: components["parameters"]["ResumeID"];
+                /**
+                 * @description A review's id. One the caller has no part in answers like a missing one.
+                 * @example 018f5b6a-9a3e-7c21-8b1e-0000000000a1
+                 */
+                reviewId: components["parameters"]["ReviewID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Blocked, and their reviews deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ReviewBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            403: components["responses"]["ResumeCsrfRejected"];
+            404: components["responses"]["ReceivedReviewNotFound"];
+            405: components["responses"]["ReviewMethodNotAllowed"];
+            409: components["responses"]["ReviewBlockLimit"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+        };
+    };
+    listReviewBlocks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The owner's blocks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "018f5b6a-9a3e-7c21-8b1e-0000000000c1",
+                     *           "name": "Ada",
+                     *           "createdAt": "2026-12-21T09:00:00Z"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["ReviewBlock"][];
+                    };
+                };
+            };
+            400: components["responses"]["ReviewBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            405: components["responses"]["ReviewMethodNotAllowed"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+        };
+    };
+    deleteReviewBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The id of one of the caller's blocks.
+                 * @example 018f5b6a-9a3e-7c21-8b1e-0000000000c1
+                 */
+                blockId: components["parameters"]["ReviewBlockID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ReviewBadRequest"];
+            401: components["responses"]["ResumeUnauthorized"];
+            403: components["responses"]["ResumeCsrfRejected"];
+            404: components["responses"]["ReviewNotFound"];
+            405: components["responses"]["ReviewMethodNotAllowed"];
+            429: components["responses"]["ResumeRateLimited"];
+            500: components["responses"]["ResumeInternalError"];
+        };
+    };
     listResumeViewCounts: {
         parameters: {
             query?: never;
@@ -10342,7 +13724,7 @@ export interface operations {
             query?: never;
             header?: {
                 /**
-                 * @description Conditional representation read. Owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
+                 * @description Conditional representation read. Owner resume, owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
                  *
                  *     Singleton header: a repeated field line, a comma-folded list, a weak tag, or `*` is `400 request_invalid`. This route deliberately does not implement multi-tag negotiation.
                  * @example "p-3f2a91c8"
@@ -10373,7 +13755,7 @@ export interface operations {
             query?: never;
             header?: {
                 /**
-                 * @description Conditional representation read. Owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
+                 * @description Conditional representation read. Owner resume, owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
                  *
                  *     Singleton header: a repeated field line, a comma-folded list, a weak tag, or `*` is `400 request_invalid`. This route deliberately does not implement multi-tag negotiation.
                  * @example "p-3f2a91c8"
@@ -10404,7 +13786,7 @@ export interface operations {
             query?: never;
             header?: {
                 /**
-                 * @description Conditional representation read. Owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
+                 * @description Conditional representation read. Owner resume, owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
                  *
                  *     Singleton header: a repeated field line, a comma-folded list, a weak tag, or `*` is `400 request_invalid`. This route deliberately does not implement multi-tag negotiation.
                  * @example "p-3f2a91c8"
@@ -10435,7 +13817,7 @@ export interface operations {
             query?: never;
             header?: {
                 /**
-                 * @description Conditional representation read. Owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
+                 * @description Conditional representation read. Owner resume, owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
                  *
                  *     Singleton header: a repeated field line, a comma-folded list, a weak tag, or `*` is `400 request_invalid`. This route deliberately does not implement multi-tag negotiation.
                  * @example "p-3f2a91c8"
@@ -10466,7 +13848,7 @@ export interface operations {
             query?: never;
             header?: {
                 /**
-                 * @description Conditional representation read. Owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
+                 * @description Conditional representation read. Owner resume, owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
                  *
                  *     Singleton header: a repeated field line, a comma-folded list, a weak tag, or `*` is `400 request_invalid`. This route deliberately does not implement multi-tag negotiation.
                  * @example "p-3f2a91c8"
@@ -10498,7 +13880,7 @@ export interface operations {
             query?: never;
             header?: {
                 /**
-                 * @description Conditional representation read. Owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
+                 * @description Conditional representation read. Owner resume, owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
                  *
                  *     Singleton header: a repeated field line, a comma-folded list, a weak tag, or `*` is `400 request_invalid`. This route deliberately does not implement multi-tag negotiation.
                  * @example "p-3f2a91c8"
@@ -10530,7 +13912,7 @@ export interface operations {
             query?: never;
             header?: {
                 /**
-                 * @description Conditional representation read. Owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
+                 * @description Conditional representation read. Owner resume, owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
                  *
                  *     Singleton header: a repeated field line, a comma-folded list, a weak tag, or `*` is `400 request_invalid`. This route deliberately does not implement multi-tag negotiation.
                  * @example "p-3f2a91c8"
@@ -10562,7 +13944,7 @@ export interface operations {
             query?: never;
             header?: {
                 /**
-                 * @description Conditional representation read. Owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
+                 * @description Conditional representation read. Owner resume, owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
                  *
                  *     Singleton header: a repeated field line, a comma-folded list, a weak tag, or `*` is `400 request_invalid`. This route deliberately does not implement multi-tag negotiation.
                  * @example "p-3f2a91c8"
@@ -10594,7 +13976,7 @@ export interface operations {
             query?: never;
             header?: {
                 /**
-                 * @description Conditional representation read. Owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
+                 * @description Conditional representation read. Owner resume, owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
                  *
                  *     Singleton header: a repeated field line, a comma-folded list, a weak tag, or `*` is `400 request_invalid`. This route deliberately does not implement multi-tag negotiation.
                  * @example "p-3f2a91c8"
@@ -10631,7 +14013,7 @@ export interface operations {
             query?: never;
             header?: {
                 /**
-                 * @description Conditional representation read. Owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
+                 * @description Conditional representation read. Owner resume, owner photo and public routes accept exactly one well-formed strong entity tag: an exact match returns `304` with no body, while a different tag returns `200` and the selected bytes.
                  *
                  *     Singleton header: a repeated field line, a comma-folded list, a weak tag, or `*` is `400 request_invalid`. This route deliberately does not implement multi-tag negotiation.
                  * @example "p-3f2a91c8"

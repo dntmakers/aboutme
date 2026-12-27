@@ -9,6 +9,10 @@ die() {
   echo "data-volume: $*" >&2
   exit 1
 }
+refuse_device() {
+  echo "data-volume: $1; $dev was not changed" >&2
+  die "next: ${2:-check the device with 'lsblk -fp $dev' and name the right one}"
+}
 kept() { echo "kept:    $*"; }
 changed() { echo "changed: $*"; }
 
@@ -41,9 +45,8 @@ if mountpoint -q "$mnt" && [ "$(findmnt -no SOURCE "$mnt")" = "$dev" ]; then
 fi
 
 if [ "$already_ours" = no ]; then
-  if lsblk -nro MOUNTPOINT "$dev" | grep -q .; then
-    die "$dev or one of its partitions is mounted"
-  fi
+  mounts=$(lsblk -nro MOUNTPOINT "$dev") || refuse_device "cannot inspect the mounts of $dev"
+  [ -z "$mounts" ] || refuse_device "$dev or one of its partitions is mounted"
   root_src=$(findmnt -no SOURCE /)
   root_disk=$(lsblk -no PKNAME "$root_src" 2>/dev/null | head -n1 || true)
   if [ -n "$root_disk" ]; then
@@ -51,8 +54,8 @@ if [ "$already_ours" = no ]; then
   else
     root_disk=$root_src
   fi
-  [ "$(readlink -f "$root_disk")" != "$dev" ] || die "$dev is the root disk"
-  [ "$(readlink -f "$root_src")" != "$dev" ] || die "$dev is the root device"
+  [ "$(readlink -f "$root_disk")" != "$dev" ] || refuse_device "$dev is the root disk"
+  [ "$(readlink -f "$root_src")" != "$dev" ] || refuse_device "$dev is the root device"
 fi
 
 if [ "$already_ours" = yes ]; then
@@ -68,13 +71,14 @@ else
     if [ "$have" = "$label" ]; then
       kept "$dev already carries label $label ($sig)"
     else
-      die "$dev has a $sig signature with label '${have:-none}'; refusing"
+      refuse_device "refusing: $dev has a $sig signature with label '${have:-none}'"
     fi
   elif [ "$format" = yes ]; then
     mkfs.ext4 -q -L "$label" "$dev"
     changed "formatted $dev as ext4, label $label"
   else
-    die "$dev has no filesystem; re-run with --format to create one"
+    refuse_device "$dev has no filesystem" \
+      "check with 'lsblk -fp $dev' that it is the new data volume, then re-run with --format to create one"
   fi
 fi
 

@@ -1,9 +1,9 @@
 import {
   expect,
-  test,
   type BrowserContext,
   type Cookie,
 } from '@playwright/test';
+import { test } from './proof-runtime';
 import { writeFile } from 'node:fs/promises';
 import {
   isUnexpectedConsoleError,
@@ -16,9 +16,10 @@ import {
   isAllowedHTTPURL,
   isAllowedWebSocketURL,
 } from './network-policy';
+import { evidencePath } from './proof-paths';
 
 const ORIGIN = ALLOWED_ORIGIN;
-const EVIDENCE_PATH = '/evidence/auth-proof.json';
+const EVIDENCE_PATH = evidencePath('auth-proof.json');
 
 interface CookieAttributes {
   hostOnly: boolean;

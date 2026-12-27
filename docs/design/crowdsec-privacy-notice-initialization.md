@@ -1,6 +1,6 @@
 # CrowdSec notice initial reconciliation
 
-Status: proposed extension, pending independent review.
+Status: implemented extension.
 
 This extends the [notice contract](crowdsec-privacy-notification.md) only for
 the first, never-run campaign. The

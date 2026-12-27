@@ -3,6 +3,11 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { expectScreen, type ScreenContract } from './display-assertions';
 import {
+  expectDialogWhole,
+  expectNoSidewaysScroll,
+  LONG_NAME,
+} from './page-fit';
+import {
   fakeEvidence,
   type EvidenceItem,
   type EvidenceOptions,
@@ -90,6 +95,8 @@ interface LibraryOptions {
   readonly lostWrites?: number;
   readonly csrfRejectedWrites?: number;
   readonly evidence?: EvidenceOptions;
+  readonly capabilities?: Record<string, unknown>;
+  readonly routes?: (page: Page) => Promise<void>;
 }
 
 const BACKEND = '0190f000-0000-7000-8000-0000000000b1';
@@ -458,13 +465,14 @@ async function open(
     name: 'aboutme-locale', value: 'en', url: 'http://127.0.0.1:20092',
   }]);
   const capabilities = options.evidence === undefined
-    ? {}
+    ? options.capabilities
     : { githubEvidence: true };
   for (const tab of tabs) await mockSignedInSession(tab, capabilities);
   const library = await fakeLibrary(tabs, initial, options);
   const evidence = options.evidence === undefined
     ? undefined
     : await fakeEvidence(page, library.projects, options.evidence);
+  await options.routes?.(page);
   await page.goto(path);
   await page.evaluate(() => document.fonts.ready);
   return { ...library, evidence };
@@ -496,6 +504,32 @@ test('an empty list creates a project and opens its editor', async ({
     method: 'POST', ifMatch: null, key: expect.any(String),
     body: { defaultLanguage: 'en', text: { en: { name: 'Shop site' } } },
   })]);
+});
+
+for (const width of [390, 1440]) {
+  test(`the list starts under the header logo at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, '/app/projects', library());
+    await expect(page.getByTestId('project-list')).toBeVisible();
+    const [logo, title] = await Promise.all([
+      page.getByTestId('app-shell').getByRole('link').first().boundingBox(),
+      page.getByRole('heading', { level: 1 }).boundingBox(),
+    ]);
+    expect(Math.abs(logo!.x - title!.x)).toBeLessThan(1);
+  });
+}
+
+test('Escape asks before it drops a typed project name', async ({ page }) => {
+  await open(page, '/app/projects', library());
+  await page.getByRole('button', { name: 'New project' }).click();
+  const name = page.getByRole('dialog', { name: 'New project' })
+    .getByRole('textbox').first();
+  await name.fill('Half written');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(name).toHaveValue('Half written');
 });
 
 test('a filled list shows rows newest first with chips and actions', async ({
@@ -1295,7 +1329,7 @@ function listContract(): ScreenContract {
 
 function editorContract(): ScreenContract {
   return chromeScreenContract('[data-testid="project-editor"]',
-    '[data-testid="project-form"] :is(h1, h2, label, dt, dd):visible',
+    '[data-testid="project-editor"] :is(h1, h2, label, dt, dd):visible',
     '[data-testid="project-form"] > section',
     '[data-testid="project-title"]', 'Shop site', 'light');
 }
@@ -1793,5 +1827,140 @@ for (const [value, text] of [
         await expect(settings).toHaveCount(0);
       }
       expect(evidence!.reads).toEqual(['?kind=repository&page=1']);
+    });
+}
+
+const LONG_SLUG = 'a-long-public-address-with-30c';
+
+function longRows(): ResumeRow[] {
+  return resumeRows({ [BACKEND]: FIRST }).map((row) => ({
+    ...row,
+    title: LONG_NAME,
+    slug: row.slug === null ? null : LONG_SLUG,
+  }));
+}
+
+async function longRoutes(page: Page): Promise<void> {
+  const totals = { real: 148, filtered: 40 };
+  await page.route('**/api/v1/views', (route) => route.fulfill({
+    headers: HEADERS,
+    json: { data: {
+      today: '2026-12-26',
+      resumes: longRows().map(({ id, title, slug }) => ({
+        id, title, slug, live: slug !== null,
+        last7: totals, last30: totals, last90: totals,
+      })),
+    } },
+  }));
+  const current = {
+    slug: 'shop-site', defaultLanguage: 'en',
+    text: { en: { name: LONG_NAME, role: 'Lead engineer' } },
+    technologies: ['Go'],
+  };
+  const proposal = {
+    id: '0190f000-0000-7000-8000-0000000000d1',
+    assistant: { name: LONG_NAME, connected: true },
+    createdAt: '2026-12-25T09:00:00Z', updatedAt: '2026-12-25T09:00:00Z',
+    expiresAt: '2099-01-08T09:00:00Z', sequence: 1, kind: 'update',
+    status: 'pending', claims: [],
+    proposed: { ...current, technologies: ['Go', LONG_NAME.slice(0, 40)],
+      text: { en: { name: `${LONG_NAME} 2`, role: LONG_NAME } } },
+  };
+  await page.route(/\/api\/v1\/projects\/[^/]+\/proposals$/u, (route) =>
+    route.fulfill({
+      headers: HEADERS,
+      json: { data: {
+        revision: '1', current, publishedResumeIds: [],
+        proposals: [proposal, {
+          ...proposal, id: '0190f000-0000-7000-8000-0000000000d2',
+          status: 'stale',
+        }],
+      } },
+    }));
+}
+
+const LONG_PAGES = [
+  ['/app/projects', '[data-testid="project-list"]'],
+  [`/app/projects/${FIRST}`, '[data-proposal-id]'],
+  ['/app/resumes', '[data-sheet-link]'],
+  ['/app/views', '[data-testid="views-resume-list"]'],
+  [`/app/resumes/${BACKEND}`, '[data-region="inspector"]'],
+] as const;
+
+for (const width of [320, 390, 768]) {
+  test(`long names never widen a workspace page at ${width}px`, async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, '/app/projects', [{
+      ...seed(FIRST, 'Shop site', '2026-11-01T00:00:00Z'),
+      text: { en: { name: LONG_NAME, role: LONG_NAME } },
+      technologies: [LONG_NAME.slice(0, 60)],
+    }], {
+      capabilities: { changeReview: true },
+      resumes: longRows(),
+      routes: longRoutes,
+    });
+    for (const [path, ready] of LONG_PAGES) {
+      await page.goto(path);
+      await expect(page.locator(ready).first()).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      await expectNoSidewaysScroll(page, path);
+      expect(await page.locator('[data-public-link]:visible').evaluateAll(
+        (links) => links.every((link) => {
+          const box = link.closest('li, header')!.getBoundingClientRect();
+          return link.getBoundingClientRect().right <= box.right;
+        })), `Public address inside its box on ${path}.`).toBe(true);
+    }
+  });
+}
+
+test('the project dialogs keep their title and actions at 320x568', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await open(page, `/app/projects/${FIRST}`, [{
+    ...seed(FIRST, 'Shop site', '2026-11-01T00:00:00Z'),
+    text: { en: { name: LONG_NAME } },
+  }], { resumes: longRows() });
+  await page.getByRole('button', { name: 'Delete project' }).click();
+  await expectDialogWhole(page.getByRole('dialog'));
+  await expectNoSidewaysScroll(page, 'Delete project');
+});
+
+for (const width of [390, 768]) {
+  test(`the language checklist leaves the editor tabs free at ${width}px`,
+    async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await open(page, '/app/resumes', library(), {
+        resumes: resumeRows().slice(0, 2),
+        routes: async (tab) => {
+          await tab.route('**/api/v1/resumes', async (route) => {
+            if (route.request().method() !== 'POST') {
+              await route.fallback();
+              return;
+            }
+            const sent = route.request().postDataJSON() as ResumeRow;
+            await route.fulfill({
+              status: 201,
+              headers: { ...HEADERS, 'ETag': '"r1"',
+                'X-Resume-Schema-Version': String(CURRENT_VERSION) },
+              json: { data: {
+                ...resumeData({ ...resumeRows()[1]!, title: sent.title }, true),
+              } },
+            });
+          });
+        },
+      });
+      await page.locator('[data-resume-actions]').first().click();
+      await page.getByTestId('create-other-language').click();
+      const checklist = page.getByTestId('language-twin-review');
+      await expect(checklist).toBeVisible();
+      const tabs = page.getByRole('tablist').last();
+      const [note, bar] = await Promise.all([
+        checklist.boundingBox(), tabs.boundingBox(),
+      ]);
+      expect(note!.y + note!.height).toBeLessThanOrEqual(bar!.y);
     });
 }

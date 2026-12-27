@@ -63,8 +63,9 @@ re-render them are in [`docs/brand/`](../../brand/README.md).
 
 `StateMark` exposes six states: Saved (pencil tick), Unsaved (an edit held or
 queued but not yet sent), Saving…, Save failed, Draft, and Public (the small
-seal with the link). Public state requires a link. The editor top bar shows the
-small public mark beside the resume title when the resume is public, and a
-successful publish response shows the large stamp on its own. The seal never
-appears on or over a rendered resume: the homepage sample and the editor preview
-show none, so neither can read as an already-public document.
+seal with the link). Public state requires a link. On a resume or views card the
+address wraps, so it is always whole. The editor top bar shows the small public
+mark beside the resume title when the resume is public, and a successful publish
+response shows the large stamp on its own. The seal never appears on or over a
+rendered resume: the homepage sample and the editor preview show none, so
+neither can read as an already-public document.

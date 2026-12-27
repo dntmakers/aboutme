@@ -22,7 +22,8 @@ type PublishIssueCode
     | 'invalid_format'
     | 'reserved'
     | 'required'
-    | 'visible_entry_required';
+    | 'visible_entry_required'
+    | 'disabled';
 
 type PublishFailureCode
   = | 'provider_disabled'
@@ -67,6 +68,14 @@ type PublishShowcaseCopy = {
   readonly issueOpenView: string;
 };
 
+type PublishFeedbackSwitchCopy = {
+  readonly label: string;
+  readonly help: string;
+  readonly needsPublic: string;
+  readonly needsOpenView: string;
+  readonly offKeeps: string;
+};
+
 export type PublishCopy = {
   readonly title: string;
   readonly description: string;
@@ -82,6 +91,7 @@ export type PublishCopy = {
   readonly discoveryOffForSignIn: string;
   readonly signInToView: string;
   readonly signInToViewHelp: string;
+  readonly feedback: PublishFeedbackSwitchCopy;
   readonly showcase: PublishShowcaseCopy;
   readonly publish: string;
   readonly update: string;
@@ -122,6 +132,13 @@ export type PublishCopy = {
   readonly copyFailed: string;
   readonly page: PublishPageCopy;
   readonly preview: PublishPreviewCopy;
+  readonly review: {
+    readonly label: string;
+    readonly help: string;
+    readonly needsPublic: string;
+    readonly offWarning: string;
+    readonly offWaiting: (count: number) => string;
+  };
 };
 
 export const publishCopy: WorkspaceCopy<PublishCopy> = {
@@ -130,8 +147,8 @@ export const publishCopy: WorkspaceCopy<PublishCopy> = {
     description: 'Chọn cách chia sẻ CV này công khai.',
     slug: 'Đường dẫn',
     slugError:
-      'Dùng 4–30 chữ cái hoặc số ASCII viết thường, '
-      + 'ngăn cách bằng một dấu gạch nối.',
+      'Dùng 4–30 ký tự: chữ thường không dấu, chữ số, và một dấu gạch nối giữa '
+      + 'các từ.',
     options: 'Tùy chọn xuất bản',
     live: 'CV công khai',
     liveHelp:
@@ -139,15 +156,23 @@ export const publishCopy: WorkspaceCopy<PublishCopy> = {
       + 'tại Việt Nam.',
     download: 'Tải PDF',
     downloadHelp:
-      'Khách truy cập có thể tải PDF. Bạn luôn có thể xuất bản PDF của mình.',
-    discovery: 'SEO và GEO',
+      'Khách truy cập có thể tải PDF. Bạn thì luôn tải được PDF của mình.',
+    discovery: 'Hiện trên công cụ tìm kiếm và AI',
     discoveryHelp:
-      'SEO và GEO cho phép công cụ tìm kiếm và công cụ trả lời AI '
+      'Cho phép công cụ tìm kiếm như Google và công cụ trả lời AI '
       + 'tìm thấy và dùng lại nội dung CV công khai.',
     discoveryOffForSignIn: 'Tắt vì CV yêu cầu đăng nhập để xem.',
     signInToView: 'Yêu cầu đăng nhập để xem',
     signInToViewHelp:
       'Người xem đăng nhập bằng Google hoặc LinkedIn. Bạn không thấy họ là ai.',
+    feedback: {
+      label: 'Nhận góp ý',
+      help: 'Trang CV công khai sẽ có nút Góp ý. Ai có tài khoản aboutme cũng '
+        + 'gửi được góp ý riêng cho bạn; góp ý không hiện công khai.',
+      needsPublic: 'Bật CV công khai để nhận góp ý.',
+      needsOpenView: 'Không dùng được khi bật Yêu cầu đăng nhập để xem.',
+      offKeeps: 'Góp ý đã nhận vẫn được giữ trong trình chỉnh sửa.',
+    },
     showcase: {
       label: 'Hiện trong trang Cộng đồng',
       help:
@@ -183,21 +208,22 @@ export const publishCopy: WorkspaceCopy<PublishCopy> = {
     reauthRateLimited: 'Xác thực lại đang bị giới hạn. Hãy thử lại sau.',
     reauthUnavailable: 'Không thể xác thực lại. Hãy thử lại sau.',
     secondFactorIntro:
-      'Tài khoản của bạn có bước xác minh thứ hai. Hoàn tất bước đó '
-      + 'trong tab mới, rồi quay lại đây.',
+      'Tài khoản của bạn có bước xác minh thứ hai. Hoàn tất bước đó trong thẻ '
+      + 'mới, rồi quay lại đây.',
     secondFactorLink: 'Mở bước xác minh',
     secondFactorContinue: 'Tiếp tục',
     secondFactorIncomplete: 'Bước xác minh thứ hai chưa hoàn tất.',
     blocked: {
       'not-loaded': 'CV vẫn đang tải. Chưa thể bắt đầu xuất bản.',
-      'saving': 'Lưu các thay đổi CV mới nhất trước khi xuất bản.',
-      'conflict': 'Giải quyết xung đột CV trước khi xuất bản.',
+      'saving': 'Hãy chờ lưu xong các thay đổi mới nhất rồi xuất bản.',
+      'conflict': 'Hãy xử lý chỗ xung đột trong CV trước khi xuất bản.',
       'session-lost':
         'Phiên của bạn đã kết thúc. Đăng nhập lại trước khi xuất bản.',
-      'issue': 'Giải quyết các vấn đề CV hiện tại trước khi xuất bản.',
-      'partial-template': 'Hoàn tất khôi phục thay đổi mẫu trước khi xuất bản.',
-      'opaque-photo': 'Giải quyết thay đổi ảnh trước khi xuất bản.',
-      'read-required': 'Làm mới CV hoàn chỉnh trước khi xuất bản.',
+      'issue': 'Hãy sửa các mục đang báo lỗi trong CV trước khi xuất bản.',
+      'partial-template': 'Việc đổi mẫu CV chưa xong. Hãy hoàn tất trước khi '
+        + 'xuất bản.',
+      'opaque-photo': 'Hãy xem lại thay đổi ảnh trước khi xuất bản.',
+      'read-required': 'Hãy tải lại CV trước khi xuất bản.',
     },
     issue: {
       required_for_live: 'Thiếu trường bắt buộc để xuất bản.',
@@ -205,7 +231,11 @@ export const publishCopy: WorkspaceCopy<PublishCopy> = {
       invalid_format: 'Định dạng đường dẫn không hợp lệ.',
       reserved: 'Đường dẫn này đã được dành riêng.',
       required: 'Thiếu trường bắt buộc.',
-      visible_entry_required: 'Thêm một mục CV hiển thị trước khi xuất bản.',
+      visible_entry_required: 'Hãy thêm ít nhất một mục đang hiện trong CV '
+        + 'trước khi xuất bản.',
+      disabled:
+        'Một tùy chọn vừa thay đổi hiện không dùng được. '
+        + 'Tải lại trang rồi thử lại.',
     },
     invalid: 'Không thể xuất bản CV.',
     slugTaken: 'Đường dẫn công khai này đã được dùng. Chọn đường dẫn khác.',
@@ -214,7 +244,8 @@ export const publishCopy: WorkspaceCopy<PublishCopy> = {
       + 'xuất bản lại.',
     rateLimited: 'Tạm thời không thể xuất bản. Hãy thử lại sau.',
     unknown:
-      'Không thể xác nhận việc xuất bản. Thử xuất bản lại để kiểm tra an toàn.',
+      'Chưa xác nhận được kết quả xuất bản. Hãy chọn Thử xuất bản lại để kiểm '
+      + 'tra; làm lại bước này không gây lỗi.',
     sessionLost: 'Phiên của bạn đã kết thúc. Đăng nhập lại trước khi xuất bản.',
     failed: {
       provider_disabled:
@@ -253,6 +284,18 @@ export const publishCopy: WorkspaceCopy<PublishCopy> = {
         generic: 'Kiểm tra biểu tượng thẻ.',
       },
     },
+    review: {
+      label: 'Xem lại thay đổi của trợ lý AI',
+      help: 'Thay đổi của trợ lý chờ bạn chấp nhận rồi mới lên trang công '
+        + 'khai. Trợ lý cũng không tải ảnh lên hay xóa được CV này. Chỉnh sửa '
+        + 'của bạn vẫn lưu ngay.',
+      needsPublic: 'Chỉ áp dụng khi bật CV công khai. Với bản nháp, trợ lý '
+        + 'lưu thay đổi trực tiếp.',
+      offWarning: 'Khi tắt, trợ lý lưu thay đổi thẳng lên CV đang công khai '
+        + 'và người xem thấy ngay. Trợ lý cũng có thể đổi ảnh hoặc xóa CV này.',
+      offWaiting: (count) => `${count} thay đổi đang chờ vẫn ở lại để bạn xem. `
+        + 'Chúng không tự được chấp nhận.',
+    },
     preview: {
       heading: 'Xem trước khi chia sẻ CV',
       caption:
@@ -265,8 +308,8 @@ export const publishCopy: WorkspaceCopy<PublishCopy> = {
     description: 'Choose how this resume is shared publicly.',
     slug: 'Slug',
     slugError:
-      'Use 4–30 lowercase ASCII letters or numbers, '
-      + 'separated by single hyphens.',
+      'Use 4–30 characters: lowercase letters without accents, numbers, and '
+      + 'single hyphens between words.',
     options: 'Publish options',
     live: 'Public resume',
     liveHelp:
@@ -274,14 +317,22 @@ export const publishCopy: WorkspaceCopy<PublishCopy> = {
     download: 'PDF download',
     downloadHelp:
       'Whether visitors can download the PDF. You can always export your own.',
-    discovery: 'SEO and GEO',
+    discovery: 'Show in search engines and AI',
     discoveryHelp:
-      'SEO and GEO allow search crawlers and AI answer engines to '
-      + 'discover and reuse public resume content.',
+      'Lets search engines such as Google and AI answer tools find and '
+      + 'reuse the content of your public resume.',
     discoveryOffForSignIn: 'Off because this resume requires sign-in to view.',
     signInToView: 'Require sign-in to view',
     signInToViewHelp:
       'Viewers sign in with Google or LinkedIn. You do not see who they are.',
+    feedback: {
+      label: 'Accept feedback',
+      help: 'Your public page shows a Feedback button. Anyone with an aboutme '
+        + 'account can send you private feedback; it never appears publicly.',
+      needsPublic: 'Turn on Public resume to accept feedback.',
+      needsOpenView: 'Not available while Require sign-in to view is on.',
+      offKeeps: 'Feedback you already received stays in the editor.',
+    },
     showcase: {
       label: 'Show in the community showcase',
       help:
@@ -343,6 +394,9 @@ export const publishCopy: WorkspaceCopy<PublishCopy> = {
       reserved: 'That slug is reserved.',
       required: 'A required field is missing.',
       visible_entry_required: 'Add a visible resume entry before publishing.',
+      disabled:
+        'An option you changed is not available right now. '
+        + 'Reload the page and try again.',
     },
     invalid: 'The resume cannot be published.',
     slugTaken: 'That public slug is already in use. Choose another slug.',
@@ -389,6 +443,22 @@ export const publishCopy: WorkspaceCopy<PublishCopy> = {
         invalid_emoji: 'Enter exactly one emoji.',
         generic: 'Check the tab icon.',
       },
+    },
+    review: {
+      label: 'Review assistant changes',
+      help: 'An AI assistant\'s changes reach the public page only after you '
+        + 'accept them. Assistants also can\'t upload a photo or delete this '
+        + 'resume. Your own edits still save at once.',
+      needsPublic: 'Applies only while Public resume is on. On a draft, AI '
+        + 'assistants save changes directly.',
+      offWarning: 'With this off, an AI assistant saves changes straight to '
+        + 'the public resume, and visitors see them at once. An assistant can '
+        + 'also replace the photo or delete this resume.',
+      offWaiting: (count) => count === 1
+        ? '1 waiting change stays for you to review. It is not accepted '
+        + 'for you.'
+        : `${count} waiting changes stay for you to review. They are not `
+          + 'accepted for you.',
     },
     preview: {
       heading: 'Preview when your resume is shared',

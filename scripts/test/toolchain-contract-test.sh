@@ -21,6 +21,7 @@ while read -r name version; do
 done <"$ROOT/.tool-versions"
 export FIXTURE_NODE=${expected[nodejs]} FIXTURE_GO=${expected[golang]} FIXTURE_PNPM=${expected[pnpm]}
 export FIXTURE_SQLC=${expected[sqlc]}
+export FIXTURE_FLUTTER=${expected[flutter]}
 export FIXTURE_CADDY=${expected[caddy]} FIXTURE_GITLEAKS=${expected[gitleaks]}
 export FIXTURE_GOLANGCI=${expected[golangci-lint]} FIXTURE_GOVULNCHECK=${expected[govulncheck]}
 
@@ -67,6 +68,11 @@ cat >"$BIN/caddy" <<'EOF'
 printf '%s\n' "v$FIXTURE_CADDY fixture-checksum"
 EOF
 
+cat >"$BIN/flutter" <<'EOF'
+#!/usr/bin/env bash
+printf 'Flutter %s - channel stable\n' "$FIXTURE_FLUTTER"
+EOF
+
 for name in golangci-lint govulncheck gitleaks; do
   cat >"$BIN/$name" <<'EOF'
 #!/usr/bin/env bash
@@ -80,6 +86,17 @@ chmod +x "$BIN"/*
 
 PATH="$BIN:/usr/bin:/bin" "$CHECKER" ci >/dev/null
 PATH="$BIN:/usr/bin:/bin" "$CHECKER" scan >/dev/null
+PATH="$BIN:/usr/bin:/bin" "$CHECKER" mobile >/dev/null
+
+if FIXTURE_FLUTTER=9.9.9 PATH="$BIN:/usr/bin:/bin" "$CHECKER" mobile >"$WORK/flutter.out" 2>&1; then
+  fail "mobile tool check accepted the wrong Flutter version"
+fi
+grep -Fq "flutter: want ${expected[flutter]}, got 9.9.9" "$WORK/flutter.out" ||
+  fail "mobile tool check did not report the exact Flutter mismatch"
+mv "$BIN/flutter" "$WORK/flutter-fixture"
+PATH="$BIN:/usr/bin:/bin" "$CHECKER" ci >/dev/null ||
+  fail "CI tool check must not require Flutter"
+mv "$WORK/flutter-fixture" "$BIN/flutter"
 
 cat >"$BIN/sqlc" <<'EOF'
 #!/usr/bin/env bash
@@ -93,7 +110,7 @@ fi
 grep -Fq "sqlc: want v$FIXTURE_SQLC, got v9.9.9" "$WORK/out" ||
   fail "CI tool check did not report the exact sqlc mismatch"
 
-grep -Fq 'gitleaks detect --redact --no-banner' "$ROOT/.github/workflows/ci.yml" \
+grep -Fq 'gitleaks detect --redact --no-banner --log-opts="--full-history --diff-filter=tuxdb HEAD"' "$ROOT/.github/workflows/ci.yml" \
   "$ROOT"/.github/actions/*/action.yml ||
   fail "GitHub CI does not run the full-history gitleaks gate"
 [ -x "$ROOT/scripts/generate-public-roots.mjs" ] ||
@@ -111,7 +128,8 @@ chmod +x "$BIN/sqlc"
 
 CONTRACT=$WORK/contract
 mkdir -p "$CONTRACT/scripts" "$CONTRACT/.github/workflows" \
-  "$CONTRACT/apps/web" "$CONTRACT/deploy/caddy/production" "$CONTRACT/deploy/dev-https-browser"
+  "$CONTRACT/apps/web" "$CONTRACT/deploy/caddy/production" "$CONTRACT/deploy/dev-https-browser" \
+  "$CONTRACT/deploy/observer"
 cp "$ROOT/.tool-versions" "$CONTRACT/.tool-versions"
 cp "$ROOT/package.json" "$ROOT/Makefile" "$CONTRACT/"
 cp "$ROOT/deploy/dev-https-browser/package.json" "$ROOT/deploy/dev-https-browser/Dockerfile" \
@@ -125,6 +143,7 @@ cp "$ROOT/go.mod" "$CONTRACT/"
 cp "$ROOT/deploy/web.Dockerfile" "$ROOT/deploy/server.Dockerfile" \
   "$ROOT/deploy/compose.yml" "$CONTRACT/deploy/"
 cp "$ROOT/deploy/caddy/production/Dockerfile" "$CONTRACT/deploy/caddy/production/"
+cp "$ROOT/deploy/observer/Dockerfile" "$CONTRACT/deploy/observer/"
 
 awk '
   $1 == "node-version:" {

@@ -5,13 +5,16 @@ import { describe, expect, it } from "vitest";
 const doc = parse(readFileSync("docs/api/openapi.yaml", "utf8"));
 
 describe("account privacy contract", () => {
-  it("keeps account export cookie-only and deletion CSRF-protected", () => {
+  it("keeps account export cookie-only and deletion CSRF-protected for a cookie", () => {
     const exported = doc.paths["/me/export"]?.get;
     const deleted = doc.paths["/me"]?.delete;
     expect(exported?.operationId).toBe("getAccountExport");
     expect(deleted?.operationId).toBe("deleteAccount");
     expect(exported?.security).toEqual([{ sessionCookie: [] }]);
-    expect(deleted?.security).toEqual([{ sessionCookie: [], csrfToken: [] }]);
+    expect(deleted?.security).toEqual([
+      { sessionCookie: [], csrfToken: [] },
+      { nativeBearer: [] },
+    ]);
     for (const operation of [exported, deleted]) {
       expect(operation.requestBody).toBeUndefined();
       expect(operation.parameters ?? []).toEqual([]);
@@ -34,8 +37,16 @@ describe("account privacy contract", () => {
       "account",
       "resumes",
       "projects",
+      "tracks",
+      "writtenReviews",
+      "removedReviews",
+      "reviewBlocks",
     ]);
-    expect(bundle?.properties.exportVersion.const).toBe(3);
+    expect(bundle?.properties.exportVersion.const).toBe(7);
+    expect(bundle?.properties.tracks.maxItems).toBe(1000);
+    expect(bundle?.properties.tracks.items.$ref).toBe(
+      "#/components/schemas/TrackEntry",
+    );
     expect(bundle?.properties.resumes.maxItems).toBe(3);
     const exportedResume = schemas.AccountExportResume?.allOf[1];
     expect(exportedResume.required).toContain("checkpoints");
@@ -44,7 +55,44 @@ describe("account privacy contract", () => {
       maxItems: 50,
       items: { $ref: "#/components/schemas/ResumeCheckpoint" },
     });
-    expect(doc.paths["/me/export"].get.description).toContain("25,165,824 bytes");
+    expect(exportedResume.required).toContain("proposals");
+    expect(exportedResume.properties.proposals.items).toEqual({
+      $ref: "#/components/schemas/AccountExportProposal",
+    });
+    expect(doc.paths["/me/export"].get.description).toContain(
+      "40,894,464 bytes",
+    );
+    const exported = schemas.AccountExportProposal?.properties.changes.items;
+    for (const held of [exported, schemas.AccountExportProjectProposal]) {
+      expect(held.required).toContain("claims");
+      expect(held.properties.claims.items.$ref).toBe(
+        "#/components/schemas/AccountExportProposalClaim",
+      );
+    }
+    for (const name of ["ResumeProposalChange", "ProjectProposal"] as const) {
+      expect(schemas[name]?.required).toContain("claims");
+    }
+    expect(schemas.ProposalClaim?.required).toEqual([
+      "field",
+      "line",
+      "reasons",
+      "numbers",
+      "source",
+    ]);
+    expect(schemas.ProposalSource?.properties.note.maxLength).toBe(80);
+    expect(exportedResume.required).toEqual(
+      expect.arrayContaining(["reviews", "removedReviews"]),
+    );
+    for (const [reviews, name, maxItems] of [
+      [exportedResume.properties.reviews, "ReceivedReview", 50],
+      [exportedResume.properties.removedReviews, "RemovedReview", 200],
+      [bundle?.properties.writtenReviews, "WrittenReview", 50],
+      [bundle?.properties.removedReviews, "RemovedReview", 50],
+      [bundle?.properties.reviewBlocks, "ReviewBlock", 200],
+    ] as const) {
+      expect(reviews.maxItems, name).toBe(maxItems);
+      expect(reviews.items.$ref).toBe(`#/components/schemas/${name}`);
+    }
     expect(bundle?.properties.projects.maxItems).toBe(30);
     expect(bundle?.properties.projects.items.$ref).toBe(
       "#/components/schemas/AccountExportProject",
@@ -53,7 +101,7 @@ describe("account privacy contract", () => {
     expect(exportProject?.allOf[0].$ref).toBe(
       "#/components/schemas/ProjectRecord",
     );
-    expect(exportProject?.allOf[1].required).toEqual(["evidence"]);
+    expect(exportProject?.allOf[1].required).toEqual(["evidence", "proposals"]);
     expect(exportProject?.unevaluatedProperties).toBe(false);
     expect(schemas.AccountExportProfile?.required).toEqual([
       "id",

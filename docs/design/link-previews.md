@@ -20,9 +20,9 @@ The owner settled every product-visible choice:
    the reader opens ([Preview card](#preview-card)). The owner chose it over a
    fixed brand blue after comparing mockups.
 4. **Preview title.** The public page title when set, otherwise the full name
-   alone. The default tab title ends in the English word "Resume" even on a
-   Vietnamese resume, and Apple and Facebook ask for a title without site
-   branding.
+   alone. The default tab title ends in the document word "CV" or "Resume",
+   which a preview does not need, and Apple and Facebook ask for a title without
+   site branding.
 5. **Publish-panel preview.** It ships in the same release as the card.
 6. **Privacy notice.** The wording in [Privacy](#privacy). The frontend adds the
    Vietnamese text, and the owner reviews it before that release ships.

@@ -1,14 +1,15 @@
 # Local Linux runner for native HTTPS contracts
 
-Withdrawn by the owner's decision of 2026-11-01. Keep the dev-https static
-contracts in Linux CI, or run them on a ThinkPad when needed; macOS skips them.
-Do not implement this runner. See the
+Status: withdrawn by the owner's decision of 2026-11-01. Keep the dev-https
+static contracts in Linux CI, or run them on a ThinkPad when needed; macOS skips
+them. Do not implement this runner. See the
 [tooling proposal](local-tooling-simplification.md).
 
-Status: proposed. Extend the landed [`ci-local.sh`](../../scripts/ci-local.sh)
-with Linux native HTTPS contracts on Darwin. [ADR 0024][delivery] permits the
-owner's capped local landing gate on reviewed commits; hosted CI gates main
-pushes, tags, and deploys. This proposal authorizes no execution.
+The withdrawn proposal follows. Extend the landed
+[`ci-local.sh`](../../scripts/ci-local.sh) with Linux native HTTPS contracts on
+Darwin. [ADR 0024][delivery] permits the owner's capped local landing gate on
+reviewed commits; hosted CI gates main pushes, tags, and deploys. This proposal
+authorizes no execution.
 
 ## Suite and coverage
 
@@ -90,7 +91,7 @@ Initial closure: `scripts/dev-https.sh`, `scripts/dev-https-test.sh`,
 `scripts/lib/dev-https-*.sh`, `scripts/generate-public-roots.mjs`,
 `scripts/chromium-path.mjs`, `deploy/caddy/Caddyfile`,
 `deploy/caddy/public-roots.generated.caddy`,
-`packages/publicroots/public-roots.v11.json`, and
+`packages/publicroots/public-roots.v12.json`, and
 `deploy/dev-https-browser/spec-sources.txt`. Expand the library pattern to exact
 inventory paths and test completeness when libraries change.
 

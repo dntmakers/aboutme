@@ -5,6 +5,7 @@ import { nextTick, provide } from 'vue';
 import EmptyState from '@/components/app/EmptyState.vue';
 import IconButton from '@/components/app/IconButton.vue';
 import LoadingState from '@/components/app/LoadingState.vue';
+import OpenSignIn from '@/components/app/OpenSignIn.vue';
 import StateMark from '@/components/app/StateMark.vue';
 import StatusBanner from '@/components/app/StatusBanner.vue';
 import TextField from '@/components/app/TextField.vue';
@@ -21,21 +22,28 @@ import ProjectEvidence from '@/components/projects/ProjectEvidence.vue';
 import ProjectLanguageDialog
   from '@/components/projects/ProjectLanguageDialog.vue';
 import ProjectLeaveDialog from '@/components/projects/ProjectLeaveDialog.vue';
+import ProjectProposals from '@/components/projects/ProjectProposals.vue';
 import ProjectReleaseDialog
   from '@/components/projects/ProjectReleaseDialog.vue';
 import ProjectResumes from '@/components/projects/ProjectResumes.vue';
 import ProjectTechnologies
   from '@/components/projects/ProjectTechnologies.vue';
 import ProjectTextFields from '@/components/projects/ProjectTextFields.vue';
+import ProjectTracks from '@/components/projects/ProjectTracks.vue';
 import {
+  LANGUAGE_LIMIT,
   projectName,
   type ProjectDates,
   type ProjectTextDraft,
 } from '@/components/projects/projectDocument';
 import { issueMessage, issueTarget } from '@/components/projects/projectIssues';
 import { useProjectEvidence } from '@/components/projects/projectEvidenceState';
-import { takeUnlinked } from '@/components/projects/projectLinks';
+import {
+  takeStarted,
+  takeUnlinked,
+} from '@/components/projects/projectLinks';
 import { useProjectResumes } from '@/components/projects/projectResumesState';
+import { useProjectReview } from '@/components/projects/projectReview';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -56,7 +64,7 @@ import {
   FieldDraftsKey,
 } from '@/composables/useFieldDrafts';
 import { useProjectEditor } from '@/composables/useProjects';
-import { useLeaveGuard } from '@/composables/useUnsavedNavigationGuard';
+import { useLeaveQuestion } from '@/composables/useUnsavedNavigationGuard';
 import { workspaceTitles } from '@/i18n/meta';
 import { projectsCopy } from '@/i18n/projects';
 
@@ -67,27 +75,21 @@ const copy = computed(() => projectsCopy[locale.value]);
 useHead({ title: computed(() => workspaceTitles[locale.value].projects) });
 
 const auth = useAuth();
-const { providerLogin, githubEvidence } = useCapabilities();
+const {
+  providerLogin, githubEvidence, changeReview, tracks,
+} = useCapabilities();
 const api = createProjectsApi();
 const editor = useProjectEditor(id, { api, auth });
 const drafts = createFieldDrafts();
 provide(FieldDraftsKey, drafts);
 
-let leaving = false;
-const leaveChoice = ref<((leave: boolean) => void) | null>(null);
+const technologyText = ref('');
+const technologies
+  = ref<InstanceType<typeof ProjectTechnologies> | null>(null);
+const holdsTechnology = computed(() => technologyText.value.trim() !== '');
 
-function confirmLeave(): Promise<boolean> {
-  leaveChoice.value?.(false);
-  return new Promise((resolve) => {
-    leaveChoice.value = (leave) => {
-      leaveChoice.value = null;
-      resolve(leave);
-    };
-  });
-}
-
-useLeaveGuard(() => !leaving && (drafts.flushAll()
-  || editor.dirty.value || editor.saving.value), confirmLeave);
+const leaving = useLeaveQuestion(() => drafts.flushAll()
+  || holdsTechnology.value || editor.dirty.value || editor.saving.value);
 
 const active = ref('');
 const languageOpen = ref(false);
@@ -105,7 +107,7 @@ const errors = computed<Record<string, string>>(() => Object.fromEntries(
   editor.issues.value.map((issue) =>
     [issue.path, issueMessage(issue, copy.value)])));
 const changed = computed(() =>
-  editor.dirty.value || drafts.count.value > 0);
+  editor.dirty.value || holdsTechnology.value || drafts.count.value > 0);
 const resumes = useProjectResumes(editor.loaded, changed, { api, auth });
 const evidenceApi = createProjectEvidenceApi();
 const evidence = useProjectEvidence(editor, changed, {
@@ -135,7 +137,33 @@ const showEvidence = computed(() =>
   githubEvidence.value && evidence.available.value);
 useEvidenceReturn(picker, computed(() =>
   showEvidence.value && editor.view.value === 'ready'));
+const {
+  proposals,
+  section: proposalSection,
+  dialog: proposalDialog,
+} = useProjectReview({
+  projectId: id,
+  editor,
+  resumes,
+  blocked: computed(() =>
+    changed.value || editor.saving.value || evidenceWriting.value),
+  enabled: changeReview,
+  providerLogin,
+  untitled: () => copy.value.untitled,
+  openFirst: route.hash === '#project-proposals',
+  api,
+  auth,
+  leave: () => {
+    leaving.leaveFreely();
+    return navigateTo('/app/projects');
+  },
+});
+const titleHeading = ref<HTMLElement | null>(null);
 const notLinked = takeUnlinked(id);
+const started = takeStarted(id);
+const showNextStep = computed(() => started
+  && loaded.value !== null
+  && resumes.linked.value.size === 0);
 const saveMark = computed(() => {
   if (editor.saving.value) return 'saving';
   if (!changed.value) return 'saved';
@@ -153,6 +181,7 @@ const noticeText = computed(() => {
 
 watch(() => editor.generation.value, () => {
   active.value = draft.value?.defaultLanguage ?? '';
+  technologyText.value = '';
 }, { immediate: true });
 
 watch(() => editor.notice.value, async (next) => {
@@ -173,7 +202,7 @@ const action = createReleaseAction({
       focusById('project-change-address');
       return;
     }
-    leaving = true;
+    leaving.leaveFreely();
     await navigateTo('/app/projects');
   },
   onStale: (project) => editor.markStale(project),
@@ -189,6 +218,10 @@ function focusById(target: string): void {
         );
     focusable?.focus();
   });
+}
+
+function focusResumes(): void {
+  document.getElementById('project-resumes-title')?.focus();
 }
 
 function focusIssue(path: string): void {
@@ -224,9 +257,15 @@ function removeLanguage(): void {
 }
 
 async function save(): Promise<void> {
-  if (evidenceWriting.value) return;
+  if (evidenceWriting.value || proposals.busy.value) return;
   const held = drafts.flushAll();
-  await editor.save(held ? [{ path: 'dates', code: 'date-range-order' }] : []);
+  const technology = technologies.value?.commit() ?? null;
+  await editor.save([
+    ...(held ? [{ path: 'dates', code: 'date-range-order' } as const] : []),
+    ...(technology === null
+      ? []
+      : [{ path: 'technologies', code: technology }]),
+  ]);
 }
 
 function focusEvidenceOpener(): void {
@@ -306,16 +345,12 @@ function closeRelease(): void {
         </Button>
       </template>
     </EmptyState>
-    <form
-      v-else
-      :key="editor.generation.value"
-      novalidate
-      data-testid="project-form"
-      @submit.prevent="save"
-    >
+    <template v-else>
       <h1
+        ref="titleHeading"
         class="mb-6 text-2xl font-extrabold tracking-[-0.02em] break-words"
         data-testid="project-title"
+        tabindex="-1"
       >
         {{ title }}
       </h1>
@@ -340,6 +375,7 @@ function closeRelease(): void {
         testid="project-notice"
       >
         {{ noticeText }}
+        <OpenSignIn v-if="editor.notice.value === 'session-lost'" />
         <Button
           v-if="editor.notice.value === 'changed-elsewhere'"
           class="mt-2"
@@ -352,7 +388,39 @@ function closeRelease(): void {
           {{ copy.reload }}
         </Button>
       </StatusBanner>
-
+      <p
+        v-if="showNextStep"
+        class="mb-6 text-sm"
+        data-testid="project-next-step"
+      >
+        {{ copy.notOnResume }}
+        <Button
+          class="h-auto p-0 underline pointer-coarse:min-h-11"
+          type="button"
+          variant="link"
+          @click="focusResumes"
+        >
+          {{ copy.showOnResumes }}
+        </Button>
+      </p>
+      <ProjectProposals
+        v-if="changeReview"
+        v-bind="proposalSection"
+        @accept="proposals.accept"
+        @dismiss="proposals.reject"
+        @focus-handled="proposals.ackFocus"
+        @focus-heading="titleHeading?.focus()"
+        @reject="proposals.reject"
+        @retry-load="proposals.reload"
+      />
+    </template>
+    <form
+      v-if="editor.view.value === 'ready' && draft !== null"
+      :key="editor.generation.value"
+      novalidate
+      data-testid="project-form"
+      @submit.prevent="save"
+    >
       <section
         aria-labelledby="project-text-title"
         class="border-t py-8"
@@ -420,6 +488,13 @@ function closeRelease(): void {
               <Plus aria-hidden="true" />
               {{ copy.addLanguage }}
             </Button>
+            <p
+              v-else
+              class="text-sm text-muted-foreground"
+              data-testid="project-languages-full"
+            >
+              {{ copy.languagesFull(LANGUAGE_LIMIT) }}
+            </p>
           </div>
           <TabsContent
             v-for="key in languages"
@@ -479,6 +554,8 @@ function closeRelease(): void {
         />
         <ProjectTechnologies
           id="project-technologies"
+          ref="technologies"
+          v-model:text="technologyText"
           v-model="draft.technologies"
           :copy="copy"
           :error="errors.technologies"
@@ -497,6 +574,12 @@ function closeRelease(): void {
         :project="loaded"
         :dirty="changed"
         :copy="copy"
+      />
+
+      <ProjectTracks
+        v-if="tracks"
+        :locale="locale"
+        :project-id="id"
       />
 
       <section
@@ -568,7 +651,8 @@ function closeRelease(): void {
       >
         <StateMark :state="saveMark" />
         <Button
-          :disabled="!changed || editor.saving.value || evidenceWriting"
+          :disabled="!changed || editor.saving.value || evidenceWriting
+            || proposals.busy.value"
           data-action="project-save"
           type="submit"
         >
@@ -585,10 +669,10 @@ function closeRelease(): void {
       @submit="addLanguage"
     />
     <ProjectLeaveDialog
-      :open="leaveChoice !== null"
+      :open="leaving.asking.value"
       :copy="copy"
-      @stay="leaveChoice?.(false)"
-      @leave="leaveChoice?.(true)"
+      @stay="leaving.answer(false)"
+      @leave="leaving.answer(true)"
     />
     <ProjectReleaseDialog
       :open="releaseKind !== null"
@@ -598,6 +682,12 @@ function closeRelease(): void {
       :action="action"
       :copy="copy"
       @close="closeRelease"
+    />
+    <ProjectReleaseDialog
+      v-if="changeReview"
+      v-bind="proposalDialog"
+      :copy="copy"
+      @close="proposals.cancelConfirmation"
     />
     <EvidenceDialog
       v-if="showEvidence"

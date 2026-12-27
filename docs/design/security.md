@@ -7,10 +7,12 @@ provider refresh tokens. A password exists only as an Argon2id hash, a
 verification or reset token only as a SHA-256 digest, and an email job only as
 encrypted payload bytes.
 
-People are authenticated by cookie sessions. Agents are authenticated by bearer
-tokens issued by the service's own OAuth 2.1 authorization server. The two
-worlds do not overlap: a cookie never authorizes an agent route, and a bearer
-token never reaches a cookie route.
+People are authenticated by cookie sessions in a browser and by a native session
+in the [mobile app](mobile-auth.md#authentication-mode), whose bearer token is
+accepted only on a closed list of operations. Agents are authenticated by bearer
+tokens issued by the service's own OAuth 2.1 authorization server. The worlds do
+not overlap: a cookie never authorizes an agent route, an agent token never
+reaches a route for people, and an app token never reaches a cookie-only route.
 
 ## Provider identity
 
@@ -48,7 +50,7 @@ attribute.
 
 | Control           | Rule                                                                                                                     |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Idle expiry       | 30 days; `last_seen_at` updates at most once per hour                                                                    |
+| Idle expiry       | 30 days; `last_seen_at` updates at most once per hour, or per minute for a native session                                |
 | Absolute expiry   | 90 days                                                                                                                  |
 | Rotation          | After 24 hours; one admitted winner and at most one successor per predecessor                                            |
 | Rotation delivery | Successor use sets the predecessor deadline to `min(existing deadline, now + 60 seconds)`; it never extends it           |
@@ -95,10 +97,49 @@ canonicalize internationalized domain names or equivalent IPv6 spellings.
 Operators must configure the exact browser-serialized origin; an equivalent-
 looking but differently serialized host fails the exact CSRF comparison.
 
-A route chooses its authentication mode once. CSRF is required when that mode is
-cookie, and the presence of an arbitrary `Authorization` header never bypasses
-it. The agent token routes below choose bearer instead and never parse a cookie;
-the deferred mobile client will make the same one-time choice.
+A request has one authentication mode, chosen before any credential is read.
+CSRF is required when that mode is cookie, and an `Authorization` header never
+relaxes it for a request that a cookie authenticates. The agent token routes
+below use bearer only and never parse a cookie.
+
+The [mobile app](mobile-auth.md#authentication-mode) has a closed list of
+operations that accept its bearer token. On those, any `Authorization` header
+selects bearer mode: the cookie is never a fallback, a session cookie beside the
+header is refused with `401`, and the CSRF token and Origin check do not apply,
+because a browser never attaches this credential by itself. On every other
+cookie operation the header is ignored and the rules above apply.
+
+A page writes for one account only. The web client pins the user id from the
+first `GET /me` after a page load or a sign-in on that page. A sign-in there
+replaces the pin, and so does entering an `/app` page from a public one, which
+reads `GET /me` first and holds nothing yet. A failed read and a sign-out keep
+it. When any later read shows another account, the client sends no write. A page
+with no unsaved or held work reloads once and then says so. A page holding typed
+or unsaved work does not reload by itself: a notice names the accounts, says
+that signing back in as the pinned one keeps the work, and offers that before
+the reload that discards it ([copy](ui/shell-and-editor.md#another-account)).
+Open dialogs show the same. The emails come from the `GET /me` answers the page
+already holds, so server rendering has none, and the other account's email goes
+as soon as a read finds nobody signed in. Signing out there asks to leave the
+page. While the change stands, the resume list keeps the pinned account's cards
+and takes no card action. Projects, tracks, skills, feedback, connected
+assistants and assistant proposals follow the same rule: they read nothing, drop
+an answer that arrives late, and never close a form because the other account
+lacks its record.
+
+A write reads `GET /me` once before it is sent, when a change stands or the
+pinned account has no token, and writes started together share that read. It is
+refused when another account is signed in, when the pin moved during the read,
+or while the change still stands. With no pinned account it sends nothing. After
+`csrf_rejected` it reads `GET /me` and resends once, only for the pinned
+account; an ended session takes the path to sign-in. The assistant consent page
+and the app approval page name the account beside the decision, offer to sign
+out and use another one, send one decision, and never repeat it.
+
+Signing in as another account in the same browser replaces the session cookie
+but does not revoke the earlier session, which stays valid until it expires or
+someone revokes it. A page rendered before the switch therefore sends the new
+cookie with its old token, and the server refuses it.
 
 ## Agent authorization and the bearer world
 
@@ -129,16 +170,18 @@ has a 30-day absolute lifetime. Revocation through RFC 7009 or the settings UI
 kills the grant and its token families in one transaction. Exact rate, cap, and
 body bounds live in [the numeric budgets](budgets.md).
 
-Scopes are closed to `resumes:read`, `resumes:write`, `projects:read`, and
-`projects:write` and are enforced inside the resource server, per tool, never by
-the client. A token grants no publish, public-read, session, or account surface.
-Missing scope returns a closed `403 scope_denied` without touching resume or
-project state, and absent, malformed, expired, revoked, superseded, and
-cross-user tokens produce byte-identical closed 401 responses naming the
-protected-resource metadata URL. Every agent mutation rereads the grant inside
-its transaction: a grant narrowed meanwhile answers the tool error
-`scope_denied`, and a revoked or missing grant answers
-`agent_access_unavailable`, before it reads a project or writes anything.
+Scopes are closed to `resumes:read`, `resumes:write`, `projects:read`,
+`projects:write`, `tracks:read`, and `tracks:write`; consent does not yet offer
+the last two ([tracks](tracks.md#release-order)). Scopes are enforced inside the
+resource server, per tool, never by the client. A token grants no publish,
+public-read, session, or account surface. Missing scope returns a closed
+`403 scope_denied` without touching resume or project state, and absent,
+malformed, expired, revoked, superseded, and cross-user tokens produce
+byte-identical closed 401 responses naming the protected-resource metadata URL.
+Every agent mutation rereads the grant inside its transaction: a grant narrowed
+meanwhile answers the tool error `scope_denied`, and a revoked or missing grant
+answers `agent_access_unavailable`, before it reads a project or writes
+anything.
 
 Cookie isolation is explicit: `/mcp`, `/oauth/token`, `/oauth/register`, and
 `/oauth/revoke` never parse cookies, so no CSRF surface exists there. The

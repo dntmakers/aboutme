@@ -85,37 +85,44 @@ func TestFaviconHrefStaysInsideItsAttribute(t *testing.T) {
 	}
 }
 
-func TestEffectiveTitle(t *testing.T) {
-	custom := "Danny from aboutme.vn"
-	if got := EffectiveTitle(&custom, "Danny"); got != custom {
-		t.Fatalf("custom title = %q", got)
+func TestDefaultTitleCases(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("testdata", "default-title-cases.json"))
+	if err != nil {
+		t.Fatal(err)
 	}
-	if got := EffectiveTitle(nil, "Ada Lovelace"); got != "Ada Lovelace — Resume" {
-		t.Fatalf("default title = %q", got)
+	var cases []struct {
+		Name     string `json:"name"`
+		FullName string `json:"fullName"`
+		Lng      string `json:"lng"`
+		Title    string `json:"title"`
 	}
-	empty := ""
-	if got := EffectiveTitle(&empty, "Ada"); got != "Ada — Resume" {
-		t.Fatalf("empty title = %q", got)
+	if err := json.Unmarshal(raw, &cases); err != nil {
+		t.Fatal(err)
+	}
+	if len(cases) == 0 {
+		t.Fatal("no cases")
+	}
+	for _, test := range cases {
+		t.Run(test.Name, func(t *testing.T) {
+			if got := DefaultTitle(test.FullName, test.Lng); got != test.Title {
+				t.Errorf("DefaultTitle(%q, %q) = %q, want %q", test.FullName, test.Lng, got, test.Title)
+			}
+			if got := EffectiveTitle(nil, test.FullName, test.Lng); got != test.Title {
+				t.Errorf("EffectiveTitle(nil, %q, %q) = %q, want %q", test.FullName, test.Lng, got, test.Title)
+			}
+		})
 	}
 }
 
-func TestExtendedPictographicTableIsSortedAndDisjoint(t *testing.T) {
-	for index, entry := range extendedPictographic {
-		if entry[0] > entry[1] {
-			t.Fatalf("range %d is reversed: %X..%X", index, entry[0], entry[1])
-		}
-		if index > 0 && extendedPictographic[index-1][1]+1 >= entry[0] {
-			t.Fatalf("range %d overlaps or touches its predecessor", index)
+func TestEffectiveTitleKeepsTheOwnersTitle(t *testing.T) {
+	custom := "Danny from aboutme.vn"
+	for _, lng := range []string{"vi", "en"} {
+		if got := EffectiveTitle(&custom, "Danny", lng); got != custom {
+			t.Fatalf("%s: custom title = %q", lng, got)
 		}
 	}
-	for _, r := range []rune{0x1F680, 0x2764, 0x00A9} {
-		if !isExtendedPictographic(r) {
-			t.Fatalf("%X is Extended_Pictographic", r)
-		}
-	}
-	for _, r := range []rune{'a', '1', 0x1F1FB, 0x1F3FD, 0x200D} {
-		if isExtendedPictographic(r) {
-			t.Fatalf("%X is not Extended_Pictographic", r)
-		}
+	empty := ""
+	if got := EffectiveTitle(&empty, "Ada", "vi"); got != "Ada — CV" {
+		t.Fatalf("empty title = %q", got)
 	}
 }

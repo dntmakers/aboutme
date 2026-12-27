@@ -115,6 +115,7 @@ export type AttemptResult
 
 export interface ResumeSummary extends ResumeMetadata {
   readonly revision: Revision;
+  readonly pendingChangeCount?: number;
 }
 
 export type ResumeListResult

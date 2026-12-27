@@ -69,7 +69,7 @@ func readinessRenderRequest(origin publicresume.PublicOrigin) directrender.Publi
 		Mode:             directrender.PublicRenderMode,
 		CanonicalOrigin:  origin.String(),
 		DiscoveryEnabled: false,
-		PageTitle:        publicpage.EffectiveTitle(nil, "Readiness Probe"),
+		PageTitle:        publicpage.EffectiveTitle(nil, "Readiness Probe", resume.Lng),
 		Preview:          previewmeta.For(resume, nil),
 	}
 }

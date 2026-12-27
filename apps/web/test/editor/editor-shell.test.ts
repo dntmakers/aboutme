@@ -132,7 +132,7 @@ describe('EditorShell', () => {
     expect(wrapper.get('[data-region="inspector"]').exists()).toBe(true);
     expect(wrapper.get('[data-resume-title]').text()).toBe('Fixture');
 
-    expect(wrapper.get('[aria-label="Account menu"]').exists()).toBe(true);
+    expect(wrapper.get('[aria-label="Menu and account"]').exists()).toBe(true);
     expect(wrapper.getComponent(AccountMenu).getComponent(IconButton)
       .props('tooltipSide')).toBe('bottom');
     expect(wrapper.find('[aria-label^="Switch to"]').exists()).toBe(false);
@@ -248,10 +248,11 @@ describe('EditorShell', () => {
   });
 
   it(
-    'shows the canonical public mark only for a live resume with a slug',
+    'says whether the resume is public, with its canonical address',
     () => {
       const draft = mountShell();
       expect(draft.find('[data-testid="public-mark"]').exists()).toBe(false);
+      expect(draft.get('[data-testid="draft-mark"]').text()).toBe('Draft');
 
       const record = editorRecord();
       record.current.metadata.live = true;
@@ -265,6 +266,7 @@ describe('EditorShell', () => {
       expect(live.get('[data-testid="public-mark"]').text()).toContain(
         'aboutme.vn/ada-lovelace',
       );
+      expect(live.find('[data-testid="draft-mark"]').exists()).toBe(false);
     },
   );
 
@@ -295,8 +297,11 @@ describe('EditorShell', () => {
       await wrapper.setProps({ record: published });
 
       const titleMark = wrapper.get('[data-testid="public-mark"]');
-      expect(titleMark.get('[data-public-link]').attributes('href'))
-        .toBe('/canonical-slug');
+      expect(titleMark.get('[data-public-link]').attributes()).toMatchObject({
+        href: '/canonical-slug',
+        target: '_blank',
+        rel: 'noopener noreferrer',
+      });
       expect(titleMark.attributes('data-stamp')).toBe('landing');
       expect(wrapper.find('[data-testid="preview-stamp"]').exists()).toBe(
         false,
@@ -448,15 +453,26 @@ describe('EditorShell', () => {
     );
   });
 
-  it('keeps the narrow topbar compact', () => {
+  it('names the resume and its state at every width', () => {
     const wrapper = mountShell();
     const topbar = wrapper.get('[data-region="topbar"]');
+    const identity = wrapper.get('[data-editor-identity]');
 
     expect(topbar.classes()).toEqual(
       expect.arrayContaining(['flex', 'h-16']),
     );
-    expect(wrapper.get('[data-resume-title]').classes())
-      .toContain('max-[42rem]:hidden');
+    expect(identity.classes()).toEqual(
+      expect.arrayContaining(['min-w-0', 'flex-1']));
+    for (const part of [
+      '[data-resume-title]',
+      '[data-testid="save-status"]',
+      '[data-testid="draft-mark"]',
+    ]) {
+      expect(identity.get(part).classes().join(' '), part)
+        .not.toMatch(/hidden/u);
+    }
+    expect(wrapper.get('[data-resume-title]').attributes('title'))
+      .toBe('Fixture');
     expect(wrapper.get('[data-region="account-actions"]').classes())
       .not.toContain('max-[72rem]:col-span-full');
   });
@@ -578,7 +594,7 @@ describe('EditorShell', () => {
     await design.trigger('click');
     expect(design.attributes('aria-pressed')).toBe('true');
     const tools = wrapper.findAll('[data-region="app-rail"] [aria-pressed]');
-    expect(tools).toHaveLength(6);
+    expect(tools).toHaveLength(7);
     for (const tool of tools) {
       const classes = tool.classes();
       expect(classes).toEqual(expect.arrayContaining([
@@ -848,7 +864,7 @@ describe('EditorShell', () => {
       }
     });
 
-  it('focuses discard inside the session-lost dialog', async () => {
+  it('focuses sign-in inside the session-lost dialog', async () => {
     const wrapper = mountShell(
       { sessionLost: true },
       { attachTo: document.body },
@@ -857,7 +873,7 @@ describe('EditorShell', () => {
     await wrapper.vm.$nextTick();
     const dialog = document.body.querySelector('[role="alertdialog"]')!;
     expect(document.activeElement).toBe(
-      dialog.querySelector('button[data-variant="ghost"]'),
+      dialog.querySelector('[data-action="open-sign-in"]'),
     );
     expect(dialog.querySelectorAll('[role="group"] button')).toHaveLength(2);
     wrapper.unmount();

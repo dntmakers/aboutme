@@ -27,6 +27,13 @@ const SURFACE: Record<string, Record<string, string>> = {
   "/resumes/{id}/checkpoints/{checkpointId}/restore": {
     post: "restoreResumeCheckpoint",
   },
+  "/resumes/{id}/proposals": { get: "listResumeProposals" },
+  "/resumes/{id}/proposals/{proposalId}/accept": {
+    post: "acceptResumeProposal",
+  },
+  "/resumes/{id}/proposals/{proposalId}/reject": {
+    post: "rejectResumeProposal",
+  },
   "/resumes/{id}/publish": { post: "publishResume" },
   "/resumes/{id}/pdf": { get: "downloadResumePDF", head: "headResumePDF" },
   "/resumes/{id}/entries/{sectionKey}": { patch: "upsertResumeEntry" },
@@ -55,6 +62,8 @@ const CHECKPOINT_DELETES = new Set([
   "deleteResumeCheckpoint",
   "clearResumeCheckpoints",
 ]);
+
+const PROPOSAL_REJECT = "rejectResumeProposal";
 
 interface Success {
   status: string;
@@ -99,6 +108,11 @@ const SUCCESS: Record<string, Success[]> = {
       mediaTypes: ["application/json"],
       headers: ["ETag", "X-Resume-Schema-Version"],
     },
+    {
+      status: "304",
+      mediaTypes: [],
+      headers: ["ETag", "X-Resume-Schema-Version"],
+    },
   ],
   updateResumeMetadata: [
     {
@@ -123,6 +137,17 @@ const SUCCESS: Record<string, Success[]> = {
   ],
   deleteResumeCheckpoint: [{ status: "204", mediaTypes: [], headers: [] }],
   clearResumeCheckpoints: [{ status: "204", mediaTypes: [], headers: [] }],
+  listResumeProposals: [
+    { status: "200", mediaTypes: ["application/json"], headers: [] },
+  ],
+  acceptResumeProposal: [
+    {
+      status: "200",
+      mediaTypes: ["application/json"],
+      headers: ["ETag", "X-Resume-Schema-Version"],
+    },
+  ],
+  rejectResumeProposal: [{ status: "204", mediaTypes: [], headers: [] }],
   publishResume: [
     {
       status: "200",
@@ -300,6 +325,21 @@ const ERRORS: Record<string, Record<string, string[]>> = {
     "429": ["rate_limited"],
     "503": ["internal_error"],
   },
+  listResumeProposals: CHECKPOINT_READ_ERRORS,
+  acceptResumeProposal: itemWrite({
+    "409": [
+      "proposal_changed",
+      "proposal_stale",
+      "project_already_linked",
+      "idempotency_key_reuse",
+    ],
+    "503": ["public_state_busy"],
+  }),
+  rejectResumeProposal: {
+    ...CHECKPOINT_DELETE_ERRORS,
+    "409": ["proposal_changed", "idempotency_key_reuse"],
+    "413": ["body_too_large"],
+  },
   listResumes: {
     "400": [...COMMON_400, "unsupported_schema_version"],
     "401": ["session_required"],
@@ -450,8 +490,8 @@ const codesIn = (response: any): string[] => {
 
 describe("resume surface", () => {
   it("declares the owner resume, publish, and PDF surface", () => {
-    const declared = Object.keys(doc.paths).filter((p) =>
-      p.startsWith("/resumes"),
+    const declared = Object.keys(doc.paths).filter(
+      (p) => p.startsWith("/resumes") && !p.startsWith("/resumes/{id}/reviews"),
     );
     expect(declared.sort()).toEqual(Object.keys(SURFACE).sort());
 
@@ -493,20 +533,31 @@ describe("resume surface", () => {
       if (!MUTATIONS.has(method)) continue;
       const refs = paramRefs(operation);
       const wanted = "#/components/parameters/IfMatch";
-      if (id === "createResume" || CHECKPOINT_DELETES.has(id)) {
+      if (
+        id === "createResume"
+        || id === PROPOSAL_REJECT
+        || CHECKPOINT_DELETES.has(id)
+      ) {
         expect(refs, `${id} has no revision precondition`).not.toContain(wanted);
       } else {
         expect(refs, `${id} (${method} ${path})`).toContain(wanted);
       }
+      if (id === "getResume") {
+        expect(refs).toContain("#/components/parameters/IfNoneMatch");
+      }
     }
   });
 
-  it("declares sessionCookie everywhere and csrfToken on every mutation", () => {
+  it("accepts the cookie everywhere, CSRF on every cookie mutation, and the app bearer on all but customization", () => {
     for (const [path, method, id, operation] of operations()) {
-      const expected = MUTATIONS.has(method)
-        ? [{ sessionCookie: [], csrfToken: [] }]
-        : [{ sessionCookie: [] }];
-      expect(operation.security, `${id} (${method} ${path})`).toEqual(expected);
+      const cookie = MUTATIONS.has(method)
+        ? { sessionCookie: [], csrfToken: [] }
+        : { sessionCookie: [] };
+      expect(operation.security, `${id} (${method} ${path})`).toEqual(
+        id === "updateResumeCustomization"
+          ? [cookie]
+          : [cookie, { nativeBearer: [] }],
+      );
     }
   });
 
@@ -596,7 +647,7 @@ describe("resume surface", () => {
 
   it("declares the resume parameters and singleton header handling", () => {
     const params = doc.components.parameters;
-    for (const name of ["ResumeID", "SectionKey", "EntryID", "CheckpointID"]) {
+    for (const name of ["ResumeID", "SectionKey", "EntryID", "CheckpointID", "ProposalID"]) {
       expect(params[name]?.in, `${name} is a path parameter`).toBe("path");
       expect(params[name].required).toBe(true);
     }
@@ -636,7 +687,12 @@ describe("resume surface", () => {
       if (id === "downloadResumePDF" || id === "headResumePDF") {
         expect(refs).not.toContain(wanted);
         expect(refs).not.toContain("#/components/parameters/IfNoneMatch");
-      } else if (CHECKPOINT_READS.has(id) || CHECKPOINT_DELETES.has(id)) {
+      } else if (
+        CHECKPOINT_READS.has(id)
+        || CHECKPOINT_DELETES.has(id)
+        || id === "listResumeProposals"
+        || id === PROPOSAL_REJECT
+      ) {
         expect(refs, `${id} does not negotiate a version`).not.toContain(wanted);
       } else if (id === "getResumePhoto") {
         expect(
@@ -646,6 +702,9 @@ describe("resume surface", () => {
         expect(refs).toContain("#/components/parameters/IfNoneMatch");
       } else {
         expect(refs, `${id} (${method} ${path})`).toContain(wanted);
+      }
+      if (id === "getResume") {
+        expect(refs).toContain("#/components/parameters/IfNoneMatch");
       }
     }
   });
@@ -788,7 +847,10 @@ describe("Phase 5A publish and public wire contract", () => {
       "signInToView",
       "showcaseEnabled",
       "showcaseRole",
+      "reviewEnabled",
+      "feedbackEnabled",
     ]);
+    expect(request.properties.reviewEnabled.type).toBe("boolean");
     // The page settings are optional strings: omitted keeps them, and a null
     // is malformed rather than a clear.
     for (const field of ["publicTitle", "faviconEmoji"]) {
@@ -804,6 +866,8 @@ describe("Phase 5A publish and public wire contract", () => {
     expect(request.properties.showcaseRole.type).toBe("string");
     expect(request.required).not.toContain("showcaseEnabled");
     expect(request.required).not.toContain("showcaseRole");
+    expect(request.properties.feedbackEnabled.type).toBe("boolean");
+    expect(request.required).not.toContain("feedbackEnabled");
     expect(request.properties.slug).toMatchObject({
       type: "string",
       minLength: 1,
@@ -854,6 +918,7 @@ describe("Phase 5A publish and public wire contract", () => {
       "downloadEnabled",
       "document",
       "projectLinks",
+      "feedbackOpen",
     ]);
     for (const ownerOnly of [
       "id",
@@ -1240,5 +1305,20 @@ describe("community showcase contract", () => {
     expect(schemas.AccountExportShowcase.allOf[1].required).toEqual([
       "requestedAt",
     ]);
+  });
+});
+
+describe("change review wire contract", () => {
+  it("adds the setting to summaries and the count to list items only", () => {
+    const schemas = doc.components.schemas;
+    expect(schemas.ResumeSummary.required).toContain("reviewEnabled");
+    expect(schemas.ResumeSummary.properties.pendingChangeCount).toBeUndefined();
+    expect(schemas.ResumeListItem.allOf[1].required).toEqual([
+      "pendingChangeCount",
+    ]);
+    expect(schemas.ResumeProposalDecision.required).toEqual(["changes"]);
+    expect(schemas.ResumeProposalDecision.properties.changes.maxItems).toBe(
+      200,
+    );
   });
 });

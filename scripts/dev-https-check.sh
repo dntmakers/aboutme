@@ -21,6 +21,7 @@ readonly -a IMAGE_SOURCES=(
   deploy/dev-https-browser/package.json
   deploy/dev-https-browser/pnpm-lock.yaml
   deploy/dev-https-browser/pnpm-workspace.yaml
+  deploy/dev-https-browser/proof-modes.sh
   deploy/dev-https-browser/run.sh
   deploy/dev-https-browser/spec-sources.txt
   deploy/dev-https-browser/verify-evidence.mjs
@@ -52,6 +53,7 @@ mcp) evidence_prefix=mcp ;;
 mcp-ts-sdk) evidence_prefix=mcp-ts-sdk ;;
 entry) evidence_prefix=entry ;;
 publish) evidence_prefix=publish ;;
+shared-review) evidence_prefix=shared-review ;;
 exports) evidence_prefix=exports ;;
 privacy) evidence_prefix=privacy ;;
 sample-start) evidence_prefix=sample-start ;;
@@ -71,7 +73,7 @@ totp)
   ;;
 *)
   TARGET=dev-https-check
-  fail 'usage: dev-https-check.sh auth|transport|editor|public|password-auth|mcp|mcp-ts-sdk|entry|publish|exports|privacy|sample-start|linkedin|linkedin-import|passkey|totp'
+  fail 'usage: dev-https-check.sh auth|transport|editor|public|password-auth|mcp|mcp-ts-sdk|entry|publish|shared-review|exports|privacy|sample-start|linkedin|linkedin-import|passkey|totp'
   ;;
 esac
 
@@ -90,17 +92,6 @@ image_source_hash() {
   } | platform_sha256sum | awk '{print $1}'
 }
 
-spec_source_hash() {
-  local base=$1 path
-  {
-    for path in "${SPEC_SOURCES[@]}"; do
-      [ -f "$base/$path" ] && [ ! -L "$base/$path" ] || return 1
-      printf '%s\0' "$path"
-      platform_sha256sum "$base/$path" | awk '{print $1}'
-    done
-  } | platform_sha256sum | awk '{print $1}'
-}
-
 require_secure_dir() {
   local path=$1 label=$2
   [ -d "$path" ] && [ ! -L "$path" ] &&
@@ -112,22 +103,27 @@ require_secure_dir() {
 
 require_secure_dir "$STATE" 'state directory'
 
-[ -f "$MANIFEST" ] && [ ! -L "$MANIFEST" ] &&
-  [ "$(platform_stat u "$MANIFEST")" = "$UID_NOW" ] &&
-  [ "$(platform_stat a "$MANIFEST")" = 600 ] || fail 'invalid browser image manifest'
-mapfile -t manifest_lines <"$MANIFEST"
-[ "${#manifest_lines[@]}" -eq 2 ] || fail 'malformed browser image manifest'
-[[ ${manifest_lines[0]} =~ ^image_id=(sha256:[0-9a-f]{64})$ ]] ||
-  fail 'malformed browser image ID'
-image_id=${BASH_REMATCH[1]}
-[[ ${manifest_lines[1]} =~ ^source_sha256=([0-9a-f]{64})$ ]] ||
-  fail 'malformed browser source hash'
-recorded_source=${BASH_REMATCH[1]}
+if [ "$(uname -s)" = Darwin ]; then
+  runner=("$CONTEXT/run-native.sh")
+else
+  [ -f "$MANIFEST" ] && [ ! -L "$MANIFEST" ] &&
+    [ "$(platform_stat u "$MANIFEST")" = "$UID_NOW" ] &&
+    [ "$(platform_stat a "$MANIFEST")" = 600 ] || fail 'invalid browser image manifest'
+  mapfile -t manifest_lines <"$MANIFEST"
+  [ "${#manifest_lines[@]}" -eq 2 ] || fail 'malformed browser image manifest'
+  [[ ${manifest_lines[0]} =~ ^image_id=(sha256:[0-9a-f]{64})$ ]] ||
+    fail 'malformed browser image ID'
+  image_id=${BASH_REMATCH[1]}
+  [[ ${manifest_lines[1]} =~ ^source_sha256=([0-9a-f]{64})$ ]] ||
+    fail 'malformed browser source hash'
+  recorded_source=${BASH_REMATCH[1]}
 
-current_source=$(image_source_hash) ||
-  fail 'cannot hash browser image sources'
-[ "$current_source" = "$recorded_source" ] ||
-  fail 'browser image sources changed after image build; rerun make dev-https-browser-image'
+  current_source=$(image_source_hash) ||
+    fail 'cannot hash browser image sources'
+  [ "$current_source" = "$recorded_source" ] ||
+    fail 'browser image sources changed after image build; rerun make dev-https-browser-image'
+  runner=("$CONTEXT/run.sh" "$image_id")
+fi
 
 require_secure_dir "$INPUT" 'CA input directory'
 shopt -s dotglob nullglob
@@ -224,8 +220,10 @@ staging=$(mktemp -d "$STATE/spec-input.XXXXXX")
 source "$REPO/scripts/lib/dev-https-browser-stage.sh"
 stage_dev_https_browser_specs "$CONTEXT" "$staging" ||
   fail 'cannot stage the browser spec sources'
-spec_sha=$(spec_source_hash "$staging") ||
+spec_sha=$(dev_https_browser_archive_sha256 "$staging" "${SPEC_SOURCES[@]}") ||
   fail 'cannot hash staged spec sources'
+[ -z "$(git -C "$REPO" status --porcelain 2>/dev/null)" ] ||
+  spec_sha="$spec_sha, dirty working copy"
 
 if [ "$MODE" = passkey ]; then
   capture_secret=$STATE/secrets/auth-email-capture-bearer
@@ -260,7 +258,7 @@ if [ "$MODE" = passkey ]; then
   [ "$(platform_stat u "$enabled_evidence")" = "$UID_NOW" ] &&
     [ "$(platform_stat a "$enabled_evidence")" = 700 ] ||
     fail 'evidence directory ownership or mode mismatch'
-  "$CONTEXT/run.sh" "$image_id" "$passkey_input" "$staging" \
+  "${runner[@]}" "$passkey_input" "$staging" \
     "$enabled_evidence" second-factor || status=$?
 
   disabled_evidence=none
@@ -278,7 +276,7 @@ if [ "$MODE" = passkey ]; then
     [ "$(platform_stat u "$disabled_evidence")" = "$UID_NOW" ] &&
       [ "$(platform_stat a "$disabled_evidence")" = 700 ] ||
       fail 'evidence directory ownership or mode mismatch'
-    "$CONTEXT/run.sh" "$image_id" "$INPUT" "$staging" \
+    "${runner[@]}" "$INPUT" "$staging" \
       "$disabled_evidence" second-factor-disabled || status=$?
     bash "$REPO/scripts/dev-https.sh" down || status=1
   fi
@@ -331,7 +329,7 @@ if [ "$MODE" = totp ]; then
   [ "$(platform_stat u "$enabled_evidence")" = "$UID_NOW" ] &&
     [ "$(platform_stat a "$enabled_evidence")" = 700 ] ||
     fail 'evidence directory ownership or mode mismatch'
-  "$CONTEXT/run.sh" "$image_id" "$totp_input" "$staging" \
+  "${runner[@]}" "$totp_input" "$staging" \
     "$enabled_evidence" totp || status=$?
 
   disabled_evidence=none
@@ -350,7 +348,7 @@ if [ "$MODE" = totp ]; then
     [ "$(platform_stat u "$disabled_evidence")" = "$UID_NOW" ] &&
       [ "$(platform_stat a "$disabled_evidence")" = 700 ] ||
       fail 'evidence directory ownership or mode mismatch'
-    "$CONTEXT/run.sh" "$image_id" "$INPUT" "$staging" \
+    "${runner[@]}" "$INPUT" "$staging" \
       "$disabled_evidence" totp-disabled || status=$?
     bash "$REPO/scripts/dev-https.sh" down || status=1
   fi
@@ -445,7 +443,7 @@ elif [ "$MODE" = entry ]; then
     go build -o "$REPO/.dev/bin/dev-seed" ./cmd/dev-seed) ||
     fail 'dev-seed build failed'
   "$REPO/.dev/bin/dev-seed" seed --database-url "$NATIVE_DSN"
-elif [ "$MODE" = publish ]; then
+elif [ "$MODE" = publish ] || [ "$MODE" = shared-review ]; then
   install -d -m 0700 "$REPO/.dev/bin"
   (cd "$REPO/apps/server" &&
     go build -o "$REPO/.dev/bin/dev-seed" ./cmd/dev-seed) ||
@@ -459,7 +457,7 @@ evidence=$(mktemp -d "$EVIDENCE_ROOT/$evidence_prefix.XXXXXX")
   fail 'evidence directory ownership or mode mismatch'
 
 status=0
-"$CONTEXT/run.sh" "$image_id" "$run_input" "$staging" "$evidence" "$MODE" ||
+"${runner[@]}" "$run_input" "$staging" "$evidence" "$MODE" ||
   status=$?
 
 if [ "$MODE" = password-auth ] || [ "$MODE" = sample-start ]; then

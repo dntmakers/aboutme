@@ -3,6 +3,7 @@ import type { HTMLAttributes } from 'vue';
 import { DialogClose } from 'reka-ui';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { footerClass } from './shell';
 
 const props = withDefaults(defineProps<{
   class?: HTMLAttributes['class'];
@@ -15,7 +16,7 @@ const props = withDefaults(defineProps<{
 <template>
   <div
     data-slot="dialog-footer"
-    :class="cn('flex flex-col-reverse gap-2 sm:flex-row sm:justify-end', props.class)"
+    :class="cn(footerClass, props.class)"
   >
     <slot />
     <DialogClose

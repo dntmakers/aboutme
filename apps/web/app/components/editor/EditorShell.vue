@@ -1,15 +1,6 @@
 <script setup lang="ts">
-import {
-  ChevronDown,
-  FileText,
-  History as HistoryIcon,
-  Image,
-  LayoutList,
-  Palette,
-  PanelsTopLeft,
-  Sparkles,
-} from '@lucide/vue';
-import { computed, nextTick, ref } from 'vue';
+import { ChevronDown } from '@lucide/vue';
+import { computed, nextTick, provide, ref } from 'vue';
 import { Button } from '@/components/ui/button';
 import {
   Collapsible,
@@ -26,27 +17,34 @@ import {
 import AppLogo from '../app/AppLogo.vue';
 import AppSheetContent from '../app/AppSheetContent.vue';
 import IconButton from '../app/IconButton.vue';
-import StateMark from '../app/StateMark.vue';
-import { iconFor } from '../resume/icons';
 
 import type { ResumeEditorActions } from '../../composables/useResumeEditor';
 import { useEditorHistory } from '../../composables/useEditorHistory';
 import { useStamp } from '../../composables/useStamp';
+import { useEditorProposals } from '../../composables/useEditorProposals';
+import { useEditorOutline } from '../../composables/useEditorOutline';
+import { useFeedbackLink } from '../../composables/useFeedbackLink';
+import { useFeedbackSession } from '../../composables/useFeedbackSession';
 import { linkedEntry, type EntryLocation } from '../../editor/projectLinks';
 import { canonicalPublicPath } from '../../editor/publishApi';
 import type { SaveState } from '../../editor/types';
+import { WaitingNoticesKey } from '../../editor/proposals/waiting';
 import type { ResumeRecord } from '../../stores/resumes';
 import { saveState as recordSaveState } from '../../stores/resumeRecord';
 import AccountMenu from '../app/AccountMenu.vue';
 import CustomizationPanel from './customization/CustomizationPanel.vue';
 import PersonalDetailsPanel from './forms/PersonalDetailsPanel.vue';
 import SectionPanel from './forms/SectionPanel.vue';
+import FeedbackPanel from './feedback/FeedbackPanel.vue';
 import HistoryPanel from './history/HistoryPanel.vue';
 import HistoryPreview from './history/HistoryPreview.vue';
 import PhotoPanel from './photo/PhotoPanel.vue';
 import StructurePanel from './structure/StructurePanel.vue';
-import { defaultSectionNames } from './sectionTypes';
 import TemplatePanel from './templates/TemplatePanel.vue';
+import type { OpenablePlace } from './proposals/proposalFormat';
+import ProposalsPanel from './proposals/ProposalsPanel.vue';
+import WaitingLink from './proposals/WaitingLink.vue';
+import EditorRail from './EditorRail.vue';
 import ConflictPanel from './ConflictPanel.vue';
 import HeldWriteAlert from './HeldWriteAlert.vue';
 import SealRing from './SealRing.vue';
@@ -54,11 +52,11 @@ import SessionCheckBanner from './SessionCheckBanner.vue';
 import SessionLostDialog from './SessionLostDialog.vue';
 import type { SessionCheck } from '../../composables/sessionCheck';
 import LanguageTwinReview from './LanguageTwinReview.vue';
+import EditorIdentity from './EditorIdentity.vue';
 import EditorPreview from './EditorPreview.vue';
 import EditorRegionTabs from './EditorRegionTabs.vue';
 import ErrorSummary from './ErrorSummary.vue';
 import PanelResizeHandle from './PanelResizeHandle.vue';
-import SaveStatus from './SaveStatus.vue';
 import PublishDialog from './PublishDialog.vue';
 import PDFDownloadButton from './PDFDownloadButton.vue';
 import { useFieldDrafts } from '../../composables/useFieldDrafts';
@@ -72,7 +70,9 @@ type InspectorPanel
     | { readonly kind: 'customization' }
     | { readonly kind: 'templates' }
     | { readonly kind: 'photo' }
-    | { readonly kind: 'history' };
+    | { readonly kind: 'feedback' }
+    | { readonly kind: 'history' }
+    | { readonly kind: 'proposals' };
 
 const props = defineProps<{
   readonly actions: ResumeEditorActions;
@@ -82,9 +82,6 @@ const props = defineProps<{
 const { locale } = useLocale();
 const copy = computed(() => editorShellCopy[locale.value]);
 
-const railButtonClass
-  = 'size-11 rounded-full text-muted-foreground hover:text-foreground '
-    + 'aria-pressed:bg-foreground aria-pressed:text-background';
 const outlineRowClass
   = 'h-[38px] w-full justify-start gap-2.5 px-3 has-[>svg]:px-3 '
     + 'font-semibold aria-[current=page]:bg-accent '
@@ -108,30 +105,7 @@ const publicLink = computed(() =>
     : null,
 );
 const { displayLink, stampState } = useStamp(publicLink);
-const placement = computed(() => document.value.customization.layout.sections);
-const outline = computed(() => [
-  {
-    key: 'personal',
-    label: copy.value.personalDetails,
-    iconKey: 'user',
-    icon: iconFor('user') ?? PanelsTopLeft,
-  },
-  ...[...placement.value.main, ...placement.value.sidebar].flatMap((key) => {
-    const section = document.value.content[key];
-    return section === undefined
-      ? []
-      : [
-          {
-            key,
-            label:
-              section.displayName
-              ?? defaultSectionNames[section.sectionType],
-            iconKey: section.iconKey ?? '',
-            icon: iconFor(section.iconKey ?? '') ?? PanelsTopLeft,
-          },
-        ];
-  }),
-]);
+const outline = useEditorOutline(document, copy);
 const selectedSection = computed(() =>
   inspector.value.kind === 'section'
     ? document.value.content[inspector.value.key]
@@ -185,7 +159,57 @@ function selectEntry(location: EntryLocation): void {
   selectedEntry.value = location.entryId;
 }
 
-const openedProject = useRoute().query.project;
+const route = useRoute();
+const {
+  proposals,
+  enabled: changeReview,
+  pending: pendingCount,
+  railStatus,
+  panel: proposalsPanel,
+  waiting,
+  openProposals,
+  visitPlace,
+  showChange,
+} = useEditorProposals({
+  inspector,
+  saveState,
+  record: () => props.record,
+  sessionCheckFailing: () => props.sessionCheck?.failing.value === true,
+  actions: props.actions,
+  openFirst: route.query.panel === 'proposals',
+});
+provide(WaitingNoticesKey, {
+  places: waiting,
+  show: (changeId) => void showChange(changeId),
+});
+
+async function openPlace(
+  { sectionKey, entryId }: OpenablePlace,
+  changeId: string,
+): Promise<void> {
+  visitPlace(changeId);
+  if (entryId !== null) {
+    selectEntry({ sectionKey, entryId });
+    return;
+  }
+  selectOutline(sectionKey);
+  await nextTick();
+  const section = globalThis.document.querySelector<HTMLElement>(
+    `[data-section-key="${CSS.escape(sectionKey)}"]`);
+  section?.closest('[data-region="inspector"]')?.scrollTo?.({ top: 0 });
+  section?.focus({ preventScroll: true });
+}
+
+async function openWaiting(): Promise<void> {
+  openProposals();
+  await nextTick();
+  globalThis.document.querySelector<HTMLElement>(
+    '[data-action="open-proposals"]')?.focus();
+}
+
+useFeedbackLink(() => (inspector.value = { kind: 'feedback' }));
+const feedback = useFeedbackSession(props.record.accepted.metadata.id);
+const openedProject = route.query.project;
 const opened = typeof openedProject === 'string'
   ? linkedEntry(document.value, openedProject)
   : undefined;
@@ -257,28 +281,14 @@ function openInspector(
           aria-hidden="true"
           class="h-5 border-l max-[42rem]:hidden"
         />
-        <h1
-          class="-mt-[0.3em] min-w-0 truncate pt-[0.3em] text-sm
-            font-semibold max-[42rem]:hidden"
-          data-resume-title
-        >
-          {{ record.current.metadata.title }}
-        </h1>
-        <SaveStatus
-          class="shrink-0 max-[42rem]:min-w-0"
-          data-testid="save-status"
-          :state="saveState"
-        />
-        <StateMark
-          v-if="displayLink !== null"
-          class="max-[42rem]:hidden"
-          :data-stamp="stampState === 'idle' ? undefined : stampState"
-          data-testid="public-mark"
+        <EditorIdentity
           :link="displayLink"
-          state="public"
+          :save-state="saveState"
+          :stamp="stampState"
+          :title="record.current.metadata.title"
         />
-        <span class="flex-1" />
         <LocaleToggle
+          compact
           :label="copy.localeLabel"
           test-id="workspace-locale"
           @pointerdown.prevent
@@ -323,99 +333,22 @@ function openInspector(
       :actions="actions"
       :record="record"
       :photo-url="photoUrl"
+      :waiting-changes="pendingCount"
       @close="publishOpen = false"
       @focus-issue="focusIssue"
     />
 
-    <aside
-      class="editor-app-rail col-start-1 row-start-2 flex flex-col items-center
-        gap-2 max-[22.5rem]:gap-1 border-r border-border bg-background p-2
-        max-[72rem]:col-start-2
-        max-[72rem]:z-20 max-[72rem]:h-14 max-[72rem]:flex-row
-        max-[72rem]:border-b max-[72rem]:border-r-0 max-[72rem]:px-3
-        max-[72rem]:py-0 max-[42rem]:col-start-1
-        max-[72rem]:data-[narrow-active=false]:pointer-events-none
-        max-[72rem]:data-[narrow-active=false]:invisible
-        max-[72rem]:data-[narrow-active=false]:opacity-0"
-      :aria-label="copy.editorTools"
-      :data-narrow-active="narrowRegion === 'editor'"
-      data-region="app-rail"
-      role="toolbar"
-    >
-      <IconButton
-        :class="railButtonClass"
-        data-action="open-document"
-        :pressed="inspector.kind === 'personal' || inspector.kind === 'section'"
-        :label="copy.document"
-        @click="inspector = { kind: 'personal' }"
-      >
-        <FileText
-          :size="20"
-          aria-hidden="true"
-        />
-      </IconButton>
-      <IconButton
-        :class="railButtonClass"
-        data-action="open-structure"
-        :pressed="inspector.kind === 'structure'"
-        :label="copy.structure"
-        @click="inspector = { kind: 'structure' }"
-      >
-        <LayoutList
-          :size="20"
-          aria-hidden="true"
-        />
-      </IconButton>
-      <IconButton
-        :class="railButtonClass"
-        data-action="open-design"
-        :pressed="inspector.kind === 'customization'"
-        :label="copy.design"
-        @click="inspector = { kind: 'customization' }"
-      >
-        <Palette
-          :size="20"
-          aria-hidden="true"
-        />
-      </IconButton>
-      <IconButton
-        :class="railButtonClass"
-        data-action="open-templates"
-        :pressed="inspector.kind === 'templates'"
-        :label="copy.templates"
-        @click="inspector = { kind: 'templates' }"
-      >
-        <Sparkles
-          :size="20"
-          aria-hidden="true"
-        />
-      </IconButton>
-      <IconButton
-        :class="railButtonClass"
-        data-action="open-photo"
-        :pressed="inspector.kind === 'photo'"
-        :label="copy.photo"
-        @click="inspector = { kind: 'photo' }"
-      >
-        <Image
-          :size="20"
-          aria-hidden="true"
-        />
-      </IconButton>
-      <span class="flex-1" />
-      <IconButton
-        :class="railButtonClass"
-        data-action="open-history"
-        :pressed="inspector.kind === 'history'"
-        :label="copy.history"
-        @click="openHistory"
-      >
-        <HistoryIcon
-          :size="20"
-          aria-hidden="true"
-        />
-      </IconButton>
-    </aside>
+    <EditorRail
+      :active="inspector.kind"
+      :change-review="changeReview"
+      :narrow-active="narrowRegion === 'editor'"
+      :announcement="railStatus"
+      :pending="pendingCount"
+      :resume-id="record.accepted.metadata.id"
+      @open-history="openHistory"
+      @open-proposals="openProposals"
+      @select="inspector = { kind: $event }"
+    />
 
     <aside
       class="editor-outline col-start-2 row-start-2 flex min-w-0 flex-col
@@ -548,7 +481,14 @@ function openInspector(
       data-responsive-region="editor"
       :data-narrow-active="narrowRegion === 'editor'"
     >
-      <Sheet>
+      <WaitingLink
+        v-if="changeReview && pendingCount > 0
+          && inspector.kind !== 'proposals'"
+        class="mb-2"
+        :count="pendingCount"
+        @open="openWaiting"
+      />
+      <Sheet v-if="inspector.kind !== 'proposals'">
         <SheetTrigger as-child>
           <Button
             class="mb-4 w-full justify-between min-[42rem]:hidden"
@@ -576,7 +516,7 @@ function openInspector(
           <nav
             ref="outlineNav"
             :aria-label="copy.resumeSections"
-            class="grid gap-1 px-2"
+            class="grid min-h-0 gap-1 overflow-y-auto px-2 py-1"
           >
             <SheetClose
               v-for="item in outline"
@@ -639,52 +579,84 @@ function openInspector(
         :actions="actions"
         :record="record"
       />
-      <PersonalDetailsPanel
-        v-if="inspector.kind === 'personal'"
-        :actions="actions"
-        :lng="record.current.metadata.lng"
-        :personal="document.personalDetails"
-      />
-      <SectionPanel
-        v-else-if="
-          inspector.kind === 'section' && selectedSection !== undefined
-        "
-        :actions="actions"
-        :section="selectedSection"
-        :section-key="inspector.key"
-        :selected-entry-id="selectedEntry"
-        @select-entry="selectEntry"
-      />
-      <StructurePanel
-        v-else-if="inspector.kind === 'structure'"
-        :actions="actions"
-        @open-section="selectOutline"
-      />
-      <CustomizationPanel
-        v-else-if="inspector.kind === 'customization'"
-        :actions="actions"
-        :record="record"
-      />
-      <TemplatePanel
-        v-else-if="inspector.kind === 'templates'"
-        :actions="actions"
-        :record="record"
-      />
-      <PhotoPanel
-        v-else-if="inspector.kind === 'photo'"
-        :actions="actions"
-        :record="record"
-      />
-      <HistoryPanel
-        v-else-if="inspector.kind === 'history'"
-        :controller="history"
-        :record="record"
-        :restore-blocked="restoreBlocked"
-        @escape="escapeHistory"
-      />
+      <KeepAlive include="ProposalsPanel">
+        <PersonalDetailsPanel
+          v-if="inspector.kind === 'personal'"
+          :actions="actions"
+          :lng="record.current.metadata.lng"
+          :personal="document.personalDetails"
+        />
+        <SectionPanel
+          v-else-if="
+            inspector.kind === 'section' && selectedSection !== undefined
+          "
+          :actions="actions"
+          :section="selectedSection"
+          :section-key="inspector.key"
+          :selected-entry-id="selectedEntry"
+          @select-entry="selectEntry"
+        />
+        <StructurePanel
+          v-else-if="inspector.kind === 'structure'"
+          :actions="actions"
+          @open-section="selectOutline"
+        />
+        <CustomizationPanel
+          v-else-if="inspector.kind === 'customization'"
+          :actions="actions"
+          :record="record"
+        />
+        <TemplatePanel
+          v-else-if="inspector.kind === 'templates'"
+          :actions="actions"
+          :record="record"
+        />
+        <PhotoPanel
+          v-else-if="inspector.kind === 'photo'"
+          :actions="actions"
+          :record="record"
+        />
+        <FeedbackPanel
+          v-else-if="inspector.kind === 'feedback'"
+          :record="record"
+          :session="feedback"
+          @open-part="
+            (key, entryId) => entryId === null
+              ? selectOutline(key)
+              : selectEntry({ sectionKey: key, entryId })
+          "
+          @open-publish="publishOpen = true"
+        />
+        <HistoryPanel
+          v-else-if="inspector.kind === 'history'"
+          :controller="history"
+          :record="record"
+          :restore-blocked="restoreBlocked"
+          @escape="escapeHistory"
+        />
+        <ProposalsPanel
+          v-else-if="inspector.kind === 'proposals'"
+          v-bind="proposalsPanel"
+          @accept="proposals.accept"
+          @accept-all="proposals.openAcceptAll"
+          @cancel-all="proposals.closeDialog"
+          @confirm-all="proposals.confirmAll"
+          @dismiss="proposals.reject"
+          @focus-handled="proposals.ackFocus"
+          @open-history="openHistory"
+          @open-place="openPlace"
+          @open-publish="publishOpen = true"
+          @reject="proposals.reject"
+          @reject-all="proposals.openRejectAll"
+          @retry-load="proposals.reload"
+        />
+      </KeepAlive>
     </aside>
 
-    <EditorRegionTabs v-model="narrowRegion" />
+    <EditorRegionTabs
+      v-model="narrowRegion"
+      :waiting="pendingCount"
+    />
 
     <SessionLostDialog
       :actions="actions"

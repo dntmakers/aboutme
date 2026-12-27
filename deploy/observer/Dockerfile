@@ -3,7 +3,10 @@ FROM docker.io/library/golang:1.27.5-alpine3.24@sha256:73ccbb50bd7aee45389a12248
 WORKDIR /src
 
 # Alpine's base image ships no CA bundle (Alpine docker image).
-RUN apk add --no-cache ca-certificates
+RUN apk add --no-cache ca-certificates \
+    && apk fetch --no-cache -o /tmp/ca ca-certificates-bundle=20261020-r0 \
+    && mkdir /tmp/ca/root \
+    && tar -xzf /tmp/ca/ca-certificates-bundle-*.apk -C /tmp/ca/root etc/ssl/certs/ca-certificates.crt
 
 COPY go.mod go.sum ./
 RUN for attempt in 1 2 3; do \
@@ -23,13 +26,40 @@ RUN case "$OWNER" in dannyota | dntmakers) ;; *) echo "OWNER must be dannyota or
 RUN CGO_ENABLED=0 go -C deploy/observer build -trimpath \
     -ldflags "-s -w -X main.version=${VERSION} -X main.commit=${COMMIT} -X main.owner=${OWNER}" \
     -o /out/observer ./cmd/observer
+RUN CGO_ENABLED=0 go -C deploy/observer list -deps -json=ImportPath,Dir,Module ./cmd/observer > /out/golist.json
 
-FROM scratch
+FROM docker.io/library/node:24.22.2-alpine3.24@sha256:8a32c8cf649a49915a66e81e7a609223c708d0adabf288ee3f4077d765542f85 AS licences
 
-COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+WORKDIR /src
+
+COPY LICENSE THIRD_PARTY_NOTICES.md ./
+COPY scripts/licences/ ./scripts/licences/
+COPY third_party/licences/ ./third_party/licences/
+
+ARG VERSION=""
+RUN --mount=type=bind,from=build,source=/go/pkg/mod,target=/go/pkg/mod \
+    --mount=type=bind,from=build,source=/usr/local/go,target=/usr/local/go \
+    --mount=type=bind,from=build,source=/out/golist.json,target=/run/golist.json \
+    node scripts/licences/generate.mjs go --image observer --list /run/golist.json \
+        --goroot /usr/local/go --version "$VERSION" --out /out/licenses
+
+FROM scratch AS runtime
+
+COPY --from=build /tmp/ca/root/etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=build /out/observer /observer
 
 USER 65532:65532
 
 ENTRYPOINT ["/observer"]
 CMD ["run", "--interval", "60s"]
+
+FROM licences AS account
+
+RUN --mount=type=bind,from=runtime,source=/,target=/rootfs \
+    --mount=type=bind,source=deploy/observer/Dockerfile,target=/run/Dockerfile \
+    node scripts/licences/generate.mjs account --image observer --rootfs /rootfs \
+        --dockerfile /run/Dockerfile --version "$VERSION" --out /out/licenses
+
+FROM runtime
+
+COPY --from=account /out/licenses /licenses

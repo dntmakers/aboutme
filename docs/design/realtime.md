@@ -59,6 +59,10 @@ its first load.
 | 2    | Conditional ETag polling every 30 seconds     | Repeated SSE failure or buffering proxy   |
 | 3    | Full page reload                              | Client cannot render the document version |
 
+The polling read sends `If-None-Match` with the revision it holds. The server
+answers `304` with no body while the resume is at that revision, because every
+change to the returned resume advances it.
+
 Three consecutive transport errors, or 60 seconds without a delivered frame,
 switch the client to polling; a delivered heartbeat restores streaming. The
 client refetches the public or preview document and renders in place without
@@ -89,6 +93,13 @@ signed-in account and anonymous `GET /live/{slug}`. Revision frames carry
 version 1 and a decimal-string revision; owner frames add the resume ID and a
 deletion flag. Public frames carry no account ID or private resume ID. Heartbeat
 frames carry only version 1, flush on admission, and repeat every 25 seconds.
+
+With change review on, an owner stream also carries a `proposals` frame with
+version 1 and either the resume ID or the library project ID whose proposals
+changed. It has no event ID and no content; the client refetches that proposal
+list. Its notifications use a separate database channel and never reach public
+streams or the preview-card scheduler
+([proposal tools contract](proposal-tools-contract.md#owner-frame)).
 
 Each stream queues a bounded number of events, then disconnects rather than
 silently dropping one. Connections are capped per task, per canonical client IP,

@@ -144,6 +144,18 @@ describe('DateRangeField', () => {
     expect(wrapper.emitted('intent')).toBeUndefined();
   });
 
+  it('offers Clear dates only when there is a date to clear', async () => {
+    const wrapper = mount(DateRangeField, {
+      props: { fieldId: 'work-dates', modelValue: undefined },
+    });
+    const clear = wrapper.get('[data-action="unset"]');
+    expect(clear.attributes('disabled')).toBeDefined();
+    await wrapper.get('[data-part="start-month"]').setValue('3');
+    expect(clear.attributes('disabled')).toBeUndefined();
+    await clear.trigger('click');
+    expect(clear.attributes('disabled')).toBeDefined();
+  });
+
   it('shows a local order error for a start after end', async () => {
     const wrapper = mount(DateRangeField, {
       props: {

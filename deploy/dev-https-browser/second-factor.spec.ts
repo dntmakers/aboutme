@@ -1,11 +1,11 @@
 import {
   expect,
-  test,
   type BrowserContext,
   type ConsoleMessage,
   type Page,
   type Route,
 } from '@playwright/test';
+import { test } from './proof-runtime';
 import { readFile, writeFile } from 'node:fs/promises';
 import { freshCSRF } from './editor-fixtures';
 import {
@@ -87,11 +87,12 @@ import {
   WARM_ROUTES,
   warmRoutes,
 } from './second-factor-pages';
+import { evidencePath } from './proof-paths';
 
 const MODE = process.env.ABOUTME_BROWSER_MODE ?? 'second-factor';
-const ENABLED_EVIDENCE_PATH = '/evidence/passkey-second-factor-proof.json';
+const ENABLED_EVIDENCE_PATH = evidencePath('passkey-second-factor-proof.json');
 const DISABLED_EVIDENCE_PATH
-  = '/evidence/passkey-enrollment-disabled-proof.json';
+  = evidencePath('passkey-enrollment-disabled-proof.json');
 
 const EXPECTED_PAGE_FAILURES: ReadonlyMap<string, readonly number[]> = new Map([
   ['/api/v1/me', [401]],
@@ -472,7 +473,7 @@ test('proves the passkey second factor over native HTTPS', async ({
     await gotoHydrated(page, '/app/settings/sessions');
     await page.locator('[data-testid^="passkey-remove-"]').last().click();
     await expect(page.getByRole('alertdialog')).toContainText(
-      'Every other device and connected agent will be signed out.',
+      'Every other device and connected AI assistant will be signed out.',
     );
     await page.locator('[data-action="passkey-remove-confirm"]').click();
     await expect(page.getByTestId('passkey-removed-success')).toBeVisible();

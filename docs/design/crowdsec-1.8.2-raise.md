@@ -121,7 +121,8 @@ successful scheduled retention and vacuum. Retain aggregate results only. The
 remain: web/token attackers cannot reset; containers lack peer/root authority;
 network attackers cannot replace signed packages; database writers cannot bless
 catalogs or leases; leaked backups keep existing custody and reset requirements.
-Digest, catalog, review, CI, and production proofs remain pending.
+The raise shipped in v0.8.25; [traceability](../plans/traceability/ac-inf.md)
+holds the proof evidence.
 
 [Release 1.8.2]: https://github.com/crowdsecurity/crowdsec/releases/tag/v1.8.2
 [upstream test]: https://github.com/crowdsecurity/crowdsec/pull/4678/files

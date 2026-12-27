@@ -37,8 +37,9 @@ var projectScopeRequests = []projectScopeRequest{
 }
 
 type listedAgentGrant struct {
-	ID     string   `json:"id"`
-	Scopes []string `json:"scopes"`
+	ID        string   `json:"id"`
+	Scopes    []string `json:"scopes"`
+	Connected bool     `json:"connected"`
 }
 
 func listAgentGrants(t *testing.T, h oauthSessionHTTPHarness) []listedAgentGrant {

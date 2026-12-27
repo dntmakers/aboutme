@@ -103,7 +103,7 @@ sudo bash <<'SH'
 set -euo pipefail
 lib=/usr/local/lib/aboutme
 tag=$("$lib/deploy-host.sh" - - release-json | jq -er .release_tag)
-operation=$("$lib/fence.sh" lock deploy "$tag")
+operation=$("$lib/fence.sh" lock notice_run "$tag")
 exec 9>>/run/aboutme/workload.lock
 flock -x -w 300 9
 "$lib/deploy-host.sh" "$operation" "$tag" app-up

@@ -1,9 +1,9 @@
 import {
   expect,
-  test,
   type Frame,
   type Page,
 } from '@playwright/test';
+import { test } from './proof-runtime';
 import { randomBytes } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import {
@@ -18,12 +18,13 @@ import {
   warmPage,
 } from './harness-lib';
 import { ALLOWED_ORIGIN } from './network-policy';
+import { evidencePath, inputPath } from './proof-paths';
 
 const ORIGIN = ALLOWED_ORIGIN;
 const CAPTURE_URL = 'http://127.0.0.1:20444/api/messages';
-const CAPTURE_TOKEN_PATH = '/uat-input/mail-capture-token';
-const EVIDENCE_PATH = '/evidence/password-proof.json';
-const DIAGNOSTIC_PATH = '/evidence/password-diagnostic.json';
+const CAPTURE_TOKEN_PATH = inputPath('mail-capture-token');
+const EVIDENCE_PATH = evidencePath('password-proof.json');
+const DIAGNOSTIC_PATH = evidencePath('password-diagnostic.json');
 let passwordStage = 'before-localization';
 let passwordDetail = 'none';
 

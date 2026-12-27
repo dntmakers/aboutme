@@ -390,7 +390,7 @@ describe('index.vue structure', () => {
       expect(choices.map((choice) => choice.attributes('data-state')))
         .toEqual(['on', 'on', 'off']);
       expect(choices.map((choice) => choice.get('dt').text())).toEqual([
-        'Public resume', 'PDF download', 'SEO and GEO',
+        'Public resume', 'PDF download', 'Show in search engines and AI',
       ]);
       expect(wrapper.findAll('[data-testid="landing-publish-state"]')
         .map((state) => state.text())).toEqual(['On', 'On', 'Off']);
