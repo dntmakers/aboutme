@@ -144,6 +144,9 @@ function registerCapability(githubEvidence: boolean): void {
       totpEnrollment: false,
       signInToView: false,
       githubEvidence,
+      changeReview: false,
+      tracks: true,
+      nativeApp: null,
     },
   }));
 }
@@ -957,7 +960,8 @@ describe('GitHub evidence settings', () => {
     });
     await mountSection();
 
-    expect(navigateTo).toHaveBeenCalledWith('/login');
+    expect(navigateTo).toHaveBeenCalledWith(
+      '/login?next=%2Fapp%2Fsettings%2Fsessions');
   });
 
   it('speaks Vietnamese and switches language without a new read', async () => {

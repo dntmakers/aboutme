@@ -1,0 +1,5 @@
+[
+  "exchangeNativeCode",
+  "getCapabilities",
+  "refreshNativeSession"
+]

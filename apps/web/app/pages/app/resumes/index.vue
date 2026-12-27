@@ -21,9 +21,13 @@ import {
   useResumeList,
 } from '../../../composables/useResumeList';
 import { useNow } from '../../../composables/useNow';
-import { useLeaveGuard } from '../../../composables/useUnsavedNavigationGuard';
+import { useReviewCounts } from '../../../composables/useReviewCounts';
+import {
+  useLeaveQuestion,
+} from '../../../composables/useUnsavedNavigationGuard';
 import { workspaceTitles } from '@/i18n/meta';
 import { projectsCopy } from '@/i18n/projects';
+import { signedOutRedirect } from '@/utils/returnPath';
 import { resumeListCopy } from '@/i18n/resume-list';
 import ProjectLeaveDialog from '@/components/projects/ProjectLeaveDialog.vue';
 
@@ -33,20 +37,14 @@ const copy = computed(() => resumeListCopy[locale.value]);
 useHead({ title: computed(() => workspaceTitles[locale.value].resumes) });
 
 const auth = useAuth();
-const list = useResumeList();
-const leaveChoice = ref<((leave: boolean) => void) | null>(null);
-
-function confirmLeave(): Promise<boolean> {
-  leaveChoice.value?.(false);
-  return new Promise((resolve) => {
-    leaveChoice.value = (leave) => {
-      leaveChoice.value = null;
-      resolve(leave);
-    };
-  });
-}
-
-useLeaveGuard(() => list.unsettled(), confirmLeave);
+const list = useResumeList({ onOpening: () => leaving.leaveFreely() });
+const reviewCounts = useReviewCounts();
+const newFeedback = computed(() => Object.fromEntries(
+  Object.values(reviewCounts.state.value.counts)
+    .map((item) => [item.resumeId, item.unseen])));
+onMounted(() => reviewCounts.watchPage());
+const leaving = useLeaveQuestion(() => list.unsettled());
+const accountChanged = useAccountChanged();
 let twinGeneration = 0;
 let twinOwner = auth.user.value?.id;
 let disposed = false;
@@ -98,6 +96,11 @@ function end(id: string): void {
   busyIds.value = next;
 }
 
+function openCreate(): void {
+  createNoticeCode.value = null;
+  createOpen.value = true;
+}
+
 async function create(
   title: string,
   lng: string | null | undefined,
@@ -133,9 +136,11 @@ function abandonCreate(intentId: string): void {
 }
 
 async function createOtherLanguage(item: ResumeSummary): Promise<void> {
+  const recheck = auth.recheckAccount();
+  if (recheck !== null && !(await recheck)) return;
   const ownerId = auth.user.value?.id;
   if (ownerId === undefined || auth.authState.value !== 'authenticated') {
-    await navigateTo('/login');
+    await navigateTo(signedOutRedirect('/app/resumes'));
     return;
   }
   const generation = twinGeneration;
@@ -152,7 +157,7 @@ async function createOtherLanguage(item: ResumeSummary): Promise<void> {
     ) return;
     if (read.kind === 'session-lost') {
       createNoticeCode.value = 'session-lost';
-      await navigateTo('/login');
+      await navigateTo(signedOutRedirect('/app/resumes'));
       return;
     }
     if (read.kind === 'rate-limited') {
@@ -188,14 +193,14 @@ async function rename(id: string, title: string): Promise<void> {
   begin(id);
   await list.rename(id, title);
   end(id);
-  renameItem.value = null;
+  if (!accountChanged.value) renameItem.value = null;
 }
 
 async function remove(id: string, title: string): Promise<void> {
   begin(id);
   await list.remove(id, title);
   end(id);
-  deleteItem.value = null;
+  if (!accountChanged.value) deleteItem.value = null;
 }
 </script>
 
@@ -218,12 +223,13 @@ async function remove(id: string, title: string): Promise<void> {
     <EditorListResumeList
       v-else
       :items="list.items.value"
+      :new-feedback="newFeedback"
       :busy-ids="[...busyIds]"
       :save-states="list.saveStates.value"
       :now="now"
       :removal-focus-id="list.removalFocusId.value"
       :removal-focus-version="list.removalFocusVersion.value"
-      @create="createOpen = true"
+      @create="openCreate"
       @other-language="createOtherLanguage"
       @rename="renameItem = $event"
       @remove="deleteItem = $event"
@@ -233,6 +239,8 @@ async function remove(id: string, title: string): Promise<void> {
       :open="createOpen"
       :busy="createBusy"
       :retained="retained"
+      :message="createMessage"
+      :session-lost="createNoticeCode === 'session-lost'"
       :resume-count="list.items.value.length"
       @close="createOpen = false"
       @submit="create"
@@ -252,13 +260,14 @@ async function remove(id: string, title: string): Promise<void> {
       @submit="remove"
     />
     <ProjectLeaveDialog
-      :open="leaveChoice !== null"
+      :open="leaving.asking.value"
       :copy="projectsCopy[locale]"
-      @stay="leaveChoice?.(false)"
-      @leave="leaveChoice?.(true)"
+      @stay="leaving.answer(false)"
+      @leave="leaving.answer(true)"
     />
     <StatusBanner
-      v-if="createMessage !== null || actionMessage !== null"
+      v-if="(createMessage !== null && !createOpen)
+        || actionMessage !== null"
       kind="info"
     >
       {{ createMessage ?? actionMessage }}

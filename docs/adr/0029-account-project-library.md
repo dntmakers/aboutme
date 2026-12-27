@@ -3,8 +3,8 @@
 Status: Accepted (2026-11-11). The owner chose the direction on 2026-11-10
 ([roadmap](../plans/roadmap.md#owner-decisions)) and approved this record, the
 [projects design](../design/projects.md) and the
-[projects contract](../design/projects-contract.md) on 2026-11-11. Nothing is
-implemented yet.
+[projects contract](../design/projects-contract.md) on 2026-11-11. Implemented
+in v0.9.
 
 ## Context
 

@@ -5,3 +5,9 @@ const ClaimAuthEmailJobsSQL = claimAuthEmailJobs
 const RequeueExpiredAuthEmailLeasesSQL = requeueExpiredAuthEmailLeases
 
 const CleanupFinishedAuthEmailJobsSQL = cleanupFinishedAuthEmailJobs
+
+const RevokeNativeSessionsPageSQL = revokeNativeSessionsPage
+
+const HasUnrevokedNativeSessionSQL = hasUnrevokedNativeSession
+
+const DeleteEndedNativeSessionTokensPageSQL = deleteEndedNativeSessionTokensPage

@@ -10,6 +10,8 @@ export interface CapabilityFlags {
   totpEnrollment?: boolean;
   signInToView?: boolean;
   githubEvidence?: boolean;
+  changeReview?: boolean;
+  tracks?: boolean;
 }
 
 export function registerCapabilities(
@@ -22,15 +24,19 @@ export function registerCapabilities(
     }
     const providers = flags.providers
       ?? (flags.providerLogin ? ['google', 'github', 'linkedin'] : []);
+    const { tracks = true, ...sent } = flags;
     return {
       data: {
-        ...flags,
+        ...sent,
         providers,
         passwordRegistration: flags.passwordRegistration ?? true,
         passkeyEnrollment: flags.passkeyEnrollment ?? false,
         totpEnrollment: flags.totpEnrollment ?? false,
         signInToView: flags.signInToView ?? false,
         githubEvidence: flags.githubEvidence ?? false,
+        changeReview: flags.changeReview ?? false,
+        ...(tracks ? { tracks } : {}),
+        nativeApp: null,
       },
     };
   });

@@ -85,11 +85,97 @@ FROM sessions
 WHERE absolute_expires_at <= sqlc.arg(cutoff)::timestamptz
   AND (ua IS NOT NULL OR ip IS NOT NULL);
 
+-- name: DeleteEndedNativeSessionTokensPage :many
+WITH batch AS MATERIALIZED (
+    SELECT ended.id, ended.absolute_expires_at
+    FROM (
+        (
+            SELECT expired.id, expired.absolute_expires_at
+            FROM sessions AS expired
+            WHERE expired.client = 'native'
+              AND expired.revoked_at IS NULL
+              AND expired.absolute_expires_at <= sqlc.arg(now)::timestamptz
+              AND (expired.absolute_expires_at, expired.id) >= (sqlc.arg(from_expires_at)::timestamptz, sqlc.arg(from_id)::uuid)
+            ORDER BY expired.absolute_expires_at, expired.id
+            LIMIT LEAST(sqlc.arg(limit_sessions)::int, 1000)
+        )
+        UNION ALL
+        (
+            SELECT revoked.id, revoked.absolute_expires_at
+            FROM sessions AS revoked
+            WHERE revoked.client = 'native'
+              AND revoked.revoked_at IS NOT NULL
+              AND (revoked.absolute_expires_at, revoked.id) >= (sqlc.arg(from_expires_at)::timestamptz, sqlc.arg(from_id)::uuid)
+            ORDER BY revoked.absolute_expires_at, revoked.id
+            LIMIT LEAST(sqlc.arg(limit_sessions)::int, 1000)
+        )
+    ) AS ended
+    ORDER BY ended.absolute_expires_at, ended.id
+    LIMIT LEAST(sqlc.arg(limit_sessions)::int, 1000)
+), doomed AS MATERIALIZED (
+    SELECT held.id, batch.id AS session_id
+    FROM batch
+    CROSS JOIN LATERAL (
+        SELECT pair.id
+        FROM native_session_tokens AS pair
+        WHERE pair.session_id = batch.id
+        LIMIT LEAST(sqlc.arg(limit_rows)::int, 5000)
+        FOR UPDATE SKIP LOCKED
+    ) AS held
+    LIMIT LEAST(sqlc.arg(limit_rows)::int, 5000)
+), deleted AS (
+    DELETE FROM native_session_tokens
+    WHERE id = ANY (ARRAY(SELECT doomed.id FROM doomed))
+)
+SELECT batch.id AS session_id, batch.absolute_expires_at, count(doomed.id)::bigint AS pairs
+FROM batch
+LEFT JOIN doomed ON doomed.session_id = batch.id
+GROUP BY batch.id, batch.absolute_expires_at
+ORDER BY batch.absolute_expires_at, batch.id;
+
+-- name: DeleteExpiredWebAuthnCeremoniesPage :execrows
+WITH candidates AS MATERIALIZED (
+    SELECT id FROM webauthn_ceremonies
+    WHERE expires_at <= sqlc.arg(cutoff)::timestamptz
+    ORDER BY expires_at, id
+    LIMIT LEAST(sqlc.arg(limit_rows)::int, 1000)
+    FOR UPDATE SKIP LOCKED
+)
+DELETE FROM webauthn_ceremonies AS ceremony
+USING candidates
+WHERE ceremony.id = candidates.id;
+
+-- name: DeleteExpiredPendingAuthenticationsPage :execrows
+WITH candidates AS MATERIALIZED (
+    SELECT id FROM pending_authentications AS pending
+    WHERE pending.expires_at <= sqlc.arg(cutoff)::timestamptz
+      AND NOT EXISTS (SELECT 1 FROM webauthn_ceremonies AS bound WHERE bound.pending_authentication_id = pending.id)
+    ORDER BY pending.expires_at, pending.id
+    LIMIT LEAST(sqlc.arg(limit_rows)::int, 1000)
+    FOR UPDATE SKIP LOCKED
+)
+DELETE FROM pending_authentications AS pending
+USING candidates
+WHERE pending.id = candidates.id;
+
+-- name: DeleteExpiredTOTPEnrollmentsPage :execrows
+WITH candidates AS MATERIALIZED (
+    SELECT id FROM totp_enrollments
+    WHERE expires_at <= sqlc.arg(cutoff)::timestamptz
+    ORDER BY expires_at, id
+    LIMIT LEAST(sqlc.arg(limit_rows)::int, 1000)
+    FOR UPDATE SKIP LOCKED
+)
+DELETE FROM totp_enrollments AS enrollment
+USING candidates
+WHERE enrollment.id = candidates.id;
+
 -- name: DeleteExpiredSessionsPage :execrows
 WITH candidates AS MATERIALIZED (
     SELECT id
     FROM sessions
     WHERE absolute_expires_at <= sqlc.arg(cutoff)::timestamptz
+      AND NOT EXISTS (SELECT 1 FROM native_session_tokens AS pair WHERE pair.session_id = sessions.id)
     ORDER BY absolute_expires_at, id
     LIMIT LEAST(sqlc.arg(limit_rows)::int, 1000)
     FOR UPDATE SKIP LOCKED
@@ -110,6 +196,13 @@ WITH candidates AS MATERIALIZED (
     SELECT id
     FROM totp_enrollments
     WHERE session_id = ANY (ARRAY(SELECT candidates.id FROM candidates))
+      AND expires_at <= sqlc.arg(now)::timestamptz
+    FOR UPDATE SKIP LOCKED
+), codes AS MATERIALIZED (
+    SELECT code_digest
+    FROM native_authorization_codes
+    WHERE (approved_by = ANY (ARRAY(SELECT candidates.id FROM candidates))
+           OR issued_session_id = ANY (ARRAY(SELECT candidates.id FROM candidates)))
       AND expires_at <= sqlc.arg(now)::timestamptz
     FOR UPDATE SKIP LOCKED
 ), doomed AS MATERIALIZED (
@@ -134,6 +227,10 @@ WITH candidates AS MATERIALIZED (
             SELECT 1 FROM totp_enrollments AS enrollment
             WHERE enrollment.session_id = candidate.id
               AND enrollment.id NOT IN (SELECT enrollments.id FROM enrollments))
+      AND NOT EXISTS (
+            SELECT 1 FROM native_authorization_codes AS code
+            WHERE (code.approved_by = candidate.id OR code.issued_session_id = candidate.id)
+              AND code.code_digest NOT IN (SELECT codes.code_digest FROM codes))
 )
 DELETE FROM sessions AS session
 USING doomed
@@ -261,3 +358,37 @@ SELECT count(*)::bigint AS backlog,
 FROM resume_checkpoints
 WHERE started_at < sqlc.arg(cutoff)::timestamptz
    OR NOT (schema_version = ANY(sqlc.arg(accepted_versions)::int[]));
+
+-- name: DeleteResumeReviewsPage :execrows
+WITH candidates AS MATERIALIZED (
+    SELECT id FROM resume_reviews
+    WHERE updated_at < sqlc.arg(cutoff)::timestamptz
+    ORDER BY updated_at, id
+    LIMIT LEAST(sqlc.arg(limit_rows)::int, 1000)
+    FOR UPDATE SKIP LOCKED
+)
+DELETE FROM resume_reviews AS review USING candidates
+WHERE review.id = candidates.id;
+
+-- name: GetResumeReviewsBacklog :one
+SELECT count(*)::bigint AS backlog,
+       COALESCE(floor(extract(epoch FROM greatest(sqlc.arg(cutoff)::timestamptz - min(updated_at), interval '0 seconds'))), 0)::bigint AS oldest_age_seconds
+FROM resume_reviews
+WHERE updated_at < sqlc.arg(cutoff)::timestamptz;
+
+-- name: DeleteReviewRemovalsPage :execrows
+WITH candidates AS MATERIALIZED (
+    SELECT id FROM review_removals
+    WHERE removed_at < sqlc.arg(cutoff)::timestamptz
+    ORDER BY removed_at, id
+    LIMIT LEAST(sqlc.arg(limit_rows)::int, 1000)
+    FOR UPDATE SKIP LOCKED
+)
+DELETE FROM review_removals AS removal USING candidates
+WHERE removal.id = candidates.id;
+
+-- name: GetReviewRemovalsBacklog :one
+SELECT count(*)::bigint AS backlog,
+       COALESCE(floor(extract(epoch FROM greatest(sqlc.arg(cutoff)::timestamptz - min(removed_at), interval '0 seconds'))), 0)::bigint AS oldest_age_seconds
+FROM review_removals
+WHERE removed_at < sqlc.arg(cutoff)::timestamptz;

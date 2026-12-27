@@ -9,6 +9,7 @@ import (
 	"danny.vn/aboutme/apps/server/internal/api"
 	"danny.vn/aboutme/apps/server/internal/auth"
 	"danny.vn/aboutme/apps/server/internal/project"
+	"danny.vn/aboutme/apps/server/internal/proposal"
 	"danny.vn/aboutme/apps/server/internal/publicstate"
 	"danny.vn/aboutme/apps/server/internal/resume"
 	"danny.vn/aboutme/apps/server/internal/resumeapi"
@@ -76,8 +77,14 @@ func mapError(err error) *clientError {
 		return &clientError{status: 429, code: "rate_limited", message: "idempotency capacity exceeded", retryAfter: capacity.RetryAfterSeconds}
 	}
 	switch {
-	case errors.Is(err, project.ErrNotFound), errors.Is(err, resume.ErrProjectNotFound):
+	case errors.Is(err, project.ErrNotFound), errors.Is(err, resume.ErrProjectNotFound), errors.Is(err, proposal.ErrNotFound):
 		return failure(404, "project_not_found", "project not found")
+	case errors.Is(err, proposal.ErrChanged):
+		return failure(409, "proposal_changed", "the proposal changed since you last loaded it")
+	case errors.Is(err, proposal.ErrStale):
+		return failure(409, "proposal_stale", "the project changed after this proposal")
+	case errors.Is(err, proposal.ErrLimit):
+		return failure(409, "proposal_limit", "the owner must decide pending changes first")
 	case errors.Is(err, project.ErrLimit):
 		return failure(409, "project_limit", "account project limit reached")
 	case errors.Is(err, project.ErrSlugTaken):

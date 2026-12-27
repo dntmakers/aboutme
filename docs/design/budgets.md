@@ -22,6 +22,9 @@ every per-account and per-IP limit, revocation deadline, and admission bound;
 the [scaling contract](scaling/README.md) and
 [policy catalog](scaling/policy-catalog.md) fix its shared pools and policies.
 
+[Feature budgets](budgets-features.md) holds the limits of the skill evidence
+view, the Knowledge pages, private tracks and shared review.
+
 ## Account project library
 
 | Budget                                | Limit                                                               | Where enforced                                       |
@@ -106,10 +109,13 @@ the [scaling contract](scaling/README.md) and
 | Retained idempotency records/account                     | ≤ 50,000 after new-key insert                                                                                                                                     | Idempotency store                                        |
 | Retained idempotency stored bytes/account                | ≤ 1 GiB after new-key insert                                                                                                                                      | Idempotency store                                        |
 | Global idempotency expiry sweep                          | hourly; 1,000/page; 10,000/run                                                                                                                                    | Privacy sweep                                            |
-| Account JSON export                                      | ≤ 25,165,824 bytes; 5/min per account and IP                                                                                                                      | Account export route                                     |
+| Account JSON export                                      | ≤ 40,894,464 bytes; 5/min per account and IP                                                                                                                      | Account export route                                     |
 | Resume checkpoints per resume                            | ≤ 50 and ≤ 2 MiB of `byte_size`                                                                                                                                   | Session rule                                             |
 | Resume checkpoint age                                    | under 30 days; daily sweep at 28 days; 1,000/page; 10,000/run                                                                                                     | Privacy sweep; reads filter at 30 days                   |
 | Resume checkpoint session                                | ends after 10 minutes idle or 1 hour                                                                                                                              | Session rule                                             |
+| Pending proposal bytes                                   | ≤ 1,048,576 of `byte_size` per proposal; ≤ 4,194,304 per account                                                                                                  | Proposing tool calls                                     |
+| Pending changes per resume proposal                      | ≤ 200                                                                                                                                                             | Proposing tool calls                                     |
+| Proposal lifetime / outcome age                          | 14 days from the first part / 7 days; daily sweep, 1,000/page, 10,000/run                                                                                         | Privacy sweep; reads filter at both ages                 |
 | Account export / photo read deadline                     | 20 s / 5 s; cancel and join                                                                                                                                       | Account export route                                     |
 | Account deletion attempts                                | 5/min per account and IP; 3 plan attempts/request                                                                                                                 | Account deletion route                                   |
 | Provider unlink attempts                                 | 5/min per account and IP                                                                                                                                          | Provider unlink route                                    |
@@ -206,6 +212,10 @@ the [scaling contract](scaling/README.md) and
 | Concurrent `/mcp` requests/user                          | ≤ 4                                                                                                                                                               | OAuth and MCP rate policies                              |
 | Live grants per user                                     | ≤ 10 (11th consent refused)                                                                                                                                       | Consent handler                                          |
 | `/mcp` request body                                      | ≤ 4,194,304 bytes                                                                                                                                                 | OAuth and MCP routes                                     |
+| Assistant guide text, per guide and language             | ≤ 16 KiB of UTF-8; `prompts/get` spends the tool call allowance                                                                                                   | MCP guide registry                                       |
+| Proposal source note                                     | 2 to 80 code points, ≤ 12 words, one line                                                                                                                         | Claim package                                            |
+| Claims per proposal                                      | Counted in the proposal's 1 MiB and the account's 4 MiB                                                                                                           | Claim package and database constraint                    |
+| Known lines compared per tool call                       | ≤ 2,000 (planned)                                                                                                                                                 | Claim package                                            |
 | OAuth request bodies                                     | ≤ 4,096 bytes                                                                                                                                                     | OAuth and MCP routes                                     |
 | Idle-client GC                                           | 24 h idle; ≤ 200 rows/sweep                                                                                                                                       | OAuth server                                             |
 
@@ -329,6 +339,23 @@ LRU bookkeeping. Evict least recently used entries until both bounds hold. The
 entry-count bound alone cannot guarantee the byte bound for maximum-size names
 and redirect lists. Rate-limiter key bounds and overflow remain the runtime
 bounds above; in-flight state contains only admitted fetches.
+
+## Native app sessions
+
+[Mobile sign-in](mobile-auth.md) and its
+[rotation rules](mobile-auth-rotation.md) add these bounds when they ship.
+
+| Bound                               | Value                                                                                                                                  |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Authorization code                  | 60 s, one use                                                                                                                          |
+| Access token / refresh token        | 15 min / one use, within the 30-day idle and 90-day absolute session                                                                   |
+| Live native sessions per account    | ≤ 10; the next sign-in revokes the least recently seen, recorded to the minute                                                         |
+| Exchange, refresh and reauth per IP | ≤ 120/min together                                                                                                                     |
+| Refresh per session                 | ≤ 10/min                                                                                                                               |
+| Approval per account and IP         | Counts as a privileged OAuth start                                                                                                     |
+| Request body                        | ≤ 4 KiB                                                                                                                                |
+| Token pairs per session             | ≤ 10,000, kept until the session ends; an app that is always open needs about 9,260 in 90 days; daily sweep, 5,000/page, 2,000,000/run |
+| Expired code cleanup                | ≤ 200 rows per approval                                                                                                                |
 
 ## Viewer analytics
 

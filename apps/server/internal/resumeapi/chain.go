@@ -30,7 +30,7 @@ type routeChains struct {
 	read          api.Middleware
 	write         api.Middleware
 	upload        api.Middleware
-	session       api.Middleware
+	session       func(operation string) api.Middleware
 	csrfJSON      api.Middleware
 	csrfMultipart api.Middleware
 }
@@ -43,10 +43,12 @@ func (s *Service) newRouteChains() routeChains {
 		})
 	}
 	return routeChains{
-		read:          common(resumeReadRequests, time.Minute),
-		write:         common(resumeWriteRequests, time.Minute),
-		upload:        common(resumeUploadRequests, time.Hour),
-		session:       auth.RequireSession(s.sessions),
+		read:   common(resumeReadRequests, time.Minute),
+		write:  common(resumeWriteRequests, time.Minute),
+		upload: common(resumeUploadRequests, time.Hour),
+		session: func(operation string) api.Middleware {
+			return auth.RequireOperationSession(s.sessions, operation)
+		},
 		csrfJSON:      auth.RequireCSRF(s.publicOrigin),
 		csrfMultipart: auth.RequireCSRFMultipart(s.publicOrigin),
 	}
@@ -66,11 +68,12 @@ func (s *Service) AllowSlugClaim(accountID uuid.UUID, now time.Time) bool {
 }
 
 func (c routeChains) wrap(route routeSpec, handler http.Handler) http.Handler {
+	session := c.session(route.Operation)
 	if !route.Mutation {
-		return c.session(c.read(handler))
+		return session(c.read(handler))
 	}
 	if route.Upload {
-		return c.session(c.csrfMultipart(c.upload(handler)))
+		return session(c.csrfMultipart(c.upload(handler)))
 	}
-	return c.session(c.csrfJSON(c.write(handler)))
+	return session(c.csrfJSON(c.write(handler)))
 }

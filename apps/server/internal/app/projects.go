@@ -22,5 +22,6 @@ func NewProjects(deps ProjectDependencies) *projectapi.Service {
 		Sessions: deps.Sessions, PublicOrigin: deps.Config.PublicOrigin,
 		ReadLimit: deps.Resumes.ReadAdmission(), WriteLimit: deps.Resumes.WriteAdmission(),
 		AllowSlug: deps.Resumes.AllowSlugClaim, Links: deps.Resumes, Evidence: deps.Evidence,
+		ChangeReviewEnabled: deps.Config.ChangeReviewEnabled,
 	})
 }

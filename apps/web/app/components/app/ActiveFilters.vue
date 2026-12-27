@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import type { FilterControlCopy } from '@/i18n/filters';
 
 const props = defineProps<{
-  readonly prefix: 'showcase' | 'gallery';
+  readonly prefix: 'showcase' | 'gallery' | 'tracks';
   readonly chips: readonly { kind: string; label: string }[];
   readonly copy: FilterControlCopy;
   readonly disabled?: boolean;
@@ -108,5 +108,12 @@ function onRemove(kind: string): void {
   background: transparent;
   color: var(--link);
   text-decoration: underline;
+}
+
+@media (pointer: coarse) {
+  .showcase-chip,
+  .showcase-clear-all {
+    height: 44px;
+  }
 }
 </style>

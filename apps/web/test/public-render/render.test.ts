@@ -95,6 +95,18 @@ const SCRIPT_VERSION = 'fedcba9876543210';
 const VERSIONS = { style: STYLE_VERSION, script: SCRIPT_VERSION };
 
 describe('public Vue worker document', () => {
+  it('names a Vietnamese resume CV in JSON-LD', async () => {
+    const base = request();
+    const html = await renderPublicResume({
+      ...base,
+      publicResume: { ...base.publicResume, lng: 'vi-VN' },
+    }, VERSIONS);
+
+    expect(html).toContain(
+      '"name":"Ada \\u003c\\u0026\\u003e Lovelace — CV",',
+    );
+  });
+
   it('uses the Go JSON-LD bytes and a complete titled document', async () => {
     const html = await renderPublicResume(request(), VERSIONS);
     await expect(renderPublicResume(request(), VERSIONS))

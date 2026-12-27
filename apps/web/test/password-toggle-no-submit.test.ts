@@ -179,7 +179,8 @@ describe('buttons in forms', () => {
       const source = readFileSync(file, 'utf8');
       const template = source.slice(source.indexOf('<template>'));
       if (!template.includes('<form')) continue;
-      for (const match of template.matchAll(/<Button\b([^>]*)>/gu)) {
+      const tags = /<Button\b((?:[^>"']|"[^"]*"|'[^']*')*)>/gu;
+      for (const match of template.matchAll(tags)) {
         const attrs = match[1] ?? '';
         if (!/(^|\s):?type=/u.test(attrs) && !/\bas-child\b/u.test(attrs)) {
           untyped.push(`${file}: ${attrs.trim().split(/\s+/u)[0]}`);

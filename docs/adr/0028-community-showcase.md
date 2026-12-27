@@ -99,3 +99,6 @@ document stores no template identity.
 - 2026-10-02: The owner approved the operator-deletion privacy text.
 - 2026-11-01: Corrected the approval and assessment wording; release evidence
   gaps remain in the traceability record.
+- 2026-12-25: The `account-delete` command also removes a disposable proof
+  account whose temporary second factor cannot be removed, because that account
+  has no other recovery path.

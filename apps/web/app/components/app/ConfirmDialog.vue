@@ -8,23 +8,26 @@ import {
 } from 'vue';
 import {
   AlertDialog,
+  AlertDialogBody,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
+  AlertDialogIntro,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
+import HeldWorkNotice from './HeldWorkNotice.vue';
 import StatusBanner from './StatusBanner.vue';
 
 const props = withDefaults(
   defineProps<{
     readonly open: boolean;
     readonly title: string;
-    readonly description: string;
+    readonly description?: string;
     readonly confirmLabel: string;
     readonly cancelLabel?: string;
     readonly destructive?: boolean;
@@ -61,7 +64,9 @@ function captureOpener(): void {
 }
 function restoreOpener(): void {
   const element = opener.value;
-  if (!element?.isConnected) {
+  const closing = Boolean(element?.closest(
+    '[data-slot="dialog-content"][data-state="closed"]'));
+  if (!element?.isConnected || closing) {
     restorePending.value = false;
     return;
   }
@@ -111,36 +116,53 @@ function onEscape(event: Event): void {
     <AlertDialogContent
       :class="cn(props.class)"
       :aria-busy="busy || undefined"
+      v-bind="description === undefined
+        ? { 'aria-describedby': undefined }
+        : {}"
       @close-auto-focus="onCloseAutoFocus"
       @escape-key-down="onEscape"
       @open-auto-focus="onOpenAutoFocus"
     >
       <AlertDialogHeader>
         <AlertDialogTitle>{{ title }}</AlertDialogTitle>
-        <AlertDialogDescription>{{ description }}</AlertDialogDescription>
-        <slot name="header-actions" />
       </AlertDialogHeader>
-      <StatusBanner
-        v-if="error !== undefined"
-        kind="error"
-      >
-        {{ error }}
-      </StatusBanner>
-      <div
-        v-if="confirmText !== undefined"
-        class="grid gap-1.5"
-      >
-        <Label :for="confirmId">{{ inputLabel }}</Label>
-        <Input
-          :id="confirmId"
-          v-model="typed"
-          autocomplete="off"
-          :disabled="busy"
-        />
-      </div>
+      <AlertDialogBody>
+        <AlertDialogIntro>
+          <AlertDialogDescription v-if="description !== undefined">
+            {{ description }}
+          </AlertDialogDescription>
+          <div
+            v-if="$slots['header-actions']"
+            class="flex justify-center sm:justify-start"
+          >
+            <slot name="header-actions" />
+          </div>
+          <HeldWorkNotice />
+        </AlertDialogIntro>
+        <StatusBanner
+          v-if="error !== undefined"
+          kind="error"
+        >
+          {{ error }}
+          <slot name="error-action" />
+        </StatusBanner>
+        <div
+          v-if="confirmText !== undefined"
+          class="grid gap-1.5"
+        >
+          <Label :for="confirmId">{{ inputLabel }}</Label>
+          <Input
+            :id="confirmId"
+            v-model="typed"
+            autocomplete="off"
+            :disabled="busy"
+          />
+        </div>
+      </AlertDialogBody>
       <AlertDialogFooter>
         <Button
           ref="cancelButton"
+          class="pointer-coarse:min-h-11"
           :data-action="cancelAction"
           :disabled="busy"
           type="button"
@@ -151,6 +173,7 @@ function onEscape(event: Event): void {
         </Button>
         <Button
           ref="confirmButton"
+          class="pointer-coarse:min-h-11"
           :data-action="confirmAction"
           :disabled="!canConfirm"
           type="button"

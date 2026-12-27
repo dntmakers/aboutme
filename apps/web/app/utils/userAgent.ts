@@ -60,3 +60,12 @@ export function describeUserAgent(ua: string, copy = englishCopy): string {
     ? `${browser.name} ${browser.major}`
     : copy.on(`${browser.name} ${browser.major}`, operatingSystem);
 }
+
+const NATIVE_APP_USER_AGENT
+  = /^aboutme-app\/[^ ]+ \([0-9]+; (ios|android);/u;
+
+export function nativeAppPlatform(ua: string): 'iOS' | 'Android' | null {
+  const platform = NATIVE_APP_USER_AGENT.exec(ua)?.[1];
+  if (platform === undefined) return null;
+  return platform === 'ios' ? 'iOS' : 'Android';
+}

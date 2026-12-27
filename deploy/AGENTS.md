@@ -5,6 +5,7 @@
 |Path|Role|
 |-|-|
 |`vn/`|[Live Vietnam host and infrastructure](vn/AGENTS.md)|
+|`vn/pull/`|[Pull deployment host program](vn/pull/AGENTS.md)|
 |`caddy/`|[Route and client-IP boundary](caddy/AGENTS.md)|
 |`observer/`|[Independent deployment transparency program](observer/AGENTS.md)|
 |`dev-https-browser/`|[QA proofs and devops browser runner](dev-https-browser/AGENTS.md)|

@@ -19,11 +19,11 @@ export const GUIDE_DETAILS = {
     code: [
       'Thêm máy chủ cho mọi dự án của bạn:',
       'Đăng nhập. Trên trang aboutme.vn, kiểm tra bên yêu cầu truy cập là '
-      + 'claude.ai và nơi quay lại là ứng dụng trên máy tính này '
+      + 'claude.ai và nơi quay lại là trợ lý trên thiết bị này '
       + '(localhost), rồi chọn Cho phép. Bạn cần cho phép mỗi lần '
       + 'đăng nhập lại.',
-      'Để gỡ, chạy claude mcp remove aboutme, rồi vào Cài đặt > Tác nhân '
-      + 'đã kết nối trên aboutme.vn để thu hồi quyền của Claude Code.',
+      'Để gỡ, chạy claude mcp remove aboutme, rồi vào Cài đặt > Trợ lý '
+      + 'AI đã kết nối trên aboutme.vn để thu hồi quyền của Claude Code.',
     ],
     trouble: [
       'Claude báo không kết nối được.',
@@ -31,10 +31,10 @@ export const GUIDE_DETAILS = {
       + 'hay dấu gạch chéo ở cuối. Gỡ connector rồi thêm lại.',
       'Trang cấp quyền báo yêu cầu không hợp lệ.',
       'Yêu cầu đã hết hạn hoặc đã được dùng. Bắt đầu kết nối lại từ trợ lý.',
-      'Trang báo bạn đã có 10 trợ lý được kết nối.',
+      'Trang báo bạn đã có 10 trợ lý AI được kết nối.',
       'Thu hồi một trợ lý cũ trong Cài đặt, rồi kết nối lại.',
       'Báo quá nhiều lần thử.',
-      'aboutme.vn giới hạn số lần ứng dụng đăng ký và đăng nhập. '
+      'aboutme.vn giới hạn số lần trợ lý đăng ký và đăng nhập. '
       + 'Đợi đến một giờ rồi thử lại.',
       'Trợ lý không tạo được CV mới.',
       'Mỗi tài khoản có tối đa ba CV. Xóa một CV hoặc để trợ lý sửa CV có sẵn.',
@@ -49,10 +49,18 @@ export const GUIDE_DETAILS = {
       + 'công ty, ngày tháng và số liệu.',
       'Viết lại các gạch đầu dòng ở công việc gần nhất để nêu kết quả '
       + 'trước, nhưng không thêm điều tôi chưa làm.',
+      'Đánh giá CV “Backend 2026” của tôi theo hướng dẫn của aboutme.',
+      'So sánh CV “Backend 2026” của tôi với tin tuyển dụng này theo '
+      + 'hướng dẫn của aboutme: (dán tin vào đây)',
+      'Dựa trên CV “Backend 2026”, tôi cần làm gì để ứng tuyển vị trí '
+      + 'Senior Backend Engineer? Hãy dùng hướng dẫn lộ trình nghề nghiệp '
+      + 'của aboutme.',
+      'Giúp tôi luyện phỏng vấn với CV “Backend 2026” và tin tuyển dụng '
+      + 'này theo hướng dẫn của aboutme: (dán tin vào đây)',
     ],
     privacy: [
       'Bạn duyệt từng kết nối trên aboutme.vn. Trang cấp quyền ghi tên '
-      + 'ứng dụng, nơi bạn sẽ quay lại, và hai quyền: Đọc CV và '
+      + 'trợ lý, nơi bạn sẽ quay lại, và hai quyền: Đọc CV và '
       + 'Chỉnh sửa CV.',
       'Chỉ cho phép yêu cầu do chính bạn vừa bắt đầu. Nếu trang cấp quyền '
       + 'mở ra khi bạn không kết nối gì, hãy chọn Từ chối.',
@@ -60,7 +68,7 @@ export const GUIDE_DETAILS = {
       + 'chỉ nhận một mã truy cập riêng mà bạn thu hồi được.',
       'Nội dung trợ lý đọc được sẽ đến dịch vụ AI bạn chọn và theo chính '
       + 'sách của dịch vụ đó. Xem Chính sách quyền riêng tư.',
-      'Thu hồi bất cứ lúc nào trong Cài đặt > Tác nhân đã kết nối. '
+      'Thu hồi bất cứ lúc nào trong Cài đặt > Trợ lý AI đã kết nối. '
       + 'Yêu cầu tiếp theo của trợ lý sẽ bị từ chối; các thay đổi đã lưu '
       + 'vẫn còn.',
     ],
@@ -73,17 +81,17 @@ export const GUIDE_DETAILS = {
       + 'Leave Advanced settings empty.',
       'Choose Add. If Claude shows Connect, choose it.',
       'An aboutme.vn page opens. Sign in if asked, check that the request '
-      + 'names Claude and returns to claude.ai, then choose Approve.',
+      + 'names Claude and returns to claude.ai, then choose Allow.',
       'In a chat, choose +, then Connectors, and turn on aboutme.vn.',
     ],
     code: [
       'Add the server for all your projects:',
       'Sign in. On the aboutme.vn page, check that claude.ai is requesting '
-      + 'access and approval returns to an app on this computer '
-      + '(localhost), then choose Approve. You need to approve each time '
+      + 'access and you return to an assistant on this device '
+      + '(localhost), then choose Allow. You need to allow it each time '
       + 'you sign in again.',
       'To remove it, run claude mcp remove aboutme, then revoke Claude '
-      + 'Code\'s access in aboutme.vn Settings > Connected agents.',
+      + 'Code\'s access in aboutme.vn Settings > Connected AI assistants.',
     ],
     trouble: [
       'Claude says it could not connect.',
@@ -92,10 +100,10 @@ export const GUIDE_DETAILS = {
       'The approval page says the request is invalid.',
       'The request expired or was already used. Start the connection '
       + 'again from your assistant.',
-      'The page says you already have 10 connected agents.',
+      'The page says you already have 10 connected AI assistants.',
       'Revoke an old one in Settings, then connect again.',
       'It says there were too many attempts.',
-      'aboutme.vn limits how often apps register and sign in. '
+      'aboutme.vn limits how often assistants register and sign in. '
       + 'Wait up to an hour and try again.',
       'The assistant cannot create a resume.',
       'Each account holds at most three resumes. Delete one, or have '
@@ -111,18 +119,25 @@ export const GUIDE_DETAILS = {
       + 'names, dates, and numbers exactly.',
       'Rewrite the bullets in my latest job to lead with results, '
       + 'without adding anything I did not do.',
+      'Review my resume “Backend 2026” with the aboutme guide.',
+      'Compare my resume “Backend 2026” with this job post using the '
+      + 'aboutme guide: (paste the post here)',
+      'From my resume “Backend 2026”, what should I do next to apply for '
+      + 'a Senior Backend Engineer role? Use the aboutme career path guide.',
+      'Help me practice for an interview with my resume “Backend 2026” '
+      + 'and this job post, using the aboutme guide: (paste the post here)',
     ],
     privacy: [
       'You approve each connection on aboutme.vn. The approval page names '
-      + 'the app, where you return, and two permissions: Read resumes '
+      + 'the assistant, where you return, and two permissions: Read resumes '
       + 'and Write resumes.',
-      'Approve only a request you just started. If an approval page opens '
+      'Allow only a request you just started. If an approval page opens '
       + 'when you did not connect anything, choose Deny.',
       'The assistant never gets your password or sign-in session, only '
       + 'its own access token, which you can revoke.',
       'Content the assistant reads goes to the AI service you chose, '
       + 'under that service\'s policy. See the Privacy Policy.',
-      'Revoke any time in Settings > Connected agents. The assistant\'s '
+      'Revoke any time in Settings > Connected AI assistants. The assistant\'s '
       + 'next request is refused; changes it already saved stay.',
     ],
   },
@@ -178,11 +193,11 @@ export async function expectGuideInstructions(
 
 export async function expectGuideLists(page: Page): Promise<void> {
   for (const [selector, count] of [
-    ['[data-testid="guide-can"] ul', 6],
-    ['[data-testid="guide-cannot"] ul', 5],
+    ['[data-testid="guide-can"] ul', 9],
+    ['[data-testid="guide-cannot"] ul', 6],
     ['[data-testid="guide-claude"] ol:first-of-type', 6],
     ['[data-testid="guide-claude"] ol:last-of-type', 3],
-    ['[data-testid="guide-try-request"] ul', 3],
+    ['[data-testid="guide-try-request"] ul', 7],
     ['[data-testid="guide-privacy"] ul', 5],
   ] as const) {
     const list = page.locator(selector);
@@ -203,10 +218,10 @@ export async function expectGuideInstructionIcons(
   for (const [id, icon, color, count] of [
     ['guide-can', '.lucide-check', theme === 'light'
       ? 'rgb(67, 54, 201)'
-      : 'rgb(181, 155, 219)', 6],
+      : 'rgb(181, 155, 219)', 9],
     ['guide-cannot', '.lucide-minus', theme === 'light'
       ? 'rgb(85, 81, 125)'
-      : 'rgb(163, 149, 159)', 5],
+      : 'rgb(163, 149, 159)', 6],
   ] as const) {
     const icons = page.getByTestId(id).locator(icon);
     await expect(icons, 'Guide instruction icons.').toHaveCount(count);

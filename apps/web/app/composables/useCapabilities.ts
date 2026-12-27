@@ -26,11 +26,14 @@ export interface UseCapabilitiesReturn {
   totpEnrollment: ComputedRef<boolean>;
   signInToView: ComputedRef<boolean>;
   githubEvidence: ComputedRef<boolean>;
+  changeReview: ComputedRef<boolean>;
+  tracks: ComputedRef<boolean>;
   resolved: ComputedRef<boolean>;
+  refresh: () => Promise<void>;
 }
 
 export function useCapabilities(): UseCapabilitiesReturn {
-  const { data, status, error } = useFetch<CapabilitiesEnvelope>(
+  const { data, status, error, refresh } = useFetch<CapabilitiesEnvelope>(
     '/api/v1/capabilities',
     { server: false, credentials: 'omit', cache: 'no-store' },
   );
@@ -56,6 +59,10 @@ export function useCapabilities(): UseCapabilitiesReturn {
   const githubEvidence = computed(
     () => data.value?.data?.githubEvidence === true,
   );
+  const changeReview = computed(
+    () => data.value?.data?.changeReview === true,
+  );
+  const tracks = computed(() => data.value?.data?.tracks === true);
   const passwordRegistration = computed(
     () => data.value?.data?.passwordRegistration !== false,
   );
@@ -74,6 +81,9 @@ export function useCapabilities(): UseCapabilitiesReturn {
     totpEnrollment,
     signInToView,
     githubEvidence,
+    changeReview,
+    tracks,
     resolved,
+    refresh: () => refresh(),
   };
 }

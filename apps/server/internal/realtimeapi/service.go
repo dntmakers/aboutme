@@ -54,6 +54,7 @@ type Dependencies struct {
 	TrustedProxies api.TrustedProxies
 	Clock          func() time.Time
 	ViewPassKey    []byte
+	ChangeReview   bool
 }
 
 type Service struct {
@@ -89,7 +90,7 @@ func New(dependencies Dependencies) (*Service, error) {
 }
 
 func (s *Service) RegisterRoutes(mux *http.ServeMux) {
-	owner := auth.RequireSession(s.dependencies.Sessions)(http.HandlerFunc(s.owner))
+	owner := auth.RequireOperationSession(s.dependencies.Sessions, "getOwnerEvents")(http.HandlerFunc(s.owner))
 	mux.Handle("/api/v1/events", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.EscapedPath() != "/api/v1/events" {
 			streamError(w, http.StatusNotFound)
@@ -127,7 +128,13 @@ func (s *Service) owner(w http.ResponseWriter, r *http.Request) {
 		current, err := s.dependencies.Store.GetSessionByID(checkCtx, session.ID)
 		return err == nil && current.UserID == session.UserID && auth.RequireLiveSession(current, s.dependencies.Clock()) == nil
 	}
-	s.stream(r.Context(), w, r, subscription, validSession, true)
+	ctx := r.Context()
+	if expiresAt, native := auth.NativeAccessExpiry(ctx); native {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, expiresAt.Sub(s.dependencies.Clock()))
+		defer cancel()
+	}
+	s.stream(ctx, w, r, subscription, validSession, true)
 }
 
 func (s *Service) servePublic(w http.ResponseWriter, r *http.Request) {
@@ -243,7 +250,10 @@ func (s *Service) stream(ctx context.Context, w http.ResponseWriter, r *http.Req
 				return
 			default:
 			}
-			frame, err := revisionFrame(change, owner)
+			if change.Proposals && (!owner || !s.dependencies.ChangeReview) {
+				continue
+			}
+			frame, err := changeFrame(change, owner)
 			if err != nil || !writeFrame(frame) {
 				return
 			}
@@ -256,6 +266,31 @@ func (s *Service) stream(ctx context.Context, w http.ResponseWriter, r *http.Req
 			}
 		}
 	}
+}
+
+func changeFrame(change realtime.Change, owner bool) (string, error) {
+	if change.Proposals {
+		return proposalFrame(change)
+	}
+	return revisionFrame(change, owner)
+}
+
+func proposalFrame(change realtime.Change) (string, error) {
+	frame := struct {
+		Version   int        `json:"version"`
+		ResumeID  *uuid.UUID `json:"resume_id,omitempty"`
+		ProjectID *uuid.UUID `json:"project_id,omitempty"`
+	}{Version: 1}
+	if change.ProjectID != uuid.Nil {
+		frame.ProjectID = &change.ProjectID
+	} else {
+		frame.ResumeID = &change.ResumeID
+	}
+	encoded, err := json.Marshal(frame)
+	if err != nil {
+		return "", fmt.Errorf("realtimeapi: encode proposal frame: %w", err)
+	}
+	return "event: proposals\ndata: " + string(encoded) + "\n\n", nil
 }
 
 func revisionFrame(change realtime.Change, owner bool) (string, error) {

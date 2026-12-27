@@ -54,7 +54,8 @@ function resumePath(id: string): string {
   >
     <h2
       id="project-resumes-title"
-      class="text-lg font-bold"
+      class="scroll-mt-20 text-lg font-bold"
+      tabindex="-1"
     >
       {{ copy.resumesSection }}
     </h2>

@@ -86,6 +86,14 @@ type fakeMCP struct {
 	noTokenDate     bool
 	probeStatus     int
 	probeDateOffset time.Duration
+	changeReview    bool
+}
+
+func (f *fakeMCP) outcome() string {
+	if f.changeReview {
+		return "saved"
+	}
+	return ""
 }
 
 func newFakeMCP(t *testing.T, withPhoto bool) *fakeMCP {
@@ -114,6 +122,9 @@ func (f *fakeMCP) ListTools(context.Context, *mcp.ListToolsParams) (*mcp.ListToo
 	tools := make([]*mcp.Tool, 0, len(requiredTools))
 	for _, name := range requiredTools {
 		tools = append(tools, &mcp.Tool{Name: name})
+	}
+	if f.changeReview {
+		tools = append(tools, &mcp.Tool{Name: reviewTool})
 	}
 	return &mcp.ListToolsResult{Tools: tools}, nil
 }
@@ -145,9 +156,13 @@ func (f *fakeMCP) CallTool(_ context.Context, params *mcp.CallToolParams) (*mcp.
 	f.authSeq, f.authDate = f.seq, f.now
 	switch params.Name {
 	case "list_resumes":
-		listing := make([]resumeSummary, 0, len(f.order))
+		listing := make([]listedResume, 0, len(f.order))
 		for _, id := range f.order {
-			listing = append(listing, f.resumes[id].summary)
+			item := listedResume{resumeSummary: f.resumes[id].summary}
+			if f.changeReview {
+				item.Review = &listedReview{resumeReview: resumeReview{Effective: item.Live}}
+			}
+			listing = append(listing, item)
 		}
 		return fakeResult(listedResumes{Resumes: listing}), nil
 	case "get_resume":
@@ -182,7 +197,11 @@ func (f *fakeMCP) getResume(arguments map[string]any) (*mcp.CallToolResult, erro
 			item.summary.Revision = bumpRevision(item.summary.Revision)
 		}
 	}
-	return fakeResult(getResumeResult{State: resumeState{resumeSummary: item.summary, Document: item.document}}), nil
+	result := getResumeResult{State: resumeState{resumeSummary: item.summary, Document: item.document}}
+	if f.changeReview {
+		result.Review = &resumeReview{Effective: item.summary.Live}
+	}
+	return fakeResult(result), nil
 }
 
 func (f *fakeMCP) create(arguments map[string]any) (*mcp.CallToolResult, error) {
@@ -209,7 +228,7 @@ func (f *fakeMCP) create(arguments map[string]any) (*mcp.CallToolResult, error) 
 	summary.CreatedAt, summary.UpdatedAt = f.now, f.now
 	f.resumes[id] = &fakeResume{summary: summary, document: payload}
 	f.order = append(f.order, id)
-	response := mutationResult{Revision: "1", State: resumeState{resumeSummary: summary, Document: payload}}
+	response := mutationResult{Outcome: f.outcome(), Revision: "1", State: resumeState{resumeSummary: summary, Document: payload}}
 	f.idempotency[key] = fakeIdempotent{payloadDigest: digest(payload), response: response}
 	if f.loseCreate {
 		return nil, errFakeLost
@@ -236,7 +255,7 @@ func (f *fakeMCP) upload(arguments map[string]any) (*mcp.CallToolResult, error) 
 	if f.uploadLose {
 		return nil, errFakeLost
 	}
-	return fakeResult(mutationResult{Revision: item.summary.Revision, State: resumeState{resumeSummary: item.summary, Document: item.document}}), nil
+	return fakeResult(mutationResult{Outcome: f.outcome(), Revision: item.summary.Revision, State: resumeState{resumeSummary: item.summary, Document: item.document}}), nil
 }
 
 func (f *fakeMCP) crop(arguments map[string]any) (*mcp.CallToolResult, error) {
@@ -261,7 +280,7 @@ func (f *fakeMCP) crop(arguments map[string]any) (*mcp.CallToolResult, error) {
 	}
 	item.document = withDocumentPhoto(f.t, item.document, &schema.Photo{Key: "resumes/target/photo.jpg", Crop: &schema.PhotoCrop{X: number("x"), Y: number("y"), Width: number("width"), Height: number("height")}})
 	item.summary.Revision = bumpRevision(item.summary.Revision)
-	return fakeResult(mutationResult{Revision: item.summary.Revision, State: resumeState{resumeSummary: item.summary, Document: item.document}}), nil
+	return fakeResult(mutationResult{Outcome: f.outcome(), Revision: item.summary.Revision, State: resumeState{resumeSummary: item.summary, Document: item.document}}), nil
 }
 
 func (f *fakeMCP) mark() uint64 { f.mu.Lock(); defer f.mu.Unlock(); return f.seq }

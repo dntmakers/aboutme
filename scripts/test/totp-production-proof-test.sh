@@ -121,7 +121,7 @@ copy_browser_sources() {
   local source=$1 destination=$2 file
   local -a spec_sources=()
   mapfile -t spec_sources <"$source/spec-sources.txt"
-  for file in Dockerfile package.json pnpm-lock.yaml pnpm-workspace.yaml run.sh verify-evidence.mjs \
+  for file in Dockerfile package.json pnpm-lock.yaml pnpm-workspace.yaml run.sh proof-modes.sh verify-evidence.mjs \
     spec-sources.txt "${spec_sources[@]}"; do
     cp "$source/$file" "$destination/"
   done
@@ -190,7 +190,7 @@ esac
 exec "$STUB_REAL_STAT" "$@"
 STUB
 export STUB_REAL_PYTHON
-STUB_REAL_PYTHON=$(command -v python3)
+STUB_REAL_PYTHON=$(python3 -c 'import sys; print(sys.executable)')
 cat >"$WORK/bin/python3" <<'STUB'
 #!/usr/bin/env bash
 set -Eeuo pipefail

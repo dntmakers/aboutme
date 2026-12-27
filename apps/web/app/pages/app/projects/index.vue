@@ -2,9 +2,12 @@
 import { Plus } from '@lucide/vue';
 import { nextTick } from 'vue';
 
+import { shellGutters } from '@/components/app/shellGutters';
 import StatusBanner from '@/components/app/StatusBanner.vue';
+import KnowledgeLink from '@/components/knowledge/KnowledgeLink.vue';
 import ProjectCreateDialog
   from '@/components/projects/ProjectCreateDialog.vue';
+import ProjectLeaveDialog from '@/components/projects/ProjectLeaveDialog.vue';
 import ProjectList from '@/components/projects/ProjectList.vue';
 import ProjectReleaseDialog
   from '@/components/projects/ProjectReleaseDialog.vue';
@@ -12,6 +15,7 @@ import {
   PROJECT_LIMIT,
   type Project,
 } from '@/components/projects/projectDocument';
+import { takeDeletedByAccept } from '@/components/projects/projectReview';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -20,7 +24,9 @@ import {
   type ReleaseKind,
 } from '@/composables/projectsApi';
 import { useProjectList } from '@/composables/useProjects';
+import { useLeaveQuestion } from '@/composables/useUnsavedNavigationGuard';
 import { workspaceTitles } from '@/i18n/meta';
+import { projectProposalsCopy } from '@/i18n/project-proposals';
 import { projectsCopy } from '@/i18n/projects';
 
 const locale = useRouteLocale();
@@ -31,7 +37,16 @@ const auth = useAuth();
 const { providerLogin } = useCapabilities();
 const now = useNow();
 const api = createProjectsApi();
-const list = useProjectList(locale, { api, auth });
+const leaving = useLeaveQuestion();
+const list = useProjectList(locale, {
+  api,
+  auth,
+  navigate: (path) => {
+    leaving.leaveFreely();
+    return navigateTo(path);
+  },
+});
+const deletedByAccept = takeDeletedByAccept();
 const createOpen = ref(false);
 const release = ref<{ kind: ReleaseKind; project: Project } | null>(null);
 const action = createReleaseAction({
@@ -96,7 +111,8 @@ function closeRelease(): void {
 
 <template>
   <main
-    class="mx-auto w-full max-w-[78rem] space-y-6 px-4 py-10 sm:py-12"
+    :class="shellGutters"
+    class="w-full space-y-6 py-10 sm:py-12"
     data-testid="projects-page"
   >
     <div class="flex flex-wrap items-end justify-between gap-4">
@@ -114,6 +130,19 @@ function closeRelease(): void {
         >
           {{ copy.lead }}
         </p>
+        <NuxtLink
+          v-if="!empty"
+          class="mt-1 inline-flex items-center text-sm font-semibold text-link
+            hover:underline focus-visible:underline pointer-coarse:min-h-11"
+          data-testid="projects-skills-link"
+          to="/app/skills"
+        >
+          {{ copy.skillsLink }}
+        </NuxtLink>
+        <KnowledgeLink
+          class="mt-1"
+          slug="projects-as-proof"
+        />
       </div>
       <div
         v-if="view.kind === 'ready' && !empty"
@@ -134,6 +163,14 @@ function closeRelease(): void {
         </Button>
       </div>
     </div>
+    <StatusBanner
+      v-if="deletedByAccept !== null"
+      focus-on-mount
+      kind="success"
+      testid="project-deleted-by-accept"
+    >
+      {{ projectProposalsCopy[locale].deletedByAccept(deletedByAccept) }}
+    </StatusBanner>
     <p
       v-if="list.atLimit.value"
       class="text-sm text-muted-foreground"
@@ -228,6 +265,12 @@ function closeRelease(): void {
       :action="action"
       :copy="copy"
       @close="closeRelease"
+    />
+    <ProjectLeaveDialog
+      :open="leaving.asking.value"
+      :copy="copy"
+      @leave="leaving.answer(true)"
+      @stay="leaving.answer(false)"
     />
   </main>
 </template>

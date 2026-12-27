@@ -1,0 +1,4 @@
+{
+  "extends": "../../../../../.markdownlint.jsonc",
+  "MD032": false
+}

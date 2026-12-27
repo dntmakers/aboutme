@@ -60,6 +60,7 @@ export function fakeDeps(api: HistoryApi, record = fakeRecord()) {
     csrfToken: ref<string | null>('csrf-1'),
     authState: ref('authenticated'),
     refresh: vi.fn(async () => {}),
+    recheckAccount: vi.fn((): Promise<boolean> | null => null),
   };
   const deps = {
     resumeId: 'resume-1',

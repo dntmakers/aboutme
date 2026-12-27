@@ -34,21 +34,23 @@ follow the [Vietnam production design](vietnam-production.md#deploy) and the
 [production runbook](../runbooks/production.md#deploy). The
 [host logging contract](vietnam-production.md#logs-metrics-and-alarms) applies.
 
-`/guide` itself has no page and returns the normal not-found page. A later guide
-takes another path under `/guide/` without a registry change.
+`/guide` is the [Knowledge](knowledge.md) index, which shows this page as a
+card. The page links back to the index above its header block.
 
 ## Navigation
 
-- **Header.** A link labeled “Kết nối AI” or “Connect AI” sits directly after
-  Library in the shell navigation, with `aria-current="page"` on `/guide/mcp`.
-  Signed out, it shows from 44 rem, the width where the account buttons appear.
-  Signed in, it shows from 64 rem, because the signed-in bar also carries
-  Resumes, Views, and Settings. Below those widths it is hidden; phones reach
-  the page from the landing page. The header must not overflow at 704, 768, or
-  1024 px in either language, signed in or out.
+- **Header.** The page sits under the “Cẩm nang” / “Guides” link to the
+  Knowledge index ([navigation](ui/knowledge.md#navigation)), which carries
+  `aria-current="page"` on `/guide/mcp`. Signed out, it shows from 44 rem, the
+  width where the account buttons appear. Signed in, it shows from 64 rem,
+  because the signed-in bar also carries Resumes, Views, and Settings. Below
+  those widths it is hidden; phones reach the page from the landing page. The
+  header must not overflow at 704, 768, or 1024 px in either language, signed in
+  or out.
 - **Marketing CTA.** `/guide/mcp` joins the routes whose header button reads
   Create your resume.
-- **Landing footer.** A link with the same label follows Verify.
+- **Landing footer.** A “Kết nối AI” / “Connect AI” link follows the “Cẩm nang”
+  / “Guides” link after Verify.
 - **Landing card.** The “Dùng trợ lý AI của bạn” / “Bring your own AI” card ends
   with a text link, “Xem cách kết nối” / “See how to connect”, to the page.
 - **Settings.** The Connected agents section links the page from its empty state
@@ -68,29 +70,32 @@ or out. Sections, in order:
 3. **Connect Claude.** `h3` Claude on the web, desktop, and mobile, as an
    ordered list of six steps and a plan note. `h3` Claude Code, as three steps
    with two command blocks.
-4. **Try a request.** Three example requests and one line on reviewing and
-   publishing in the editor.
+4. **Try a request.** Seven example requests, a note that a review result is
+   advice, and one line on reviewing and publishing in the editor.
 5. **Privacy and control.** Five points: approval, approving only your own
    request, no password or session for the assistant, where read content goes,
    and revoking.
-6. **Other apps.** What a client needs, what cannot connect, and one line per
-   client proven to connect.
+6. **Other AI assistants.** What a client needs, what cannot connect, and one
+   line per client proven to connect.
 7. **Troubleshooting.** Six question and answer pairs.
 
 ### What the page may claim
 
 Every claim maps to shipped behavior:
 
-| Claim                                    | Source                                           |
-| ---------------------------------------- | ------------------------------------------------ |
-| 22 tools; no publish or public read      | [MCP owner workflow](mcp-owner-workflow.md)      |
-| Resume and project scopes, account-wide  | [Security](security.md), ADR 0018                |
-| Project edits are public at once         | [Projects contract](projects-contract.md#agents) |
-| Delete of a published resume unpublishes | [API](api.md#agent-access-and-the-bearer-world)  |
-| Three resumes per account                | [Product](product.md)                            |
-| Ten live grants; eleventh refused        | [Budgets](budgets.md)                            |
-| Revoke kills access and refresh tokens   | [Security](security.md)                          |
-| No PDF export, view counts, or import    | The tool list has none of them                   |
+| Claim                                           | Source                                                                                  |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------- |
+| No tool publishes or reads a public page        | [MCP owner workflow](mcp-owner-workflow.md)                                             |
+| Resume and project scopes, account-wide         | [Security](security.md), ADR 0018                                                       |
+| Project edits are public at once                | [Projects contract](projects-contract.md#agents)                                        |
+| Delete of a published resume unpublishes        | [API](api.md#agent-access-and-the-bearer-world)                                         |
+| Three resumes per account                       | [Product](product.md)                                                                   |
+| Ten live grants; eleventh refused               | [Budgets](budgets.md)                                                                   |
+| Revoke kills access and refresh tokens          | [Security](security.md)                                                                 |
+| No PDF export, view counts, or import           | The tool list has none of them                                                          |
+| Review and compare; job post not received       | [Assistant review](assistant-review.md)                                                 |
+| 30 tools, 31 with change review on; four guides | [MCP owner workflow](mcp-owner-workflow.md), [skill evidence](skill-evidence.md#guides) |
+| Keeps nothing from a session                    | [Session data](skill-evidence.md#job-post-text-and-session-data)                        |
 
 The page never promises a response time, a specific model, or that changes
 appear live in an open editor.
@@ -121,7 +126,7 @@ copy, and client eligibility stay unchanged.
   identify the client, but `claude.ai` alone cannot distinguish Claude Code from
   another Claude client. Keep local removal and server-side revocation as
   separate actions.
-- **Other apps.** State both supported client identification methods as
+- **Other AI assistants.** State both supported client identification methods as
   requirements, not a guarantee that an untested app works. Use “tài liệu mô tả
   ứng dụng” as a plain Vietnamese description, followed by the exact English
   protocol term. “Tài liệu định danh” could imply proof of the app's identity,
@@ -165,8 +170,8 @@ revoke.
   documentation which plans add a remote MCP server with OAuth.
 - **Cursor and other apps with custom-scheme redirects** cannot connect: aboutme
   accepts only `https` redirects and `http` loopback redirects, for registered
-  clients and client ID URLs alike. The Other apps section says so without
-  naming apps.
+  clients and client ID URLs alike. The Other AI assistants section says so
+  without naming apps.
 
 ## Layout
 
@@ -266,13 +271,14 @@ and the page must come down in the same release.
 5. **Claude first; other clients only after proof.** Approved (2026-09-27): one
    working path beats a list that fails. Visual Studio Code is the next
    candidate.
-6. **Public copy says “trợ lý AI”; Settings keeps “Tác nhân đã kết nối”.**
-   Approved (2026-09-27): the landing page and privacy policy already say “trợ
-   lý AI”; the guide quotes the Settings label as the screen shows it.
+6. **Every screen says “trợ lý AI”, Settings too.** Approved for public copy
+   (2026-09-27) and extended to Settings (2026-12-25): the section is “Trợ lý AI
+   đã kết nối” and “Connected AI assistants”, and the guide quotes that label as
+   the screen shows it.
 7. **Ship the compatibility fix first, as its own release, and the guide after
    an owner-run Claude proof in production.** Approved (2026-09-27): the guide
    must not teach steps that fail. Alternative: ship the guide with only the
-   Other apps section, which helps almost nobody.
+   Other AI assistants section, which helps almost nobody.
 8. **Link Anthropic's custom connector help page from the Claude section.**
    Approved (2026-09-27): it covers plan changes the guide cannot track.
 

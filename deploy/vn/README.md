@@ -127,7 +127,9 @@ transition uses the procedure above rather than a full reinstall.
 
 Installation creates the root reporter's observation directory and the
 observer-owned public directory, enables `aboutme-deployment-document.timer`,
-and installs the observer Quadlet template. A release with
+and installs the observer Quadlet template. It also creates the empty
+[deploy status](../../docs/design/production-pull-deploy/status-and-threats.md)
+directory that both Caddy units mount read-only. A release with
 `aboutme-observer:<tag>-amd64` starts or restarts `aboutme-observer.service`
 after checking its provenance and single `linux/amd64` manifest. The observer
 stays up during maintenance. Deploys and rollbacks without that image keep the
@@ -329,5 +331,12 @@ service, and daily retention timer.
 Follow the [account-deletion runbook](../../docs/runbooks/account-delete.md) for
 exact confirmation, status/resume/abort, proof prerequisites, and independent
 public and media-cleanup outcomes. Root-only audit on the data volume retains
-UUIDs and slugs for 180 days; it never enters server journald or CI. Only
-account deletion is available in this release.
+UUIDs and slugs for 180 days; it never enters server journald or CI.
+
+## Host key rotation
+
+The same bundle holds the TOTP and view-pass rotation helpers. The installer
+creates `/etc/aboutme/operations.json` (root, mode 0600) only when it is
+missing; replace its placeholder with the owner's age recipient. Follow
+[key rotations](../../docs/runbooks/production.md#key-rotations) for the
+commands, repair, and recovery-copy restore.

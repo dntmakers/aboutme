@@ -59,6 +59,7 @@ func NewStreams(cfg config.Config, hub *realtime.Hub, queries *store.Queries, se
 	return realtimeapi.New(realtimeapi.Dependencies{
 		Hub: hub, Store: queries, Sessions: sessions, Coordinator: coordinator,
 		TrustedProxies: api.TrustedProxies(cfg.TrustedProxyCIDRs), ViewPassKey: viewPassKey,
+		ChangeReview: cfg.ChangeReviewEnabled,
 	})
 }
 

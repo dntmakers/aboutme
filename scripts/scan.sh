@@ -15,7 +15,7 @@ fi
 echo
 echo "=== gitleaks (full history)"
 if [ "$TOOLS_OK" -eq 1 ]; then
-  gitleaks detect --redact --no-banner || STATUS=1
+  gitleaks detect --redact --no-banner --log-opts="--full-history --diff-filter=tuxdb HEAD" || STATUS=1
 else
   echo "gitleaks skipped because the pinned scanner toolchain is unavailable." >&2
 fi

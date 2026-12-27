@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 
+import HeldWorkNotice from '@/components/app/HeldWorkNotice.vue';
 import {
   AlertDialog,
+  AlertDialogBody,
   AlertDialogContent,
   AlertDialogFooter,
   AlertDialogHeader,
+  AlertDialogIntro,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
@@ -41,6 +44,11 @@ function onOpenChange(open: boolean): void {
       <AlertDialogHeader>
         <AlertDialogTitle>{{ copy.leaveTitle }}</AlertDialogTitle>
       </AlertDialogHeader>
+      <AlertDialogBody>
+        <AlertDialogIntro>
+          <HeldWorkNotice />
+        </AlertDialogIntro>
+      </AlertDialogBody>
       <AlertDialogFooter>
         <Button
           ref="stayButton"

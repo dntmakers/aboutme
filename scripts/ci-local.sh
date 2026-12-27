@@ -31,6 +31,7 @@ outer() {
   0 | 1 | 2) exit "$status" ;;
   75) say "another local check held $LOCK or the lock could not be acquired; try again later"; say 'summary: FAIL lock acquisition; CI did not run'; exit 2 ;;
   125) say 'refused: watchdog could not start'; say 'summary: FAIL watchdog refusal; CI did not run'; exit 2 ;;
+  126) say 'wrapper error, not a check failure: the watchdog could not verify process ownership'; say 'summary: FAIL wrapper error; the CI result is unknown'; exit 2 ;;
   *) say "FAIL: watchdog stopped the check (exit $status)"; exit 1 ;;
   esac
 }

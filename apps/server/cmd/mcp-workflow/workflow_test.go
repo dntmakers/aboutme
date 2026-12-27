@@ -595,3 +595,28 @@ func TestCreateIntentPublicationBetweenCrashAndReplayStops(t *testing.T) {
 		t.Fatal("publication change allowed a replay or dropped the intent")
 	}
 }
+
+func TestWorkflowRunsWithChangeReviewOn(t *testing.T) {
+	h := newWorkflowHarness(t, modeProduction, true)
+	h.fake.changeReview = true
+	h.fake.resumes[fakeSourceID].summary.Live = true
+	result, err := h.run()
+	if err != nil {
+		t.Fatalf("run = %+v, %v", result, err)
+	}
+	if h.fake.called("create_resume") != 1 || h.fake.called("upload_photo") != 1 {
+		t.Fatalf("calls = %v", h.fake.calls)
+	}
+}
+
+func TestWorkflowRefusesAProposedWrite(t *testing.T) {
+	summary := fakeSummary(fakeOtherID, targetLanguage, targetTitle, "1")
+	result := mutationResult{Outcome: "saved", Revision: "1", State: resumeState{resumeSummary: summary, Document: fixtureDocument(t, false)}}
+	if !result.saved() {
+		t.Fatal("a saved write was refused")
+	}
+	result.Outcome = "proposed"
+	if result.saved() {
+		t.Fatal("a proposed write counts as saved")
+	}
+}

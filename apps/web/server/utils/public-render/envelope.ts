@@ -51,6 +51,7 @@ export interface PublicRenderResumeRequest {
   joinInvite?: PublicRenderJoinInvite;
   projectLinks?: PublicRenderEntryProjectLink[];
   projectsUrl?: string;
+  reviewUrl?: string;
 }
 
 export type PublicGateProvider = 'google' | 'linkedin';
@@ -261,12 +262,14 @@ function decodeResumeEnvelope(
   const hasJoinInvite = keys.includes('joinInvite');
   const hasProjectsUrl = keys.includes('projectsUrl');
   const hasProjectLinks = keys.includes('projectLinks');
+  const hasReviewUrl = keys.includes('reviewUrl');
   const expectedKeys = [
     ...baseKeys,
     ...(hasPreview ? ['preview'] : []),
     ...(hasJoinInvite ? ['joinInvite'] : []),
     ...(hasProjectsUrl ? ['projectsUrl'] : []),
     ...(hasProjectLinks ? ['projectLinks'] : []),
+    ...(hasReviewUrl ? ['reviewUrl'] : []),
   ].sort().join(',');
   if (keys.join(',') !== expectedKeys) {
     fail();
@@ -305,6 +308,12 @@ function decodeResumeEnvelope(
   if (
     Object.hasOwn(request.publicResume, 'projectLinks')
     || (hasProjectsUrl && !validEntryPoints(request))
+  ) {
+    fail();
+  }
+  if (
+    hasReviewUrl
+    && request.reviewUrl !== `/app/review/${request.publicResume.slug}`
   ) {
     fail();
   }

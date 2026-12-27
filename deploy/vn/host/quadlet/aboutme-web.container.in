@@ -11,6 +11,7 @@ ContainerName=aboutme-web
 Network=aboutme
 PublishPort=127.0.0.1:3000:3000
 EnvironmentFile=/etc/aboutme/web.env
+EnvironmentFile=/etc/aboutme/web-flags.env
 Environment=DEPLOY_RELEASE_TAG=@RELEASE_TAG@
 Environment=DEPLOY_RELEASE_NUMBER=@RELEASE_NUMBER@
 PodmanArgs=--init --memory=256m

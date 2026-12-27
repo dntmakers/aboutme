@@ -44,10 +44,11 @@ Before changing an active file, Podman secret, or flags, write
 `/srv/data/host-operations/key-change.json` with request ID, saved release, and
 stage. Fence checks reject every serving, migration, and job start while it
 exists, including after reboot or if malformed. Missing data mounts fail these
-checks closed. Maintenance may start. Only the owning runner may render saved
-units under the marker; it may not start them. Generic secret import/replacement
-and sync for these keys refuse outside this protocol, except missing-key
-bootstrap before any serving release exists.
+checks closed. Maintenance and the units it depends on may start
+([decided rules](#maintenance-and-restart)). Only the owning runner may render
+saved units under the marker; it may not start them. Generic secret
+import/replacement and sync for these keys refuse outside this protocol, except
+missing-key bootstrap before any serving release exists.
 
 Stop timers, drain jobs, acquire the workload lock, start maintenance, stop
 serving Caddy and Go, and prove units, containers, and their DB backends
@@ -105,26 +106,29 @@ failed query, health check, skip count, or elapsed enrollment lifetime.
 | Before active writes    | Resume same staging/proof; abort discards staging and restores saved serving/timers if stopped. Retained ciphertext remains encrypted.                                                  |
 | During switch or reload | Reconcile forward to staged active plus old previous. Abort is refused until that ring serves safely. Never return to the old-only ring.                                                |
 | During re-encryption    | Prove stopped, retain both keys, continue bounded batches on resume. Abort may close as `suspended` after ring/readiness checks; it releases the fence but keeps request and both keys. |
-| Suspended               | Owner can repair a failing factor through passkey/recovery. Resume reacquires fence at the same release/ring; drift refuses. A new rotation is refused until this request retires.      |
+| Suspended               | Owner can repair a failing factor through passkey/recovery. Resume reacquires the fence; drift refuses until `rebind` adopts it. A new rotation is refused until this request retires.  |
 | During retirement       | Reconcile new active and archived previous, repeat zero/readiness/proof checks. Never discard either file on an uncertain result.                                                       |
 | Completed               | Resume/retire return saved outcome without writes; verify may repeat reads.                                                                                                             |
 
-A suspended request may permit an image fix after quiescence and safe serving. A
-normal deploy must preserve both ring mappings and derived IDs and meet all
-floors. Automatic resume refuses release drift. `rebind` requires exact
+A suspended request holds no fence, so normal work continues: an image fix, a
+deployed flag change, a replaced database secret. A normal deploy must preserve
+both ring mappings and derived IDs and meet all floors. Automatic resume refuses
+drift of the release, flags or database secret. `rebind` requires exact
 `resume-totp:<id>:<new-tag>:<active-key-id>:<previous-key-id>` confirmation,
 fresh eligibility/provenance and installed-hash checks, and a healthy live
 release in the wrapper's tested rotation-contract allowlist. Under locks, prove
-old attempts stopped and the live ring matches the saved ring. Atomically save
-the new release record, invalidate proof nonces and zero snapshots, and restart
-the ten-minute wait. No key, flag, floor or row changes. Duplicate identical
-rebind succeeds; other drift refuses. Resume then runs the same bounded
-re-encryption and fresh proofs. An image with an incompatible command contract
-needs a forward fix that preserves this contract before rebind. A decrypt
-failure leaves the row unavailable with `503 authentication_unavailable`;
-passkeys, recovery, and `/readyz` continue. Only the account owner can
-replace/remove the factor. Never reset credentials as an operator
-([ADR 0017](../adr/0017-second-factor-authentication.md)).
+old attempts stopped, the ring mappings and key secret IDs match the saved ones
+and the [flags preflight](#flags-preflight) passes. Atomically save the current
+release record, flags hash and database secret ID, invalidate proof nonces and
+zero snapshots, and restart the ten-minute wait; `<new-tag>` is the live tag
+even when the release did not change. No key, flag, floor or row changes.
+Duplicate identical rebind succeeds; ring or key drift refuses. Resume then runs
+the same bounded re-encryption and fresh proofs. An image with an incompatible
+command contract needs a forward fix that preserves this contract before rebind.
+A decrypt failure leaves the row unavailable with
+`503 authentication_unavailable`; passkeys, recovery, and `/readyz` continue.
+Only the account owner can replace/remove the factor. Never reset credentials as
+an operator ([ADR 0017](../adr/0017-second-factor-authentication.md)).
 
 Keep derived-ID archives and encrypted copies for every dependent backup/WAL
 restore target, at least 30 days. These releases do not implement key pruning;
@@ -154,3 +158,153 @@ epoch is inconclusive: restore readiness, close `unverified`, then make a new
 plan/witness and rotate again. Do not claim revocation proof. Recovery manifests
 mark every exported view key retired for restore; restore always generates a
 fresh view key instead of loading any historical copy.
+
+## Decided execution rules
+
+These rules settle points the contracts above leave open. Each gives its reason.
+
+### Admission
+
+- Rotation needs live release v0.10.9 (numeric 10009) or later, the first tag
+  that carries the rotation commands. `OPERATION_ROTATION_FLOOR` in
+  `host/operation-state.sh` holds the number; the wrapper, the host, repair and
+  the proof wrapper check it before they write state. That release and every
+  later one form the rotation contract allowlist; a later incompatible command
+  must raise the number.
+- `plan` refuses while any rotation of either kind is unresolved or suspended.
+  Two rotations would share one flags file, one marker, and one fence.
+- `plan` refuses without `age` or a valid `ageRecipient`, so a missing recipient
+  stops the work before a key exists.
+- `plan` refuses while any operation owns the fence, before it writes a record.
+  If the request cannot start its unit, it closes the record `refused` at once.
+  A record left in `planning` past its deadline no longer blocks a new plan, and
+  the retention timer closes it. The operator never saw its ID, so it must not
+  wait for one.
+- `apply` takes the fence, checks the live release, flags, and secret metadata
+  again, and only then saves `accepted`. An accepted rotation therefore always
+  owns the fence, and no deploy can change the host under it. Resuming a
+  suspended request follows the same order.
+- `verify` on an open rotation issues a fresh challenge when a proof is due and
+  otherwise refuses. On a closed request it returns saved state. A `proof` only
+  records its result; `resume` or `retire` consumes it. One verb therefore owns
+  each effect.
+- The wrapper downloads and acknowledges a recovery copy on `resume` and
+  `retire`, then repeats that verb. `status` never exports, because it must not
+  change state.
+
+### Flags preflight
+
+A rotation starts only from flags the app has served. Each successful `app-up`
+records the SHA-256 of `flags.env` in `/var/lib/aboutme/flags.served.sha256`
+while the file still matches the last render; otherwise it removes the record,
+and `plan` refuses until a deploy. `plan`, `apply` and the resume of a suspended
+rotation require the current file to match that record and to pass the
+deployer's `secrets-check` for the running release. An edited but undeployed
+value, including one only the server validates, is therefore refused while the
+app still serves. After such a refusal, deploy the current release again, which
+also writes the first record on a host that has none.
+
+The preflight also renders both slot lines for every ring a rotation can write
+and compares the result with the file. It refuses when any other line would
+change, so the switch cannot meet a file it would damage. The writer adds a
+missing final newline before it appends a slot line.
+
+After acceptance the saved flags hash binds the file, and only the rotation's
+own slot lines change. Recovery never needs a flags edit: if someone changes the
+file during maintenance, restore the saved content and `resume`. A suspended
+request is the exception: `rebind` adopts a deployed change. If a repair
+installs a release or deployer that refuses a value the old one served, the way
+forward is another quiescent repair, not a flags edit.
+
+### Maintenance and restart
+
+- Both TOTP maintenance windows need their own external 503 proof. The proof of
+  the first window says nothing about the second.
+- If the host reboots or serves again after quiescence, `resume` stops it again
+  and asks for a new maintenance proof. This also holds at the saved `switching`
+  step before the marker exists: the earlier proof is cleared, because users
+  were served after it.
+- `reload-live` runs only at the saved `starting` step with a matching marker.
+  Re-entry to that step writes the marker again before any unit changes, so a
+  crash after the marker cleared cannot leave a half-rendered start unguarded.
+- While the marker exists the fence admits only `aboutme-maintenance`, the
+  PostgreSQL cluster, `aboutme-crowdsec-retention-startup`,
+  `aboutme-crowdsec-retention`, `crowdsec`, and `crowdsec-firewall-bouncer`. The
+  maintenance edge requires the startup gate. A refused retention pass, which
+  runs every five minutes and can restart CrowdSec and its bouncer, stops every
+  edge and denies later starts, so recovery could never bring maintenance back.
+  These units read only the CrowdSec database and its own credentials, never a
+  rotation key, and none of them serves the app. A retention pass restarts only
+  edges that were active, and serving Caddy has its own fence check.
+  `aboutme-crowdsec-vacuum` stays blocked; its failure only sends an alert.
+- `aboutme-caddy` has unit conditions that skip its start while the marker
+  exists. A refused `ExecStartPre` would make systemd retry it every five
+  seconds, and an edge between states makes the retention pass fail closed.
+  `plan` refuses until a deploy has rendered a unit with this condition.
+- `aboutme-caddy` carries the same conditions for the
+  [database-change marker](deployment.md#database-change-marker). While that one
+  exists, `fence.sh lock-for` refuses new requests.
+- After a reboot under the marker nothing serves, not even the 503 page, until
+  `resume` or `repair` starts maintenance. Only the owning request may decide
+  that the host is safe to answer.
+- Generic `podman-sync` and `generate` skip the three rotation keys once a
+  release record exists, instead of failing. The other secrets still need them.
+  Import and replacement of those keys refuse.
+- `view-pass-key` is never imported, even before the first release, and
+  `age-copy` leaves out that key and all staging. A copy taken before a rotation
+  would otherwise bring an ended key back on a rebuilt host. `generate` makes a
+  fresh one there. The archive of retired TOTP keys stays in the copy, because a
+  database restore can need them.
+
+### Evidence
+
+- A later nonzero snapshot clears both zero results and the serving proof and
+  returns to re-encryption. The older evidence no longer describes the rows. In
+  the retirement window this happens while the app still serves: maintenance
+  stops, the timers start again, and retirement later takes a new export and a
+  new maintenance proof.
+- A replaced view key is not archived on the host. No recovery path may load it;
+  the encrypted export keeps the retired copy the archive format requires.
+- Re-encryption failures keep at most 100 row IDs and the full count. The host
+  removes them 30 days after the failed run. Audit events and attempts of a
+  rotation also expire after 30 days. The compact request record stays: it holds
+  no personal data or key, and a late duplicate command needs its outcome.
+- The runner bounds container output with a pipe, not a file size limit. A file
+  size limit also applies to Podman's own state files and can stop Podman.
+
+### Abort and closure
+
+| Saved point                                  | `abort` result                                                     |
+| -------------------------------------------- | ------------------------------------------------------------------ |
+| Before active writes, switch window          | Discards staging, restores serving and timers, closes `aborted`.   |
+| TOTP active writes until the ring serves     | Refuses; `resume` finishes the switch.                             |
+| TOTP `serving` through `archived`            | Closes `suspended` with both keys after ring and readiness checks. |
+| TOTP retirement window, before its writes    | Restores serving and closes `suspended`.                           |
+| TOTP retirement after its writes             | Refuses; `resume` finishes the retirement.                         |
+| View-pass replacement started                | Finishes safe serving with the new key and closes `unverified`.    |
+| View-pass `serving` with no accepted witness | Closes `unverified`.                                               |
+
+- An abort before active writes compares nothing with the saved release, flags,
+  or secret metadata. No key changed, so a drifted host must not trap the fence.
+  It needs only that the marker is absent and that the app serves again.
+- `resume` refuses before active writes when the staged key is missing or has
+  another ID, and changes nothing. `abort` still works.
+- Closure saves the outcome first and discards staging only afterwards, before
+  the fence release. A failed save therefore leaves staging for the next
+  `resume` or `abort`, and an interrupted discard is repeated.
+- A unit that closes a request keeps the fence until the next `resume` or
+  `abort` proves the unit stopped and releases it. A unit cannot prove its own
+  exit.
+- Closure saves its outcome before it releases the fence. A later `resume` or
+  `abort` finishes an interrupted release only when that request still owns the
+  fence.
+- Resuming a suspended request repeats a bounded re-encryption pass and both
+  zero snapshots. It keeps the switch time on the same boot, because the ring
+  did not change. `rebind` always restarts the wait.
+- `rebind` runs under the request lock with the fence proved free, and saves the
+  new binding in one write. It changes nothing outside the request record, so it
+  needs no unit.
+- Exports stay in the request's staging directory, outside the 64 MiB request
+  quota. A crashed export is adopted by its saved hash, and closure removes it.
+  Retirement deletes an older retirement export first, because its ring and
+  archive contents may be stale.

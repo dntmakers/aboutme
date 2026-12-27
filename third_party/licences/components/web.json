@@ -1,0 +1,65 @@
+{
+  "buildOutput": ["/app/.output"],
+  "components": [
+    {
+      "name": "nodejs",
+      "version": "24.24.0",
+      "spdx": "MIT",
+      "paths": {
+        "amd64": [
+          "/usr/local/bin/node",
+          "/usr/local/include/node",
+          "/usr/local/share/doc/node",
+          "/usr/local/share/man/man1",
+          "/usr/local/LICENSE",
+          "/usr/local/README.md",
+          "/usr/local/CHANGELOG.md"
+        ],
+        "arm64": [
+          "/usr/local/bin/node",
+          "/usr/local/include/node",
+          "/usr/local/share/doc/node",
+          "/usr/local/share/man/man1"
+        ]
+      },
+      "sha256": {
+        "amd64": "71b893fb3a233e85449b8f3773b4f4d64c673dffb410833e6ffa0d911b128a7e",
+        "arm64": "9f3980eb14f1e88e437f81796e6c7d11df436a4da534d6835b49fc2c97dbb055"
+      },
+      "repoFiles": ["third_party/licences/texts/nodejs-24.24.0-LICENSE"],
+      "source": "https://nodejs.org/dist/v24.24.0/node-v24.24.0.tar.gz"
+    },
+    {
+      "name": "docker-node-entrypoint",
+      "version": "24.24.0-alpine3.25",
+      "spdx": "MIT",
+      "paths": ["/usr/local/bin/docker-entrypoint.sh"],
+      "sha256": {
+        "amd64": "78b4805fa4219769501825e60e7e3f258f4882b5dee5f15e01f06f7a32fd0c4d",
+        "arm64": "78b4805fa4219769501825e60e7e3f258f4882b5dee5f15e01f06f7a32fd0c4d"
+      },
+      "repoFiles": ["third_party/licences/texts/docker-node-LICENSE"],
+      "source": "https://github.com/nodejs/docker-node"
+    }
+  ],
+  "generated": [
+    "/etc/apk/**",
+    "/lib/apk/db/**",
+    "/usr/lib/apk/db/**",
+    "/etc/group",
+    "/etc/group-",
+    "/etc/passwd",
+    "/etc/passwd-",
+    "/etc/shadow",
+    "/etc/shadow-",
+    "/etc/shells",
+    "/etc/hostname",
+    "/etc/hosts",
+    "/etc/resolv.conf",
+    "/etc/ssl/certs/**",
+    "/etc/ssl/cert.pem",
+    "/var/cache/apk/**",
+    "/var/cache/misc/**",
+    "/var/log/apk.log"
+  ]
+}

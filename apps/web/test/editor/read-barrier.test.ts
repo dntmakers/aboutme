@@ -45,6 +45,7 @@ function openEditor(
     authState: computed(() => 'authenticated'),
     identities: computed(() => []),
     refresh: vi.fn(async () => {}),
+    recheckAccount: () => null,
     mutate: vi.fn(),
   };
   const runtime = {

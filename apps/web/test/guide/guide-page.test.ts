@@ -74,6 +74,47 @@ describe('guide mcp page structure', () => {
     expect(english.text()).toContain('Add custom connector');
   });
 
+  it.each([
+    {
+      locale: 'vi',
+      can: 'Đánh giá một CV hoặc so sánh CV với tin tuyển dụng theo hướng '
+        + 'dẫn của aboutme.vn. Tin tuyển dụng ở lại trong cuộc trò chuyện '
+        + 'với trợ lý; aboutme.vn không nhận nội dung đó.',
+      examples: [
+        'Đánh giá CV “Backend 2026” của tôi theo hướng dẫn của aboutme.',
+        'So sánh CV “Backend 2026” của tôi với tin tuyển dụng này theo '
+        + 'hướng dẫn của aboutme: (dán tin vào đây)',
+      ],
+      note: 'Kết quả là gợi ý, không phải điểm số. Hãy kiểm tra từng ý '
+        + 'trước khi dùng.',
+    },
+    {
+      locale: 'en',
+      can: 'Review a resume, or compare it with a job post, using '
+        + 'aboutme.vn\'s guide. The job post stays in your chat with the '
+        + 'assistant; aboutme.vn does not receive it.',
+      examples: [
+        'Review my resume “Backend 2026” with the aboutme guide.',
+        'Compare my resume “Backend 2026” with this job post using the '
+        + 'aboutme guide: (paste the post here)',
+      ],
+      note: 'The result is advice, not a score. Check each point before '
+        + 'you use it.',
+    },
+  ] as const)('offers resume review and job comparison in $locale',
+    async (copy) => {
+      setSiteLocale(copy.locale);
+      const wrapper = await mountGuide();
+      const can = wrapper.findAll('[data-testid="guide-can"] li');
+      expect(can[6]!.text()).toBe(copy.can);
+      const examples = wrapper
+        .findAll('[data-testid="guide-try-request"] li')
+        .map((example) => example.text());
+      expect(examples.slice(3, 5)).toEqual(copy.examples);
+      expect(wrapper.get('[data-testid="guide-try-note"]').text())
+        .toBe(copy.note);
+    });
+
   it('numbers each Claude step list from 1', async () => {
     const wrapper = await mountGuide();
     const lists = wrapper.get('[data-testid="guide-claude"]').findAll('ol');
@@ -84,6 +125,66 @@ describe('guide mcp page structure', () => {
       ['1', '2', '3'],
     ]);
   });
+
+  it.each([
+    {
+      locale: 'vi',
+      can: [
+        'Đọc trang Kỹ năng của bạn để gợi ý khoảng trống và bước tiếp '
+        + 'theo cho vị trí bạn nhắm tới. Đó là lời khuyên, không phải điểm '
+        + 'số.',
+        'Đặt câu hỏi luyện phỏng vấn từ CV, dự án và tin tuyển dụng bạn '
+        + 'dán vào cuộc trò chuyện. aboutme.vn không lưu câu hỏi, câu trả '
+        + 'lời hay tin tuyển dụng.',
+      ],
+      cannot:
+        'Xác nhận một kỹ năng, gắn bằng chứng GitHub hoặc chấm điểm bạn. '
+        + 'Bằng chứng do bạn tự gắn trong mục Dự án.',
+      examples: [
+        'Dựa trên CV “Backend 2026”, tôi cần làm gì để ứng tuyển vị trí '
+        + 'Senior Backend Engineer? Hãy dùng hướng dẫn lộ trình nghề nghiệp '
+        + 'của aboutme.',
+        'Giúp tôi luyện phỏng vấn với CV “Backend 2026” và tin tuyển dụng '
+        + 'này theo hướng dẫn của aboutme: (dán tin vào đây)',
+      ],
+    },
+    {
+      locale: 'en',
+      can: [
+        'Read your Skills page to suggest gaps and next steps for the '
+        + 'role you want. It is advice, not a score.',
+        'Ask interview practice questions drawn from your resume, your '
+        + 'projects and a job post you paste in the chat. aboutme.vn keeps '
+        + 'none of the questions, answers or the post.',
+      ],
+      cannot:
+        'Confirm a skill, attach GitHub evidence, or score you. You '
+        + 'attach evidence yourself under Projects.',
+      examples: [
+        'From my resume “Backend 2026”, what should I do next to apply '
+        + 'for a Senior Backend Engineer role? Use the aboutme career path '
+        + 'guide.',
+        'Help me practice for an interview with my resume “Backend 2026” '
+        + 'and this job post, using the aboutme guide: (paste the post '
+        + 'here)',
+      ],
+    },
+  ] as const)('offers career planning and interview practice in $locale',
+    async (copy) => {
+      setSiteLocale(copy.locale);
+      const wrapper = await mountGuide();
+      const can = wrapper.findAll('[data-testid="guide-can"] li');
+      expect(can).toHaveLength(9);
+      expect(can.slice(-2).map((item) => item.text())).toEqual(copy.can);
+      const cannot = wrapper.findAll('[data-testid="guide-cannot"] li');
+      expect(cannot).toHaveLength(6);
+      expect(cannot.at(-1)!.text()).toBe(copy.cannot);
+      const examples = wrapper
+        .findAll('[data-testid="guide-try-request"] li')
+        .map((item) => item.text());
+      expect(examples).toHaveLength(7);
+      expect(examples.slice(-2)).toEqual(copy.examples);
+    });
 
   it('shows the exact server URL and Claude Code commands', async () => {
     const wrapper = await mountGuide();
@@ -105,36 +206,37 @@ describe('guide mcp page structure', () => {
     {
       locale: 'vi',
       login: 'Đăng nhập. Trên trang aboutme.vn, kiểm tra bên yêu cầu truy '
-        + 'cập là claude.ai và nơi quay lại là ứng dụng trên máy tính này '
+        + 'cập là claude.ai và nơi quay lại là trợ lý trên thiết bị này '
         + '(localhost), rồi chọn Cho phép. Bạn cần cho phép mỗi lần đăng '
         + 'nhập lại.',
       approve: 'Cho phép',
       remove: 'Để gỡ, chạy claude mcp remove aboutme, rồi vào Cài đặt > '
-        + 'Tác nhân đã kết nối trên aboutme.vn để thu hồi quyền của Claude '
+        + 'Trợ lý AI đã kết nối trên aboutme.vn để thu hồi quyền của Claude '
         + 'Code.',
-      settings: ['Cài đặt', 'Tác nhân đã kết nối'],
-      requirements: 'Để dùng https://aboutme.vn/mcp, ứng dụng cần hỗ trợ '
-        + 'MCP từ xa (Streamable HTTP) và đăng nhập OAuth. Ứng dụng phải '
+      settings: ['Cài đặt', 'Trợ lý AI đã kết nối'],
+      requirements: 'Để dùng https://aboutme.vn/mcp, trợ lý AI cần hỗ trợ '
+        + 'MCP từ xa (Streamable HTTP) và đăng nhập OAuth. Trợ lý phải '
         + 'tự đăng ký hoặc dùng tài liệu mô tả ứng dụng (client ID metadata '
         + 'document) qua HTTPS.',
     },
     {
       locale: 'en',
       login: 'Sign in. On the aboutme.vn page, check that claude.ai is '
-        + 'requesting access and approval returns to an app on this '
-        + 'computer (localhost), then choose Approve. You need to approve '
+        + 'requesting access and you return to an assistant on this '
+        + 'device (localhost), then choose Allow. You need to allow it '
         + 'each time you sign in again.',
-      approve: 'Approve',
+      approve: 'Allow',
       remove: 'To remove it, run claude mcp remove aboutme, then revoke '
-        + 'Claude Code\'s access in aboutme.vn Settings > Connected agents.',
-      settings: ['Settings', 'Connected agents'],
-      requirements: 'To use https://aboutme.vn/mcp, an app needs remote '
-        + 'MCP support (Streamable HTTP) and OAuth sign-in. It must support '
-        + 'automatic client registration or use a client ID metadata '
+        + 'Claude Code\'s access in aboutme.vn Settings > Connected AI '
+        + 'assistants.',
+      settings: ['Settings', 'Connected AI assistants'],
+      requirements: 'To use https://aboutme.vn/mcp, an AI assistant needs '
+        + 'remote MCP support (Streamable HTTP) and OAuth sign-in. It must '
+        + 'support automatic client registration or use a client ID metadata '
         + 'document served over HTTPS.',
     },
-  ] as const)('renders Claude Code consent, removal, and app requirements '
-    + 'in $locale', async (copy) => {
+  ] as const)('renders Claude Code consent, removal, and assistant '
+    + 'requirements in $locale', async (copy) => {
     setSiteLocale(copy.locale);
     const wrapper = await mountGuide();
     const codeSteps = wrapper.get('[data-testid="guide-claude"]')
@@ -210,10 +312,11 @@ describe('guide mcp page structure', () => {
       .toBeUndefined();
   });
 
-  it('makes no data fetch', async () => {
+  it('reads only the public capabilities', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
     await mountGuide();
-    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(fetchSpy.mock.calls.map(([url]) => url))
+      .toEqual(['/api/v1/capabilities']);
   });
 });
 

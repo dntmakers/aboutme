@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Ellipsis } from '@lucide/vue';
+import { Ellipsis, FileDiff } from '@lucide/vue';
 
 import IconButton from '@/components/app/IconButton.vue';
 import { Badge } from '@/components/ui/badge';
@@ -9,6 +9,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { useCapabilities } from '@/composables/useCapabilities';
 import type { Locale } from '@/i18n/locale';
 import type { ProjectsCopy } from '@/i18n/projects';
 import { formatRelativeTime } from '@/utils/relativeTime';
@@ -31,6 +32,11 @@ const emit = defineEmits<{
 }>();
 
 const SHOWN_TECHNOLOGIES = 3;
+const { changeReview } = useCapabilities();
+
+function pendingCount(project: Project): number {
+  return project.pendingProposalCount ?? 0;
+}
 
 function nameOf(project: Project): string {
   return projectName(project).trim() || props.copy.untitled;
@@ -92,6 +98,27 @@ function languageLabel(project: Project, key: string): string {
         >
           {{ projectRole(project) }}
         </p>
+        <NuxtLink
+          v-if="changeReview && pendingCount(project) > 0"
+          :aria-label="
+            copy.pendingName(pendingCount(project), nameOf(project))
+          "
+          class="relative z-10 flex min-h-8 w-fit items-center gap-1.5 text-sm
+            font-semibold text-link hover:underline focus-visible:underline
+            pointer-coarse:min-h-11"
+          data-project-pending
+          :to="
+            `/app/projects/${encodeURIComponent(project.id)}`
+              + '#project-proposals'
+          "
+        >
+          <FileDiff
+            :size="16"
+            aria-hidden="true"
+            class="shrink-0"
+          />
+          {{ copy.pending(pendingCount(project)) }}
+        </NuxtLink>
       </div>
       <div class="flex min-w-0 flex-wrap gap-1.5">
         <ul
@@ -150,7 +177,8 @@ function languageLabel(project: Project, key: string): string {
       <DropdownMenu>
         <DropdownMenuTrigger as-child>
           <IconButton
-            class="absolute top-2 right-2 z-10 sm:top-1/2 sm:-translate-y-1/2"
+            class="absolute top-2 right-2 z-10 pointer-coarse:size-11
+              sm:top-1/2 sm:-translate-y-1/2"
             :label="copy.moreActions(nameOf(project))"
             :data-project-actions="project.id"
             size="icon-sm"

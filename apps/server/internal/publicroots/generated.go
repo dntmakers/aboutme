@@ -18,18 +18,21 @@ type Route struct {
 	Dispatch Dispatch
 }
 
-// Routes is the immutable version-11 public-root registry.
+// Routes is the immutable version-12 public-root registry.
 var Routes = [...]Route{
 	{Root: ".well-known", Dispatch: DispatchGo},
 	{Root: "admin", Dispatch: DispatchReserved},
 	{Root: "api", Dispatch: DispatchGo},
 	{Root: "app", Dispatch: DispatchNuxt},
 	{Root: "authorize", Dispatch: DispatchNuxt},
+	{Root: "font-licenses", Dispatch: DispatchNuxt},
 	{Root: "forgot-password", Dispatch: DispatchNuxt},
 	{Root: "guide", Dispatch: DispatchNuxt},
 	{Root: "healthz", Dispatch: DispatchGo},
 	{Root: "_nuxt", Dispatch: DispatchNuxt},
 	{Root: "internal-render", Dispatch: DispatchDeny},
+	{Root: "landing", Dispatch: DispatchNuxt},
+	{Root: "licenses", Dispatch: DispatchNuxt},
 	{Root: "llms.txt", Dispatch: DispatchGo},
 	{Root: "login", Dispatch: DispatchNuxt},
 	{Root: "mcp", Dispatch: DispatchGo},
@@ -56,11 +59,14 @@ var reserved = map[string]struct{}{
 	"api":             {},
 	"app":             {},
 	"authorize":       {},
+	"font-licenses":   {},
 	"forgot-password": {},
 	"guide":           {},
 	"healthz":         {},
 	"_nuxt":           {},
 	"internal-render": {},
+	"landing":         {},
+	"licenses":        {},
 	"llms.txt":        {},
 	"login":           {},
 	"mcp":             {},

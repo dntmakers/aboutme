@@ -129,11 +129,12 @@ func (op projectLinkOperation) Run(ctx context.Context, qtx *store.Queries, muta
 	if err = requireLinkAuthority(mutation, &current.Doc, doc); err != nil {
 		return mutationRunResult{}, err
 	}
-	updated, err := op.service.resumes.SaveDocumentTx(ctx, qtx, mutation.UserID, input.ResumeID, doc, *mutation.ExpectedRevision, mutation.checkpointWrite())
+	writer := op.service.writerFor(mutation)
+	updated, err := writer.SaveDocumentTx(ctx, qtx, mutation.UserID, input.ResumeID, doc, *mutation.ExpectedRevision, mutation.checkpointWrite())
 	if err != nil {
 		return mutationRunResult{}, err
 	}
-	if err = requireNextRevision(updated, *mutation.ExpectedRevision); err != nil {
+	if err = writer.RequireSaved(updated, *mutation.ExpectedRevision); err != nil {
 		return mutationRunResult{}, err
 	}
 	response, err := op.service.makeResumeResponse(updated, updated.Doc, mutation.WireVersion, http.StatusOK, false)
@@ -235,6 +236,7 @@ func (s *Service) handleLinkResumeProject(w http.ResponseWriter, r *http.Request
 		Prepare:             s.prepareProjectLink,
 		Run:                 projectLinkOperation{service: s},
 		Transition:          s.nonDrainingTransition,
+		Review:              reviewProposes,
 		AgentRequired:       projectLinkAgentScopes(),
 	})
 }
@@ -248,6 +250,7 @@ func (s *Service) handleRefreshResumeProjectEntry(w http.ResponseWriter, r *http
 		Prepare:             s.prepareProjectLink,
 		Run:                 projectLinkOperation{service: s},
 		Transition:          s.nonDrainingTransition,
+		Review:              reviewProposes,
 		AgentRequired:       projectLinkAgentScopes(),
 	})
 }

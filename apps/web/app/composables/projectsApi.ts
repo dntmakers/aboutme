@@ -12,6 +12,7 @@ import {
   requestFromProject,
 } from '../components/projects/projectDocument';
 import { mapReauthError, mapReauthStartError } from './passwordSettings';
+import { sendPinned, type WriterAuth } from './pinnedWrite';
 import { validateAuthorizeUrl } from './providerAuthorization';
 import type { UseAuthReturn } from './useAuth';
 
@@ -55,10 +56,8 @@ export interface ProjectsApi {
   ): Promise<ProjectResult<null>>;
 }
 
-export type ProjectAuth = Pick<
-  UseAuthReturn,
-  'user' | 'csrfToken' | 'authState' | 'identities' | 'refresh' | 'mutate'
->;
+export type ProjectAuth
+  = WriterAuth & Pick<UseAuthReturn, 'identities' | 'mutate'>;
 
 interface RawResult {
   readonly data?: unknown;
@@ -197,40 +196,20 @@ export function createProjectsApi(
   };
 }
 
-function tokenFor(auth: ProjectAuth, ownerId: string): string | null {
-  const token = auth.csrfToken.value;
-  return token !== null
-    && auth.authState.value === 'authenticated'
-    && auth.user.value?.id === ownerId
-    ? token
-    : null;
-}
-
 const SESSION_LOST = { kind: 'failed', failure: 'session-lost' } as const;
 
-export async function sendWithCsrf<
+export function sendWithCsrf<
   R extends { readonly kind: string; readonly failure?: string },
 >(
   auth: ProjectAuth,
   ownerId: string,
   send: (csrfToken: string) => Promise<R>,
 ): Promise<R | typeof SESSION_LOST> {
-  const first = tokenFor(auth, ownerId);
-  if (first === null) return SESSION_LOST;
-  const result = await send(first);
-  if (tokenFor(auth, ownerId) === null) return SESSION_LOST;
-  if (result.kind !== 'failed' || result.failure !== 'csrf-rejected') {
-    return result;
-  }
-  try {
-    await auth.refresh();
-  } catch {
-    return result;
-  }
-  const second = tokenFor(auth, ownerId);
-  if (second === null) return SESSION_LOST;
-  const retried = await send(second);
-  return tokenFor(auth, ownerId) === null ? SESSION_LOST : retried;
+  return sendPinned(auth, ownerId, send, {
+    rejected: (result) =>
+      result.kind === 'failed' && result.failure === 'csrf-rejected',
+    unsent: () => SESSION_LOST,
+  });
 }
 
 export type ReleaseKind = 'address' | 'delete';
@@ -342,6 +321,8 @@ export function createReleaseAction(deps: ReleaseActionDeps): ReleaseAction {
     current: ReleaseAttempt,
     afterSecondFactor = false,
   ): Promise<void> {
+    const recheck = deps.auth.recheckAccount();
+    if (recheck !== null) await recheck;
     if (!sameOwner(current)) {
       attempt = null;
       state.value = { kind: 'session-lost' };
@@ -429,6 +410,11 @@ export function createReleaseAction(deps: ReleaseActionDeps): ReleaseAction {
   return {
     state,
     start: (kind, project, slug = project.slug) => guarded(async () => {
+      const recheck = deps.auth.recheckAccount();
+      if (recheck !== null && !(await recheck)) {
+        state.value = { kind: 'session-lost' };
+        return;
+      }
       const ownerId = deps.auth.user.value?.id;
       if (
         ownerId === undefined

@@ -60,7 +60,7 @@ function commit(): void {
 }
 function onKeydown(event: KeyboardEvent): void {
   if (event.key === 'Escape') {
-    event.preventDefault();
+    if (draft.value !== (props.modelValue ?? '')) event.preventDefault();
     draft.value = props.modelValue ?? '';
     dirty.value = false;
   } else if (event.key === 'Enter' && !props.multiline) {

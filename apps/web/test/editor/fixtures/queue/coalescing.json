@@ -1,0 +1,36 @@
+{ "start": { "revision": "4", "title": "Resume", "fullName": "An", "headline": "Engineer", "entries": { "entry-1": "Engineer", "entry-2": "Lead" } },
+  "cases": [
+    { "name": "edits to one field within a second become one write", "steps": [
+      { "edit": { "kind": "personalField", "path": "fullName", "value": { "present": true, "value": "An B" } } },
+      { "pass": 900 },
+      { "edit": { "kind": "personalField", "path": "fullName", "value": { "present": true, "value": "An Bình" } } },
+      { "check": { "state": "unsaved", "queued": 1, "sent": 0, "shown": { "fullName": "An Bình" } } },
+      { "pass": 900 },
+      { "check": { "sent": 0 } },
+      { "pass": 200 },
+      { "check": { "state": "saved", "queued": 0, "sent": 1, "server": { "fullName": "An Bình", "revision": "5" } } }
+    ] },
+    { "name": "edits to two fields keep their order", "steps": [
+      { "edit": { "kind": "personalField", "path": "fullName", "value": { "present": true, "value": "Bình" } } },
+      { "edit": { "kind": "personalField", "path": "headline", "value": { "present": true, "value": "Lead" } } },
+      { "edit": { "kind": "personalField", "path": "fullName", "value": { "present": true, "value": "Chi" } } },
+      { "check": { "queued": 3 } },
+      { "pass": 2000 },
+      { "check": { "state": "saved", "sent": 3, "keys": 3, "ifMatch": ["4", "5", "6"], "server": { "fullName": "Chi", "headline": "Lead", "revision": "7" } } }
+    ] },
+    { "name": "edits to two entries stay apart", "steps": [
+      { "edit": { "kind": "entryField", "sectionKey": "work", "entryId": "entry-1", "path": "jobTitle", "value": { "present": true, "value": "Senior" } } },
+      { "edit": { "kind": "entryField", "sectionKey": "work", "entryId": "entry-1", "path": "jobTitle", "value": { "present": true, "value": "Staff" } } },
+      { "edit": { "kind": "entryField", "sectionKey": "work", "entryId": "entry-2", "path": "jobTitle", "value": { "present": true, "value": "Principal" } } },
+      { "check": { "queued": 2 } },
+      { "pass": 2000 },
+      { "check": { "state": "saved", "sent": 2, "server": { "entries": { "entry-1": "Staff", "entry-2": "Principal" }, "revision": "6" } } }
+    ] },
+    { "name": "an edit undone before it is sent sends nothing", "steps": [
+      { "edit": { "kind": "personalField", "path": "fullName", "value": { "present": true, "value": "Bình" } } },
+      { "pass": 100 },
+      { "edit": { "kind": "personalField", "path": "fullName", "value": { "present": true, "value": "An" } } },
+      { "pass": 2000 },
+      { "check": { "state": "saved", "queued": 0, "sent": 0, "server": { "revision": "4" } } }
+    ] }
+  ] }

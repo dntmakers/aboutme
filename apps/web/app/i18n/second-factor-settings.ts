@@ -70,11 +70,11 @@ export const secondFactorSettingsCopy: WorkspaceCopy<
     removePasskey: 'Xóa',
     removeTitle: 'Xóa passkey',
     removeDescription:
-      'Xóa passkey này? Mọi thiết bị và tác nhân đã kết nối khác sẽ bị đăng '
-      + 'xuất.',
+      'Xóa passkey này? Mọi thiết bị khác và trợ lý AI đã kết nối sẽ bị '
+      + 'đăng xuất.',
     removeDescriptionFinal:
       'Đây là passkey cuối cùng của bạn. Xóa nó sẽ tắt xác thực hai lớp và '
-      + 'xóa các mã khôi phục. Mọi thiết bị và tác nhân đã kết nối khác sẽ '
+      + 'xóa các mã khôi phục. Mọi thiết bị khác và trợ lý AI đã kết nối sẽ '
       + 'bị đăng xuất.',
     removeConfirm: 'Xóa passkey',
     cancel: 'Hủy',
@@ -86,8 +86,8 @@ export const secondFactorSettingsCopy: WorkspaceCopy<
     regenerate: 'Tạo lại mã khôi phục',
     regenerateTitle: 'Tạo lại mã khôi phục',
     regenerateDescription:
-      'Tạo lại sẽ vô hiệu các mã khôi phục cũ và đăng xuất mọi thiết bị, '
-      + 'tác nhân đã kết nối khác.',
+      'Tạo lại sẽ vô hiệu các mã khôi phục cũ và đăng xuất mọi thiết bị '
+      + 'khác và trợ lý AI đã kết nối.',
     regenerateConfirm: 'Tạo lại',
     revealEnrolledTitle: 'Lưu mã khôi phục của bạn',
     revealRegeneratedTitle: 'Mã khôi phục mới của bạn',
@@ -131,16 +131,16 @@ export const secondFactorSettingsCopy: WorkspaceCopy<
     adding: 'Adding…',
     created: 'Created',
     lastUsed: 'Last used',
-    neverUsed: 'Last used Never',
+    neverUsed: 'Never used',
     removePasskey: 'Remove',
     removeTitle: 'Remove passkey',
     removeDescription:
-      'Remove this passkey? Every other device and connected agent will be '
-      + 'signed out.',
+      'Remove this passkey? Every other device and connected AI '
+      + 'assistant will be signed out.',
     removeDescriptionFinal:
       'This is your last passkey. Removing it turns off two-factor sign-in '
       + 'and deletes your recovery codes. Every other device and connected '
-      + 'agent will be signed out.',
+      + 'AI assistant will be signed out.',
     removeConfirm: 'Remove passkey',
     cancel: 'Cancel',
     close: 'Close',
@@ -152,7 +152,7 @@ export const secondFactorSettingsCopy: WorkspaceCopy<
     regenerateTitle: 'Regenerate recovery codes',
     regenerateDescription:
       'Regenerating invalidates your old recovery codes and signs out every '
-      + 'other device and connected agent.',
+      + 'other device and connected AI assistant.',
     regenerateConfirm: 'Regenerate',
     revealEnrolledTitle: 'Save your recovery codes',
     revealRegeneratedTitle: 'Your new recovery codes',
@@ -260,12 +260,12 @@ export const totpSettingsCopy: WorkspaceCopy<TotpSettingsCopy> = {
     removedNotice: 'Đã xóa ứng dụng xác thực.',
     removeTitle: 'Xóa ứng dụng xác thực',
     removeDescription:
-      'Xóa ứng dụng xác thực này? Mọi thiết bị và tác nhân đã kết nối khác '
-      + 'sẽ bị đăng xuất.',
+      'Xóa ứng dụng xác thực này? Mọi thiết bị khác và trợ lý AI đã '
+      + 'kết nối sẽ bị đăng xuất.',
     removeDescriptionFinal:
       'Đây là phương thức xác thực hai lớp cuối cùng của bạn. Xóa nó sẽ '
-      + 'tắt xác thực hai lớp và xóa các mã khôi phục. Mọi thiết bị và tác '
-      + 'nhân đã kết nối khác sẽ bị đăng xuất.',
+      + 'tắt xác thực hai lớp và xóa các mã khôi phục. Mọi thiết bị khác và '
+      + 'trợ lý AI đã kết nối sẽ bị đăng xuất.',
     removeConfirm: 'Xóa',
     errors: {
       'reauth-required':
@@ -316,11 +316,11 @@ export const totpSettingsCopy: WorkspaceCopy<TotpSettingsCopy> = {
     removeTitle: 'Remove authenticator app',
     removeDescription:
       'Remove this authenticator app? Every other device and connected '
-      + 'agent will be signed out.',
+      + 'AI assistant will be signed out.',
     removeDescriptionFinal:
       'This is your last second factor. Removing it turns off two-factor '
       + 'sign-in and deletes your recovery codes. Every other device and '
-      + 'connected agent will be signed out.',
+      + 'connected AI assistant will be signed out.',
     removeConfirm: 'Remove',
     errors: {
       'reauth-required':

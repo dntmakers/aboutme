@@ -61,11 +61,15 @@ func (s *Service) AccountBySlug(ctx context.Context, slug string) (Account, erro
 		}
 		return Account{}, fmt.Errorf("accountapi: resolve slug: %w", err)
 	}
-	rows, err := q.ListResumesForUser(ctx, owner.UserID)
+	return accountOf(ctx, q, owner.UserID)
+}
+
+func accountOf(ctx context.Context, q *store.Queries, userID uuid.UUID) (Account, error) {
+	rows, err := q.ListResumesForUser(ctx, userID)
 	if err != nil {
 		return Account{}, fmt.Errorf("accountapi: list account resumes: %w", err)
 	}
-	account := Account{UserID: owner.UserID, Slugs: []string{}}
+	account := Account{UserID: userID, Slugs: []string{}}
 	for _, row := range rows {
 		if row.Slug != nil {
 			account.Slugs = append(account.Slugs, *row.Slug)
@@ -80,19 +84,12 @@ func (s *Service) DeleteAccountBySlug(ctx context.Context, slug string, userID u
 	if err != nil {
 		return Account{}, err
 	}
-	account := Account{UserID: plan.user.ID, Slugs: []string{}}
-	for _, item := range plan.resumes {
-		if item.Slug != nil {
-			account.Slugs = append(account.Slugs, *item.Slug)
-		}
-	}
-	sort.Strings(account.Slugs)
-	return account, nil
+	return plan.account(), nil
 }
 
 func (s *Service) deleteAccountAsOperator(ctx context.Context, req deletionRequest) (accountDeletionPlan, error) {
 	for attempt := 0; attempt < deletePlanAttempts; attempt++ {
-		if err := requireSlugOwner(ctx, store.New(s.pool), req.reportedSlug, req.userID); err != nil {
+		if err := s.requireReportedAccount(ctx, req); err != nil {
 			return accountDeletionPlan{}, err
 		}
 		plan, err := s.prepareDeletion(ctx, req)
@@ -127,6 +124,14 @@ func (s *Service) deleteAccountAsOperator(ctx context.Context, req deletionReque
 		}
 	}
 	return accountDeletionPlan{}, errAccountChanged
+}
+
+func (s *Service) requireReportedAccount(ctx context.Context, req deletionRequest) error {
+	q := store.New(s.pool)
+	if req.reportedReview != uuid.Nil {
+		return requireReviewWriter(ctx, q, req.reportedReview, req.userID, s.now())
+	}
+	return requireSlugOwner(ctx, q, req.reportedSlug, req.userID)
 }
 
 func requireSlugOwner(ctx context.Context, q *store.Queries, slug string, userID uuid.UUID) error {

@@ -25,6 +25,7 @@ func publicRenderRequest(resume publicresume.PublicResume, discoverable bool, pa
 		JoinInvite:       page.JoinInvite,
 		ProjectLinks:     page.ProjectLinks,
 		ProjectsURL:      page.ProjectsURL,
+		ReviewURL:        page.ReviewURL,
 	}
 }
 

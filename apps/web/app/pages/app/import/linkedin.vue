@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useLeaveQuestion } from '@/composables/useUnsavedNavigationGuard';
 import type { Resume } from '@aboutme/schema';
 import { ArrowLeft } from '@lucide/vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
@@ -8,12 +9,14 @@ import StatusBanner from '@/components/app/StatusBanner.vue';
 import ImportActionPanel from '@/components/import/ImportActionPanel.vue';
 import ImportPick from '@/components/import/ImportPick.vue';
 import ImportReview from '@/components/import/ImportReview.vue';
+import ProjectLeaveDialog from '@/components/projects/ProjectLeaveDialog.vue';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
   createNotice, RESUME_CAP, useResumeList,
 } from '@/composables/useResumeList';
 import { importCopy } from '@/i18n/import';
 import { pageTitle } from '@/i18n/meta';
+import { projectsCopy } from '@/i18n/projects';
 import { resumeCreateCopy } from '@/i18n/resume-create';
 import { resumeListCopy } from '@/i18n/resume-list';
 import {
@@ -42,7 +45,7 @@ const copy = computed(() => importCopy[locale.value]);
 const createCopy = computed(() => resumeCreateCopy[locale.value]);
 useHead({ title: computed(() => pageTitle(copy.value.documentTitle)) });
 
-const list = useResumeList();
+const list = useResumeList({ onOpening: () => leaving.leaveFreely() });
 
 type Phase = 'loading' | 'old-browser' | 'unavailable' | 'cap' | 'pick';
 
@@ -112,6 +115,7 @@ const entryIds = ref<Set<string>>(new Set());
 const titleInvalid = ref(false);
 const creating = ref(false);
 const createErrorMessage = ref<string | null>(null);
+const sessionLost = ref(false);
 const uncertain = ref(false);
 const reviewHeading = ref<HTMLHeadingElement>();
 const actionPanel = ref<InstanceType<typeof ImportActionPanel>>();
@@ -259,6 +263,7 @@ async function submit(): Promise<void> {
   titleInvalid.value = false;
   creating.value = true;
   createErrorMessage.value = null;
+  sessionLost.value = false;
   uncertain.value = false;
   const result = await list.create(
     title.value.trim(), 'en', resumeDocument.value,
@@ -280,11 +285,14 @@ async function submit(): Promise<void> {
       break;
     case 'session-lost':
       createErrorMessage.value = createCopy.value.sessionLost;
+      sessionLost.value = true;
       break;
     default:
       break;
   }
 }
+
+const leaving = useLeaveQuestion(() => review.value !== undefined);
 </script>
 
 <template>
@@ -446,6 +454,7 @@ async function submit(): Promise<void> {
         :copy="copy"
         :create-copy="createCopy"
         :create-error-message="createErrorMessage"
+        :session-lost="sessionLost"
         :creating="creating"
         :n="summary.n"
         :s="summary.s"
@@ -454,5 +463,11 @@ async function submit(): Promise<void> {
         :uncertain="uncertain"
       />
     </form>
+    <ProjectLeaveDialog
+      :copy="projectsCopy[locale]"
+      :open="leaving.asking.value"
+      @leave="leaving.answer(true)"
+      @stay="leaving.answer(false)"
+    />
   </main>
 </template>

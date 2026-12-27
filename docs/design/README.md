@@ -57,6 +57,7 @@ Current behavior lives in code, deployment configuration, and
 | Other   | [Host operations proofs](vietnam-host-operations-proofs.md)            | Deletion checks and production browser proofs                                       |
 | 10      | [Decision status](decisions.md)                                        | ADR index, open gates, and change process                                           |
 | Other   | [Numeric budgets](budgets.md)                                          | Hard limits, rate policies, SLOs, and benchmark protocol                            |
+| Other   | [Feature budgets](budgets-features.md)                                 | Limits of skill evidence, Knowledge, tracks and shared review                       |
 | Other   | [Vietnam tech resumes](vietnam-tech-resumes.md)                        | Resume language and writing rules for developers in Vietnam                         |
 | Other   | [Vietnam tech resume entries](vietnam-tech-resumes-entries.md)         | Dates, locations, employers, scores, education, and certificates                    |
 | Other   | [Font catalog](fonts.md)                                               | Font license gate, provenance, coverage, and fallback                               |
@@ -74,7 +75,7 @@ Current behavior lives in code, deployment configuration, and
 | Other   | [Scaling](scaling/README.md)                                           | What a second serving replica needs                                                 |
 | Other   | [Link previews](link-previews.md)                                      | Page tags, preview card, and platform rules for shared links                        |
 | Other   | [Link-preview card](link-preview-card.md)                              | Card and publish-dialog preview visuals                                             |
-| Other   | [Production pull deployment](production-pull-deploy/README.md)         | Proposed host-initiated deployment and approval controls                            |
+| Other   | [Production pull deployment](production-pull-deploy/README.md)         | Accepted host-initiated deployment and approval controls, not built                 |
 | Other   | [Deployment transparency](deployment-transparency/README.md)           | Running digests, signed provenance, SBOMs, and the verify page                      |
 | Other   | [Repository transfer](repository-transfer.md)                          | Move to the dntmakers organization: images, signatures, workflows and links         |
 | Other   | [LinkedIn sign-in](linkedin-sign-in.md)                                | LinkedIn OIDC flow, account linking, and app setup                                  |
@@ -93,11 +94,34 @@ Current behavior lives in code, deployment configuration, and
 | Other   | [Project entry points](project-entry-points.md)                        | Resume page title links, page bar link and their hydration to project pages         |
 | Other   | [GitHub evidence](github-evidence.md)                                  | Connection, evidence session, confirmed items, outbound requests, and privacy       |
 | Other   | [GitHub evidence picker](github-evidence-picker.md)                    | Attaching evidence to a project, GitHub reads, API, storage, project page           |
+| Other   | [Skill evidence](skill-evidence.md)                                    | Listed skills, matching, owner API, MCP read tool, and career and interview guides  |
+| Other   | [Skill evidence text](skill-evidence-text.md)                          | Alias file and the career and interview guide text in both languages                |
 | Other   | [Change review](change-review.md)                                      | Checkpoints, restore, the review setting, and assistant proposals the owner reviews |
 | Other   | [Resume history contract](resume-history-contract.md)                  | Checkpoint storage, session rule, routes, restore, export, retention and copy       |
+| Other   | [Proposal contract](proposal-contract.md)                              | Proposal storage, accept, reject, lifetime, export and limits                       |
+| Other   | [Proposal merge contract](proposal-merge-contract.md)                  | Part keys, difference, states, the view and how a tool call merges                  |
+| Other   | [Proposal tools contract](proposal-tools-contract.md)                  | MCP behavior and results under review, server seam, copy, files and tests           |
+| Other   | [Project proposal contract](project-proposal-contract.md)              | Review of assistant edits to library projects                                       |
+| Other   | [Assistant review](assistant-review.md)                                | Guide prompts, get_guide, and the job comparison tool for the owner's own AI        |
+| Other   | [Assistant guide text](assistant-review-text.md)                       | Vietnamese and English text of the shared rules, review, rubric, and comparison     |
+| Other   | [Proposal sources](proposal-sources.md)                                | Evidence rule: claim detection, named sources, storage, and review marks            |
+| Other   | [Assistant client proofs](assistant-client-proofs.md)                  | Claude and ChatGPT proof steps and the ChatGPT directory decision                   |
+| Other   | [Knowledge](knowledge.md)                                              | Public guidance pages: routes, language, content format, article list, and SEO      |
+| Other   | [Knowledge articles](knowledge-articles.md)                            | The first article set and the sections of each                                      |
+| Other   | [Tracks](tracks.md)                                                    | Private record of learning and work: entries, limits, feeding projects, agents      |
+| Other   | [Tracks contract](tracks-contract.md)                                  | Table, owner API, errors, agent tools, and export                                   |
+| Other   | [Mobile app](mobile-app.md)                                            | Screens, navigation, modules, scope, preview, dependencies, and platforms           |
+| Other   | [Mobile saving and offline](mobile-sync.md)                            | Queue journal, offline use, foreground realtime, and local storage                  |
+| Other   | [Mobile sign-in](mobile-auth.md)                                       | Native sessions: redirect, codes, token rotation, operations, and HTTP contract     |
+| Other   | [Refresh token rotation](mobile-auth-rotation.md)                      | Lost answers, reuse detection, retained digests, and the bound on pairs             |
+| Other   | [Mobile sign-in threats](mobile-auth-threats.md)                       | Attacker traces, invariants, and residual risks                                     |
+| Other   | [Mobile delivery](mobile-delivery.md)                                  | Dart client generator, CI, versions, stores, and owner steps                        |
 | Other   | [Community showcase](showcase.md)                                      | Showcase product scope, decisions, and approvals                                    |
 | Other   | [Showcase contract](showcase-contract.md)                              | Listing fields, filters, delivery, revocation, and compatibility                    |
 | Other   | [Showcase copy](showcase-copy.md)                                      | Approved bilingual interface and legal text                                         |
+| Other   | [Shared review](shared-review.md)                                      | Private feedback on another person's resume: who, what, abuse, removal, attackers   |
+| Other   | [Shared review contract](shared-review-contract.md)                    | Tables, locks, routes, errors, export, operator command, files and tests            |
+| Other   | [Shared review legal text](shared-review-legal.md)                     | Privacy Policy and Terms changes in both languages                                  |
 | Other   | [UI: logo and seal](ui/identity-and-seal.md)                           | Logo, public seal, and state marks                                                  |
 | Other   | [UI: typography and tokens](ui/typography-and-tokens.md)               | Chrome type, color tokens, spacing, radius, buttons, dialogs                        |
 | Other   | [UI: home page](ui/home-page.md)                                       | Home page identity, tokens, layout, and staged rollout                              |
@@ -106,11 +130,25 @@ Current behavior lives in code, deployment configuration, and
 | Other   | [UI: showcase page](ui/showcase.md)                                    | Page composition and shared interaction rules                                       |
 | Other   | [UI: showcase filters](ui/showcase-filters.md)                         | Narrow-screen controls, sheet, active filters, and desktop rail                     |
 | Other   | [UI: showcase results](ui/showcase-results.md)                         | Grid, tiles, invitation, pagination, and result states                              |
-| Other   | [UI: shell and editor](ui/shell-and-editor.md)                         | App shell, account pages, resume list, editor, and settings                         |
+| Other   | [UI: shell and editor](ui/shell-and-editor.md)                         | App shell, account pages, resume list, and editor                                   |
+| Other   | [UI: tool rail](ui/tool-rail.md)                                       | Editor tools, their panels, and settings                                            |
 | Other   | [UI: projects workspace](ui/projects.md)                               | Project list and project editor screens                                             |
 | Other   | [UI: resume history](ui/resume-history.md)                             | Editor History panel, version preview, restore and delete dialogs                   |
+| Other   | [UI: proposed changes](ui/proposed-changes.md)                         | Editor panel for assistant proposals: entry, cards, actions, states, layout         |
+| Other   | [UI: proposed changes layout](ui/proposed-changes-layout.md)           | Sizes, breakpoints, mockups and files of the panel                                  |
+| Other   | [UI: proposed change cards](ui/proposed-changes-cards.md)              | Current beside proposed for each kind of change, marks, and the source row          |
+| Other   | [UI: proposed changes copy](ui/proposed-changes-copy.md)               | Vietnamese and English text of the Proposed changes panel                           |
+| Other   | [UI: review on other screens](ui/proposed-changes-surfaces.md)         | Counts in the lists, the review setting, and the project editor review              |
+| Other   | [UI: review notices](ui/proposed-changes-notices.md)                   | Consent, MCP guide, privacy notice and Terms text while review is on                |
+| Other   | [UI: skills page](ui/skill-evidence.md)                                | Skills page layout, states, accessibility, copy, and MCP guide lines                |
+| Other   | [UI: shared review](ui/shared-review.md)                               | Public page link, review page, owner's Feedback panel and setting                   |
+| Other   | [UI: shared review copy](ui/shared-review-copy.md)                     | Every string of shared review in Vietnamese and English                             |
 | Other   | [UI: project pages](ui/project-pages.md)                               | Public project list and project page layout and copy                                |
+| Other   | [UI: Knowledge pages](ui/knowledge.md)                                 | Knowledge index and article layout and copy                                         |
+| Other   | [UI: Tracks workspace](ui/tracks.md)                                   | Tracks page, entry and project dialogs, and copy                                    |
 | Other   | [UI: responsive and accessibility](ui/responsive-and-accessibility.md) | Narrow editor layouts, motion, and accessibility                                    |
+| Other   | [UI: mobile app](ui/mobile-app.md)                                     | Flutter app navigation, theme, type, accessibility; screens and components pages    |
+| Other   | [UI: mobile app copy](ui/mobile-app-copy.md)                           | Every Flutter app string in Vietnamese and English, keyed for ARB files             |
 
 ## Accepted tooling transition
 

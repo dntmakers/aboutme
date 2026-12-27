@@ -57,7 +57,7 @@ readonly INPUT_DIR=$STATE_DIR/input
 readonly SECRETS_DIR=$STATE_DIR/secrets
 readonly CADDYFILE_SRC=$ROOT/deploy/caddy/Caddyfile
 readonly CADDYFILE_GEN=$STATE_DIR/Caddyfile
-readonly PUBLIC_ROOTS_REGISTRY=$ROOT/packages/publicroots/public-roots.v11.json
+readonly PUBLIC_ROOTS_REGISTRY=$ROOT/packages/publicroots/public-roots.v12.json
 readonly PUBLIC_ROOTS_FRAGMENT=$ROOT/deploy/caddy/public-roots.generated.caddy
 readonly PUBLIC_ROOTS_MARKER=$'\t# ABOUTME_PUBLIC_ROOTS_GENERATED\n\timport /etc/caddy/generated/public-roots.generated.caddy'
 readonly CADDY_ROOT=$CADDY_DIR/data/caddy/pki/authorities/local/root.crt
@@ -146,15 +146,21 @@ probe_https() {
 
 cmd_status() {
   BASH_BIN=$(platform_realpath "$(command -v bash)")
-  local name pid port state listening probe_status failed=0 mode generated
+  local name pid port state listening probe_status status failed=0 mode generated
   load_source_digests
   validate_state_path_integrity
   session_health && session_ready || failed=1
   printf '%-12s %-8s %-10s %-6s %s\n' SERVICE PID STATE PORT LISTENING
   for name in "${SERVICES[@]}"; do
     port=$(port_of "$name")
-    if pid=$(service_pid "$name" 2>/dev/null); then
+    status=0
+    pid=$(service_pid "$name") || status=$?
+    if [ "$status" = 0 ]; then
       state=running
+    elif [ "$status" = 3 ]; then
+      pid=$(read_pid "$name" 2>/dev/null) || pid=-
+      state=UNVERIFIED
+      failed=1
     elif pid=$(read_pid "$name" 2>/dev/null); then
       state=UNOWNED
       failed=1

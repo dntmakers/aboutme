@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import OpenSignIn from '@/components/app/OpenSignIn.vue';
 import StatusBanner from '@/components/app/StatusBanner.vue';
 import { Button, buttonVariants } from '@/components/ui/button';
 import type { ImportCopy } from '@/i18n/import';
@@ -17,6 +18,7 @@ const props = defineProps<{
   readonly schemaCheck: SchemaCheck;
   readonly creating: boolean;
   readonly createErrorMessage: string | null;
+  readonly sessionLost?: boolean;
   readonly uncertain: boolean;
 }>();
 
@@ -107,6 +109,7 @@ watch(() => props.sizeOver, (over, wasOver) => {
       kind="error"
     >
       {{ createErrorMessage }}
+      <OpenSignIn v-if="sessionLost" />
     </StatusBanner>
     <template v-if="uncertain">
       <StatusBanner
@@ -123,7 +126,10 @@ watch(() => props.sizeOver, (over, wasOver) => {
       </NuxtLink>
     </template>
 
-    <div class="grid gap-2 min-[900px]:grid-cols-1 max-[899px]:grid-flow-col">
+    <div
+      class="grid gap-2 max-[899px]:auto-cols-auto max-[899px]:grid-flow-col
+        min-[900px]:grid-cols-1"
+    >
       <Button
         v-if="creating"
         :class="CANCEL_CLASS"

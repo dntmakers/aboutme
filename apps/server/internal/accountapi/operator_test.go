@@ -342,8 +342,10 @@ func TestDeleteAccountBySlugProvesCommitAfterLostAnswer(t *testing.T) {
 func TestDeletionRequestNeedsExactlyOneAuthority(t *testing.T) {
 	f := newOperatorFixture(t)
 	for name, req := range map[string]deletionRequest{
-		"both":    {userID: f.user.ID, session: &store.Session{ID: uuid.New(), UserID: f.user.ID}, reportedSlug: f.slugs[0]},
-		"neither": {userID: f.user.ID},
+		"both":               {userID: f.user.ID, session: &store.Session{ID: uuid.New(), UserID: f.user.ID}, reportedSlug: f.slugs[0]},
+		"neither":            {userID: f.user.ID},
+		"session and review": {userID: f.user.ID, session: &store.Session{ID: uuid.New(), UserID: f.user.ID}, reportedReview: uuid.New()},
+		"slug and review":    {userID: f.user.ID, reportedSlug: f.slugs[0], reportedReview: uuid.New()},
 	} {
 		if _, err := f.service.deleteAccountForUser(f.ctx, req); !errors.Is(err, errDeletionRequestInvalid) {
 			t.Errorf("%s: error = %v, want errDeletionRequestInvalid", name, err)

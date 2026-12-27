@@ -34,6 +34,22 @@ func (l *routeLinks) EditProjectEvidence(context.Context, resumeapi.ProjectEvide
 	return resume.ExecuteResult{Outcome: resume.CommitNotAttempted}, errors.New("unexpected evidence edit")
 }
 
+func (l *routeLinks) ProjectUnderReview(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+	return false, errors.New("unexpected review read")
+}
+
+func (l *routeLinks) ProjectUnderReviewTx(context.Context, *store.Queries, uuid.UUID, uuid.UUID) (bool, error) {
+	return false, errors.New("unexpected review read")
+}
+
+func (l *routeLinks) ProjectsUnderReviewTx(context.Context, *store.Queries, uuid.UUID) (map[uuid.UUID]bool, error) {
+	return nil, errors.New("unexpected review read")
+}
+
+func (l *routeLinks) PublishedLinks(context.Context, *store.Queries, uuid.UUID, uuid.UUID) ([]uuid.UUID, error) {
+	return nil, errors.New("unexpected link read")
+}
+
 func (l *routeLinks) RemoveProject(context.Context, resumeapi.ProjectRemoval) (resume.ExecuteResult, error) {
 	return resume.ExecuteResult{Outcome: resume.CommitNotAttempted}, errors.New("unexpected removal")
 }
@@ -66,7 +82,7 @@ func TestReplace_RunsThroughTheLinkedResumePlan(t *testing.T) {
 	if w.Code != http.StatusOK || idempotency.executes != 0 || links.replacement == nil {
 		t.Fatalf("PUT = %d %s with %d direct transactions, want one planned replacement", w.Code, w.Body.String(), idempotency.executes)
 	}
-	operation, fingerprint := identity(http.MethodPut, id, 3, resumeapi.SessionCaller, []byte(projectBody))
+	operation, fingerprint := identity(http.MethodPut, id, 3, resumeapi.SessionCaller, nil, []byte(projectBody))
 	got := links.replacement
 	if got.UserID != sess.UserID || got.ProjectID != id || got.Key != key || got.Operation != operation || got.RequestHash != fingerprint {
 		t.Fatalf("replacement identity = %v %v %v %q, want the request's", got.UserID, got.ProjectID, got.Key, got.Operation)

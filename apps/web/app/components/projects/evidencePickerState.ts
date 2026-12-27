@@ -276,7 +276,6 @@ export function useEvidencePicker(deps: EvidencePickerDeps): EvidencePicker {
     const key = keyOf(kind);
     const chosen = repository.value;
     const project = deps.project();
-    const ownerId = deps.auth.user.value?.id;
     if (key === null || project === null) return;
     const current = listings.value[key] ?? IDLE;
     if (current.status === 'loading') return;
@@ -288,6 +287,9 @@ export function useEvidencePicker(deps: EvidencePickerDeps): EvidencePicker {
       ? { kind, page, repository: chosen.id }
       : { kind, page };
     const send = async (): Promise<CandidateResult> => {
+      const recheck = deps.auth.recheckAccount();
+      if (recheck !== null && !(await recheck)) return SIGNED_OUT;
+      const ownerId = deps.auth.user.value?.id;
       if (ownerId === undefined || !stillWanted()) return SIGNED_OUT;
       return sendWithCsrf(deps.auth, ownerId, (csrfToken) =>
         deps.api.candidates(project.id, query, csrfToken));
@@ -423,7 +425,6 @@ export function useEvidencePicker(deps: EvidencePickerDeps): EvidencePicker {
 
   async function continueWithGitHub(): Promise<void> {
     const project = deps.project();
-    const ownerId = deps.auth.user.value?.id;
     if (
       locked.value
       || busy.value
@@ -432,6 +433,9 @@ export function useEvidencePicker(deps: EvidencePickerDeps): EvidencePicker {
     ) return;
     starting.value = true;
     startFailure.value = null;
+    const recheck = deps.auth.recheckAccount();
+    const allowed = recheck === null || await recheck;
+    const ownerId = allowed ? deps.auth.user.value?.id : undefined;
     const result = ownerId === undefined
       ? { kind: 'failed', failure: 'session-lost' } as const
       : await sendWithCsrf(deps.auth, ownerId, (csrfToken) =>

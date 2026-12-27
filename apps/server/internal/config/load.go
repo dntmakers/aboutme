@@ -125,11 +125,19 @@ func Load(getenv func(string) string) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	changeReviewEnabled, err := loadChangeReviewFlag(getenv("CHANGE_REVIEW_ENABLED"))
+	if err != nil {
+		return Config{}, err
+	}
 	viewPassKey, err := loadViewPassKey(getenv("VIEW_PASS_KEY"))
 	if err != nil {
 		return Config{}, err
 	}
 	githubEvidence, err := loadGitHubEvidenceConfig(getenv)
+	if err != nil {
+		return Config{}, err
+	}
+	nativeApp, err := loadNativeAppConfig(getenv, publicOrigin)
 	if err != nil {
 		return Config{}, err
 	}
@@ -176,8 +184,10 @@ func Load(getenv func(string) string) (Config, error) {
 		TOTPActiveKey:                totpActiveKey,
 		TOTPPreviousKey:              totpPreviousKey,
 		SignInToViewEnabled:          signInToViewEnabled,
+		ChangeReviewEnabled:          changeReviewEnabled,
 		ViewPassKey:                  viewPassKey,
 		GitHubEvidence:               githubEvidence,
+		NativeApp:                    nativeApp,
 	}
 	if err := cfg.ValidateAgentAccess(); err != nil {
 		return Config{}, err

@@ -66,6 +66,13 @@ tags:
       `csrfToken` unless an operation states otherwise.
 
 
+      The `/auth/native` operations sign the aboutme mobile app in through
+      the system browser. They are registered only when `NATIVE_APP_ENABLED`
+      is on; otherwise each answers `404 not_found`. An operation accepts the
+      app's bearer token only when it lists `nativeBearer`. See
+      `docs/design/mobile-auth.md`.
+
+
       `GET /auth/{provider}/start` and `GET .../callback` are top-level
       browser redirects, not JSON calls a client parses, and both are
       unauthenticated: the start is a plain sign-in link that must work
@@ -126,12 +133,34 @@ tags:
       idempotent replay and are not repeated on each operation below.
   - name: projects
     description: >-
-      The owner's private project library, using cookie sessions only. A
-      library project has no public URL and is never listed across accounts.
+      The owner's private project library, for the owner's own browser or
+      app session only; no assistant grant reaches these routes. A library
+      project has no public URL and is never listed across accounts.
       Mutations follow the resume write-safety rules: `If-Match` on the
       project revision for an existing project, and `Idempotency-Key` on
       every write. A resume links a project through `projectId` on a project
       entry; each project lists the ids of the caller's resumes that link it.
+  - name: skillEvidence
+    description: >-
+      The owner's private skill evidence view, using cookie sessions only: no
+      bearer token reaches it, and the MCP tool `get_skill_evidence` calls the
+      same handler in process. It is computed on each read from the caller's
+      saved resumes, project library and confirmed GitHub evidence, and
+      nothing is stored. A skill matches a project only when the normalized
+      skill name equals a normalized technology of that project; no model and
+      no text search is involved. The view carries no score, level or
+      ranking, and no public response carries any part of it. See
+      `docs/design/skill-evidence.md`.
+  - name: tracks
+    description: >-
+      The owner's private tracks: dated plain-text entries about what the
+      person learned and did, for the owner's own browser or app session
+      only; no assistant grant reaches these routes. An entry has no public
+      URL, appears in no public response, and is never listed across
+      accounts. Mutations follow the resume write-safety rules: `If-Match` on
+      the entry revision for an existing entry, and `Idempotency-Key` on
+      every write. An entry may name one library project of the same account
+      through `projectId` (docs/design/tracks-contract.md).
   - name: media
     description: >-
       Resume photos. Objects are private and served only through Go after an
@@ -145,6 +174,15 @@ tags:
       routes use privacy-safe public DTOs, exact-body validators, and the
       shared public generation gate. They never expose owner resume objects or
       private media keys.
+  - name: reviews
+    description: >-
+      Private feedback on another person's published resume. Only the resume's
+      owner and the writer read a review; no public route shows that one
+      exists. Cookie sessions only: no bearer token or MCP tool reaches these
+      routes. Mutations need the session and CSRF credentials and take no
+      `Idempotency-Key`: an identical save, and a repeated delete, changes
+      nothing. A review carries its own revision, separate from the resume's.
+      See `docs/design/shared-review.md`.
   - name: views
     description: >-
       Anonymous view counts. The public page's script calls start and collect;
@@ -157,6 +195,7 @@ paths:
       tags: [resumes]
       security:
         - sessionCookie: []
+        - nativeBearer: []
       summary: Observe revision changes for the signed-in account
       description: >-
         Use EventSource. Each revision event contains version 1, resume_id,
@@ -166,9 +205,13 @@ paths:
         refetch. Last-Event-ID is not a replay cursor. A deleted event uses the
         last stored revision plus one, clamped at the int64 ceiling; the deleted
         flag always triggers a refetch even at an equal revision.
+        While change review is on, a proposals event contains version 1 and
+        exactly one of resume_id and project_id. It has no event id. The
+        client then refetches that resume's or library project's proposals.
         Sessions are rechecked before every
         revision and heartbeat; expiry, revocation, dependency failure, listener
-        loss, or slow consumption closes the stream. Limits are 20 connections
+        loss, or slow consumption closes the stream. A stream opened with a
+        native access token also closes when that token expires. Limits are 20 connections
         per account, 100 per canonical IP, and 2,000 per server task, with at
         least 25% file descriptor headroom. Unsupported methods return 405.
       responses:
@@ -185,6 +228,9 @@ paths:
                 event: revision
                 id: 22222222-2222-4222-8222-222222222222:2
                 data: {"version":1,"resume_id":"22222222-2222-4222-8222-222222222222","revision":"2","deleted":false}
+
+                event: proposals
+                data: {"version":1,"resume_id":"22222222-2222-4222-8222-222222222222"}
 
         "400":
           $ref: "#/components/responses/RealtimeInvalid"
@@ -1063,6 +1109,7 @@ paths:
       tags: [auth]
       security:
         - sessionCookie: []
+        - nativeBearer: []
       summary: The caller's own account, a fresh CSRF token, and linked
         providers
       description: >-
@@ -1078,6 +1125,11 @@ paths:
         back on the `X-CSRF-Token`
         header for every mutating cookie-authenticated request (see the
         `csrfToken` security scheme).
+
+
+        A native session also receives `csrfToken`, because the field is
+        required. It opens nothing: no cookie can reach that session, and
+        bearer requests need no CSRF token.
       responses:
         "200":
           description: The caller's own account.
@@ -1139,8 +1191,10 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
-      description: Requires a live cookie session, exact Origin/CSRF and
-        reauthentication within 15 minutes, rechecked under the account lock.
+        - nativeBearer: []
+      description: Requires a live session, exact Origin/CSRF for a cookie
+        request, and reauthentication within 15 minutes, rechecked under the
+        account lock.
         Takes the global discovery fence then every owned resume fence in UUID
         order, drains active public delivery within one five-second deadline, and
         atomically deletes account state, retains slug tombstones, queues exact
@@ -1149,7 +1203,8 @@ paths:
         account_changed. Media removal targets 24 hours; backups expire on the
         30-day schedule. No body, query, schema, conditional or idempotency input
         is accepted. Separate 5/minute account-and-client-IP limit. A successful
-        response clears the session and OAuth transaction cookies. An ambiguous
+        response clears the session and OAuth transaction cookies; a response to a
+        native bearer request sets no cookie and no Clear-Site-Data. An ambiguous
         database commit is independently resolved before success; unresolved
         public admission stays closed.
       responses:
@@ -1346,23 +1401,25 @@ paths:
       summary: Download the caller’s portable account data
       security:
         - sessionCookie: []
-      description: "Downloads one complete version-3 JSON bundle of the account
+      description: "Downloads one complete version-7 JSON bundle of the account
         profile, up to three current-version resume documents with checkpoint
         history from the last 30 days at accepted versions (unconvertible history
-        is skipped), and the private project library, including hidden/private
-        content and incomplete drafts. Strings are not HTML-escaped. Each
-        normalized photo is separate standard-base64 data with its crop;
-        document.personalDetails.photo is removed. No backend object keys,
-        provider subjects, password/session/CSRF/OAuth credentials or cleanup
-        data appear. Reads account and documents in one database snapshot and
-        buffers the complete attachment before success. A referenced photo that
-        is missing, invalid or over 2 MiB fails the export. Complete response
-        cap: 25,165,824 bytes. No body, query, schema, conditional or
-        idempotency input is accepted. Separate 5/minute account-and-client-IP
-        limit."
+        is skipped) and assistant changes waiting for review, the private
+        project library, every private track entry, and the reviews the account
+        received and wrote with its blocks and the records of reviews deleted in
+        the last 7 days, including hidden/private content and incomplete drafts.
+        Strings are not HTML-escaped. Each normalized photo is separate
+        standard-base64 data with its crop; document.personalDetails.photo is
+        removed. No backend object keys, provider subjects,
+        password/session/CSRF/OAuth credentials or cleanup data appear. Reads
+        account and documents in one database snapshot and buffers the complete
+        attachment before success. A referenced photo that is missing, invalid
+        or over 2 MiB fails the export. Complete response cap: 40,894,464 bytes.
+        No body, query, schema, conditional or idempotency input is accepted.
+        Separate 5/minute account-and-client-IP limit."
       responses:
         "200":
-          description: Complete portable JSON attachment, at most 25,165,824 bytes.
+          description: Complete portable JSON attachment, at most 40,894,464 bytes.
           headers:
             Cache-Control:
               schema:
@@ -1384,7 +1441,7 @@ paths:
                 $ref: "#/components/schemas/AccountExport"
               example:
                 data:
-                  exportVersion: 3
+                  exportVersion: 7
                   exportedAt: 2026-09-06T00:00:00Z
                   account:
                     id: 018f5b6a-9a3e-7c21-8b1e-000000000001
@@ -1395,6 +1452,10 @@ paths:
                     linkedProviders: []
                   resumes: []
                   projects: []
+                  tracks: []
+                  writtenReviews: []
+                  removedReviews: []
+                  reviewBlocks: []
         "400":
           description: Bodiless account operation rejects query, body, schema,
             conditional and idempotency inputs.
@@ -1452,9 +1513,12 @@ paths:
         `passwordRegistration` (`PASSWORD_REGISTRATION_ENABLED`),
         `passkeyEnrollment` (`PASSKEY_ENROLLMENT_ENABLED`),
         `totpEnrollment` (`TOTP_ENROLLMENT_ENABLED`), `signInToView`
-        (`SIGN_IN_TO_VIEW_ENABLED`), and `githubEvidence`
+        (`SIGN_IN_TO_VIEW_ENABLED`), `githubEvidence`
         (`GITHUB_EVIDENCE_CLIENT_ID` and `GITHUB_EVIDENCE_CLIENT_SECRET`
-        both set). The response
+        both set), `changeReview` (`CHANGE_REVIEW_ENABLED`), `tracks` (always
+        true in a release that serves the tracks routes; no setting turns it
+        off), and `nativeApp` (`NATIVE_APP_ENABLED`, with
+        `NATIVE_APP_MIN_BUILD_IOS` and `NATIVE_APP_MIN_BUILD_ANDROID`). The response
         is `Cache-Control: no-store` so a configuration change is visible on the
         next request. It reveals no other configuration.
       responses:
@@ -1479,6 +1543,10 @@ paths:
                   totpEnrollment: false
                   signInToView: false
                   githubEvidence: false
+                  changeReview: false
+                  tracks: true
+                  nativeApp:
+                    minimumBuild: { ios: 1, android: 1 }
   /auth/logout:
     post:
       operationId: postAuthLogout
@@ -1486,12 +1554,14 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       summary: Log out (revoke the current session)
       description: >-
         Revokes the caller's own current session, clears the
         `__Host-session` cookie, and sets `Clear-Site-Data: "cookies",
         "storage"` so the browser drops any cached credential-derived
-        state too.
+        state too. A native bearer request revokes its own session and gets
+        neither the cookie change nor `Clear-Site-Data`.
       responses:
         "204":
           description: Logged out. No response body — session endpoints
@@ -1525,6 +1595,7 @@ paths:
       tags: [auth]
       security:
         - sessionCookie: []
+        - nativeBearer: []
       summary: List the caller's own live sessions (device list)
       description: >-
         Every LIVE session belonging to the caller. A session is excluded
@@ -1533,7 +1604,8 @@ paths:
         (90 days since it was first issued, regardless of activity); or it
         is a grace-dead rotation predecessor (a superseded session row
         whose rotation grace window has already elapsed but isn't itself
-        marked revoked).
+        marked revoked). `client` tells a browser session from a session of
+        the mobile app.
       responses:
         "200":
           description: The caller's own live sessions.
@@ -1555,6 +1627,7 @@ paths:
                     lastSeenAt: "2026-08-02T09:30:00Z"
                     ua: Mozilla/5.0 (Macintosh; ...)
                     ip: 203.0.113.7
+                    client: browser
                     current: true
         "401":
           description: Missing or invalid `__Host-session` cookie.
@@ -1568,13 +1641,15 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       summary: Log out everywhere (revoke every live session)
       description: >-
         Revokes every one of the caller's own live sessions, clears the
         current `__Host-session` cookie, and sets `Clear-Site-Data:
         "cookies", "storage"`. Needs only a live current-epoch session
         and no recent reauthentication, because ending sessions only
-        reduces access.
+        reduces access. A response to a native bearer request sets no cookie
+        and no `Clear-Site-Data`.
       responses:
         "204":
           description: Logged out everywhere. No response body.
@@ -1608,6 +1683,7 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       summary: Revoke one of the caller's own sessions
       description: >-
         Revokes exactly one session, which must belong to the caller AND
@@ -1634,7 +1710,8 @@ paths:
         out to be THAT target's lineage partner (predecessor or
         successor). Revoking a session unrelated to the caller's own
         current one leaves both response artifacts, and the current
-        session itself, untouched.
+        session itself, untouched. A response to a native bearer request
+        never carries either artifact.
 
 
         An `id` that doesn't exist, belongs to a DIFFERENT user, is
@@ -1682,6 +1759,277 @@ paths:
                 error:
                   code: not_found
                   message: no such session
+  # ---- Mobile app sign-in ------------------------------------------------
+  /auth/native/authorization:
+    get:
+      operationId: getNativeAuthorization
+      tags: [auth]
+      security:
+        - sessionCookie: []
+      summary: Check a mobile app authorization request
+      description: >-
+        Validates the query that the mobile app opened `/authorize/app` with
+        and tells the page whether the person must sign in again before
+        approving. The query is checked before the session, so an invalid
+        request is `400` with or without one. Every parameter is required
+        exactly once; an unknown parameter, the page's own `lang` included, is
+        `400`. Creates nothing. No answer is ever a redirect.
+      parameters:
+        - name: client_id
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/NativeClientID"
+        - name: redirect_uri
+          in: query
+          required: true
+          description: Exactly the deployment's app callback address.
+          schema:
+            $ref: "#/components/schemas/NativeRedirectURI"
+        - name: response_type
+          in: query
+          required: true
+          schema:
+            type: string
+            const: code
+        - name: code_challenge
+          in: query
+          required: true
+          description: RFC 7636 S256 challenge.
+          schema:
+            $ref: "#/components/schemas/NativeSecretText"
+        - name: code_challenge_method
+          in: query
+          required: true
+          schema:
+            type: string
+            const: S256
+        - name: state
+          in: query
+          required: true
+          description: 32 random bytes in base64url, created by the app.
+          schema:
+            $ref: "#/components/schemas/NativeSecretText"
+        - name: platform
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/NativePlatform"
+        - name: purpose
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/NativePurpose"
+      responses:
+        "200":
+          description: The request is valid.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NativeAuthorizationResponse"
+              example:
+                data:
+                  platform: ios
+                  purpose: sign_in
+                  reauthRequired: false
+        "400":
+          $ref: "#/components/responses/NativeRequestInvalid"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "404":
+          $ref: "#/components/responses/NativeNotFound"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+        "503":
+          $ref: "#/components/responses/PasswordUnavailable"
+    post:
+      operationId: decideNativeAuthorization
+      tags: [auth]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      summary: Approve or cancel a mobile app authorization request
+      description: >-
+        Records the person's choice. `approve` needs a sign-in within 15
+        minutes and, for an enrolled account, a factor proof in the same
+        window; it issues a single-use code that lives 60 seconds. `deny`
+        issues none. Both answer with the address the page must open next.
+        Limited to 30 per minute per account and client IP together, in one
+        budget with the provider link and reauthentication starts.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NativeAuthorizationDecisionRequest"
+            example:
+              clientId: vn.aboutme.app
+              redirectUri: https://aboutme.vn/oauth/native/callback
+              responseType: code
+              codeChallenge: E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM
+              codeChallengeMethod: S256
+              state: AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+              platform: ios
+              purpose: sign_in
+              decision: approve
+      responses:
+        "200":
+          description: The next address.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NativeAuthorizationDecisionResponse"
+              example:
+                data:
+                  redirectTo: https://aboutme.vn/oauth/native/callback?error=access_denied&iss=https%3A%2F%2Faboutme.vn&state=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+        "400":
+          $ref: "#/components/responses/NativeRequestInvalid"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "403":
+          description: >-
+            `csrf_rejected` for a missing or wrong CSRF token or Origin, or
+            `reauth_required` when an approval lacks a recent sign-in or
+            factor proof.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: reauth_required
+                  message: recent reauthentication required
+        "404":
+          $ref: "#/components/responses/NativeNotFound"
+        "413":
+          $ref: "#/components/responses/PasswordBodyTooLarge"
+        "415":
+          $ref: "#/components/responses/PasswordMediaTypeUnsupported"
+        "429":
+          $ref: "#/components/responses/PasswordRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+        "503":
+          $ref: "#/components/responses/PasswordUnavailable"
+  /auth/native/token:
+    post:
+      operationId: exchangeNativeCode
+      tags: [auth]
+      security: []
+      summary: Exchange a mobile app code for a native session
+      description: >-
+        Creates a native session from a `sign_in` code and returns its first
+        token pair. Any attempt that names a known code uses it up, and
+        presenting a used code again ends the session it created. Every failed
+        code gives the same `400 native_code_invalid`. An account has at most
+        10 live native sessions; one more ends the one seen least recently.
+        Reads no cookie and sets none. Limited to 120 per minute per client IP
+        together with refresh and reauth.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NativeCodeRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/NativeTokensIssued"
+        "400":
+          $ref: "#/components/responses/NativeCodeInvalid"
+        "404":
+          $ref: "#/components/responses/NativeNotFound"
+        "413":
+          $ref: "#/components/responses/PasswordBodyTooLarge"
+        "415":
+          $ref: "#/components/responses/PasswordMediaTypeUnsupported"
+        "429":
+          $ref: "#/components/responses/PasswordRateLimited"
+        "503":
+          $ref: "#/components/responses/PasswordUnavailable"
+  /auth/native/refresh:
+    post:
+      operationId: refreshNativeSession
+      tags: [auth]
+      security: []
+      summary: Replace a native session's token pair
+      description: >-
+        Returns a new pair and supersedes the presented one. A refresh token
+        works once, except that the same token may be sent again while the
+        pair it produced was never used, because its answer was lost. Any
+        other reuse ends the session. Reads no cookie and sets none. Limited
+        to 120 per minute per client IP together with exchange and reauth, and
+        to 10 per minute per session.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NativeRefreshRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/NativeTokensIssued"
+        "400":
+          $ref: "#/components/responses/NativeRequestInvalid"
+        "401":
+          description: >-
+            `native_session_ended`: the session cannot continue. The app
+            returns to sign-in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: native_session_ended
+                  message: this session has ended; sign in again
+        "404":
+          $ref: "#/components/responses/NativeNotFound"
+        "413":
+          $ref: "#/components/responses/PasswordBodyTooLarge"
+        "415":
+          $ref: "#/components/responses/PasswordMediaTypeUnsupported"
+        "429":
+          $ref: "#/components/responses/PasswordRateLimited"
+        "503":
+          $ref: "#/components/responses/PasswordUnavailable"
+  /auth/native/reauth:
+    post:
+      operationId: reauthNativeSession
+      tags: [auth]
+      security:
+        - nativeBearer: []
+      summary: Renew a native session's recent sign-in
+      description: >-
+        Copies the sign-in and factor times of the browser session that
+        approved a `reauth` code to the calling native session. The code must
+        belong to the same account. Every failed code gives the same
+        `400 native_code_invalid` and changes nothing on the session. Limited
+        to 120 per minute per client IP together with exchange and refresh.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NativeCodeRequest"
+      responses:
+        "204":
+          description: Renewed. No response body.
+        "400":
+          $ref: "#/components/responses/NativeCodeInvalid"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "404":
+          $ref: "#/components/responses/NativeNotFound"
+        "413":
+          $ref: "#/components/responses/PasswordBodyTooLarge"
+        "415":
+          $ref: "#/components/responses/PasswordMediaTypeUnsupported"
+        "429":
+          $ref: "#/components/responses/PasswordRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+        "503":
+          $ref: "#/components/responses/PasswordUnavailable"
   # ---- Session-authenticated OAuth consent and grant management ----------
   /github-evidence:
     get:
@@ -2276,14 +2624,17 @@ paths:
       tags: [OAuthAgentAccess]
       security:
         - sessionCookie: []
+        - nativeBearer: []
       summary: List connected agent grants
       description: >-
-        Lists every live agent grant for the authenticated account. The
-        response contains display metadata and timestamps only; it never
-        contains token, authorization-code, or other credential material.
+        Lists at most ten live agent grants for the authenticated account and
+        at most ten revoked grants that still have pending proposals, live ones
+        first. The response contains display metadata and timestamps only; it
+        never contains token, authorization-code, or other credential material.
       responses:
         "200":
-          description: The caller's live connected-agent grants.
+          description: >-
+            The caller's live grants, then revoked grants with pending proposals.
           content:
             application/json:
               schema:
@@ -2298,6 +2649,7 @@ paths:
                       scopes: [resumes:read, resumes:write]
                       createdAt: "2026-09-01T09:00:00Z"
                       lastUsedAt: null
+                      connected: true
         "401":
           description: Missing or invalid session cookie.
           content:
@@ -2317,6 +2669,7 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       summary: Revoke a connected agent grant
       description: >-
         Revokes the live grant and its token family. Unknown, already revoked,
@@ -2362,11 +2715,12 @@ paths:
       summary: List the caller's private project library
       description: >-
         Lists only the caller's projects in creation order. No project in
-        the list carries `evidence`. Reads share the resume read limiter.
+        the list carries `evidence`, and each carries `pendingProposalCount`. Reads share the resume read limiter.
         Query parameters and bodies are rejected. Every response uses
         Cache-Control no-store, no-transform.
       security:
         - sessionCookie: []
+        - nativeBearer: []
       responses:
         "200":
           description: >-
@@ -2401,6 +2755,7 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
@@ -2455,6 +2810,7 @@ paths:
         uses Cache-Control no-store, no-transform.
       security:
         - sessionCookie: []
+        - nativeBearer: []
       responses:
         "200":
           description: The private project with its revision validator.
@@ -2500,6 +2856,7 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       parameters:
         - $ref: "#/components/parameters/IfMatch"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -2565,6 +2922,7 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       parameters:
         - $ref: "#/components/parameters/IfMatch"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -2945,16 +3303,484 @@ paths:
           $ref: "#/components/responses/ProjectEvidenceUpstream"
         "503":
           $ref: "#/components/responses/ProjectPublicStateBusy"
+  /projects/{id}/proposals:
+    parameters:
+      - $ref: "#/components/parameters/ProjectID"
+    get:
+      operationId: listProjectProposals
+      tags: [projects]
+      security:
+        - sessionCookie: []
+        - nativeBearer: []
+      summary: List assistant edits to a project waiting for review
+      description: >-
+        Lists every pending, unexpired proposal of connected assistants for
+        this library project, oldest first, beside its current slug and
+        content. An `Authorization` header that carries an assistant token,
+        or any such header while the mobile app is off, answers
+        `404 project_not_found`. While `CHANGE_REVIEW_ENABLED` is off the answer is
+        `404 project_not_found`. See
+        `docs/design/project-proposal-contract.md`.
+      responses:
+        "200":
+          description: The pending proposals, or an empty list.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectProposalListResponse"
+        "400":
+          $ref: "#/components/responses/ProjectBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "404":
+          $ref: "#/components/responses/ProjectNotFound"
+        "405":
+          $ref: "#/components/responses/ProjectMethodNotAllowed"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+  /projects/{id}/proposals/{proposalId}/accept:
+    parameters:
+      - $ref: "#/components/parameters/ProjectID"
+      - $ref: "#/components/parameters/ProposalID"
+    post:
+      operationId: acceptProjectProposal
+      tags: [projects]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+        - nativeBearer: []
+      summary: Accept a proposed project edit or deletion
+      description: >-
+        Applies the proposal as `replaceProject` or `deleteProject` would,
+        with the same revision advances, slug hold and limits. `If-Match`
+        names the project revision. A slug change and a deletion require
+        recent primary proof and, for an enrolled account, recent
+        second-factor proof.
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectProposalDecision"
+      responses:
+        "200":
+          description: >-
+            The stored project, or null after a deletion, and each advanced
+            resume.
+          headers:
+            ETag:
+              description: The new project revision; absent after a deletion.
+              schema:
+                type: string
+                pattern: '^"r[0-9]+"$'
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectProposalAcceptResponse"
+        "400":
+          $ref: "#/components/responses/ProjectBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "403":
+          $ref: "#/components/responses/ProjectForbidden"
+        "404":
+          $ref: "#/components/responses/ProjectNotFound"
+        "405":
+          $ref: "#/components/responses/ProjectMethodNotAllowed"
+        "409":
+          $ref: "#/components/responses/ProjectProposalAcceptConflict"
+        "412":
+          $ref: "#/components/responses/ProjectRevisionMismatch"
+        "413":
+          $ref: "#/components/responses/ResumeBodyTooLarge"
+        "422":
+          $ref: "#/components/responses/ProjectDocumentInvalid"
+        "428":
+          $ref: "#/components/responses/ResumePreconditionRequired"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+        "503":
+          $ref: "#/components/responses/ProjectPublicStateBusy"
+  /projects/{id}/proposals/{proposalId}/reject:
+    parameters:
+      - $ref: "#/components/parameters/ProjectID"
+      - $ref: "#/components/parameters/ProposalID"
+    post:
+      operationId: rejectProjectProposal
+      tags: [projects]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+        - nativeBearer: []
+      summary: Reject or dismiss a proposed project edit or deletion
+      description: >-
+        Closes the proposal and deletes its text. The project and its revision
+        do not change, so `If-Match` is rejected.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectProposalDecision"
+      responses:
+        "204":
+          description: Closed. Zero bytes and no change to the project revision.
+        "400":
+          $ref: "#/components/responses/ProjectBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "403":
+          $ref: "#/components/responses/ResumeCsrfRejected"
+        "404":
+          $ref: "#/components/responses/ProjectNotFound"
+        "405":
+          $ref: "#/components/responses/ProjectMethodNotAllowed"
+        "409":
+          $ref: "#/components/responses/ProposalRejectConflict"
+        "413":
+          $ref: "#/components/responses/ResumeBodyTooLarge"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+  /skill-evidence:
+    get:
+      operationId: getSkillEvidence
+      tags: [skillEvidence]
+      summary: Read the caller's skill evidence view
+      description: >-
+        Lists each skill the caller's resumes show in a skill section and,
+        for each, the library projects whose technologies name it. `resumeId`
+        limits the view to one owned resume; a missing and a foreign id
+        answer the same `resume_not_found`. Any other query parameter, a
+        repeated one or a body answers `request_invalid`. One read-only
+        transaction reads the resumes, the library and its evidence, so the
+        view is consistent. Hidden entries, `level` and `infoHtml` are never
+        read. Reads share the resume read limiter. `HEAD` answers with the
+        same headers and no body. Every response uses Cache-Control
+        no-store, no-transform and carries no ETag.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/SkillEvidenceResumeID"
+      responses:
+        "200":
+          description: >-
+            The view, with every list in the order of its stored source.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SkillEvidenceResponse"
+              example:
+                data:
+                  aliasVersion: 1
+                  evidenceAvailable: true
+                  truncated: false
+                  projectCount: 4
+                  resumes:
+                    - id: 018f5b6a-9a3e-7c21-8b1e-000000000010
+                      title: Backend 2026
+                      lng: en
+                  projects:
+                    - id: 018f5b6a-9a3e-7c21-8b1e-000000000020
+                      name: Payments API
+                      confirmedEvidence: 2
+                      resumeIds:
+                        - 018f5b6a-9a3e-7c21-8b1e-000000000010
+                  skills:
+                    - key: postgresql
+                      name: PostgreSQL
+                      evidence: github
+                      listings:
+                        - resumeId: 018f5b6a-9a3e-7c21-8b1e-000000000010
+                          entryId: 018f5b6a-9a3e-7c21-8b1e-000000000030
+                          name: PostgreSQL
+                      matches:
+                        - projectId: 018f5b6a-9a3e-7c21-8b1e-000000000020
+                          technology: Postgres 16
+                    - key: kafka
+                      name: Kafka
+                      evidence: none
+                      listings:
+                        - resumeId: 018f5b6a-9a3e-7c21-8b1e-000000000010
+                          entryId: 018f5b6a-9a3e-7c21-8b1e-000000000031
+                          name: Kafka
+                      matches: []
+        "400":
+          $ref: "#/components/responses/SkillEvidenceBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "404":
+          $ref: "#/components/responses/ResumeNotFound"
+        "405":
+          $ref: "#/components/responses/SkillEvidenceMethodNotAllowed"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+  /tracks:
+    get:
+      operationId: listTrackEntries
+      tags: [tracks]
+      summary: List the caller's private track entries
+      description: >-
+        Lists only the caller's entries, newest date first and then newest
+        entry first, with keyset paging. Every filter is optional and may
+        appear at most once; an unknown parameter, a repeated one, or a value
+        outside its rule is request_invalid. `q` is a literal,
+        case-insensitive substring of the title or body. `total` and
+        `technologies` describe the whole account whatever the filters. Reads
+        share the resume read limiter. Bodies are rejected. Every response
+        uses Cache-Control no-store, no-transform.
+      security:
+        - sessionCookie: []
+        - nativeBearer: []
+      parameters:
+        - $ref: "#/components/parameters/TrackKindFilter"
+        - $ref: "#/components/parameters/TrackTechnologyFilter"
+        - $ref: "#/components/parameters/TrackProjectFilter"
+        - $ref: "#/components/parameters/TrackFromFilter"
+        - $ref: "#/components/parameters/TrackToFilter"
+        - $ref: "#/components/parameters/TrackTextFilter"
+        - $ref: "#/components/parameters/TrackCursor"
+        - $ref: "#/components/parameters/TrackLimit"
+      responses:
+        "200":
+          description: One page of entries with the account's count and technology names.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrackEntryListResponse"
+        "400":
+          $ref: "#/components/responses/TrackBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "405":
+          $ref: "#/components/responses/TrackMethodNotAllowed"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+    post:
+      operationId: createTrackEntry
+      tags: [tracks]
+      summary: Create a private track entry
+      description: >-
+        Creates at most 1,000 entries and 4,194,304 bytes of entry text per
+        account. `createdBy` and `updatedBy` are set by the server from the
+        caller. A `projectId` must name a library project of the caller.
+        If-Match is rejected. Writes share the resume write limiter. The
+        bounded request, normalized precondition and concrete operation
+        identify one replay. Every response uses Cache-Control no-store,
+        no-transform.
+      security:
+        - sessionCookie: []
+          csrfToken: []
+        - nativeBearer: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TrackEntryContent"
+      responses:
+        "201":
+          description: The stored entry, starting at revision 1.
+          headers:
+            ETag:
+              $ref: "#/components/headers/TrackETag"
+            Location:
+              schema:
+                type: string
+              description: The owner entry resource path.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrackEntryResponse"
+        "400":
+          $ref: "#/components/responses/TrackBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "403":
+          $ref: "#/components/responses/ResumeCsrfRejected"
+        "404":
+          $ref: "#/components/responses/TrackProjectNotFound"
+        "405":
+          $ref: "#/components/responses/TrackMethodNotAllowed"
+        "409":
+          $ref: "#/components/responses/TrackConflict"
+        "413":
+          $ref: "#/components/responses/TrackBodyTooLarge"
+        "422":
+          $ref: "#/components/responses/TrackDocumentInvalid"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+  /tracks/{id}:
+    parameters:
+      - $ref: "#/components/parameters/TrackEntryID"
+    get:
+      operationId: getTrackEntry
+      tags: [tracks]
+      summary: Read one owned track entry
+      description: >-
+        Missing and foreign IDs return the same track_entry_not_found
+        response. Reads share the resume read limiter. Every response uses
+        Cache-Control no-store, no-transform.
+      security:
+        - sessionCookie: []
+        - nativeBearer: []
+      responses:
+        "200":
+          description: The private entry with its revision validator.
+          headers:
+            ETag:
+              $ref: "#/components/headers/TrackETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrackEntryResponse"
+        "400":
+          $ref: "#/components/responses/TrackBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "404":
+          $ref: "#/components/responses/TrackEntryNotFound"
+        "405":
+          $ref: "#/components/responses/TrackMethodNotAllowed"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+    put:
+      operationId: replaceTrackEntry
+      tags: [tracks]
+      summary: Replace a complete owned track entry
+      description: >-
+        Replaces the entry whole: an omitted body is empty, omitted
+        technologies and links are empty lists, and an omitted or null
+        projectId clears the project link. Every successful write advances
+        the entry revision and sets `updatedBy` from the caller. The account
+        text total is checked with the new size in place of the old. No
+        resume or project revision changes. Writes share the resume write
+        limiter. Every response uses Cache-Control no-store, no-transform.
+      security:
+        - sessionCookie: []
+          csrfToken: []
+        - nativeBearer: []
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TrackEntryContent"
+      responses:
+        "200":
+          description: The stored entry at its new revision.
+          headers:
+            ETag:
+              $ref: "#/components/headers/TrackETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrackEntryResponse"
+        "400":
+          $ref: "#/components/responses/TrackBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "403":
+          $ref: "#/components/responses/ResumeCsrfRejected"
+        "404":
+          $ref: "#/components/responses/TrackEntryOrProjectNotFound"
+        "405":
+          $ref: "#/components/responses/TrackMethodNotAllowed"
+        "409":
+          $ref: "#/components/responses/TrackConflict"
+        "412":
+          $ref: "#/components/responses/TrackRevisionMismatch"
+        "413":
+          $ref: "#/components/responses/TrackBodyTooLarge"
+        "422":
+          $ref: "#/components/responses/TrackDocumentInvalid"
+        "428":
+          $ref: "#/components/responses/ResumePreconditionRequired"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+    delete:
+      operationId: deleteTrackEntry
+      tags: [tracks]
+      summary: Delete an owned track entry
+      description: >-
+        Deletes the entry in the same transaction as its replay response.
+        Nothing is kept for restore. No request body is accepted: a non-empty
+        body is request_invalid, and one over 65,536 bytes is body_too_large.
+        Writes share the resume write limiter. Every response uses
+        Cache-Control no-store, no-transform.
+      security:
+        - sessionCookie: []
+          csrfToken: []
+        - nativeBearer: []
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: The closed deletion marker.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrackEntryDeleteResponse"
+        "400":
+          $ref: "#/components/responses/TrackBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "403":
+          $ref: "#/components/responses/ResumeCsrfRejected"
+        "404":
+          $ref: "#/components/responses/TrackEntryNotFound"
+        "405":
+          $ref: "#/components/responses/TrackMethodNotAllowed"
+        "409":
+          $ref: "#/components/responses/TrackIdempotencyConflict"
+        "412":
+          $ref: "#/components/responses/TrackRevisionMismatch"
+        "413":
+          $ref: "#/components/responses/TrackBodyTooLarge"
+        "428":
+          $ref: "#/components/responses/ResumePreconditionRequired"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
   /resumes:
     get:
       operationId: listResumes
       tags: [resumes]
       security:
         - sessionCookie: []
+        - nativeBearer: []
       summary: List the caller's own resumes
       description: >-
         Returns the caller's own resumes as summaries: identity, title,
-        language, revision, publish state, and timestamps. The resume
+        language, revision, publish state, timestamps, and the number of
+        assistant changes waiting for review. The resume
         document is deliberately absent — a list view never pays for up to
         three 512 KB documents. Fetch one document with
         `GET /resumes/{id}`.
@@ -2981,7 +3807,7 @@ paths:
                       data:
                         type: array
                         items:
-                          $ref: "#/components/schemas/ResumeSummary"
+                          $ref: "#/components/schemas/ResumeListItem"
               example:
                 data:
                   - id: 018f5b6a-9a3e-7c21-8b1e-000000000010
@@ -2995,10 +3821,13 @@ paths:
                     publicTitle: Danny from aboutme.vn
                     faviconEmoji: "\U0001F680"
                     signInToView: false
+                    reviewEnabled: true
                     showcase: null
+                    feedbackEnabled: null
                     schemaVersion: 6
                     createdAt: 2026-08-01T09:00:00Z
                     updatedAt: 2026-08-11T18:20:00Z
+                    pendingChangeCount: 2
         "400":
           $ref: "#/components/responses/ResumeListBadRequest"
         "401":
@@ -3015,6 +3844,7 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       summary: Create a resume
       description: >-
         Creates one resume owned by the caller and returns it with its
@@ -3105,7 +3935,9 @@ paths:
                   publicTitle: null
                   faviconEmoji: null
                   signInToView: false
+                  reviewEnabled: true
                   showcase: null
+                  feedbackEnabled: null
                   schemaVersion: 6
                   createdAt: 2026-08-12T09:00:00Z
                   updatedAt: 2026-08-12T09:00:00Z
@@ -3137,6 +3969,7 @@ paths:
       tags: [resumes]
       security:
         - sessionCookie: []
+        - nativeBearer: []
       summary: Read one of the caller's own resumes
       description: >-
         Returns one owned resume and its whole document, projected to the
@@ -3148,12 +3981,27 @@ paths:
         Another account's resume id is indistinguishable from a missing one:
         both are `404 resume_not_found`, so the API is not an existence
         oracle.
+
+
+        The strong `ETag` is the revision, which every change to the returned
+        representation advances. `If-None-Match` accepts one well-formed
+        strong tag: the current revision is `304` with no body, a different
+        tag is `200`.
       parameters:
         - $ref: "#/components/parameters/ResumeID"
         - $ref: "#/components/parameters/SchemaVersionHeader"
+        - $ref: "#/components/parameters/IfNoneMatch"
       responses:
         "200":
           $ref: "#/components/responses/ResumeRead"
+        "304":
+          description: The caller's `If-None-Match` matches the current
+            revision. Zero bytes and no `Content-Type`.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ParentETag"
+            X-Resume-Schema-Version:
+              $ref: "#/components/headers/EmittedSchemaVersion"
         "400":
           $ref: "#/components/responses/ResumeReadBadRequest"
         "401":
@@ -3172,6 +4020,7 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       summary: Change a resume's title or language
       description: >-
         Updates owner-visible resume metadata. Both fields are optional and
@@ -3237,6 +4086,7 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       summary: Delete a resume
       description: >-
         Deletes one owned resume and enqueues exact-key deletion of its photo
@@ -3284,6 +4134,7 @@ paths:
       tags: [resumes]
       security:
         - sessionCookie: []
+        - nativeBearer: []
       summary: List resume checkpoints
       description: >-
         Lists up to 50 checkpoints of this resume, newest first, from the last
@@ -3324,6 +4175,7 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       summary: Clear resume history
       description: >-
         Deletes all checkpoints of this owned resume without changing its revision.
@@ -3357,6 +4209,7 @@ paths:
       tags: [resumes]
       security:
         - sessionCookie: []
+        - nativeBearer: []
       summary: Read a resume checkpoint
       description: >-
         Reads a checkpoint from the last 30 days at an accepted version and projects
@@ -3394,6 +4247,7 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       summary: Delete a resume checkpoint
       description: >-
         Deletes the visible checkpoint without changing the resume revision. There
@@ -3429,6 +4283,7 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       summary: Restore a resume checkpoint
       description: >-
         Restores the visible checkpoint and first checkpoints the state it replaces.
@@ -3467,6 +4322,189 @@ paths:
           $ref: "#/components/responses/ResumeInternalError"
         "503":
           $ref: "#/components/responses/PublicStateBusy"
+  /resumes/{id}/proposals:
+    get:
+      operationId: listResumeProposals
+      tags: [resumes]
+      security:
+        - sessionCookie: []
+        - nativeBearer: []
+      summary: List assistant changes waiting for review
+      description: >-
+        Lists every pending, unexpired proposal of connected assistants for
+        this resume, oldest first, without paging. Values are the stored
+        values at `revision` beside the proposed ones, at the current document
+        version. An `Authorization` header that carries an assistant token,
+        or any such header while the mobile app is off, answers
+        `404 resume_not_found`; an assistant reads its own proposals over
+        MCP. While `CHANGE_REVIEW_ENABLED` is off the answer is
+        `404 resume_not_found`. See `docs/design/proposal-contract.md`.
+      parameters:
+        - $ref: "#/components/parameters/ResumeID"
+      responses:
+        "200":
+          description: The pending proposals, or an empty list.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/ResumeProposalList"
+              example:
+                data:
+                  revision: "42"
+                  proposals:
+                    - id: 018f5b6a-9a3e-7c21-8b1e-0000000000d1
+                      assistant:
+                        name: Example assistant
+                        connected: true
+                      createdAt: 2026-12-25T09:00:00Z
+                      expiresAt: 2027-01-08T09:00:00Z
+                      changes:
+                        - id: 018f5b6a-9a3e-7c21-8b1e-0000000000e1
+                          sequence: 3
+                          status: pending
+                          createdAt: 2026-12-25T09:00:00Z
+                          updatedAt: 2026-12-25T09:05:00Z
+                          projects: []
+                          claims:
+                            - field: jobTitle
+                              line: Senior engineer
+                              reasons: [fact]
+                              numbers: []
+                              source:
+                                kind: owner_statement
+                          items:
+                            - key: entry:work:018f5b6a-9a3e-7c21-8b1e-0000000000a1:jobTitle
+                              kind: entryField
+                              status: pending
+                              target:
+                                section:
+                                  key: work
+                                  sectionType: work
+                                  displayName: Experience
+                                entry:
+                                  id: 018f5b6a-9a3e-7c21-8b1e-0000000000a1
+                                  label: Senior engineer
+                                field: jobTitle
+                              current: Engineer
+                              proposed: Senior engineer
+        "400":
+          $ref: "#/components/responses/CheckpointReadBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "404":
+          $ref: "#/components/responses/ResumeNotFound"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowedProposals"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+  /resumes/{id}/proposals/{proposalId}/accept:
+    post:
+      operationId: acceptResumeProposal
+      tags: [resumes]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+        - nativeBearer: []
+      summary: Accept proposed changes
+      description: >-
+        Writes the proposed values of the selected changes in one save, after
+        a checkpoint of the state it replaces. All of them are saved or none.
+        Each selected change must still be pending with the sequence number
+        the owner saw. On a published resume the result is public at once.
+        Accepting a photo deletion deletes the photo.
+      parameters:
+        - $ref: "#/components/parameters/ResumeID"
+        - $ref: "#/components/parameters/ProposalID"
+        - $ref: "#/components/parameters/IfMatch"
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/SchemaVersionHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResumeProposalDecision"
+      responses:
+        "200":
+          $ref: "#/components/responses/ResumeWritten"
+        "400":
+          $ref: "#/components/responses/ResumeWriteBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "403":
+          $ref: "#/components/responses/ResumeCsrfRejected"
+        "404":
+          $ref: "#/components/responses/ResumeProposalNotFound"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowedPostOnly"
+        "409":
+          $ref: "#/components/responses/ResumeProposalAcceptConflict"
+        "412":
+          $ref: "#/components/responses/ResumeRevisionMismatch"
+        "413":
+          $ref: "#/components/responses/ResumeBodyTooLarge"
+        "422":
+          $ref: "#/components/responses/ResumeDocumentInvalid"
+        "428":
+          $ref: "#/components/responses/ResumePreconditionRequired"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+        "503":
+          $ref: "#/components/responses/PublicStateBusy"
+  /resumes/{id}/proposals/{proposalId}/reject:
+    post:
+      operationId: rejectResumeProposal
+      tags: [resumes]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+        - nativeBearer: []
+      summary: Reject or dismiss proposed changes
+      description: >-
+        Closes the selected changes and deletes their text. A pending change
+        becomes rejected and a stale one dismissed. The resume and its
+        revision do not change, so `If-Match` is rejected. The
+        X-Resume-Schema-Version header is ignored.
+      parameters:
+        - $ref: "#/components/parameters/ResumeID"
+        - $ref: "#/components/parameters/ProposalID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResumeProposalDecision"
+      responses:
+        "204":
+          description: Closed. Zero bytes and no change to the resume revision.
+        "400":
+          $ref: "#/components/responses/CheckpointDeleteBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "403":
+          $ref: "#/components/responses/ResumeCsrfRejected"
+        "404":
+          $ref: "#/components/responses/ResumeProposalNotFound"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowedPostOnly"
+        "409":
+          $ref: "#/components/responses/ProposalRejectConflict"
+        "413":
+          $ref: "#/components/responses/ResumeBodyTooLarge"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
   /resumes/{id}/publish:
     post:
       operationId: publishResume
@@ -3474,6 +4512,7 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       summary: Change a resume's publish state and public slug
       description: >-
         Atomically applies the requested publish flags and optional slug to
@@ -3539,6 +4578,7 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       summary: Create or replace one entry in a section
       description: >-
         Upserts exactly one entry. Identity is `entry.id` in the body, not the
@@ -3599,6 +4639,7 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       summary: Delete one entry from a section
       description: >-
         Removes one entry and its `entryOrder` position. The response is
@@ -3653,6 +4694,7 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       summary: Link one library project as a prefilled or existing project entry
       description: >-
         Without `entryId`, appends one project entry that names the project
@@ -3717,6 +4759,7 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       summary: Repeat the library prefill for one linked project entry
       description: >-
         Overwrites only the five prefilled fields of the linked entry from
@@ -3765,6 +4808,7 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       summary: Change one section's own metadata
       description: >-
         Updates a section's display name, icon, or entry order. This route
@@ -3824,6 +4868,7 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       summary: Create, delete, move, or reorder sections
       description: >-
         The only endpoint that writes `layout.sections`. It applies an
@@ -3901,6 +4946,7 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       summary: Replace the personal-details object
       description: >-
         Replaces the whole client-owned personal-details object at the
@@ -4033,6 +5079,7 @@ paths:
       tags: [resumes]
       security:
         - sessionCookie: []
+        - nativeBearer: []
       summary: Download the owner's saved resume as PDF
       description: >-
         Exports the current saved owner document, including private drafts,
@@ -4080,6 +5127,7 @@ paths:
       tags: [resumes]
       security:
         - sessionCookie: []
+        - nativeBearer: []
       summary: Read headers for the owner's saved resume PDF
       description: >-
         Performs the same owner authorization, admission, snapshot selection,
@@ -4095,6 +5143,7 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       summary: Upload or replace the resume photo
       description: >-
         Accepts `multipart/form-data` with exactly one raw part named `file`.
@@ -4173,6 +5222,7 @@ paths:
       tags: [resumes, media]
       security:
         - sessionCookie: []
+        - nativeBearer: []
       summary: Read the resume photo's normalized bytes
       description: >-
         Streams the stored normalized JPEG or PNG to the owner. Objects are
@@ -4227,6 +5277,7 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       summary: Change or clear the photo crop
       description: >-
         Changes only the normalized crop rectangle. The body is exactly
@@ -4288,6 +5339,7 @@ paths:
       security:
         - sessionCookie: []
           csrfToken: []
+        - nativeBearer: []
       summary: Delete the resume photo
       description: >-
         Removes the photo reference and its crop, and enqueues exact-key
@@ -4335,6 +5387,556 @@ paths:
           $ref: "#/components/responses/ResumeRateLimited"
         "500":
           $ref: "#/components/responses/ResumeInternalError"
+  /review-targets/{slug}:
+    get:
+      operationId: getReviewTarget
+      tags: [reviews]
+      security:
+        - sessionCookie: []
+      summary: Check whether the caller may review a resume
+      description: >-
+        Returns the caller's stored review of the resume at this slug, or null
+        when they have none and may write one. Reading it records nothing.
+      parameters:
+        - $ref: "#/components/parameters/PublicSlug"
+      responses:
+        "200":
+          description: The caller may review this resume.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/ReviewTarget"
+              example:
+                data:
+                  review: null
+        "400":
+          $ref: "#/components/responses/ReviewBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "403":
+          $ref: "#/components/responses/ReviewOwnResume"
+        "404":
+          $ref: "#/components/responses/ReviewUnavailable"
+        "405":
+          $ref: "#/components/responses/ReviewMethodNotAllowed"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+    put:
+      operationId: saveReview
+      tags: [reviews]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      summary: Create or replace the caller's review
+      description: >-
+        Replaces the whole review. Send `If-None-Match: *` to create, or
+        `If-Match` with the review's revision to replace, never both. A save
+        equal to the stored review returns it unchanged whatever the
+        precondition says, so a retry is safe. Changing the text or anchor of
+        a resolved comment reopens it. The request body is at most 32 KiB.
+      parameters:
+        - $ref: "#/components/parameters/PublicSlug"
+        - $ref: "#/components/parameters/ReviewIfMatch"
+        - $ref: "#/components/parameters/ReviewIfNoneMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveReviewRequest"
+            example:
+              reviewerName: Ada
+              comments:
+                - anchor: null
+                  body: Clear and short. Put the newest job first.
+                - anchor:
+                    sectionKey: work
+                    entryId: 7f9c24e8-3b12-4f6a-9d6e-2b1a5c3d4e5f
+                  body: Say what changed for users.
+      responses:
+        "200":
+          $ref: "#/components/responses/ReviewSaved"
+        "400":
+          $ref: "#/components/responses/ReviewBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "403":
+          $ref: "#/components/responses/ReviewSaveForbidden"
+        "404":
+          $ref: "#/components/responses/ReviewUnavailable"
+        "405":
+          $ref: "#/components/responses/ReviewMethodNotAllowed"
+        "409":
+          $ref: "#/components/responses/ReviewLimitReached"
+        "412":
+          $ref: "#/components/responses/ReviewChanged"
+        "413":
+          $ref: "#/components/responses/ResumeBodyTooLarge"
+        "422":
+          $ref: "#/components/responses/ReviewInvalid"
+        "428":
+          $ref: "#/components/responses/ReviewPreconditionRequired"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+  /reviews:
+    get:
+      operationId: listWrittenReviews
+      tags: [reviews]
+      security:
+        - sessionCookie: []
+      summary: List the reviews the caller wrote
+      description: >-
+        Newest save first, without paging. `slug` is the address at the last
+        save; `open` is true only while reviews are open to the caller and
+        that is still the resume's address.
+      responses:
+        "200":
+          description: The caller's reviews of other people's resumes.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        maxItems: 50
+                        items:
+                          $ref: "#/components/schemas/WrittenReviewSummary"
+                          unevaluatedProperties: false
+              example:
+                data:
+                  - id: 018f5b6a-9a3e-7c21-8b1e-0000000000a1
+                    slug: ada-lovelace
+                    open: true
+                    revision: "2"
+                    commentCount: 2
+                    resolvedCount: 1
+                    createdAt: 2026-12-20T09:00:00Z
+                    updatedAt: 2026-12-21T09:00:00Z
+                    expiresAt: 2027-06-17T09:00:00Z
+        "400":
+          $ref: "#/components/responses/ReviewBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "405":
+          $ref: "#/components/responses/ReviewMethodNotAllowed"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+  /reviews/{reviewId}:
+    get:
+      operationId: getWrittenReview
+      tags: [reviews]
+      security:
+        - sessionCookie: []
+      summary: Read a review the caller wrote
+      description: >-
+        Also works after the resume stops taking reviews. A review the caller
+        did not write answers like a missing one.
+      parameters:
+        - $ref: "#/components/parameters/ReviewID"
+      responses:
+        "200":
+          $ref: "#/components/responses/ReviewSaved"
+        "400":
+          $ref: "#/components/responses/ReviewBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "404":
+          $ref: "#/components/responses/ReviewNotFound"
+        "405":
+          $ref: "#/components/responses/ReviewMethodNotAllowed"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+    delete:
+      operationId: deleteWrittenReview
+      tags: [reviews]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      summary: Delete a review the caller wrote
+      description: >-
+        Removes the review for both people, also after the resume stops taking
+        reviews. The text is deleted at once. The resume's owner sees a record
+        without text for 7 days, and it still counts toward the writer's limits
+        in that time. No request body or precondition.
+      parameters:
+        - $ref: "#/components/parameters/ReviewID"
+      responses:
+        "204":
+          description: Deleted for both people.
+        "400":
+          $ref: "#/components/responses/ReviewBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "403":
+          $ref: "#/components/responses/ResumeCsrfRejected"
+        "404":
+          $ref: "#/components/responses/ReviewNotFound"
+        "405":
+          $ref: "#/components/responses/ReviewMethodNotAllowed"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+  /review-counts:
+    get:
+      operationId: listReviewCounts
+      tags: [reviews]
+      security:
+        - sessionCookie: []
+      summary: Count received reviews per owned resume
+      description: >-
+        One item for each owned resume that has any review. `unseen` counts
+        reviews saved since the owner last displayed them.
+      responses:
+        "200":
+          description: Counts for the owner's resumes.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        maxItems: 3
+                        items:
+                          $ref: "#/components/schemas/ReviewCount"
+              example:
+                data:
+                  - resumeId: 018f5b6a-9a3e-7c21-8b1e-000000000010
+                    total: 3
+                    unseen: 1
+        "400":
+          $ref: "#/components/responses/ReviewBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "405":
+          $ref: "#/components/responses/ReviewMethodNotAllowed"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+  /resumes/{id}/reviews:
+    get:
+      operationId: listReceivedReviews
+      tags: [reviews]
+      security:
+        - sessionCookie: []
+      summary: List the reviews of an owned resume
+      description: >-
+        Newest save first, with every comment, without paging, and a record
+        without text of each review deleted in the last 7 days. Works whether
+        or not the resume takes new reviews. The writer appears only by the
+        name they typed. Reading marks nothing as seen.
+      parameters:
+        - $ref: "#/components/parameters/ResumeID"
+      responses:
+        "200":
+          description: The reviews received and the records of deleted ones.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: false
+                        required: [reviews, removed]
+                        properties:
+                          reviews:
+                            type: array
+                            maxItems: 50
+                            items:
+                              $ref: "#/components/schemas/ReceivedReview"
+                          removed:
+                            type: array
+                            description: >-
+                              Reviews deleted in the last 7 days, newest first,
+                              without those of blocked writers.
+                            maxItems: 200
+                            items:
+                              $ref: "#/components/schemas/RemovedReview"
+              example:
+                data:
+                  reviews:
+                    - id: 018f5b6a-9a3e-7c21-8b1e-0000000000a1
+                      reviewerName: Ada
+                      state: new
+                      revision: "1"
+                      createdAt: 2026-12-20T09:00:00Z
+                      updatedAt: 2026-12-20T09:00:00Z
+                      expiresAt: 2027-06-16T09:00:00Z
+                      comments:
+                        - id: 018f5b6a-9a3e-7c21-8b1e-0000000000b1
+                          anchor: null
+                          body: Clear and short.
+                          resolved: false
+                  removed:
+                    - id: 018f5b6a-9a3e-7c21-8b1e-0000000000a2
+                      reviewerName: Grace
+                      removedBy: writer
+                      createdAt: 2026-12-19T09:00:00Z
+                      removedAt: 2026-12-20T10:00:00Z
+                      expiresAt: 2026-12-27T10:00:00Z
+        "400":
+          $ref: "#/components/responses/ReviewBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "404":
+          $ref: "#/components/responses/ResumeNotFound"
+        "405":
+          $ref: "#/components/responses/ReviewMethodNotAllowed"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+  /resumes/{id}/reviews/seen:
+    post:
+      operationId: markReviewsSeen
+      tags: [reviews]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      summary: Mark displayed reviews as seen
+      description: >-
+        Marks each named review as seen up to the revision the owner
+        displayed, so a save that arrives meanwhile stays unseen. Unknown
+        review ids are ignored.
+      parameters:
+        - $ref: "#/components/parameters/ResumeID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MarkReviewsSeenRequest"
+            example:
+              reviews:
+                - id: 018f5b6a-9a3e-7c21-8b1e-0000000000a1
+                  revision: "1"
+      responses:
+        "204":
+          description: Marked.
+        "400":
+          $ref: "#/components/responses/ReviewBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "403":
+          $ref: "#/components/responses/ResumeCsrfRejected"
+        "404":
+          $ref: "#/components/responses/ResumeNotFound"
+        "405":
+          $ref: "#/components/responses/ReviewMethodNotAllowed"
+        "413":
+          $ref: "#/components/responses/ResumeBodyTooLarge"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+  /resumes/{id}/reviews/{reviewId}:
+    delete:
+      operationId: deleteReceivedReview
+      tags: [reviews]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      summary: Delete a received review
+      description: >-
+        Removes the review for both people. The writer may write again. The text
+        is deleted at once. The owner sees a record without text for 7 days, and
+        it still counts toward the writer's limits in that time. No request body
+        or precondition.
+      parameters:
+        - $ref: "#/components/parameters/ResumeID"
+        - $ref: "#/components/parameters/ReviewID"
+      responses:
+        "204":
+          description: Deleted for both people.
+        "400":
+          $ref: "#/components/responses/ReviewBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "403":
+          $ref: "#/components/responses/ResumeCsrfRejected"
+        "404":
+          $ref: "#/components/responses/ReceivedReviewNotFound"
+        "405":
+          $ref: "#/components/responses/ReviewMethodNotAllowed"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+  /resumes/{id}/reviews/{reviewId}/comments/{commentId}:
+    patch:
+      operationId: setReviewCommentResolved
+      tags: [reviews]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      summary: Resolve or reopen a comment
+      description: >-
+        Sets the mark the writer also sees. `If-Match` names the review
+        revision the owner read. The review's revision does not change.
+      parameters:
+        - $ref: "#/components/parameters/ResumeID"
+        - $ref: "#/components/parameters/ReviewID"
+        - $ref: "#/components/parameters/ReviewCommentID"
+        - $ref: "#/components/parameters/ReviewIfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResolveReviewCommentRequest"
+            example:
+              resolved: true
+      responses:
+        "200":
+          $ref: "#/components/responses/ReceivedReviewWritten"
+        "400":
+          $ref: "#/components/responses/ReviewBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "403":
+          $ref: "#/components/responses/ResumeCsrfRejected"
+        "404":
+          $ref: "#/components/responses/ReceivedReviewNotFound"
+        "405":
+          $ref: "#/components/responses/ReviewMethodNotAllowed"
+        "412":
+          $ref: "#/components/responses/ReviewChanged"
+        "413":
+          $ref: "#/components/responses/ResumeBodyTooLarge"
+        "428":
+          $ref: "#/components/responses/ReviewPreconditionRequired"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+  /resumes/{id}/reviews/{reviewId}/block:
+    post:
+      operationId: blockReviewer
+      tags: [reviews]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      summary: Block the writer of a review
+      description: >-
+        Deletes every review that account wrote on any of the owner's resumes
+        and refuses new ones. Works from a review or, for 7 days, from a deleted
+        one. No request body or precondition. A repeat in that time answers
+        `204`.
+      parameters:
+        - $ref: "#/components/parameters/ResumeID"
+        - $ref: "#/components/parameters/ReviewID"
+      responses:
+        "204":
+          description: Blocked, and their reviews deleted.
+        "400":
+          $ref: "#/components/responses/ReviewBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "403":
+          $ref: "#/components/responses/ResumeCsrfRejected"
+        "404":
+          $ref: "#/components/responses/ReceivedReviewNotFound"
+        "405":
+          $ref: "#/components/responses/ReviewMethodNotAllowed"
+        "409":
+          $ref: "#/components/responses/ReviewBlockLimit"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+  /review-blocks:
+    get:
+      operationId: listReviewBlocks
+      tags: [reviews]
+      security:
+        - sessionCookie: []
+      summary: List the owner's blocks
+      description: >-
+        Newest first. A block shows only the name typed in the review it came
+        from.
+      responses:
+        "200":
+          description: The owner's blocks.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        maxItems: 200
+                        items:
+                          $ref: "#/components/schemas/ReviewBlock"
+              example:
+                data:
+                  - id: 018f5b6a-9a3e-7c21-8b1e-0000000000c1
+                    name: Ada
+                    createdAt: 2026-12-21T09:00:00Z
+        "400":
+          $ref: "#/components/responses/ReviewBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "405":
+          $ref: "#/components/responses/ReviewMethodNotAllowed"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
+  /review-blocks/{blockId}:
+    delete:
+      operationId: deleteReviewBlock
+      tags: [reviews]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      summary: Remove a block
+      description: >-
+        The account may write again; its deleted reviews do not return. No
+        request body.
+      parameters:
+        - $ref: "#/components/parameters/ReviewBlockID"
+      responses:
+        "204":
+          description: Removed.
+        "400":
+          $ref: "#/components/responses/ReviewBadRequest"
+        "401":
+          $ref: "#/components/responses/ResumeUnauthorized"
+        "403":
+          $ref: "#/components/responses/ResumeCsrfRejected"
+        "404":
+          $ref: "#/components/responses/ReviewNotFound"
+        "405":
+          $ref: "#/components/responses/ReviewMethodNotAllowed"
+        "429":
+          $ref: "#/components/responses/ResumeRateLimited"
+        "500":
+          $ref: "#/components/responses/ResumeInternalError"
 
   /views:
     get:
@@ -4342,6 +5944,7 @@ paths:
       tags: [views]
       security:
         - sessionCookie: []
+        - nativeBearer: []
       summary: List view counts for the owner's resumes
       description: >-
         Returns, for every owned resume that is live or has any stored count,
@@ -4379,6 +5982,7 @@ paths:
       tags: [views]
       security:
         - sessionCookie: []
+        - nativeBearer: []
       summary: Read one resume's daily view counts
       description: >-
         Returns 90 daily rows (oldest first, ending today), 12 monthly totals
@@ -6233,6 +7837,93 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
+    TrackBadRequest:
+      description: >-
+        `request_invalid` (malformed JSON, unknown or repeated field, bad
+        query parameter, bad id or cursor), `idempotency_key_required`,
+        `idempotency_key_invalid`, `precondition_malformed`, or
+        `precondition_not_supported`.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    TrackEntryNotFound:
+      description: >-
+        `track_entry_not_found`, identical for a missing entry and another
+        account's entry.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    TrackProjectNotFound:
+      description: >-
+        `project_not_found`: `projectId` names a missing project or another
+        account's project, identically. Nothing is committed.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    TrackEntryOrProjectNotFound:
+      description: >-
+        `track_entry_not_found`, identical for a missing entry and another
+        account's entry, or `project_not_found` when `projectId` names a
+        missing project or another account's project. Nothing is committed.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    TrackConflict:
+      description: >-
+        `track_limit` when the write would pass 1,000 entries or 4,194,304
+        bytes of entry text per account, or `idempotency_key_reuse`. No
+        mutation is committed.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    TrackIdempotencyConflict:
+      description: >-
+        `idempotency_key_reuse`: the key was already used with a different
+        request. No mutation is committed.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    TrackDocumentInvalid:
+      description: >-
+        `document_invalid`: a field breaks its rule, such as a date outside
+        its range, a kind outside the closed list, a control character in
+        text, a duplicate technology, or a link that is not absolute HTTPS.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    TrackRevisionMismatch:
+      description: >-
+        `revision_mismatch`, carrying the current revision and entry. No
+        mutation is committed.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/TrackRevisionError"
+    TrackBodyTooLarge:
+      description: >-
+        `body_too_large`: the request body exceeded 65,536 bytes. Rejection
+        precedes decode and any state change.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    TrackMethodNotAllowed:
+      description: Unsupported method for this tracks route.
+      headers:
+        Allow:
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
     ProjectEvidenceWritten:
       description: >-
         The project's evidence in the owner's order, the advanced project
@@ -6448,6 +8139,34 @@ components:
             error:
               code: body_too_large
               message: request body exceeds the 16384 byte limit
+    SkillEvidenceBadRequest:
+      description: >-
+        `request_invalid`: `resumeId` is not a UUID or appears twice, another
+        query parameter is present, or the request carries a body.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: request_invalid
+              message: request is invalid
+    SkillEvidenceMethodNotAllowed:
+      description: "`method_not_allowed`: the route accepts only GET and HEAD."
+      headers:
+        Allow:
+          description: Methods this path serves.
+          schema:
+            type: string
+            const: GET, HEAD
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: method_not_allowed
+              message: method not allowed on this route
     ResumeRead:
       description: One owned resume, projected to the requested wire version.
       headers:
@@ -6477,7 +8196,9 @@ components:
               publicTitle: Danny from aboutme.vn
               faviconEmoji: "\U0001F680"
               signInToView: false
+              reviewEnabled: true
               showcase: null
+              feedbackEnabled: null
               schemaVersion: 6
               createdAt: 2026-08-01T09:00:00Z
               updatedAt: 2026-08-11T18:20:00Z
@@ -6512,7 +8233,9 @@ components:
               publicTitle: Danny from aboutme.vn
               faviconEmoji: "\U0001F680"
               signInToView: false
+              reviewEnabled: true
               showcase: null
+              feedbackEnabled: null
               schemaVersion: 6
               createdAt: 2026-08-01T09:00:00Z
               updatedAt: 2026-08-12T09:05:00Z
@@ -6549,6 +8272,223 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
+    ReviewBadRequest:
+      description: >-
+        `invalid_client_ip`; `request_invalid` for a malformed path, body,
+        unknown or repeated field, an unexpected body, or both preconditions
+        at once; or `precondition_malformed`.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: request_invalid
+              message: invalid review request
+    ReviewOwnResume:
+      description: >-
+        `review_own_resume`: the caller owns the resume at this slug.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: review_own_resume
+              message: this resume belongs to the caller
+    ReviewSaveForbidden:
+      description: >-
+        `csrf_rejected`, checked before any lookup, or `review_own_resume`
+        when the caller owns the resume at this slug.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: review_own_resume
+              message: this resume belongs to the caller
+    ReviewUnavailable:
+      description: >-
+        `review_unavailable`: the one answer for a missing, private or
+        sign-in-gated resume, one whose owner takes no reviews or blocked the
+        caller, and one that already holds 50 reviews. The cases are
+        indistinguishable.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: review_unavailable
+              message: this resume is not taking reviews
+    ReviewNotFound:
+      description: >-
+        `review_not_found`: missing, deleted, expired, or not the caller's.
+        The cases are indistinguishable.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: review_not_found
+              message: review not found
+    ReceivedReviewNotFound:
+      description: >-
+        `resume_not_found` when the resume is missing or owned by another
+        account; `review_not_found` when it has no such review or comment.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: review_not_found
+              message: review not found
+    ReviewChanged:
+      description: >-
+        `review_changed`: the review's stored revision differs, or a create
+        met a stored review with other content. Read it again.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: review_changed
+              message: the review was saved since it was read
+    ReviewPreconditionRequired:
+      description: >-
+        `precondition_required`: a save sent neither `If-Match` nor
+        `If-None-Match: *`, or a resolve sent no `If-Match`.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: precondition_required
+              message: this mutation requires a review precondition
+    ReviewLimitReached:
+      description: >-
+        A limit on the caller's own reviews: `review_account_full` at 50
+        standing reviews, or `review_daily_limit` at 10 created in 24 hours.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: review_daily_limit
+              message: too many new reviews today
+    ReviewBlockLimit:
+      description: >-
+        `review_block_limit`: the owner already has 200 blocks.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: review_block_limit
+              message: too many blocks
+    ReviewInvalid:
+      description: >-
+        `review_invalid`: a text rule, anchor or comment id.
+        `details.issues[].code` is one of `required`, `too_long`, `too_many`,
+        `too_large`, `duplicate`, `invalid_characters`, `link_not_allowed`,
+        `anchor_unknown` and `comment_unknown`. A hidden entry and a missing
+        one give the same `anchor_unknown`.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: review_invalid
+              message: review is not valid
+              details:
+                issues:
+                  - path: comments[0].body
+                    code: link_not_allowed
+                    message: links are not allowed
+    ReviewMethodNotAllowed:
+      description: >-
+        `method_not_allowed` on a review route.
+      headers:
+        Allow:
+          description: Methods this path serves.
+          schema:
+            type: string
+          example: GET
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: method_not_allowed
+              message: method not allowed
+    ReviewSaved:
+      description: The caller's own review.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/Envelope"
+              - type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/WrittenReview"
+          example:
+            data:
+              id: 018f5b6a-9a3e-7c21-8b1e-0000000000a1
+              slug: ada-lovelace
+              open: true
+              revision: "1"
+              commentCount: 1
+              resolvedCount: 0
+              createdAt: 2026-12-20T09:00:00Z
+              updatedAt: 2026-12-20T09:00:00Z
+              expiresAt: 2027-06-16T09:00:00Z
+              reviewerName: Ada
+              comments:
+                - id: 018f5b6a-9a3e-7c21-8b1e-0000000000b1
+                  anchor:
+                    sectionKey: work
+                    sectionType: work
+                    entryId: 7f9c24e8-3b12-4f6a-9d6e-2b1a5c3d4e5f
+                  body: Say what changed for users.
+                  resolved: false
+    ReceivedReviewWritten:
+      description: The received review after the change.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/Envelope"
+              - type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ReceivedReview"
+          example:
+            data:
+              id: 018f5b6a-9a3e-7c21-8b1e-0000000000a1
+              reviewerName: Ada
+              state: seen
+              revision: "1"
+              createdAt: 2026-12-20T09:00:00Z
+              updatedAt: 2026-12-20T09:00:00Z
+              expiresAt: 2027-06-16T09:00:00Z
+              comments:
+                - id: 018f5b6a-9a3e-7c21-8b1e-0000000000b1
+                  anchor:
+                    sectionKey: work
+                    sectionType: work
+                    entryId: 7f9c24e8-3b12-4f6a-9d6e-2b1a5c3d4e5f
+                  body: Say what changed for users.
+                  resolved: true
     MethodNotAllowedCheckpoint:
       description: "`method_not_allowed` on a history collection or item."
       headers:
@@ -6565,6 +8505,80 @@ components:
             error:
               code: method_not_allowed
               message: method not allowed
+    MethodNotAllowedProposals:
+      description: "`method_not_allowed` on the proposal list of a resume."
+      headers:
+        Allow:
+          description: Methods this path serves.
+          schema:
+            type: string
+            const: GET
+          example: GET
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: method_not_allowed
+              message: method not allowed
+    ResumeProposalNotFound:
+      description: >-
+        `resume_not_found` for a missing or foreign resume, for a proposal
+        that is not on this resume, and on every proposal route while change
+        review is off.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: resume_not_found
+              message: resume not found
+    ResumeProposalAcceptConflict:
+      description: >-
+        `proposal_changed` when a selected change has another sequence number,
+        no longer holds the same changes, was already decided, or its proposal
+        expired or was withdrawn; `proposal_stale` when the resume, a linked project or the document
+        version moved under a selected change, which can then only be
+        dismissed; `project_already_linked` when two entries would name the
+        same project; or `idempotency_key_reuse`. Nothing is saved.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: proposal_stale
+              message: the resume changed after this proposal
+    ProposalRejectConflict:
+      description: >-
+        `proposal_changed` when a selected change has another sequence number,
+        no longer holds the same changes, was already decided, or its proposal
+        expired or was withdrawn; or `idempotency_key_reuse`. Nothing is closed.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: proposal_changed
+              message: the proposal changed since you last loaded it
+    ProjectProposalAcceptConflict:
+      description: >-
+        `proposal_changed` when the proposal has another sequence number, was
+        already decided, expired or was withdrawn; `proposal_stale` when the
+        project moved after the proposal, which can then only be dismissed;
+        `project_slug_taken`, `project_slug_held`, or `idempotency_key_reuse`.
+        Nothing is saved.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: proposal_changed
+              message: the proposal changed since you last loaded it
     ResumeReadBadRequest:
       description: >-
         `invalid_client_ip`, `request_invalid` for a malformed path
@@ -6632,8 +8646,10 @@ components:
               code: request_invalid
               message: If-None-Match must be one well-formed strong tag
     ResumeUnauthorized:
-      description: Missing or invalid `__Host-session` cookie
-        (`session_required`).
+      description: >-
+        No live session in the request's authentication mode
+        (`session_required`). A bearer request also gets
+        `WWW-Authenticate: Bearer`.
       content:
         application/json:
           schema:
@@ -7641,6 +9657,57 @@ components:
             error:
               code: method_not_allowed
               message: method not allowed
+    NativeRequestInvalid:
+      description: >-
+        `native_request_invalid`: a parameter or body field is missing,
+        repeated, unknown or malformed.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: native_request_invalid
+              message: the app request is invalid
+    NativeCodeInvalid:
+      description: >-
+        `native_request_invalid` for a body that is not the documented shape,
+        or `native_code_invalid` for any code that does not work, without
+        saying why.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: native_code_invalid
+              message: the sign-in code is invalid or expired
+    NativeNotFound:
+      description: >-
+        `not_found`: mobile app sign-in, or the requested platform, is off on
+        this deployment.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: not_found
+              message: resource not found
+    NativeTokensIssued:
+      description: The session's new token pair.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/NativeTokensResponse"
+          example:
+            data:
+              accessToken: amna_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+              accessExpiresAt: "2026-12-25T12:15:00Z"
+              refreshToken: amnr_HxwdHhsaGRgXFhUUExIREA8ODQwLCgkIBwYFBAMCAQA
+              sessionId: 018f5b6a-9a3e-7c21-8b1e-000000000002
+              userId: 018f5b6a-9a3e-7c21-8b1e-000000000001
+              sessionExpiresAt: "2027-03-25T12:00:00Z"
     PasswordAccepted:
       description: >-
         The generic `202` acceptance used by registration and
@@ -8106,6 +10173,13 @@ components:
         type: string
         pattern: '^"r[0-9]+"$'
       example: '"r1"'
+    TrackETag:
+      description: The track entry's revision as a strong entity tag,
+        `"r<revision>"`. Send it back as `If-Match` on the next mutation.
+      schema:
+        type: string
+        pattern: '^"r[0-9]+"$'
+      example: '"r1"'
     ParentETag:
       description: The owning resume's revision as a strong entity tag,
         `"r<revision>"`. Send it back as `If-Match` on the next mutation.
@@ -8198,8 +10272,18 @@ components:
       enum: [resumes:read, resumes:write, projects:read, projects:write]
     OAuthAgentGrantScope:
       type: string
-      description: Account-wide permission a connected agent's grant holds.
-      enum: [resumes:read, resumes:write, projects:read, projects:write]
+      description: >-
+        Account-wide permission a connected agent's grant holds. A grant may
+        hold the two tracks scopes before consent offers them.
+      enum:
+        [
+          resumes:read,
+          resumes:write,
+          projects:read,
+          projects:write,
+          tracks:read,
+          tracks:write,
+        ]
     OAuthPublicClientID:
       type: string
       minLength: 9
@@ -8213,6 +10297,186 @@ components:
         - format: uuid
         - format: uri
           pattern: '^https://(?=[!-~]+$)(?!.*[?#\\])(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?/.+$'
+    NativeClientID:
+      type: string
+      const: vn.aboutme.app
+      description: Names the app. It is public and authenticates nothing.
+    NativePlatform:
+      type: string
+      enum: [ios, android]
+    NativePurpose:
+      type: string
+      enum: [sign_in, reauth]
+      description: >-
+        `sign_in` creates a native session; `reauth` renews the recent sign-in
+        of an existing one.
+    NativeRedirectURI:
+      type: string
+      format: uri
+      maxLength: 2048
+      description: >-
+        Exactly `<PUBLIC_ORIGIN>/oauth/native/callback`. A loopback deployment
+        with `NATIVE_APP_DEV_REDIRECT` on also accepts
+        `vn.aboutme.app.dev:/oauth/native/callback`.
+      example: https://aboutme.vn/oauth/native/callback
+    NativeSecretText:
+      type: string
+      minLength: 43
+      maxLength: 43
+      pattern: "^[A-Za-z0-9_-]{43}$"
+      description: 32 bytes in base64url without padding.
+    NativeAuthorizationResponse:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [platform, purpose, reauthRequired]
+          properties:
+            platform:
+              $ref: "#/components/schemas/NativePlatform"
+            purpose:
+              $ref: "#/components/schemas/NativePurpose"
+            reauthRequired:
+              type: boolean
+              description: >-
+                The browser session lacks a sign-in, or an enrolled account's
+                factor proof, within the last 15 minutes.
+    NativeAuthorizationDecisionRequest:
+      type: object
+      description: >-
+        Strict JSON copy of the validated query and the person's decision.
+        Unknown and duplicate fields are rejected.
+      additionalProperties: false
+      required:
+        - clientId
+        - redirectUri
+        - responseType
+        - codeChallenge
+        - codeChallengeMethod
+        - state
+        - platform
+        - purpose
+        - decision
+      properties:
+        clientId:
+          $ref: "#/components/schemas/NativeClientID"
+        redirectUri:
+          $ref: "#/components/schemas/NativeRedirectURI"
+        responseType:
+          type: string
+          const: code
+        codeChallenge:
+          $ref: "#/components/schemas/NativeSecretText"
+        codeChallengeMethod:
+          type: string
+          const: S256
+        state:
+          $ref: "#/components/schemas/NativeSecretText"
+        platform:
+          $ref: "#/components/schemas/NativePlatform"
+        purpose:
+          $ref: "#/components/schemas/NativePurpose"
+        decision:
+          type: string
+          enum: [approve, deny]
+    NativeAuthorizationDecisionResponse:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [redirectTo]
+          properties:
+            redirectTo:
+              type: string
+              format: uri
+              description: >-
+                The app callback address with `state` and `iss`, and either
+                `code` or `error=access_denied`. The app rejects an answer
+                whose `state` or `iss` differs from its own.
+    NativeCodeRequest:
+      type: object
+      description: Strict JSON. Unknown and duplicate fields are rejected.
+      additionalProperties: false
+      required: [clientId, code, codeVerifier, redirectUri]
+      properties:
+        clientId:
+          $ref: "#/components/schemas/NativeClientID"
+        code:
+          type: string
+          maxLength: 128
+          description: "`amnc_` and 43 base64url characters. Any other text is `native_code_invalid`."
+          example: amnc_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+        codeVerifier:
+          type: string
+          minLength: 43
+          maxLength: 128
+          pattern: "^[A-Za-z0-9._~-]{43,128}$"
+          description: RFC 7636 verifier.
+          example: dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk
+        redirectUri:
+          $ref: "#/components/schemas/NativeRedirectURI"
+    NativeRefreshRequest:
+      type: object
+      description: Strict JSON. Unknown and duplicate fields are rejected.
+      additionalProperties: false
+      required: [clientId, refreshToken]
+      properties:
+        clientId:
+          $ref: "#/components/schemas/NativeClientID"
+        refreshToken:
+          type: string
+          maxLength: 128
+          description: "`amnr_` and 43 base64url characters. Any other text is `native_session_ended`."
+          example: amnr_HxwdHhsaGRgXFhUUExIREA8ODQwLCgkIBwYFBAMCAQA
+    NativeTokensResponse:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          $ref: "#/components/schemas/NativeTokens"
+    NativeTokens:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          accessToken,
+          accessExpiresAt,
+          refreshToken,
+          sessionId,
+          userId,
+          sessionExpiresAt,
+        ]
+      properties:
+        accessToken:
+          type: string
+          pattern: "^amna_[A-Za-z0-9_-]{43}$"
+        accessExpiresAt:
+          type: string
+          format: date-time
+          description: 15 minutes after issue, and never past `sessionExpiresAt`.
+        refreshToken:
+          type: string
+          pattern: "^amnr_[A-Za-z0-9_-]{43}$"
+          description: Works once.
+        sessionId:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        sessionExpiresAt:
+          type: string
+          format: date-time
+          description: >-
+            The session's absolute end. 30 days without a request end it
+            sooner.
     OAuthConsentDecisionRequest:
       type: object
       description: >-
@@ -8308,7 +10572,14 @@ components:
       type: object
       additionalProperties: false
       required:
-        [id, clientName, clientKind, clientHost, scopes, createdAt, lastUsedAt]
+        - id
+        - clientName
+        - clientKind
+        - clientHost
+        - scopes
+        - createdAt
+        - lastUsedAt
+        - connected
       properties:
         id:
           type: string
@@ -8325,7 +10596,7 @@ components:
         scopes:
           type: array
           minItems: 1
-          maxItems: 4
+          maxItems: 6
           uniqueItems: true
           items:
             $ref: "#/components/schemas/OAuthAgentGrantScope"
@@ -8335,6 +10606,11 @@ components:
         lastUsedAt:
           type: [string, "null"]
           format: date-time
+        connected:
+          type: boolean
+          description: >-
+            False for a revoked grant that still has pending proposals; the
+            owner can revoke it to withdraw them.
     OAuthAgentGrantsResponse:
       type: object
       additionalProperties: false
@@ -8347,7 +10623,7 @@ components:
           properties:
             grants:
               type: array
-              maxItems: 10
+              maxItems: 20
               items:
                 $ref: "#/components/schemas/OAuthAgentGrant"
     ViewStartRequest:
@@ -8366,7 +10642,17 @@ components:
         parameters:
           type: object
           additionalProperties: false
-          required: [algorithm, nonce, salt, cost, keyLength, keyPrefix, keySignature, data]
+          required:
+            [
+              algorithm,
+              nonce,
+              salt,
+              cost,
+              keyLength,
+              keyPrefix,
+              keySignature,
+              data,
+            ]
           properties:
             algorithm:
               type: string
@@ -8553,7 +10839,18 @@ components:
       type: string
       description: The app whose link-preview fetcher requested the page.
       enum:
-        [facebook, linkedin, x, telegram, whatsapp, slack, discord, skype, viber, zalo]
+        [
+          facebook,
+          linkedin,
+          x,
+          telegram,
+          whatsapp,
+          slack,
+          discord,
+          skype,
+          viber,
+          zalo,
+        ]
     ViewPreviews:
       type: object
       additionalProperties: false
@@ -8848,6 +11145,9 @@ components:
           totpEnrollment,
           signInToView,
           githubEvidence,
+          changeReview,
+          tracks,
+          nativeApp,
         ]
       properties:
         providerLogin:
@@ -8903,6 +11203,42 @@ components:
             The `/github-evidence` routes are registered: both
             `GITHUB_EVIDENCE_CLIENT_ID` and `GITHUB_EVIDENCE_CLIENT_SECRET`
             are set. Independent of `providers` and `PROVIDER_LOGIN_ENABLED`.
+        changeReview:
+          type: boolean
+          description: >-
+            Assistant writes to a published resume wait for the owner when its
+            `reviewEnabled` is on (`CHANGE_REVIEW_ENABLED`). While false the
+            web shows no review setting, proposals or review copy. See
+            `docs/design/proposal-contract.md`.
+        tracks:
+          type: boolean
+          description: The server serves the private tracks routes.
+        nativeApp:
+          description: >-
+            Mobile app sign-in (`NATIVE_APP_ENABLED`): `null` when off, else
+            the smallest app build this deployment supports on each platform.
+            An older build asks the person to update.
+          oneOf:
+            - $ref: "#/components/schemas/NativeAppCapability"
+            - type: "null"
+    NativeAppCapability:
+      type: object
+      additionalProperties: false
+      required: [minimumBuild]
+      properties:
+        minimumBuild:
+          type: object
+          additionalProperties: false
+          required: [ios, android]
+          properties:
+            ios:
+              type: integer
+              minimum: 1
+              maximum: 2147483647
+            android:
+              type: integer
+              minimum: 1
+              maximum: 2147483647
     Identity:
       type: object
       description: One linked OAuth provider identity. `GET /me` exposes the
@@ -8943,6 +11279,7 @@ components:
         - lastSeenAt
         - ua
         - ip
+        - client
         - current
       properties:
         id:
@@ -8964,6 +11301,10 @@ components:
           type: [string, "null"]
           description: The client IP recorded when this session was issued,
             or `null` if none could be determined.
+        client:
+          type: string
+          enum: [browser, native]
+          description: "`native` for a session of the aboutme mobile app."
         current:
           type: boolean
           description: "`true` for exactly the one session the request
@@ -8974,6 +11315,7 @@ components:
         lastSeenAt: "2026-08-02T09:30:00Z"
         ua: Mozilla/5.0 (Macintosh; ...)
         ip: 203.0.113.7
+        client: browser
         current: true
     OAuthCallbackErrorCode:
       type: string
@@ -9066,7 +11408,8 @@ components:
           type: string
           description: >-
             Public page title. Omitted keeps the stored value; empty or
-            white-space-only clears it to the default "<full name> — Resume".
+            white-space-only clears it to the default "<full name> — CV" when
+            the resume language is Vietnamese, else "<full name> — Resume".
             Otherwise the trimmed value must be at most 70 grapheme clusters
             (`too_long`) and hold no control or format characters other than
             U+200D ZERO WIDTH JOINER (`invalid_characters`). It is text; the
@@ -9108,6 +11451,24 @@ components:
             or empty to clear it. Omitted keeps the stored value. Any other
             value is `invalid_format`, and a role is allowed only while the
             switch is on (`invalid_format`).
+        reviewEnabled:
+          type: boolean
+          description: >-
+            Hold assistant changes for review while this resume is live.
+            Omitted keeps the stored value, which starts as true. Any value is
+            a `disabled` publish issue while `CHANGE_REVIEW_ENABLED` is false.
+            Turning it off leaves pending proposals for the owner to decide.
+            Only the web app sets it: no MCP tool reads or changes it. See
+            `docs/design/proposal-contract.md`.
+        feedbackEnabled:
+          type: boolean
+          description: >-
+            Let signed-in people send the owner private feedback on this
+            resume. Omitted keeps the stored value, which is null until an owner
+            first sets it. It takes effect only while the resume is live with
+            sign in to view off, and causes no publish issue otherwise. Only the
+            web app sets it: no MCP tool reads or changes it. See
+            `docs/design/shared-review.md`.
     PublishValidationIssue:
       type: object
       description: One deterministic semantic publish-policy issue.
@@ -9200,6 +11561,12 @@ components:
           maxItems: 30
           items:
             $ref: "#/components/schemas/PublicProjectLink"
+        feedbackOpen:
+          type: boolean
+          description: >-
+            Whether the page offers the link to send the owner feedback. Every
+            public JSON read carries it; other uses of this schema omit it. It
+            never says whether any review exists.
     PublicProjectLink:
       type: object
       description: >-
@@ -10025,6 +12392,13 @@ components:
                 GitHub evidence is on; absent while it is off and always
                 absent from the list. A request never carries it.
               $ref: "#/components/schemas/ProjectEvidenceList"
+            pendingProposalCount:
+              type: integer
+              minimum: 0
+              description: >-
+                Assistant proposals for this project that the owner has not
+                decided. Present only in the project list; zero while change
+                review is off.
       unevaluatedProperties: false
     ProjectResponse:
       type: object
@@ -10107,6 +12481,225 @@ components:
             format: uuid
           revision:
             $ref: "#/components/schemas/Revision"
+    TrackKind:
+      type: string
+      description: >-
+        A closed label for filtering. It is never checked against anything.
+      enum: [learning, work, project, achievement, note]
+    TrackLink:
+      type: object
+      additionalProperties: false
+      required: [url]
+      properties:
+        url:
+          type: string
+          description: >-
+            An absolute HTTPS URL. The scheme is stored lowercase; every other
+            character is kept as given. The server never requests it.
+          maxLength: 1024
+          format: uri
+          pattern: "^https://"
+        label:
+          type: string
+          maxLength: 80
+    TrackEntryContent:
+      type: object
+      additionalProperties: false
+      required: [date, kind, title]
+      description: >-
+        The writable fields of an entry. Text is plain: line endings are
+        normalized to LF, a tab is kept, and any other control character is
+        rejected. Unknown fields and duplicate keys are rejected.
+      properties:
+        date:
+          type: string
+          format: date
+          description: >-
+            A calendar date from 1970-01-01 to one day after the
+            date it is anywhere on Earth (the server's UTC time plus 14 hours).
+        kind:
+          $ref: "#/components/schemas/TrackKind"
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+          description: One line, trimmed.
+        body:
+          type: string
+          description: At most 8,192 UTF-8 bytes. Omitted means empty.
+          maxLength: 8192
+        technologies:
+          type: array
+          description: Unique ignoring case. Omitted means empty.
+          maxItems: 10
+          items:
+            type: string
+            minLength: 1
+            maxLength: 40
+        links:
+          type: array
+          description: Omitted means empty.
+          maxItems: 5
+          items:
+            $ref: "#/components/schemas/TrackLink"
+        projectId:
+          description: >-
+            A library project of the caller, or null. Omitted means null.
+          anyOf:
+            - type: string
+              format: uuid
+            - type: "null"
+    TrackEntry:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - revision
+        - date
+        - kind
+        - title
+        - body
+        - technologies
+        - links
+        - projectId
+        - createdBy
+        - updatedBy
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        revision:
+          $ref: "#/components/schemas/Revision"
+        date:
+          type: string
+          format: date
+        kind:
+          $ref: "#/components/schemas/TrackKind"
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        body:
+          type: string
+          maxLength: 8192
+        technologies:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+            minLength: 1
+            maxLength: 40
+        links:
+          type: array
+          maxItems: 5
+          items:
+            $ref: "#/components/schemas/TrackLink"
+        projectId:
+          anyOf:
+            - type: string
+              format: uuid
+            - type: "null"
+        createdBy:
+          $ref: "#/components/schemas/TrackWriter"
+        updatedBy:
+          $ref: "#/components/schemas/TrackWriter"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    TrackWriter:
+      type: string
+      description: >-
+        `owner` for a signed-in session and `agent` for a connected agent's
+        token. Set by the server; a request never carries it.
+      enum: [owner, agent]
+    TrackEntryResponse:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          $ref: "#/components/schemas/TrackEntry"
+    TrackEntryListResponse:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [entries, nextCursor, total, technologies]
+          properties:
+            entries:
+              type: array
+              maxItems: 100
+              items:
+                $ref: "#/components/schemas/TrackEntry"
+            nextCursor:
+              description: >-
+                Opaque. Send it back as `cursor` with the same filters. Null
+                on the last page.
+              anyOf:
+                - type: string
+                  maxLength: 128
+                - type: "null"
+            total:
+              type: integer
+              description: Every entry of the account, whatever the filters.
+              minimum: 0
+              maximum: 1000
+            technologies:
+              type: array
+              description: >-
+                The account's distinct technology names ignoring case, each in
+                the spelling of its newest entry, sorted ignoring case.
+              maxItems: 200
+              items:
+                type: string
+                minLength: 1
+                maxLength: 40
+    TrackEntryDeleteResponse:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [id, deleted]
+          properties:
+            id:
+              type: string
+              format: uuid
+            deleted:
+              const: true
+    TrackRevisionError:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message, details]
+          properties:
+            code:
+              const: revision_mismatch
+            message:
+              type: string
+            details:
+              type: object
+              additionalProperties: false
+              required: [revision, entry]
+              properties:
+                revision:
+                  $ref: "#/components/schemas/Revision"
+                entry:
+                  $ref: "#/components/schemas/TrackEntry"
     ProjectEvidenceKind:
       type: string
       enum: [repository, pullRequest, release]
@@ -10306,6 +12899,486 @@ components:
                   $ref: "#/components/schemas/Revision"
                 project:
                   $ref: "#/components/schemas/Project"
+    SkillEvidenceState:
+      type: string
+      enum: [github, project, none]
+      description: >-
+        `github`: a matching library project holds at least one confirmed
+        GitHub evidence item. `project`: a library project matches and none
+        of the matching projects holds a confirmed item. `none`: no library
+        project matches. A state records what the owner wrote down; it is
+        not a level, a score or a confirmation of the skill.
+    SkillEvidenceResume:
+      type: object
+      additionalProperties: false
+      required: [id, title, lng]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          maxLength: 160
+          description: Owner-visible title. Not public.
+        lng:
+          type: string
+          maxLength: 35
+          description: Canonical BCP 47 tag of the resume, or `und`.
+    SkillEvidenceProject:
+      type: object
+      additionalProperties: false
+      required: [id, name, confirmedEvidence, resumeIds]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Library project id. Never public.
+        name:
+          type: string
+          maxLength: 120
+          description: The project's name in its default language.
+        confirmedEvidence:
+          type: integer
+          minimum: 0
+          maximum: 10
+          description: >-
+            Evidence items of this project that carry the confirmed mark now.
+            Always 0 while GitHub evidence is off.
+        resumeIds:
+          type: array
+          maxItems: 3
+          description: The resumes of this response that link the project.
+          items:
+            type: string
+            format: uuid
+    SkillEvidenceListing:
+      type: object
+      additionalProperties: false
+      required: [resumeId, entryId, name]
+      properties:
+        resumeId:
+          type: string
+          format: uuid
+        entryId:
+          type: string
+          format: uuid
+          description: The first visible skill entry of that resume that lists the skill.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+          description: The skill as that entry spells it.
+    SkillEvidenceMatch:
+      type: object
+      additionalProperties: false
+      required: [projectId, technology]
+      properties:
+        projectId:
+          type: string
+          format: uuid
+          description: An id present in `projects`.
+        technology:
+          type: string
+          minLength: 1
+          maxLength: 40
+          description: The project's first technology item that matched, as stored.
+    SkillEvidenceSkill:
+      type: object
+      additionalProperties: false
+      required: [key, name, evidence, listings, matches]
+      properties:
+        key:
+          type: string
+          minLength: 1
+          maxLength: 120
+          description: >-
+            The normalized skill name: lower case, alias applied, a trailing
+            version removed. Unique within the response.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+          description: The spelling of the skill's first listing.
+        evidence:
+          $ref: "#/components/schemas/SkillEvidenceState"
+        listings:
+          type: array
+          minItems: 1
+          maxItems: 3
+          description: One per resume that lists the skill, in resume order.
+          items:
+            $ref: "#/components/schemas/SkillEvidenceListing"
+        matches:
+          type: array
+          maxItems: 30
+          description: One per matching project, in library order. Empty for `none`.
+          items:
+            $ref: "#/components/schemas/SkillEvidenceMatch"
+    SkillEvidence:
+      type: object
+      additionalProperties: false
+      required:
+        - aliasVersion
+        - evidenceAvailable
+        - truncated
+        - projectCount
+        - resumes
+        - projects
+        - skills
+      properties:
+        aliasVersion:
+          type: integer
+          minimum: 1
+          description: Version of the committed alias file used for matching.
+        evidenceAvailable:
+          type: boolean
+          description: >-
+            Whether GitHub evidence is on. While false no evidence is read
+            and no skill has the state `github`.
+        truncated:
+          type: boolean
+          description: True when the resumes list more than 100 distinct skills.
+        projectCount:
+          type: integer
+          minimum: 0
+          maximum: 30
+          description: Size of the caller's project library.
+        resumes:
+          type: array
+          maxItems: 3
+          description: The resumes read, in creation order, with or without skills.
+          items:
+            $ref: "#/components/schemas/SkillEvidenceResume"
+        projects:
+          type: array
+          maxItems: 30
+          description: Each project that matches a returned skill, once, in library order.
+          items:
+            $ref: "#/components/schemas/SkillEvidenceProject"
+        skills:
+          type: array
+          maxItems: 100
+          description: Distinct listed skills in reading order.
+          items:
+            $ref: "#/components/schemas/SkillEvidenceSkill"
+    SkillEvidenceResponse:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          $ref: "#/components/schemas/SkillEvidence"
+    ReviewSectionType:
+      type: string
+      enum:
+        - profile
+        - work
+        - education
+        - skill
+        - language
+        - certificate
+        - project
+        - custom
+    ReviewAnchor:
+      type: object
+      description: >-
+        The section or entry a comment is about. The target may have left the
+        resume since; the ids and type are all the server keeps.
+      additionalProperties: false
+      required: [sectionKey, sectionType, entryId]
+      properties:
+        sectionKey:
+          type: string
+          maxLength: 36
+          pattern: "^([a-z]+|[0-9a-f-]{36})$"
+        sectionType:
+          $ref: "#/components/schemas/ReviewSectionType"
+        entryId:
+          type: [string, "null"]
+          format: uuid
+          description: Null when the comment is about the whole section.
+    ReviewComment:
+      type: object
+      additionalProperties: false
+      required: [id, anchor, body, resolved]
+      properties:
+        id:
+          type: string
+          format: uuid
+        anchor:
+          description: Null for the one overall note.
+          anyOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ReviewAnchor"
+        body:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: Plain text. Show it as text, never as HTML or links.
+        resolved:
+          type: boolean
+    ReviewTarget:
+      type: object
+      additionalProperties: false
+      required: [review]
+      properties:
+        review:
+          anyOf:
+            - type: "null"
+            - $ref: "#/components/schemas/WrittenReview"
+    WrittenReviewSummary:
+      type: object
+      description: One review the caller wrote, without its text.
+      required:
+        - id
+        - slug
+        - open
+        - revision
+        - commentCount
+        - resolvedCount
+        - createdAt
+        - updatedAt
+        - expiresAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+          minLength: 4
+          maxLength: 30
+          description: The resume's address when the caller last saved.
+        open:
+          type: boolean
+          description: >-
+            Whether the caller may edit now and `slug` is still the resume's
+            address. False says nothing about why.
+        revision:
+          $ref: "#/components/schemas/Revision"
+        commentCount:
+          type: integer
+          minimum: 1
+          maximum: 21
+        resolvedCount:
+          type: integer
+          minimum: 0
+          maximum: 21
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+          description: >-
+            When the daily sweep may delete it, 178 days after `updatedAt`.
+    WrittenReview:
+      allOf:
+        - $ref: "#/components/schemas/WrittenReviewSummary"
+        - type: object
+          required: [reviewerName, comments]
+          properties:
+            reviewerName:
+              type: string
+              minLength: 1
+              maxLength: 80
+            comments:
+              type: array
+              minItems: 1
+              maxItems: 21
+              items:
+                $ref: "#/components/schemas/ReviewComment"
+      unevaluatedProperties: false
+    ReceivedReview:
+      type: object
+      description: >-
+        A review of the caller's resume. It never carries the writer's email,
+        account name, avatar or account id.
+      additionalProperties: false
+      required:
+        - id
+        - reviewerName
+        - state
+        - revision
+        - createdAt
+        - updatedAt
+        - expiresAt
+        - comments
+      properties:
+        id:
+          type: string
+          format: uuid
+        reviewerName:
+          type: string
+          minLength: 1
+          maxLength: 80
+          description: The name the writer typed. Not verified.
+        state:
+          type: string
+          enum: [new, edited, seen]
+          description: >-
+            `new` before the owner first displays it, `edited` when the writer
+            saved after that, else `seen`.
+        revision:
+          $ref: "#/components/schemas/Revision"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+          description: >-
+            When the daily sweep may delete it, 178 days after `updatedAt`.
+        comments:
+          type: array
+          minItems: 1
+          maxItems: 21
+          items:
+            $ref: "#/components/schemas/ReviewComment"
+    RemovedReview:
+      type: object
+      description: >-
+        A record, without text, that a review existed. The owner can block its
+        writer until it expires.
+      additionalProperties: false
+      required: [id, reviewerName, removedBy, createdAt, removedAt, expiresAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The deleted review's id.
+        reviewerName:
+          type: string
+          minLength: 1
+          maxLength: 80
+          description: The name the writer typed. Not verified.
+        removedBy:
+          type: string
+          enum: [writer, owner]
+        createdAt:
+          type: string
+          format: date-time
+        removedAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+          description: 7 days after `removedAt`.
+    SaveReviewRequest:
+      type: object
+      description: >-
+        The whole review. Text is trimmed and normalized to NFC. Control
+        characters other than line feed, line and paragraph separators,
+        invisible characters other than U+200D, U+FE0E and U+FE0F, and text
+        holding `://` or `www.` are `review_invalid`. All comment text together
+        is at most 8 KiB of UTF-8.
+      additionalProperties: false
+      required: [reviewerName, comments]
+      properties:
+        reviewerName:
+          type: string
+          maxLength: 80
+          description: The name the owner sees, 1 to 80 characters on one line.
+        comments:
+          type: array
+          description: >-
+            In display order: at most one overall note, whose anchor is null, and
+            at most 20 anchored comments; at least one in all.
+          maxItems: 21
+          items:
+            type: object
+            additionalProperties: false
+            required: [anchor, body]
+            properties:
+              id:
+                type: string
+                format: uuid
+                description: >-
+                  The id of a stored comment of this review, kept so its resolved
+                  mark survives. Omit it for a new comment.
+              anchor:
+                anyOf:
+                  - type: "null"
+                  - type: object
+                    additionalProperties: false
+                    required: [sectionKey, entryId]
+                    properties:
+                      sectionKey:
+                        type: string
+                        maxLength: 36
+                      entryId:
+                        type: [string, "null"]
+                        format: uuid
+              body:
+                type: string
+                maxLength: 2000
+                description: >-
+                  1 to 2,000 characters for the overall note, 1 to 1,000 for an
+                  anchored comment.
+    MarkReviewsSeenRequest:
+      type: object
+      additionalProperties: false
+      required: [reviews]
+      properties:
+        reviews:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, revision]
+            properties:
+              id:
+                type: string
+                format: uuid
+              revision:
+                $ref: "#/components/schemas/Revision"
+    ResolveReviewCommentRequest:
+      type: object
+      additionalProperties: false
+      required: [resolved]
+      properties:
+        resolved:
+          type: boolean
+    ReviewCount:
+      type: object
+      additionalProperties: false
+      required: [resumeId, total, unseen]
+      properties:
+        resumeId:
+          type: string
+          format: uuid
+        total:
+          type: integer
+          minimum: 1
+          maximum: 50
+        unseen:
+          type: integer
+          minimum: 0
+          maximum: 50
+    ReviewBlock:
+      type: object
+      additionalProperties: false
+      required: [id, name, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+          description: The name typed in the review the block came from.
+        createdAt:
+          type: string
+          format: date-time
     ResumeCheckpointActor:
       oneOf:
         - type: object
@@ -10376,6 +13449,670 @@ components:
         customization:
           type: object
           additionalProperties: true
+    ProposalAssistant:
+      type: object
+      additionalProperties: false
+      required: [name, connected]
+      properties:
+        name:
+          type: string
+          maxLength: 64
+          description: The client's display name, copied when it first proposed.
+        connected:
+          type: boolean
+          description: >-
+            Whether the grant it proposed with is still live. False after the
+            client revoked its own token; the proposal stays for the owner.
+    ResumeProposalList:
+      type: object
+      additionalProperties: false
+      required: [revision, proposals]
+      properties:
+        revision:
+          description: >-
+            The resume revision that `current` and every status were computed
+            against; use it for `If-Match`.
+          $ref: "#/components/schemas/Revision"
+        proposals:
+          type: array
+          items:
+            $ref: "#/components/schemas/ResumeProposal"
+    ResumeProposal:
+      type: object
+      additionalProperties: false
+      required: [id, assistant, createdAt, expiresAt, changes]
+      description: One assistant's pending changes to one resume.
+      properties:
+        id:
+          type: string
+          format: uuid
+        assistant:
+          $ref: "#/components/schemas/ProposalAssistant"
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+          description: Fourteen days after `createdAt`; later changes do not move it.
+        changes:
+          type: array
+          minItems: 1
+          maxItems: 200
+          description: >-
+            In the order they were first proposed. A later update of a change
+            does not move it.
+          items:
+            $ref: "#/components/schemas/ResumeProposalChange"
+    ProposalStatus:
+      type: string
+      enum: [pending, stale]
+      description: >-
+        `stale` when the stored value, a linked project or the document version
+        moved after the proposal. A stale change can only be dismissed.
+    ProposalSequence:
+      type: integer
+      format: int64
+      minimum: 1
+      description: >-
+        Grows each time the assistant changes the item. A decision names the
+        number the owner saw.
+    ProposalSource:
+      type: object
+      additionalProperties: false
+      required: [kind]
+      description: >-
+        What the assistant said a new line, number or fact came from. It is the
+        assistant's claim, not a verified fact.
+      properties:
+        kind:
+          type: string
+          enum:
+            [owner_statement, owner_document, resume, library_project]
+        note:
+          type: string
+          maxLength: 80
+          description: A short name; absent for `owner_statement`.
+    ProposalClaim:
+      type: object
+      additionalProperties: false
+      required: [field, line, reasons, numbers, source]
+      description: >-
+        A proposed line, number or fact that the resume or project did not hold.
+      properties:
+        field:
+          type: string
+          description: >-
+            The field that holds the line. `entry` names the facts of an added
+            entry, and a project text field reads `text.<language>.<field>`.
+        line:
+          type: string
+          maxLength: 200
+          description: The line as shown; a longer one is cut and ends in `…`.
+        reasons:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: string
+            enum: [achievement, number, fact]
+        numbers:
+          type: array
+          description: The numbers in the line that no known text holds.
+          items:
+            type: string
+        source:
+          description: Null when the assistant named none.
+          anyOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ProposalSource"
+    AccountExportProposalClaim:
+      type: object
+      additionalProperties: false
+      required: [part, field, line, reasons, numbers, source]
+      properties:
+        part:
+          type: string
+          description: The part key, or `project` in a project proposal.
+        field:
+          type: string
+        line:
+          type: string
+          maxLength: 200
+        reasons:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: string
+            enum: [achievement, number, fact]
+        numbers:
+          type: array
+          items:
+            type: string
+        source:
+          anyOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ProposalSource"
+    ResumeProposalChange:
+      type: object
+      additionalProperties: false
+      required:
+        [id, sequence, status, createdAt, updatedAt, items, projects, claims]
+      description: >-
+        Parts the assistant changed together. The owner decides them as one.
+      properties:
+        id:
+          type: string
+          format: uuid
+        sequence:
+          $ref: "#/components/schemas/ProposalSequence"
+        status:
+          $ref: "#/components/schemas/ProposalStatus"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+          description: When the assistant last changed it.
+        items:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/ResumeProposalItem"
+        projects:
+          type: array
+          description: >-
+            Each library project the change links or refreshes, as it was when
+            the assistant proposed it. Accepting shows this content on the
+            resume's project page.
+          items:
+            $ref: "#/components/schemas/ProposalProject"
+        claims:
+          type: array
+          description: In part order, then line order.
+          items:
+            $ref: "#/components/schemas/ProposalClaim"
+    ProposalProject:
+      allOf:
+        - $ref: "#/components/schemas/ProjectContent"
+        - type: object
+          required: [id, entryId, slug, revision, updatedAt, status]
+          properties:
+            id:
+              type: string
+              format: uuid
+            entryId:
+              type: string
+              format: uuid
+              description: The entry that names this project after the change.
+            slug:
+              $ref: "#/components/schemas/ProjectSlug"
+            revision:
+              $ref: "#/components/schemas/Revision"
+            updatedAt:
+              type: string
+              format: date-time
+              description: When the library saved this revision.
+            status:
+              type: string
+              enum: [current, changed, missing]
+              description: >-
+                Whether the library still holds this revision. Anything but
+                `current` makes the change stale.
+      unevaluatedProperties: false
+    ProposalSectionRef:
+      type: object
+      additionalProperties: false
+      required: [key, sectionType, displayName]
+      properties:
+        key:
+          type: string
+          maxLength: 36
+        sectionType:
+          type: string
+          enum:
+            - profile
+            - work
+            - education
+            - skill
+            - language
+            - certificate
+            - project
+            - custom
+        displayName:
+          type: string
+          maxLength: 80
+          description: Empty when the section uses its default name.
+    ProposalEntryRef:
+      type: object
+      additionalProperties: false
+      required: [id, label]
+      properties:
+        id:
+          type: string
+          format: uuid
+        label:
+          type: string
+          description: >-
+            Plain text that names the entry, such as its job title; empty when
+            it has none.
+    ProposalTarget:
+      type: object
+      additionalProperties: false
+      required: [section, entry, field]
+      description: Where the item is, in terms the owner can find in the editor.
+      properties:
+        section:
+          anyOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ProposalSectionRef"
+        entry:
+          anyOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ProposalEntryRef"
+        field:
+          type: [string, "null"]
+          description: >-
+            The entry field name for `entryField`, the dotted path for
+            `customization`, else null.
+    ProposalStructure:
+      type: object
+      additionalProperties: false
+      required: [main, sidebar]
+      properties:
+        main:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProposalSectionRef"
+        sidebar:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProposalSectionRef"
+    ResumeProposalItem:
+      description: >-
+        One part of a change. `current` is the stored value now and `proposed`
+        the value accepting writes; null means the resume has no such value.
+        Rich text is stored HTML and must pass the editor's sanitizer before
+        it is shown.
+      allOf:
+        - type: object
+          required: [key, kind, status, target, current, proposed]
+          properties:
+            key:
+              type: string
+              description: >-
+                The closed part key, unique in the change. See
+                `docs/design/proposal-contract.md`.
+            status:
+              type: string
+              enum: [pending, applied, stale]
+              description: >-
+                `applied` when the stored value already equals the proposed
+                one; `stale` when it equals neither side of the proposal.
+            target:
+              $ref: "#/components/schemas/ProposalTarget"
+        - oneOf:
+            - type: object
+              required: [kind, current, proposed]
+              properties:
+                kind:
+                  enum:
+                    - title
+                    - language
+                    - fullName
+                    - headline
+                    - sectionName
+                    - sectionIcon
+                current:
+                  type: [string, "null"]
+                proposed:
+                  type: [string, "null"]
+            - type: object
+              description: The whole ordered contact list.
+              required: [kind, current, proposed]
+              properties:
+                kind:
+                  const: details
+                current:
+                  type: [array, "null"]
+                  items:
+                    type: object
+                proposed:
+                  type: [array, "null"]
+                  items:
+                    type: object
+            - type: object
+              description: >-
+                Whether the resume has a photo. `proposed` is false, because an
+                assistant can propose only a deletion.
+              required: [kind, current, proposed]
+              properties:
+                kind:
+                  const: photo
+                current:
+                  type: boolean
+                proposed:
+                  type: boolean
+            - type: object
+              required: [kind, current, proposed]
+              properties:
+                kind:
+                  const: photoCrop
+                current:
+                  anyOf:
+                    - type: "null"
+                    - $ref: "#/components/schemas/PublicPhotoCrop"
+                proposed:
+                  anyOf:
+                    - type: "null"
+                    - $ref: "#/components/schemas/PublicPhotoCrop"
+            - type: object
+              description: >-
+                The columns and their section order. Null when a stale change can
+                no longer be read.
+              required: [kind, current, proposed]
+              properties:
+                kind:
+                  const: structure
+                current:
+                  anyOf:
+                    - type: "null"
+                    - $ref: "#/components/schemas/ProposalStructure"
+                proposed:
+                  anyOf:
+                    - type: "null"
+                    - $ref: "#/components/schemas/ProposalStructure"
+            - type: object
+              description: The entry order of one section.
+              required: [kind, current, proposed]
+              properties:
+                kind:
+                  const: entryOrder
+                current:
+                  type: [array, "null"]
+                  items:
+                    $ref: "#/components/schemas/ProposalEntryRef"
+                proposed:
+                  type: [array, "null"]
+                  items:
+                    $ref: "#/components/schemas/ProposalEntryRef"
+            - type: object
+              description: >-
+                A whole section or entry, governed by
+                `packages/schema/resume.schema.json`. A null `current` is an
+                insertion and a null `proposed` a deletion.
+              required: [kind, current, proposed]
+              properties:
+                kind:
+                  enum: [section, entry]
+                current:
+                  type: [object, "null"]
+                proposed:
+                  type: [object, "null"]
+            - type: object
+              description: >-
+                One entry field or customization value, governed by
+                `packages/schema/resume.schema.json`.
+              required: [kind, current, proposed]
+              properties:
+                kind:
+                  enum: [entryField, customization]
+                current: {}
+                proposed: {}
+      unevaluatedProperties: false
+    ResumeProposalDecision:
+      type: object
+      additionalProperties: false
+      required: [changes]
+      properties:
+        changes:
+          type: array
+          minItems: 1
+          maxItems: 200
+          description: Changes of this proposal, each named once.
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, sequence]
+            properties:
+              id:
+                type: string
+                format: uuid
+              sequence:
+                $ref: "#/components/schemas/ProposalSequence"
+      example:
+        changes:
+          - id: 018f5b6a-9a3e-7c21-8b1e-0000000000e1
+            sequence: 3
+    ProjectProposal:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - assistant
+        - createdAt
+        - updatedAt
+        - expiresAt
+        - sequence
+        - kind
+        - status
+        - proposed
+        - claims
+      properties:
+        id:
+          type: string
+          format: uuid
+        assistant:
+          $ref: "#/components/schemas/ProposalAssistant"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        sequence:
+          $ref: "#/components/schemas/ProposalSequence"
+        kind:
+          type: string
+          enum: [update, delete]
+        status:
+          $ref: "#/components/schemas/ProposalStatus"
+        proposed:
+          description: The whole proposed project; null for a deletion.
+          anyOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ReplaceProjectRequest"
+        claims:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProposalClaim"
+    ProjectProposalListResponse:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [revision, current, publishedResumeIds, proposals]
+          properties:
+            revision:
+              $ref: "#/components/schemas/Revision"
+            current:
+              $ref: "#/components/schemas/ReplaceProjectRequest"
+            publishedResumeIds:
+              type: array
+              description: >-
+                The caller's live resumes that link the project. Accepting
+                changes them at once.
+              maxItems: 3
+              items:
+                type: string
+                format: uuid
+            proposals:
+              type: array
+              items:
+                $ref: "#/components/schemas/ProjectProposal"
+    ProjectProposalDecision:
+      type: object
+      additionalProperties: false
+      required: [sequence]
+      properties:
+        sequence:
+          $ref: "#/components/schemas/ProposalSequence"
+      example:
+        sequence: 1
+    ProjectProposalAcceptResponse:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [project, changedResumes]
+          properties:
+            project:
+              description: The stored project; null after a deletion.
+              anyOf:
+                - type: "null"
+                - $ref: "#/components/schemas/Project"
+            changedResumes:
+              $ref: "#/components/schemas/ProjectChangedResumes"
+    AccountExportProposal:
+      type: object
+      additionalProperties: false
+      required: [id, assistantName, createdAt, expiresAt, changes]
+      properties:
+        id:
+          type: string
+          format: uuid
+        assistantName:
+          type: string
+          maxLength: 64
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        changes:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              [id, sequence, schemaVersion, updatedAt, parts, projects, claims]
+            properties:
+              id:
+                type: string
+                format: uuid
+              sequence:
+                $ref: "#/components/schemas/ProposalSequence"
+              schemaVersion:
+                type: integer
+                minimum: 1
+                description: The document version the values were proposed at.
+              updatedAt:
+                type: string
+                format: date-time
+              parts:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [key]
+                  description: >-
+                    The value before and the proposed value. A missing member
+                    means no value. A photo exports as `true`, never as an
+                    object key or digest.
+                  properties:
+                    key:
+                      type: string
+                    base: {}
+                    result: {}
+              projects:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [id, revision, slug, updatedAt, document]
+                  properties:
+                    id:
+                      type: string
+                      format: uuid
+                    revision:
+                      $ref: "#/components/schemas/Revision"
+                    slug:
+                      $ref: "#/components/schemas/ProjectSlug"
+                    updatedAt:
+                      type: string
+                      format: date-time
+                    document:
+                      $ref: "#/components/schemas/ProjectContent"
+              claims:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AccountExportProposalClaim"
+    AccountExportProjectProposal:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - assistantName
+        - createdAt
+        - updatedAt
+        - expiresAt
+        - kind
+        - sequence
+        - baseRevision
+        - result
+        - claims
+      properties:
+        id:
+          type: string
+          format: uuid
+        assistantName:
+          type: string
+          maxLength: 64
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        kind:
+          type: string
+          enum: [update, delete]
+        sequence:
+          $ref: "#/components/schemas/ProposalSequence"
+        baseRevision:
+          $ref: "#/components/schemas/Revision"
+        result:
+          description: The proposed project; null for a deletion.
+          anyOf:
+            - type: "null"
+            - type: object
+              additionalProperties: false
+              required: [slug, document]
+              properties:
+                slug:
+                  $ref: "#/components/schemas/ProjectSlug"
+                document:
+                  $ref: "#/components/schemas/ProjectContent"
+        claims:
+          type: array
+          items:
+            $ref: "#/components/schemas/AccountExportProposalClaim"
     AccountExport:
       type: object
       additionalProperties: false
@@ -10391,10 +14128,14 @@ components:
             - account
             - resumes
             - projects
+            - tracks
+            - writtenReviews
+            - removedReviews
+            - reviewBlocks
           properties:
             exportVersion:
               type: integer
-              const: 3
+              const: 7
             exportedAt:
               type: string
               format: date-time
@@ -10410,6 +14151,31 @@ components:
               maxItems: 30
               items:
                 $ref: "#/components/schemas/AccountExportProject"
+            tracks:
+              type: array
+              description: >-
+                Every track entry of the account, newest date first and then
+                newest entry first.
+              maxItems: 1000
+              items:
+                $ref: "#/components/schemas/TrackEntry"
+            writtenReviews:
+              type: array
+              description: Reviews the account wrote on other people's resumes.
+              maxItems: 50
+              items:
+                $ref: "#/components/schemas/WrittenReview"
+            removedReviews:
+              type: array
+              description: Records of deleted reviews the account wrote.
+              maxItems: 50
+              items:
+                $ref: "#/components/schemas/RemovedReview"
+            reviewBlocks:
+              type: array
+              maxItems: 200
+              items:
+                $ref: "#/components/schemas/ReviewBlock"
             githubConnection:
               description: >-
                 Present only when a GitHub account is connected for
@@ -10420,8 +14186,15 @@ components:
       allOf:
         - $ref: "#/components/schemas/ProjectRecord"
         - type: object
-          required: [evidence]
+          required: [evidence, proposals]
           properties:
+            proposals:
+              type: array
+              description: >-
+                Pending, unexpired assistant proposals for this project, oldest
+                first.
+              items:
+                $ref: "#/components/schemas/AccountExportProjectProposal"
             evidence:
               description: >-
                 The project's stored evidence, present whether or not GitHub
@@ -10473,7 +14246,22 @@ components:
             - document
             - photo
             - checkpoints
+            - proposals
+            - reviews
+            - removedReviews
           properties:
+            reviews:
+              type: array
+              description: Reviews received on this resume.
+              maxItems: 50
+              items:
+                $ref: "#/components/schemas/ReceivedReview"
+            removedReviews:
+              type: array
+              description: Records of deleted reviews received on this resume.
+              maxItems: 200
+              items:
+                $ref: "#/components/schemas/RemovedReview"
             showcase:
               anyOf:
                 - type: "null"
@@ -10487,6 +14275,13 @@ components:
               maxItems: 50
               items:
                 $ref: "#/components/schemas/ResumeCheckpoint"
+            proposals:
+              type: array
+              description: >-
+                Pending, unexpired assistant proposals, oldest first, present
+                whether or not change review is on.
+              items:
+                $ref: "#/components/schemas/AccountExportProposal"
       unevaluatedProperties: false
     AccountExportDocument:
       description:
@@ -10543,7 +14338,9 @@ components:
         - publicTitle
         - faviconEmoji
         - signInToView
+        - reviewEnabled
         - showcase
+        - feedbackEnabled
         - schemaVersion
         - createdAt
         - updatedAt
@@ -10582,6 +14379,7 @@ components:
           type: [string, "null"]
           description: >-
             The public page's browser-tab title, or null for the default
+            "<full name> — CV" when the resume language is Vietnamese, else
             "<full name> — Resume". Public, like the slug.
         faviconEmoji:
           type: [string, "null"]
@@ -10595,6 +14393,12 @@ components:
             resume shows. Never part of the document and never changes the
             rendered resume. See
             `docs/design/viewer-analytics/sign-in-to-view.md`.
+        reviewEnabled:
+          type: boolean
+          description: >-
+            Whether assistant changes wait for the owner while this resume is
+            live and `CHANGE_REVIEW_ENABLED` is on. Owner-only: never part of
+            the document, the public resume JSON, or any MCP tool.
         showcase:
           description: >-
             The community showcase state of this resume: `null` while the
@@ -10604,6 +14408,14 @@ components:
           anyOf:
             - type: "null"
             - $ref: "#/components/schemas/ResumeShowcase"
+        feedbackEnabled:
+          type: [boolean, "null"]
+          description: >-
+            The stored feedback setting: null until the owner first sets it, and
+            null means closed. Reviews are open only while this is true, the
+            resume is live, and sign in to view is off. Owner-only: never part
+            of the public resume JSON or any MCP tool. See
+            `docs/design/shared-review.md`.
         schemaVersion:
           type: integer
           minimum: 1
@@ -10627,12 +14439,28 @@ components:
         publicTitle: Danny from aboutme.vn
         faviconEmoji: "\U0001F680"
         signInToView: false
+        reviewEnabled: true
         showcase:
           state: listed
           role: backend
+        feedbackEnabled: true
         schemaVersion: 6
         createdAt: 2026-08-01T09:00:00Z
         updatedAt: 2026-08-11T18:20:00Z
+    ResumeListItem:
+      description: A resume summary as the owner's list shows it.
+      allOf:
+        - $ref: "#/components/schemas/ResumeSummary"
+        - type: object
+          required: [pendingChangeCount]
+          properties:
+            pendingChangeCount:
+              type: integer
+              minimum: 0
+              description: >-
+                Changes that connected assistants proposed and the owner has
+                not decided, stale ones included. Zero while change review is
+                off.
     ShowcaseRole:
       type: string
       description: >-
@@ -11882,7 +15710,7 @@ components:
         type: string
         minLength: 4
         maxLength: 30
-        pattern: '^[a-z0-9]+(-[a-z0-9]+)*$'
+        pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
       example: ada-lovelace
     AuthViewPage:
       name: page
@@ -11902,7 +15730,7 @@ components:
       schema:
         type: string
         maxLength: 49
-        pattern: '^projects(/(?=[a-z0-9-]{2,40}$)[a-z0-9]+(-[a-z0-9]+)*)?$'
+        pattern: "^projects(/(?=[a-z0-9-]{2,40}$)[a-z0-9]+(-[a-z0-9]+)*)?$"
       example: projects/analytical-engine
     AuthReturnPath:
       name: next
@@ -12026,6 +15854,85 @@ components:
       schema:
         type: string
         format: uuid
+    TrackEntryID:
+      name: id
+      in: path
+      required: true
+      description: The owned track entry's server-generated UUIDv7.
+      schema:
+        type: string
+        format: uuid
+    TrackKindFilter:
+      name: kind
+      in: query
+      required: false
+      description: Only entries of this kind.
+      schema:
+        $ref: "#/components/schemas/TrackKind"
+    TrackTechnologyFilter:
+      name: technology
+      in: query
+      required: false
+      description: Only entries that name this technology, ignoring case.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 40
+    TrackProjectFilter:
+      name: projectId
+      in: query
+      required: false
+      description: >-
+        Only entries linked to this library project. A missing project or
+        another account's project matches nothing.
+      schema:
+        type: string
+        format: uuid
+    TrackFromFilter:
+      name: from
+      in: query
+      required: false
+      description: Only entries dated on or after this date. It may not follow `to`.
+      schema:
+        type: string
+        format: date
+    TrackToFilter:
+      name: to
+      in: query
+      required: false
+      description: Only entries dated on or before this date.
+      schema:
+        type: string
+        format: date
+    TrackTextFilter:
+      name: q
+      in: query
+      required: false
+      description: >-
+        Only entries whose title or body contains this text, ignoring case.
+        A literal substring: no wildcard, and accents matter.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 80
+    TrackCursor:
+      name: cursor
+      in: query
+      required: false
+      description: The `nextCursor` of the previous page of the same filters.
+      schema:
+        type: string
+        maxLength: 128
+    TrackLimit:
+      name: limit
+      in: query
+      required: false
+      description: Entries per page.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 50
     EvidenceID:
       name: evidenceId
       in: path
@@ -12045,6 +15952,28 @@ components:
         type: string
         format: uuid
       example: 018f5b6a-9a3e-7c21-8b1e-000000000011
+    SkillEvidenceResumeID:
+      name: resumeId
+      in: query
+      required: false
+      description: >-
+        Limit the view to this owned resume. May appear once. A resume owned
+        by another account answers exactly like a missing one.
+      schema:
+        type: string
+        format: uuid
+      example: 018f5b6a-9a3e-7c21-8b1e-000000000010
+    ProposalID:
+      name: proposalId
+      in: path
+      required: true
+      description: >-
+        A proposal's id. One that belongs to another resume, project or
+        account answers exactly like a missing one.
+      schema:
+        type: string
+        format: uuid
+      example: 018f5b6a-9a3e-7c21-8b1e-0000000000d1
     ResumeID:
       name: id
       in: path
@@ -12055,6 +15984,55 @@ components:
         type: string
         format: uuid
       example: 018f5b6a-9a3e-7c21-8b1e-000000000010
+    ReviewID:
+      name: reviewId
+      in: path
+      required: true
+      description: A review's id. One the caller has no part in answers like a
+        missing one.
+      schema:
+        type: string
+        format: uuid
+      example: 018f5b6a-9a3e-7c21-8b1e-0000000000a1
+    ReviewCommentID:
+      name: commentId
+      in: path
+      required: true
+      description: The id of a comment of the named review.
+      schema:
+        type: string
+        format: uuid
+      example: 018f5b6a-9a3e-7c21-8b1e-0000000000b1
+    ReviewBlockID:
+      name: blockId
+      in: path
+      required: true
+      description: The id of one of the caller's blocks.
+      schema:
+        type: string
+        format: uuid
+      example: 018f5b6a-9a3e-7c21-8b1e-0000000000c1
+    ReviewIfMatch:
+      name: If-Match
+      in: header
+      required: false
+      description: >-
+        The review's revision as `"r<revision>"`, one strong tag in one field
+        line. It is a review revision, never the resume's. Required to replace a
+        review and to resolve a comment; without it those answer `428`.
+      schema:
+        type: string
+        pattern: '^"r[0-9]+"$'
+      example: '"r1"'
+    ReviewIfNoneMatch:
+      name: If-None-Match
+      in: header
+      required: false
+      description: Exactly `*`, to create a review only when none is stored.
+      schema:
+        type: string
+        const: "*"
+      example: "*"
     PasskeyID:
       name: id
       in: path
@@ -12144,9 +16122,9 @@ components:
       in: header
       required: false
       description: >-
-        Conditional representation read. Owner photo and public routes accept
-        exactly one well-formed strong entity tag: an exact match returns
-        `304` with no body, while a different tag returns `200` and the
+        Conditional representation read. Owner resume, owner photo and public
+        routes accept exactly one well-formed strong entity tag: an exact
+        match returns `304` with no body, while a different tag returns `200` and the
         selected bytes.
 
 
@@ -12181,6 +16159,20 @@ components:
         (together with `SameSite=Lax` and an exact `Origin`/`Referer`
         check). Declared together with `sessionCookie` (AND, not OR) on
         every mutating operation in the `auth` tag.
+    nativeBearer:
+      type: http
+      scheme: bearer
+      description: >-
+        The mobile app's access token, `amna_` and 43 base64url characters. An
+        operation accepts it only when it lists this scheme. On such an
+        operation any `Authorization` header selects bearer mode: the session
+        cookie is never a fallback, a session cookie sent beside the header is
+        `401 session_required`, no CSRF token or `Origin` is needed, and the
+        response sets no cookie. On every other operation the header is
+        ignored. A failure answers `401 session_required` with
+        `WWW-Authenticate: Bearer`. It is not an assistant token and `/mcp`
+        refuses it. The six proposal operations answer 404, not 401, to a
+        header that carries an assistant token.
     pendingCookie:
       type: apiKey
       in: cookie

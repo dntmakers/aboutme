@@ -105,29 +105,48 @@ func (s *Store) CreateTx(ctx context.Context, q *store.Queries, owner uuid.UUID,
 	return FromRow(row)
 }
 
-func (s *Store) ReplaceTx(ctx context.Context, q *store.Queries, owner, id uuid.UUID, revision int64, slug string, d Document, now time.Time, admit SlugAdmission) (Project, error) {
+type Checked struct {
+	Current  Project
+	Slug     string
+	Document Document
+	raw      json.RawMessage
+}
+
+func (s *Store) CheckTx(ctx context.Context, q *store.Queries, owner, id uuid.UUID, revision int64, slug string, d Document, now time.Time, admit SlugAdmission) (Checked, error) {
 	current, err := s.MatchTx(ctx, q, owner, id, revision)
 	if err != nil {
-		return Project{}, err
+		return Checked{}, err
 	}
-	raw, _, err := prepareStored(ctx, q, d, id)
+	raw, prepared, err := prepareStored(ctx, q, d, id)
 	if err != nil {
-		return Project{}, err
+		return Checked{}, err
 	}
 	if current.Slug != slug {
 		if err = admit.admit(); err != nil {
-			return Project{}, err
+			return Checked{}, err
 		}
 	}
 	if err = s.checkSlug(ctx, q, owner, id, slug, now); err != nil {
+		return Checked{}, err
+	}
+	return Checked{Current: current, Slug: slug, Document: prepared, raw: raw}, nil
+}
+
+func (c Checked) ChangeTx(ctx context.Context, q *store.Queries, owner uuid.UUID) (Change, error) {
+	return changeOf(ctx, q, owner, c.Current, c.Slug, c.raw)
+}
+
+func (s *Store) ReplaceTx(ctx context.Context, q *store.Queries, owner, id uuid.UUID, revision int64, slug string, d Document, now time.Time, admit SlugAdmission) (Project, error) {
+	checked, err := s.CheckTx(ctx, q, owner, id, revision, slug, d, now, admit)
+	if err != nil {
 		return Project{}, err
 	}
-	if current.Slug != slug {
-		if err = q.HoldProjectSlug(ctx, store.HoldProjectSlugParams{UserID: owner, Slug: current.Slug, ReleasedAt: now}); err != nil {
+	if checked.Current.Slug != slug {
+		if err = q.HoldProjectSlug(ctx, store.HoldProjectSlugParams{UserID: owner, Slug: checked.Current.Slug, ReleasedAt: now}); err != nil {
 			return Project{}, fmt.Errorf("project: hold renamed slug: %w", err)
 		}
 	}
-	row, err := q.ReplaceProjectCAS(ctx, store.ReplaceProjectCASParams{ID: id, UserID: owner, ExpectedRevision: revision, Slug: slug, Document: raw, UpdatedAt: now})
+	row, err := q.ReplaceProjectCAS(ctx, store.ReplaceProjectCASParams{ID: id, UserID: owner, ExpectedRevision: revision, Slug: slug, Document: checked.raw, UpdatedAt: now})
 	if err != nil {
 		return Project{}, fmt.Errorf("project: replace: %w", err)
 	}
@@ -151,7 +170,11 @@ func (s *Store) ChangeTx(ctx context.Context, q *store.Queries, owner, id uuid.U
 	if err != nil {
 		return Unchanged, err
 	}
-	sameDocument, err := q.ProjectStoredDocumentEquals(ctx, store.ProjectStoredDocumentEqualsParams{Document: raw, ID: id, UserID: owner})
+	return changeOf(ctx, q, owner, current, slug, raw)
+}
+
+func changeOf(ctx context.Context, q *store.Queries, owner uuid.UUID, current Project, slug string, raw json.RawMessage) (Change, error) {
+	sameDocument, err := q.ProjectStoredDocumentEquals(ctx, store.ProjectStoredDocumentEqualsParams{Document: raw, ID: current.ID, UserID: owner})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Unchanged, ErrNotFound
 	}
@@ -182,6 +205,9 @@ func (s *Store) DeleteTx(ctx context.Context, q *store.Queries, owner, id uuid.U
 	}
 	if n != 1 {
 		return ErrNotFound
+	}
+	if _, err = q.DismissProjectProposals(ctx, store.DismissProjectProposalsParams{UserID: owner, ProjectID: id, Now: now}); err != nil {
+		return fmt.Errorf("project: dismiss proposals: %w", err)
 	}
 	return nil
 }

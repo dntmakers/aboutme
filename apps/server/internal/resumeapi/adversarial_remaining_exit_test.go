@@ -546,7 +546,7 @@ func remainingOpenAPIMutations(t *testing.T, resumeID uuid.UUID) []remainingOpen
 	routes := registeredRoutes()
 	var mutations []remainingOpenAPIMutation
 	for path, item := range document.Paths {
-		if !strings.HasPrefix(path, "/resumes") {
+		if !resumeAPIPath(path) {
 			continue
 		}
 		operations := []struct {
@@ -561,7 +561,8 @@ func remainingOpenAPIMutations(t *testing.T, resumeID uuid.UUID) []remainingOpen
 			if candidate.operation == nil {
 				continue
 			}
-			if candidate.operation.OperationID == "publishResume" {
+			switch candidate.operation.OperationID {
+			case "publishResume", "acceptResumeProposal", "rejectResumeProposal":
 				continue
 			}
 			var registered *routeSpec

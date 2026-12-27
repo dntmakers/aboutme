@@ -1,16 +1,22 @@
 <script setup lang="ts">
 import type { HTMLAttributes } from 'vue';
+import { ref } from 'vue';
 import { cn } from '@/lib/utils';
+import { headerClass, useScrollRegion } from './shell';
 
 const props = defineProps<{
   class?: HTMLAttributes['class'];
 }>();
+const region = ref<HTMLElement | null>(null);
+const { tabStop } = useScrollRegion(region);
 </script>
 
 <template>
   <div
+    ref="region"
     data-slot="dialog-header"
-    :class="cn('flex flex-col gap-1.5 text-center sm:text-left', props.class)"
+    :class="cn(headerClass, props.class)"
+    :tabindex="tabStop ? 0 : undefined"
   >
     <slot />
   </div>

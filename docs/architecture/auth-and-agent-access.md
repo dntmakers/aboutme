@@ -25,6 +25,10 @@ surface includes:
 - current-user lookup, logout, session listing, per-session revoke, and
   logout-everywhere;
 - owner-only resume list, create, read, metadata update, and delete;
+- an owner-only, session-cookie
+  [skill evidence view](../design/skill-evidence.md) computed on each read from
+  the saved resumes, the project library, and confirmed GitHub evidence, with
+  nothing stored;
 - owner-only personal-details, entry, section, structure, and customization
   mutations;
 - owner-only photo upload, read, crop, and delete over private media;
@@ -61,12 +65,13 @@ applicable token family.
 
 The `/mcp` bearer boundary never reads cookies. Its fifteen resume tools provide
 private editor parity for resume read/write and photo operations, including
-delete of private or published resumes, and its seven project tools read and
-change the project library and link it to resumes; none publishes, unpublishes,
-or reads public pages. Mutations share the REST ownership, validation,
-sanitizing, bounds, and revision compare-and-swap path. The settings page lists
-live grants and revokes them through the existing session, Origin, and CSRF
-chain.
+delete of private or published resumes. Its seven project tools read and change
+the project library and link it to resumes, its five track tools read and change
+private track entries, and `get_guide`, `get_resume_for_comparison`, and
+`get_skill_evidence` only read. None publishes, unpublishes, or reads public
+pages. Mutations share the REST ownership, validation, sanitizing, bounds, and
+revision compare-and-swap path. The settings page lists live grants and revokes
+them through the existing session, Origin, and CSRF chain.
 
 `make dev-https-mcp-check` proves registration, provider login, consent, token
 exchange, exact tool discovery, agent-created editor content, grant revocation,

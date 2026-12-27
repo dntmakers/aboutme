@@ -85,7 +85,7 @@ describe('error page panel', () => {
     expect(main.compareDocumentPosition(footer)
       & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(footers[0]!.findAll('a').map((link) => link.text())).toEqual([
-      'Terms of Service', 'Privacy Policy', 'Verify', 'Connect AI',
+      'Terms of Service', 'Privacy Policy', 'Verify', 'Guides', 'Connect AI',
     ]);
   });
 

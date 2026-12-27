@@ -44,6 +44,7 @@ function setup(liveAuth?: PublishControllerDeps['auth']) {
     csrfToken: computed(() => csrfToken.value),
     authState: computed(() => authState.value),
     refresh: vi.fn().mockResolvedValue(undefined),
+    recheckAccount: () => null,
     mutate: vi.fn(),
     identities,
   }) as never;

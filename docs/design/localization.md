@@ -23,17 +23,23 @@ Localized routes are the homepage, authentication and recovery pages, legal
 pages, template gallery, the verify page (`/verify`), the MCP guide
 (`/guide/mcp`), the resume workspace (`/app/resumes`, `/app/new`, and the editor
 below `/app/resumes/`), the Views pages (`/app/views` and `/app/views/{id}`),
-the Projects pages (`/app/projects` and `/app/projects/{id}`),
-`/app/settings/sessions`, and `/authorize`. Route classification in
-`useRouteLocale()` names these paths exactly. It excludes `/oauth/*`, the MCP
-endpoint (`/mcp`), API, and public resume routes. A new settings route joins
-only by an explicit change.
+the Projects pages (`/app/projects` and `/app/projects/{id}`), the Tracks page
+(`/app/tracks`), the Skills page (`/app/skills`), the feedback pages
+(`/app/review/{slug}` and `/app/reviews`), `/app/settings/sessions`,
+`/authorize`, and the mobile app's approval page (`/authorize/app`). Route
+classification in `useRouteLocale()` names these paths exactly. It excludes
+`/oauth/*`, the MCP endpoint (`/mcp`), API, and public resume routes. A new
+settings route joins only by an explicit change.
+
+The [Knowledge](knowledge.md#language) pages are content routes: the address,
+not the cookie, sets the language of the page and its chrome. Following a link
+out of one makes that language the interface language.
 
 Public resume chrome follows resume language: `Tải PDF` and
-`Tạo bằng aboutme.vn` for Vietnamese resumes, `Download PDF` and
-`Built with aboutme.vn` otherwise. Authentication and security emails are fixed
-bilingual copy, Vietnamese first. The renderer, public page, print route, and
-PDF content never read the interface language.
+`Tạo bằng aboutme.vn`, and `Góp ý` for Vietnamese resumes; `Download PDF`,
+`Built with aboutme.vn`, and `Feedback` otherwise. Authentication and security
+emails are fixed bilingual copy, Vietnamese first. The renderer, public page,
+print route, and PDF content never read the interface language.
 
 ## Resume language
 
@@ -65,12 +71,14 @@ agents, and GitHub evidence. On `/authorize` it covers the request explanation,
 permission labels, errors, and actions.
 
 The application shell shows the language control on the list, creation, Views,
-settings, and consent routes; the editor shows it in its own top bar. The
-control stays reachable and named at phone and desktop widths. Settings
+Skills, settings, and consent routes; the editor shows it in its own top bar.
+The control stays reachable and named at phone and desktop widths. Settings
 confirmation dialogs (unlink, agent revoke, and account deletion) carry a second
 `LocaleToggle` in the dialog header so it stays inside the focus trap; it does
-not close or recreate the dialog. Pointer activation keeps the prior input focus
-and selection; keyboard activation keeps focus on the language button.
+not close or recreate the dialog. The create resume dialog carries none, because
+beside Resume language it reads as that choice. Pointer activation keeps the
+prior input focus and selection; keyboard activation keeps focus on the language
+button.
 
 Page titles use `<page> · aboutme`. A loaded editor keeps the authored resume
 title untranslated. Localized routes set HTML `lang` to the interface language;
@@ -112,6 +120,14 @@ Locale never changes HTTP methods, paths, query keys, redirect URIs, request
 bodies, identifiers, OAuth decisions `approve` and `deny`, scope identifiers
 such as `resumes:read` and `projects:write`, provider identifiers, error codes,
 or the exact uppercase ASCII deletion token `DELETE`.
+
+## Dates
+
+On signed-in screens an instant shows the day and time of the reader's own
+clock, so work done at 01:00 in Vietnam carries that day's date. Values that are
+calendar dates keep their own day in every time zone: a track entry's date, a
+Knowledge article's date, and the UTC days that views are counted in. Public
+pages are rendered once for every reader, so they show the UTC day.
 
 ## Security
 

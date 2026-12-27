@@ -52,12 +52,27 @@ type resumeState struct {
 	Document json.RawMessage `json:"document"`
 }
 
+type resumeReview struct {
+	Effective bool `json:"effective"`
+}
+
+type listedReview struct {
+	resumeReview
+	PendingChanges int `json:"pending_changes"`
+}
+
+type listedResume struct {
+	resumeSummary
+	Review *listedReview `json:"review,omitempty"`
+}
+
 type listedResumes struct {
-	Resumes []resumeSummary `json:"resumes"`
+	Resumes []listedResume `json:"resumes"`
 }
 
 type getResumeResult struct {
-	State resumeState `json:"state"`
+	State  resumeState   `json:"state"`
+	Review *resumeReview `json:"review,omitempty"`
 }
 
 type getPhotoResult struct {
@@ -66,8 +81,13 @@ type getPhotoResult struct {
 }
 
 type mutationResult struct {
+	Outcome  string      `json:"outcome,omitempty"`
 	Revision string      `json:"revision"`
 	State    resumeState `json:"state"`
+}
+
+func (m mutationResult) saved() bool {
+	return (m.Outcome == "" || m.Outcome == "saved") && m.Revision == m.State.Revision && validResumeState(m.State)
 }
 
 type sourceSnapshot struct {

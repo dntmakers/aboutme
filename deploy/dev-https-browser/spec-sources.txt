@@ -18,6 +18,7 @@ mcp-sdk.spec.ts
 mcp-ts-sdk.spec.ts
 entry.spec.ts
 publish.spec.ts
+shared-review.spec.ts
 exports.spec.ts
 privacy.spec.ts
 sample-start.spec.ts
@@ -28,6 +29,9 @@ second-factor.spec.ts
 totp.spec.ts
 totp-fixture.ts
 totp-production.spec.ts
+host-operations-production.spec.ts
+host-operations-channel.ts
+host-operations-guards.ts
 production.config.ts
 editor-fixtures.ts
 network-policy.ts
@@ -37,3 +41,5 @@ harness-lib.ts
 second-factor-lib.ts
 second-factor-pages.ts
 proof-shards.mjs
+proof-paths.ts
+proof-runtime.ts

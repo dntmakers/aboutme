@@ -1,7 +1,7 @@
 import type { Ref } from 'vue';
 import { watch } from 'vue';
 import type { Router } from 'vue-router';
-import type { AuthState } from '@/composables/useAuth';
+import { adoptOnAppEntry, type AuthState } from '@/composables/useAuth';
 import { requiresSession, signedOutRedirect } from '@/utils/returnPath';
 
 // Nuxt's navigateTo only returns a location while middleware is running.
@@ -9,6 +9,10 @@ import { requiresSession, signedOutRedirect } from '@/utils/returnPath';
 interface Target {
   readonly path: string;
   readonly fullPath: string;
+}
+
+function isAppPath(path: string): boolean {
+  return path === '/app' || path.startsWith('/app/');
 }
 
 let latest: Target | null = null;
@@ -32,10 +36,7 @@ function redirectWhenSettled(
   });
 }
 
-export default defineNuxtRouteMiddleware((to) => {
-  if (import.meta.server) return;
-  latest = { path: to.path, fullPath: to.fullPath };
-  if (!requiresSession(to.path)) return;
+function guard(to: Target) {
   const { authState } = useAuth();
   if (authState.value === 'anonymous') {
     return navigateTo(signedOutRedirect(to.fullPath), { replace: true });
@@ -43,4 +44,18 @@ export default defineNuxtRouteMiddleware((to) => {
   if (authState.value === 'loading') {
     redirectWhenSettled(authState, useRouter());
   }
+}
+
+export default defineNuxtRouteMiddleware((to, from) => {
+  if (import.meta.server) return;
+  latest = { path: to.path, fullPath: to.fullPath };
+  if (!requiresSession(to.path)) return;
+  if (isAppPath(to.path) && !isAppPath(from.path)) {
+    const adopted = adoptOnAppEntry();
+    if (adopted !== null) {
+      const app = useNuxtApp();
+      return adopted.then(() => app.runWithContext(() => guard(to)));
+    }
+  }
+  return guard(to);
 });

@@ -16,6 +16,11 @@ die() {
   exit 1
 }
 say() { echo "install: $*"; }
+blocked() {
+  echo "install: $1; no installed file was replaced" >&2
+  die "next: $2"
+}
+fence_owner() { jq -r '.operation_id // "<id>"' /var/lib/aboutme/fence.json 2>/dev/null || echo '<id>'; }
 
 [ "$(id -u)" -eq 0 ] || die "run as root"
 [ $# -eq 1 ] || die "usage: install.sh <bundle-dir>"
@@ -38,15 +43,17 @@ fi
 (umask 077; touch /srv/data/host-operations/.bundle.lock)
 [[ $(stat -c '%u:%a' /srv/data/host-operations/.bundle.lock) == 0:600 ]] || die "unsafe bundle lock"
 exec {operation_bundle_fd}>>/srv/data/host-operations/.bundle.lock
-flock -x -w 30 "$operation_bundle_fd" || die "an operation may run"
-[[ ! -e /srv/data/host-operations/key-change.json && ! -L /srv/data/host-operations/key-change.json ]] || die "key-change recovery must finish before installation"
+flock -x -w 30 "$operation_bundle_fd" ||
+  blocked "another process holds the bundle lock" "see what runs with 'systemctl list-units \"aboutme-operation@*\"', wait for it, then rerun"
+[[ ! -e /srv/data/host-operations/key-change.json && ! -L /srv/data/host-operations/key-change.json ]] ||
+  blocked "an unfinished key change stops the app" "run 'operations.sh resume $(fence_owner)' on the laptop"
 operation_units=$(systemctl list-units --all --plain --no-legend 'aboutme-operation@*.service') || die "cannot inspect operation units"
 while read -r operation_unit _ operation_active_state _; do
   [[ -n $operation_unit ]] || continue
   [[ $operation_unit == aboutme-operation@*.service ]] || die "cannot inspect operation unit state"
   case $operation_active_state in
     inactive | failed) ;;
-    *) die "an operation unit may run" ;;
+    *) blocked "$operation_unit may still run" "wait for it, or read 'systemctl status $operation_unit', then rerun" ;;
   esac
 done <<<"$operation_units"
 # Validate the saved protocol with the reviewed bundle before replacing files.
@@ -54,16 +61,21 @@ done <<<"$operation_units"
 source "$bundle/host/operation-state.sh"
 for operation in /srv/data/host-operations/*; do
   [[ -e $operation ]] || continue
-  [[ -d $operation && ! -L $operation && -f $operation/state.json && ! -L $operation/state.json ]] || die "malformed operation state"
-  operation_record=$(operation_state load "${operation##*/}") || die "malformed operation protocol"
-  jq -e '.closureQuiescent==true and .fenceHeld==false and (.action.writeOutcome!="unknown") and (.phase=="closed" or .phase=="planned" or .phase=="serving")' <<<"$operation_record" >/dev/null || die "an operation remains unresolved"
+  [[ -d $operation && ! -L $operation && -f $operation/state.json && ! -L $operation/state.json ]] ||
+    blocked "malformed operation state in $operation" "inspect that directory, then rerun"
+  operation_record=$(operation_state load "${operation##*/}") ||
+    blocked "malformed operation protocol in $operation" "run 'operations.sh status ${operation##*/}' on the laptop"
+  jq -e '.closureQuiescent==true and .fenceHeld==false and (.action.writeOutcome!="unknown") and (.phase=="closed" or .phase=="planned" or .phase=="serving")' <<<"$operation_record" >/dev/null ||
+    blocked "operation ${operation##*/} remains unresolved" "run 'operations.sh status ${operation##*/}' on the laptop, then resume or abort it"
 done
 
 if [[ -e /var/lib/aboutme/fence.json ]]; then
-  jq -e '(.operation_id // null)==null' /var/lib/aboutme/fence.json >/dev/null 2>&1 || die "an operation remains owned"
+  jq -e '(.operation_id // null)==null' /var/lib/aboutme/fence.json >/dev/null 2>&1 ||
+    blocked "an operation holds the fence" "read it with 'sudo /usr/local/lib/aboutme/fence.sh read', then follow \"Passkey release fence\" in docs/runbooks/deploy.md"
 fi
 if [[ -e /var/lib/aboutme/release.json ]]; then
-  jq -e '.notice_authority.state=="adopted"' /var/lib/aboutme/fence.json >/dev/null 2>&1 || die "notice adoption is required"
+  jq -e '.notice_authority.state=="adopted"' /var/lib/aboutme/fence.json >/dev/null 2>&1 ||
+    blocked "notice adoption is required" "follow docs/runbooks/crowdsec-privacy-notice.md"
 fi
 lib=/usr/local/lib/aboutme
 install -d -o root -g root -m 0755 "$lib" /run/aboutme
@@ -476,6 +488,11 @@ copy_script "$bundle/host/crowdsec-window-check.sh"
 copy_script "$bundle/host/operation-run.sh"
 copy_script "$bundle/host/operation-state.sh"
 copy_script "$bundle/host/operation-account.sh"
+copy_script "$bundle/host/operation-keys.sh"
+copy_script "$bundle/host/operation-rotation.sh"
+copy_script "$bundle/host/operation-archive.sh"
+copy_script "$bundle/host/operation-reload.sh"
+copy_script "$bundle/host/operation-repair.sh"
 copy_script "$bundle/host/job-run.sh"
 copy_script "$bundle/host/deployment-document.sh"
 copy_script "$bundle/host/workload-lock.sh"
@@ -510,6 +527,11 @@ for f in "$bundle"/host/env/*.env.example; do
     install --compare -m 0644 "$f" "$target"
   fi
 done
+if [[ -e /etc/aboutme/operations.json || -L /etc/aboutme/operations.json ]]; then
+  say "kept existing /etc/aboutme/operations.json"
+else
+  install -o root -g root -m 0600 "$bundle/host/env/operations.json.example" /etc/aboutme/operations.json
+fi
 if [ -x "$lib/fence.sh" ]; then
   "$lib/fence.sh" init
 else

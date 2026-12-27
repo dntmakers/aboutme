@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 
+import KnowledgeLink from '@/components/knowledge/KnowledgeLink.vue';
 import { Button } from '@/components/ui/button';
 import { useAgentGrants } from '../../composables/agentGrants';
 import {
@@ -39,6 +40,7 @@ const lines = computed(() => {
   if (notes.has('zalo-suggested')) items.push(text.zaloSuggested);
   if (notes.has('zalo-removed')) items.push(text.zaloRemoved);
   if (notes.has('headings-left')) items.push(text.headingsLeft);
+  if (notes.has('labels-left')) items.push(text.labelsLeft[target]);
   items.push(text.createdUnpublished);
   return items;
 });
@@ -88,6 +90,7 @@ function dismiss(): void {
     v-if="stored !== null"
     class="fixed inset-x-3 bottom-3 z-40 max-h-[50vh] max-w-lg
       overflow-auto rounded-md border bg-card p-4 text-sm
+      max-[72rem]:bottom-[calc(4.375rem+env(safe-area-inset-bottom))]
       sm:inset-x-auto sm:right-4 sm:w-96"
     data-testid="language-twin-review"
     :aria-labelledby="`language-twin-${resumeId}`"
@@ -106,6 +109,10 @@ function dismiss(): void {
         {{ line }}
       </li>
     </ul>
+    <KnowledgeLink
+      class="mt-3"
+      slug="english-terms"
+    />
     <p
       v-if="agentChecked"
       class="mt-3"

@@ -1,7 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import {
   expect,
-  test,
   type Browser,
   type BrowserContext,
   type ConsoleMessage,
@@ -11,6 +10,7 @@ import {
   type Response,
   type Route,
 } from "@playwright/test";
+import { test } from "./proof-runtime";
 import { writeFile } from "node:fs/promises";
 
 import {
@@ -63,9 +63,10 @@ import {
   readNotFoundShape,
   type NotFoundShape,
 } from "./project-pages";
+import { evidencePath } from "./proof-paths";
 
 const ORIGIN = ALLOWED_ORIGIN;
-const EVIDENCE_PATH = "/evidence/publish-proof.json";
+const EVIDENCE_PATH = evidencePath("publish-proof.json");
 const SCHEMA_VERSION = "6";
 const SEED_EMAIL = "dev@aboutme.invalid";
 const SEED_PASSWORD = "aboutme-dev-password-1";
@@ -208,7 +209,7 @@ test.afterEach(async ({}, info) => {
             ? "entry-points"
             : "showcase";
   await writeFile(
-    `/evidence/${journey}-diagnostic.json`,
+    evidencePath(`${journey}-diagnostic.json`),
     `${JSON.stringify({ marker })}\n`,
     { flag: "wx", mode: 0o600 },
   );
@@ -1140,7 +1141,7 @@ test("proves native HTTPS publish, discovery, and revocation", async ({
     await dialog.getByLabel("Đường dẫn", { exact: true }).fill(slug);
     const live = dialog.getByLabel("CV công khai", { exact: true });
     const download = dialog.getByLabel("Tải PDF", { exact: true });
-    const seo = dialog.getByLabel("SEO và GEO", { exact: true });
+    const seo = dialog.getByLabel("Hiện trên công cụ tìm kiếm và AI", { exact: true });
     await expect(live).not.toBeChecked();
     await expect(download).not.toBeChecked();
     await expect(seo).not.toBeChecked();
@@ -1436,10 +1437,11 @@ test("proves native HTTPS publish, discovery, and revocation", async ({
     });
     const dialogLayout = await updateDialog.evaluate((element) => {
       const bounds = element.getBoundingClientRect();
+      const body = element.querySelector('[data-slot="dialog-body"]')!;
       return {
         bottom: bounds.bottom,
-        clientHeight: element.clientHeight,
-        scrollHeight: element.scrollHeight,
+        clientHeight: body.clientHeight,
+        scrollHeight: body.scrollHeight,
         top: bounds.top,
       };
     });
@@ -1462,7 +1464,7 @@ test("proves native HTTPS publish, discovery, and revocation", async ({
     await page.locator('[data-action="publish"]').press("Enter");
     updateDialog = page.getByRole("dialog");
     await expect(updateDialog).toBeVisible();
-    await updateDialog.getByLabel("SEO and GEO").press("Space");
+    await updateDialog.getByLabel("Show in search engines and AI").press("Space");
     const discoveryResponse = page.waitForResponse((response) => {
       const url = new URL(response.url());
       return (

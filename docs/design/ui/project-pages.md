@@ -1,7 +1,7 @@
 # Project pages
 
-Status: Accepted by the owner (2026-11-12). The two pages are implemented; the
-entry points are not. The
+Status: Accepted by the owner (2026-11-12). The two pages and the entry points
+are implemented. The
 [projects design](../projects.md#project-pages-and-entry-points) owns what a
 page shows and when it exists; the [projects contract](../projects-contract.md)
 owns routes, the link context, representations and print. This document owns
@@ -111,8 +111,8 @@ resume content.
 Title: “{project name} · {owner's name}”; list: “Dự án · {name}” or “Projects ·
 {name}”. Description: the summary, else the first 160 characters of the outcome,
 else none; neither is cut further. Canonical is the page's own address. The
-preview card is the resume's stored card. `noindex` unless the resume has SEO
-and GEO on.
+preview card is the resume's stored card. `noindex` unless the resume has Show
+in search engines and AI on.
 
 Decided 2026-11-13: the owner's name is the resume's full name, or its effective
 page title when the name is blank. `og:title`, `og:description` and `og:url` are

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRevealedKeys } from '@/composables/useRevealedKeys';
 import { computed, ref, watch } from 'vue';
 
 import FormDialog from '@/components/app/FormDialog.vue';
@@ -28,8 +29,9 @@ const key = computed(() =>
   choice.value === OTHER ? code.value.trim() : choice.value);
 const valid = computed(() =>
   isLanguageKey(key.value) && !props.existing.includes(key.value));
+const revealed = useRevealedKeys(() => valid.value ? [] : ['code']);
 const codeError = computed(() =>
-  choice.value === OTHER && code.value !== '' && !valid.value
+  choice.value === OTHER && key.value !== '' && revealed.shows('code')
     ? props.copy.languageCodeError
     : undefined);
 
@@ -37,21 +39,30 @@ watch(() => props.open, (open) => {
   if (!open) return;
   choice.value = options.value[0]?.value ?? OTHER;
   code.value = '';
+  revealed.reset();
 }, { immediate: true });
+
+function submit(): void {
+  if (valid.value) emit('submit', key.value);
+  else revealed.reveal('code');
+}
+
+const unsaved = computed(() => props.open && code.value.trim() !== '');
 </script>
 
 <template>
   <FormDialog
+    :unsaved="unsaved"
     :open="open"
     :title="copy.addLanguageTitle"
     :submit-label="copy.add"
     :cancel-label="copy.cancel"
     :close-label="copy.close"
-    :submit-disabled="!valid"
+    :submit-disabled="key === ''"
     :restore-focus="false"
     submit-action="project-language-submit"
     @cancel="emit('close')"
-    @submit="valid && emit('submit', key)"
+    @submit="submit"
   >
     <SelectField
       id="project-language-choice"
@@ -69,6 +80,7 @@ watch(() => props.open, (open) => {
       :error="codeError"
       autocomplete="off"
       name="code"
+      @focusout="revealed.reveal('code')"
     />
   </FormDialog>
 </template>

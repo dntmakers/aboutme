@@ -70,6 +70,27 @@ describe('sessions.vue', () => {
       .mockImplementation(() => {});
   });
 
+  it('names a native session as the app and lets it be revoked', async () => {
+    registerEndpoint('/api/v1/sessions', () => ({
+      data: [{
+        ...sessionsData[1],
+        id: 'sess-app',
+        client: 'native',
+        ua: 'aboutme-app/1.0.0 (7; ios; 17.5)',
+      }],
+    }));
+    const wrapper = await mountSuspended(SessionsPage);
+    await flushPromises();
+
+    const row = wrapper.get('[data-testid="session-row-sess-app"]');
+    expect(row.get('[data-testid="session-description"]').text())
+      .toBe('aboutme app on iOS');
+    expect(row.find('[data-testid="revoke-button"]').exists()).toBe(true);
+    wrapper.unmount();
+    clearNuxtData();
+    registerEndpoint('/api/v1/sessions', () => ({ data: sessionsData }));
+  });
+
   it('lists sessions and treats the current one distinctly', async () => {
     const wrapper = await mountSuspended(SessionsPage);
     await flushPromises();
@@ -670,8 +691,8 @@ describe('sessions.vue capability gating', () => {
   });
 
   it(
-    'hides Connected agents and never requests the grant list when agentAccess '
-    + 'is false',
+    'hides connected assistants and never requests the grant list when '
+    + 'agentAccess is false',
     async () => {
       let agentRequests = 0;
       registerEndpoint('/api/v1/me/agents', () => {
@@ -681,7 +702,7 @@ describe('sessions.vue capability gating', () => {
       registerCapabilities({ providerLogin: true, agentAccess: false });
       const wrapper = await mountSuspended(SessionsPage);
       await flushPromises();
-      expect(wrapper.text()).not.toContain('Connected agents');
+      expect(wrapper.text()).not.toContain('Connected AI assistants');
       expect(agentRequests).toBe(0);
       expect(wrapper.text()).toContain('Signed-in devices');
       expect(wrapper.text()).toContain('Password');
@@ -787,7 +808,7 @@ describe('sessions.vue capability gating', () => {
       );
       const wrapper = await mountSuspended(SessionsPage);
       expect(wrapper.text()).not.toContain('Add another sign-in provider');
-      expect(wrapper.text()).not.toContain('Connected agents');
+      expect(wrapper.text()).not.toContain('Connected AI assistants');
       release({
         data: {
           providerLogin: true,
@@ -798,7 +819,7 @@ describe('sessions.vue capability gating', () => {
       await flushPromises();
       await flushPromises();
       expect(wrapper.text()).toContain('Add another sign-in provider');
-      expect(wrapper.text()).toContain('Connected agents');
+      expect(wrapper.text()).toContain('Connected AI assistants');
     },
   );
 
@@ -808,6 +829,6 @@ describe('sessions.vue capability gating', () => {
     const wrapper = await mountSuspended(SessionsPage);
     await flushPromises();
     expect(wrapper.text()).toContain('Add another sign-in provider');
-    expect(wrapper.text()).toContain('Connected agents');
+    expect(wrapper.text()).toContain('Connected AI assistants');
   });
 });

@@ -1,0 +1,26 @@
+{ "start": { "revision": "4", "title": "Resume", "fullName": "An", "headline": "Engineer", "entries": { "entry-1": "Engineer", "entry-2": "Lead" } },
+  "cases": [
+    { "name": "a saved write whose answer was lost replays with its key", "steps": [
+      { "answers": [{ "kind": "lost" }] },
+      { "edit": { "kind": "personalField", "path": "fullName", "value": { "present": true, "value": "Bình" } } },
+      { "pass": 1100 },
+      { "check": { "state": "retrying", "queued": 1, "sent": 1 } },
+      { "pass": 250 },
+      { "check": { "state": "saved", "queued": 0, "sent": 2, "keys": 1, "ifMatch": ["4", "4"], "gaps": [250], "log": ["write", "write"], "server": { "fullName": "Bình", "revision": "5" } } }
+    ] },
+    { "name": "a write that never arrived replays with its key", "steps": [
+      { "answers": [{ "kind": "unreachable" }] },
+      { "edit": { "kind": "personalField", "path": "fullName", "value": { "present": true, "value": "Bình" } } },
+      { "pass": 1350 },
+      { "check": { "state": "saved", "sent": 2, "keys": 1, "gaps": [250], "server": { "fullName": "Bình", "revision": "5" } } }
+    ] },
+    { "name": "an edit made during the replay waits its turn", "steps": [
+      { "answers": [{ "kind": "lost" }] },
+      { "edit": { "kind": "personalField", "path": "fullName", "value": { "present": true, "value": "Bình" } } },
+      { "pass": 1100 },
+      { "edit": { "kind": "personalField", "path": "fullName", "value": { "present": true, "value": "Chi" } } },
+      { "check": { "queued": 2, "shown": { "fullName": "Chi" } } },
+      { "pass": 5000 },
+      { "check": { "state": "saved", "sent": 3, "keys": 2, "ifMatch": ["4", "4", "5"], "server": { "fullName": "Chi", "revision": "6" } } }
+    ] }
+  ] }

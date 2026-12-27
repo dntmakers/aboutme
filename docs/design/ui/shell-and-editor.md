@@ -1,7 +1,7 @@
 # aboutme shell and editor
 
-The application shell, account pages, resume list, editor, and settings. Part of
-the [visual design](../../../DESIGN.md).
+The application shell, account pages, resume list, and editor. Part of the
+[visual design](../../../DESIGN.md).
 
 ## Authenticated chrome and editor
 
@@ -12,32 +12,34 @@ px, weight 600, in `--foreground`; hover and the current page fill a pill with
 `--accent`. The locale toggle is a `--surface-mist` pill track whose pressed
 option is an ink pill. The theme button is a 36 px circle with an icon and no
 visible label at any width; its name stays in `aria-label`. Sign in is a ghost
-pill and the create button a brand pill, both 40 px high. The account trigger is
-a 36 px circle, and its menu follows the
-[menu rule](typography-and-tokens.md#controls).
+pill and the create button a brand pill, both 40 px high. The
+[menu button](#menu-button) holds the rest.
 
 It has the 24 px `AppLogo`, linked home, and a Library link for every visitor,
 then a Community link (“Cộng đồng”) to the [community showcase](showcase.md),
-then a link to the [MCP guide](../mcp-guide.md) (“Kết nối AI” or “Connect AI”)
-at `/guide/mcp`, public like the Library link. Below 64 rem the logo shows the
-mark alone, signed in or out. Below 64 rem the signed-out header is also
-compact, with VI and EN, so every link and both account buttons fit
-([Navigation](landing-and-library.md#navigation)). Signed-out navigation adds an
-Open source link to the GitHub repository from 72 rem, the theme toggle, a ghost
-Sign in button, and a primary create button. The create button reads Create your
-resume on the home page, the Library, template pages, the showcase, Terms,
-Privacy, and the MCP guide, and Create account elsewhere. On localized routes,
-both account buttons hide below 44 rem, where the page's own links take over.
-Signed-in navigation also shows Resumes, Settings, and an account menu. A
-Projects link (“Dự án”) follows Resumes, hides below 768 px, and is also in the
-account menu above Views ([projects workspace](projects.md#navigation)). The
-account menu contains Settings, theme switching, and Log out. On signed-in
-screens below 640 px, the direct Library and Community links are hidden. The
-Settings link hides below 768 px and remains in the account menu. The guide link
-hides below 44 rem signed out and below 64 rem signed in, where the signed-in
-bar also carries Resumes, Views, and Settings. On localized routes, the shell
-adds the Vietnamese and English toggle. Below 640 px its visible labels shorten
-to VI and EN while their accessible names remain complete.
+then a link to the [Knowledge index](knowledge.md#navigation) (“Cẩm nang” or
+“Guides”) at `/guide` or `/guide/en`, public like the Library link. Below 64 rem
+the logo shows the mark alone, signed in or out. Below 64 rem the signed-out
+header is also compact, with VI and EN, so every link and both account buttons
+fit ([Navigation](landing-and-library.md#navigation)). Signed-out navigation
+adds an Open source link to the GitHub repository from 72 rem, the theme toggle,
+a ghost Sign in button, and a primary create button. The create button reads
+Create your resume on the home page, the Library, template pages, the showcase,
+Terms, Privacy, the Knowledge pages and the MCP guide, and Create account
+elsewhere. Below 44 rem both account buttons move into the [menu](#menu-button),
+so sign in and create are one tap away on every page with this header. Signed-in
+navigation also shows Resumes, Settings, and an account menu. A Projects link
+(“Dự án”) follows Resumes, hides below 768 px
+([projects workspace](projects.md#navigation)). A Tracks link (“Nhật ký”)
+follows Projects from 80 rem ([tracks workspace](tracks.md#navigation)). On
+signed-in screens below 640 px, the direct Library and Community links are
+hidden. The Settings link hides below 768 px. The guide link hides below 44 rem
+signed out and below 64 rem signed in, where the signed-in bar also carries
+Resumes, Views, and Settings. Signed out below 22.5 rem the Community link hides
+too, so the bar fits 320 px. A link the bar hides is in the
+[menu](#menu-button). On localized routes, the shell adds the Vietnamese and
+English toggle. Below 640 px its visible labels shorten to VI and EN while their
+accessible names remain complete.
 
 Public pages end with the home page's footer band: the Library, template pages,
 the showcase, the MCP guide, the legal pages, the verify page, the account
@@ -64,12 +66,66 @@ PDF in A4 or Letter), and a decorative white sheet tilted 3 degrees, cropped by
 the panel's bottom edge, with a lock coin. The panel carries no seal. The page
 heading is 32/1.3 weight 800 with no rule below it. The submit button is a
 full-width 48 px main pill; provider buttons are full-width outline pills; text
-links in the form use `--link`. Copy, field order, and test ids are unchanged.
+links in the form use `--link`. Copy, field order, and test ids are unchanged,
+except the lead [on the way to a review](shared-review.md#public-page-link).
 
 The consent page at `/authorize` is one card on the plain ground, up to 32 rem
-wide, with `--radius-card`, a `--border` edge, and no shadow. Allow is the main
-pill and Deny an outline pill, since denying deletes nothing. Scope rows are
-separated by `--hairline`.
+wide, with `--radius-card`, a `--border` edge, and no shadow. It starts 24 px
+under the header, 64 px from 640 px, and its heading is 24 px high there, 32 px
+from 640 px, so a long assistant name leaves the permissions on a phone's first
+screen. The heading and the line under it say exactly what the scopes allow
+([consent](../mcp-cimd-authorization.md#consent)). Each scope row holds a name
+and its description, and `--hairline` separates the rows. Under them and the
+notes, in 14 px muted text: “Bạn có thể thu hồi quyền này bất cứ lúc nào trong
+Cài đặt.” or “You can revoke this access at any time in Settings.”, then “Đang
+đăng nhập bằng {email}” or “Signed in as {email}” with the email in
+`--foreground` at weight 500. Allow is the main pill, Deny an outline pill,
+since denying deletes nothing, and Use another account (“Dùng tài khoản khác”) a
+ghost pill, 12 px apart; the last signs out and returns to the request after
+sign-in. When the request cannot be read, the error has a Try again button (“Thử
+lại”) that reads it once more.
+
+The app approval page at `/authorize/app` uses the same card. Continue is the
+main pill, Use another account outline, and Cancel ghost
+([flow](../mobile-auth.md#sign-in-flow)). An account without a name shows its
+email alone. When the browser reports Android through User-Agent Client Hints,
+the page asks for the version before it reads the request. The `platform`
+parameter does not matter, since the app that started the flow chooses it. Below
+Android 12, the page shows one error notice, no button, and sends nothing,
+because an unverified app can receive the app's link there: “Ứng dụng aboutme
+cần Android 12 trở lên. Thiết bị này dùng phiên bản cũ hơn nên không thể đăng
+nhập vào ứng dụng.” or “The aboutme app needs Android 12 or later. This device
+runs an older version, so it cannot sign in to the app.” No button appears until
+the answer arrives. A browser without `userAgentData`, without a version, or
+that rejects the request proceeds. The page never reads the version from the
+`User-Agent` string, which Chrome freezes.
+
+### Another account
+
+When the browser [changes account](../security.md) under a page that holds
+unsaved work, a notice under the header, and one inside an open dialog, names
+both accounts: “Thẻ này đang mở bằng tài khoản {email}, nhưng trình duyệt vừa
+đăng nhập bằng {other}, nên chưa có gì được lưu. Để giữ nội dung đang viết, hãy
+đăng nhập lại bằng {email} trong thẻ khác rồi tiếp tục ở đây. Tải lại trang sẽ
+bỏ nội dung chưa lưu.” or “This tab is open as {email}, but the browser just
+signed in as {other}, so nothing was saved. To keep what you wrote, sign in
+again as {email} in another tab, then continue here. Reloading discards unsaved
+work.” One place shows it at a time: a dialog or form that shows the notice
+hides the one under the header. Open sign-in in another tab (“Mở trang đăng nhập
+trong thẻ khác”) is the main pill, comes first and takes focus. Reload and
+discard (“Tải lại và bỏ thay đổi”) is a destructive outline pill after it. The
+notice scrolls to the middle of the page or dialog when it appears and after
+each refused save, and focus returns to its first link unless the person is in a
+text field. Save stays usable, because trying it is how the page learns that the
+first account is back.
+
+A page that held nothing reloads, then says: “Trình duyệt này đã chuyển sang tài
+khoản {email}, nên trang đã tải lại. Thao tác bạn vừa làm, nếu có, chưa được
+lưu.” or “This browser switched to {email}, so the page reloaded. If you were
+doing something, it was not saved.” An email the page does not hold reads “tài
+khoản khác” or “another account”.
+
+### Resume list and editor
 
 The resume list is a desk of up to three paper cards: one column, three from 768
 px, with 24 px gaps and 32 px from 768 px. Each card is a `.paper-surface` sheet
@@ -80,10 +136,15 @@ public seal and link or the Draft mark at the bottom. An overflow menu at the
 top right offers the [twin action](#language-twin) for a `vi` or `en` resume,
 then Rename and Delete. Create resume, a large main pill with a plus icon in the
 page header, is the one control that creates a new resume from blank, a sample,
-or an import; the twin action copies an existing resume. Both are disabled at
-three resumes. Remaining slots are 2 px dashed `--control` outlines with the
-sheet radius on a transparent fill, reading Empty slot. The card menu follows
-the [menu rule](typography-and-tokens.md#controls). For an empty list, the first
+or an import; the twin action copies an existing resume. The count, “2 / 3”,
+sits beside it. Both are disabled at three resumes, where a line under the
+header reads “Bạn đã có 3 CV. Hãy xóa một CV để tạo CV khác.” or “You have 3
+resumes. Delete one to create another.”, and the twin action adds “Đã đủ 3 CV”
+or “Resume limit reached (3)” under its name. A limit that disables or hides a
+control always gives its reason in the control's place or beside it. Remaining
+slots are 2 px dashed `--control` outlines with the sheet radius on a
+transparent fill, reading Empty slot. The card menu follows the
+[menu rule](typography-and-tokens.md#controls). For an empty list, the first
 slot says “No resumes yet.” and how to start, and that three are allowed.
 
 A rename or delete from the list goes through the same save queue as the editor.
@@ -97,7 +158,12 @@ and stops the page's reads and writes, and the resume opens afresh next time.
 The editor is a four-region workspace on the flat `--editor-canvas` fill, with
 no canvas glows:
 
-1. A 4 rem tool rail for Document, Structure, Design, Templates, and Photo.
+1. A 4 rem tool rail for Document, Structure, Design, Templates, Photo, and
+   [Feedback](shared-review.md#owners-feedback-panel), with
+   [History](resume-history.md) at its end. While change review is on,
+   [Proposed changes](proposed-changes.md#entry-point-and-count) sits before
+   History, and the publish dialog holds
+   [the review setting](proposed-changes-surfaces.md#review-setting).
 2. A 16.5 rem resume outline with Personal details, `--muted-foreground` section
    icons, a collapsible list, and Add section actions.
 3. A preview region, at least 29.5 rem wide, holding the rendered sheet. The
@@ -108,106 +174,44 @@ no canvas glows:
 A project section's Add entry also offers library projects, and a linked entry
 names its project ([projects workspace](projects.md#in-the-resume-editor)).
 
-The top bar, rail, outline, and inspector sit on `--background` with `--border`
-rules between them; the preview sits on `--editor-canvas`. Selection is shown by
-shape as well as color. Rail tools are 44 px circles; the selected tool is an
-ink disk, a `--foreground` fill with a `--background` icon, in the vertical and
-the horizontal rail alike. Outline rows are 38 px pills with
-`--muted-foreground` icons; the current row takes the `--accent` fill and
-weight 700.
+### Menu button
 
-The editor top bar is 64 px high. It holds the 24 px logo linking to the resume
-list, a divider, the resume title as the page h1, save state, public mark, the
-language toggle, Download PDF with the page size beside it (below 42 rem the
-size stays in the button's accessible name only, so the bar fits at 320 px),
-Publish, and the account menu. Download PDF is an outline pill. Publish is the
-seal button, the only red fill, with the ring "a" before its label. The title is
-weight 600 and, like the public link, follows the truncation rule of the
-[type scale](typography-and-tokens.md#type). Below 56 rem the logo shows the
-mark alone and the bar's gaps shrink from 16 to 8 px. When space runs short, the
-title and the public link truncate with an ellipsis before any control moves;
-the link's `title` attribute holds the whole address.
+One 36 px circle at the end of the bar, 44 px to touch under `pointer: coarse`,
+opens a menu under the [menu rule](typography-and-tokens.md#controls). Below 48
+rem it shows the lucide `Menu` icon, because there it is the way to most places;
+from 48 rem it shows `UserRound`. A visible word fits the shell at 320 px but
+takes the last spare pixels of the editor's top bar, which holds the same
+button, so the name is in `aria-label` and the tooltip: “Menu và tài khoản” or
+“Menu and account”.
 
-The save state reads “Đã lưu”, “Chưa lưu”, “Đang lưu…”, “Chưa lưu, đang thử lại”
-or “Lưu không thành công” (Saved, Unsaved, Saving…, Not saved, retrying, or Save
-failed). A write the editor still holds after its automatic retries shows an
-error banner at the top of the inspector, below any conflicts. The banner never
-offers to discard the change, and leaving the page warns while the write is
-held. Once a write's outcome has stayed unknown for a minute, the banner reads
-“Thay đổi gần nhất chưa được lưu” and “Không kết nối được với máy chủ. Hệ thống
-vẫn thử lại mỗi 30 giây.” (“Your latest change isn't saved yet” and “We couldn't
-reach the server. We keep trying every 30 seconds.”), with Retry now (“Thử lại
-ngay”), which sends it again at once, or after the server's Retry-After. Once a
-write has used every rebase, it reads “Thay đổi của bạn liên tục gặp chỉnh sửa
-mới hơn” and “CV này đang được thay đổi ở nơi khác. Thay đổi của bạn vẫn được
-giữ ở đây.” (“Your change keeps meeting newer edits” and “This resume is being
-changed elsewhere. Your change is kept here.”), with Try again (“Thử lại”),
-which starts the rebases again. Either button is disabled while the write is on
-its way. A held write with a conflict shows the conflict panel instead of this
-banner.
+Signed in, the menu lists the person's own places first, so a new graduate on a
+phone reads where to go before how to manage the account. Library and Community
+are in it only below 640 px, where the bar hides them; there a separator sets
+the three public places apart. From 640 px Guides ends the first group. A
+separator always comes before the account group:
 
-When the session check fails for a reason other than a lost session, the editor
-stays on screen and shows an error banner in the same place: “Không kiểm tra
-được phiên đăng nhập” and “Các thay đổi vẫn ở trong thẻ này và sẽ được lưu khi
-có kết nối trở lại.” (“Can't check your sign-in” and “Your changes stay in this
-tab and are saved when the connection is back.”), with Try again (“Thử lại”),
-which checks at once. While it shows, unsaved work reads “Chưa lưu, đang thử
-lại”. Editor unavailable is shown only when the first load fails.
+| Group      | Vietnamese                                          | English                                                     |
+| ---------- | --------------------------------------------------- | ----------------------------------------------------------- |
+| Own places | CV, Dự án, Nhật ký, Kỹ năng, Lượt xem, Góp ý đã gửi | Resumes, Projects, Tracks, Skills, Views, Feedback you sent |
+| Public     | Thư viện, Cộng đồng, Cẩm nang                       | Library, Community, Guides                                  |
+| Account    | Cài đặt, the theme switch, Đăng xuất                | Settings, the theme switch, Log out                         |
 
-The preview opens with a transparent toolbar on the canvas holding a PDF and Web
-toggle: a `--card` pill track whose active mode is an ink pill. The choice is
-remembered. PDF mode shows each page as its own sheet, then an estimated page
-count beside a pencil glyph. Web mode shows the continuous document on one
-full-width sheet. The preview area has 24 px padding, 16 px on phones. It
-reports loading or unavailable photos without rendering a placeholder image, and
-a render failure says that edits are still safe. The active A4 or Letter sheet
-remains intact and scrollable. Tablet and desktop PDF previews have a zoom pill
-on `--card` with `--shadow-float` (out, percent to reset, in, Default size; 50
-to 200%; Ctrl/Cmd +/−/0 and Ctrl/Cmd+wheel; kept per browser; hidden on phones
-and in Web mode).
+“Góp ý đã gửi” names the page it opens, because feedback a person receives is in
+the editor of each resume.
 
-The Design panel opens with a Page & PDF group: page size with its dimensions,
-and margins as Narrow, Normal, Wide, or Custom presets, where Custom reveals the
-two axes. Margins show millimetres on A4 and inches on Letter, and a note says
-the settings apply to the PDF and printing, not the web page.
+A menu taller than the screen scrolls inside itself.
 
-Each template card in the inspector shows the sample resume rendered with that
-template at 0.18 scale. A thumbnail renders only while its card is near the
-viewport, and applying a template names any sections it moved between columns. A
-search box above the cards filters them as typed by name, purpose, sample tag,
-role, and filter chip in both languages, ignoring case and diacritics; every
-word must match, Escape or the clear button empties it, and a polite status line
-gives the count or a no-match message.
+Signed out below 44 rem, the same button in the same place replaces the theme
+button. It is named “Menu” and holds the create button's label and Sign in, with
+the same targets as the bar's buttons, a separator, Library, Community and
+Guides, a separator, and the theme switch. A page that needs a session leaves
+the first group out. It does not move when the session check ends and it reads
+no session. The item of the current page, or of the workspace the page belongs
+to, has `aria-current="page"`, the `--accent` fill and weight 700.
 
-The publish dialog is a scrollable modal with the `aboutme.vn/` slug prefix. It
-presents optional fields for the browser-tab title and emoji icon, followed by
-the Public resume, PDF download, SEO and GEO, and, when offered, Require sign-in
-to view switches with explanations, then the
-[showcase block](landing-and-library.md#publish-dialog-block). PDF download and
-SEO and GEO are disabled until Public resume is enabled. The primary action is
-Publish, Unpublish, or Update publication according to the current state. The
-dialog follows the [dialog rule](typography-and-tokens.md#controls). The slug
-prefix sits in a `--surface-mist` cell inside the input, switches turn on in the
-main color, and the actions are the primary action as the seal button, then
-Cancel as an outline pill, stacked full width below 640 px. Unpublish is the
-destructive outline instead of the seal button. Success shows the seal ticket
-alone with `--seal-text`, then the public link in a mist pill with Copy link.
-When reauthentication finds a second factor, the dialog stays open, links that
-step in a new tab, and sends the same request once more when the owner chooses
-Continue.
+### Tool rail
 
-Settings is a narrow, left-aligned page divided by `--border` top rules, with
-section titles at 20/1.4 weight 700. Revoke, Disconnect, Remove (passkey or
-authenticator app), Log out of one device, and Delete account are destructive
-outline pills; Log out everywhere is an outline pill. Signed-in devices show the
-device description, relative last-seen time, This device, and Log out or Revoke
-actions, with Log out everywhere below. Password settings are always present.
-Account export and deletion appear in the Privacy section. Connected agents,
-sign-in providers and [GitHub evidence](../github-evidence.md#connection) appear
-only when their capabilities are enabled. Connected agents links the
-[MCP guide](../mcp-guide.md) at `/guide/mcp` from its empty state (“Xem cách kết
-nối trợ lý AI” or “See how to connect an AI assistant”) and again under the
-grant list when it has entries.
+The rail, its tools and settings are on [their own page](tool-rail.md).
 
 ## Language twin
 
@@ -231,6 +235,7 @@ opens sign-in. The twin gets new metadata and a transformed document copy:
 | `personalDetails.photo`    | Remove from every twin because its storage key belongs to the source and is forbidden in a create request.                                                                                                                    |
 | Birth details              | For English, remove `custom` details labelled Ngày sinh, Năm sinh, Nam sinh, Date of birth, Birth date, Birth year, DOB, or Birthday, ignoring case and surrounding whitespace.                                               |
 | Zalo details               | For English, remove `custom` details labelled Zalo, ignoring case and surrounding whitespace.                                                                                                                                 |
+| Contact labels             | Keep every label the person wrote, since no rule can translate it. The checklist reminds of them, except a Zalo label.                                                                                                        |
 
 Common source-heading aliases are allowed, but generated headings use only the
 guide's table. The transform never adds a contact detail, entry, or section;
@@ -241,8 +246,9 @@ Headings and the title suffix follow
 The review checklist uses a bordered card, standard radius, 16 px padding, 12 px
 bottom offset, 50vh maximum height, and scrolling. Below 640 px: 12 px side
 margins, 32 rem maximum width; from 640 px: 24 rem wide, 16 px from the right.
-At every width it sits above the preview and below dialogs. Copy follows
-interface language; checklist rows run from Sentences to Created.
+At every width it sits above the preview and below dialogs, and up to 72 rem it
+sits 12 px above the Edit and Preview tabs. Copy follows interface language;
+checklist rows run from Sentences to Created.
 
 | Element or condition                                  | Vietnamese interface                                                                                                                      | English interface                                                                                                                                           |
 | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -259,10 +265,12 @@ interface language; checklist rows run from Sentences to Created.
 | Zalo suggestion, every Vietnamese target              | Thêm Zalo nếu bạn dùng và muốn nhà tuyển dụng liên hệ qua đó.                                                                             | Add Zalo if you use it and want recruiters to contact you there.                                                                                            |
 | Zalo detail removed                                   | Gợi ý Zalo đã được bỏ khỏi bản tiếng Anh.                                                                                                 | The Zalo hint was left off the English copy.                                                                                                                |
 | Unrecognized heading retained                         | Một số tiêu đề mục không nằm trong danh sách chuẩn. Hãy đọc lại.                                                                          | Some section headings are outside the standard list. Read them again.                                                                                       |
+| Contact label retained, Vietnamese target             | Nhãn của thông tin liên hệ được giữ nguyên. Đổi sang tiếng Việt nếu cần.                                                                  | Contact labels were kept as they are. Change them to Vietnamese if needed.                                                                                  |
+| Contact label retained, English target                | Nhãn của thông tin liên hệ được giữ nguyên. Đổi sang tiếng Anh nếu cần.                                                                   | Contact labels were kept as they are. Change them to English if needed.                                                                                     |
 | Created, always last                                  | CV này được tạo dưới dạng bản sao chưa công khai.                                                                                         | This resume was created as an unpublished copy.                                                                                                             |
-| Agent with `resumes:write`                            | Tác nhân đã kết nối có thể viết lại câu. Tác nhân không thể đăng CV này.                                                                  | A connected agent can rewrite the sentences. It cannot publish this copy.                                                                                   |
-| Otherwise, including failed grant read                | Sửa câu tại đây, hoặc kết nối một tác nhân rồi dán hướng dẫn.                                                                             | Edit the sentences here, or connect an agent and paste the instructions.                                                                                    |
-| Link after that fallback, to `/app/settings/sessions` | Tác nhân đã kết nối                                                                                                                       | Connected agents                                                                                                                                            |
+| Agent with `resumes:write`                            | Trợ lý AI đã kết nối có thể viết lại câu. Trợ lý không thể đăng CV này.                                                                   | A connected AI assistant can rewrite the sentences. It cannot publish this copy.                                                                            |
+| Otherwise, including failed grant read                | Sửa câu tại đây, hoặc kết nối một trợ lý AI rồi dán hướng dẫn.                                                                            | Edit the sentences here, or connect an AI assistant and paste the instructions.                                                                             |
+| Link after that fallback, to `/app/settings/sessions` | Trợ lý AI đã kết nối                                                                                                                      | Connected AI assistants                                                                                                                                     |
 | Copy button, then success                             | Sao chép hướng dẫn / Đã sao chép                                                                                                          | Copy instructions / Copied                                                                                                                                  |
 | Outline dismiss button                                | Đã xem xong                                                                                                                               | Done reviewing                                                                                                                                              |
 | Rewrite prompt                                        | `Viết lại CV "<title>" sang <language>. Giữ chức danh và tên công nghệ bằng tiếng Anh. Dùng cách viết số của ngôn ngữ đó. Không đăng CV.` | `Rewrite the resume "<title>" into <language>. Keep English job titles and technology names. Use that language's number format. Do not publish the resume.` |

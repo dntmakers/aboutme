@@ -65,8 +65,8 @@ func (s *Service) RegisterRoutes(mux *http.ServeMux) {
 	mux.Handle(StartPath, logRoute("public_view_start", s.publicLimit()(s.publicRoute(s.handleStart))))
 	mux.Handle(CollectPath, s.publicLimit()(s.publicRoute(s.handleCollect)))
 	owner := s.ownerChain()
-	mux.Handle(SummaryPath, getOnly(owner(http.HandlerFunc(s.handleSummary))))
-	mux.Handle(DetailPath, getOnly(owner(http.HandlerFunc(s.handleDetail))))
+	mux.Handle(SummaryPath, getOnly(owner("listResumeViewCounts", s.handleSummary)))
+	mux.Handle(DetailPath, getOnly(owner("getResumeViewCounts", s.handleDetail)))
 }
 
 func logRoute(class string, next http.Handler) http.Handler {
@@ -96,14 +96,13 @@ func (s *Service) publicRoute(handle func(http.ResponseWriter, *http.Request, []
 	})
 }
 
-func (s *Service) ownerChain() api.Middleware {
+func (s *Service) ownerChain() func(operation string, handle http.HandlerFunc) http.Handler {
 	limit := api.RateLimit(api.RateLimiterConfig{
 		Requests: ownerRequests, Window: time.Minute, TrustedProxies: s.trustedProxies,
 		Clock: s.now, Key: api.CompositeKeyFunc(api.AccountKeyFunc, api.IPKeyFunc), Logger: s.logger,
 	})
-	session := auth.RequireSession(s.sessions)
-	return func(next http.Handler) http.Handler {
-		return session(limit(next))
+	return func(operation string, handle http.HandlerFunc) http.Handler {
+		return auth.RequireOperationSession(s.sessions, operation)(limit(handle))
 	}
 }
 

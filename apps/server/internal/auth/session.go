@@ -34,7 +34,8 @@ type SessionManager struct {
 	pool *store.Pool
 	now  func() time.Time
 
-	endListener SessionEndListener
+	endListener  SessionEndListener
+	nativeAccess bool
 
 	lockProbe     func()
 	rotationProbe func()
@@ -176,7 +177,11 @@ func (m *SessionManager) Authenticate(ctx context.Context, rawToken string) (ses
 }
 
 func (m *SessionManager) touchLastSeenAt(ctx context.Context, sess *store.Session, now time.Time) error {
-	if now.Sub(sess.LastSeenAt) < lastSeenThrottle {
+	throttle := lastSeenThrottle
+	if sess.Client == nativeSessionClient {
+		throttle = nativeLastSeenThrottle
+	}
+	if now.Sub(sess.LastSeenAt) < throttle {
 		return nil
 	}
 	if err := m.q.TouchLastSeenAt(ctx, store.TouchLastSeenAtParams{ID: sess.ID, LastSeenAt: now}); err != nil {

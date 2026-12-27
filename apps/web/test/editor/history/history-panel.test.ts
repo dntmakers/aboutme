@@ -297,6 +297,8 @@ describe('Blocked restore and failed reloads', () => {
     await flushPromises();
     const undo = wrapper.get('[data-action="history-undo"]');
     expect(undo.attributes('aria-disabled')).toBe('true');
+    expect(wrapper.get(`#${undo.attributes('aria-describedby')}`).text())
+      .toBe(editorHistoryCopy.en.restoreBlocked);
     await undo.trigger('click');
     expect(controller.restore.value).toBeNull();
   });

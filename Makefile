@@ -8,7 +8,7 @@ WEB_E2E_NODE := 24.24.0
 WEB_E2E_NODE_SETUP := npm install --prefix /tmp/pinned-node --ignore-scripts node-linux-x64@$(WEB_E2E_NODE); install -m 0755 /tmp/pinned-node/node_modules/node-linux-x64/bin/node /usr/local/bin/node; test "$$(node --version)" = v$(WEB_E2E_NODE)
 WEB_E2E_MANIFEST := scripts/web-e2e-source.manifest
 WEB_E2E_HARNESS_SPECS := screenshot.spec.ts guide-screenshot.spec.ts resume-screen.spec.ts fonts-offline.spec.ts corpus.spec.ts print.spec.ts print-pdf.spec.ts print-mutations.spec.ts samples.spec.ts sample-pages.spec.ts preview-gap.spec.ts card.spec.ts sign-in-gate.spec.ts project-pages.spec.ts entry-points.spec.ts
-WEB_E2E_NORMAL_SPECS := normal-csp.spec.ts gallery.spec.ts gallery-baselines.spec.ts chrome.spec.ts verify.spec.ts showcase.spec.ts showcase-baselines.spec.ts projects.spec.ts
+WEB_E2E_NORMAL_SPECS := normal-csp.spec.ts gallery.spec.ts gallery-baselines.spec.ts chrome.spec.ts verify.spec.ts showcase.spec.ts showcase-baselines.spec.ts projects.spec.ts proposed-changes.spec.ts skill-evidence.spec.ts knowledge.spec.ts tracks.spec.ts shared-review.spec.ts
 WEB_E2E_PREVIEW_GAP_SPECS := preview-gap.spec.ts corpus.spec.ts print.spec.ts print-pdf.spec.ts print-mutations.spec.ts samples.spec.ts sample-pages.spec.ts
 WEB_E2E_REST_2_SPECS := chrome.spec.ts gallery.spec.ts verify.spec.ts normal-csp.spec.ts
 WEB_E2E_REST_4_SPECS := resume-screen.spec.ts
@@ -21,6 +21,7 @@ DEV_HTTPS_BROWSER_SOURCES := \
 	deploy/dev-https-browser/package.json \
 	deploy/dev-https-browser/pnpm-lock.yaml \
 	deploy/dev-https-browser/pnpm-workspace.yaml \
+	deploy/dev-https-browser/proof-modes.sh \
 	deploy/dev-https-browser/run.sh \
 	deploy/dev-https-browser/spec-sources.txt \
 	deploy/dev-https-browser/verify-evidence.mjs
@@ -40,7 +41,7 @@ check: ## Fast local subset; skips web checks, database-backed suites, media sto
 pre-push: ## Static checks on the files this branch changed (ESLint, Prettier, markdownlint, gofmt, golangci-lint, lengths, path case, shell) under the local-check lock and memory cap; run before every push
 	bash scripts/pre-push.sh
 
-scan: ## Scan secrets over full Git history with gitleaks
+scan: ## Scan the checked-out commit's full history for secrets with gitleaks
 	bash scripts/scan.sh
 
 tools-check: ## Verify local gate tools match .tool-versions (limit with ARGS="ci", "scan", "dev", or tool names)
@@ -52,15 +53,17 @@ operational-test-fast: ## operational-test's sub-second-to-low-single-digit-seco
 	python3 -I -c 'from pathlib import Path; paths = ("scripts/collect-browser-diagnostics.py", "scripts/ci-path-selection.py"); [compile(Path(path).read_bytes(), path, "exec") for path in paths]'
 	bash -n scripts/test/security-scan-test.sh
 	bash scripts/test/security-scan-test.sh
+	node --test scripts/licences/*.test.mjs
 	bash -n scripts/test/platform-helpers-test.sh
 	bash scripts/test/platform-helpers-test.sh
 	bash -n scripts/test/native-http-capture-test.sh
 	bash scripts/test/native-http-capture-test.sh
-	for f in scripts/check-path-case.sh scripts/test/check-path-case-test.sh scripts/check-adr-sections.sh scripts/test/check-adr-sections-test.sh scripts/check-tool-versions.sh scripts/check-migrations-append-only.sh scripts/check-released-schemas.sh scripts/ci.sh scripts/check-lengths.sh scripts/scan.sh scripts/security-scan.sh scripts/dev-native.sh scripts/dev-https.sh scripts/lib/dev-https-state.sh scripts/lib/dev-https-identity.sh scripts/lib/dev-https-caddy.sh scripts/lib/dev-https-preflight.sh scripts/lib/dev-https-lifecycle.sh scripts/dev-https-test.sh scripts/test-media-s3.sh scripts/test/test-media-s3-test.sh scripts/generate-web-e2e-source-manifest.sh scripts/generate-web-e2e-source-manifest-test.sh scripts/web-e2e-source.sh scripts/web-e2e-source-test.sh deploy/dev-https-browser/run.sh deploy/dev-https-browser/static-test.sh scripts/mcp-owner-workflow.sh scripts/lib/mcp-workflow-fixture.sh scripts/mcp-owner-workflow-test.sh scripts/test/render-topology-test.sh scripts/test/ci-failure-propagation-test.sh scripts/test/ci-lifecycle-test.sh scripts/test/ci-scan-adversarial-test.sh scripts/test/live-db-transcript-secrecy-test.sh scripts/test/server-db-package-inventory-test.sh scripts/test/makefile-safety-test.sh scripts/test/migration-append-only-test.sh scripts/test/scan-products-contract-test.sh scripts/test/toolchain-contract-test.sh scripts/test/workflow-safety-test.sh scripts/test/vmonitor-renew-test.sh scripts/totp-production-proof.sh scripts/lib/dev-https-browser-stage.sh scripts/test/totp-production-proof-test.sh scripts/run-capped.sh scripts/lib/platform.sh scripts/test/run-capped-test.sh scripts/pre-push.sh scripts/test/pre-push-test.sh scripts/ci-browser-proofs.sh scripts/test/ci-browser-proofs-test.sh scripts/ci-background.sh scripts/test/ci-background-test.sh scripts/deployment-document-check.sh scripts/test/deployment-document-check-test.sh scripts/npm-audit.sh scripts/test/npm-audit-test.sh scripts/test/pnpm-policy-test.sh scripts/test/dev-native-web-launch-test.sh scripts/test/check-lengths-test.sh; do bash -n "$$f" || exit 1; done
+	for f in scripts/check-path-case.sh scripts/test/check-path-case-test.sh scripts/check-adr-sections.sh scripts/test/check-adr-sections-test.sh scripts/check-tool-versions.sh scripts/check-migrations-append-only.sh scripts/check-released-schemas.sh scripts/check-control-version.sh scripts/test/check-control-version-test.sh scripts/ci.sh scripts/check-lengths.sh scripts/scan.sh scripts/security-scan.sh scripts/dev-native.sh scripts/dev-https.sh scripts/lib/dev-https-state.sh scripts/lib/dev-https-identity.sh scripts/lib/dev-https-caddy.sh scripts/lib/dev-https-preflight.sh scripts/lib/dev-https-lifecycle.sh scripts/dev-https-test.sh scripts/test-media-s3.sh scripts/test/test-media-s3-test.sh scripts/generate-web-e2e-source-manifest.sh scripts/generate-web-e2e-source-manifest-test.sh scripts/web-e2e-source.sh scripts/web-e2e-source-test.sh deploy/dev-https-browser/run.sh deploy/dev-https-browser/static-test.sh scripts/mcp-owner-workflow.sh scripts/lib/mcp-workflow-fixture.sh scripts/mcp-owner-workflow-test.sh scripts/test/render-topology-test.sh scripts/test/ci-failure-propagation-test.sh scripts/test/ci-lifecycle-test.sh scripts/test/ci-scan-adversarial-test.sh scripts/test/live-db-transcript-secrecy-test.sh scripts/test/server-db-package-inventory-test.sh scripts/test/makefile-safety-test.sh scripts/test/migration-append-only-test.sh scripts/test/scan-products-contract-test.sh scripts/test/toolchain-contract-test.sh scripts/test/workflow-safety-test.sh scripts/test/vmonitor-renew-test.sh scripts/totp-production-proof.sh scripts/lib/dev-https-browser-stage.sh scripts/test/totp-production-proof-test.sh scripts/run-capped.sh scripts/lib/platform.sh scripts/test/run-capped-test.sh scripts/pre-push.sh scripts/test/pre-push-test.sh scripts/ci-browser-proofs.sh scripts/test/ci-browser-proofs-test.sh scripts/ci-background.sh scripts/test/ci-background-test.sh scripts/deployment-document-check.sh scripts/test/deployment-document-check-test.sh scripts/npm-audit.sh scripts/test/npm-audit-test.sh scripts/test/pnpm-policy-test.sh scripts/test/dev-native-web-launch-test.sh scripts/test/check-lengths-test.sh scripts/server-runtime-smoke.sh scripts/test/server-runtime-smoke-test.sh apps/mobile/scripts/api-gen.sh apps/mobile/scripts/api-drift-check.sh; do bash -n "$$f" || exit 1; done
 	bash scripts/test/check-adr-sections-test.sh
 	bash scripts/test/check-path-case-test.sh
 	bash scripts/check-path-case.sh
 	bash scripts/test/check-lengths-test.sh
+	python3 -I apps/mobile/scripts/test/check_app_config_test.py
 	bash scripts/test/render-topology-test.sh
 	bash scripts/test/apt-retry-test.sh
 	bash -n scripts/test/db-setup-wiring-test.sh
@@ -73,17 +76,16 @@ operational-test-fast: ## operational-test's sub-second-to-low-single-digit-seco
 	bash scripts/test/server-db-package-inventory-test.sh
 	scripts/test/makefile-safety-test.sh
 	scripts/test/migration-append-only-test.sh
+	bash scripts/test/check-control-version-test.sh
 	scripts/test/scan-products-contract-test.sh
 	scripts/test/toolchain-contract-test.sh
 	scripts/test/workflow-safety-test.sh
-	bash -n scripts/approval-probe.sh
-	bash -n scripts/test/approval-probe-test.sh
-	bash scripts/test/approval-probe-test.sh
 	bash scripts/test/vmonitor-renew-test.sh
 	bash -n scripts/release-eligibility.sh scripts/test/release-eligibility-test.sh
 	bash scripts/test/release-eligibility-test.sh
 	scripts/test/totp-production-proof-test.sh
 	bash scripts/test/run-capped-test.sh
+	bash scripts/test/server-runtime-smoke-test.sh
 	python3 scripts/test/dev-native-stop-test.py
 	bash scripts/test/dev-native-web-launch-test.sh
 	scripts/test/pre-push-test.sh
@@ -102,6 +104,7 @@ operational-test-dev-https: ## operational-test's dev-https static safety-test s
 operational-test-browser: ## operational-test's browser-image and MCP owner-workflow static safety tests
 	bash deploy/dev-https-browser/static-test.sh
 	bash scripts/mcp-owner-workflow-test.sh
+	bash deploy/dev-https-browser/native-static-test.sh
 
 hooks-install: ## Point git at .githooks so pre-commit runs gitleaks on staged content
 	git config core.hooksPath .githooks
@@ -133,13 +136,16 @@ schema-gen: ## Regenerate schema types (Go/TS)
 schema-check: ## Fail if generated types drift from the schema
 	cd packages/schema && pnpm run test
 
-api-gen: ## Regenerate the committed TypeScript API client from docs/api/openapi.yaml
+api-gen: ## Regenerate the committed TypeScript and Dart API clients from their sources
 	cd apps/web && pnpm run api:gen
+	bash apps/mobile/scripts/api-gen.sh apps/mobile/lib/api/generated
 
 api-check: ## Lint and test the OpenAPI contract, and fail on generated-client drift
 	pnpm exec redocly lint docs/api/openapi.yaml --config docs/api/redocly.yaml
 	pnpm exec vitest run --dir docs/api/test
 	bash apps/web/scripts/api-drift-check.sh
+	node --test "apps/mobile/scripts/openapi-dart/test/*.test.mjs"
+	bash apps/mobile/scripts/api-drift-check.sh
 
 server-build: ## Build the Go API server
 	cd apps/server && go build ./...
@@ -154,11 +160,13 @@ observer-test: ## Test the deployment transparency observer
 	cd deploy/observer && go test ./...
 
 server-test-db: ## Run the DB-backed suites against live Postgres; missing TEST_DATABASE_URL fails when REQUIRE_TEST_DB=1
-	@printf '%s\n' 'server-test-db: go test live db-setup/roles/dev-seed/testutil/auth/store/user/resume/realtime/publicapi/project/showcase/server/mcp-uat-fixture/account/media-cleanup/privacy/privacy-notice/second-factor/oauth/mcp/mail packages'
-	@cd apps/server && REQUIRE_TEST_DB=1 TEST_DATABASE_URL=$${TEST_DATABASE_URL:-postgres://aboutme:aboutme_dev@127.0.0.1:20432/aboutme?sslmode=disable} \
-	  go test ./cmd/db-setup ./internal/dbroles ./cmd/dev-seed ./internal/testutil ./internal/auth/... ./internal/store/... ./internal/user/... ./internal/resume/... ./internal/realtimeapi/... ./internal/publicapi/... ./internal/project/... ./internal/projectapi/... -race -count=1 -v
-	@cd apps/server && REQUIRE_TEST_DB=1 TEST_DATABASE_URL=$${TEST_DATABASE_URL:-postgres://aboutme:aboutme_dev@127.0.0.1:20432/aboutme?sslmode=disable} \
-	  go test ./internal/showcase/... ./cmd/server ./internal/app ./cmd/mcp-uat-fixture ./internal/accountapi/... ./internal/mediacleanup/... ./internal/privacyretention/... ./internal/privacynotice/... ./internal/secondfactor/... ./internal/oauthsrv/... ./internal/mcpapi/... ./internal/accountemail/... ./internal/authmail/... ./internal/githubevidence/... -p=1 -race -count=1 -v
+	@printf '%s\n' 'server-test-db: go test live db-setup/roles/dev-seed/testutil/auth/store/user/resume/realtime/publicapi/project/showcase/server/mcp-uat-fixture/account/media-cleanup/privacy/privacy-notice/second-factor/oauth/mcp/mail/track/skill-evidence/shared-review packages'
+	@rc=0; \
+	(cd apps/server && REQUIRE_TEST_DB=1 TEST_DATABASE_URL=$${TEST_DATABASE_URL:-postgres://aboutme:aboutme_dev@127.0.0.1:20432/aboutme?sslmode=disable} \
+	  go test ./cmd/db-setup ./internal/dbroles ./cmd/dev-seed ./internal/testutil ./internal/auth/... ./internal/store/... ./internal/user/... ./internal/resume/... ./internal/realtimeapi/... ./internal/publicapi/... ./internal/project/... ./internal/projectapi/... -race -count=1 -v) || rc=1; \
+	(cd apps/server && REQUIRE_TEST_DB=1 TEST_DATABASE_URL=$${TEST_DATABASE_URL:-postgres://aboutme:aboutme_dev@127.0.0.1:20432/aboutme?sslmode=disable} \
+	  go test ./internal/showcase/... ./cmd/server ./internal/app ./cmd/mcp-uat-fixture ./internal/accountapi/... ./internal/mediacleanup/... ./internal/privacyretention/... ./internal/privacynotice/... ./internal/secondfactor/... ./internal/oauthsrv/... ./internal/mcpapi/... ./internal/accountemail/... ./internal/authmail/... ./internal/track/... ./internal/skillevidenceapi/... ./internal/trackapi/... ./internal/sharedreview/... ./internal/sharedreviewapi/... ./internal/githubevidence/... -p=1 -race -count=1 -v) || rc=1; \
+	exit $$rc
 
 .PHONY: idempotency-expiry-sweep media-deletion-sweep media-orphan-sweep media-orphan-sweep-dry-run privacy-retention-sweep
 idempotency-expiry-sweep media-deletion-sweep media-orphan-sweep privacy-retention-sweep: ## Run one bounded privacy job using runtime DATABASE_URL and media configuration
@@ -368,6 +376,10 @@ mail-capture-static-check: ## Run the local authentication-mail-capture lifecycl
 	bash scripts/dev-https-test.sh --static
 	bash deploy/dev-https-browser/static-test.sh
 
+.PHONY: dev-https-browser-install
+dev-https-browser-install: ## Install the pinned native macOS browsers for HTTPS proofs, under the local check lock
+	bash deploy/dev-https-browser/install-native.sh
+
 dev-https-browser-image: dev-https-status ## Build and record the pinned trusted-browser image by immutable ID
 	@set -Eeuo pipefail; \
 	(( BASH_VERSINFO[0] >= 4 )) || { echo 'dev-https-browser-image requires Bash 4 or newer; install Bash and put it first on PATH' >&2; exit 1; }; \
@@ -442,6 +454,10 @@ dev-https-entry-check: dev-https-status ## Prove the landing, sign-in, and signe
 
 dev-https-publish-check: dev-https-status ## Prove publish UX, discovery, and revocation over native HTTPS with bounded local evidence
 	@bash scripts/dev-https-check.sh publish
+
+.PHONY: dev-https-shared-review-check
+dev-https-shared-review-check: dev-https-status ## Prove feedback from publish to turn-off over trusted HTTPS
+	@bash scripts/dev-https-check.sh shared-review
 
 dev-https-exports-check: dev-https-status ## Prove owner PDF and public export gates over trusted HTTPS
 	@bash scripts/dev-https-check.sh exports

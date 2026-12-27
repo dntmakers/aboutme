@@ -75,6 +75,26 @@ https://{$DIRECT_HOST} {
 		respond 405
 	}
 
+	handle /.well-known/deploy-status.json {
+		header Cache-Control no-store
+		@status_read method GET HEAD
+		handle @status_read {
+			header Content-Type application/json
+			root * /srv/deploy-status
+			rewrite * /deploy-status.json
+			route {
+				file_server {
+					pass_thru
+				}
+				respond 404
+			}
+		}
+		handle {
+			header Allow "GET, HEAD"
+			respond 405
+		}
+	}
+
 	handle {
 		import apex_site
 	}

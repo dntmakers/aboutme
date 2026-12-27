@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from './proof-runtime';
 import { writeFile } from 'node:fs/promises';
 import {
   newDiagnosticCounters,
@@ -12,9 +13,10 @@ import {
   isAllowedWebSocketURL,
   isExpectedAnonymousMeConsole,
 } from './network-policy';
+import { evidencePath } from './proof-paths';
 
 const ORIGIN = ALLOWED_ORIGIN;
-const EVIDENCE_PATH = '/evidence/transport-proof.json';
+const EVIDENCE_PATH = evidencePath('transport-proof.json');
 const SCHEMA_VERSION = '6';
 
 interface TransportResult {

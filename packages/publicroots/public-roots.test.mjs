@@ -17,7 +17,7 @@ import {
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "..", "..");
-const registryPath = join(here, "public-roots.v11.json");
+const registryPath = join(here, "public-roots.v12.json");
 const byteSort = (left, right) =>
   Buffer.compare(Buffer.from(left), Buffer.from(right));
 
@@ -27,11 +27,14 @@ const expectedRoots = [
   ["api", "go"],
   ["app", "nuxt"],
   ["authorize", "nuxt"],
+  ["font-licenses", "nuxt"],
   ["forgot-password", "nuxt"],
   ["guide", "nuxt"],
   ["healthz", "go"],
   ["_nuxt", "nuxt"],
   ["internal-render", "deny"],
+  ["landing", "nuxt"],
+  ["licenses", "nuxt"],
   ["llms.txt", "go"],
   ["login", "nuxt"],
   ["mcp", "go"],
@@ -52,7 +55,7 @@ const expectedRoots = [
   ["verify-email", "nuxt"],
 ];
 
-test("the v11 registry is closed and authority ordered", async () => {
+test("the v12 registry is closed and authority ordered", async () => {
   const registryRaw = await readFile(registryPath);
   const registry = parsePublicRoots(registryRaw);
   assert.deepEqual(
@@ -73,7 +76,7 @@ test("the v11 registry is closed and authority ordered", async () => {
   }
 
   assert.throws(() =>
-    parsePublicRoots(Buffer.from(JSON.stringify({ ...registry, version: 10 }))),
+    parsePublicRoots(Buffer.from(JSON.stringify({ ...registry, version: 11 }))),
   );
   assert.throws(() =>
     parsePublicRoots(
@@ -92,7 +95,7 @@ test("the v11 registry is closed and authority ordered", async () => {
       Buffer.from(
         registryRaw
           .toString("utf8")
-          .replace('"version": 11', '"version": 10,\n  "version": 11'),
+          .replace('"version": 12', '"version": 11,\n  "version": 12'),
       ),
     ),
   );

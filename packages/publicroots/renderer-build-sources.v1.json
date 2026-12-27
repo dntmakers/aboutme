@@ -7,7 +7,7 @@
     { "path": "apps/web/public", "kind": "recursive" },
     { "path": "apps/web/server", "kind": "recursive" },
     { "path": "package.json", "kind": "file" },
-    { "path": "packages/publicroots/public-roots.v11.json", "kind": "file" },
+    { "path": "packages/publicroots/public-roots.v12.json", "kind": "file" },
     { "path": "pnpm-lock.yaml", "kind": "file" },
     { "path": "pnpm-workspace.yaml", "kind": "file" }
   ]

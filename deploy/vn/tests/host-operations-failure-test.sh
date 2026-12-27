@@ -186,7 +186,7 @@ esac
 STUB
   chmod +x "$lib/fence.sh"
   export PLAN_FENCE=$work/plan-fence
-  systemctl() { printf 'ActiveState=inactive\nJob=0\n'; }
+  systemctl() { [[ " $* " == *' --all '* ]] || return 1; printf 'ActiveState=inactive\nJob=\n'; }
   for path in "$operations_dir"/*; do
     [[ -d $path ]] || continue
     id=${path##*/}
@@ -448,6 +448,49 @@ done
 echo 'host operation crash boundaries passed'
 
 (
+  # shellcheck disable=SC1090
+  source <(sed -n '/^operation_load() {/,/^operation_change() /p' "$here/host/operation-state.sh"; sed -n '/^account_delete() {/,/^}/p' "$here/host/operation-account.sh"
+    sed -n '/^operation_effect() {/,/^}/p' "$here/host/operation-run.sh")
+  operation_initialize() { :; }
+  account_live() { :; }
+  operation_state() {
+    local record
+    record=$(cat <&3)
+    if [[ $1 == save ]] && jq -e "$fail_when" <<<"$record" >/dev/null && ((failures > 0)); then echo failed >>"$work/failed-saves"; return 1; fi
+    printf '%s\n' "$record" | tee "$work/effect-state"
+  }
+  account_container() {
+    command_rc=${1:+$container_rc} command_output=$work/output
+    operation_change '.intent="delete"' && ((container_rc != 9)) || return 1
+    printf 'deleted user=%s slugs=valid-slug\naccount-delete: end\n' "$user" >"$command_output"
+  }
+  state=$(new_state "$id") before=$state failures=1 fail_when=true
+  if operation_save || operation_change '.phase="closed"'; then fail 'failed save reported success'; fi
+  [[ $(jq -r .phase <<<"$state") == closed && $(jq -r .requestId <<<"$state") == "$id" ]] || fail 'a failed save destroyed the state in memory'
+  state=$before
+  if operation_set 'error("synthetic")' 2>/dev/null; then fail 'failed edit reported success'; fi
+  [[ $state == "$before" ]] || fail 'a failed edit destroyed the state in memory'
+  if (operation_state() { return 1; }; operation_load "$id" && exit 0; [[ -z $state ]]); then fail 'a failed load destroyed the state in memory'; fi
+  for case in 0:committed:transient 9:unknown:transient 0:committed:never; do
+    IFS=: read -r container_rc expected loss <<<"$case"
+    rm -f "$work/failed-saves" "$work/effect-state"
+    state=$(new_state "$id" | jq '.phase="accepted" | .confirmation=null | .expiresAt=null | .pendingVerb="apply"')
+    fail_when='.action.writeOutcome=="committed"' failures=1
+    (
+      # shellcheck disable=SC2030
+      if [[ $loss == transient ]]; then
+        rm() { failures=0; command rm "$@"; }
+      fi
+      operation_effect
+    ) >/dev/null 2>&1 && fail "a lost result reported success: $case"
+    saved_outcome=$(jq -r .action.writeOutcome "$work/effect-state")
+    if [[ $loss == never ]]; then [[ $saved_outcome == not_started && $(jq -r .intent "$work/effect-state") == delete ]] || fail 'an unsaved result lost its intent'
+    else [[ $saved_outcome == "$expected" ]] || fail "the known result was not kept: $case ($saved_outcome)"; fi
+  done
+)
+echo 'host operation failed saves passed'
+
+(
   operation_state() { :; }
   operation_load() { state=$(<"$work/prune-state"); }
   operation_save() { printf '%s\n' "$state" >"$work/prune-state"; }
@@ -510,17 +553,40 @@ echo 'host operation pre-intent resume passed'
 (
   # shellcheck disable=SC1090
   source <(sed -n '/^request_unit_stopped()/,/^}/p' "$here/host/operation-run.sh")
-  systemctl() { printf '%s\n' "$unit_metadata"; return "${unit_rc:-0}"; }
-  for unit_metadata in $'ActiveState=inactive\nJob=1' $'ActiveState=active\nJob=0' 'ActiveState=inactive'; do
+  systemctl() { [[ " $* " == *' --all '* ]] || return 1; printf '%s\n' "$unit_metadata"; return "${unit_rc:-0}"; }
+  for unit_metadata in $'ActiveState=inactive\nJob=1' $'ActiveState=active\nJob=' 'ActiveState=inactive'; do
     if request_unit_stopped; then fail 'queued or malformed unit proved quiescence'; fi
   done
-  for unit_metadata in $'ActiveState=inactive\nJob=0' $'ActiveState=failed\nJob=0'; do
+  for unit_metadata in $'ActiveState=inactive\nJob=' $'ActiveState=failed\nJob='; do
     request_unit_stopped || fail 'quiescent unit refused'
   done
   unit_rc=1
   if request_unit_stopped; then fail 'failed unit read proved quiescence'; fi
 )
 echo 'host operation queued unit checks passed'
+
+(
+  operation_output() { :; }
+  lib=$work/settle-lib
+  mkdir -p "$lib"
+  printf '#!/usr/bin/env bash\ncat "$SETTLE_FENCE"\n' >"$lib/fence.sh"
+  chmod +x "$lib/fence.sh"
+  export SETTLE_FENCE=$work/settle-fence
+  request_finish() { printf 'settled\n' >>"$work/settled"; }
+  for owner in none "$id" "$(request_id 12)"; do
+    for held in true false; do
+      rm -f "$work/settled"
+      printf '{"operation_id":%s}\n' "$([[ $owner == none ]] && echo null || printf '"%s"' "$owner")" >"$SETTLE_FENCE"
+      state=$(new_state "$id" | jq --argjson held "$held" '.phase="closed" | .outcome="aborted" | .confirmation=null | .expiresAt=null | .fenceHeld=$held')
+      operation_save
+      (request_existing resume) || fail 'closed resume refused'
+      expected=false
+      [[ $held == false && $owner != "$id" ]] || expected=true
+      [[ $([[ -e $work/settled ]] && echo true || echo false) == "$expected" ]] || fail "interrupted release settled wrongly: $owner $held"
+    done
+  done
+)
+echo 'host operation interrupted release passed'
 
 live_dir=$work/live
 mkdir -p "$live_dir"
@@ -596,3 +662,7 @@ for tag in v0.7.8 v0.6.999 v0.0.0 '' v0.8 v0.8.29.1 v0.8.29-rc1 'v0.8.29 ' v08.2
   [[ -z $(live_verbs "$tag" 7008) ]] || fail "unsupported live release accepted: $tag"
 done
 echo 'host operation live release gate passed'
+printf 'CHANGE_REVIEW_ENABLED=true\n' >"$live_dir/flags.env"
+[[ -z $(live_verbs v0.10.7 10007) ]] || fail 'change review accepted below its floor'
+printf '#!/usr/bin/env bash\n[[ $1 == read ]] && echo %q\n' '{"minimum_release":10007}' >"$live_dir/fence.sh"
+[[ $(live_verbs v0.10.7 10007) == 'live show apply resume abort verify proof ' ]] || fail 'change review refused at its floor'

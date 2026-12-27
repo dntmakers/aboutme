@@ -8,6 +8,7 @@ export type SettingsCopy = {
     readonly unknown: string;
     readonly on: (browser: string, system: string) => string;
   };
+  readonly nativeApp: (platform: string | null) => string;
   readonly currentDevice: string;
   readonly lastSeen: (time: string) => string;
   readonly logOut: string;
@@ -38,6 +39,9 @@ export const settingsCopy: WorkspaceCopy<SettingsCopy> = {
       unknown: 'Trình duyệt không xác định',
       on: (browser, system) => `${browser} trên ${system}`,
     },
+    nativeApp: (platform) => (platform === null
+      ? 'Ứng dụng aboutme'
+      : `Ứng dụng aboutme trên ${platform}`),
     currentDevice: 'Thiết bị này',
     lastSeen: (time) => `Hoạt động lần cuối ${time}`,
     logOut: 'Đăng xuất',
@@ -60,8 +64,8 @@ export const settingsCopy: WorkspaceCopy<SettingsCopy> = {
     linkProvider: (provider) => `Liên kết ${provider}`,
     secondFactorEndsOtherSessions:
       'Thêm, thay, hoặc xóa passkey hay ứng dụng xác thực, hoặc tạo lại mã '
-      + 'khôi phục, sẽ đăng xuất mọi thiết bị và tác nhân đã kết nối khác. '
-      + 'Thiết bị này vẫn giữ đăng nhập.',
+      + 'khôi phục, sẽ đăng xuất mọi thiết bị khác và trợ lý AI '
+      + 'đã kết nối. Thiết bị này vẫn giữ đăng nhập.',
   },
   en: {
     title: 'Settings',
@@ -71,6 +75,9 @@ export const settingsCopy: WorkspaceCopy<SettingsCopy> = {
       unknown: 'Unknown browser',
       on: (browser, system) => `${browser} on ${system}`,
     },
+    nativeApp: (platform) => (platform === null
+      ? 'aboutme app'
+      : `aboutme app on ${platform}`),
     currentDevice: 'This device',
     lastSeen: (time) => `Last seen ${time}`,
     logOut: 'Log out',
@@ -94,6 +101,6 @@ export const settingsCopy: WorkspaceCopy<SettingsCopy> = {
     secondFactorEndsOtherSessions:
       'Adding, replacing, or removing a passkey or authenticator app, or '
       + 'regenerating recovery codes, signs out every other device and '
-      + 'connected agent. This device stays signed in.',
+      + 'connected AI assistant. This device stays signed in.',
   },
 };

@@ -91,12 +91,18 @@ export async function mockSignedInSession(
       },
     });
   });
+  await page.route('**/api/v1/review-counts', async (route) => {
+    await route.fulfill({ status: 200, json: { data: [] } });
+  });
   await page.route('**/api/v1/capabilities', async (route) => {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
-        data: { providerLogin: false, agentAccess: false, ...capabilities },
+        data: {
+          providerLogin: false, agentAccess: false, tracks: true,
+          ...capabilities,
+        },
       }),
     });
   });

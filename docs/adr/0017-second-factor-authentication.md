@@ -106,11 +106,11 @@ account, row, record kind, format, and key identifier. Each key ID is derived
 from its key value. Runtime holds one active key and at most one previous key.
 New writes use the active key, and successful use rotates lazily. The host
 supplies keys as Podman secrets to units that need them. A bounded re-encryption
-operation must rotate dormant rows before the previous key is removed, but the
-reviewed [host rotation procedure](../runbooks/totp-keys.md#key-rotation)
-remains open. An unknown key ID or authenticated-decryption failure fails closed
-for that TOTP row only, keeps `/readyz` green, and raises a dedicated alarm. A
-malformed ring fails startup.
+operation must rotate dormant rows before the previous key is removed, as the
+[host rotation procedure](../runbooks/totp-keys.md#key-rotation) does. An
+unknown key ID or authenticated-decryption failure fails closed for that TOTP
+row only, keeps `/readyz` green, and raises a dedicated alarm. A malformed ring
+fails startup.
 
 **Guessing bound.** Each TOTP credential carries a consecutive-failure count and
 a cool-down that grows from 15 minutes to 24 hours, independent of client IP,

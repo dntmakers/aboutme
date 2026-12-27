@@ -101,6 +101,36 @@ type MediaDeletionJob struct {
 	Outcome        *string
 }
 
+type NativeAuthorizationCode struct {
+	CodeDigest             []byte
+	UserID                 uuid.UUID
+	ApprovedBy             uuid.UUID
+	Purpose                string
+	Platform               string
+	CodeChallenge          string
+	RedirectURI            string
+	AuthEpoch              int64
+	ReauthenticatedAt      time.Time
+	SecondFactorVerifiedAt *time.Time
+	CreatedAt              time.Time
+	ExpiresAt              time.Time
+	ConsumedAt             *time.Time
+	IssuedSessionID        *uuid.UUID
+}
+
+type NativeSessionToken struct {
+	ID              uuid.UUID
+	SessionID       uuid.UUID
+	Generation      int32
+	AccessDigest    []byte
+	RefreshDigest   []byte
+	CreatedAt       time.Time
+	AccessExpiresAt time.Time
+	UsedAt          *time.Time
+	SupersededAt    *time.Time
+	Replaces        *uuid.UUID
+}
+
 type OAuthAuthorizationCode struct {
 	ID             uuid.UUID
 	CodeDigest     []byte
@@ -289,6 +319,25 @@ type ProjectEvidence struct {
 	FlagReason     *string
 }
 
+type ProjectProposal struct {
+	ID           uuid.UUID
+	UserID       uuid.UUID
+	ProjectID    uuid.UUID
+	GrantID      *uuid.UUID
+	ClientName   string
+	Kind         string
+	State        string
+	Sequence     int64
+	BaseRevision int64
+	Result       json.RawMessage
+	ByteSize     int32
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	ExpiresAt    time.Time
+	ClosedAt     *time.Time
+	Claims       json.RawMessage
+}
+
 type ProjectSlugHold struct {
 	UserID     uuid.UUID
 	Slug       string
@@ -323,6 +372,8 @@ type Resume struct {
 	SessionActor       *string
 	SessionStartedAt   *time.Time
 	SessionLastWriteAt *time.Time
+	ReviewEnabled      bool
+	FeedbackEnabled    pgtype.Bool
 }
 
 type ResumeCheckpoint struct {
@@ -346,6 +397,58 @@ type ResumePreviewCard struct {
 	Version    string
 	PNG        []byte
 	RenderedAt time.Time
+}
+
+type ResumeProposal struct {
+	ID           uuid.UUID
+	ResumeID     uuid.UUID
+	GrantID      *uuid.UUID
+	ClientName   string
+	State        string
+	NextSequence int64
+	ByteSize     int32
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	ExpiresAt    time.Time
+	ClosedAt     *time.Time
+	Claims       json.RawMessage
+}
+
+type ResumeProposalChange struct {
+	ID            uuid.UUID
+	ProposalID    uuid.UUID
+	Sequence      int64
+	State         string
+	PartKeys      []string
+	Parts         json.RawMessage
+	Projects      json.RawMessage
+	SchemaVersion int32
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+	DecidedAt     *time.Time
+}
+
+type ResumeReview struct {
+	ID           uuid.UUID
+	ResumeID     uuid.UUID
+	ReviewerID   uuid.UUID
+	ReviewerName string
+	SlugSeen     string
+	Revision     int64
+	SeenRevision int64
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}
+
+type ResumeReviewComment struct {
+	ID          uuid.UUID
+	ReviewID    uuid.UUID
+	Position    int16
+	SectionKey  *string
+	SectionType *string
+	EntryID     *uuid.UUID
+	Body        string
+	Resolved    bool
 }
 
 type ResumeShareSignalDay struct {
@@ -372,6 +475,24 @@ type ResumeViewDay struct {
 	Anomaly    int32
 	Invalid    int32
 	Crawler    int32
+}
+
+type ReviewBlock struct {
+	ID          uuid.UUID
+	OwnerID     uuid.UUID
+	BlockedID   uuid.UUID
+	BlockedName string
+	CreatedAt   time.Time
+}
+
+type ReviewRemoval struct {
+	ID           uuid.UUID
+	ResumeID     uuid.UUID
+	ReviewerID   uuid.UUID
+	ReviewerName string
+	RemovedBy    string
+	CreatedAt    time.Time
+	RemovedAt    time.Time
 }
 
 type SecondFactorPolicy struct {
@@ -404,6 +525,7 @@ type Session struct {
 	RotatedFrom            *uuid.UUID
 	AuthEpoch              int64
 	SecondFactorVerifiedAt *time.Time
+	Client                 string
 }
 
 type SlugTombstone struct {
@@ -440,6 +562,24 @@ type TotpEnrollment struct {
 	FormatVersion int16
 	CreatedAt     time.Time
 	ExpiresAt     time.Time
+}
+
+type TrackEntry struct {
+	ID           uuid.UUID
+	UserID       uuid.UUID
+	EntryDate    pgtype.Date
+	Kind         string
+	Title        string
+	Body         string
+	Technologies []string
+	Links        json.RawMessage
+	ProjectID    *uuid.UUID
+	CreatedBy    string
+	UpdatedBy    string
+	ByteSize     int32
+	Revision     int64
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
 }
 
 type User struct {

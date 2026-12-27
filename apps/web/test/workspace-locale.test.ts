@@ -43,9 +43,14 @@ describe('workspace locale', () => {
     '/app/views',
     '/app/views/',
     '/app/views/resume-1',
+    '/app/reviews',
+    '/app/review/sample-person',
     '/app/projects',
     '/app/projects/project-1',
+    '/app/skills',
+    '/app/tracks',
     '/authorize',
+    '/authorize/app',
     '/app/import/linkedin',
   ])('localizes %s', (path) => {
     expect(isLocalizedPath(path)).toBe(true);
@@ -97,16 +102,18 @@ describe('workspace locale', () => {
   it('provides localized project titles', () => {
     expect(workspaceTitles.vi.projects).toBe('Dự án · aboutme.vn');
     expect(workspaceTitles.en.projects).toBe('Projects · aboutme.vn');
+    expect(workspaceTitles.vi.tracks).toBe('Nhật ký · aboutme.vn');
+    expect(workspaceTitles.en.tracks).toBe('Tracks · aboutme.vn');
   });
 
   it('provides localized settings and authorization titles', () => {
     expect(workspaceTitles.vi.settings).toBe('Cài đặt · aboutme.vn');
     expect(workspaceTitles.en.settings).toBe('Settings · aboutme.vn');
     expect(workspaceTitles.vi.authorize).toBe(
-      'Cấp quyền cho tác nhân · aboutme.vn',
+      'Cấp quyền cho trợ lý AI · aboutme.vn',
     );
     expect(workspaceTitles.en.authorize).toBe(
-      'Authorize an agent · aboutme.vn',
+      'Authorize an AI assistant · aboutme.vn',
     );
   });
 });

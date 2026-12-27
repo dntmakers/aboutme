@@ -1,14 +1,17 @@
 # Local tooling simplification
 
-Status: owner decisions accepted, 2026-11-01; implementation pending. Use **A:
-one session per HTTPS stack** on macOS and Linux, with native Playwright
-functional proofs on the Mac. The owner accepted every choice below on
-2026-11-01, including profile-only CA trust in a disposable Chromium profile, no
-native WebKit for HTTPS proofs, and whole-journey Mac skips for server-rendering
-tests. [Display assertions](display-assertions.md) replaces all pixel
-comparisons. Remove per-process `/proc` identity, laptop RSS/nice enforcement,
-numeric job ceilings and dependency borrowing. Add a capped production startup
-smoke.
+Status: owner decisions accepted, 2026-11-01; partly built. Sessions, the
+wrapper and lock changes, display assertions and the native runner are in the
+tree. Native runner integration and Mac acceptance
+([native runner](local-tooling-native-runner.md)) and the `server-runtime-smoke`
+CI job remain. Use **A: one session per HTTPS stack** on macOS and Linux, with
+native Playwright functional proofs on the Mac. The owner accepted every choice
+below on 2026-11-01, including profile-only CA trust in a disposable Chromium
+profile, no native WebKit for HTTPS proofs, and whole-journey Mac skips for
+server-rendering tests. [Display assertions](display-assertions.md) replaces all
+pixel comparisons. Remove per-process `/proc` identity, laptop RSS/nice
+enforcement, numeric job ceilings and dependency borrowing. Add a capped
+production startup smoke.
 
 The owner has a 36 GiB Apple silicon MacBook and two Linux ThinkPads. The
 [Linux runner](local-linux-runner.md) stays withdrawn. No execution is
@@ -18,10 +21,10 @@ authorized.
 
 [ADR 0024](../adr/0024-delivery-gates.md#amendment-tooling-and-display-checks-2026-11-01)
 records the owner-approved tooling and native-proof changes. The amendments to
-ADRs 0019 and 0020 adopt display assertions. Implementation remains pending;
-existing commands and gates remain until their replacements land. Retain trusted
-commits, independent review, secret scans, full main CI, and exact-commit
-release gates. [ADR 0026](../adr/0026-vietnam-hosted-production.md) and
+ADRs 0019 and 0020 adopt display assertions. Existing commands and gates remain
+until their replacements land. Retain trusted commits, independent review,
+secret scans, full main CI, and exact-commit release gates.
+[ADR 0026](../adr/0026-vietnam-hosted-production.md) and
 [host budgets](vietnam-host-memory.md) remain unchanged.
 
 ## HTTPS options and local scope
@@ -55,9 +58,12 @@ live children in its group/session, matching source/config hashes and no latched
 exit. Before/after readiness probes, verify every listener belongs to its
 service's live child tree and recorded group/session. Inspect liveness and
 listeners every second thereafter; latch any loss or inspection failure and
-abort active proofs. Unknown/foreign ownership fails even with HTTP 200.
-Readiness cannot clear a latch; completion rechecks health. Sampling may miss
-shorter listener substitutions. Partial startup uses the same cleanup.
+abort active proofs. A probe that stalls is a tooling error: it fails the check
+and latches nothing. Mail capture is ready once its loopback listener is bound:
+every route needs its bearer secret, and an HTTP probe would put that secret on
+a command line. Unknown/foreign ownership fails even with HTTP 200. Readiness
+cannot clear a latch; completion rechecks health. Sampling may miss shorter
+listener substitutions. Partial startup uses the same cleanup.
 
 `scripts/lib/platform.sh` owns these helpers beside `detach` and stat/hash:
 
@@ -171,9 +177,9 @@ cold start.
 Add `server-runtime-smoke` (`Server runtime smoke`) after `web` in
 `.github/workflows/ci.yml`, `ubuntu-24.04`, needing `[preflight, server, web]`,
 with the existing full/prose condition. Add it to `ci.needs`, expected keys and
-the permitted PR-prose skip set (nine omissions). Complete keys: `preflight`,
+the permitted PR-prose skip set (ten omissions). Complete keys: `preflight`,
 `contracts`, `operational`, `dev-https-static`, `macos-tooling`, `vn-infra`,
-`server`, `server-integration`, `server-resumeapi`, `web`, `web-e2e`,
+`server`, `server-integration`, `server-resumeapi`, `web`, `web-e2e`, `mobile`,
 `dev-https-proofs`, `server-runtime-smoke`. Update selection design/contracts
 together; missing evidence, cancellation or unexplained skips fail.
 

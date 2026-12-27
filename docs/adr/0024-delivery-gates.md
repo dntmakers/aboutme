@@ -83,7 +83,8 @@ Forbidigo guards trusted HTML conversions. String-built pgx SQL has no blocking
 lint; queries come from sqlc static SQL files, and CodeQL runs SQL injection
 queries on main pushes and weekly. CodeQL covers insecure cookies. Full-history
 gitleaks, npm audit, and govulncheck retain their CI gates. `make scan` runs
-full-history gitleaks locally.
+full-history gitleaks locally. Both read the history of the checked-out commit
+only; each branch scans its own.
 
 `AGENTS.md` and `instructions/` carry the operational detail.
 
@@ -171,12 +172,13 @@ Accepted by the owner after independent review of
   capped cold-start/idle health, not throughput or host capacity. The tooling
   design owns limits, evidence, failure handling, and the ninth prose omission.
 
-Implementation remains pending. Preserve existing commands and gates until their
-replacements land; remove pixel gates only after acceptance. No local run is
-authorized by this amendment. Full main CI, independent review, secret scans,
-and green exact-commit main push CI before tagging or deployment remain
-required. No application data or client migration occurs; drain stacks before
-tooling rollback and preserve shared databases, media, and keys.
+The display checks landed on 2026-11-10; the native browser runner and the
+`server-runtime-smoke` job remain pending. Preserve existing commands and gates
+until their replacements land; remove pixel gates only after acceptance. No
+local run is authorized by this amendment. Full main CI, independent review,
+secret scans, and green exact-commit main push CI before tagging or deployment
+remain required. No application data or client migration occurs; drain stacks
+before tooling rollback and preserve shared databases, media, and keys.
 
 ### Amendment: One-line review exemption (2026-10-10)
 

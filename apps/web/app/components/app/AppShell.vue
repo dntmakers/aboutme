@@ -5,12 +5,20 @@ import {
   isLocalizedPath,
 } from '@/i18n/locale';
 import { shellCopy } from '@/i18n/shell';
+import {
+  knowledgeAddress,
+  knowledgeIndexPath,
+} from '../../knowledge/paths';
 import { cn } from '@/lib/utils';
 import { requiresSession, validateReturnPath } from '@/utils/returnPath';
+import { authPath, isIosAppFlow } from '@/utils/nativeApp';
 import AccountMenu from './AccountMenu.vue';
 import AppLogo from './AppLogo.vue';
+import HeaderMenu from './HeaderMenu.vue';
 import LocaleToggle from './LocaleToggle.vue';
+import { shellGutters } from './shellGutters';
 import ThemeToggle from './ThemeToggle.vue';
+import TracksNavLink from './TracksNavLink.vue';
 
 const { authState } = useAuth();
 const route = useRoute();
@@ -19,29 +27,38 @@ const authRequiredPath = computed(() => requiresSession(route.path));
 const showSignedOutLinks = computed(() => (
   authState.value !== 'authenticated' && !authRequiredPath.value
 ));
-const localized = computed(() => isLocalizedPath(route.path));
-const hidePhoneAccountLinks = localized;
+const knowledge = computed(() => knowledgeAddress(route.path));
+const localized = computed(
+  () => isLocalizedPath(route.path) || knowledge.value !== null,
+);
 const explicitNext = computed(() => (
   route.path === '/login' || route.path === '/register'
     ? validateReturnPath(route.query.next)
     : null
 ));
-const signInLink = computed(() => (explicitNext.value
-  ? `/login?next=${encodeURIComponent(explicitNext.value)}`
-  : '/login'));
-const createAccountLink = computed(() => (explicitNext.value
-  ? `/register?next=${encodeURIComponent(explicitNext.value)}`
-  : '/register'));
+const iosApp = computed(() => (
+  (route.path === '/login' || route.path === '/register')
+  && isIosAppFlow(route.query)
+));
+const signInLink = computed(
+  () => authPath('/login', explicitNext.value, iosApp.value),
+);
+const createAccountLink = computed(
+  () => authPath('/register', explicitNext.value, iosApp.value),
+);
 const shellLocale = useRouteLocale();
 const copy = computed(() => shellCopy[shellLocale.value]);
 const onTemplatesPath = computed(() =>
   route.path === '/templates' || route.path.startsWith('/templates/'));
-const onGuidePath = computed(() => route.path === '/guide/mcp');
+const onGuidePath = computed(
+  () => route.path === '/guide' || route.path.startsWith('/guide/'),
+);
 const onShowcasePath = computed(() => route.path === '/showcase');
 const onResumesPath = computed(() => route.path.startsWith('/app/resumes'));
 const onProjectsPath = computed(
   () => route.path.startsWith('/app/projects'),
 );
+const onTracksPath = computed(() => route.path.startsWith('/app/tracks'));
 const onViewsPath = computed(() => route.path.startsWith('/app/views'));
 const onSettingsPath = computed(
   () => route.path.startsWith('/app/settings/sessions'),
@@ -55,6 +72,7 @@ const onMarketingPath = computed(() => (
   || route.path === '/verify'
   || route.path === '/showcase'
   || route.path === '/guide/mcp'
+  || knowledge.value !== null
   || TEMPLATE_PAGE_PATH.test(route.path)
 ));
 const ctaLabel = computed(() => (onMarketingPath.value
@@ -70,12 +88,15 @@ const templatesLinkClass = computed(() => cn(
   linkClass,
   signedIn.value && 'max-sm:hidden',
 ));
+const showcaseLinkClass = computed(() => cn(
+  linkClass,
+  signedIn.value ? 'max-sm:hidden' : 'max-[22.5rem]:hidden',
+));
 const compactLogo = computed(() => !signedIn.value);
 const headerClass = computed(() => cn(
   'flex min-h-14 items-center gap-3 border-b border-border bg-background',
-  'px-[max(1rem,calc((100vw-75rem)/2))] md:min-h-16',
-  'md:px-[max(1.5rem,calc((100vw-75rem)/2))]',
-  'lg:px-[max(2rem,calc((100vw-75rem)/2))]',
+  'md:min-h-16',
+  shellGutters,
   compactLogo.value && 'max-lg:gap-2',
 ));
 const accountButtonClass = 'h-10 px-3';
@@ -86,6 +107,7 @@ const guideLinkClass = computed(() => cn(
 const settingsLinkClass = cn(linkClass, 'max-md:hidden');
 const viewsLinkClass = cn(linkClass, 'max-sm:hidden');
 const projectsLinkClass = cn(linkClass, 'max-md:hidden');
+const tracksLinkClass = cn(linkClass, 'max-[80rem]:hidden');
 </script>
 
 <template>
@@ -118,14 +140,14 @@ const projectsLinkClass = cn(linkClass, 'max-md:hidden');
       >{{ copy.templates }}</NuxtLink>
       <NuxtLink
         :aria-current="onShowcasePath ? 'page' : undefined"
-        :class="templatesLinkClass"
+        :class="showcaseLinkClass"
         to="/showcase"
       >{{ copy.community }}</NuxtLink>
       <NuxtLink
         :aria-current="onGuidePath ? 'page' : undefined"
         :class="guideLinkClass"
-        to="/guide/mcp"
-      >{{ copy.guideMcp }}</NuxtLink>
+        :to="knowledgeIndexPath(shellLocale)"
+      >{{ copy.guide }}</NuxtLink>
       <template v-if="signedIn">
         <NuxtLink
           :aria-current="onResumesPath ? 'page' : undefined"
@@ -137,6 +159,12 @@ const projectsLinkClass = cn(linkClass, 'max-md:hidden');
           :class="projectsLinkClass"
           to="/app/projects"
         >{{ copy.projects }}</NuxtLink>
+        <TracksNavLink
+          :aria-current="onTracksPath ? 'page' : undefined"
+          :class="tracksLinkClass"
+        >
+          {{ copy.tracks }}
+        </TracksNavLink>
         <NuxtLink
           :aria-current="onViewsPath ? 'page' : undefined"
           :class="viewsLinkClass"
@@ -161,20 +189,35 @@ const projectsLinkClass = cn(linkClass, 'max-md:hidden');
         v-if="localized"
         :compact="!signedIn"
         :label="copy.localeLabel"
+        :current="knowledge?.locale"
+        :links="knowledge?.alternates"
         test-id="landing-locale"
         @pointerdown.prevent
       />
       <AccountMenu v-if="signedIn" />
-      <ThemeToggle
-        v-else
-        :locale="shellLocale"
-      />
+      <template v-else>
+        <ThemeToggle
+          class="max-[44rem]:hidden"
+          :locale="shellLocale"
+        />
+        <HeaderMenu
+          :account-links="showSignedOutLinks
+            ? {
+              create: createAccountLink,
+              createLabel: ctaLabel,
+              signIn: signInLink,
+            }
+            : undefined"
+          class="min-[44rem]:hidden"
+          signed-out
+        />
+      </template>
       <template v-if="showSignedOutLinks">
         <NuxtLink
           :class="cn(
             buttonVariants({ variant: 'ghost' }),
             accountButtonClass,
-            hidePhoneAccountLinks && 'max-[44rem]:hidden',
+            'max-[44rem]:hidden',
           )"
           :to="signInLink"
         >{{ copy.signIn }}</NuxtLink>
@@ -182,7 +225,7 @@ const projectsLinkClass = cn(linkClass, 'max-md:hidden');
           :class="cn(
             buttonVariants({ variant: 'default' }),
             accountButtonClass,
-            hidePhoneAccountLinks && 'max-[44rem]:hidden',
+            'max-[44rem]:hidden',
           )"
           :to="createAccountLink"
         >{{ ctaLabel }}</NuxtLink>

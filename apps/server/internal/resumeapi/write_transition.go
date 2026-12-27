@@ -3,7 +3,6 @@ package resumeapi
 import (
 	"context"
 	"errors"
-	"net/http"
 	"time"
 
 	"github.com/google/uuid"
@@ -155,6 +154,9 @@ func (s *Service) executeTransition(ctx context.Context, mutation mutationContex
 				if sessionErr != nil {
 					return resume.StoredResponse{}, publicstate.CommittedState{}, sessionErr
 				}
+				if reviewErr := s.requireStillSaving(transactionMutation, transactionCurrent); reviewErr != nil {
+					return resume.StoredResponse{}, publicstate.CommittedState{}, reviewErr
+				}
 				runResult, runErr := spec.Run.Run(runCtx, qtx, transactionMutation, prepared)
 				if runErr != nil {
 					return resume.StoredResponse{}, publicstate.CommittedState{}, runErr
@@ -206,7 +208,7 @@ func (s *Service) executeTransition(ctx context.Context, mutation mutationContex
 		plan.DiscoveryGeneration = &public.DiscoveryGeneration
 		result, transitionErr = runPlan(plan)
 		if errors.As(transitionErr, &mismatch) {
-			return result, &clientError{Status: http.StatusServiceUnavailable, Code: "public_state_busy", Message: "public state is busy", Headers: map[string]string{"Retry-After": "1"}}
+			return result, publicStateBusy()
 		}
 	}
 	return result, transitionErr

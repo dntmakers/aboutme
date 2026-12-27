@@ -129,6 +129,9 @@ done
 status=0; STUB_OWNED_STATUS=125 run || status=$?; [[ $status == 2 ]] || fail 'watchdog refusal did not exit 2'
 grep -q 'watchdog could not start' "$WORK/out" || fail 'missing watchdog refusal'
 if grep -qE '^(pnpm|ci) ' "$CALL_LOG"; then fail 'work ran after watchdog refusal'; fi
+status=0; STUB_OWNED_STATUS=126 run || status=$?; [[ $status == 2 ]] || fail 'wrapper error did not exit 2'
+grep -q 'wrapper error, not a check failure' "$WORK/out" || fail 'missing wrapper error'
+grep -q 'summary: FAIL wrapper error' "$WORK/out" || fail 'missing wrapper error summary'
 mkdir -p "$repo/.dev/locks"
 old_lock=$repo/.git/aboutme-local-check.lock new_lock=$repo/.dev/locks/local-check.lock
 for held in "$new_lock" "$old_lock"; do

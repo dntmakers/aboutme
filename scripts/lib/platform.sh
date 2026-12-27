@@ -58,17 +58,34 @@ local_check_lock_path() {
   printf '%s/.dev/locks/local-check.lock\n' "${common%/.git}"
 }
 
+PLATFORM_PROBE_SECONDS=30
+
 port_listening() {
-  local listeners
-  if command -v ss >/dev/null; then
-    listeners=$(ss -H -tln "sport = :$1" 2>/dev/null || true)
-  elif command -v lsof >/dev/null; then
-    listeners=$(lsof -nP -iTCP:"$1" -sTCP:LISTEN 2>/dev/null || true)
-  else
-    printf 'ss or lsof is required for port probes\n' >&2
-    return 2
-  fi
-  [ -n "$listeners" ]
+  python3 -I - "$1" "$PLATFORM_PROBE_SECONDS" <<'PY'
+import shutil, subprocess, sys
+port, seconds = sys.argv[1:]
+if shutil.which("ss"):
+    args, statuses = ["ss", "-H", "-tln", "sport = :" + port], (0,)
+elif shutil.which("lsof"):
+    args, statuses = ["lsof", "-nP", "-iTCP:" + port, "-sTCP:LISTEN"], (0, 1)
+else:
+    print("ss or lsof is required for port probes", file=sys.stderr)
+    sys.exit(2)
+try:
+    result = subprocess.run(args, capture_output=True, timeout=float(seconds))
+    if result.returncode not in statuses or result.stderr:
+        print(f"platform: tooling error, not a port result: {args[0]} failed with exit {result.returncode}",
+              file=sys.stderr)
+        sys.exit(2)
+except subprocess.TimeoutExpired as error:
+    print(f"platform: tooling error, not a port result: {args[0]} did not answer within {error.timeout:g} seconds",
+          file=sys.stderr)
+    sys.exit(2)
+except OSError as error:
+    print(f"platform: tooling error, not a port result: {args[0]} failed: {error}", file=sys.stderr)
+    sys.exit(2)
+sys.exit(0 if result.stdout.strip() else 1)
+PY
 }
 
 detach() {
@@ -119,7 +136,7 @@ for _, _, path in sorted(dirs, reverse=True)[keep:]:
 }
 
 platform_process_snapshot() {
-  python3 -I - "$@" <<'PY'
+  PLATFORM_PROBE_SECONDS=$PLATFORM_PROBE_SECONDS python3 -I - "$@" <<'PY'
 import os, re, subprocess, sys
 group = None
 if len(sys.argv) == 3 and sys.argv[1] == "--group":
@@ -133,11 +150,13 @@ if len(sys.argv) > 1:
 try:
     process = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     try:
-        output, errors = process.communicate(timeout=1)
-    except subprocess.TimeoutExpired:
+        output, errors = process.communicate(timeout=float(os.environ["PLATFORM_PROBE_SECONDS"]))
+    except subprocess.TimeoutExpired as error:
         process.kill()
         process.communicate()
-        sys.exit(2)
+        print(f"platform: tooling error, not an identity result: ps did not answer within {error.timeout:g} seconds",
+              file=sys.stderr)
+        sys.exit(3)
     if process.returncode or errors or not output.strip():
         sys.exit(2)
     rows = []
@@ -162,9 +181,9 @@ platform_group_members() {
   local pgid=$1 host
   [[ $pgid =~ ^[1-9][0-9]*$ ]] && [ "$pgid" -gt 1 ] || return 2
   host=$(uname -s) || return 2
-  python3 -I - "$pgid" "$host" <<'PY'
+  python3 -I - "$pgid" "$host" "$PLATFORM_PROBE_SECONDS" <<'PY'
 import re, subprocess, sys
-group, host = sys.argv[1:]
+group, host, seconds = sys.argv[1:]
 if host == "Darwin":
     args = ["ps", "-ww", "-x", "-g", group, "-o", "pid=,pgid="]
 elif host == "Linux":
@@ -172,11 +191,16 @@ elif host == "Linux":
 else:
     sys.exit(2)
 try:
-    result = subprocess.run(args, capture_output=True, text=True, timeout=1)
+    try:
+        result = subprocess.run(args, capture_output=True, text=True, timeout=float(seconds))
+    except subprocess.TimeoutExpired as error:
+        print(f"platform: tooling error, not an identity result: ps did not answer within {error.timeout:g} seconds",
+              file=sys.stderr)
+        sys.exit(3)
     if result.stderr:
         sys.exit(2)
     if not result.stdout.strip():
-        # BSD ps returns 1 when its explicit selection matches no processes.
+        # BSD ps returns 1 when its explicit selection matches no processes (ps(1)).
         sys.exit(0 if host == "Darwin" and result.returncode == 1 else 2)
     if result.returncode:
         sys.exit(2)
@@ -201,9 +225,9 @@ PY
 platform_listener_pids() {
   local host
   host=$(uname -s) || return 2
-  python3 -I - "$1" "$host" <<'PY'
+  python3 -I - "$1" "$host" "$PLATFORM_PROBE_SECONDS" <<'PY'
 import re, subprocess, sys
-port, host = sys.argv[1:]
+port, host, seconds = sys.argv[1:]
 if not port.isdecimal() or not 1 <= int(port) <= 65535:
     sys.exit(2)
 if host == "Linux":
@@ -213,7 +237,12 @@ elif host == "Darwin":
 else:
     sys.exit(2)
 try:
-    result = subprocess.run(args, capture_output=True, text=True, timeout=1)
+    try:
+        result = subprocess.run(args, capture_output=True, text=True, timeout=float(seconds))
+    except subprocess.TimeoutExpired as error:
+        print(f"platform: tooling error, not an identity result: {args[0]} did not answer within {error.timeout:g} seconds",
+              file=sys.stderr)
+        sys.exit(3)
     if result.stderr or result.returncode not in ([0, 1] if host == "Darwin" else [0]):
         sys.exit(2)
     if not result.stdout:
@@ -258,18 +287,18 @@ PY
 platform_validate_anchor() {
   local pgid=$1 expected=$2 row pid ppid actual_group uid sid state command
   [[ $pgid =~ ^[1-9][0-9]*$ ]] && [ "$pgid" -gt 1 ] || return 1
-  row=$(platform_process_snapshot "$pgid") || return 1
+  row=$(platform_process_snapshot "$pgid") || return
   read -r pid ppid actual_group uid sid state command <<<"$row"
   [ "$pid" = "$pgid" ] && [ "$actual_group" = "$pgid" ] && [ "$sid" = "$pgid" ] &&
     [ "$uid" = "$EUID" ] && [[ $state != [ZX]* ]] && [ "$command" = "$expected" ]
 }
 
 platform_signal_group() {
-  local signal=$1 pgid=$2 expected=$3 own
+  local signal=$1 pgid=$2 expected=$3 row own
   case $signal in TERM | KILL) ;; *) return 1 ;; esac
   [[ $pgid =~ ^[1-9][0-9]*$ ]] && [ "$pgid" -gt 1 ] || return 1
-  own=$(ps -o pgid= -p "$BASHPID" 2>/dev/null) || return 1
-  own=${own//[[:space:]]/}
+  row=$(platform_process_snapshot "$BASHPID") || return
+  read -r _ _ own _ <<<"$row"
   [[ $own =~ ^[1-9][0-9]*$ ]] && [ "$own" != "$pgid" ] || return 1
   platform_validate_anchor "$pgid" "$expected" || return 1
   kill -"$signal" -- "-$pgid"

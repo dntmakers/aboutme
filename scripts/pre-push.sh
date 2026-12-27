@@ -35,6 +35,7 @@ outer() {
   0 | 1 | 2) exit "$status" ;;
   75) say "another local check held $LOCK or the lock could not be acquired; try again later"; exit 2 ;;
   125) say "refused: watchdog could not start"; exit 2 ;;
+  126) say "wrapper error, not a check failure: the watchdog could not verify process ownership; the result is unknown"; exit 2 ;;
   *) say "FAIL: watchdog stopped the check (exit $status)"; exit 1 ;;
   esac
 }
@@ -68,6 +69,7 @@ filter() {
 }
 
 declare -a CHANGED=() TOUCHED=()
+BASE_COMMIT=
 
 collect_changes() {
   local base
@@ -76,6 +78,7 @@ collect_changes() {
     exit 2
   }
   base=$(git merge-base "$BASE_REF" HEAD)
+  BASE_COMMIT=$base
   say "base $base ($BASE_REF merge-base)"
   mapfile -t TOUCHED < <(
     {
@@ -510,6 +513,21 @@ check_shell() {
   fi
 }
 
+check_secrets() {
+  local count
+  count=$(git rev-list --count "$BASE_COMMIT..HEAD")
+  if ((count == 0)); then
+    record gitleaks skip "no commits to push"
+    return
+  fi
+  if ! command -v gitleaks >/dev/null; then
+    record gitleaks FAIL "gitleaks is not installed; a pushed secret is public before CI scans it"
+    return
+  fi
+  run gitleaks "$count commit(s)" gitleaks git --redact --no-banner \
+    --log-opts="--full-history --diff-filter=tuxdb $BASE_COMMIT..HEAD" .
+}
+
 report() {
   local line
   say "summary"
@@ -519,6 +537,7 @@ report() {
 
 capped() {
   collect_changes
+  check_secrets
   check_web
   check_docs
   check_go

@@ -30,6 +30,8 @@ import {
   type SecondFactorPendingStatus,
   useSecondFactorPending,
 } from '../../composables/secondFactorPending';
+import { authPath, isIosAppFlow } from '../../utils/nativeApp';
+import { adoptSignIn } from '../../composables/useAuth';
 
 const { locale } = useLocale();
 const copy = computed(() => secondFactorCopy[locale.value]);
@@ -69,9 +71,16 @@ const hasUnknownMethod = computed(() => (status.value?.methods ?? []).some(
   (method) => !isKnownPendingMethod(method),
 ));
 
-const expiredTarget = computed(() => (purpose.value === 'reauth'
-  ? '/app/settings/sessions?error=authentication_required'
-  : '/login?error=authentication_required'));
+const expiredTarget = computed(() => {
+  if (purpose.value === 'reauth') {
+    return '/app/settings/sessions?error=authentication_required';
+  }
+  const next = validateReturnPath(status.value?.returnPath);
+  if (next === null || !isIosAppFlow({ next })) {
+    return '/login?error=authentication_required';
+  }
+  return `${authPath('/login', next, true)}&error=authentication_required`;
+});
 
 const totpErrorText = computed<string | null>(() => {
   if (totpCooldownSeconds.value !== null) {
@@ -123,6 +132,7 @@ async function load(): Promise<void> {
 onMounted(load);
 
 async function afterSuccess(): Promise<void> {
+  await adoptSignIn();
   const target = validateReturnPath(status.value?.returnPath)
     ?? DEFAULT_RETURN_PATH;
   if (isAppRoute(target)) {

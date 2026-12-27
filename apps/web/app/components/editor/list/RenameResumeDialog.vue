@@ -36,10 +36,14 @@ function submit(): void {
     emit('submit', props.item.id, title.value);
   }
 }
+
+const unsaved = computed(
+  () => props.item !== null && title.value !== props.item.title);
 </script>
 
 <template>
   <FormDialog
+    :unsaved="unsaved"
     :open="item !== null"
     :title="copy.renameTitle"
     :description="copy.renameDescription"

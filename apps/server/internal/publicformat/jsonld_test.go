@@ -105,3 +105,25 @@ func TestJSONLDSameAsMatchesTheSharedRendererCorpus(t *testing.T) {
 		t.Fatalf("sameAs = %v, want %v", got, corpus.SameAs)
 	}
 }
+
+func TestJSONLDNameFollowsTheResumeLanguage(t *testing.T) {
+	origin, err := publicresume.ParsePublicOrigin("https://aboutme.example", "production")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct{ lng, want string }{
+		{"vi", `"name":"Khoa — CV"`},
+		{"vi-VN", `"name":"Khoa — CV"`},
+		{"fr", `"name":"Khoa — Resume"`},
+	} {
+		got, err := JSONLD(publicresume.PublicResume{Slug: "khoa", Lng: test.lng, Document: publicresume.PublicResumeDocument{
+			PersonalDetails: publicresume.PublicPersonalDetails{FullName: "Khoa"},
+		}}, origin, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(got.JSON), test.want) {
+			t.Errorf("%s: JSON-LD %s lacks %s", test.lng, got.JSON, test.want)
+		}
+	}
+}

@@ -9,6 +9,7 @@ import InspectorPanel from '../InspectorPanel.vue';
 import TextField from '../../app/TextField.vue';
 import ContactList from './ContactList.vue';
 import ResumeLanguageField from './ResumeLanguageField.vue';
+import WaitingNotice from '../proposals/WaitingNotice.vue';
 import type { FieldIntent } from './fieldIntent';
 
 const props = defineProps<{
@@ -174,6 +175,7 @@ function messageForCode(code: string): string {
     :title="copy.personal.title"
     title-id="personal-details-title"
   >
+    <WaitingNotice />
     <ResumeLanguageField
       :lng="lng"
       @change="editLanguage"

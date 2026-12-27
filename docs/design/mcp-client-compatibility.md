@@ -115,24 +115,27 @@ The consent page adds one line under the client name, from the validated
 redirect URI of the request:
 
 - `https` redirect: “Sau khi cho phép, bạn sẽ quay lại {host}.” / “After you
-  approve, you return to {host}.”
-- Loopback redirect: “Sau khi cho phép, bạn quay lại một ứng dụng trên máy tính
-  này ({redirect_host}).” / “After you approve, you return to an app on this
-  computer ({redirect_host}).”
+  allow, you return to {host}.”
+- Loopback redirect: “Sau khi cho phép, bạn quay lại trợ lý đang chạy trên thiết
+  bị này.” / “After you allow, you return to the assistant running on this
+  device.” Under it, in 14 px: “Địa chỉ trên thiết bị này: {redirect_host}” /
+  “Address on this device: {redirect_host}”.
 
-The host is rendered as text. Loopback omits the port and displays `localhost`,
-`127.0.0.1`, or `[::1]` from the validated redirect. The owner approved the
-loopback-hostname addition on 2026-10-14 for the CIMD release, including this
-shared DCR line. The [MCP authorization specification][mcp-auth] requires the
-redirect host on the consent screen. The consent API needs no change: the page
-already holds the validated `redirect_uri`.
+The host is rendered as text. A loopback address always means the device the
+browser runs on, so the line says “device”, true on a phone and a computer, and
+the address stands apart as a detail. Loopback omits the port and displays
+`localhost`, `127.0.0.1`, or `[::1]` from the validated redirect. The owner
+approved the loopback-hostname addition on 2026-10-14 for the CIMD release,
+including this shared DCR line. The [MCP authorization specification][mcp-auth]
+requires the redirect host on the consent screen. The consent API needs no
+change: the page already holds the validated `redirect_uri`.
 
 ### 7. Grant limit message
 
 Consent refused by the ten-grant limit gets its own closed code,
-`agent_limit_reached`, and the page says: “Bạn đã có 10 trợ lý được kết nối. Thu
-hồi một trợ lý trong Cài đặt rồi thử lại.” / “You already have 10 connected
-agents. Revoke one in Settings, then try again.” with a link to
+`agent_limit_reached`, and the page says: “Bạn đã có 10 trợ lý AI được kết nối.
+Thu hồi một trợ lý trong Cài đặt rồi thử lại.” / “You already have 10 connected
+AI assistants. Revoke one in Settings, then try again.” with a link to
 `/app/settings/sessions`. OpenAPI gains the code on the consent operation.
 
 ### 8. Unknown client at the token endpoint

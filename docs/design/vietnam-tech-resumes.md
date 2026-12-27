@@ -285,8 +285,8 @@ security operations center.
 
 ## Sources
 
-- ETS Global, TOEIC Listening and Reading test:
-  <https://www.etsglobal.org/ie/en/test-type-family/toeic-listening-and-reading-test>
+- ETS, TOEIC Listening and Reading test (total score 10 to 990):
+  <https://www.eu.ets.org/toeic/about/listening-reading.html>
 - IELTS, scoring in detail:
   <https://ielts.org/take-a-test/your-results/ielts-scoring-in-detail>
 - JLPT, N1 to N5 level summary: <https://www.jlpt.jp/e/about/levelsummary.html>

@@ -168,10 +168,8 @@ After each deploy, on a fictional published resume, evidence under
    `invalid` for the collect.
 4. Share the link in a Zalo draft and a Messenger draft: "Shared in Zalo" and
    "Shared in Facebook" appear; confirm Zalo's user agent token.
-5. From an EC2 instance with headless Chromium: `bot` or `datacenter` rises.
-6. The CloudWatch metrics of the two label rules show matches, and no rule
-   blocks.
-7. Sign in to view, in its release, after the flag is on: anonymous `/{slug}`,
+5. Open the resume with headless Chromium: `crawler` rises.
+6. Sign in to view, in its release, after the flag is on: anonymous `/{slug}`,
    JSON, photo, PDF, view start, and live stream are gated; Google and LinkedIn
    sign-in each show the resume and the invite after scrolling; closing the
    invite keeps it closed on reload; no row or log line names the viewer;

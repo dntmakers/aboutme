@@ -32,9 +32,15 @@ export function faviconEmojiIssue(value: string): FaviconEmojiIssue | null {
   return value.trim() === '' || isSingleEmoji(value) ? null : 'invalid_emoji';
 }
 
-export function defaultPublicTitle(fullName: string | undefined): string {
+export function defaultPublicTitle(
+  fullName: string | undefined,
+  lng: string | undefined,
+): string {
+  const document = lng?.split('-', 1)[0]?.toLowerCase() === 'vi'
+    ? 'CV'
+    : 'Resume';
   const name = fullName?.trim() ?? '';
-  return name === '' ? 'Resume' : `${name} — Resume`;
+  return name === '' ? document : `${name} — ${document}`;
 }
 
 export interface PublicPageFields {

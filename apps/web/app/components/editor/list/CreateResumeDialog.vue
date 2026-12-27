@@ -4,7 +4,10 @@ import { loadSample, type SampleLanguage } from '@aboutme/schema/samples';
 import type { OpaqueCreateOutcome } from '../../../editor/coordinator';
 import FormDialog from '@/components/app/FormDialog.vue';
 import FormField from '@/components/app/FormField.vue';
+import OpenSignIn from '@/components/app/OpenSignIn.vue';
 import SelectField from '@/components/app/SelectField.vue';
+import StatusBanner from '@/components/app/StatusBanner.vue';
+import KnowledgeLink from '@/components/knowledge/KnowledgeLink.vue';
 import SheetThumbnail from '@/components/templates/SheetThumbnail.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,14 +21,14 @@ import {
   resumeLanguageOptionsForLocale,
 } from '../resumeLanguage';
 import { resumeCreateCopy } from '@/i18n/resume-create';
-import LocaleToggle from '@/components/app/LocaleToggle.vue';
-import { shellCopy } from '@/i18n/shell';
 
 const props = defineProps<{
   open: boolean;
   busy: boolean;
   retained: OpaqueCreateOutcome | null;
   resumeCount?: number;
+  message?: string | null;
+  sessionLost?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -146,10 +149,15 @@ function persona(templateId: string): string {
     ? ''
     : sampleRole(template, sampleLanguage.value, 'en') ?? '';
 }
+
+const unsaved = computed(() => props.open && (
+  (titleEdited.value && title.value.trim() !== '')
+  || otherLanguage.value.trim() !== ''));
 </script>
 
 <template>
   <FormDialog
+    :unsaved="unsaved"
     :open="open"
     :class="mode === 'sample' && retained === null
       ? 'create-resume-dialog--samples sm:max-w-[760px]'
@@ -166,12 +174,6 @@ function persona(templateId: string): string {
     @cancel="emit('close')"
     @submit="submit"
   >
-    <template #header-actions>
-      <LocaleToggle
-        :label="shellCopy[locale].localeLabel"
-        @pointerdown.prevent
-      />
-    </template>
     <template v-if="retained !== null">
       <p role="alert">
         {{ copy.uncertain }}
@@ -266,6 +268,10 @@ function persona(templateId: string): string {
         name="lng"
         :options="languageOptions"
       />
+      <KnowledgeLink
+        class="-mt-2"
+        slug="resume-language"
+      />
       <FormField
         v-if="languageChoice === OTHER_LANGUAGE"
         :error="otherError"
@@ -287,6 +293,14 @@ function persona(templateId: string): string {
         </template>
       </FormField>
     </template>
+    <StatusBanner
+      v-if="retained === null && message"
+      kind="error"
+      testid="create-resume-error"
+    >
+      {{ message }}
+      <OpenSignIn v-if="sessionLost" />
+    </StatusBanner>
     <template
       v-if="retained !== null"
       #footer
@@ -309,7 +323,7 @@ function persona(templateId: string): string {
     </template>
     <template
       v-else
-      #footer
+      #footer="{ cancel }"
     >
       <div class="flex flex-col gap-2 sm:mr-auto sm:gap-1 sm:self-center">
         <NuxtLink
@@ -332,7 +346,7 @@ function persona(templateId: string): string {
         type="button"
         variant="outline"
         data-action="create-cancel"
-        @click="emit('close')"
+        @click="cancel"
       >
         {{ copy.cancel }}
       </Button>

@@ -6,16 +6,17 @@ produces the same document everywhere.
 
 ## Application surfaces
 
-| Surface            | Route class                                                                        | Rendering model                                              |
-| ------------------ | ---------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| Landing and auth   | `/`, `/login`, `/register`, `/verify-email`, `/forgot-password`, `/reset-password` | Nuxt SSR                                                     |
-| Legal              | `/privacy`, `/terms`                                                               | Nuxt SSR; static, no data fetch                              |
-| Agent consent      | `/authorize`                                                                       | Nuxt page; session required, decision posted client-side     |
-| Account and editor | `/app/**`                                                                          | Client application; authenticated requests never run in SSR  |
-| LinkedIn import    | `/app/import/linkedin`                                                             | Client only (`ssr: false`); the only route that loads pdf.js |
-| Public resume      | `/{slug}`                                                                          | Nuxt SSR followed by client hydration and live refetch       |
-| Print              | `/print/**`                                                                        | Internal Nuxt route gated by one Go-issued render capability |
-| Unknown SSR paths  | Catch-all after existing Nuxt pages; client-rendering rules still apply            | Existing error page; HTTP 404                                |
+| Surface             | Route class                                                                        | Rendering model                                              |
+| ------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Landing and auth    | `/`, `/login`, `/register`, `/verify-email`, `/forgot-password`, `/reset-password` | Nuxt SSR                                                     |
+| Legal and MCP guide | `/privacy`, `/terms`, `/guide/mcp`                                                 | Nuxt SSR; one browser read of the public capabilities        |
+| Knowledge           | `/guide`, `/guide/en`, `/guide/{article}`, `/guide/en/{article}`                   | Nuxt SSR; static, no data fetch                              |
+| Agent consent       | `/authorize`                                                                       | Nuxt page; session required, decision posted client-side     |
+| Account and editor  | `/app/**`                                                                          | Client application; authenticated requests never run in SSR  |
+| LinkedIn import     | `/app/import/linkedin`                                                             | Client only (`ssr: false`); the only route that loads pdf.js |
+| Public resume       | `/{slug}`                                                                          | Nuxt SSR followed by client hydration and live refetch       |
+| Print               | `/print/**`                                                                        | Internal Nuxt route gated by one Go-issued render capability |
+| Unknown SSR paths   | Catch-all after existing Nuxt pages; client-rendering rules still apply            | Existing error page; HTTP 404                                |
 
 The error page never shows an error's message or stack. Hydration diagnostics on
 the public resume carry no URL, response body, or resume data.
@@ -59,17 +60,20 @@ Nuxt reads `GET /api/v1/capabilities` only in the browser after hydration. A
 failed read is treated as every capability false.
 
 Every page title follows `<page> · aboutme.vn`; the homepage uses its own
-headline title, and the editor uses the resume title. Only `/`, `/privacy`, and
-`/terms` are indexable. Each carries a meta description, a canonical link to
-`https://aboutme.vn/<path>`, Open Graph and Twitter card tags, and a 1200 × 630
-Open Graph image in the page language, `/og-image-v8.jpg` in Vietnamese or
-`/og-image-v7-en.jpg` in English ([docs/brand](../brand/README.md)); the
-homepage also carries a JSON-LD graph of WebSite, Organization, and a free
-WebApplication, with no ratings, reviews, or counts. Every other Nuxt route
-sends `robots: noindex`, and `/app/**`, whose first HTML is a client-rendered
-shell, also sends the `X-Robots-Tag: noindex` header. The interface language is
-a cookie with no per-language URL, so there is no hreflang and crawlers read the
-Vietnamese default.
+headline title, and the editor uses the resume title. The indexable routes are
+`/`, `/privacy`, `/terms`, `/verify`, `/guide/mcp`, the Library and template
+pages, and the [Knowledge](knowledge.md) index and published articles. Each
+carries a meta description, a canonical link to `https://aboutme.vn/<path>`,
+Open Graph and Twitter card tags, and a 1200 × 630 Open Graph image in the page
+language, `/og-image-v8.jpg` in Vietnamese or `/og-image-v7-en.jpg` in English
+([docs/brand](../brand/README.md)); the homepage also carries a JSON-LD graph of
+WebSite, Organization, and a free WebApplication, with no ratings, reviews, or
+counts. Every other Nuxt route sends `robots: noindex`, and `/app/**`, whose
+first HTML is a client-rendered shell, also sends the `X-Robots-Tag: noindex`
+header. The interface language is a cookie with no per-language URL, so those
+pages have no hreflang and crawlers read the Vietnamese default. Knowledge pages
+take their language from the address and carry `hreflang` pairs
+([SEO](knowledge.md#seo-and-discovery)).
 
 ## Application UI
 
@@ -272,10 +276,11 @@ forbidden.
   `margin-y`. The container is `.template-paper`, so the width excludes the
   scrollbar. The PDF and print routes, the editor's paged preview, and the
   template detail's stored PDF page images keep the template margin.
-- The public page `<title>` is the owner's page title or `<full name> — Resume`.
-  When the owner sets an emoji, the page links it as an SVG `data:` icon. The
-  server computes both exact values; the renderer writes them and the public
-  HTML validator accepts nothing else
+- The public page `<title>` is the owner's page title or the default:
+  `<full name> — CV` for a Vietnamese resume and `<full name> — Resume` for any
+  other, or `CV` or `Resume` without a name. When the owner sets an emoji, the
+  page links it as an SVG `data:` icon. The server computes both exact values;
+  the renderer writes them and the public HTML validator accepts nothing else
   ([ADR 0014](../adr/0014-public-page-head-and-link-preview.md)).
 - When download is enabled, the public page shows a link to its own PDF
   (`/api/v1/public/resumes/{slug}/pdf`) in the page bar above the resume, at the

@@ -101,3 +101,13 @@ SOFTWARE.
   Extended_Pictographic property only.
 - Licence: [Unicode License v3](https://www.unicode.org/license.txt). Copyright
   © 1991-2025 Unicode, Inc.
+
+## Common-password blocklist
+
+- Files: `apps/server/internal/password/blocklist/source/`, compiled to the
+  `digests.bin` the server binary embeds.
+- Source: [SecLists](https://github.com/danielmiessler/SecLists) at commit
+  `eedc5117`, file `100k-most-used-passwords-NCSC.txt`. Copyright (c) 2018
+  Daniel Miessler.
+- Licence: MIT, per `source/LICENSE`.
+- Changes: the list is stored as SHA-256 digests of the NFC form of each entry.

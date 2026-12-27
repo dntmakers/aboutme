@@ -1,3 +1,4 @@
+import { knowledgePaths } from '../knowledge/paths';
 import type { Locale } from './locale';
 import type { WorkspaceCopy } from './workspace';
 
@@ -14,6 +15,7 @@ const indexablePaths: ReadonlySet<string> = new Set([
   '/terms',
   '/verify',
   '/guide/mcp',
+  ...knowledgePaths,
 ]);
 
 const GALLERY_PATH = /^\/templates(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)?$/u;
@@ -32,8 +34,11 @@ type WorkspaceTitles = {
   readonly editor: string;
   readonly settings: string;
   readonly authorize: string;
+  readonly authorizeApp: string;
   readonly views: string;
   readonly projects: string;
+  readonly skills: string;
+  readonly tracks: string;
 };
 
 export const workspaceTitles: WorkspaceCopy<WorkspaceTitles> = {
@@ -42,18 +47,24 @@ export const workspaceTitles: WorkspaceCopy<WorkspaceTitles> = {
     newResume: pageTitle('Tạo CV'),
     editor: pageTitle('CV'),
     settings: pageTitle('Cài đặt'),
-    authorize: pageTitle('Cấp quyền cho tác nhân'),
+    authorize: pageTitle('Cấp quyền cho trợ lý AI'),
+    authorizeApp: pageTitle('Tiếp tục vào ứng dụng'),
     views: pageTitle('Lượt xem'),
     projects: pageTitle('Dự án'),
+    skills: pageTitle('Kỹ năng'),
+    tracks: pageTitle('Nhật ký'),
   },
   en: {
     resumes: pageTitle('Resumes'),
     newResume: pageTitle('New resume'),
     editor: pageTitle('Resume'),
     settings: pageTitle('Settings'),
-    authorize: pageTitle('Authorize an agent'),
+    authorize: pageTitle('Authorize an AI assistant'),
+    authorizeApp: pageTitle('Continue to the app'),
     views: pageTitle('Views'),
     projects: pageTitle('Projects'),
+    skills: pageTitle('Skills'),
+    tracks: pageTitle('Tracks'),
   },
 };
 

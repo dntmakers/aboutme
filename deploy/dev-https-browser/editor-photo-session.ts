@@ -259,7 +259,7 @@ export async function provePhotoSessionPersistence(
     state.editorDiagnosticStage = 'session-reauth-headline';
     await expectHeadlineOrDiagnose(state, page, 'session-reauth');
     state.editorDiagnosticStage = 'session-resume';
-    await page.getByRole('button', { name: 'Resume after sign-in' }).press('Enter');
+    await page.getByRole('button', { name: 'I signed in, continue' }).press('Enter');
     state.editorDiagnosticStage = 'session-resume-saved';
     await expectSavedOrDiagnose(state, page, 'session-resume');
     state.editorDiagnosticStage = 'session-resume-headline';

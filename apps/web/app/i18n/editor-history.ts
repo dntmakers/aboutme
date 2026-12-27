@@ -95,8 +95,8 @@ export const editorHistoryCopy: WorkspaceCopy<EditorHistoryCopy> = {
     backToEditing: 'Quay lại chỉnh sửa',
     restore: 'Khôi phục',
     restoreBlocked:
-      'Hãy lưu hoặc giải quyết các thay đổi và chờ kiểm tra phiên thành công '
-      + 'trước khi khôi phục.',
+      'Chờ CV lưu xong rồi mới khôi phục được. Nếu có thông báo ở trên hoặc '
+      + 'một ô bạn điền chưa xong, hãy xử lý trước.',
     deleteVersionLabel: 'Xóa phiên bản này',
     restoreTitle: (time) => `Khôi phục phiên bản lúc ${time}?`,
     restorePublic: (link) =>
@@ -188,8 +188,8 @@ export const editorHistoryCopy: WorkspaceCopy<EditorHistoryCopy> = {
     backToEditing: 'Back to editing',
     restore: 'Restore',
     restoreBlocked:
-      'Save or resolve changes and wait for the session check to succeed '
-      + 'before restoring.',
+      'You can restore once the resume is saved. If a notice shows above, or '
+      + 'you left a field half filled in, finish that first.',
     deleteVersionLabel: 'Delete this version',
     restoreTitle: (time) => `Restore the version from ${time}?`,
     restorePublic: (link) =>

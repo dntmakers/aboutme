@@ -73,8 +73,87 @@ reconciliation. An unresolved write retains the operation fence and capacity.
 Known, quiescent deletion releases them before public proof and the media sweep.
 The daily `aboutme-operation-retention.timer` erases expired personal evidence
 at 180 days; abort can close an evidence-expired request only after quiescence.
-Ordinary installation refuses unresolved requests and preserves saved state. Key
-rotations and their repair/archive procedures ship separately.
+Ordinary installation refuses unresolved requests and preserves saved state.
+
+### Key rotations
+
+Rotations need a live release of v0.10.9 or later and the matching host bundle.
+Before the first one, complete every item and approve the step list in
+[key rotation proofs](key-rotation-proofs.md).
+
+- **Units:** install the bundle before you deploy that release. `plan` refuses
+  until a deploy renders the current Caddy unit; redeploy the live tag to do so.
+- **Flags:** `plan` and `apply` refuse if `flags.env` differs from what the app
+  last started with, or the deployer's checks fail. Redeploy the live tag first.
+- **TOTP:** follow [TOTP key rotation](totp-keys.md#key-rotation).
+- **View pass:** ends every viewer's pass at once. Account sessions stay. It
+  uses the same preparation, recovery copy, and `status` and `resume` loop, with
+  one maintenance window and no `retire`:
+
+```sh
+bash deploy/vn/scripts/operations.sh plan view-pass-rotate
+bash deploy/vn/scripts/operations.sh apply <id> --confirm 'end-all-view-passes:<id>:<tag>'
+```
+
+The view-pass proofs keep one old pass and compare it with a fresh one after the
+change. If that old pass is lost or expires, run `abort`: the new key stays live
+and the request closes `unverified`. Plan another rotation to get the proof. The
+old key never returns.
+
+After every completed or `unverified` rotation, replace the encrypted secrets
+copy in `aboutme-infra`, using a fresh output path:
+
+```sh
+bash deploy/vn/scripts/secrets.sh age-copy "$AGE_RECIPIENT" "$ENCRYPTED_BACKUP"
+```
+
+An older copy lacks the current TOTP key. The copy never contains
+`view-pass-key`, but one taken before v0.10.9 can: never restore that file. On a
+rebuilt host, `secrets.sh generate` makes a fresh key.
+
+### Repair a rotation that cannot serve
+
+Use this only when `resume` cannot start the saved release or the installed
+runner is broken. The fence and maintenance page stay up throughout.
+
+1. From clean, current reviewed `main` with green CI, write the bundle on the
+   laptop. Name a new tag only when the image must change; the script then
+   checks its eligibility, digests and provenance:
+
+   ```sh
+   bundle=$(mktemp -d)
+   bash deploy/vn/scripts/repair-bundle.sh "$bundle" '<reason>' [<new-tag>]
+   ```
+
+2. Copy it to a new root-only directory on the host:
+
+   ```sh
+   tar -C "$bundle" -cf - . | ssh -p "${SSH_PORT:-22922}" "aboutme-admin@$DEPLOY_HOST" \
+     'sudo sh -c "umask 077 && mkdir /root/rotation-repair && tar -C /root/rotation-repair --no-same-owner -xf -"'
+   ```
+
+3. On the host, pull the new images, if any, then apply:
+
+   ```sh
+   sudo jq -r '.release | select(.) | .server_image, .web_image, .caddy_image' /root/rotation-repair/repair.json |
+     sudo xargs -rn1 podman pull --quiet --arch amd64
+   sudo bash /root/rotation-repair/operation-repair.sh apply <id> /root/rotation-repair
+   ```
+
+4. Restart the proof script if the image changed, then continue with `resume`
+   from `maintenance`, which needs a new `maintenance pass`.
+5. After `serving pass`, run `resume` once more, wait for it to stop, and record
+   the result before `retire`. In the second TOTP window, or for a view pass,
+   record it after the request closes:
+
+   ```sh
+   sudo /usr/local/lib/aboutme/operation-repair.sh verify <id>
+   ```
+
+A refusal names its reason; before the first key change it also leaves `abort`
+available. A failed repair keeps the fence: run the same command with the same
+bundle. Repair never changes a key or the release floor. When the request
+closes, remove `/root/rotation-repair` and `$bundle`.
 
 ## Failed deploy
 
@@ -107,6 +186,27 @@ claim a completed drill from backup configuration alone. It reads the repository
 and touches nothing in production. Nothing prints row data, a key, or the
 decrypted archive, and the temporary directory and container go away on failure
 too.
+
+### Restore rotation keys
+
+A database restore can need a TOTP key that a rotation retired. Under
+maintenance, on the restored host, decrypt a retained recovery copy with the
+separately held age identity. Pipe the plaintext into a new root-only directory
+on the encrypted secrets mount; never write it to a terminal or another path:
+
+```sh
+sudo install -d -m 0700 /etc/aboutme/secrets/restore
+<decrypt-command> | sudo /usr/local/lib/aboutme/operation-archive.sh unpack /etc/aboutme/secrets/restore
+<key-id-query> | sudo /usr/local/lib/aboutme/operation-archive.sh ring /etc/aboutme/secrets/restore
+```
+
+`<key-id-query>` prints the distinct key IDs of every credential and enrollment
+row, including expired enrollments, and nothing else. `ring` prints the active
+and previous slots to install, or refuses when the copy does not cover those
+rows. Then try another retained copy; never combine two. The archive restores no
+view-pass key: generate a new one. Follow the
+[restore contract](../design/vietnam-host-operations-recovery.md#recovery-archive)
+before the host serves. Delete the directory before you run `age-copy`.
 
 The
 [CrowdSec reset procedure](crowdsec-postgresql.md#reset-after-a-cluster-restore)
@@ -178,15 +278,15 @@ Host alarms use `aboutme-watch.timer`, `aboutme-watch.service`, and
 
 ### Unit failures
 
-Operation request and retention units also trigger `OnFailure=` mail. Their
+Operation request and retention units also trigger `OnFailure=` alerts. Their
 journal output contains no target or raw command diagnostics; inspect closed
 status and the root-only audit for an operation outcome. Media sweep failures
 leave physical cleanup pending.
 
-Unit failures also trigger mail through `OnFailure=`. `alert.sh` sends through
-Bizfly SMTP with `msmtp`, at most once per condition per UTC day. A send failure
-removes the stamp so a later call can retry. Mail carries names and counts,
-never raw journal lines or personal data. Read details on the host:
+Unit failures also trigger alerts through `OnFailure=`. `alert.sh` sends through
+Telegram, at most once per condition per UTC day. A send failure removes the
+stamp so a later call can retry. Alerts carry names and counts, never raw
+journal lines or personal data. Read details on the host:
 
 ```sh
 sudo journalctl -u aboutme-watch -u aboutme-server --since -30min
@@ -195,15 +295,15 @@ sudo systemctl list-timers 'aboutme-*'
 
 ### Coraza logs
 
-Each watcher run journals hourly totals without sending mail:
+Each watcher run journals hourly totals without sending an alert:
 
 ```sh
 sudo journalctl -u aboutme-watch --since -1h -o cat
 ```
 
 `coraza counts in the last hour: matches=N unparsed=N diagnostics=N` is the only
-output, including zeros. Malformed logs or unknown record kinds still send
-`coraza-log-invalid` mail; inspect the WAF log format and reader on the host.
+output, including zeros. Malformed logs or unknown record kinds still send a
+`coraza-log-invalid` alert; inspect the WAF log format and reader on the host.
 
 Coraza counts rule-match records, not distinct requests. Inspect current and
 rotated serving and maintenance metadata logs on tmpfs at
@@ -274,6 +374,15 @@ Use the GreenNode API to reboot the server. Chromium's two-second version probe
 timed out at boot; startup allows one timeout retry in a four-second probe
 budget, plus joined teardown. Inspect the journal and fence before restarting
 `aboutme-server`, then check public readiness.
+
+If `/srv/data/host-operations/key-change.json` exists after a reboot, a key
+change was interrupted. The app and the 503 page both stay down, while
+PostgreSQL and CrowdSec run. Read the request ID from
+`sudo /usr/local/lib/aboutme/fence.sh read`, then run
+`operations.sh resume <id>`; it finishes the change and starts the app. If that
+fails, use [repair](#repair-a-rotation-that-cannot-serve). If
+`/var/lib/aboutme/database-change.json` exists, a migration did not finish:
+follow [Failed deploy](deploy.md#failed-deploy). Remove neither marker by hand.
 
 ## Healthy state
 

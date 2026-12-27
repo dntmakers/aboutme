@@ -792,7 +792,7 @@ shard_proofs=$(
 [ -n "$shard_proofs" ] || fail "the proof shard maps are empty"
 expected_proofs=$(
   printf '%s\n' auth editor entry exports linkedin linkedin-import mcp mcp-sdk \
-    mcp-ts-sdk password privacy public publish sample-start transport \
+    mcp-ts-sdk password privacy public publish sample-start shared-review transport \
     "$shard_proofs" | LC_ALL=C sort
 )
 actual_proofs=$(awk '$1 == "proofs:" { for (i = 2; i <= NF; i++) {
@@ -847,14 +847,14 @@ grep -Fq '      - dev-https-proofs' <<<"$CI_JOB" ||
 
 assert_skip_permissions() {
   grep -Fq '$selection == "prose" and $event == "pull_request"' <<<"$1" &&
-    grep -Fq '(.key | IN("macos-tooling", "vn-infra", "server", "server-integration", "server-resumeapi", "web", "web-e2e", "dev-https-proofs"))' <<<"$1" &&
+    grep -Fq '(.key | IN("macos-tooling", "vn-infra", "server", "server-integration", "server-resumeapi", "web", "web-e2e", "mobile", "dev-https-proofs", "server-runtime-smoke"))' <<<"$1" &&
     grep -Fq '$selection == "no-web" and ($event == "pull_request" or $event == "push") and .key == "web-e2e"' <<<"$1" ||
     fail "ci gate does not enforce named selection skips"
   [ "$(grep -Fc '.value.result == "skipped"' <<<"$1")" -eq 1 ] ||
     fail "ci gate accepts a skipped result in more than one place"
 }
 assert_skip_permissions "$CI_JOB"
-for pattern in '$selection == "prose" and $event == "pull_request"' '(.key | IN("macos-tooling", "vn-infra", "server", "server-integration", "server-resumeapi", "web", "web-e2e", "dev-https-proofs"))' '$selection == "no-web" and ($event == "pull_request" or $event == "push") and .key == "web-e2e"'; do
+for pattern in '$selection == "prose" and $event == "pull_request"' '(.key | IN("macos-tooling", "vn-infra", "server", "server-integration", "server-resumeapi", "web", "web-e2e", "mobile", "dev-https-proofs", "server-runtime-smoke"))' '$selection == "no-web" and ($event == "pull_request" or $event == "push") and .key == "web-e2e"'; do
   expect_guard_drift assert_skip_permissions "$(grep -Fv "$pattern" <<<"$CI_JOB")" \
     'ci gate does not enforce named selection skips'
 done
@@ -933,17 +933,6 @@ for (const file of readdirSync(directory, { recursive: true, withFileTypes: true
 NODE
 }
 assert_workflow_secrets "$ROOT/.github/workflows"
-
-PROBE_WORKFLOW=$ROOT/.github/workflows/approval-probe.yml
-PROBE_PREPARE=$(awk '/^  prepare-request:$/{flag=1; next} /^  [a-z]/{flag=0} flag' "$PROBE_WORKFLOW")
-PROBE_APPROVAL=$(awk '/^  record-approval:$/{flag=1; next} /^  [a-z]/{flag=0} flag' "$PROBE_WORKFLOW")
-grep -Fxq 'permissions: {}' "$PROBE_WORKFLOW" || fail "approval probe needs empty default permissions"
-grep -Fxq '    permissions: {}' <<<"$PROBE_PREPARE" || fail "approval probe preparation needs no authority"
-grep -Fxq '    permissions: {}' <<<"$PROBE_APPROVAL" || fail "approval probe approval needs no authority"
-! grep -Fq 'environment:' <<<"$PROBE_PREPARE" || fail "approval probe preparation must precede the gate"
-grep -Fxq '    environment: approval-probe' <<<"$PROBE_APPROVAL" || fail "approval probe needs its environment gate"
-grep -Fxq '    needs: [prepare-request]' <<<"$PROBE_APPROVAL" || fail "approval probe must need preparation"
-! grep -Eq 'secrets|uses:|checkout|curl|gh api' "$PROBE_WORKFLOW" || fail "approval probe must only echo fixed text"
 
 assert_repository_guards() {
   node --input-type=module - "$1" "$ROOT" <<'NODE'

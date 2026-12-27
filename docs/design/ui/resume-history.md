@@ -12,8 +12,10 @@ and their copy.
 The editor rail gains History (“Lịch sử”), a 44 px rail tool with the lucide
 `History` icon and `data-action="open-history"`, after the rail's spacer: at the
 bottom of the vertical rail and the end of the horizontal one. Like Design or
-Photo, it opens its panel in the inspector and is pressed while open. Below 360
-px the horizontal rail's gap drops from 8 to 4 px, so six tools fit at 320 px.
+Photo, it opens its panel in the inspector and is pressed while open. While
+change review is on,
+[Proposed changes](proposed-changes.md#entry-point-and-count) sits before it.
+The rail's sizes on narrow screens are in [tool rail](tool-rail.md).
 
 While History is open, errors, conflicts, the held-write banner, and the session
 banner stay above the panel. The top bar is unchanged: save state keeps
@@ -42,7 +44,7 @@ selected when History opens and followed by a hairline. Each version shows:
 | `edit`      | `Pencil`     | `causeEdit`; a library rewrite the owner caused reads the same                                           |
 | `assistant` | `Bot`        | `causeAssistant` with the copied display name as text, or `causeAssistantUnnamed` when the name is empty |
 | `restore`   | `RotateCcw`  | `causeRestore`                                                                                           |
-| `accept`    | `CheckCheck` | `causeAccept`; appears from v0.10.1                                                                      |
+| `accept`    | `CheckCheck` | `causeAccept`; appears from v0.10.7                                                                      |
 
 | Time part              | Vietnamese                                             | English                                          |
 | ---------------------- | ------------------------------------------------------ | ------------------------------------------------ |
@@ -132,7 +134,8 @@ before is dropped. History stays open on Current version and the list reloads
 with the new `restore` row on top. A success `StatusBanner` at the top of the
 panel takes focus with `restoredPublic` or `restoredPrivate` and Undo, which
 opens this dialog for that new row; it stays until the next History action or
-until History closes. Narrow layouts switch to Edit so the banner shows.
+until History closes. While Undo is blocked, `restoreBlocked` reads under it and
+describes it. Narrow layouts switch to Edit so the banner shows.
 
 ## Delete and clear
 
@@ -217,7 +220,7 @@ tool and the panel. Try again, Close, and the relative words reuse
 | `versionGone`                         | Phiên bản này không còn trong lịch sử. Có thể nó đã quá 30 ngày hoặc đã bị xóa.                                                                      | This version is no longer in history. It may be over 30 days old or deleted.                                                                                             |
 | `backToEditing`                       | Quay lại chỉnh sửa                                                                                                                                   | Back to editing                                                                                                                                                          |
 | `restore`                             | Khôi phục                                                                                                                                            | Restore                                                                                                                                                                  |
-| `restoreBlocked`                      | Hãy lưu hoặc giải quyết các thay đổi và chờ kiểm tra phiên thành công trước khi khôi phục.                                                           | Save or resolve changes and wait for the session check to succeed before restoring.                                                                                      |
+| `restoreBlocked`                      | Chờ CV lưu xong rồi mới khôi phục được. Nếu có thông báo ở trên hoặc một ô bạn điền chưa xong, hãy xử lý trước.                                      | You can restore once the resume is saved. If a notice shows above, or you left a field half filled in, finish that first.                                                |
 | `deleteVersionLabel`                  | Xóa phiên bản này                                                                                                                                    | Delete this version                                                                                                                                                      |
 | `restoreTitle(time)`                  | Khôi phục phiên bản lúc {time}?                                                                                                                      | Restore the version from {time}?                                                                                                                                         |
 | `restorePublic(link)`                 | CV này đang công khai. Người mở {link} sẽ thấy phiên bản này ngay khi bạn khôi phục.                                                                 | This resume is public. Anyone who opens {link} sees this version as soon as you restore it.                                                                              |

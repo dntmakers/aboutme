@@ -146,10 +146,10 @@ export const landingCopy: Record<Locale, LandingCopy> = {
             + 'bản của mình.',
         },
         {
-          title: 'SEO và GEO',
+          title: 'Hiện trên công cụ tìm kiếm và AI',
           text:
-            'Công cụ tìm kiếm và công cụ trả lời AI có được lập chỉ mục hay '
-            + 'không. Mặc định tắt.',
+            'Google và công cụ trả lời AI có tìm thấy CV hay không. Mặc định '
+            + 'tắt.',
         },
       ],
       stateOn: 'Bật',
@@ -158,7 +158,7 @@ export const landingCopy: Record<Locale, LandingCopy> = {
     ai: {
       title: 'Dùng trợ lý AI của chính bạn.',
       text:
-        'Kết nối Claude hoặc trợ lý AI khác hỗ trợ MCP để nó đọc và sửa CV '
+        'Kết nối Claude hoặc trợ lý khác hỗ trợ MCP để nó đọc và sửa CV '
         + 'giúp bạn. Bạn duyệt từng kết nối, thu hồi lúc nào cũng được, và '
         + 'việc xuất bản vẫn là của bạn.',
       tags: ['Đọc CV', 'Chỉnh sửa CV'],
@@ -270,10 +270,9 @@ export const landingCopy: Record<Locale, LandingCopy> = {
             + 'your own.',
         },
         {
-          title: 'SEO and GEO',
+          title: 'Show in search engines and AI',
           text:
-            'Whether search engines and AI answer engines may index it. Off '
-            + 'by default.',
+            'Whether Google and AI answer tools can find it. Off by default.',
         },
       ],
       stateOn: 'On',

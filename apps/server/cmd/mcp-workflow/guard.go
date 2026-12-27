@@ -31,7 +31,7 @@ const (
 var closedToolErrors = map[string]bool{
 	"not_found": true, "revision_conflict": true, "validation_failed": true, "payload_too_large": true,
 	"rate_limited": true, "agent_access_unavailable": true, "scope_denied": true,
-	"limit_reached": true, "slug_unavailable": true,
+	"limit_reached": true, "slug_unavailable": true, "owner_review_required": true, "proposal_limit": true,
 }
 
 var (
@@ -137,12 +137,14 @@ func (g *toolGuard) list(ctx context.Context) ([]resumeSummary, error) {
 	if err != nil || len(decoded.Resumes) > maxListedResumes {
 		return nil, errToolOutput
 	}
-	for _, item := range decoded.Resumes {
-		if !validResumeSummary(item) {
+	listing := make([]resumeSummary, len(decoded.Resumes))
+	for i, item := range decoded.Resumes {
+		if !validResumeSummary(item.resumeSummary) {
 			return nil, errToolOutput
 		}
+		listing[i] = item.resumeSummary
 	}
-	return decoded.Resumes, nil
+	return listing, nil
 }
 
 func (g *toolGuard) getResume(ctx context.Context, ref resumeRef) (resumeState, error) {
@@ -217,7 +219,7 @@ func (g *toolGuard) create(ctx context.Context, deadline time.Time) (resumeState
 		return resumeState{}, createUnknown, errCreateRejected
 	}
 	output, err := decodeToolOutput[mutationResult](result, maxDocumentResultBytes)
-	if err != nil || output.Revision != output.State.Revision || !validResumeState(output.State) {
+	if err != nil || !output.saved() {
 		return resumeState{}, createUnknown, errToolOutput
 	}
 	return output.State, createCreated, nil
@@ -300,7 +302,7 @@ func (g *toolGuard) targetMutation(ctx context.Context, name string, arguments m
 		return mutationResult{}, code, nil
 	}
 	output, err := decodeToolOutput[mutationResult](result, maxDocumentResultBytes)
-	if err != nil || output.Revision != output.State.Revision || !validResumeState(output.State) {
+	if err != nil || !output.saved() {
 		return mutationResult{}, "", errToolOutput
 	}
 	return output, "", nil

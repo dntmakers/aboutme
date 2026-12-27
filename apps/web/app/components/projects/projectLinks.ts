@@ -160,6 +160,8 @@ export function createProjectLinker(
   return {
     resumes: () => resumes.list(),
     async link(ownerId, resumeId, projectId) {
+      const recheck = deps.auth.recheckAccount();
+      if (recheck !== null && !(await recheck)) return failed('session-lost');
       if (
         deps.auth.authState.value !== 'authenticated'
         || deps.auth.user.value?.id !== ownerId
@@ -173,6 +175,16 @@ export function createProjectLinker(
       return first;
     },
   };
+}
+
+const started = new Set<string>();
+
+export function rememberStarted(projectId: string): void {
+  started.add(projectId);
+}
+
+export function takeStarted(projectId: string): boolean {
+  return started.delete(projectId);
 }
 
 const unlinked = new Map<string, readonly string[]>();

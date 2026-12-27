@@ -9,6 +9,7 @@ import {
   githubEvidenceSettingsCopy,
 } from '../app/i18n/github-evidence-settings';
 import { identitySettingsCopy } from '../app/i18n/identity-settings';
+import { nativeAuthorizeCopy } from '../app/i18n/native-authorize';
 import { passwordSettingsCopy } from '../app/i18n/password-settings';
 import { privacySettingsCopy } from '../app/i18n/privacy-settings';
 import { settingsCopy } from '../app/i18n/settings';
@@ -26,6 +27,7 @@ const catalogNames = new Set([
   'consent',
   'github-evidence-settings',
   'identity-settings',
+  'native-authorize',
   'password-settings',
   'privacy-settings',
   'settings',
@@ -40,6 +42,7 @@ const coveredSources = [
   'components/settings/ReauthPrompt.vue',
   'pages/app/settings/sessions.vue',
   'pages/authorize.vue',
+  'pages/authorize-app.vue',
 ];
 const approvedLiterals: Readonly<Record<string, readonly string[]>> = {
   'components/settings/PrivacySettings.vue': ['DELETE'],
@@ -143,12 +146,13 @@ function accountCatalogViolationsFromRoots(files: readonly string[]): string[] {
 }
 
 describe('account localization source guard', () => {
-  test('keeps the seven account catalogs typed, complete, and aligned', () => {
+  test('keeps the eight account catalogs typed, complete, and aligned', () => {
     const catalogs = [
       ['agent-settings', agentSettingsCopy],
       ['consent', consentCopy],
       ['github-evidence-settings', githubEvidenceSettingsCopy],
       ['identity-settings', identitySettingsCopy],
+      ['native-authorize', nativeAuthorizeCopy],
       ['password-settings', passwordSettingsCopy],
       ['privacy-settings', privacySettingsCopy],
       ['settings', settingsCopy],

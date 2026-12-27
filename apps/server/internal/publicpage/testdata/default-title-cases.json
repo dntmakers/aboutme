@@ -1,0 +1,18 @@
+[
+  {"name": "vietnamese", "fullName": "Nguyễn Minh Khoa", "lng": "vi", "title": "Nguyễn Minh Khoa — CV"},
+  {"name": "vietnamese with region", "fullName": "Nguyễn Minh Khoa", "lng": "vi-VN", "title": "Nguyễn Minh Khoa — CV"},
+  {"name": "vietnamese in upper case", "fullName": "Nguyễn Minh Khoa", "lng": "VI-vn", "title": "Nguyễn Minh Khoa — CV"},
+  {"name": "english", "fullName": "Ada Lovelace", "lng": "en", "title": "Ada Lovelace — Resume"},
+  {"name": "french", "fullName": "Ada Lovelace", "lng": "fr", "title": "Ada Lovelace — Resume"},
+  {"name": "subtag that only starts with vi", "fullName": "Ada Lovelace", "lng": "vie", "title": "Ada Lovelace — Resume"},
+  {"name": "region that reads vi", "fullName": "Ada Lovelace", "lng": "en-VI", "title": "Ada Lovelace — Resume"},
+  {"name": "missing language", "fullName": "Ada Lovelace", "title": "Ada Lovelace — Resume"},
+  {"name": "surrounding space", "fullName": "  Ada Lovelace\t", "lng": "en", "title": "Ada Lovelace — Resume"},
+  {"name": "byte order mark around the name", "fullName": "\ufeffAda\ufeff", "lng": "en", "title": "Ada — Resume"},
+  {"name": "next line is kept", "fullName": "\u0085", "lng": "en", "title": "\u0085 — Resume"},
+  {"name": "empty name vietnamese", "fullName": "", "lng": "vi", "title": "CV"},
+  {"name": "blank name vietnamese", "fullName": "  ", "lng": "vi-VN", "title": "CV"},
+  {"name": "empty name english", "fullName": "", "lng": "en", "title": "Resume"},
+  {"name": "blank name french", "fullName": " \t ", "lng": "fr", "title": "Resume"},
+  {"name": "empty name missing language", "fullName": "", "title": "Resume"}
+]

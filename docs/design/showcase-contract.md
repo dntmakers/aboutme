@@ -186,7 +186,9 @@ rows with a matching approved result; after 00011 none has one, so it lists
 nothing and shows every owner `pending`. Its review command could list resumes
 again, but never one the new rules would not. Rows it writes are valid opt-ins
 under the new rules, and the new release ignores the `review_key` it rewrites at
-start. From version 18 no such release can start: the fence refuses it.
+start. From version 18 no such release can start: the fence refuses it. The
+[database check](deployment.md#database-check) now refuses it on any schema
+newer than its own.
 
 **Publish request.** `PublishResumeRequest` gains two optional fields. Omitted
 keeps the stored value, so an older web tab that does not know them leaves the

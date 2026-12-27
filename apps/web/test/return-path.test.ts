@@ -1,16 +1,34 @@
 // @vitest-environment node
 
+import { readdirSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import {
+  isAppRoute,
   requiresSession,
   signedOutRedirect,
   validateReturnPath,
 } from '../app/utils/returnPath';
 
+describe('routes the app opens without a full reload', () => {
+  it.each([
+    '/app/tracks',
+    '/app/tracks?kind=work&q=index',
+    '/app/projects',
+    '/app/projects/0190f0e2-0000-7000-8000-000000000001#project-proposals',
+    '/app/views',
+    '/app/views/0190f0e2-0000-7000-8000-000000000001',
+  ])('includes %s', (path) => {
+    expect(isAppRoute(path)).toBe(true);
+  });
+});
+
 describe('login and registration return path', () => {
   it.each([
     ['/app/resumes', '/app/resumes'],
+    ['/app/reviews', '/app/reviews'],
+    ['/app/review/sample-person', '/app/review/sample-person'],
     [
       '/app/resumes/0190f0e2-0000-7000-8000-000000000001',
       '/app/resumes/0190f0e2-0000-7000-8000-000000000001',
@@ -82,6 +100,31 @@ describe('login and registration return path', () => {
   ])('keeps only the checked query of %s', (value, want) => {
     expect(validateReturnPath(value)).toBe(want);
   });
+});
+
+const PAGES = resolve(process.cwd(), 'app/pages');
+const FULL_LOAD = new Set(['/app/import/linkedin']);
+const RENAMED: Readonly<Record<string, string>> = {
+  'authorize-app.vue': '/authorize/app',
+};
+const pagePaths = readdirSync(PAGES, { recursive: true, encoding: 'utf8' })
+  .filter((file) => file.endsWith('.vue') && !file.startsWith('_harness'))
+  .filter((file) => file !== '[...slug].vue')
+  .map((file) => RENAMED[file] ?? `/${file.replace(/\.vue$/u, '')}`
+    .replace(/\/index$/u, '')
+    .replace(/\[[^\]]+\]/gu, 'sample'))
+  .map((path) => path === '' ? '/' : path);
+
+describe('isAppRoute', () => {
+  it.each(pagePaths)('knows the page at %s', (path) => {
+    expect(isAppRoute(path)).toBe(!FULL_LOAD.has(path));
+    expect(isAppRoute(`${path}?a=b#c`)).toBe(!FULL_LOAD.has(path));
+  });
+
+  it.each(['/danny', '/danny/projects/one', '/app/unknown', '/guides', '/api'])(
+    'leaves %s to a full load', (path) => {
+      expect(isAppRoute(path)).toBe(false);
+    });
 });
 
 describe('requiresSession', () => {

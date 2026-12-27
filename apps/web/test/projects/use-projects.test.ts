@@ -73,6 +73,30 @@ function releaseSetup(options: { hasPassword?: boolean } = {}) {
   };
 }
 
+describe('a session that ended', () => {
+  it.each([
+    ['list', '/app/projects', (deps: never) =>
+      useProjectList(ref('en'), deps)],
+    ['editor', '/app/projects/project-1', (deps: never) =>
+      useProjectEditor('project-1', deps)],
+  ] as const)('comes back to the project %s after sign-in', async (
+    _name, path, run,
+  ) => {
+    const api = fakeApi();
+    api.list.mockResolvedValue(failed('session-lost'));
+    api.read.mockResolvedValue(failed('session-lost'));
+    const { auth } = fakeAuth();
+    const navigate = vi.fn();
+    inScope(() => run({
+      api, auth, uuid: sequence(), navigate, returnPath: () => path,
+    } as never));
+    await flushPromises();
+
+    expect(navigate).toHaveBeenCalledWith(
+      `/login?next=${encodeURIComponent(path)}`);
+  });
+});
+
 describe('project list', () => {
   it('loads the library newest update first', async () => {
     const { api, list } = listSetup();

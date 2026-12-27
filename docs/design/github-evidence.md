@@ -110,7 +110,9 @@ months, which is why it is dropped at once.
   and process exit. Ending discards the token through token cleanup.
 - Sign-out means any revocation of the account's sessions: logout, revoking one
   session or all of them, a password change or reset, and account deletion. An
-  epoch change ends the session inside the transaction that changes the epoch.
+  epoch change ends the session inside the transaction that changes the epoch. A
+  request that finds its target already ended, such as a replayed app sign-in
+  code, is not a sign-out and ends nothing.
 - On shutdown, evidence cleanup starts at the signal, alongside the HTTP drains.
   In-flight code exchanges are cancelled, and every held token gets its one
   revocation attempt in parallel. Cleanup ends within 6 seconds of the signal

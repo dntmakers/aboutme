@@ -43,7 +43,7 @@ describe('privacy and terms pages', () => {
       + 'này chỉ nằm trong trình duyệt suốt phiên của thẻ.',
     );
     expect(wrapper.get('[data-testid="legal-updated"]').text()).toBe(
-      'Cập nhật lần cuối ngày 23/11/2026',
+      'Cập nhật lần cuối ngày 27/12/2026',
     );
     expect(wrapper.text()).toContain(
       'Kết nối GitHub (không bắt buộc): nếu bạn kết nối GitHub để xác nhận '
@@ -68,8 +68,9 @@ describe('privacy and terms pages', () => {
     );
     expect(wrapper.text()).toContain('mã băm Argon2id');
     expect(wrapper.text()).toContain(
-      'Tài khoản, CV, ảnh, bản sao lưu và nhật ký của bạn được lưu trên '
-      + 'hạ tầng GreenNode tại Thành phố Hồ Chí Minh, Việt Nam.',
+      'Tài khoản, CV, ảnh, dự án, nhật ký và góp ý của bạn, cùng bản sao lưu '
+      + 'và nhật ký vận hành máy chủ, được lưu trên hạ tầng GreenNode tại '
+      + 'Thành phố Hồ Chí Minh, Việt Nam.',
     );
     expect(wrapper.text()).toContain(
       'Bizfly Email Transaction gửi email tài khoản qua SMTP.',
@@ -97,15 +98,19 @@ describe('privacy and terms pages', () => {
       'Bản ghi về việc xóa tài khoản và gỡ liên kết nhà cung cấp',
     );
     expect(wrapper.text()).toContain(
-      'Việc duy trì phiên đăng nhập không kéo dài thời hạn này.',
+      'Việc duy trì phiên đăng nhập không kéo dài thời hạn này. Phần còn lại '
+      + 'của bản ghi phiên bị xóa khoảng 7 ngày sau mốc 90 ngày đó, kể cả khi '
+      + 'bạn đã đăng xuất sớm hơn.',
     );
     expect(wrapper.text()).toContain(
       'chúng tôi giữ chỗ đường dẫn cũ trong 180 ngày',
     );
     expect(wrapper.text()).toContain(
-      'Nội dung: các CV bạn viết, ảnh bạn tải lên, và, khi một CV đang công '
-      + 'khai, ảnh xem trước chúng tôi tạo từ CV đó để hiển thị khi đường '
-      + 'dẫn được chia sẻ.',
+      'Nội dung: các CV bạn viết, với mọi thông tin bạn ghi trong đó, như số '
+      + 'điện thoại, email, địa chỉ, năm sinh, quá trình làm việc, học vấn và '
+      + 'kỹ năng; ảnh bạn tải lên; các dự án trong thư viện; các mục nhật ký; '
+      + 'và, khi một CV đang công khai, ảnh xem trước chúng tôi tạo từ CV đó '
+      + 'để hiển thị khi đường dẫn được chia sẻ.',
     );
     expect(wrapper.text()).toContain(
       'dịch vụ đó sẽ lấy tiêu đề trang, phần tóm tắt và ảnh xem trước của '
@@ -117,9 +122,18 @@ describe('privacy and terms pages', () => {
       + 'chỉ DNS (DNS-only), không dùng proxy.',
     );
     expect(wrapper.text()).toContain(
-      'Bản xuất gồm hồ sơ, các CV cùng lịch sử của chúng, và ảnh trong CV '
-      + 'của bạn. '
-      + 'Để lấy lịch sử phiên đăng nhập, hãy liên hệ qua email.',
+      'Chúng tôi giữ góp ý tối đa 180 ngày kể từ lần lưu cuối, và xóa sớm hơn '
+      + 'khi CV hoặc tài khoản của một trong hai người bị xóa. Khi một trong '
+      + 'hai người xóa góp ý, các nhận xét bị xóa ngay. Trong khoảng 7 ngày '
+      + 'sau đó, chúng tôi giữ một bản ghi về góp ý đã xóa, gồm ID tài khoản '
+      + 'của người gửi, tên đã nhập, CV được góp ý, các thời điểm và ai đã '
+      + 'xóa.',
+    );
+    expect(wrapper.text()).toContain(
+      'Bản xuất gồm hồ sơ tài khoản, các CV kèm lịch sử và ảnh, dự án trong '
+      + 'thư viện, nhật ký, kết nối GitHub, các góp ý bạn đã gửi và đã nhận, '
+      + 'bản ghi về góp ý bị xóa trong 7 ngày gần nhất, và danh sách người bạn '
+      + 'đã chặn. Để lấy lịch sử phiên đăng nhập, hãy liên hệ qua email.',
     );
     expect(wrapper.text()).toContain(
       'Bản ghi về việc xóa tài khoản và gỡ liên kết nhà cung cấp (chỉ '
@@ -183,7 +197,7 @@ describe('privacy and terms pages', () => {
       + 'same place. This stays in your browser for the tab session.',
     );
     expect(wrapper.get('[data-testid="legal-updated"]').text()).toBe(
-      'Last updated November 23, 2026',
+      'Last updated December 27, 2026',
     );
     expect(wrapper.text()).toContain(
       'GitHub connection (optional): if you connect GitHub to confirm work '
@@ -205,8 +219,9 @@ describe('privacy and terms pages', () => {
       + 'the items you attached.',
     );
     expect(wrapper.text()).toContain(
-      'Your account, resumes, photos, backups, and logs are stored on '
-      + 'GreenNode infrastructure in Ho Chi Minh City, Vietnam.',
+      'Your account, resumes, photos, projects, tracks, and feedback, along '
+      + 'with backups and server operational logs, are stored on GreenNode '
+      + 'infrastructure in Ho Chi Minh City, Vietnam.',
     );
     expect(wrapper.text()).toContain(
       'Bizfly Email Transaction sends account emails over SMTP.',
@@ -252,9 +267,11 @@ describe('privacy and terms pages', () => {
       'we keep its old web address reserved for 180 days',
     );
     expect(wrapper.text()).toContain(
-      'Content: the resumes you write, the photos you upload, and, while a '
-      + 'resume is public, the preview image we make from it for link '
-      + 'previews.',
+      'Content: the resumes you write, with everything you put in them, such '
+      + 'as your phone number, email, address, birth year, work history, '
+      + 'education, and skills; the photos you upload; the projects in your '
+      + 'library; your track entries; and, while a resume is public, the '
+      + 'preview image we make from it for link previews.',
     );
     expect(wrapper.text()).toContain(
       'When anyone shares your public link in a chat app or social network, '
@@ -267,8 +284,18 @@ describe('privacy and terms pages', () => {
       + 'with no proxying.',
     );
     expect(wrapper.text()).toContain(
-      'The export includes your profile, your resumes with their history, '
-      + 'and resume photos. '
+      'We keep feedback for up to 180 days after it was last saved, and delete '
+      + 'it earlier when the resume or either person\'s account is deleted. '
+      + 'When one of you deletes feedback, its comments are deleted at once. '
+      + 'For about 7 days after that we keep a record of the deleted feedback: '
+      + 'the sender\'s account ID, the typed name, the resume it was about, '
+      + 'the times, and who deleted it.',
+    );
+    expect(wrapper.text()).toContain(
+      'The export includes your account profile, your resumes with their '
+      + 'history and photos, the projects in your library, your tracks, your '
+      + 'GitHub connection, the feedback you sent and received, records of '
+      + 'feedback deleted in the last 7 days, and the people you blocked. '
       + 'Email us for session history.',
     );
     expect(wrapper.text()).toContain(
@@ -306,7 +333,7 @@ describe('privacy and terms pages', () => {
       'Viewers of public resumes need no account.',
     );
     expect(wrapper.text()).toContain(
-      'preview mode (PDF or web), zoom, and editor panel width',
+      'the zoom and editor panel width you chose',
     );
     expect(wrapper.text()).toContain('(sessionStorage)');
     expect(wrapper.text()).toContain(
@@ -381,7 +408,7 @@ describe('privacy and terms pages', () => {
     );
     expect(title(vietnamese)).toBe('Điều khoản sử dụng');
     expect(vietnamese.get('[data-testid="legal-updated"]').text()).toBe(
-      'Cập nhật lần cuối ngày 21/11/2026',
+      'Cập nhật lần cuối ngày 27/12/2026',
     );
     expect(paragraphs(vietnamese)).toContain(
       'Khi điều khoản thay đổi, chúng tôi cập nhật trang này và ngày '
@@ -404,7 +431,7 @@ describe('privacy and terms pages', () => {
     const en = await mountSuspended(TermsPage);
     expect(title(en)).toBe('Terms of Service');
     expect(en.get('[data-testid="legal-updated"]').text()).toBe(
-      'Last updated November 21, 2026',
+      'Last updated December 27, 2026',
     );
     expect(paragraphs(en)).toContain(
       'When these terms change, we update this page and its date. If '
@@ -537,6 +564,12 @@ describe('links to the legal pages', () => {
       expect(wrapper.get('[data-testid="landing-verify-link"]').text())
         .toBe('Kiểm chứng');
       expect(
+        wrapper.get('[data-testid="landing-knowledge-link"]')
+          .attributes('href'),
+      ).toBe('/guide');
+      expect(wrapper.get('[data-testid="landing-knowledge-link"]').text())
+        .toBe('Cẩm nang');
+      expect(
         wrapper.get('[data-testid="landing-guide-link"]').attributes('href'),
       ).toBe('/guide/mcp');
       expect(wrapper.get('[data-testid="landing-guide-link"]').text())
@@ -548,6 +581,7 @@ describe('links to the legal pages', () => {
         'landing-terms-link',
         'landing-privacy-link',
         'landing-verify-link',
+        'landing-knowledge-link',
         'landing-guide-link',
       ]);
 
@@ -555,6 +589,10 @@ describe('links to the legal pages', () => {
       const english = await mountSuspended(LandingPage);
       expect(english.get('[data-testid="landing-verify-link"]').text())
         .toBe('Verify');
+      expect(
+        english.get('[data-testid="landing-knowledge-link"]')
+          .attributes('href'),
+      ).toBe('/guide/en');
       expect(english.get('[data-testid="landing-guide-link"]').text())
         .toBe('Connect AI');
     },

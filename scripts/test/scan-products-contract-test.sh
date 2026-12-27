@@ -57,7 +57,7 @@ run_case() {
     fail "$name returned success after a configured scanner failure"
   fi
 
-  gitleaks_calls=$(grep -c '^gitleaks|detect --redact --no-banner$' "$calls" || true)
+  gitleaks_calls=$(grep -c '^gitleaks|detect --redact --no-banner --log-opts=--full-history --diff-filter=tuxdb HEAD$' "$calls" || true)
   local expected_calls=1
   [ "$tools_status" -eq 0 ] || expected_calls=0
   if [ "$gitleaks_calls" -ne "$expected_calls" ]; then

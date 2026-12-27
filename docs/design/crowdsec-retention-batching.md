@@ -164,11 +164,11 @@ Serving Caddy alone runs the HTTP bouncer and consumes its stream. Maintenance
 Caddy keeps Coraza and the CrowdSec request feed but does not enforce CrowdSec
 bans or consume the stream, so overlapping modes cannot split stream deltas. A
 banned address not blocked by the host firewall reaches Coraza and can read the
-static 503 page and the intentionally public `/.well-known/deployment.json`; no
-other application content is reachable. Early rejection is lost during those
-minutes. The maintenance unit retains `crowdsec-bouncer-key` for rollback to
-older maintenance images that require it. Stopping both modes still retires
-caches from older images. The bouncer's
+static 503 page and the intentionally public `/.well-known/deployment.json` and
+`/.well-known/deploy-status.json`; no other application content is reachable.
+Early rejection is lost during those minutes. The maintenance unit retains
+`crowdsec-bouncer-key` for rollback to older maintenance images that require it.
+Stopping both modes still retires caches from older images. The bouncer's
 [populated flag](crowdsec-retention-reload.md#pinned-bouncer-behavior) does not
 provide a startup-readiness guarantee.
 

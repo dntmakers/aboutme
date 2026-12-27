@@ -21,6 +21,7 @@ export type ProjectReauthCopy = {
 export type ProjectsCopy = {
   readonly title: string;
   readonly lead: string;
+  readonly skillsLink: string;
   readonly count: (count: number, limit: number) => string;
   readonly newProject: string;
   readonly limitReached: (limit: number) => string;
@@ -30,6 +31,8 @@ export type ProjectsCopy = {
   readonly retry: string;
   readonly listLabel: string;
   readonly updated: (time: string) => string;
+  readonly pending: (count: number) => string;
+  readonly pendingName: (count: number, name: string) => string;
   readonly moreActions: (name: string) => string;
   readonly technologiesLabel: (name: string) => string;
   readonly languagesLabel: (name: string) => string;
@@ -56,6 +59,7 @@ export type ProjectsCopy = {
   readonly textSection: string;
   readonly languageTabs: string;
   readonly addLanguage: string;
+  readonly languagesFull: (limit: number) => string;
   readonly languageActions: (language: string) => string;
   readonly makeDefault: string;
   readonly removeLanguage: string;
@@ -94,6 +98,7 @@ export type ProjectsCopy = {
   readonly reload: string;
   readonly saveInvalid: string;
   readonly addressTitle: string;
+  readonly proposalAddressTitle: string;
   readonly newAddress: string;
   readonly addressHint: string;
   readonly addressNote: string;
@@ -118,6 +123,7 @@ export type ProjectsCopy = {
   readonly leaveTitle: string;
   readonly stay: string;
   readonly leave: string;
+  readonly notOnResume: string;
   readonly showOnResumes: string;
   readonly publicMark: string;
   readonly draftMark: string;
@@ -154,6 +160,7 @@ export const projectsCopy: WorkspaceCopy<ProjectsCopy> = {
   vi: {
     title: 'Dự án',
     lead: 'Viết mỗi dự án một lần, rồi chọn CV nào hiển thị nó.',
+    skillsLink: 'Xem kỹ năng nào đã có bằng chứng',
     count: (count, limit) => `${count} / ${limit}`,
     newProject: 'Dự án mới',
     limitReached: (limit) => `Bạn đã đạt giới hạn ${limit} dự án.`,
@@ -163,6 +170,10 @@ export const projectsCopy: WorkspaceCopy<ProjectsCopy> = {
     retry: 'Thử lại',
     listLabel: 'Dự án của bạn',
     updated: (time) => `Cập nhật ${time}`,
+    pending: (count) =>
+      `${count > 99 ? '99+' : count} đề xuất chờ xem lại`,
+    pendingName: (count, name) =>
+      `${count > 99 ? '99+' : count} đề xuất chờ xem lại cho ${name}`,
     moreActions: (name) => `Thao tác khác cho ${name}`,
     technologiesLabel: (name) => `Công nghệ của ${name}`,
     languagesLabel: (name) => `Ngôn ngữ của ${name}`,
@@ -190,6 +201,7 @@ export const projectsCopy: WorkspaceCopy<ProjectsCopy> = {
     textSection: 'Nội dung',
     languageTabs: 'Ngôn ngữ của dự án',
     addLanguage: 'Thêm ngôn ngữ',
+    languagesFull: (limit) => `Dự án đã đủ ${limit} ngôn ngữ.`,
     languageActions: (language) => `Thao tác cho ${language}`,
     makeDefault: 'Đặt làm mặc định',
     removeLanguage: 'Xóa ngôn ngữ',
@@ -231,6 +243,7 @@ export const projectsCopy: WorkspaceCopy<ProjectsCopy> = {
     saveInvalid:
       'Không thể lưu dự án này. Hãy kiểm tra các trường rồi thử lại.',
     addressTitle: 'Đổi địa chỉ',
+    proposalAddressTitle: 'Xác nhận chấp nhận đề xuất và đổi địa chỉ',
     newAddress: 'Địa chỉ mới',
     addressHint:
       'Từ 2 đến 40 ký tự: chữ thường không dấu, số và dấu gạch ngang đơn.',
@@ -261,8 +274,8 @@ export const projectsCopy: WorkspaceCopy<ProjectsCopy> = {
       reauthRateLimited: 'Xác thực lại đang bị giới hạn. Hãy thử lại sau.',
       reauthUnavailable: 'Không thể xác thực lại. Hãy thử lại sau.',
       secondFactorIntro:
-        'Tài khoản của bạn có bước xác minh thứ hai. Hoàn tất bước đó '
-        + 'trong tab mới, rồi quay lại đây.',
+        'Tài khoản của bạn có bước xác minh thứ hai. Hoàn tất bước đó trong '
+        + 'thẻ mới, rồi quay lại đây.',
       secondFactorLink: 'Mở bước xác minh',
       secondFactorContinue: 'Tiếp tục',
       secondFactorIncomplete: 'Bước xác minh thứ hai chưa hoàn tất.',
@@ -279,6 +292,7 @@ export const projectsCopy: WorkspaceCopy<ProjectsCopy> = {
     leaveTitle: 'Bạn có thay đổi chưa lưu.',
     stay: 'Ở lại',
     leave: 'Rời đi không lưu',
+    notOnResume: 'Dự án này chưa có trên CV nào. Bước tiếp theo:',
     showOnResumes: 'Hiển thị trên CV',
     publicMark: 'Công khai',
     draftMark: 'Bản nháp',
@@ -308,6 +322,7 @@ export const projectsCopy: WorkspaceCopy<ProjectsCopy> = {
   en: {
     title: 'Projects',
     lead: 'Write each project once, then choose which resumes show it.',
+    skillsLink: 'See which skills have evidence',
     count: (count, limit) => `${count} / ${limit}`,
     newProject: 'New project',
     limitReached: (limit) => `You have reached the limit of ${limit} projects.`,
@@ -317,6 +332,12 @@ export const projectsCopy: WorkspaceCopy<ProjectsCopy> = {
     retry: 'Retry',
     listLabel: 'Your projects',
     updated: (time) => `Updated ${time}`,
+    pending: (count) => count === 1
+      ? '1 proposal to review'
+      : `${count > 99 ? '99+' : count} proposals to review`,
+    pendingName: (count, name) => count === 1
+      ? `1 proposal to review for ${name}`
+      : `${count > 99 ? '99+' : count} proposals to review for ${name}`,
     moreActions: (name) => `More actions for ${name}`,
     technologiesLabel: (name) => `Technologies of ${name}`,
     languagesLabel: (name) => `Languages of ${name}`,
@@ -344,6 +365,7 @@ export const projectsCopy: WorkspaceCopy<ProjectsCopy> = {
     textSection: 'Text',
     languageTabs: 'Project languages',
     addLanguage: 'Add language',
+    languagesFull: (limit) => `The project already has ${limit} languages.`,
     languageActions: (language) => `Actions for ${language}`,
     makeDefault: 'Make default',
     removeLanguage: 'Remove language',
@@ -386,6 +408,7 @@ export const projectsCopy: WorkspaceCopy<ProjectsCopy> = {
     saveInvalid:
       'This project could not be saved. Check the fields and try again.',
     addressTitle: 'Change address',
+    proposalAddressTitle: 'Confirm the proposal and the address change',
     newAddress: 'New address',
     addressHint:
       '2 to 40 characters: lowercase letters, digits and single hyphens.',
@@ -435,6 +458,7 @@ export const projectsCopy: WorkspaceCopy<ProjectsCopy> = {
     leaveTitle: 'You have unsaved changes.',
     stay: 'Stay',
     leave: 'Leave without saving',
+    notOnResume: 'This project is not on any resume yet. Next step:',
     showOnResumes: 'Show on resumes',
     publicMark: 'Public',
     draftMark: 'Draft',

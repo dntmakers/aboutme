@@ -1,7 +1,7 @@
 # Projects
 
-Status: Accepted by the owner (2026-11-11). Implemented except the entry points:
-the page bar link, the title links and print.
+Status: Accepted by the owner (2026-11-11). Implemented; the
+[entry points](project-entry-points.md) shipped in v0.9.7.
 [ADR 0029](../adr/0029-account-project-library.md) records the decision and the
 [roadmap](../plans/roadmap.md#v09-show-the-work) the order. This document covers
 the product, the library and selection. The

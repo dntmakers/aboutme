@@ -1,5 +1,6 @@
 import { AxeBuilder } from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from './proof-runtime';
 import { writeFile } from 'node:fs/promises';
 import {
   installExternalRequestFirewall,
@@ -9,9 +10,10 @@ import {
   waitForHydration,
 } from './harness-lib';
 import { ALLOWED_ORIGIN, isExpectedAnonymousMeConsole } from './network-policy';
+import { evidencePath } from './proof-paths';
 
 const ORIGIN = ALLOWED_ORIGIN;
-const EVIDENCE_PATH = '/evidence/entry-proof.json';
+const EVIDENCE_PATH = evidencePath('entry-proof.json');
 
 const SEED_EMAIL = 'dev@aboutme.invalid';
 const SEED_PASSWORD = 'aboutme-dev-password-1';
@@ -212,7 +214,7 @@ test('landing, sign-in, and the signed-in shell', async ({ browser }) => {
       header.getByRole('link', { name: 'Settings', exact: true }),
     ).toBeVisible();
     await expect(
-      header.getByRole('button', { name: 'Account menu', exact: true }),
+      header.getByRole('button', { name: 'Menu and account', exact: true }),
     ).toBeVisible();
     await expect(header.getByRole('link', { name: 'Sign in' })).toHaveCount(0);
     steps.signedInShell = true;

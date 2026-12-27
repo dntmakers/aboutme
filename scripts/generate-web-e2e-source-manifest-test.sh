@@ -32,7 +32,8 @@ mkdir -p \
   "$REPO/packages/schema/gen/go" \
   "$REPO/packages/schema/gen/ts" \
   "$REPO/packages/schema/validation" \
-  "$REPO/scripts"
+  "$REPO/scripts/licences" \
+  "$REPO/third_party/licences"
 cp "$SCRIPT" "$REPO/scripts/generate-web-e2e-source-manifest.sh"
 
 for path in \
@@ -70,6 +71,9 @@ for path in \
   package.json \
   pnpm-lock.yaml \
   pnpm-workspace.yaml \
+  scripts/licences/generate.mjs \
+  third_party/licences/vendored.json \
+  THIRD_PARTY_NOTICES.md \
   deploy/dev-https-browser/pnpm-lock.yaml; do
   mkdir -p "$(dirname "$REPO/$path")"
   printf 'fixture\n' >"$REPO/$path"
@@ -79,7 +83,8 @@ git -C "$REPO" init -q
 git -C "$REPO" config user.email test@example.invalid
 git -C "$REPO" config user.name 'Source Manifest Test'
 git -C "$REPO" add -- apps deploy docs packages package.json pnpm-lock.yaml pnpm-workspace.yaml \
-  scripts/generate-web-e2e-source-manifest.sh
+  scripts/generate-web-e2e-source-manifest.sh scripts/licences third_party \
+  THIRD_PARTY_NOTICES.md
 git -C "$REPO" commit -qm base
 printf '%s\n' apps/web/app/components/Deleted.vue \
   >"$REPO/scripts/web-e2e-source.manifest"
@@ -90,6 +95,7 @@ printf '%s\n' apps/web/app/components/Deleted.vue \
 )
 
 cat >"$WORK/expected" <<'EOF'
+THIRD_PARTY_NOTICES.md
 apps/web/app/app.vue
 apps/web/e2e/corpus.spec.ts
 apps/web/nuxt.config.ts
@@ -112,6 +118,8 @@ packages/schema/resume.schema.json
 packages/schema/validation/store.ts
 pnpm-lock.yaml
 pnpm-workspace.yaml
+scripts/licences/generate.mjs
+third_party/licences/vendored.json
 EOF
 cmp -s "$WORK/expected" "$REPO/scripts/web-e2e-source.manifest" ||
   fail 'update did not produce the closed, sorted source set'

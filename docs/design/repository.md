@@ -10,7 +10,7 @@ describes the running system. The component source maps live in the
 | ----------------------------- | ------------------------------------------------------------------------------------------------- |
 | `apps/server/`                | Go API, domain logic, and authorized render jobs                                                  |
 | `apps/web/`                   | Nuxt SSR, authenticated UI, editor, and the shared Vue renderer                                   |
-| `apps/mobile/`                | Deferred Flutter client                                                                           |
+| `apps/mobile/`                | Flutter app for iOS and Android ([mobile app](mobile-app.md)); placeholder until it is built      |
 | `packages/schema/`            | Resume JSON Schema, released snapshots, generators, fixtures, and preset JSON                     |
 | `apps/server/migrations/`     | Sole relational schema source; goose SQL frozen by the application v1 baseline marker             |
 | `apps/server/sql/queries.sql` | sqlc query source                                                                                 |
@@ -25,17 +25,21 @@ Production infrastructure lives in `deploy/vn/` under
 configuration, and `deploy/observer/` owns operational observation. State,
 account identifiers, and environment values stay out of Git. Public
 infrastructure checks need no cloud access. GitHub workflows build and check
-artifacts; they hold no cloud credentials and do not deploy.
+artifacts; they hold no cloud credentials and do not deploy. App signing keys
+and store accounts stay with the owner, outside Git and CI.
 
 Generated files are committed but never hand-edited. Document types derive from
 JSON Schema. Store types derive from migrations and sqlc queries. Web API types
-derive from OpenAPI. A generator drift check is paired with a conformance test;
-byte-identical generation alone does not prove fidelity.
+derive from OpenAPI. The [Dart client](mobile-delivery.md#api-client) derives
+from OpenAPI and the resume JSON Schema. A generator drift check is paired with
+a conformance test; byte-identical generation alone does not prove fidelity.
 
 Dependency direction is deliberate:
 
 - Editor code may depend on renderer code. Renderer code never depends on the
   editor, store, or API client.
+- The mobile app depends on the HTTP contract and the resume schema only. It
+  imports no server or web source and holds no template or page layout.
 - HTTP handlers depend on domain boundaries. Domain code never depends on HTTP.
 - PostgreSQL and object storage are reachable only through Go.
 - Nuxt never receives direct database credentials.

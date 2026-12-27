@@ -277,7 +277,8 @@ for (const locale of ['vi', 'en'] as const) {
             await expect(openSource).toBeHidden();
           }
 
-          const guideLink = shell.locator('nav a[href="/guide/mcp"]');
+          const guideLink = shell.locator(
+            `nav a[href="${locale === 'vi' ? '/guide' : '/guide/en'}"]`);
           await expect(guideLink).toHaveCount(1);
           if (GUIDE_LINK_VISIBLE_AT[session].includes(width)) {
             await expect(guideLink).toBeVisible();
@@ -311,12 +312,12 @@ async function assertGuide(
   const headings = locale === 'vi'
     ? [
         'Trợ lý AI làm được gì', 'Kết nối Claude', 'Thử một yêu cầu',
-        'Quyền riêng tư và quyền kiểm soát', 'Ứng dụng khác',
+        'Quyền riêng tư và quyền kiểm soát', 'Trợ lý AI khác',
         'Khắc phục sự cố',
       ]
     : [
         'What your assistant can do', 'Connect Claude', 'Try a request',
-        'Privacy and control', 'Other apps', 'Troubleshooting',
+        'Privacy and control', 'Other AI assistants', 'Troubleshooting',
       ];
   await expect(guide.getByRole('heading', { level: 1 }))
     .toHaveText(title);
@@ -325,9 +326,9 @@ async function assertGuide(
   );
   await expect(guide.getByRole('heading', { level: 2 }))
     .toHaveText(headings);
-  await expect(page.getByTestId('guide-can').locator('li')).toHaveCount(6);
+  await expect(page.getByTestId('guide-can').locator('li')).toHaveCount(9);
   await expect(page.getByTestId('guide-cannot').locator('li'))
-    .toHaveCount(5);
+    .toHaveCount(6);
   await expect(page.getByTestId('guide-claude-web-disk')).toHaveCount(6);
   await expect(page.getByTestId('guide-troubleshooting').locator('dt'))
     .toHaveCount(6);
@@ -403,6 +404,15 @@ async function assertGuide(
           'Đọc và chỉnh sửa dự án trong thư viện, và gắn dự án vào CV. Thay '
           + 'đổi trên một dự án đang hiện trên CV đã xuất bản sẽ công khai '
           + 'ngay.',
+          'Đánh giá một CV hoặc so sánh CV với tin tuyển dụng theo hướng '
+          + 'dẫn của aboutme.vn. Tin tuyển dụng ở lại trong cuộc trò chuyện '
+          + 'với trợ lý; aboutme.vn không nhận nội dung đó.',
+          'Đọc trang Kỹ năng của bạn để gợi ý khoảng trống và bước tiếp '
+          + 'theo cho vị trí bạn nhắm tới. Đó là lời khuyên, không phải điểm '
+          + 'số.',
+          'Đặt câu hỏi luyện phỏng vấn từ CV, dự án và tin tuyển dụng bạn '
+          + 'dán vào cuộc trò chuyện. aboutme.vn không lưu câu hỏi, câu trả '
+          + 'lời hay tin tuyển dụng.',
         ]
       : [
           'List and read your resumes, including the photo.',
@@ -414,6 +424,14 @@ async function assertGuide(
           'Read and edit the projects in your library and link them to your '
           + 'resumes. A change to a project shown on a published resume is '
           + 'public at once.',
+          'Review a resume, or compare it with a job post, using '
+          + 'aboutme.vn\'s guide. The job post stays in your chat with the '
+          + 'assistant; aboutme.vn does not receive it.',
+          'Read your Skills page to suggest gaps and next steps for the role '
+          + 'you want. It is advice, not a score.',
+          'Ask interview practice questions drawn from your resume, your '
+          + 'projects and a job post you paste in the chat. aboutme.vn keeps '
+          + 'none of the questions, answers or the post.',
         ]);
   await expect(page.getByTestId('guide-cannot').locator('li')).toHaveText(
     locale === 'vi'
@@ -426,6 +444,8 @@ async function assertGuide(
           'Xem lượt xem, xuất PDF hoặc nhập hồ sơ LinkedIn.',
           'Lưu thứ mà trình chỉnh sửa sẽ từ chối. Mọi thay đổi đều qua cùng '
           + 'các bước kiểm tra.',
+          'Xác nhận một kỹ năng, gắn bằng chứng GitHub hoặc chấm điểm bạn. '
+          + 'Bằng chứng do bạn tự gắn trong mục Dự án.',
         ]
       : [
           'Publish, unpublish, or change PDF and indexing settings. '
@@ -435,6 +455,8 @@ async function assertGuide(
           'See view counts, export a PDF, or import from LinkedIn.',
           'Save anything the editor would reject. Every change passes the '
           + 'same checks.',
+          'Confirm a skill, attach GitHub evidence, or score you. You attach '
+          + 'evidence yourself under Projects.',
         ]);
   await expect(guide.locator('pre code')).toHaveText([
     'https://aboutme.vn/mcp',

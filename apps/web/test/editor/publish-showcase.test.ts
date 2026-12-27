@@ -21,6 +21,7 @@ mockNuxtImport('useLocale', () => () => ({ locale }));
 const signInToViewCapability = ref(false);
 mockNuxtImport('useCapabilities', () => () => ({
   signInToView: computed(() => signInToViewCapability.value),
+  changeReview: computed(() => false),
 }));
 
 const mounted: VueWrapper[] = [];
@@ -132,7 +133,7 @@ describe('publish showcase switch', () => {
     expect(block.find('select').exists()).toBe(false);
   });
 
-  it('sits after the sign-in switch, or after SEO and GEO without it',
+  it('sits after the sign-in and feedback switches',
     async () => {
       signInToViewCapability.value = true;
       await open(OPEN);
@@ -143,6 +144,7 @@ describe('publish showcase switch', () => {
         'publish-download',
         'publish-seo-geo',
         'publish-sign-in-to-view',
+        'publish-feedback',
         'publish-showcase',
       ]);
     });
@@ -152,7 +154,9 @@ describe('publish showcase switch', () => {
       await open(OPEN);
       const order = [...dialog().element.querySelectorAll('[role="switch"]')]
         .map((node) => node.getAttribute('data-action'));
-      expect(order.slice(-2)).toEqual(['publish-seo-geo', 'publish-showcase']);
+      expect(order.slice(-3)).toEqual([
+        'publish-seo-geo', 'publish-feedback', 'publish-showcase',
+      ]);
     });
 
   it.each(['en', 'vi'] as const)(
@@ -233,7 +237,8 @@ describe('publish showcase status line', () => {
       expect(status.text()).toBe(`${copy.listed} ${copy.listedLink}`);
       const link = status.get('a');
       expect(link.attributes('href')).toBe('/showcase');
-      expect(link.attributes('target')).toBeUndefined();
+      expect(link.attributes('target')).toBe('_blank');
+      expect(link.attributes('rel')).toBe('noopener noreferrer');
       expect(link.classes()).toContain('text-link');
     });
 

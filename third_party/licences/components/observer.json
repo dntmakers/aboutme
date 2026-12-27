@@ -1,0 +1,21 @@
+{
+  "buildOutput": ["/observer"],
+  "components": [
+    {
+      "name": "ca-certificates-bundle",
+      "version": "20261020-r0",
+      "spdx": "MPL-2.0 AND MIT",
+      "paths": ["/etc/ssl/certs/ca-certificates.crt"],
+      "sha256": {
+        "amd64": "e293ced878cf4fe64ba23f9cf370ad80c72151169030b2b4df571a952376a121",
+        "arm64": "e293ced878cf4fe64ba23f9cf370ad80c72151169030b2b4df571a952376a121"
+      },
+      "repoFiles": [
+        "third_party/licences/base/texts/MPL-2.0.txt",
+        "third_party/licences/base/texts/ca-certificates-MIT.txt"
+      ],
+      "source": "https://gitlab.alpinelinux.org/alpine/ca-certificates/-/archive/20261020/ca-certificates-20261020.tar.bz2"
+    }
+  ],
+  "generated": []
+}

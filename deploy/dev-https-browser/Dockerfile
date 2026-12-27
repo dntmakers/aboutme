@@ -17,8 +17,8 @@ RUN npm install --global --ignore-scripts pnpm@12.30.1 \
     && npm uninstall --global pnpm \
     && npm cache clean --force
 
-COPY run.sh verify-evidence.mjs spec-sources.txt ./
-RUN chmod 0444 package.json pnpm-workspace.yaml pnpm-lock.yaml verify-evidence.mjs spec-sources.txt \
+COPY run.sh proof-modes.sh verify-evidence.mjs spec-sources.txt ./
+RUN chmod 0444 package.json pnpm-workspace.yaml pnpm-lock.yaml proof-modes.sh verify-evidence.mjs spec-sources.txt \
     && chmod 0555 run.sh
 
 USER pwuser

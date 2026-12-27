@@ -192,6 +192,8 @@ export async function proveConflictAndTemplate(
   await expect(page.getByRole('button', { name: 'Apply my value' })).toBeVisible();
   await page.getByRole('button', { name: 'Apply my value' }).press('Enter');
   await expect(page.locator('[data-state="saved"]')).toBeVisible();
+
+  await proveRebaseLimit(state, page, accepted.metadata.id, diagnostics);
   await expectURLUnchanged(page, baseline);
   await expectNoPersistenceWrites(probes);
 
@@ -238,6 +240,67 @@ export async function proveConflictAndTemplate(
   diagnostics.assertTemplateFailureSecondChild();
   await expectURLUnchanged(page, baseline);
   await expectNoPersistenceWrites(probes);
+}
+
+async function proveRebaseLimit(
+  state: EditorProofState,
+  page: Page,
+  resumeID: string,
+  diagnostics: Diagnostics,
+): Promise<void> {
+  state.editorDiagnosticStage = 'conflict-rebase-start';
+  const personalPath = `/api/v1/resumes/${resumeID}/personal-details`;
+  const headline = page.getByLabel('Headline');
+  const writes: Request[] = [];
+  const recordWrite = (request: Request): void => {
+    if (request.method() === 'PATCH'
+      && new URL(request.url()).pathname === personalPath) {
+      writes.push(request);
+    }
+  };
+  page.on('request', recordWrite);
+  let pause = diagnostics.pauseNextMutation('PATCH', personalPath);
+  try {
+    await headline.fill('Held after every rebase');
+    await headline.press('Tab');
+    for (let attempt = 1; attempt <= 4; attempt += 1) {
+      diagnostics.expectHTTPFailure('PATCH', personalPath, 412);
+      const stale = page.waitForResponse((response) =>
+        response.status() === 412
+        && new URL(response.url()).pathname === personalPath,
+      );
+      await pause.waitUntilPaused();
+      try {
+        await mutateRemoteMetadata(page, resumeID, uniqueTitle());
+      } finally {
+        pause.release();
+      }
+      if (attempt < 4) {
+        pause = diagnostics.pauseNextMutation('PATCH', personalPath);
+      }
+      expect((await stale).status()).toBe(412);
+    }
+
+    state.editorDiagnosticStage = 'conflict-rebase-held';
+    const held = page.locator('[data-held-write="stale"]');
+    await expect(held).toContainText('Your change keeps meeting newer edits');
+    await expect(page.getByTestId('save-status'))
+      .toHaveAttribute('data-state', 'error');
+    expect(writes).toHaveLength(4);
+    expect(new Set(writes.map(
+      (request) => request.headers()['idempotency-key'],
+    )).size).toBe(4);
+
+    state.editorDiagnosticStage = 'conflict-rebase-retrying';
+    await held.getByRole('button', { name: 'Try again' }).press('Enter');
+    await expect(held).toBeHidden();
+    await expect(page.locator('[data-state="saved"]')).toBeVisible();
+    expect(writes).toHaveLength(5);
+    await expect(headline).toHaveValue('Held after every rebase');
+  } finally {
+    pause.release();
+    page.off('request', recordWrite);
+  }
 }
 
 export async function applyTemplate(page: Page, id: string): Promise<void> {

@@ -1,8 +1,10 @@
 # Server code layout
 
-Status: proposed. Change source organization and dependencies only. Preserve
-HTTP/MCP bytes, database operations, cookies, limits, logs and lifecycle. No
-migration, OpenAPI, schema, dependency upgrade, runtime flag or UI copy changes.
+Status: built in part; the packages under [reuse boundaries](#reuse-boundaries)
+(`oauthstore`, `oauthhttp`, `resumemcp`, `googleoidc`) are not. Change source
+organization and dependencies only. Preserve HTTP/MCP bytes, database
+operations, cookies, limits, logs and lifecycle. No migration, OpenAPI, schema,
+dependency upgrade, runtime flag or UI copy changes.
 
 Shorter files and reusable protocols cost more files and adapter types.
 [Security](security.md), [API](api.md), [data](data.md) and their accepted auth,
@@ -138,7 +140,7 @@ existing names with the OAuth prefix; adapters translate field by field.
 | `ClientCollector`  | `ListIdleOAuthClientCandidates`, `DeleteOAuthClients`                                                                                                                        |
 | `CodeReader`       | `GetOAuthAuthorizationCodeByDigest`                                                                                                                                          |
 | `CodeWriter`       | `GetOAuthAuthorizationCodeByDigestForUpdate`, `CreateOAuthAuthorizationCode`, `ConsumeOAuthAuthorizationCode`                                                                |
-| `GrantReader`      | `GetLiveOAuthGrant`, `ListLiveOAuthGrantsForUser`, `CountLiveOAuthGrantsForUser`                                                                                             |
+| `GrantReader`      | `GetLiveOAuthGrant`, `ListRevocableOAuthGrantsForUser`, `CountLiveOAuthGrantsForUser`                                                                                        |
 | `GrantWriter`      | `GetOAuthGrantForUpdate`, `UpsertOAuthGrant`, `RevokeOAuthGrant`, `RevokeOAuthGrantForUser`                                                                                  |
 | `TokenReader`      | `GetOAuthTokenAuthorityByDigest`                                                                                                                                             |
 | `TokenWriter`      | `CreateOAuthToken`, `InsertRotatedOAuthToken`, `SupersedeOAuthToken`, `RevokeOAuthTokenFamily`, `RevokeOAuthTokensForGrant`                                                  |
@@ -216,11 +218,11 @@ never does.
 consumer-owned Call/Response shapes matching `resumeapi/validate.go`. Its
 adapter reconstructs `resumeapi.NewAgentPrincipal` and calls the same kernel; it
 retains transaction-time token/grant/epoch revalidation, never trusts an
-admission snapshot to authorize a write. Move the existing twenty-two tool
-schemas, fifteen resume and seven project tools, and instructions unchanged; the
-project tools keep `projectapi.Service.ExecuteAgent` as their executor. Pass SDK
-implementation metadata from `app`, with aboutme's exact name, version, icons
-and title. Supply closed tool-error mapping through
+admission snapshot to authorize a write. Move the existing thirty tool schemas
+(resume, project, track, guide, comparison and skill evidence), prompts and
+instructions unchanged; the project tools keep `projectapi.Service.ExecuteAgent`
+as their executor. Pass SDK implementation metadata from `app`, with aboutme's
+exact name, version, icons and title. Supply closed tool-error mapping through
 `mcpapi.ToolErrors.Close(*mcp.CallToolResult)`, implemented by `resumemcp`;
 transport framing and pre-tool HTTP errors stay in core. Inject token/user
 Buckets; concurrency slots remain instance-owned in MCP. Another application
