@@ -35,7 +35,7 @@ RUN set -e; out=apps/web/.output; test -f "$out/server/index.mjs"; \
       -o -ipath '*/node_modules/@mapbox/node-pre-gyp*' \)); \
     if [ -n "$hits" ]; then printf '%s\n' "$hits"; exit 1; fi; \
     rc=0; hits=$(grep -rliE 'node-forge|listhen|micromatch|fast-glob|globby|node-pre-gyp|TAR_ENTRY_INVALID' "$out") || rc=$?; [ "$rc" -le 1 ]; \
-    hits=$(printf '%s\n' "$hits" | grep -v '/package\.json$' || true); \
+    hits=$(printf '%s\n' "$hits" | grep -vE '/package\.json$|^apps/web/\.output/public/licenses/' || true); \
     if [ -n "$hits" ]; then printf '%s\n' "$hits"; exit 1; fi
 
 ARG VERSION=""

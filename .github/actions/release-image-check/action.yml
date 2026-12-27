@@ -97,7 +97,7 @@ runs:
             exit 1
           fi
         }
-        probe 2 'usage: server account-delete {show <slug> | confirm <slug> <user-id> | status <user-id>}' \
+        probe 2 'usage: server account-delete {show <slug> | confirm <slug> <user-id> | show-review <review-id> | confirm-review <review-id> <user-id> | status <user-id>}' \
           account-delete status invalid
         probe 1 'account-delete status failed' \
           account-delete status 018f5b6a-9a3e-7c21-8b1e-000000000030
