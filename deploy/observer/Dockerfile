@@ -4,9 +4,9 @@ WORKDIR /src
 
 # Alpine's base image ships no CA bundle (Alpine docker image).
 RUN apk add --no-cache ca-certificates \
-    && apk fetch --no-cache -o /tmp/ca ca-certificates-bundle=20261020-r0 \
-    && mkdir /tmp/ca/root \
-    && tar -xzf /tmp/ca/ca-certificates-bundle-*.apk -C /tmp/ca/root etc/ssl/certs/ca-certificates.crt
+    && mkdir -p /tmp/ca/root \
+    && apk fetch --no-cache -o /tmp/ca ca-certificates-bundle \
+    && tar -xzf /tmp/ca/ca-certificates-bundle-20261020-r0.apk -C /tmp/ca/root etc/ssl/certs/ca-certificates.crt
 
 COPY go.mod go.sum ./
 RUN for attempt in 1 2 3; do \

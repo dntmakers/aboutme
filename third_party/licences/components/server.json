@@ -91,6 +91,7 @@
     "/var/lib/shells.state",
     "/var/lib/systemd/**",
     "/var/lib/ucf/**",
+    "/var/lib/xfonts/**",
     "/var/log/**"
   ]
 }
